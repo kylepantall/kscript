@@ -50,6 +50,13 @@ namespace KScript.Metadata
 
         /// <summary>A list of names: <see cref="NameList"/>, or any list of function names.</summary>
         public bool IsNameList => NameList || Kind == AttributeKind.FunctionReferences;
+
+        /// <summary>
+        /// For an attribute that names columns of a table: where the table comes from, so the editor can offer its
+        /// columns. An element name (<c>CreateTable</c>) means the enclosing one, whose <c>Field</c>s are the columns; an
+        /// attribute name (<c>table</c>, <c>references</c>) means the table that attribute of the same element names.
+        /// </summary>
+        public string ColumnsOf { get; init; }
     }
 
     public sealed class ElementInfo

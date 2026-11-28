@@ -1038,6 +1038,20 @@ Models work with the rest of KScript without any glue:
 
 The language server knows every model's fields. It completes them in `->where(`, `->order_by(`, `->create(` and the rest, and relations in `->with(`. A field the model doesn't have is reported as KS5013 (see [errors](errors.md)). A `where` lambda's parameter is the model's record, so `fn(p) => $p.` completes its fields too.
 
+The names in a model's options, such as `hidden: [data]` or `index: [team_id]`, are the model's fields too. The editor completes them, and you can hover over one or go to its definition. A migration's column names work the same way. `Index(columns: [‸])` and `Key(columns: [‸])` offer the Fields of the CreateTable around them. A step that names a table, such as `AddIndex(table: 'posts', columns: [‸])` or `DropField(table: 'posts', name: ‸)`, offers the columns that table has at that point. Those come from the earlier migrations and the steps above it in the file, or from the model when no migration makes the table yet. A name the table doesn't have is reported as KS5013.
+
+```kscript
+import KScript.Data
+
+Migration {
+  CreateTable(name: 'note_files') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'note_id', type: int, references: 'board_notes')
+    Index(columns: [note_id])
+  }
+}
+```
+
 Hover over a query method to see roughly the SQL the chain sends, with `?` for the values:
 
 ```sql

@@ -112,7 +112,7 @@ namespace KScript.Data.Migrations
             return files = list;
         }
 
-        private MigrationPlan Read(Interpreter interpreter, string path)
+        internal MigrationPlan Read(Interpreter interpreter, string path)
         {
             var plan = new MigrationPlan();
             Module module = interpreter.Load(path);
@@ -156,7 +156,7 @@ namespace KScript.Data.Migrations
             return schema;
         }
 
-        private static void Apply(Schema schema, MigrationFile file)
+        internal static void Apply(Schema schema, MigrationFile file)
         {
             foreach (Step step in file.Plan.Up)
             {

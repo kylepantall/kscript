@@ -235,6 +235,12 @@ namespace KScript.Language.Features
         {
             List<SourceLocation> locations = new List<SourceLocation>();
 
+            if (analysis.NamedColumnAt(offset) is { Declaration: TextSpan declared })
+            {
+                locations.Add(new SourceLocation(null, declared));
+                return locations;
+            }
+
             SymbolReference reference = analysis.ReferenceAt(offset);
             if (reference != null)
             {

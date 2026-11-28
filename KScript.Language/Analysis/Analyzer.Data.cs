@@ -132,20 +132,26 @@ namespace KScript.Language.Analysis
                     continue;
                 }
 
-                string[] known = result.ModelOptionFields(model, option.Name).Select(f => f.Name).ToArray();
+                FieldInfo[] fields = result.ModelOptionFields(model, option.Name).ToArray();
+                string[] known = fields.Select(f => f.Name).ToArray();
+                void Named(string name, TextSpan span)
+                {
+                    CheckColumnName(modelName, name, span, "field", known, DiagnosticSeverity.Error);
+                    if (fields.FirstOrDefault(f => f.Name == name) is FieldInfo field)
+                        result.NamedColumns.Add(new NamedColumn(span, name, modelName, "field", field.DeclaredType ?? field.Shape?.Display(), field.Declaration));
+                }
                 if (kind == ModelFieldKind.Single)
                 {
                     string key = option.ValueText.Trim();
                     if (key.Length > 0)
                     {
-                        CheckColumnName(modelName, key, TrimmedSpan(option.Value), "field", known, DiagnosticSeverity.Error);
+                        Named(key, TrimmedSpan(option.Value));
                     }
                     continue;
                 }
                 foreach ((string name, int start) in NameList.Split(option.ValueText))
                 {
-                    TextSpan span = option.Value.ToSource(new TextSpan(start, name.Length));
-                    CheckColumnName(modelName, name, span, "field", known, DiagnosticSeverity.Error);
+                    Named(name, option.Value.ToSource(new TextSpan(start, name.Length)));
                 }
             }
         }
@@ -213,6 +219,25 @@ namespace KScript.Language.Analysis
             TextSpan span = attribute?.Value != null ? TrimmedSpan(attribute.Value) : e.NameSpan;
             Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.ModelDrift,
                 $"The migrations don't make {name}'s table as it is now: it needs a migration to {change}. Run kscript db diff to write it.");
+        }
+
+        /// <summary>
+        /// The column names a migration step gives (<c>Index(columns: [note_id])</c>, <c>DropField(table: 'posts', name: 'bio')</c>):
+        /// each is checked against the columns its table has there, when they are all known, and kept for hover and definition.
+        /// </summary>
+        private void CheckTableColumns(MarkupElement e, MarkupAttribute attribute, AttributeInfo info)
+        {
+            bool disk = files is not EmptyFileSystem && result.Path != null;
+            List<TableColumn> columns = ColumnNames.For(e, info, result.Path, disk, out string table, out bool complete);
+            if (columns == null) return;
+            string[] known = columns.Select(c => c.Name).Distinct(StringComparer.Ordinal).ToArray();
+            foreach ((string name, TextSpan span) in ColumnNames.Names(attribute, info))
+            {
+                if (columns.FirstOrDefault(c => c.Name == name) is TableColumn column)
+                    result.NamedColumns.Add(new NamedColumn(span, name, table, "column", column.Type, column.Declaration));
+                else if (complete)
+                    CheckColumnName(table ?? "The table", name, span, "column", known, DiagnosticSeverity.Warning);
+            }
         }
 
         private void Column(TypeShape record, string name, TextSpan span, bool relationsOnly)
