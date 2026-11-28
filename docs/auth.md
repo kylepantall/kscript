@@ -598,6 +598,22 @@ With `"adopt_guest": true` in `http.auth`, signing in (with `@login`, `@attempt`
 
 `@acting_as_guest(id?:)` makes the rest of the test run as a guest, in the test and in the routes it calls with `@api(/...)`. It returns the guest's id: a new one each call, or the one you give it. `@acting_as(...)` switches back to a user.
 
+Acting as a guest stands in for the guest cookie, not for signing in. A request that sends the session cookie of someone who signed in runs as them, as it would in a browser, so a test can follow a guest through sign-in:
+
+```kscript
+import KScript.Auth
+import KScript.Net
+
+test(name: 'a guest keeps their notes when they sign in') {
+  @register('bea@example.test', 'correct-horse-battery-9', name: 'Bea')
+  @acting_as_guest()
+  @api('/api/notes', post: { title: 'milk' })
+  signed_in = @api('/api/signin', post: { email: 'bea@example.test' }).cookies.ks_session
+  notes = @api('/api/notes', options: { headers: { Cookie: "ks_session={ $signed_in }" } })
+  expect($notes->json(), equals: ['milk'])
+}
+```
+
 ```kscript
 import KScript.Auth
 import KScript.Net
