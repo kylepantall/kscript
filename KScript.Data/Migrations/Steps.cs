@@ -440,7 +440,13 @@ namespace KScript.Data.Migrations
         /// <summary>None: <see cref="Execute"/> runs it. --pretend shows a comment in its place.</summary>
         public override IEnumerable<string> Sql(Ddl ddl, Schema before, Schema after, Lookup lookup) => Array.Empty<string>();
 
-        public override IEnumerable<Step> Reverse(Schema before) => null;
+        /// <summary>The block that undoes this one, for one db diff writes; null for one read from a file, which a Down block undoes.</summary>
+        public RunStep Undo { get; init; }
+
+        /// <summary>The table the block changes, for naming a migration db diff writes; null for one read from a file.</summary>
+        public string Table { get; init; }
+
+        public override IEnumerable<Step> Reverse(Schema before) => Undo == null ? null : new[] { Undo };
 
         /// <summary>Runs the block.</summary>
         public void Execute() => (body ?? throw new KScriptException("This Run block was written by db diff and hasn't been read from its file.", "Migration"))();
@@ -515,8 +521,8 @@ namespace KScript.Data.Migrations
 
         public override string ToString() => sb.ToString();
 
-        /// <summary>A whole migration file, as .kscript.</summary>
-        public static string File(IEnumerable<Step> steps, string comment)
+        /// <summary>A whole migration file, as .kscript, with a Down block when <paramref name="down"/> is given.</summary>
+        public static string File(IEnumerable<Step> steps, string comment, IEnumerable<Step> down = null)
         {
             var w = new MigrationWriter();
             if (comment != null) w.Line("// " + comment);
@@ -524,6 +530,12 @@ namespace KScript.Data.Migrations
             w.Line(string.Empty);
             w.Open("Migration");
             foreach (Step step in steps) step.Write(w);
+            if (down != null)
+            {
+                w.Open("Down");
+                foreach (Step step in down) step.Write(w);
+                w.Close();
+            }
             w.Close();
             return w.ToString();
         }

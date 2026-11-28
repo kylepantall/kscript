@@ -668,6 +668,109 @@ public sealed class MigrationTests : DataFixture
     }
 
     [Fact]
+    public void DiffMovesAnOwnableModelsOwnerIntoItsUserAndGuest()
+    {
+        FileOf("kscript.json", """{ "name": "blog", "http": { "auth": { "users": "User" } } }""");
+        // Notes from before 0.35: who owns each row is text in owner. The users table is there already.
+        FileOf("models/note.kscript", """
+            import KScript.Data
+            import KScript.Auth
+
+            model Note {
+              title: string
+              owner?: string
+            }
+
+            fn author() => User->first()
+            """);
+        Ok("diff", "notes");
+        Ok("migrate");
+        Keep("""
+            $db->sql("insert into users (name, email, password) values ('Ann', 'ann@example.com', 'x')")
+            $db->sql("insert into notes (title, owner) values ('mine', 'user:1'), ('theirs', 'guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966'), ('nobody', null)")
+            """);
+        FileOf("models/note.kscript", """
+            import KScript.Data
+            import KScript.Auth
+
+            model Note extends Ownable {
+              title: string
+            }
+            """);
+        Ok("diff", "ownable");
+        string written = Migration("ownable");
+        Assert.Contains("Run {", written);
+        Assert.Contains("->update(user_id: $owner->replace('user:', '')->to_int())", written);
+        Assert.Contains("->insert({ id: $guest, created_at: @now(), updated_at: @now() })", written);
+        Assert.Contains("->update(owner: \"user:{ $row.user_id }\")", written);
+        Assert.Contains("Down {", written);
+        Assert.True(written.IndexOf("Run {", StringComparison.Ordinal) < written.IndexOf("DropField(table: 'notes', name: 'owner')", StringComparison.Ordinal), written);
+
+        Ok("migrate");
+        Assert.Equal("mine 1 -|theirs - 7db08f23-2860-4a36-a5d3-f2e8b8b24966|nobody - -|guests 1", Keep("""
+            rows = $db->sql('select * from notes order by id')->map(fn(n) => "{ $n.title } { $n.user_id ?? '-' } { $n.guest_id ?? '-' }")
+            echo $rows->join('|') + "|guests { $db->sql('select count(*) as n from guests')[0].n }"
+            """));
+
+        Ok("rollback");
+        Assert.Equal("user:1|guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966|-", Keep("""
+            echo $db->sql('select owner from notes order by id')->map(fn(n) => $n.owner ?? '-')->join('|')
+            """));
+    }
+
+    [Fact]
+    public void FileUsersMoveIntoTheUserModelWithTheirIds()
+    {
+        FileOf("kscript.json", """{ "name": "blog", "http": { "auth": { "users": "User", "folder": "storage/auth" } } }""");
+        FileOf("storage/auth/users/7db08f23-2860-4a36-a5d3-f2e8b8b24966.json", """
+            { "name": "Ann", "email": "ann@example.com", "password_hash": "$argon2id$v=19$x", "created_at": "2026-01-01 10:00:00", "updated_at": "2026-01-02 10:00:00" }
+            """);
+        // User published into the project, with a uuid key so the ids stay what they were.
+        FileOf("models/user.kscript", """
+            import KScript.Data
+
+            model User(auto_create, unique: [email], hidden: [password]) extends Timestamps {
+              id: uuid = @uuid()
+              name: string
+              email: email
+              password: password
+            }
+            """);
+        Ok("diff", "users");
+        FileOf("database/migrations/2026_12_01_000000_import_file_users.kscript", """
+            import KScript.Data
+            import KScript.Auth
+
+            Migration {
+              Run {
+                for account in @file_users() {
+                  @db('users')->insert({
+                    id: $account.id,
+                    name: $account.name,
+                    email: $account.email,
+                    password: $account.password_hash,
+                    created_at: $account.created_at,
+                    updated_at: $account.updated_at,
+                  })
+                }
+              }
+              Down {
+                Run {
+                  @db('users')->delete()
+                }
+              }
+            }
+            """);
+        Ok("migrate");
+        Assert.Equal("7db08f23-2860-4a36-a5d3-f2e8b8b24966 Ann $argon2id$v=19$x", Keep("""
+            u = $db->sql('select * from users')[0]
+            echo "{ $u.id } { $u.name } { $u.password }"
+            """));
+        Ok("rollback", "--steps", "1");
+        Assert.Equal("0", Keep("echo $db->sql('select count(*) as n from users')[0].n"));
+    }
+
+    [Fact]
     public void ADownBlockIsWhatRollbackRuns()
     {
         FileOf("database/migrations/2026_01_01_000000_down.kscript", """

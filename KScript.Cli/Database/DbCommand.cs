@@ -144,6 +144,13 @@ namespace KScript.Databases
             return ExitCodes.Usage;
         }
 
+        private static MigrationPlan PlanOf(List<Step> steps)
+        {
+            var plan = new MigrationPlan();
+            plan.Up.AddRange(steps);
+            return plan;
+        }
+
         private static string Count(int n, string what) => n.ToString(CultureInfo.InvariantCulture) + " " + what + (n == 1 ? string.Empty : "s");
 
         #region diff
@@ -166,7 +173,7 @@ namespace KScript.Databases
                     return false;
                 }
                 return prompt.Confirm(kind == "table" ? $"Was the table {from} renamed to {to}? (No drops {from} and creates {to}.)" : $"Was {table}.{from} renamed to {to}? (No drops {from} and adds {to}.)", false);
-            });
+            }, backfill: true);
             if (steps.Count == 0)
             {
                 cli.NewLine();
@@ -175,7 +182,20 @@ namespace KScript.Databases
             }
             string name = StubNames.Snake(a.Positional.Count > 1 ? a.Positional[1] : Differ.NameFor(steps));
             if (name.Length == 0) name = Differ.NameFor(steps);
-            string text = MigrationWriter.File(steps, $"Written by kscript db diff from the models. Read it, change it if you need to, then run kscript db migrate.");
+            // Rollback can't undo a Run block on its own, so a migration with one gets the whole Down block.
+            List<Step> down = null;
+            if (steps.OfType<RunStep>().Any())
+            {
+                try
+                {
+                    down = Migrator.Reverse(new MigrationFile { Name = name, Plan = PlanOf(steps) }, current.Clone());
+                }
+                catch (KScriptException)
+                {
+                    // A step that can't be undone: rollback says so, as for a migration written by hand.
+                }
+            }
+            string text = MigrationWriter.File(steps, $"Written by kscript db diff from the models. Read it, change it if you need to, then run kscript db migrate.", down);
             string file = Path.Combine(migrator.Relative(migrator.MigrationsFolder), KScript.Scaffolding.Scaffolder.Clock().ToString("yyyy_MM_dd_HHmmss", CultureInfo.InvariantCulture) + "_" + name + ".kscript").Replace('\\', '/');
             string format = ScriptFormat.Resolve(a.Value(ScriptFormat.Option) is string f ? new Dictionary<string, string> { [ScriptFormat.Option] = f } : null, project);
             (file, text) = ScriptFormat.Apply("migration.kscript", file, text, format);

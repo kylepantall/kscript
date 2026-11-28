@@ -9,8 +9,13 @@ namespace KScript.Data.Migrations
         /// <summary>Asks whether a table or column was renamed: ("table", null, "people", "users") or ("column", "users", "nick", "handle").</summary>
         internal delegate bool RenameQuestion(string kind, string table, string from, string to);
 
-        public static List<Step> Diff(Schema current, Schema target, RenameQuestion rename = null)
+        /// <param name="backfill">
+        /// Writes the Run blocks that move rows a change would lose (an Ownable model's owner text into its user and
+        /// guest), for db diff. Off where only the changes to the tables matter (db status).
+        /// </param>
+        public static List<Step> Diff(Schema current, Schema target, RenameQuestion rename = null, bool backfill = false)
         {
+            var backfills = new List<Step>();
             var dropIndexes = new List<Step>();
             var renameTables = new List<Step>();
             var createTables = new List<TableSpec>();
@@ -76,6 +81,7 @@ namespace KScript.Data.Migrations
                     ColumnSpec old = was.Column(now.Name);
                     if (old != null && !old.SameAs(now)) columns.Add(new ChangeColumnStep(name, now));
                 }
+                if (backfill && OwnerBackfill.For(name, after, oldOnly, newOnly, target) is RunStep moved) backfills.Add(moved);
                 foreach (ColumnSpec c in oldOnly) dropColumns.Add(new DropColumnStep(name, c.Name));
             }
 
@@ -84,6 +90,8 @@ namespace KScript.Data.Migrations
             steps.AddRange(renameTables);
             steps.AddRange(ByParents(createTables).Select(t => new CreateTableStep(t)));
             steps.AddRange(columns);
+            // Rows are moved once their new fields are there, and before the old ones go.
+            steps.AddRange(backfills);
             steps.AddRange(dropColumns);
             steps.AddRange(addIndexes);
             // Tables that others point to go last.
@@ -137,6 +145,7 @@ namespace KScript.Data.Migrations
             RenameColumnStep r => r.Table,
             ChangeColumnStep c => c.Table,
             AddIndexStep a => a.Table,
+            RunStep r => r.Table,
             DropIndexStep d => d.Table,
             _ => null,
         };

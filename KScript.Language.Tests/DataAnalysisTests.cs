@@ -426,6 +426,12 @@ namespace KScript.Language.Tests
             Assert.Contains("Run", Labels(Head + "Ru‸\n}\n"));
             Assert.DoesNotContain("Run", Labels("import KScript.Data\n\nfn f() {\n  Ru‸\n}\n"));
 
+            // @file_users() is for a Run block that moves file users into the User model.
+            const string Users = "import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_‸\n  }\n}\n";
+            Assert.Contains(Labels(Users), l => l.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
+            Assert.DoesNotContain(Labels("import KScript.Data\n\necho @file_‸\n"), l => l.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
+            TestHelpers.AssertClean(Code("import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_users() {\n      @db('users')->insert({ id: $account.id, password: $account.password_hash })\n    }\n  }\n}\n"));
+
             DocumentAnalysis xml = TestHelpers.WithoutUnused(Analyzer.Analyze(
                 "<kscript><import package=\"KScript.Data\" /><Migration><Run><do>@db('posts')->update(views: 0)</do></Run></Migration></kscript>",
                 Path.Combine(Folder, "m.ks.xml"), EmptyFileSystem.Instance));
