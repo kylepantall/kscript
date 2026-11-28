@@ -1,17 +1,10 @@
 # Testing scripts: kscript test
 
-KScript has a test framework built in. Tests are KScript files whose names end in `.test.kscript` or `.test.ks.xml`, usually kept in a `tests/` folder, and `kscript test` runs them.
+## Introduction
 
-From the KScript repository, run `kscript test samples/scripts/tests/language` to exercise the language itself. To try one example, pass its filename instead. The same files appear in VS Code's Test Explorer. CI compares the tests discovered by the language server with the interpreter's results. [Browse all language test scripts](../samples/scripts/tests/language)
+Tests let you change code without worrying that you broke something. KScript has a test framework built in, so there is nothing to install. Tests are KScript files whose names end in `.test.kscript` or `.test.ks.xml`, usually kept in a `tests/` folder, and `kscript test` runs them.
 
-| What to try | Runnable examples |
-| --- | --- |
-| Follow argument binding, recursive calls, and variable scope | [Named and piped calls](../samples/scripts/tests/language/call-binding.test.kscript) · [Recursion and scope](../samples/scripts/tests/language/recursion-and-scope.test.kscript) |
-| Step through an expression or a nested loop | [Operator precedence](../samples/scripts/tests/language/expression-operators.test.kscript) · [Ranges and loop metadata](../samples/scripts/tests/language/iteration-boundaries.test.kscript) |
-| Give data a type and validate it at the boundary | [Custom literals](../samples/scripts/tests/language/pattern-literals.test.kscript) · [Records parsed from text](../samples/scripts/tests/language/parsed-records.test.kscript) · [Joined types](../samples/scripts/tests/language/joined-types.test.kscript) |
-| Transform collections and text | [List transformations](../samples/scripts/tests/language/list-transformations.test.kscript) · [Map updates](../samples/scripts/tests/language/map-updates.test.kscript) · [Regular expressions](../samples/scripts/tests/language/regex-transformations.test.kscript) · [Multiline strings](../samples/scripts/tests/language/string-blocks.test.kscript) |
-| Use native values and add methods to a type | [Dates and durations](../samples/scripts/tests/language/dates-and-durations.test.kscript) · [Money and rounding](../samples/scripts/tests/language/money-arithmetic.test.kscript) · [Extension methods](../samples/scripts/tests/language/extension-methods.test.kscript) |
-| Follow an error through nested handlers | [Guarded throws](../samples/scripts/tests/language/guarded-errors.test.kscript) · [Catch propagation](../samples/scripts/tests/language/catch-propagation.test.kscript) |
+Here is a test file for a `slugify` function:
 
 ```kscript
 // tests/strings.test.kscript
@@ -36,6 +29,8 @@ kscript {
 }
 ```
 
+Run `kscript test`, and each test's result is listed, with what went wrong for a failure:
+
 ```text
 $ kscript test
 tests/strings.test.kscript
@@ -50,16 +45,17 @@ Files: 1 failed, 1 total
 Time:  0.08s
 ```
 
-The exit code is 0 when every test passed, 1 when any test failed, a test file couldn't run, no tests matched or the folder has no test files, and 2 when the command line or `kscript.json` is wrong (an unknown option, a path that is not there), so `kscript test` can gate a CI job. [Exit codes](projects.md#exit-codes) are the same for every command.
+The exit code is 0 when every test passed. It is 1 when a test failed, a test file couldn't run, no tests matched, or the folder has no test files. It is 2 when the command line or `kscript.json` is wrong, such as an unknown option or a path that isn't there. So `kscript test` can gate a CI job. [Exit codes](projects.md#exit-codes) are the same for every command.
 
-## Test files and folders
+## Writing tests
 
-- A test file is a normal script named `name.test.kscript` or `name.test.ks.xml`. The examples here use the `.kscript` format; switch them to XML to see `<describe>`, `<test>` and `<expect>`. Test files can use KScript.Test without an `import`, and so can the editor.
-- `kscript test` with no paths runs every test file in the current project: the folder of the nearest `kscript.json`, or the current folder if there isn't one. Folders whose names start with `.`, and `node_modules`, `bin` and `obj`, are skipped.
-- `kscript test tests/cart` runs the test files in a folder, and `kscript test tests/cart.test.kscript` (or just `kscript tests/cart.test.kscript`) runs one file. You can give several paths.
-- `kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`), and `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
+### Test files and folders
 
-## How a test file runs
+A test file is a normal script named `name.test.kscript` or `name.test.ks.xml`. The examples here use the `.kscript` format: switch them to XML to see `<describe>`, `<test>` and `<expect>`. Test files may use KScript.Test without an `import`, and so may the editor.
+
+`kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`). `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
+
+### How a test file runs
 
 Each file runs in its own interpreter, in two steps:
 
@@ -70,18 +66,11 @@ A test passes if its body finishes. It fails at the first check that doesn't hol
 
 What a test prints with `echo` is kept, and shown under the test only when it fails.
 
-## Declaring tests
+### Groups and hooks
 
-| Element | Use |
-| --- | --- |
-| `test(name: …) { }` | A test. `name` can use `{ }`. |
-| `for case at i in $cases { test(name: "… {$case.x}") { } }` | One test per item: a `test` inside a `for` loop, the same loop as anywhere else. The loop's variables can be used in the name and the body. (In XML: `<for each="case" at="i" in="$cases"><test name="…">`.) |
-| `describe(name: …) { }` | A group. Its name is put in front of each test's name (`cart › adds items`), and its hooks apply to every test inside. Groups can nest. |
-| `before_each { }` | Runs before every test in its file or `describe`, in the test's own scope. Outer hooks run first. |
-| `after_each { }` | Runs after every test in its file or `describe`, even when the test failed. Inner hooks run first. Use it to delete files a test made. |
-| `skip` or `skip: reason` | On a `test` or `describe`: don't run it. It is reported as skipped, with the reason. |
-| `only` | On a `test` or `describe`: while you work on something, run only the tests marked `only` in that file. |
-| `timeout: 30` | On a `test`: fail it if it runs longer than this many seconds. |
+`describe(name: …) { }` groups tests. Its name goes in front of each test's name (`a shopping cart › adds items`), and its hooks apply to every test inside. Groups may nest.
+
+`before_each { }` runs before every test in its file or `describe`, in the test's own scope, and outer hooks run first. `after_each { }` runs after every test, even one that failed, and inner hooks run first. Use it to delete files a test made:
 
 ```kscript
 describe(name: "a shopping cart") {
@@ -98,6 +87,24 @@ describe(name: "a shopping cart") {
     cart = $cart->push('pear')
     expect($cart, equals: ['apple', 'pear'])
   }
+}
+```
+
+### Tests from data
+
+A `test` inside a `for` loop makes one test per item. The loop's variables may be used in the test's name and its body, as in the `slugify` example above. In XML, write `<for each="case" at="i" in="$cases"><test name="…">`.
+
+### Skipping, focusing and timeouts
+
+`skip` on a `test` or `describe` doesn't run it, and it is reported as skipped, with `skip: 'reason'` giving the reason. While you work on something, `only` runs just the tests marked `only` in that file. `timeout: 30s` fails a test that runs longer than 30 seconds:
+
+```kscript
+test(name: "imports a large file", timeout: 30s) {
+  expect([1, 2, 3]->sum(), equals: 6)
+}
+
+test(name: "sends the weekly email", skip: 'the mail server is down') {
+  expect(true, equals: true)
 }
 ```
 
@@ -219,7 +226,9 @@ test(name: "adding a task clears the box") {
 
 samples/task-board has a page whose buttons are all handler shorthands, with a test for each.
 
-## Command line
+## Running tests
+
+`kscript test` with no paths runs every test file in the current project: the folder of the nearest `kscript.json`, or the current folder if there isn't one. Folders whose names start with `.`, and `node_modules`, `bin` and `obj`, are skipped. You may also name folders and files, or pick tests by name:
 
 ```sh
 kscript test                              # the project's tests a change can affect
@@ -233,6 +242,8 @@ kscript test --filter "cart › adds"       # only tests whose full name contain
 kscript test --timeout 30                 # seconds per test (0: no limit)
 kscript test --junit test-results.xml     # also write a JUnit XML report
 ```
+
+`kscript tests/cart.test.kscript` runs one file too.
 
 Colours are used when the output is a terminal; set `NO_COLOR` to turn them off or `FORCE_COLOR` to keep them. Ctrl+C stops the run after the current test.
 
@@ -322,7 +333,7 @@ Tests that use [KScript.Data](data.md#testing-with-a-database) get a database of
 
 Each test file also gets temporary app folders for file-backed auth, including configured `http.auth.folder` stores, and for `@storage()`. Commands and local `@api()` calls share those folders within the file. The runner removes them when the file finishes, including on failure. Use a fixture inside the test file or a setup hook when tests need seeded users or files.
 
-### Testing an API
+## Testing an API
 
 `@api(/api/notes)` sends a request to the project's own routes without starting a server (see [Calling your own API](http.md#calling-your-own-api)), so a test checks what a client would get:
 
@@ -336,7 +347,7 @@ test(name: "a note is saved") {
 }
 ```
 
-### Testing who may do what
+## Testing who may do what
 
 `@acting_as()` from [KScript.Auth](auth.md#policies) sets who `@user()`, `@can()` and `@authorize()` ask about, until the test ends. Pass `null` to act as a guest. Routes the test calls with `@api(/...)` see the same user, including routes behind `auth`, `auth:session` or `auth:token` middleware, so a signed-in route needs no token in a test:
 
@@ -369,7 +380,19 @@ test(name: "only the author may update a post") {
 }
 ```
 
-## Workflows that exercise several language features
+## Learning from the language tests
+
+KScript's own repository tests the language with test scripts that are also good examples. Run `kscript test samples/scripts/tests/language` to run all of them, or pass one file. They also appear in VS Code's Test Explorer, and CI compares the tests the language server finds with the interpreter's results. [Browse all language test scripts](../samples/scripts/tests/language)
+
+| What to try | Runnable examples |
+| --- | --- |
+| Follow argument binding, recursive calls, and variable scope | [Named and piped calls](../samples/scripts/tests/language/call-binding.test.kscript) · [Recursion and scope](../samples/scripts/tests/language/recursion-and-scope.test.kscript) |
+| Step through an expression or a nested loop | [Operator precedence](../samples/scripts/tests/language/expression-operators.test.kscript) · [Ranges and loop metadata](../samples/scripts/tests/language/iteration-boundaries.test.kscript) |
+| Give data a type and validate it at the boundary | [Custom literals](../samples/scripts/tests/language/pattern-literals.test.kscript) · [Records parsed from text](../samples/scripts/tests/language/parsed-records.test.kscript) · [Joined types](../samples/scripts/tests/language/joined-types.test.kscript) |
+| Transform collections and text | [List transformations](../samples/scripts/tests/language/list-transformations.test.kscript) · [Map updates](../samples/scripts/tests/language/map-updates.test.kscript) · [Regular expressions](../samples/scripts/tests/language/regex-transformations.test.kscript) · [Multiline strings](../samples/scripts/tests/language/string-blocks.test.kscript) |
+| Use native values and add methods to a type | [Dates and durations](../samples/scripts/tests/language/dates-and-durations.test.kscript) · [Money and rounding](../samples/scripts/tests/language/money-arithmetic.test.kscript) · [Extension methods](../samples/scripts/tests/language/extension-methods.test.kscript) |
+| Follow an error through nested handlers | [Guarded throws](../samples/scripts/tests/language/guarded-errors.test.kscript) · [Catch propagation](../samples/scripts/tests/language/catch-propagation.test.kscript) |
+
 
 The repository tracks coverage gaps, combination targets and shared CLI, language-server and editor checks in the [language test plan](language-test-plan.md).
 
