@@ -1,5 +1,7 @@
 # Components
 
+## Introduction
+
 A component is a reusable part of a KScript website. Give it typed inputs and render it with a tag. State, event handlers, bindings and directives such as `@focus()` automatically make the component live. The page runtime sends actions and updates the component.
 
 ## Build your first component
@@ -36,8 +38,7 @@ An explicit `<live>` block lets you choose the root element with `as`, defer ren
 
 ## Component styles
 
-A component can implement the optional `fn style()` method to keep its stylesheet beside its
-`render()` method. The renderer validates the HTML returned by `render()` as a KScript page fragment.
+A component can implement the optional `fn style()` method to keep its stylesheet beside its `render()` method. The renderer validates the HTML returned by `render()` as a KScript page fragment.
 
 ````kscript
 type Badge extends Component {
@@ -55,9 +56,7 @@ type Badge extends Component {
 }
 ````
 
-Use `css` for browser-ready CSS or `ks.css` to run it through [KScript.Style](stylesheets.md). In `ks.css`, `$vars`
-holds the component fields. Rules follow normal CSS selector scope, so use a class specific to the component.
-SCSS fences can be edited in the editor. Sass compilation uses the existing [stylesheet build](stylesheets.md).
+Use `css` for browser-ready CSS or `ks.css` to run it through [KScript.Style](stylesheets.md). In `ks.css`, `$vars` holds the component fields. Rules follow normal CSS selector scope, so use a class specific to the component. SCSS fences can be edited in the editor. Sass compilation uses the existing [stylesheet build](stylesheets.md).
 
 ## Component inputs, rendering and slots
 
