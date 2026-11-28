@@ -494,6 +494,82 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void APartlyFormattedResultSaysWhy()
+        {
+            // Only the full rules' result is tampered with, so the layout-only pass is used, and the result says so.
+            CodeFormatter.Tamper = t => t.Contains("x = 1") ? t.Replace("1", "2") : t;
+            try
+            {
+                FormatResult result = Formatter.Format("x=1\n", "test.kscript");
+                Assert.Equal("x=1\n", result.Text);
+                Assert.Equal("only partly formatted: the full rules would change what it does (text changed at line 1). Please report it.", result.Warning);
+            }
+            finally
+            {
+                CodeFormatter.Tamper = null;
+            }
+            Assert.Null(Formatter.Format("x=1\n", "test.kscript").Warning);
+        }
+
+        [Fact]
+        public void ReflowsADocCommentWithAnApostropheAndStillTidiesTheBlock()
+        {
+            // An apostrophe in a /// description isn't a quote: reflowing the comment used to fail the meaning check,
+            // so only the layout was tidied and the closing } stayed on the last field's line.
+            Assert.Equal(Lines(
+                "/// A sticky note pinned to a board. Ownable keeps it to whoever made it: an",
+                "/// account, or a browser that hasn't signed in (see Guests and owners).",
+                "/// Deleting a note only marks it, so it can be undone.",
+                "model BoardNote extends [Ownable, Timestamps, SoftDeletes] {",
+                "  x: number(min: 0) = 40",
+                "  todos: TodoItem[] = []",
+                "  files: NoteFile[]",
+                "}"),
+                Fmt(Lines(
+                "/// A sticky note pinned to a board. Ownable keeps it to whoever made it: an",
+                "/// account, or a browser that hasn't signed in (see Guests and owners). Deleting",
+                "/// a note only marks it, so it can be undone.",
+                "model BoardNote extends [Ownable, Timestamps, SoftDeletes]{",
+                "  x: number(min: 0) = 40",
+                "  todos: TodoItem[] = []",
+                "  files: NoteFile[]}")));
+            Assert.Null(Formatter.Format("/// It's a note that doesn't fit on one line of eighty characters, so it wraps.\nmodel A {\n  x: int}\n", "test.kscript").Warning);
+        }
+
+        [Fact]
+        public void BreaksALongValidateMessageWithALineJoin()
+        {
+            string input = Lines("type RetentionPeriod with [duration] {", "  validate: $value >= 1h and $value <= 7d, 'Retention must be between one hour and one week'", "}");
+            Assert.Equal(Lines(
+                "type RetentionPeriod with [duration] {",
+                "  validate: $value >= 1h and $value <= 7d, 'Retention must be between one hour \\",
+                "    and one week'",
+                "}"), Fmt(input));
+            Assert.Null(Formatter.Format(input, "test.kscript").Warning);
+            // The \ joins the lines, so the message reads the same as before.
+            MarkupElement validate = CodeParser.Parse(Fmt(input)).DescendantElements().First(e => e.Name == "validate");
+            Assert.Equal("Retention must be between one hour and one week", validate.GetAttributeValue("message"));
+        }
+
+        [Fact]
+        public void PutsABlocksClosingBraceOnItsOwnLine()
+        {
+            Assert.Equal(Lines("model A extends [Timestamps] {", "  x: int = 1", "}"), Fmt(Lines("model A extends [Timestamps]{", "  x: int = 1}")));
+            Assert.Equal(Lines("type T {", "  a: int[]", "}"), Fmt(Lines("type T{", "  a: int[]}")));
+            Assert.Equal(Lines("fn f() {", "  echo \"hi\"", "}"), Fmt(Lines("fn f(){", "  echo \"hi\"}")));
+        }
+
+        [Fact]
+        public void TheMeaningCheckReadsADescriptionAsProse()
+        {
+            Assert.True(CodeMeaning.Same(CodeParser.Parse("/// It's one two\n/// three\nfn f() => 1\n"), CodeParser.Parse("/// It's one\n/// two three\nfn f() => 1\n"), out _));
+            Assert.False(CodeMeaning.Same(CodeParser.Parse("/// one two\nfn f() => 1\n"), CodeParser.Parse("/// one three\nfn f() => 1\n"), out _));
+            // A blank line or a @tag still starts a new part.
+            Assert.Equal("a b\n@param x y", CodeMeaning.Prose("a\nb\n@param x\ny"));
+            Assert.Equal("a\nb", CodeMeaning.Prose("a\n\nb"));
+        }
+
+        [Fact]
         public void TheMeaningCheckNamesWhatChanged()
         {
             static string Diff(string a, string b)

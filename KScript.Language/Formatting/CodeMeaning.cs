@@ -48,6 +48,29 @@ namespace KScript.Language.Formatting
             return result;
         }
 
+        /// <summary>
+        /// A /// description is prose, not an expression: the formatter may reflow its lines, so it is compared word
+        /// for word. A blank line or a line starting a @tag still starts a new part, and an apostrophe is just a letter.
+        /// </summary>
+        internal static string Prose(string s)
+        {
+            var parts = new List<string>();
+            var current = new List<string>();
+            foreach (string line in (s ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed[0] == '@')
+                {
+                    if (current.Count > 0) parts.Add(Words(string.Join(" ", current)));
+                    current.Clear();
+                    if (trimmed.Length == 0) continue;
+                }
+                current.Add(trimmed);
+            }
+            if (current.Count > 0) parts.Add(Words(string.Join(" ", current)));
+            return string.Join("\n", parts);
+        }
+
         private static string Words(string s) => string.Join(" ", (s ?? string.Empty).Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
 
         private static bool SameNodes(List<MarkupNode> left, List<MarkupNode> right, MarkupDocument source, ref string difference)
@@ -94,7 +117,7 @@ namespace KScript.Language.Formatting
                     for (int i = 0; i < ea.Attributes.Count; i++)
                     {
                         MarkupAttribute x = ea.Attributes[i], y = eb.Attributes[i];
-                        if (x.Name != y.Name || Normalise(x.ValueText) != Normalise(y.ValueText))
+                        if (x.Name != y.Name || (x.Name == "description" ? Prose(x.ValueText) != Prose(y.ValueText) : Normalise(x.ValueText) != Normalise(y.ValueText)))
                         {
                             difference = $"{ea.Name} {x.Name} changed at {at}";
                             return false;
