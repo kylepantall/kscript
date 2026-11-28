@@ -396,6 +396,43 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void RunBlocksAreMigrationStepsAndCompleteThere()
+        {
+            DocumentAnalysis a = Code("""
+                import KScript.Data
+
+                Migration {
+                  AddField(table: 'posts', name: 'user_id', type: int, optional)
+                  Run {
+                    for post in @db('posts')->get() {
+                      @db('posts')->where(id: $post.id)->update(user_id: 1)
+                    }
+                  }
+                  Down {
+                    Run {
+                      @db('posts')->update(user_id: null)
+                    }
+                    DropField(table: 'posts', name: 'user_id')
+                  }
+                }
+                """);
+            TestHelpers.AssertClean(a);
+
+            DocumentAnalysis outside = Code("import KScript.Data\n\nRun {\n  echo 1\n}\n");
+            Assert.Contains(outside.Diagnostics, d => d.Code == "KS3007" && d.Message.Contains("Migration", StringComparison.Ordinal));
+
+            const string Head = "import KScript.Data\n\nMigration {\n  ";
+            Assert.Contains("Run", Labels(Head + "‸\n}\n"));
+            Assert.Contains("Run", Labels(Head + "Ru‸\n}\n"));
+            Assert.DoesNotContain("Run", Labels("import KScript.Data\n\nfn f() {\n  Ru‸\n}\n"));
+
+            DocumentAnalysis xml = TestHelpers.WithoutUnused(Analyzer.Analyze(
+                "<kscript><import package=\"KScript.Data\" /><Migration><Run><do>@db('posts')->update(views: 0)</do></Run></Migration></kscript>",
+                Path.Combine(Folder, "m.ks.xml"), EmptyFileSystem.Instance));
+            TestHelpers.AssertClean(xml);
+        }
+
+        [Fact]
         public void TheErrorTypesAreKnown()
         {
             DocumentAnalysis a = Code(Users + """

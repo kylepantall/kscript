@@ -554,6 +554,120 @@ public sealed class MigrationTests : DataFixture
     }
 
     [Fact]
+    public void RunBlocksRunInOrderAmongTheStepsAndAcrossTheBatch()
+    {
+        FileOf("kscript.json", """{ "name": "blog", "packages": ["KScript.IO"] }""");
+        FileOf("in/a.json", """{ "id": "7db08f23-2860-4a36-a5d3-f2e8b8b24966", "name": "A", "password_hash": "x" }""");
+        FileOf("database/migrations/2026_01_01_000000_users.kscript", """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'users') {
+                Field(name: 'id', type: uuid, key)
+                Field(name: 'name', type: string)
+                Field(name: 'password', type: string)
+                Field(name: 'owner', type: string, optional)
+              }
+            }
+            """);
+        // The second migration's Run sees the first's table, and its own AddField before it; the DropField after it
+        // runs once the rows are moved.
+        FileOf("database/migrations/2026_01_02_000000_move.kscript", """
+            import KScript.Data
+
+            Migration {
+              AddField(table: 'users', name: 'bio', type: string, optional)
+              Run {
+                account = @read_json('../../in/a.json')
+                @db('users')->insert({ id: $account.id, name: $account.name, password: $account.password_hash, owner: 'user:1' })
+                @db('users')->where(id: $account.id)->update(bio: 'moved')
+              }
+              AddField(table: 'users', name: 'owner_id', type: int, optional)
+              Run {
+                for row in @db('users')->get() {
+                  @db('users')->where(id: $row.id)->update(owner_id: $row.owner->replace('user:', '')->to_int())
+                }
+              }
+              DropField(table: 'users', name: 'owner')
+              Down {
+                AddField(table: 'users', name: 'owner', type: string, optional)
+                DropField(table: 'users', name: 'owner_id')
+                DropField(table: 'users', name: 'bio')
+              }
+            }
+            """);
+        Assert.Contains("Run { } on line 5: KScript, run at this point", Ok("migrate", "--pretend"));
+        Assert.Contains("2026_01_02_000000_move", Ok("migrate"));
+        Assert.Equal("A moved 1", Keep("""
+            u = $db->sql('select * from users')[0]
+            echo "{$u.name} {$u.bio} {$u.owner_id}"
+            """));
+        Ok("rollback", "--steps", "1");
+        Assert.Contains("Pending", Ok("status"));
+    }
+
+    [Fact]
+    public void AFailingRunBlockUndoesItsMigration()
+    {
+        FileOf("database/migrations/2026_01_01_000000_fail.kscript", """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'body', type: string)
+              }
+              Run {
+                @db('notes')->insert({ body: 'one' })
+                @db('missing')->insert({ body: 'two' })
+              }
+            }
+            """);
+        string failed = Failed("migrate");
+        Assert.Contains("at 'Run { } on line 8'", failed);
+        if (Server == null || !Server.StartsWith("mysql", StringComparison.Ordinal) && !Server.StartsWith("mariadb", StringComparison.Ordinal))
+        {
+            Assert.Contains("Nothing it did was kept", failed);
+            Assert.DoesNotContain("notes", Keep("echo $db->tables()"));
+        }
+    }
+
+    [Fact]
+    public void DatabaseWorkOutsideRunAndStepsInsideItAreExplained()
+    {
+        FileOf("database/migrations/2026_01_01_000000_early.kscript", """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'notes') { Field(name: 'body', type: string) }
+              @db('notes')->insert({ body: 'too early' })
+            }
+            """);
+        Assert.Contains("inside Run { }", Failed("migrate"));
+        Assert.Contains("inside Run { }", Failed("status"));
+        FileOf("database/migrations/2026_01_01_000000_early.kscript", """
+            import KScript.Data
+
+            Migration {
+              Run {
+                AddField(table: 'notes', name: 'body', type: string)
+              }
+            }
+            """);
+        Assert.Contains("AddField goes beside Run { }", Failed("migrate"));
+        FileOf("database/migrations/2026_01_01_000000_early.kscript", """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'notes') { Field(name: 'body', type: string) }
+              Run { @db('notes')->insert({ body: 'x' }) }
+            }
+            """);
+        Ok("migrate");
+        Assert.Contains("nothing says how to undo Run { } on line 5", Failed("rollback"));
+    }
+
+    [Fact]
     public void ADownBlockIsWhatRollbackRuns()
     {
         FileOf("database/migrations/2026_01_01_000000_down.kscript", """

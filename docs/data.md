@@ -903,6 +903,39 @@ A field's `type:` is one of `string`, `int`, `number`, `bool`, `date`, `email`, 
 
 For anything the other steps can't do, `Sql(up:, down:)` runs SQL as it is.
 
+### Moving data in a migration
+
+When a change to the tables needs the rows moved too, put the code that moves them in a `Run { ... }` block. It runs at its place among the steps, so it sees the tables and fields made above it, and the steps below it wait until it's done:
+
+```kscript
+import KScript.Data
+
+Migration {
+  AddField(table: 'posts', name: 'user_id', type: int, references: 'users', optional)
+  Run {
+    for post in @db('posts')->get() {
+      @db('posts')->where(id: $post.id)->update(user_id: $post.owner->replace('user:', '')->to_int())
+    }
+  }
+  DropField(table: 'posts', name: 'owner')
+  Down {
+    AddField(table: 'posts', name: 'owner', type: string, optional)
+    Run {
+      for post in @db('posts')->get() {
+        @db('posts')->where(id: $post.id)->update(owner: "user:{ $post.user_id }")
+      }
+    }
+    DropField(table: 'posts', name: 'user_id')
+  }
+}
+```
+
+A `Run` block may use anything a script can, such as `@read_json()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
+
+The rest of a migration file runs when kscript reads its steps, which happens before any of them run, and for `db status` and `db diff` too. That's why database work outside a `Run` block is an error that points you to one. A loop that writes steps, such as `for name in ['drafts', 'trash'] { DropTable(name: $name) }`, is fine anywhere.
+
+Rollback can't know what a `Run` block did, so a migration with one needs a `Down { ... }` block to be undone.
+
 Every step is checked against the tables the earlier migrations make before anything runs. Dropping a table that isn't there, adding a column twice, or pointing at a column that isn't a key tells you which migration and what's wrong, with the closest name when it looks like a typo.
 
 ### Running and rolling back
@@ -919,7 +952,7 @@ kscript db fresh --pretend    # Name the tables it would drop and print the SQL,
 
 On SQLite and Postgres, each migration runs in a transaction, so one that fails changes nothing. MySQL and MariaDB commit each change to a table as it's made, so a migration that fails there stops where it failed. The error says how many of its steps ran, and the migration isn't marked as run.
 
-Rolling back undoes each step the other way round. A created table is dropped, an added column is dropped, and a dropped table or column comes back as it was, empty. A `Sql` step needs its `down:` for that. When you'd rather say the steps yourself, add a `Down { ... }` block, and rollback runs that block instead. The migrations that have run are recorded in the `kscript_migrations` table, with the batch each ran in.
+Rolling back undoes each step the other way round. A created table is dropped, an added column is dropped, and a dropped table or column comes back as it was, empty. A `Sql` step needs its `down:` for that, and a `Run` block needs a `Down` block. When you'd rather say the steps yourself, add a `Down { ... }` block, and rollback runs that block instead. The migrations that have run are recorded in the `kscript_migrations` table, with the batch each ran in.
 
 In the production environment (`kscript db --env production`, or `KSCRIPT_ENV=production`), `migrate`, `rollback` and `seed` ask before they start, and `fresh` won't run without `--force`.
 

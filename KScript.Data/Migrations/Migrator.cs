@@ -334,6 +334,7 @@ namespace KScript.Data.Migrations
                 {
                     Schema before = schema.Clone();
                     Apply(schema, file, step);
+                    if (step is RunStep) Pretended?.Invoke(file, $"-- {step.Describe()}: KScript, run at this point");
                     foreach (string sql in step.Sql(ddl, before, schema, null)) Pretended?.Invoke(file, sql);
                 }
                 return;
@@ -350,6 +351,7 @@ namespace KScript.Data.Migrations
                     current = step;
                     Schema before = schema.Clone();
                     Apply(schema, file, step);
+                    if (step is RunStep code) RunCode(code, connection, transaction);
                     foreach (string sql in step.Sql(ddl, before, schema, lookup)) Execute(connection, transaction, sql);
                     done++;
                 }
@@ -381,6 +383,35 @@ namespace KScript.Data.Migrations
             }
             Done?.Invoke(file, DateTime.UtcNow - started);
         }
+
+        /// <summary>
+        /// Runs a Run block with the migration's connection, so its queries see the tables made before it and are
+        /// part of the migration's transaction (SQLite would wait on its own lock otherwise).
+        /// </summary>
+        private void RunCode(RunStep code, DbConnection connection, DbTransaction transaction)
+        {
+            lock (host.Items)
+            {
+                host.Items[RunningKey] = true;
+            }
+            try
+            {
+                using (transaction == null ? null : Database.Lend(code.Interpreter, connection, transaction))
+                {
+                    code.Execute();
+                }
+            }
+            finally
+            {
+                lock (host.Items)
+                {
+                    host.Items.Remove(RunningKey);
+                }
+            }
+        }
+
+        /// <summary>Set while a Run block runs: steps can't be written inside one.</summary>
+        internal const string RunningKey = "KScript.Data.MigrationRunning";
 
         private static void Apply(Schema schema, MigrationFile file, Step step)
         {

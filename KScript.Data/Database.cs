@@ -275,6 +275,22 @@ namespace KScript.Data
         public static Database For(CallContext call, string name = null) =>
             For(call.Host, call.Module?.Directory ?? call.Host.WorkingDirectory, name);
 
+        /// <summary>
+        /// Refuses database work while a migration file is read for its steps: that happens before any step runs (and
+        /// for db status and db diff too), so the work belongs in a Run block, which runs at its place in the order.
+        /// </summary>
+        private static void ReadingMigration(KScriptHost host)
+        {
+            if (host == null) return;
+            bool reading;
+            lock (host.Items)
+            {
+                reading = host.Items.ContainsKey(Migrations.MigrationPlan.HostKey);
+            }
+            if (reading)
+                throw new KScriptException("A migration uses the database inside Run { }. The rest of the file runs when kscript reads its steps, before any of them (and for db status and db diff too), so put this in a Run block where it should happen.", "Migration");
+        }
+
         /// <summary>The database a model's records live in.</summary>
         public static Database For(CallContext call, ModelInfo model)
         {
@@ -404,6 +420,7 @@ namespace KScript.Data
 
         private T With<T>(Interpreter interpreter, string table, Func<DbConnection, DbTransaction, T> work, bool guarded)
         {
+            ReadingMigration(interpreter?.Host);
             TransactionState open = Current(interpreter) ?? BeginTest(interpreter);
             DbConnection connection = open?.Connection ?? Connect();
             // Postgres ends a transaction at its first error, so in a test's transaction each statement is a
@@ -526,6 +543,29 @@ namespace KScript.Data
             if (transactions.TryGetValue(interpreter, out TransactionState state) && state.Connection != null) return state;
             KScriptHost host = AppFolders.TestHost ?? interpreter.Host;
             return host.TestRunning && testTransactions.TryGetValue(host, out state) ? state : null;
+        }
+
+        /// <summary>
+        /// Gives a script the connection and transaction something else has open (a migration's), so its queries run
+        /// in that transaction until the returned object is disposed.
+        /// </summary>
+        internal IDisposable Lend(Interpreter interpreter, DbConnection connection, DbTransaction transaction)
+        {
+            transactions.AddOrUpdate(interpreter, new TransactionState { Connection = connection, Transaction = transaction });
+            return new Lent(() => transactions.Remove(interpreter));
+        }
+
+        private sealed class Lent : IDisposable
+        {
+            private Action release;
+
+            public Lent(Action release) => this.release = release;
+
+            public void Dispose()
+            {
+                release?.Invoke();
+                release = null;
+            }
         }
 
         /// <summary>True while the script has a transaction open on this database.</summary>
