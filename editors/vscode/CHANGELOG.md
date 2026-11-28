@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Variables and parameters (`$account`, including inside `"{ $x }"`) have their own colour, a soft orange (a darker orange in light themes), since many themes leave them in the plain text colour. Map keys, keys in a call (`where(id: ...)`) and flags such as `optional` in `AddField(...)` are coloured like named arguments. Set `editor.semanticTokenColorCustomizations` to pick a different variable colour.
+
 - A path such as `/` passed before a later argument that holds a `/` in quotes (`@api(/, options: { headers: { Cookie: 'a/b' } })`) is no longer coloured as a regex, which had swapped every quote after it and left `->`, `(` and `{` coloured wrongly or red for the rest of the file. A call inside a statement call (`expect($reply->header('x'), ...)`) no longer ends the statement early, and a map key before `{` is no longer coloured as a tag.
 
 - **Run Script** uses `Ctrl+F5` and reports failures in the terminal with file and line links. **Check** reports code diagnostics in Problems.
