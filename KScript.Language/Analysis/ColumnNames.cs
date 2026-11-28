@@ -40,6 +40,21 @@ namespace KScript.Language.Analysis
             }
             table = Unquote(element.GetAttributeValue(source));
             if (table == null) return null;
+            var tables = TablesAt(element, path, disk, out complete, out HashSet<string> partial);
+            // A table only this file's AddField steps mention has more columns than they show.
+            if (partial.Contains(table)) complete = false;
+            return tables.TryGetValue(table, out List<TableColumn> columns) ? columns : null;
+        }
+
+        /// <summary>
+        /// Every table known at <paramref name="element"/>, by name: what the project's earlier migrations (or models)
+        /// make when <paramref name="disk"/> is true, then each step of this file's migration above the element.
+        /// <paramref name="complete"/> is false when an earlier migration couldn't run; <paramref name="partial"/>
+        /// holds tables only this file's AddField steps mention, whose other columns aren't known.
+        /// </summary>
+        public static Dictionary<string, List<TableColumn>> TablesAt(MarkupElement element, string path, bool disk, out bool complete, out HashSet<string> partial)
+        {
+            complete = true;
             var tables = new Dictionary<string, List<TableColumn>>(StringComparer.Ordinal);
             if (disk && path != null && File.Exists(path))
             {
@@ -48,11 +63,10 @@ namespace KScript.Language.Analysis
                 foreach (var t in known.Tables)
                     tables[t.Key] = t.Value.Select(c => new TableColumn(c.Name, c.Type, null)).ToList();
             }
-            var partial = new HashSet<string>(StringComparer.Ordinal);
-            if (Ancestor(element, "Migration") is MarkupElement migration) Replay(migration, element, tables, partial);
-            // A table only this file's AddField steps mention has more columns than they show.
-            if (partial.Contains(table)) complete = false;
-            return tables.TryGetValue(table, out List<TableColumn> columns) ? columns : null;
+            partial = new HashSet<string>(StringComparer.Ordinal);
+            if (element != null && (ElementInfo.BareName(element.Name) == "Migration" ? element : Ancestor(element, "Migration")) is MarkupElement migration)
+                Replay(migration, element, tables, partial);
+            return tables;
         }
 
         /// <summary>Each name in the attribute's value, with its span in the source.</summary>

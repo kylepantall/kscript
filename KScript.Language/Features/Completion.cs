@@ -1121,6 +1121,12 @@ namespace KScript.Language.Features
 
             TypeShape receiver = target == null ? TypeShape.Unknown : InferAt(analysis, region, target);
             List<CompletionItem> items = MethodItems(analysis, receiver, replace, existingArguments);
+            if (UntypedResult(target, receiver))
+            {
+                // A call whose result the editor can't type (@sql(...), $x->first()): only the methods every value
+                // has, rather than every type's, which would offer ->add_days() on a row.
+                items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
+            }
 
             if (pipe)
             {
@@ -1139,6 +1145,13 @@ namespace KScript.Language.Features
             }
             return items;
         }
+
+        /// <summary>
+        /// True when <paramref name="target"/> is a call whose result has no known type. A variable of no known type
+        /// keeps every method, since what it holds comes from the script; a call's result is what its method gives.
+        /// </summary>
+        private static bool UntypedResult(ExprNode target, TypeShape receiver) =>
+            target is MethodCallNode or CommandCallNode or CallNode && receiver.Type == KType.Any && receiver.Kind == null && !receiver.Declared;
 
         /// <summary>
         /// The methods a value of this shape has. The value's own type's methods come first, then the ones every

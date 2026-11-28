@@ -31,6 +31,7 @@ namespace KScript.Language.Analysis
             this.files = PackageSourceFiles.Over(files ?? DiskFileSystem.Instance, this.catalog);
             directory = path != null ? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) : null;
             result = new DocumentAnalysis(source, path, kind, MarkupParser.Parse(source, kind, path));
+            result.ReadsDisk = this.files is not EmptyFileSystem && path != null;
             CodeArguments.Normalise(result.Markup, this.catalog.GetElement);
         }
 
