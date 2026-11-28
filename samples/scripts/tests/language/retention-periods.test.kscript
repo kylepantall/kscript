@@ -1,5 +1,6 @@
 type RetentionPeriod with [duration] {
-  validate: $value >= 1h and $value <= 7d, 'Retention must be between one hour and one week'
+  validate: $value >= 1h and $value <= 7d, 'Retention must be between one hour \
+    and one week'
 
   fn billing_hours() => $value / 1h
 }

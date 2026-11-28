@@ -45,6 +45,10 @@ namespace KScript.LanguageServer
                 }
                 return includeFences ? null : new JsonArray();
             }
+            if (result.Warning != null)
+            {
+                Log($"{doc.Path ?? doc.Uri}: {result.Warning}");
+            }
 
             if (includeFences)
             {

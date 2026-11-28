@@ -22,6 +22,12 @@ namespace KScript.Language.Formatting
         /// <summary>Where the syntax error is, when there is one.</summary>
         public TextSpan? ErrorSpan { get; init; }
 
+        /// <summary>
+        /// Set when only part of the formatting could be done: the full rules would have changed what the file does, so
+        /// only the line layout was tidied. <see cref="Text"/> is still the (partly) formatted text.
+        /// </summary>
+        public string Warning { get; init; }
+
         public bool Succeeded => Text != null;
     }
 

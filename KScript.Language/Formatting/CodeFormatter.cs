@@ -82,7 +82,7 @@ namespace KScript.Language.Formatting
             string lf = body.Replace("\r\n", "\n");
 
             // The full set of rules first; if the result means something else, only the line layout; else nothing.
-            string where = null;
+            string where = null, fullWhere = null;
             foreach (bool full in new[] { true, false })
             {
                 string formatted = Run(lf, options, full, rules);
@@ -91,8 +91,14 @@ namespace KScript.Language.Formatting
                 if (CodeMeaning.Same(original, candidate, out where))
                 {
                     formatted = FormatComponentHtml(candidate, options, rules);
-                    return new FormatResult { Text = bom + (eol == "\n" ? formatted : formatted.Replace("\n", eol)) };
+                    return new FormatResult
+                    {
+                        Text = bom + (eol == "\n" ? formatted : formatted.Replace("\n", eol)),
+                        // Only the layout was tidied, so braces, spacing and wrapping were left: say why, or it looks done.
+                        Warning = full ? null : $"only partly formatted: the full rules would change what it does ({fullWhere}). Please report it.",
+                    };
                 }
+                if (full) fullWhere = where;
             }
             return new FormatResult { Error = $"not formatted: tidying this file would change what it does ({where}). Please report it." };
         }

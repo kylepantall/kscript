@@ -94,7 +94,7 @@ namespace KScript.LanguageServer
                 return 2;
             }
 
-            int changed = 0, failed = 0, formatted = 0;
+            int changed = 0, failed = 0, formatted = 0, warned = 0;
             var cli = new KScript.Output.CliOutput(output);
             foreach (string file in files)
             {
@@ -137,6 +137,11 @@ namespace KScript.LanguageServer
                 }
 
                 formatted++;
+                if (result.Warning != null)
+                {
+                    output.WriteLine($"{shown}(1,1): warning: {result.Warning}");
+                    warned++;
+                }
                 if (result.Text == original)
                 {
                     continue;
@@ -156,7 +161,7 @@ namespace KScript.LanguageServer
 
             // fmt tidies scripts and HTML pages; kscript check also reads Markdown pages, so its count can be higher.
             string files1 = formatted == 1 ? "script or page" : "scripts and pages";
-            if (changed + failed > 0) cli.NewLine();
+            if (changed + failed + warned > 0) cli.NewLine();
             if (check)
             {
                 // Nothing could be read: the error below says so, and "all formatted" would be wrong.
@@ -171,6 +176,10 @@ namespace KScript.LanguageServer
             if (failed > 0)
             {
                 cli.Error($"{failed} file{(failed == 1 ? " has" : "s have")} errors and {(failed == 1 ? "was" : "were")} left alone; kscript check shows the details.");
+            }
+            if (warned > 0)
+            {
+                cli.Warn($"{warned} file{(warned == 1 ? " was" : "s were")} only partly formatted; the warning{(warned == 1 ? "" : "s")} above say{(warned == 1 ? "s" : "")} why.");
             }
             return failed > 0 || (check && changed > 0) ? 1 : 0;
         }

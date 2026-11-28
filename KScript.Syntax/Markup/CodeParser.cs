@@ -1645,11 +1645,12 @@ namespace KScript.Syntax.Markup
                         SkipTrivia(newlines: true);
                         if (Peek(0) == '\'' || Peek(0) == '"')
                         {
-                            // The message is text, as message="..." is in XML: its quotes go.
+                            // The message is text, as message="..." is in XML: its quotes go, and a \ at a line's end
+                            // joins it to the next, as in any string (the formatter breaks long messages that way).
                             int quoteStart = pos;
                             SkipQuoted(Peek(0));
                             TextSpan inner = TextSpan.FromBounds(quoteStart + 1, Math.Max(quoteStart + 1, pos - 1));
-                            AddAttribute(e, "message", DecodedText.Plain(text.Substring(inner.Start, inner.Length), inner.Start), inner, null, '\0');
+                            AddAttribute(e, "message", DecodedText.Plain(LineJoins.Join(text.Substring(inner.Start, inner.Length)), inner.Start), inner, null, '\0');
                         }
                         else
                         {
