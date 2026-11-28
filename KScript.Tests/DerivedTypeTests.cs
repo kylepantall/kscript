@@ -115,6 +115,20 @@ public class DerivedTypeTests
         Assert.Contains("Post.address.city.x: Post.address.city is string, which has no fields.", Fails(Post + "fn g(x: Post.address.city.x) => $x\necho @g('x')"));
     }
 
+    [Fact]
+    public void FieldLinesAndReturnTypesReadUnions()
+    {
+        Assert.Equal("draft 5 6\n", RunCode("""
+            type P {
+              status: draft | live = 'draft'
+              r?: int|uuid
+            }
+            fn next(x: int): int|uuid => $x + 1
+            fn double(x: int) => $x * 2
+            echo "{ P({}).status } { @next(4) } { 3 |> double() }"
+            """));
+    }
+
     [Theory]
     [InlineData("Post.fields", "Post.fields")]
     [InlineData("draft | live", "draft|live")]

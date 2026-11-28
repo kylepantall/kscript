@@ -82,6 +82,8 @@ namespace KScript.Language.Features
             AttributeKind.Enum when a.Options.Count > 0 => string.Join("|", a.Options),
             // A value of one type, such as a length of time: wait(duration: duration).
             AttributeKind.Expression when a.Type != null => a.Type,
+            // The names of fields: hidden: Self.fields[], columns: table.fields[].
+            _ when FieldNameType.Of(a) != null => a.Type,
             AttributeKind.Expression => "any",
             AttributeKind.Template => "text",
             AttributeKind.Bool => "bool",

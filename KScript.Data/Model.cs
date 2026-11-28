@@ -357,6 +357,8 @@ namespace KScript.Data
                         words = e.Names;
                         break;
                     case RecordType:
+                    case UnionType:
+                        // id: int|uuid keeps whichever value it was given.
                         kind = ColumnKind.Json;
                         break;
                     default:

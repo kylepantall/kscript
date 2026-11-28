@@ -115,19 +115,19 @@ namespace KScript.Language.Analysis
             {
                 foreach (var option in ModelOptions(model).Where(o => model.GetAttribute(o.Key) == null))
                 {
-                    ModelFieldKind kind = element.GetAttribute(option.Key)?.ModelFields ?? ModelFieldKind.None;
+                    FieldNameType kind = FieldNameType.Of(element.GetAttribute(option.Key));
                     string[] known = result.ModelOptionFields(model, option.Key).Select(f => f.Name).ToArray();
-                    if (kind == ModelFieldKind.Single)
+                    if (kind is { IsSelf: true, IsList: false })
                         CheckColumnName(modelName, option.Value.Trim(), TrimmedSpan(inherited.Value), "field", known, DiagnosticSeverity.Error);
-                    else if (kind is ModelFieldKind.Groups or ModelFieldKind.List)
+                    else if (kind is { IsSelf: true, IsList: true })
                         foreach ((string name, _) in NameList.Split(option.Value))
                             CheckColumnName(modelName, name, TrimmedSpan(inherited.Value), "field", known, DiagnosticSeverity.Error);
                 }
             }
             foreach (MarkupAttribute option in model.Attributes)
             {
-                ModelFieldKind kind = element.GetAttribute(option.Name)?.ModelFields ?? ModelFieldKind.None;
-                if (kind == ModelFieldKind.None || option.Value == null)
+                FieldNameType kind = FieldNameType.Of(element.GetAttribute(option.Name));
+                if (kind is not { IsSelf: true } || option.Value == null)
                 {
                     continue;
                 }
@@ -140,7 +140,7 @@ namespace KScript.Language.Analysis
                     if (fields.FirstOrDefault(f => f.Name == name) is FieldInfo field)
                         result.NamedColumns.Add(new NamedColumn(span, name, modelName, "field", field.DeclaredType ?? field.Shape?.Display(), field.Declaration));
                 }
-                if (kind == ModelFieldKind.Single)
+                if (!kind.IsList)
                 {
                     string key = option.ValueText.Trim();
                     if (key.Length > 0)
@@ -236,14 +236,14 @@ namespace KScript.Language.Analysis
                 if (columns.FirstOrDefault(c => c.Name == name) is TableColumn column)
                     result.NamedColumns.Add(new NamedColumn(span, name, table, "column", column.Type, column.Declaration));
                 else if (complete)
-                    CheckColumnName(table ?? "The table", name, span, "column", known, DiagnosticSeverity.Warning);
+                    CheckColumnName(table ?? "The table", name, span, "column", known, DiagnosticSeverity.Error);
             }
         }
 
         private void Column(TypeShape record, string name, TextSpan span, bool relationsOnly)
         {
             string[] known = record.Fields.Values.Where(f => !relationsOnly || DataColumns.IsRelation(f)).Select(f => f.Name).ToArray();
-            CheckColumnName(record.Name, name, span, relationsOnly ? "relation" : "field", known, DiagnosticSeverity.Warning);
+            CheckColumnName(record.Name, name, span, relationsOnly ? "relation" : "field", known, DiagnosticSeverity.Error);
         }
 
         private void CheckColumnName(string modelName, string name, TextSpan span, string what, string[] known, DiagnosticSeverity severity)

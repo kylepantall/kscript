@@ -2735,13 +2735,50 @@ namespace KScript.Syntax.Markup
             return TextSpan.FromBounds(start, end);
         }
 
-        /// <summary>Where the type starting at <paramref name="p"/> ends, or -1 if its arguments aren't closed on the line.</summary>
+        /// <summary>
+        /// Where the type starting at <paramref name="p"/> ends, or -1 if its arguments aren't closed on the line. A union
+        /// (<c>draft|live</c>, <c>int | uuid</c>) is one type; <c>|&gt;</c> and <c>||</c> end it.
+        /// </summary>
         private int TypeEnd(int p)
         {
-            int start = p;
-            while (p < text.Length && (Lexer.IsIdentChar(text[p]) || text[p] == '.'))
+            int end = TypeMemberEnd(p);
+            if (end <= p) return end;
+            while (true)
             {
-                p++;
+                int bar = end;
+                while (bar < text.Length && text[bar] is ' ' or '\t') bar++;
+                if (bar >= text.Length || text[bar] != '|' || bar + 1 < text.Length && text[bar + 1] is '|' or '>') return end;
+                int next = bar + 1;
+                while (next < text.Length && text[next] is ' ' or '\t') next++;
+                int member = TypeMemberEnd(next);
+                if (member < 0) return -1;
+                if (member == next) return end;
+                end = member;
+            }
+        }
+
+        /// <summary>One member of a type: a name, a quoted word (<c>'email'</c>) or a bracketed group, then its [], arguments and ?.</summary>
+        private int TypeMemberEnd(int p)
+        {
+            int start = p;
+            if (p < text.Length && text[p] is '\'' or '"')
+            {
+                int close = text.IndexOf(text[p], p + 1);
+                int line = text.IndexOf('\n', p);
+                return close > p && (line < 0 || close < line) ? close + 1 : p;
+            }
+            if (p < text.Length && text[p] == '(')
+            {
+                int close = ClosingBracket(p);
+                if (close < 0) return -1;
+                p = close + 1;
+            }
+            else
+            {
+                while (p < text.Length && (Lexer.IsIdentChar(text[p]) || text[p] == '.'))
+                {
+                    p++;
+                }
             }
             if (p == start)
             {

@@ -15,7 +15,7 @@ namespace KScript.Language.Analysis
     internal sealed record TableColumn(string Name, string Type, TextSpan? Declaration);
 
     /// <summary>
-    /// The one reader of <see cref="AttributeInfo.ColumnsOf"/>: the columns an attribute can name. <c>Index(columns: [...])</c>
+    /// The one reader of the tables a column-name type (<see cref="FieldNameType"/>, such as <c>table.fields[]</c>) reads: the columns an attribute can name. <c>Index(columns: [...])</c>
     /// names the Fields of the CreateTable around it; <c>AddIndex(table: 'posts', columns: [...])</c> and
     /// <c>DropField(table: 'posts', name: ...)</c> name the columns posts has by then: what the project's earlier
     /// migrations make (or its models, for a table no migration makes yet), then each step above it in this file.
@@ -31,7 +31,7 @@ namespace KScript.Language.Analysis
         {
             complete = true;
             table = null;
-            if (attribute?.ColumnsOf is not string source) return null;
+            if (FieldNameType.Of(attribute) is not { IsSelf: false, Source: string source }) return null;
             if (char.IsUpper(source[0]))
             {
                 MarkupElement around = Ancestor(element, source);
