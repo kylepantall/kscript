@@ -1,6 +1,8 @@
 # The KScript language
 
-This is the reference for KScript 2 scripts: the core language every script and page has, the packages you import for the rest, and a few tips for scripts that run on every OS.
+## Introduction
+
+This is the reference for KScript 2 scripts: the core language every script and page has, the packages you import for the rest, and a few tips for scripts that run on every OS. If you're new to KScript, [Getting started](getting-started.md) is a gentler first read.
 
 ## Variables and output
 
@@ -89,9 +91,7 @@ Shorthand tags make a `.ks.xml` file KScript markup rather than strict XML: KScr
 
 ### Early returns instead of else
 
-Inside a function or a loop, end a branch early instead of writing `else`: `return` in a function,
-`continue` or `break` in a loop (they act on a loop in the same function, never on the loop that called it). The main path then stays at the left edge and each special case is dealt with
-first.
+Inside a function or a loop, end a branch early instead of writing `else`: `return` in a function, `continue` or `break` in a loop (they act on a loop in the same function, never on the loop that called it). The main path then stays at the left edge and each special case is dealt with first.
 
 ```kscript try
 fn grade(score: number) {
@@ -107,19 +107,11 @@ fn grade(score: number) {
 echo "{ @grade(82) }"
 ```
 
-`kscript check` and the editor warn about `else` and `elif` with KS6001 there, and at the top of a script when
-every branch before already ends with `return`, `break`, `continue`, `throw` or `exit`. The quick fix
-removes the `else` (or turns `elif` into a separate `if`) and, when the chain is the last statement of the
-function or loop, adds the `return` or `continue` for you. Pages, `<live>` blocks and `for`…`else` (for an
-empty list) are not flagged, since there is nothing to return from. KS6001 comes from the default
-[standard](standards.md), `kscript:recommended`. To turn it off for a project, set
-`"lint": { "rules": { "KS6001": "off" } }` in `kscript.json` (or in a standard your projects share).
+`kscript check` and the editor warn about `else` and `elif` with KS6001 there, and at the top of a script when every branch before already ends with `return`, `break`, `continue`, `throw` or `exit`. The quick fix removes the `else` (or turns `elif` into a separate `if`) and, when the chain is the last statement of the function or loop, adds the `return` or `continue` for you. Pages, `<live>` blocks and `for`…`else` (for an empty list) are not flagged, since there is nothing to return from. KS6001 comes from the default [standard](standards.md), `kscript:recommended`. To turn it off for a project, set `"lint": { "rules": { "KS6001": "off" } }` in `kscript.json` (or in a standard your projects share).
 
 ### Unused code
 
-`kscript check` and the editor also point out code that does nothing. In the editor it is drawn faded, with quick
-fixes to delete it or to rename it with a leading `_`, which marks it as unused on purpose (`_` names are never
-reported).
+`kscript check` and the editor also point out code that does nothing. In the editor it is drawn faded, with quick fixes to delete it or to rename it with a leading `_`, which marks it as unused on purpose (`_` names are never reported).
 
 | Code | What it flags |
 | --- | --- |
@@ -130,9 +122,7 @@ reported).
 | KS6006 | Not unused code, but a style hint: a list of names written as one string in a `.kscript` file (`Middleware(use: "log, cors")`). Write it as an array, `use: [log, cors]`; the quick fix does it for you. XML attributes are text, so `use="log, cors"` is fine there. |
 | KS6008 | Not unused code either: a script in a project that declares a second type, model, enum or error type. Each goes in its own file, named after it, and is imported where it is used; the warning says where to move it (`types/order-status.kscript`). The type the file is named after stays. Scripts outside a project aren't checked. |
 
-The project is the folder with the nearest `kscript.json` and everything under it (hidden folders, `bin`, `obj` and
-`node_modules` are skipped). A script outside a project is checked against the other files in its own folder. A
-function that is part of an API used from outside the project can say so with `@public` in its doc comment:
+The project is the folder with the nearest `kscript.json` and everything under it (hidden folders, `bin`, `obj` and `node_modules` are skipped). A script outside a project is checked against the other files in its own folder. A function that is part of an API used from outside the project can say so with `@public` in its doc comment:
 
 ```kscript
 /// Kept for scripts that still call it.
@@ -140,9 +130,7 @@ function that is part of an API used from outside the project can say so with `@
 fn titlecase(text: string) => $text->upper()
 ```
 
-Like KS6001, these come from the default [standard](standards.md), `kscript:recommended`, as warnings
-(`kscript:strict` makes them errors). A project can change or turn off each one in `kscript.json`, such as
-`"lint": { "rules": { "KS6004": "off" } }`.
+Like KS6001, these come from the default [standard](standards.md), `kscript:recommended`, as warnings (`kscript:strict` makes them errors). A project can change or turn off each one in `kscript.json`, such as `"lint": { "rules": { "KS6004": "off" } }`.
 
 ## Functions
 
