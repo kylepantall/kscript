@@ -58,10 +58,14 @@ namespace KScript.Data.Migrations
         }.Where(a => a != null).ToArray();
 
         private static ElementInfo Step(string name, string description, ContentKind content, string example, params A[] attributes) =>
+            Step(name, description, content, example, stepsOnly: false, attributes);
+
+        private static ElementInfo Step(string name, string description, ContentKind content, string example, bool stepsOnly, A[] attributes) =>
             new ElementInfo(name, description, content, attributes)
             {
                 Context = ElementContext.Script,
                 MustBeInside = Steps,
+                StepsOnly = stepsOnly,
                 Example = "<KScript.Migration>\n  " + example + "\n</KScript.Migration>",
             };
 
@@ -70,6 +74,8 @@ namespace KScript.Data.Migrations
             p.Element(new ElementInfo("Migration", "A migration file, in database/migrations: the steps that change the tables, run in order by kscript db migrate and undone by kscript db rollback. kscript db diff writes them from the models.", ContentKind.Statements)
             {
                 Context = ElementContext.Script,
+                StepsOnly = true,
+                CodeStep = "Run",
                 Example = "<KScript.Migration>\n  <AddField table=\"users\" name=\"bio\" type=\"string\" optional=\"true\" />\n</KScript.Migration>",
             }, run =>
             {
@@ -79,11 +85,10 @@ namespace KScript.Data.Migrations
             });
 
             p.Element(Step("CreateTable", "Makes a table, with a Field for each column, its Index lines and a Key of two columns if it has one.", ContentKind.Statements,
-                "<CreateTable name=\"posts\">\n    <Field name=\"id\" type=\"int\" key=\"true\" auto=\"true\" />\n    <Field name=\"title\" type=\"string\" max=\"200\" />\n  </CreateTable>",
-                new A("name", K.Text, "The table's name.", true) { Literal = true }), run =>
+                "<CreateTable name=\"posts\">\n    <Field name=\"id\" type=\"int\" key=\"true\" auto=\"true\" />\n    <Field name=\"title\" type=\"string\" max=\"200\" />\n  </CreateTable>", stepsOnly: true,
+                new[] { new A("name", K.Text, "The table's name.", true) { Literal = true } }), run =>
             {
                 MigrationPlan plan = Plan(run);
-                if (plan.Table != null) throw run.Error("A CreateTable can't be inside another.", null, "Migration");
                 plan.Table = new TableSpec { Name = run.RequiredRaw("name").Trim() };
                 try
                 {
@@ -203,7 +208,6 @@ namespace KScript.Data.Migrations
                 "<Run>\n    <do>@db('users')->where(name: '')->update(name: 'Guest')</do>\n  </Run>"), run =>
             {
                 MigrationPlan plan = Plan(run);
-                if (plan.Table != null) throw run.Error("Run goes beside CreateTable, not inside it.", null, "Migration");
                 Interpreter interpreter = run.Interpreter;
                 Module module = run.Module;
                 MarkupElement element = run.Element;
@@ -226,6 +230,8 @@ namespace KScript.Data.Migrations
             {
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Migration" },
+                StepsOnly = true,
+                CodeStep = "Run",
                 Example = "<KScript.Migration>\n  <Sql up=\"...\" />\n  <Down>\n    <Sql up=\"...\" />\n  </Down>\n</KScript.Migration>",
             }, run =>
             {

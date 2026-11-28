@@ -265,6 +265,7 @@ namespace KScript.Docs.Mcp
             else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
             if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(x => $"<{x}>"))}.");
             if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(x => $"<{x}>"))}.");
+            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(x => $"<{x}>"))}.");
             if (e.IsLoop) facts.Add("A loop: <break /> and <continue /> work inside.");
             if (e.AllowsExtraAttributes) facts.Add($"Other attributes {e.ExtraAttributesDo}.");
             sb.Append('\n').Append(string.Join(" ", facts)).Append('\n');

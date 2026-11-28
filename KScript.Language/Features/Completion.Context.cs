@@ -257,6 +257,11 @@ namespace KScript.Language.Features
                 };
             }
             List<CompletionItem> items = CodeStatementItems(analysis, parent, previous, replace, followOn: false);
+            if (StepsHolder(parent) != null)
+            {
+                // Migration { } and CreateTable { } hold only their steps: no variables, consts or commands.
+                return items;
+            }
 
             // A statement can start with an assignment or a call on a declared type.
             Scope scope = analysis.ScopeAt(offset);
