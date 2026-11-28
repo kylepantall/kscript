@@ -15,6 +15,11 @@ namespace KScript.Runtime
 
         public string Name { get; }
 
+        /// <summary>What a value of it is, to finish "must be ...": <c>a Status</c>, or for a derived type <c>one of Post's fields</c>.</summary>
+        public string Noun { get => noun ?? "a " + Name; init => noun = value; }
+
+        private readonly string noun;
+
         internal Module Module { get; init; }
         internal int? DeclarationOffset { get; init; }
 
@@ -34,7 +39,7 @@ namespace KScript.Runtime
                 if (match != null) return match;
             }
             string close = value is string text ? KScript.Runtime.Values.Closest(text, Keys) : null;
-            throw new KScriptException($"{what} must be a {Name}: {string.Join(", ", Keys)}. It was {KScript.Runtime.Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty), "Type");
+            throw new KScriptException($"{what} must be {Noun}: {string.Join(", ", Keys)}. It was {KScript.Runtime.Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty), "Type");
         }
     }
 }

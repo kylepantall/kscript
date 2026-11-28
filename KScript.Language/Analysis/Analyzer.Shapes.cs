@@ -855,6 +855,11 @@ namespace KScript.Language.Analysis
         {
             CheckMoneyRates(text, span);
             string name = TypeBase(text);
+            if (KScript.Runtime.DerivedTypes.IsDerivedName(name))
+            {
+                ReferenceDerivedType(text, span);
+                return CheckDerivedType(text, span);
+            }
             if (name.Length == 0 || !Lexer.IsIdentStart(name[0]) || !name.All(Lexer.IsIdentChar))
             {
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{text}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.");

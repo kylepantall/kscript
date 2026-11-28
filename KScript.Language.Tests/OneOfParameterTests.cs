@@ -154,5 +154,17 @@ namespace KScript.Language.Tests
             Assert.Equal("(at: date | after: duration)?", ParameterList.GroupLabel(new[] { "at", "after" }, new[] { "date", "duration" }, true));
             Assert.Equal("add|remove?: file", ParameterList.GroupLabel(new[] { "add", "remove" }, new[] { "file", "file" }, true));
         }
+
+        [Fact]
+        public void GroupsCanHoldUnionTypes()
+        {
+            var problems = new List<ParameterProblem>();
+            List<ParameterEntry> entries = ParameterList.Read("id|slug: int|uuid, (as: draft|live | template: Template), sort: Post.fields(except: [body])", problems);
+            Assert.Empty(problems);
+            Assert.Equal(new[] { "id", "slug", "as", "template", "sort" }, entries.Select(e => e.Name));
+            Assert.Equal(new[] { "int|uuid", "int|uuid", "draft|live", "Template", "Post.fields(except: [body])" }, entries.Select(e => e.Type));
+            Assert.Equal(new[] { 0, 0, 1, 1, -1 }, entries.Select(e => e.Group));
+            Assert.Equal(new[] { true, true, false, false }, entries.Take(4).Select(e => e.GroupSharesType));
+        }
     }
 }

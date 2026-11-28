@@ -155,7 +155,9 @@ namespace KScript.Syntax
             }
             int bar = IndexOf(text, start, end, '|');
             int colon = IndexOf(text, start, end, ':');
-            bool shared = colon < 0 || (bar < colon && IndexOf(text, colon, end, '|') < 0);
+            // id|slug: int|uuid shares a type, whose own bars make a union; text: string | template: Template doesn't.
+            List<int> memberBars = Bars(text, start, end).Where(b => b < colon || HasMemberAfter(text, b, end)).ToList();
+            bool shared = colon < 0 || (bar < colon && !memberBars.Any(b => b > colon));
             if (shared)
             {
                 // add|remove: file, at|after?: date
@@ -185,8 +187,15 @@ namespace KScript.Syntax
             }
             else
             {
-                // text: string | template: Template
-                List<(int Start, int End)> parts = Split(text, start, end, '|');
+                // text: string | template: Template, as: draft|live | template: Template
+                var parts = new List<(int Start, int End)>();
+                int from = start;
+                foreach (int memberBar in memberBars.Where(b => b > colon || b < colon && HasMemberAfter(text, b, end)).OrderBy(b => b))
+                {
+                    parts.Add((from, memberBar));
+                    from = memberBar + 1;
+                }
+                parts.Add((from, end));
                 int marks = 0;
                 foreach ((int ps, int pe) in parts)
                 {

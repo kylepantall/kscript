@@ -334,6 +334,50 @@ The response from https://api.github.com/... doesn't fit Repo (2 problems):
 
 In a `catch`, `$err.problems` is a list of `{ path, field, message }` maps. `Repo->check($data)` returns that list without throwing (empty when the data fits), `Repo.fields` lists the fields, and `Repo->schema()` describes the type as JSON Schema.
 
+### Types from types
+
+A type can be made from another type, so a parameter or field follows the type it's about instead of repeating it. When the type changes, everything made from it changes too, and the editor completes, links and checks the names.
+
+| Form | What it is |
+| --- | --- |
+| `Post.fields` | One of Post's field names, written bare: `title`. A model's own fields (`id`, its keys) and relations count. |
+| `Post.fields(except: [body])` | Fewer names: `except:` drops some, `only:` keeps some, `relations: false` drops relations and `relations: only` keeps only them. |
+| `Post.title` | The type of Post's `title` field, with its rules. `Post.title(max: 80)` adds rules on top. |
+| `Order.address.postcode` | A field of a field. `Order.lines.item` is one item of the list field `lines`. |
+| `Self.fields`, `Self.title` | Inside a `type` or `model`, the type being declared. |
+| `draft\|live` | One of these words, written bare. |
+| `int\|uuid` | A value of either type. A word that names a type is the type; quote it to mean the word: `card\|'email'`. |
+| `(draft\|live)[]` | Brackets group a union, here to make a list of it. |
+
+```kscript try
+type Post {
+  title: string(min: 3)
+  body: string
+  tags: string[]
+  sorted_by: Self.fields = 'title'
+}
+
+fn column(by: Post.fields(except: [tags])) => "sorted by { $by }"
+fn retitle(title: Post.title) => "renamed to { $title }"
+fn tag(tag: Post.tags.item) => "tagged { $tag }"
+fn publish(post: Post, as: draft|live = 'live') => "{ $post.title } is { $as }"
+fn find(id: int|uuid) => "found { $id }"
+
+post = Post({ title: 'Hello', body: '…', tags: [] })
+echo "{ @column(by: body) }, { @retitle('Hello again') }, { @tag('news') }"
+echo "{ @publish($post, as: draft) }, { @find(42) }, { $post.sorted_by }"
+```
+
+A value that doesn't fit is reported the way any typed argument is, listing every name it could be:
+
+```text
+'titel' isn't one of Post's fields. Use title, body, tags or sorted_by.
+'drafty' isn't one of these words. Did you mean draft? Use draft or live.
+The 'id' argument of @find() doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
+```
+
+In a one-of group, a `|` before the colon separates the names and a `|` after it is a union: `id|slug: int|uuid` takes `id:` or `slug:`, either an int or a uuid. In a group whose members have different types, a `|` followed by `name:` starts the next member: `(as: draft|live | template: Template)`.
+
 ## Values and methods
 
 Values are strings, numbers, bools, lists, maps, dates, functions and null, plus values packages add (files, HTTP responses). Every value has methods, called with `->` and chained:
