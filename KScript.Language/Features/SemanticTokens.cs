@@ -223,9 +223,13 @@ namespace KScript.Language.Features
                                 {
                                     tokens.Add(new SemanticToken(span, SemanticTokenType.Method, SemanticTokenModifiers.DefaultLibrary));
                                 }
-                                else if (prev.Is(".") || prev.Is("?.") || next.Is(":"))
+                                else if (prev.Is(".") || prev.Is("?."))
                                 {
                                     tokens.Add(new SemanticToken(span, SemanticTokenType.Property, SemanticTokenModifiers.None));
+                                }
+                                else if (next.Is(":"))
+                                {
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Property, SemanticTokenModifiers.Key));
                                 }
                                 else if (next.Is("("))
                                 {
@@ -312,7 +316,7 @@ namespace KScript.Language.Features
                 for (int i = 0; i < tokens.Count; i++)
                     if (oneOf.TryGetValue(tokens[i].Span.Start, out TextSpan part) && tokens[i].Span.Length == part.Length)
                     {
-                        tokens[i] = new SemanticToken(tokens[i].Span, tokens[i].Type, tokens[i].Modifiers | SemanticTokenModifiers.OneOf);
+                        tokens[i] = new SemanticToken(tokens[i].Span, tokens[i].Type, (tokens[i].Modifiers & ~SemanticTokenModifiers.Key) | SemanticTokenModifiers.OneOf);
                         marked.Add(part.Start);
                     }
                 foreach (TextSpan part in oneOf.Values.Where(p => !marked.Contains(p.Start)))
