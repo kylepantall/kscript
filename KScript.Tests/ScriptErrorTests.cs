@@ -66,7 +66,7 @@ public sealed class ScriptErrorTests : IDisposable
     [InlineData("<kscript><echo>{ 1 + }</echo></kscript>", "Syntax", "Expected a value, found '}'.")]
     [InlineData("<kscript><fn name=\"f\" params=\"a b\" /></kscript>", "Syntax", "'a b' isn't a parameter name.")]
     [InlineData("<kscript><import package=\"KScript.Web\" /><live id=\"x\" /></kscript>", "Context", "<live> only works in pages served by kscript serve")]
-    [InlineData("<kscript><break>x</break></kscript>", "Syntax", "<break> has no content; write it as <break ... />.")]
+    [InlineData("<kscript><break>x</break></kscript>", "Syntax", "<break> doesn't take any content; write it as <break ... />.")]
     [InlineData("<kscript><echo format=\"weird\">x</echo></kscript>", "Syntax", "format=\"weird\" isn't one of: text, json, markdown.")]
     [InlineData("<kscript><echo newline=\"maybe\">x</echo></kscript>", "Syntax", "newline=\"maybe\" should be true or false.")]
     [InlineData("<kscript><if><echo>x</echo></if></kscript>", "Syntax", "<if> needs a test attribute")]

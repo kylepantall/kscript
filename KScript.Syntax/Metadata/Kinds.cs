@@ -105,6 +105,21 @@ namespace KScript.Metadata
         Markup,
     }
 
+    /// <summary>
+    /// The rules every element's content follows, worded once so the editor, <c>kscript check</c> and the runtime
+    /// report them the same way.
+    /// </summary>
+    public static class ContentRules
+    {
+        /// <summary>
+        /// An element whose content is <see cref="ContentKind.Empty"/> was given some: text, elements or, in a .kscript
+        /// file, a <c>{ }</c> body. It is an error, never a warning: the content would otherwise be silently dropped.
+        /// </summary>
+        public static KScript.Syntax.Wording NoContent(string name) => new KScript.Syntax.Wording(
+            $"<{name}> doesn't take any content; write it as <{name} ... />.",
+            $"{name} doesn't take a body; remove the {{ }} after it.");
+    }
+
     /// <summary>Where an element can be used.</summary>
     [Flags]
     public enum ElementContext

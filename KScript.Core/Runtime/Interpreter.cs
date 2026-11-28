@@ -369,7 +369,7 @@ namespace KScript.Runtime
 
                 case ContentKind.Empty:
                     if (e.ChildElements.Any() || (content != null && content.Value.Trim().Length > 0))
-                        throw Located(new KScriptException($"<{info.Name}> has no content; write it as <{info.Name} ... />.", "Syntax"), module, e.ContentSpan.Start);
+                        throw Located(new KScriptException(ContentRules.NoContent(info.Name), "Syntax"), module, e.ContentSpan.Start);
                     break;
 
                 default:

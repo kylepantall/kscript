@@ -396,6 +396,15 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void ABodyOnAStepThatTakesNoneIsAnError()
+        {
+            DocumentAnalysis a = Code("import KScript.Data\n\nMigration {\n  DropTable(name: 'ok') { echo 'ok' }\n}\n");
+            Diagnostic d = Assert.Single(a.Diagnostics, d => d.Code == DiagnosticCodes.StrayText);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+            Assert.Equal("DropTable doesn't take a body; remove the { } after it.", d.Message);
+        }
+
+        [Fact]
         public void RunBlocksAreMigrationStepsAndCompleteThere()
         {
             DocumentAnalysis a = Code("""
