@@ -1,5 +1,7 @@
 # Types and validation
 
+## Introduction
+
 KScript has built-in types for text that means something, called native types: `email`, `url`, `ip`, `country`, `duration`, `color` and [two dozen more](#more-native-types). A value of one of these types is checked and tidied when it is made, and it keeps working as text. You can also make your own types from them. A refinement type adds rules to one type, such as `type Age with [int] { min: 0; max: 150 }`. A joined type puts other types together, such as `type Admin with [User, Auditable]`. A value that passes a type's rules can be used anywhere that type is expected.
 
 ```kscript
@@ -18,6 +20,8 @@ try {
   echo $err.message
 }
 ```
+
+The rest of this page covers each native type, the operators they support, values written without quotes, and how to build types of your own from them.
 
 ## Text with a meaning of its own
 
