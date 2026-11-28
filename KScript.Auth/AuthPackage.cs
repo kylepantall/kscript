@@ -113,6 +113,11 @@ namespace KScript.Auth
             return new FileRecordStore(Path.Combine(data, "users")).All().Select(kv =>
             {
                 var user = new Dictionary<string, object>(kv.Value, StringComparer.Ordinal) { ["id"] = kv.Key };
+                // The files keep dates as text; as dates, they go into a model's date columns on every database.
+                foreach (string field in new[] { "created_at", "updated_at" })
+                {
+                    if (user.GetValueOrDefault(field) is string text && Values.TryDate(text, out DateTime date)) user[field] = date;
+                }
                 return (object)user;
             }).ToList();
         }
@@ -214,7 +219,7 @@ namespace KScript.Auth
                 UsersType, c => new UserStore(App(c)),
                 "<echo>{ @users()->count() } people have signed up</echo>");
             p.Command("file_users", "",
-                "The users kept as files in the app's data folder, as before http.auth.users kept them in a model: each with its id, password_hash and dates. For a migration's Run block that copies them into the User model with the ids they had.",
+                "The users kept as files in the app's data folder, as before http.auth.users kept them in a model: each with its id, password_hash and its created_at and updated_at as dates. For a migration's Run block that copies them into the User model with the ids they had.",
                 KType.List, c => FileUsers(App(c)),
                 "<echo>{ @file_users()->count() } people signed up before the users moved into a model</echo>");
             p.Command("csrf_token", "", "The session's CSRF token. Forms send it back as _token, and scripts as an X-CSRF-Token header.",

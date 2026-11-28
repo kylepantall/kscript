@@ -45,9 +45,9 @@ namespace KScript.Data.Migrations
         /// <summary>The foreign key constraint's name, kept when the table or column is renamed.</summary>
         public string ForeignKeyName { get; init; }
 
-        public ColumnSpec With(string name = null, string foreignKeyName = null) => new ColumnSpec
+        public ColumnSpec With(string name = null, string foreignKeyName = null, bool? nullable = null) => new ColumnSpec
         {
-            Name = name ?? Name, Kind = Kind, Nullable = Nullable, Length = Length, Words = Words, IsKey = IsKey, AutoIncrement = AutoIncrement,
+            Name = name ?? Name, Kind = Kind, Nullable = nullable ?? Nullable, Length = Length, Words = Words, IsKey = IsKey, AutoIncrement = AutoIncrement,
             Default = Default, References = References, ReferencesColumn = ReferencesColumn, OnDelete = OnDelete, ForeignKeyName = foreignKeyName ?? ForeignKeyName,
         };
 

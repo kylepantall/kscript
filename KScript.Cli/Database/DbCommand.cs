@@ -144,6 +144,24 @@ namespace KScript.Databases
             return ExitCodes.Usage;
         }
 
+        /// <summary>
+        /// A required field with no default can't be added to a table with rows. When a Run block after it fills it in,
+        /// it is added optional, and made required once the Run block has filled it.
+        /// </summary>
+        internal static List<Step> FillBeforeRequiring(List<Step> steps)
+        {
+            var result = steps.ToList();
+            for (int i = 0; i < result.Count; i++)
+            {
+                if (result[i] is not AddColumnStep add || add.Column.Nullable || add.Column.Default != null) continue;
+                int fill = result.FindLastIndex(s => s is RunStep r && r.Table == add.Table);
+                if (fill < i) continue;
+                result[i] = new AddColumnStep(add.Table, add.Column.With(nullable: true));
+                result.Insert(fill + 1, new ChangeColumnStep(add.Table, add.Column));
+            }
+            return result;
+        }
+
         private static MigrationPlan PlanOf(List<Step> steps)
         {
             var plan = new MigrationPlan();
@@ -174,6 +192,7 @@ namespace KScript.Databases
                 }
                 return prompt.Confirm(kind == "table" ? $"Was the table {from} renamed to {to}? (No drops {from} and creates {to}.)" : $"Was {table}.{from} renamed to {to}? (No drops {from} and adds {to}.)", false);
             }, backfill: true);
+            steps = FillBeforeRequiring(steps);
             if (steps.Count == 0)
             {
                 cli.NewLine();
@@ -188,7 +207,7 @@ namespace KScript.Databases
             {
                 try
                 {
-                    down = Migrator.Reverse(new MigrationFile { Name = name, Plan = PlanOf(steps) }, current.Clone());
+                    down = FillBeforeRequiring(Migrator.Reverse(new MigrationFile { Name = name, Plan = PlanOf(steps) }, current.Clone()));
                 }
                 catch (KScriptException)
                 {
