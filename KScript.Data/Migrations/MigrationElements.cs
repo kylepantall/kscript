@@ -1,5 +1,6 @@
 using KScript.Metadata;
 using KScript.Runtime;
+using KScript.Syntax.Markup;
 
 using A = KScript.Metadata.AttributeInfo;
 using K = KScript.Metadata.AttributeKind;
@@ -198,6 +199,29 @@ namespace KScript.Data.Migrations
                 return null;
             });
 
+            p.Element(Step("Run", "KScript that runs at its place among the steps, in the migration's transaction: to move rows into a table or column made above it before an old one is dropped. db diff can't see what it does, and rollback needs a Down block to undo it.", ContentKind.Statements,
+                "<Run>\n    <do>@db('users')->where(name: '')->update(name: 'Guest')</do>\n  </Run>"), run =>
+            {
+                MigrationPlan plan = Plan(run);
+                if (plan.Table != null) throw run.Error("Run goes beside CreateTable, not inside it.", null, "Migration");
+                Interpreter interpreter = run.Interpreter;
+                Module module = run.Module;
+                MarkupElement element = run.Element;
+                Scope scope = run.Scope;
+                plan.Add(new RunStep(module.PositionOf(element.Span.Start).Line, interpreter, () =>
+                {
+                    try
+                    {
+                        interpreter.ExecuteChildren(element, scope.Child(), module);
+                    }
+                    catch (KScriptException ex)
+                    {
+                        throw Interpreter.WithLocation(ex, module);
+                    }
+                }));
+                return null;
+            });
+
             p.Element(new ElementInfo("Down", "The steps that undo the migration, run by kscript db rollback in place of undoing each step.", ContentKind.Statements)
             {
                 Context = ElementContext.Script,
@@ -221,9 +245,15 @@ namespace KScript.Data.Migrations
             });
         }
 
-        private static MigrationPlan Plan(ElementRun run) =>
-            run.Host.Items.TryGetValue(MigrationPlan.HostKey, out object plan) && plan is MigrationPlan p ? p
-            : throw run.Error("A migration runs with kscript db migrate (or db rollback), not on its own.", null, "Migration");
+        private static MigrationPlan Plan(ElementRun run)
+        {
+            lock (run.Host.Items)
+            {
+                if (run.Host.Items.TryGetValue(MigrationPlan.HostKey, out object plan) && plan is MigrationPlan p) return p;
+                if (run.Host.Items.ContainsKey(Migrator.RunningKey)) throw run.Error($"{run.Element.Name} goes beside Run {{ }}, not inside it: a Run block holds the code that runs between the steps.", null, "Migration");
+            }
+            throw run.Error("A migration runs with kscript db migrate (or db rollback), not on its own.", null, "Migration");
+        }
 
         private static TableSpec InTable(ElementRun run) =>
             Plan(run).Table ?? throw run.Error($"<{run.Element.Name}> goes inside a CreateTable.", null, "Migration");

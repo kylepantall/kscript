@@ -404,6 +404,55 @@ namespace KScript.Data.Migrations
             w.Line(MigrationWriter.Call("Sql", new[] { ("up", MigrationWriter.Text(Up)) }.Concat(Down == null ? Array.Empty<(string, string)>() : new[] { ("down", MigrationWriter.Text(Down)) }).ToArray()));
     }
 
+    /// <summary>
+    /// KScript that runs against the database at its place among the steps: <c>Run { @db('users')->insert(...) }</c>,
+    /// to move rows while the tables change. It runs in the migration's transaction, so a failure undoes the
+    /// migration's other steps too. db diff can't see what it does, and only a Down block undoes it.
+    /// </summary>
+    internal sealed class RunStep : Step
+    {
+        private readonly Action body;
+
+        /// <param name="line">The line of the file the block starts on, for messages.</param>
+        /// <param name="interpreter">The interpreter that read the file, which runs the block.</param>
+        /// <param name="body">Runs the block, or null for one db diff writes (which only has <paramref name="code"/>).</param>
+        /// <param name="code">The block's lines, for writing it into a migration file.</param>
+        public RunStep(int line, Interpreter interpreter, Action body, IReadOnlyList<string> code = null)
+        {
+            Line = line;
+            Interpreter = interpreter;
+            this.body = body;
+            Code = code ?? Array.Empty<string>();
+        }
+
+        public int Line { get; }
+
+        public Interpreter Interpreter { get; }
+
+        public IReadOnlyList<string> Code { get; }
+
+        public override string Describe() => Line > 0 ? $"Run {{ }} on line {Line.ToString(CultureInfo.InvariantCulture)}" : "Run { }";
+
+        public override void Apply(Schema schema)
+        {
+        }
+
+        /// <summary>None: <see cref="Execute"/> runs it. --pretend shows a comment in its place.</summary>
+        public override IEnumerable<string> Sql(Ddl ddl, Schema before, Schema after, Lookup lookup) => Array.Empty<string>();
+
+        public override IEnumerable<Step> Reverse(Schema before) => null;
+
+        /// <summary>Runs the block.</summary>
+        public void Execute() => (body ?? throw new KScriptException("This Run block was written by db diff and hasn't been read from its file.", "Migration"))();
+
+        public override void Write(MigrationWriter w)
+        {
+            w.Open("Run");
+            foreach (string line in Code) w.Line(line);
+            w.Close();
+        }
+    }
+
     /// <summary>Checks on foreign keys: the table a column points to must be there, and the column takes its key's type.</summary>
     internal static class References
     {
