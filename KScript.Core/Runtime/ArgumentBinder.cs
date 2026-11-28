@@ -438,7 +438,7 @@ namespace KScript.Runtime
                     if (value == null)
                     {
                         problem = slot?.IsEnumList == true
-                            ? new KScriptException($"'{word.Name}' isn't a {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", "Argument")
+                            ? new KScriptException($"'{word.Name}' isn't {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", "Argument")
                             : NotAValue(call, word, null);
                         return null;
                     }
@@ -472,7 +472,7 @@ namespace KScript.Runtime
                 {
                     if (EnumValue(slot, text) is not string canonical)
                     {
-                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"a {slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", "Argument");
+                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", "Argument");
                         return false;
                     }
                     bound[i] = canonical;
@@ -524,7 +524,7 @@ namespace KScript.Runtime
             }
             else if (slot?.IsEnum == true)
             {
-                message = $"'{bare.Name}' isn't " + (slot.TypeName != null ? $"a {slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(bare.Name, slot.Values) + $" Use {Or(slot.Values)}.";
+                message = $"'{bare.Name}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(bare.Name, slot.Values) + $" Use {Or(slot.Values)}.";
             }
             else
             {

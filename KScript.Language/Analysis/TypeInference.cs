@@ -546,6 +546,8 @@ namespace KScript.Language.Analysis
             {
                 return text;
             }
+            // Post.fields(except: [body]) keeps its arguments: they choose the names.
+            if (KScript.Runtime.TypeRef.Parse(text) is KScript.Runtime.TypeRef { IsDerived: true }) return text;
             if (KScript.Runtime.TypeRef.Parse(text) is KScript.Runtime.TypeRef type)
             {
                 int listDepth = type.ListDepth;

@@ -56,6 +56,12 @@ namespace KScript.Runtime
         /// <summary>Just a name: no <c>[]</c> and no <c>?</c>.</summary>
         public bool IsSimple => ListDepth == 0 && !Optional;
 
+        /// <summary>
+        /// A type made from other types (see <see cref="DerivedTypes"/>): <c>Post.fields</c>, <c>Post.title</c>,
+        /// <c>draft|live</c> or <c>int|uuid</c>, with or without arguments (<c>Post.fields(except: [body])</c>).
+        /// </summary>
+        public bool IsDerived => Inline == null && (DerivedTypes.IsDerivedName(Name) || ArgBase?.IsDerived == true);
+
         internal static TypeRef Of(RecordType type, int listDepth = 0, bool optional = false) => new TypeRef(type.Name, listDepth, optional, type);
 
         internal static TypeRef Of(RefinedType type, int listDepth = 0, bool optional = false) => new TypeRef(type.Name, listDepth, optional, type);
@@ -74,7 +80,7 @@ namespace KScript.Runtime
             {
                 if (type.ArgBase != null) { type = type.ArgBase; continue; }
                 if (type.IsBuiltIn) return type.Name;
-                object definition = type.Inline ?? (scope != null && scope.TryGet(type.Name, out object value) ? value : null);
+                object definition = type.Inline ?? (type.IsDerived ? type.TryDerived(scope) : scope != null && scope.TryGet(type.Name, out object value) ? value : null);
                 if (definition is not RefinedType refined) return type.Name;
                 type = refined.Base;
                 scope = refined.Closure;
@@ -129,6 +135,8 @@ namespace KScript.Runtime
         public static TypeRef Parse(string text)
         {
             string t = (text ?? string.Empty).Trim();
+            // draft|int[]: each member of a union has its own [] and ?, so (draft|int)[] is a list of the union.
+            if (DerivedTypes.IsUnion(t)) return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, false, null) : null;
             bool optional = t.EndsWith('?');
             if (optional) t = t.Substring(0, t.Length - 1).TrimEnd();
             // Peel [] and (args) off the end: string(min: 1)[] is a list of such strings, string[](max: 5) a short list.
@@ -144,15 +152,23 @@ namespace KScript.Runtime
                 if (t.EndsWith(')'))
                 {
                     int open = MatchingParen(t);
-                    if (open <= 0) return null;
+                    if (open < 0) return null;
+                    // (int|uuid)[]: brackets around the whole type group it.
+                    if (open == 0) break;
                     suffixes.Add(t.Substring(open));
                     t = t.Substring(0, open).TrimEnd();
                     continue;
                 }
                 break;
             }
-            if (t.Length == 0 || !Lexer.IsIdentStart(t[0]) || !t.All(Lexer.IsIdentChar)) return null;
-            if (Values.IsDeclarable(t) && !KScript.Metadata.NativeTypes.IsNative(t)) t = t.ToLowerInvariant();
+            if (t.StartsWith('(') && t.EndsWith(')'))
+            {
+                t = t.Substring(1, t.Length - 2).Trim();
+                // A group holding a list or optional type keeps it as a whole: (int[]|uuid).
+                if (DerivedTypes.TopLevel(t, '|').Count == 1 && Parse(t) is TypeRef inner && !inner.IsSimple && suffixes.Count == 0) return optional ? inner.WithOptional(true) : inner;
+            }
+            if (DerivedTypes.Canonical(t) is not string name) return null;
+            t = name;
             var type = new TypeRef(t, 0, false, null);
             for (int i = suffixes.Count - 1; i >= 0; i--)
             {
@@ -221,7 +237,33 @@ namespace KScript.Runtime
 
         private string ToItemString() => Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
 
-        public override string ToString() => ToItemString() + string.Concat(Enumerable.Repeat("[]", ListDepth)) + (Optional ? "?" : string.Empty);
+        /// <summary>What a derived type (<c>Post.title</c>, <c>a|b</c>) is in <paramref name="scope"/>, or null when it can't be found.</summary>
+        internal object TryDerived(Scope scope)
+        {
+            if (scope == null) return null;
+            try
+            {
+                return Shapes.Resolve(this, scope, null);
+            }
+            catch (KScriptException)
+            {
+                return null;
+            }
+        }
+
+        private object derived;
+        private Scope derivedScope;
+
+        /// <summary>What a derived type is, worked out once for each scope it is used in.</summary>
+        internal object Derived(Scope scope, Module module)
+        {
+            if (derived != null && derivedScope == scope) return derived;
+            object resolved = DerivedTypes.Resolve(this, scope, module);
+            derivedScope = scope;
+            return derived = resolved;
+        }
+
+        public override string ToString() => (ListDepth > 0 && Args == null && DerivedTypes.IsUnion(Name) ? "(" + Name + ")" : ToItemString()) + string.Concat(Enumerable.Repeat("[]", ListDepth)) + (Optional ? "?" : string.Empty);
     }
 
     /// <summary>One field of a &lt;type&gt;.</summary>
@@ -874,6 +916,8 @@ namespace KScript.Runtime
             {
                 case EnumType:
                     return "word";
+                case UnionType union:
+                    return union.Words.Count > 0 || union.Types.Any(t => RawTextKind(t, union.Scope, union.Module) == "word") ? "word" : null;
                 case RecordType r:
                     return r.ReadsText ? "word" : null;
                 default:
@@ -891,6 +935,7 @@ namespace KScript.Runtime
         internal static object Resolve(TypeRef type, Scope scope, Module module)
         {
             if (type.Inline != null) return type.Inline;
+            if (type.IsDerived) return type.Derived(scope, module);
             if (scope.TryGet(type.Name, out object found) && (found is RecordType || found is EnumType || found is RefinedType))
             {
                 Dependencies.DependencyTrace.Reached(found);
@@ -999,7 +1044,10 @@ namespace KScript.Runtime
             string extraText = run.Raw("extra")?.Trim().ToLowerInvariant() ?? "drop";
             // The loader has already checked extra is one of drop, keep and error.
             ExtraKeys extra = extraText == "keep" ? ExtraKeys.Keep : extraText == "error" ? ExtraKeys.Error : ExtraKeys.Drop;
-            var type = new RecordType(name, run.Raw("description"), extra, run.Scope, run.Module) { DeclarationOffset = run.Element.NameSpan.Start };
+            // The type's own scope knows it as Self, so its fields and methods can say Self.fields.
+            Scope own = run.Scope.Child();
+            var type = new RecordType(name, run.Raw("description"), extra, own, run.Module) { DeclarationOffset = run.Element.NameSpan.Start };
+            own.Declare("Self", type);
             Dictionary<string, string> conflicts = JoinBases(type, with, run, inheritField);
             type.Catches = TypeCatch.Collect(run, type.Bases.SelectMany(b => b.Catches), recordFields: true);
             if (run.Has("pattern"))
@@ -1621,7 +1669,7 @@ namespace KScript.Runtime
                 if (result.Count == 0) ListFilters.RememberEmptyType(result, item.RuntimeName(scope));
                 return result;
             }
-            if (type.Args != null) return MapRefined(value, type.Refined(scope, module), path, field, depth, replaceRates: type.Args.ContainsKey("rates"));
+            if (type.Args != null && !type.IsDerived) return MapRefined(value, type.Refined(scope, module), path, field, depth, replaceRates: type.Args.ContainsKey("rates"));
             if (type.IsBuiltIn && !type.NoDefaults && TypeDefaults.For(module, type.Name) is TypeRules defaults)
             {
                 // The project's defaults for the type (kscript.json "types") are rules on top of it.
@@ -1667,16 +1715,36 @@ namespace KScript.Runtime
 
             object resolved = type.Inline ?? Shapes.Resolve(type, scope, module);
             if (resolved is RefinedType refined) return MapRefined(value, refined, path, field, depth);
+            if (resolved is UnionType union) return MapUnion(value, union, path, field, depth);
             value = Values.Unwrap(value);
             if (resolved is EnumType e)
             {
                 string match = value is string s ? e.Names.FirstOrDefault(n => string.Equals(n, s.Trim(), StringComparison.OrdinalIgnoreCase)) : null;
                 if (match != null) return match;
                 string close = value is string text ? Values.Closest(text, e.Names) : null;
-                Problem(path, field, $"must be a {e.Name} ({string.Join(", ", e.Names)}), but got {Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty));
+                Problem(path, field, $"must be {e.Noun} ({string.Join(", ", e.Names)}), but got {Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty));
                 return null;
             }
             return MapRecord(value, (RecordType)resolved, path, depth);
+        }
+
+        /// <summary>
+        /// A value of a union (<c>draft|int</c>): one of its words, else the first of its types the value fits.
+        /// </summary>
+        private object MapUnion(object value, UnionType union, string path, string field, int depth)
+        {
+            object plain = Values.Unwrap(value);
+            if (plain is string s && union.Words.FirstOrDefault(w => string.Equals(w, s.Trim(), StringComparison.OrdinalIgnoreCase)) is string word) return word;
+            foreach (TypeRef member in union.Types)
+            {
+                var inner = new ShapeMapper(interpreter, union.Scope, union.Module, normalize) { FromRequest = FromRequest };
+                object mapped = inner.Convert(value, true, member, path, field, depth + 1);
+                if (inner.Problems.Count == 0) return mapped;
+            }
+            var members = union.Words.Concat(union.Types.Select(t => t.ToString())).ToList();
+            string close = plain is string text && union.Words.Count > 0 ? Values.Closest(text, union.Words) : null;
+            Problem(path, field, $"needs {DerivedTypes.Or(members)}, but got {Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty));
+            return null;
         }
 
         /// <summary>

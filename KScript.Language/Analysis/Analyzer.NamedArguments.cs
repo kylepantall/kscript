@@ -64,12 +64,14 @@ namespace KScript.Language.Analysis
                 // A group's members are named only, so they come after the others, as the interpreter binds them.
                 fn.Parameters.OrderBy(p => p.InGroup ? 1 : 0).Select(p =>
                 {
+                    // Self.fields is the type of the declaration the function is in.
+                    int at = p.Type != null && KScript.Runtime.DerivedTypes.IsDerivedName(p.Type) ? fn.DeclarationSpan.Start : int.MaxValue;
                     Symbol type = p.Type != null && !KType.Declarable.Contains(p.Type) && p.Type != "number" && p.Type != "date" && p.Type != "any"
-                        ? scope?.Lookup(p.Type, int.MaxValue) : null;
-                    string raw = type?.EnumValues == null ? RawTextKindOf(p.Type, scope, int.MaxValue) : null;
+                        ? scope?.Lookup(p.Type, at) : null;
+                    string raw = type?.EnumValues == null ? RawTextKindOf(p.Type, scope, at) : null;
                     string itemType = p.Type != null && p.Type.EndsWith("[]", StringComparison.Ordinal) ? p.Type.Substring(0, p.Type.Length - 2).Trim() : null;
-                    Symbol item = itemType != null && !KType.Declarable.Contains(itemType) ? scope?.Lookup(itemType, int.MaxValue) : null;
-                    return new ParameterSlot(p.Name, !p.HasDefault && !p.InGroup, false, p.Type == KType.Bool, type?.EnumValues, type?.EnumValues != null ? type.Name : item?.EnumValues != null ? item.Name : null,
+                    Symbol item = itemType != null && !KType.Declarable.Contains(itemType) ? scope?.Lookup(itemType, at) : null;
+                    return new ParameterSlot(p.Name, !p.HasDefault && !p.InGroup, false, p.Type == KType.Bool, type?.EnumValues, type?.EnumValues != null ? type.Noun ?? type.Name : item?.EnumValues != null ? item.Noun ?? item.Name : null,
                         item?.EnumValues, raw, p.Type, ScriptParameter: true, Group: p.Group, GroupOptional: p.GroupOptional);
                 }).ToList(),
             };
@@ -623,7 +625,7 @@ namespace KScript.Language.Analysis
         private void ReportBadValue(string display, ParameterSlot slot, string word, TextSpan span, bool quoted)
         {
             string suggestion = Suggestions.Closest(word, slot.Values);
-            string what = slot.TypeName != null ? $"a {slot.TypeName}" : $"a valid {slot.Name} for {display}";
+            string what = slot.TypeName != null ? (slot.TypeName.StartsWith("one of ", StringComparison.Ordinal) ? slot.TypeName : $"a {slot.TypeName}") : $"a valid {slot.Name} for {display}";
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                 $"'{word}' isn't {what}." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty) + $" Use one of: {string.Join(", ", slot.Values)}.",
                 suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(span, quoted ? "'" + suggestion + "'" : suggestion)) } : null);
