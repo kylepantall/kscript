@@ -309,7 +309,7 @@ public sealed class ConfigTests : IDisposable
     [Fact]
     public void Kscript_json_config_section_takes_any_settings()
     {
-        FileOf("kscript.json", "{ \"config\": { \"environment\": \"prod\", \"files\": [\"app.yaml\"], \"anything\": { \"else\": 1 } } }");
+        FileOf("kscript.json", "{ \"config\": { \"environment\": \"prod\", \"files\": [\"images\"], \"anything\": { \"else\": 1 } } }");
         ProjectConfig project = ProjectConfig.Load(Path.Combine(dir, "kscript.json"));
         Assert.Empty(project.Warnings);
         ConfigOptions options = project.ConfigOptions("prod");

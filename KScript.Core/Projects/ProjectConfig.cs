@@ -1757,7 +1757,46 @@ namespace KScript.Projects
         }
 
         /// <summary>The "config" section holds the app's own settings ($config), so any names are allowed.</summary>
-        private static void ReadConfig(JsonElement e, ProjectConfig config) => Object(e, "config", config);
+        private static void ReadConfig(JsonElement e, ProjectConfig config)
+        {
+            if (!Object(e, "config", config)) return;
+            if (OldConfigFiles(e) is string problem)
+            {
+                // The section is free-form now, so the old list would be read as a value and the files silently skipped.
+                config.Warnings.Add(problem);
+                config.Errors.Add(problem);
+            }
+        }
+
+        /// <summary>
+        /// The message for the shape before 0.35, <c>"config": { "files": ["config/config.kscript", ".env?"] }</c>, or null.
+        /// Only a list of file names counts, so an app's own "files" setting of another shape is left alone.
+        /// </summary>
+        internal static string OldConfigFiles(JsonElement e)
+        {
+            if (!e.TryGetProperty("files", out JsonElement files) || files.ValueKind != JsonValueKind.Array || files.GetArrayLength() == 0) return null;
+            var names = new List<string>();
+            foreach (JsonElement item in files.EnumerateArray())
+            {
+                string name = item.ValueKind == JsonValueKind.String ? item.GetString().Trim().TrimEnd('?') : null;
+                if (string.IsNullOrEmpty(name) || !(name.Contains('.') || name.Contains('/'))) return null;
+                names.Add(name);
+            }
+            var moves = new List<string>();
+            foreach (string name in names)
+            {
+                string file = Path.GetFileName(name.Replace('\\', '/'));
+                if (file.StartsWith(".env", StringComparison.Ordinal)) moves.Add($"{name} is read on its own, for @env()");
+                else if (file.EndsWith(".kscript", StringComparison.Ordinal) || file.EndsWith(".ks.xml", StringComparison.Ordinal))
+                    moves.Add(name is "config.kscript" or "config.ks.xml"
+                        ? $"{name} beside kscript.json is read on its own"
+                        : $"move {name} beside kscript.json as {(file.EndsWith(".ks.xml", StringComparison.Ordinal) ? "config.ks.xml" : "config.kscript")}");
+                else if (file.EndsWith(".yaml", StringComparison.Ordinal) || file.EndsWith(".yml", StringComparison.Ordinal))
+                    moves.Add($"YAML config was removed, so move the values in {name} into this \"config\" section");
+                else moves.Add($"move the values in {name} into this \"config\" section (or kscript.<env>.json's, for one environment)");
+            }
+            return $"config.files was removed in 0.35, so none of these files is loaded and the app runs on its defaults: {string.Join("; ", moves)}. Then delete config.files.";
+        }
 
 
         private static void ReadFormat(JsonElement e, ProjectConfig config)

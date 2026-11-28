@@ -581,6 +581,29 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void The_old_config_files_list_is_an_error_that_says_where_each_file_goes()
+    {
+        Write("old/kscript.json", "{ \"name\": \"old\", \"config\": { \"files\": [\"config/config.kscript\", \".env?\", \"config/app.yaml\"] } }");
+        Write("old/config/config.kscript", "fn configure(environment: string) => { app: { name: \"Repro\" } }\n");
+        Write("old/main.kscript", "echo \"hi\"\n");
+        var (code, output, _) = Kscript("check", Path.Combine(dir, "old"));
+        Assert.Equal(1, code);
+        Assert.Contains("kscript.json: error config.files was removed in 0.35", output);
+        Assert.Contains("move config/config.kscript beside kscript.json as config.kscript", output);
+        Assert.Contains(".env is read on its own", output);
+        Assert.Contains("YAML config was removed", output);
+
+        var run = Kscript(Path.Combine(dir, "old", "main.kscript"));
+        Assert.Contains("config.files was removed in 0.35", run.Err);
+
+        // An app's own "files" value of another shape is only a value.
+        Write("old/kscript.json", "{ \"name\": \"old\", \"config\": { \"files\": { \"max\": 3 }, \"uploads\": [\"a\"] } }");
+        Assert.DoesNotContain("config.files", Kscript("check", Path.Combine(dir, "old")).Out);
+        Write("old/kscript.json", "{ \"name\": \"old\", \"config\": { \"files\": [\"images\", \"videos\"] } }");
+        Assert.DoesNotContain("config.files", Kscript("check", Path.Combine(dir, "old")).Out);
+    }
+
+    [Fact]
     public void Check_fails_a_project_whose_packages_setting_stops_every_script()
     {
         Write("pk/kscript.json", "{ \"packages\": [\"KScript.Nope\"] }");
