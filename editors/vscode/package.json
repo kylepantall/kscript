@@ -443,6 +443,10 @@
         "description": "A part of a one-of parameter group, such as add|remove: file. Its names and bars share one colour."
       },
       {
+        "id": "key",
+        "description": "A named argument or map key, such as id in where(id: 1) or { id: 1 }. Coloured like an element's named arguments."
+      },
+      {
         "id": "signature",
         "description": "A part of a method signature: a fn line with no body, such as fn label(): string;. Shown in italics."
       }
@@ -468,6 +472,9 @@
           ],
           "operator.oneOf": [
             "entity.other.attribute-name.oneof.kscript"
+          ],
+          "property.key": [
+            "entity.other.attribute-name.kscript"
           ],
           "property": [
             "variable.other.property.kscript"
@@ -500,6 +507,9 @@
           ],
           "operator.oneOf": [
             "entity.other.attribute-name.oneof.kscript"
+          ],
+          "property.key": [
+            "entity.other.attribute-name.kscript"
           ],
           "property": [
             "variable.other.property.kscript"
