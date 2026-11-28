@@ -1,0 +1,153 @@
+using KScript.Data.Migrations;
+using KScript.Metadata;
+using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
+
+namespace KScript.Language.Analysis
+{
+    /// <summary>
+    /// A name in an attribute that names fields or columns: <c>hidden: [data]</c> on a model, <c>Index(columns: [note_id])</c>
+    /// in a migration. Hover, go to definition and colouring read these; the analyzer finds them.
+    /// </summary>
+    internal sealed record NamedColumn(TextSpan Span, string Name, string Owner, string What, string Type, TextSpan? Declaration);
+
+    /// <summary>A column a table has where a migration step is, with where this file declares it, if it does.</summary>
+    internal sealed record TableColumn(string Name, string Type, TextSpan? Declaration);
+
+    /// <summary>
+    /// The one reader of <see cref="AttributeInfo.ColumnsOf"/>: the columns an attribute can name. <c>Index(columns: [...])</c>
+    /// names the Fields of the CreateTable around it; <c>AddIndex(table: 'posts', columns: [...])</c> and
+    /// <c>DropField(table: 'posts', name: ...)</c> name the columns posts has by then: what the project's earlier
+    /// migrations make (or its models, for a table no migration makes yet), then each step above it in this file.
+    /// </summary>
+    internal static class ColumnNames
+    {
+        /// <summary>
+        /// The columns the attribute <paramref name="attribute"/> of <paramref name="element"/> can name, or null when
+        /// its table isn't known. <paramref name="complete"/> is false when an earlier migration couldn't run, so a
+        /// column may be missing; <paramref name="table"/> is the table's name.
+        /// </summary>
+        public static List<TableColumn> For(MarkupElement element, AttributeInfo attribute, string path, bool disk, out string table, out bool complete)
+        {
+            complete = true;
+            table = null;
+            if (attribute?.ColumnsOf is not string source) return null;
+            if (char.IsUpper(source[0]))
+            {
+                MarkupElement around = Ancestor(element, source);
+                table = Unquote(around?.GetAttributeValue("name"));
+                return around == null ? null : FieldsOf(around);
+            }
+            table = Unquote(element.GetAttributeValue(source));
+            if (table == null) return null;
+            var tables = new Dictionary<string, List<TableColumn>>(StringComparer.Ordinal);
+            if (disk && path != null && File.Exists(path))
+            {
+                KnownTables known = KnownColumns.Before(path);
+                complete = known.Complete;
+                foreach (var t in known.Tables)
+                    tables[t.Key] = t.Value.Select(c => new TableColumn(c.Name, c.Type, null)).ToList();
+            }
+            var partial = new HashSet<string>(StringComparer.Ordinal);
+            if (Ancestor(element, "Migration") is MarkupElement migration) Replay(migration, element, tables, partial);
+            // A table only this file's AddField steps mention has more columns than they show.
+            if (partial.Contains(table)) complete = false;
+            return tables.TryGetValue(table, out List<TableColumn> columns) ? columns : null;
+        }
+
+        /// <summary>Each name in the attribute's value, with its span in the source.</summary>
+        public static IEnumerable<(string Name, TextSpan Span)> Names(MarkupAttribute attribute, AttributeInfo info)
+        {
+            if (attribute.Value == null) yield break;
+            if (info.IsNameList)
+            {
+                foreach ((string name, int start) in NameList.Split(attribute.ValueText))
+                    yield return (name, attribute.Value.ToSource(new TextSpan(start, name.Length)));
+                yield break;
+            }
+            string text = attribute.ValueText;
+            string one = Unquote(text);
+            if (one == null) yield break;
+            int at = text.IndexOf(one, StringComparison.Ordinal);
+            yield return (one, attribute.Value.ToSource(new TextSpan(at, one.Length)));
+        }
+
+        public static string Unquote(string text)
+        {
+            string t = text?.Trim();
+            if (string.IsNullOrEmpty(t)) return null;
+            if (t.Length >= 2 && t[0] is '\'' or '"' && t[t.Length - 1] == t[0]) t = t.Substring(1, t.Length - 2);
+            return t.Length == 0 ? null : t;
+        }
+
+        private static MarkupElement Ancestor(MarkupElement e, string name)
+        {
+            for (MarkupElement p = e.Parent as MarkupElement; p != null; p = p.Parent as MarkupElement)
+            {
+                if (ElementInfo.BareName(p.Name) == name) return p;
+            }
+            return null;
+        }
+
+        private static List<TableColumn> FieldsOf(MarkupElement table) =>
+            table.Children.OfType<MarkupElement>().Where(f => ElementInfo.BareName(f.Name) == "Field")
+                .Select(f => (Name: Unquote(f.GetAttributeValue("name")), Field: f)).Where(f => f.Name != null)
+                .Select(f => new TableColumn(f.Name, Unquote(f.Field.GetAttributeValue("type")), NameSpan(f.Field)))
+                .ToList();
+
+        private static TextSpan? NameSpan(MarkupElement field, string attribute = "name")
+        {
+            if (field.GetAttribute(attribute) is not { Value: not null } name) return null;
+            string text = name.ValueText;
+            string one = Unquote(text);
+            return one == null ? null : name.Value.ToSource(new TextSpan(text.IndexOf(one, StringComparison.Ordinal), one.Length));
+        }
+
+        /// <summary>Applies the steps of a migration, in order, until the one at <paramref name="at"/> (or the block holding it).</summary>
+        private static bool Replay(MarkupElement block, MarkupElement at, Dictionary<string, List<TableColumn>> tables, HashSet<string> partial)
+        {
+            foreach (MarkupElement step in block.Children.OfType<MarkupElement>())
+            {
+                string kind = ElementInfo.BareName(step.Name);
+                if (step == at || (kind != "CreateTable" && step.Span.Start <= at.Span.Start && at.Span.End <= step.Span.End))
+                {
+                    // Inside a Down block, the steps above it there count after the migration's own.
+                    return kind == "Down" && step != at && Replay(step, at, tables, partial);
+                }
+                string Attr(string name) => Unquote(step.GetAttributeValue(name));
+                switch (kind)
+                {
+                    case "CreateTable" when Attr("name") is string name:
+                        tables[name] = FieldsOf(step);
+                        partial.Remove(name);
+                        break;
+                    case "DropTable" when Attr("name") is string name:
+                        tables.Remove(name);
+                        partial.Remove(name);
+                        break;
+                    case "RenameTable" when Attr("from") is string from && Attr("to") is string to && tables.Remove(from, out List<TableColumn> moved):
+                        tables[to] = moved;
+                        if (partial.Remove(from)) partial.Add(to);
+                        break;
+                    case "AddField" when Attr("table") is string name && Attr("name") is string column:
+                        if (!tables.TryGetValue(name, out List<TableColumn> list))
+                        {
+                            tables[name] = list = new List<TableColumn>();
+                            partial.Add(name);
+                        }
+                        list.RemoveAll(c => c.Name == column);
+                        list.Add(new TableColumn(column, Attr("type"), NameSpan(step)));
+                        break;
+                    case "DropField" when Attr("table") is string name && Attr("name") is string column && tables.TryGetValue(name, out List<TableColumn> dropped):
+                        dropped.RemoveAll(c => c.Name == column);
+                        break;
+                    case "RenameField" when Attr("table") is string name && Attr("from") is string from && Attr("to") is string to && tables.TryGetValue(name, out List<TableColumn> renamed):
+                        int i = renamed.FindIndex(c => c.Name == from);
+                        if (i >= 0) renamed[i] = renamed[i] with { Name = to, Declaration = NameSpan(step, "to") };
+                        break;
+                }
+            }
+            return false;
+        }
+    }
+}

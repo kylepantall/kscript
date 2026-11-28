@@ -97,6 +97,10 @@ namespace KScript.Language.Features
         {
             Cursor cursor = Locate(analysis, offset);
             string text = analysis.Source.Text;
+            if (TableColumnCompletions(analysis, cursor) is List<CompletionItem> columns)
+            {
+                return columns;
+            }
             if (FenceTagCompletions(analysis, offset) is List<CompletionItem> fence)
             {
                 return fence;

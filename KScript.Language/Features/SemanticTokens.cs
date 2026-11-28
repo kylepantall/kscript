@@ -120,6 +120,8 @@ namespace KScript.Language.Features
             var bareQuoted = analysis.BareQuotedReferences;
             foreach (TextSpan span in bareQuoted)
                 tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.None));
+            foreach (NamedColumn column in analysis.NamedColumns)
+                tokens.Add(new SemanticToken(column.Span, SemanticTokenType.Property, SemanticTokenModifiers.None));
             var money = analysis.MoneyLiterals.Values.Distinct().ToDictionary(span => span.Start);
             Dictionary<int, SymbolReference> references = new Dictionary<int, SymbolReference>();
             foreach (SymbolReference r in analysis.References)

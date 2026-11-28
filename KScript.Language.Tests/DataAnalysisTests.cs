@@ -584,5 +584,143 @@ namespace KScript.Language.Tests
                 Directory.Delete(root, recursive: true);
             }
         }
+
+        private static List<CompletionItem> Items(string textWithCaret, string path = null, string trigger = null)
+        {
+            int offset = textWithCaret.IndexOf('‸', StringComparison.Ordinal);
+            string text = textWithCaret.Remove(offset, 1);
+            return Service.GetCompletions(Service.Analyze(text, path ?? Path.Combine(Folder, "app.kscript")), offset, trigger);
+        }
+
+        private static List<string> Columns(string textWithCaret, string path = null, string trigger = null) =>
+            Items(textWithCaret, path, trigger).Select(i => i.Label).ToList();
+
+        private const string NoteFiles = """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'note_files') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'note_id', type: int, references: 'board_notes')
+                Field(name: 'name', type: string, max: 255)
+                Field(name: 'size', type: int)
+
+            """;
+
+        [Fact]
+        public void ColumnListsOfferTheTablesFields()
+        {
+            // The Fields of the CreateTable around Index and Key, without those already listed.
+            Assert.Equal(new[] { "id", "note_id", "name", "size" }, Columns(NoteFiles + "    Index(columns: [‸])\n  }\n}\n", trigger: "["));
+            Assert.Equal(new[] { "id", "note_id", "name", "size" }, Columns(NoteFiles + "    Index(columns: [note_‸])\n  }\n}\n"));
+            Assert.Equal(new[] { "id", "name", "size" }, Columns(NoteFiles + "    Index(columns: [note_id, ‸])\n  }\n}\n", trigger: ","));
+            Assert.Equal(new[] { "id", "name", "size" }, Columns(NoteFiles + "    Key(columns: [note_id,‸ ])\n  }\n}\n"));
+            CompletionItem item = Items(NoteFiles + "    Index(columns: [na‸])\n  }\n}\n").Single(i => i.Label == "name");
+            Assert.Equal("name", item.InsertText);
+            string text = (NoteFiles + "    Index(columns: [na‸])\n  }\n}\n").Replace("‸", string.Empty, StringComparison.Ordinal);
+            Assert.Equal("na", text.Substring(item.ReplaceSpan.Start, item.ReplaceSpan.Length));
+
+            // Steps that name a table: its columns by then, from the steps above in this file.
+            const string Steps = """
+                import KScript.Data
+
+                Migration {
+                  CreateTable(name: 'posts') {
+                    Field(name: 'id', type: int, key, auto)
+                    Field(name: 'title', type: string)
+                    Field(name: 'nick', type: string)
+                  }
+                  AddField(table: 'posts', name: 'views', type: int, default: 0)
+                  RenameField(table: 'posts', from: 'nick', to: 'slug')
+                  DropField(table: 'posts', name: 'title')
+
+                """;
+            Assert.Equal(new[] { "id", "slug", "views" }, Columns(Steps + "  AddIndex(table: 'posts', columns: [‸])\n}\n"));
+            Assert.Equal(new[] { "id", "slug", "views" }, Columns(Steps + "  DropIndex(table: posts, columns: [‸])\n}\n"));
+            CompletionItem drop = Items(Steps + "  DropField(table: 'posts', name: ‸)\n}\n").Single(i => i.Label == "slug");
+            Assert.Equal("'slug'", drop.InsertText);
+            Assert.Equal("slug", Items(Steps + "  ChangeField(table: 'posts', name: 'sl‸', type: string)\n}\n").Single(i => i.Label == "slug").InsertText);
+            Assert.Contains("slug", Columns(Steps + "  RenameField(table: 'posts', from: ‸)\n}\n"));
+            Assert.Equal(new[] { "id", "slug", "views" },
+                Columns(Steps + "  CreateTable(name: 'tags') {\n    Field(name: 'post_slug', type: string, references: 'posts', references_column: ‸)\n  }\n}\n"));
+            Assert.Equal(new[] { "id", "slug", "views" }, Columns(Steps + "  Down {\n    DropIndex(table: 'posts', columns: [‸])\n  }\n}\n"));
+            Assert.Empty(Columns(Steps + "  RenameTable(from: 'posts', to: 'articles')\n  AddIndex(table: 'posts', columns: [‸])\n}\n"));
+            Assert.Equal(new[] { "id", "slug", "views" }, Columns(Steps + "  RenameTable(from: 'posts', to: 'articles')\n  AddIndex(table: 'articles', columns: [‸])\n}\n"));
+            Assert.Empty(Columns(Steps + "  DropTable(name: 'posts')\n  AddIndex(table: 'posts', columns: [‸])\n}\n"));
+            Assert.Empty(Columns(Steps + "  AddIndex(table: 'nope', columns: [‸])\n}\n"));
+            Assert.Empty(Columns(Steps + "  AddIndex(columns: [‸])\n}\n"));
+
+            // The new column's own name isn't one to pick from.
+            Assert.DoesNotContain("slug", Columns(Steps + "  AddField(table: 'posts', name: ‸)\n}\n"));
+
+            // XML gives the same columns.
+            Assert.Equal(new[] { "id", "name" }, Columns(
+                "<kscript><import package=\"KScript.Data\" /><Migration><CreateTable name=\"t\"><Field name=\"id\" type=\"int\" /><Field name=\"name\" type=\"string\" /><Index columns=\"‸\" /></CreateTable></Migration></kscript>",
+                Path.Combine(Folder, "m.ks.xml")));
+        }
+
+        [Fact]
+        public void NamesInFieldListsAreLinkedToTheirFields()
+        {
+            // A model option's names: hover, definition and colour, as for the field itself.
+            const string Model = "import KScript.Data\n\nmodel NoteFile(hidden: [data], index: [name, [name, size]]) extends Timestamps {\n  name: string(max: 255)\n  size: int\n  data: string\n}\n";
+            DocumentAnalysis a = Service.Analyze(Model, Path.Combine(Folder, "app.kscript"));
+            int data = Model.IndexOf("data]", StringComparison.Ordinal);
+            Assert.Equal("**data**: `string`\n\nA field of NoteFile.", Service.GetHover(a, data + 1).Markdown);
+            Assert.Equal(Model.IndexOf("data: string", StringComparison.Ordinal), Assert.Single(Service.GetDefinition(a, data + 1)).Span.Start);
+            Assert.Contains(Service.GetSemanticTokens(a), t => t.Span.Start == data && t.Type == SemanticTokenType.Property);
+            Assert.Equal(3, Service.GetSemanticTokens(a).Count(t => t.Type == SemanticTokenType.Property && Model.Substring(t.Span.Start, t.Span.Length) is "name" or "size" && t.Span.Start < Model.IndexOf('{')));
+
+            // A migration's column names: linked to the Field above, and checked when the table's columns are all known.
+            string text = NoteFiles + "    Index(columns: [note_id, nme])\n  }\n  AddIndex(table: 'note_files', columns: [size])\n  AddField(table: 'other', name: 'x', type: string, optional)\n  AddIndex(table: 'other', columns: [y])\n  DropField(table: 'note_files', name: 'sise')\n}\n";
+            DocumentAnalysis m = Service.Analyze(text, Path.Combine(Folder, "app.kscript"));
+            int noteId = text.IndexOf("note_id,", StringComparison.Ordinal);
+            Assert.Equal("**note_id**: `int`\n\nA column of note_files.", Service.GetHover(m, noteId + 2).Markdown);
+            Assert.Equal(text.IndexOf("note_id'", StringComparison.Ordinal), Assert.Single(Service.GetDefinition(m, noteId + 2)).Span.Start);
+            int size = text.IndexOf("[size]", StringComparison.Ordinal) + 1;
+            Assert.Equal(text.IndexOf("size'", StringComparison.Ordinal), Assert.Single(Service.GetDefinition(m, size + 1)).Span.Start);
+            Assert.Contains(Service.GetSemanticTokens(m), t => t.Span.Start == size && t.Type == SemanticTokenType.Property);
+            string[] messages = m.Diagnostics.Where(d => d.Code == "KS5013").Select(d => d.Message).ToArray();
+            Assert.Equal(new[] { "note_files has no column 'nme'. Did you mean name?", "note_files has no column 'sise'. Did you mean size?" }, messages);
+            Diagnostic typo = m.Diagnostics.First(d => d.Code == "KS5013");
+            Assert.Equal("nme", text.Substring(typo.Span.Start, typo.Span.Length));
+        }
+
+        [Fact]
+        public void ColumnListsKnowTheEarlierMigrationsAndModels()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-columns-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string migrations = Path.Combine(root, "database", "migrations");
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                Directory.CreateDirectory(migrations);
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"columns\" }");
+                File.WriteAllText(Path.Combine(root, "models", "author.kscript"), "import KScript.Data\n\nmodel Author {\n  name: string\n}\n");
+                File.WriteAllText(Path.Combine(migrations, "2026_01_01_000000_notes.kscript"),
+                    "import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    Field(name: 'id', type: int, key, auto)\n    Field(name: 'body', type: string)\n  }\n}\n");
+                File.WriteAllText(Path.Combine(migrations, "2026_01_03_000000_later.kscript"),
+                    "import KScript.Data\n\nMigration {\n  AddField(table: 'notes', name: 'later', type: string, optional)\n}\n");
+                File.WriteAllText(Path.Combine(migrations, "2026_01_04_000000_broken.kscript"), "import KScript.Data\n\nMigration {\n  DropTable(name: 'nope')\n}\n");
+                string path = Path.Combine(migrations, "2026_01_02_000000_index.kscript");
+                const string Text = "import KScript.Data\n\nMigration {\n  AddField(table: 'notes', name: 'title', type: string, optional)\n  AddIndex(table: '‸', columns: [])\n}\n";
+                File.WriteAllText(path, Text.Replace("'‸', columns: []", "'notes', columns: [title]", StringComparison.Ordinal));
+
+                // The migrations before this one, then this file's steps above; a later one isn't run yet.
+                Assert.Equal(new[] { "id", "body", "title" }, Columns(Text.Replace("'‸', columns: []", "'notes', columns: [‸]", StringComparison.Ordinal), path));
+                // A table no migration makes yet: the model's fields.
+                Assert.Contains("name", Columns(Text.Replace("'‸', columns: []", "'authors', columns: [‸]", StringComparison.Ordinal), path));
+                // A file outside the migrations folder sees every migration, up to one that can't run.
+                string other = Path.Combine(root, "scratch.kscript");
+                File.WriteAllText(other, string.Empty);
+                Assert.Equal(new[] { "id", "body", "title", "later" },
+                    Columns("import KScript.Data\n\nMigration {\n  AddIndex(table: 'notes', columns: [‸])\n}\n", other));
+                Assert.Empty(KScript.Data.Migrations.KnownColumns.Before(Path.Combine(Path.GetTempPath(), "x.kscript")).Tables);
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }

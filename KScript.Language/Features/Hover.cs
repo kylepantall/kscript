@@ -58,6 +58,11 @@ namespace KScript.Language.Features
             {
                 return typeName;
             }
+            if (analysis.NamedColumnAt(offset) is NamedColumn column)
+            {
+                string type = column.Type != null ? $": `{column.Type}`" : string.Empty;
+                return new HoverResult($"**{column.Name}**{type}\n\nA {column.What} of {column.Owner ?? "the table"}.", column.Span);
+            }
             Cursor cursor = Locate(analysis, offset);
             if (cursor.InAttributeValue && ShorthandHover(cursor) is HoverResult shorthand)
             {

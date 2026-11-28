@@ -77,6 +77,11 @@ namespace KScript.Language.Analysis
         /// </summary>
         internal HashSet<TextSpan> OneOfSpans { get; } = new HashSet<TextSpan>();
         public List<DocumentLink> Links { get; } = new List<DocumentLink>();
+
+        /// <summary>Field and column names in attributes (<c>hidden: [data]</c>, <c>Index(columns: [note_id])</c>), for hover, definition and colour.</summary>
+        internal List<NamedColumn> NamedColumns { get; } = new List<NamedColumn>();
+
+        internal NamedColumn NamedColumnAt(int offset) => NamedColumns.FirstOrDefault(c => c.Span.Start <= offset && offset <= c.Span.End);
         public Dictionary<Symbol, ExternalLocation> ExternalDeclarations { get; } = new Dictionary<Symbol, ExternalLocation>();
 
         // Model options are checked before relation foreign keys and count fields are added.
