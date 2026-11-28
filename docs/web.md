@@ -1,10 +1,16 @@
 # Web pages: kscript serve
 
-`kscript serve` runs a folder as a website. Every `.html` and `.md` page is a template: KScript elements sit directly in the HTML, `{ expression }` works in text and attributes, and the visitor gets plain HTML.
+## Introduction
+
+`kscript serve` runs a folder as a website. Every `.html` and `.md` page in it is a template: KScript elements sit directly in the HTML, `{ expression }` works in text and attributes, and the visitor gets plain HTML. There is no build step, and no JavaScript to write.
+
+To get started, serve a folder and open it in a browser:
 
 ```sh
-kscript serve "Example Sites/team" --port 8080     # then open http://localhost:8080
+kscript serve "Example Sites/team" --port 8080   # then open http://localhost:8080
 ```
+
+Here is a page that reads a JSON file and lists the people in it:
 
 ```html
 <!-- people.html -->
@@ -26,47 +32,358 @@ kscript serve "Example Sites/team" --port 8080     # then open http://localhost:
 </layout>
 ```
 
-| Element | Use |
-| --- | --- |
-| `<let name value>` / `<let>x = 3</let>` | Declare a variable in the current block. |
-| `<set name value op>` / `<set>x += 1</set>` / `<do>a = 1; b += 2</do>` | Change existing variables. |
-| `<if test>`, `<elif test>`, `<else>` | Branches. `<else>` after a `<for>` runs when the loop had nothing to loop over. |
-| `<for each="p" in="$list" at="i">`, `<for each="key, value" in="$map">` | Loops. `$loop.index` and `$loop.first` are set too. |
-| `<while test>` | Loop while true (stopped after 100,000 runs). |
-| `<match value>` with `<case is="1, 2">`, `<case when="$it gt 9">`, `<default>` | Pick one branch. |
-| `<layout path="_layout.html" title="…">` and `<slot />` | Wrap the page in a layout; extra attributes become variables. |
-| `<my-card user="{$u}">`, `<hero>` | A component from `_components/my-card.kscript`, with `<slot />` for its children. The tag matches the component filename. |
-| `<include path="_part.html">` | Insert another template here. |
-| `<markdown>` | Render Markdown, with `{ }` values escaped. |
-| `<respond status json redirect type header-x>` | Send a different response, e.g. JSON, a 404, or a redirect (`<respond redirect="/thanks" />`). |
+See `Example Sites/team` for a complete site with a layout, a component, a Markdown page, a dynamic route and a JSON endpoint. For controllers, JSON APIs and middleware, add a route file: see [Routes, controllers and middleware](http.md). Routes are matched before pages, and anything they don't match is served as described here.
 
-- **Expressions**: `+ - * / %`, `== !=` (loose: `'3' == 3`), `=== !==` (strict: type and value), `lt le gt ge` (or `> >=`), `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. Use the words `lt`, `le`, `and`, `or` in attributes, since XML can't hold a raw `<` or `&&` there.
-- **Escaping**: `{ value }` is HTML-escaped (Markdown-escaped in `.md` pages); `{! value }` outputs trusted HTML; `{{` and `}}` are literal braces. An attribute that is exactly `{ value }` is left out when the value is `false` or `null`, so `checked="{$done}"` just works.
-- **Markdown pages**: `.md` files can start with `---` front matter (`title: About`, `layout: _layout.html`); its keys become variables. Inline code and fenced code blocks keep their contents literal.
-- **Routing**: `/people` serves `people.html`, `people.md` or `people/index.html`; `/people/42` can match `people/[id].html` (`$request.params.id`). Files and folders starting with `_` or `.` and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`) are never served. `_404.html` is used for missing pages, and can use layouts, components and live blocks like any page.
-- **`$request`** contains `method`, `scheme`, `path`, `url`, `query`, `form`, `headers`, `cookies`, `params` and `body`. For `https://example.com/people?page=2`, `$request.scheme` is `https`, `$request.path` is `/people` and `$request.url` is `/people?page=2`. A locale-prefixed page also receives `$request.locale`. A value in `query` or `form` is text; a name sent more than once (`?tag=a&tag=b`, a group of checkboxes) is a list of texts. For an ordinary form post `body` is the text as sent (`name=Ada&tag=a`); for a form with files it is empty.
-- **Same language as scripts**: pages run on the KScript 2 interpreter, so every KScript.Core command and method works in them. Pages also get KScript.IO, KScript.Markdown and KScript.Web without importing them: `@read_json`, `@read_text`, `@read_markdown` (gives `html`, `title` and `meta`), `@files`, `@exists`, `@markdown`. Other packages are imported at the top of the page, as in a script: `<import package="KScript.Math" as="math" />` and then `{ @math.sqrt(2) }`.
-- **Sharing code with scripts**: `<import path="lib/text.kscript" />` at the top of a page gives it that script's top-level functions and `const` values. `as="text"` (then `@text.shout(...)`) and `names="shout"` work as they do in scripts.
-- **Files**: paths start in the site folder and can't leave it, and page rendering can only read files. A live action in a controller view can write when `http.write_files` permits it.
-- **Safety**: errors show the file and line; endless loops and runaway recursion are stopped. In the production environment (`kscript serve --env production`) a visitor gets a plain `500` page instead, and the message, file and line go to the server's log only.
-- **What can be sent**: a status from 100 to 999, and header values in plain ASCII without line breaks. Anything else is an error page that says which value was wrong, so a visitor's text put in a header can't add a header of its own. A `redirect` to an address with other characters (`/café`) is sent percent-encoded.
+### Live reload
 
-During development, open the site in a browser and save changes to a page, component, script, stylesheet, or asset. Open HTML pages reload automatically. Use `kscript serve --no-reload` to turn it off. Production and compiled sites serve pages without a browser reload script.
+During development, open the site in a browser and save a page, component, script, stylesheet or asset. Open HTML pages reload by themselves. `kscript serve --no-reload` turns that off. Production and compiled sites serve pages without the reload script.
 
 Each request runs your scripts fresh, so a save shows up on the next request without restarting the server. The server doesn't parse every script again for that, though: it parses each script once and keeps the result, and parses a script again only when its text changes. When you save one controller, that controller is the only file parsed again. The pages and route files that import it pick up the new version on the next request. The route table is built again when a route file changes, or any script or file the routes reach does, such as a controller or a config file.
 
-For a containerised development site, add a Compose file and run `kscript serve`. Use `--no-docker` to serve on the host. The bind-mounted source lets the container see edits. Set `serve.docker` in `kscript.json` to make Docker the default. See [Running the development site in Docker](projects.md#running-the-development-site-in-docker).
+For a development site in a container, add a Compose file and run `kscript serve`, which then serves from Docker. `--no-docker` serves on the host instead, and `serve.docker` in `kscript.json` makes Docker the default. See [Running the development site in Docker](projects.md#running-the-development-site-in-docker).
+
+## Templates
+
+### Displaying values
+
+`{ value }` puts a value into the page, HTML-escaped (Markdown-escaped in `.md` pages). `{! value }` puts in trusted HTML as it is, and `{{` and `}}` are literal braces:
+
+```html
+<p>Hello, {$user.name}</p>
+<div>{! $post.html }</div>
+<code>{{ not a value }}</code>
+```
+
+An attribute that is exactly `{ value }` is left out when the value is `false` or `null`, so `checked="{$done}"` just works.
+
+Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
+
+### Variables
+
+`<let>` declares a variable in the current block, and `<set>` changes one. `<do>` runs a few statements:
+
+```html
+<let name="total" value="0" />
+<let>count = 3</let>
+<set name="total" value="$total + 10" />
+<set>count += 1</set>
+<do>count += 1; total = $total + 5</do>
+```
+
+### Conditionals
+
+`<if>`, `<elif>` and `<else>` pick a branch. `<match>` picks one `<case>`, with `<default>` for anything else:
+
+```html
+<if test="$cart->count() == 0">
+  <p>Your cart is empty.</p>
+</if>
+<elif test="$cart->count() == 1">
+  <p>One item.</p>
+</elif>
+<else>
+  <p>{$cart->count()} items.</p>
+</else>
+
+<match value="$order.status">
+  <case is="'paid', 'shipped'">Thanks for your order.</case>
+  <case when="$it == 'refunded'">Refunded.</case>
+  <default>Waiting for payment.</default>
+</match>
+```
+
+### Loops
+
+`<for>` loops over a list, or over a map's keys and values. `at` names the position, and `$loop.index` and `$loop.first` are set too. An `<else>` straight after a `<for>` runs when there was nothing to loop over:
+
+```html
+<ol>
+  <for each="task" in="$tasks" at="i">
+    <li>{$i + 1}. {$task.title}</li>
+  </for>
+  <else>
+    <li>No tasks.</li>
+  </else>
+</ol>
+
+<for each="key, value" in="$settings">
+  <p>{$key}: {$value}</p>
+</for>
+```
+
+`<while test>` loops while its test is true, and stops after 100,000 runs.
+
+### Layouts
+
+`<layout>` wraps the page in a layout. The layout puts the page where its `<slot />` is, and the layout tag's other attributes become variables in it:
+
+```html
+<!-- _layout.html -->
+<html>
+  <head><title>{$title}</title></head>
+  <body><slot /></body>
+</html>
+```
+
+```html
+<!-- about.html -->
+<layout path="_layout.html" title="About us">
+  <h1>About us</h1>
+</layout>
+```
+
+### Components and includes
+
+A tag such as `<my-card>` renders the component in `_components/my-card.kscript`, with `<slot />` for its children. The tag matches the component's file name. `<include>` puts another template in place:
+
+```html
+<my-card user="{$u}">Joined this year</my-card>
+<include path="_footer.html" />
+```
+
+Components are in the [components guide](components.md).
+
+### Markdown
+
+`<markdown>` renders Markdown, with `{ }` values escaped. A `.md` page may start with `---` front matter, such as `title: About` and `layout: _layout.html`, and its keys become variables. Inline code and fenced code blocks keep their contents as written:
+
+```md
+---
+title: About
+layout: _layout.html
+---
+# About {$title}
+
+This page was written in Markdown.
+```
+
+### Sending a different response
+
+`<respond>` sends something other than the page: JSON, another status such as a 404, a redirect, another content type or extra headers:
+
+```html
+<if test="$user == null">
+  <respond redirect="/sign-in" />
+</if>
+<respond status="404" />
+```
+
+A status is from 100 to 999, and header values are plain ASCII without line breaks. Anything else is an error page that says which value was wrong, so a visitor's text put in a header can't add a header of its own. A redirect to an address with other characters, such as `/café`, is sent percent-encoded.
+
+## Routing
+
+The file a URL serves comes from its path. `/people` serves `people.html`, `people.md` or `people/index.html`. A folder or file name in brackets matches any value, so `/people/42` can match `people/[id].html`, where the value is `$request.params.id`.
+
+Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
+
+## The request
+
+`$request` holds the request a page is answering: `method`, `scheme`, `path`, `url`, `query`, `form`, `headers`, `cookies`, `params` and `body`. For `https://example.com/people?page=2`, `$request.scheme` is `https`, `$request.path` is `/people` and `$request.url` is `/people?page=2`:
+
+```html
+<let name="page" value="($request.query.page ?? '1')->to_number(default: 1)" />
+<p>Page {$page} of the people list, at {$request.path}</p>
+```
+
+A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`, or a group of checkboxes) is a list of texts. For an ordinary form post, `body` is the text as sent (`name=Ada&tag=a`). For a form with files it is empty. A page under a locale prefix also gets `$request.locale`.
+
+## KScript in pages
+
+Pages run on the same interpreter as scripts, so every KScript.Core command and method works in them. Pages also get KScript.IO, KScript.Markdown and KScript.Web without importing them: `@read_json`, `@read_text`, `@read_markdown` (which gives `html`, `title` and `meta`), `@files`, `@exists` and `@markdown`. Import other packages at the top of the page, as in a script:
+
+```html
+<import package="KScript.Math" as="math" />
+<p>The square root of 2 is { @math.sqrt(2) }</p>
+```
+
+`<import path>` at the top of a page gives it a script's top-level functions and `const` values. `as="text"` (then `@text.shout(...)`) and `names="shout"` work as they do in scripts:
+
+```html
+<import path="lib/text.kscript" />
+<h1>{ @shout('welcome') }</h1>
+```
+
+### Files, errors and safety
+
+Paths start in the site folder and can't leave it, and rendering a page can only read files. A live action in a controller view may write when `http.write_files` allows it.
+
+Errors show the file and line, and endless loops and runaway recursion are stopped. In the production environment (`kscript serve --env production`), a visitor gets a plain `500` page instead, and the message, file and line go to the server's log only.
+
+## Template props and component scripts
+
+A layout or component may declare the inputs it takes with `<prop>`, at its top level:
+
+```html
+<!-- _layout.html -->
+<prop name="page-title" required />
+<prop name="subtitle" />
+<h1>{$page_title}</h1>
+<slot />
+```
+
+Call the layout with `<layout path="_layout.html" page-title="Home">…</layout>`. The editor suggests the declared props, and reports a missing required value for a known layout path. Rendering checks required props even for a layout path worked out while the page runs. Markdown pages pass layout props in front matter. An optional prop is `null` when it is left out.
+
+### Component scripts
+
+Put `note.kscript` next to `_components/note.html`, and the component's template can call the script's functions. An optional `load(props: map)` function receives the props and gives the template `$data`. The template may also read `$props`, and each prop as its own variable:
+
+```kscript
+fn load(props: map) => { title: $props.title->trim() }
+fn heading(title: string) => $title->upper()
+```
+
+```html
+<!-- _components/note.html -->
+<prop name="title" required />
+<article>{@heading($data.title)}<slot /></article>
+```
+
+The page using the component may pass `onLoad`, a callback that runs on the server with the result of `load` (or `null` when the component has no `load`):
+
+```html
+<Note title="A note" onLoad={fn(data) => @note_loaded($data)}>
+  <p>Content supplied by the page</p>
+</Note>
+```
+
+Loading may run again when the component renders, including during live redraws, so keep render-time callbacks free of lasting writes.
+
+## Reactive pages with `<live>` (no JavaScript)
+
+A `<live>` block reacts to clicks and typing without any JavaScript in the page. Its handlers are KScript statements. The server runs them, and sends back just that block's new HTML:
+
+```html
+<live id="counter">
+  <state name="count" value="0" />
+  <p>{$count}</p>
+  <button on-click="decrement: $count">−</button>
+  <button on-click="increment: $count">+</button>
+</live>
+```
+
+`kscript serve` adds its small runtime (`/_ks/live.js`) to pages that use `<live>`, so pages never include it themselves. Reusable components become live by themselves when their templates use state, handlers, bindings or live directives. Use a `<live>` block in a page, or when a component needs to customize its live root. Every directive and handler is listed in [Page directives](/reference/directives).
+
+See `/demo` in `Example Sites/team` for a counter, live search, a to-do list and a temperature converter, and [`samples/life-lab`](../samples/life-lab) for a game whose rules are a KScript script shared with a terminal version and a desktop app.
+
+### State
+
+`<state name value>` declares the block's state. It travels with the page, signed so the browser can't change it, so the server can restore the block from the browser's next request.
+
+A signed state is not used up: the browser may send the same one again (the back button, a second tab), so a handler that must run only once checks that for itself, for example against the database. Signed state is visible in the page, so keep secrets in server-side values. Add `locked` when only server actions should change a state variable.
+
+`query="page"` starts a state value from the query string and keeps the URL up to date as it changes, which suits filters and pagination. Query-backed state holds text, a number, true or false, or null, and null removes the parameter. Each update replaces the browser's current history entry:
+
+```html
+<live id="people">
+  <state name="page" value="1" query="page" />
+  <button on-click="increment: $page">Next page</button>
+</live>
+```
+
+`session="search-filters"` carries a state value across visits in the same session. Use a separate key for each independent block.
+
+### Handlers
+
+`on-click`, `on-change`, `on-input`, `on-submit`, `on-keydown` and `on-enter` run statements, such as `count += 1; draft = ''`. Inside a loop, the loop variable is there for the handler. `$event.value`, `$event.key` and `$event.checked` describe the browser event:
+
+```html
+<live id="todo">
+  <state name="items" value="[{ id: 1, title: 'Milk' }]" />
+  <for each="item" in="$items">
+    <li>{$item.title} <button on-click="items = $items->reject(fn(i) => $i.id == $item.id)">Remove</button></li>
+  </for>
+</live>
+```
+
+A component's own `<live>` block may also use `on-keyup`, `on-escape`, `on-focusin`, `on-focusout`, `on-cancel`, `on-close`, `on-pointerdown`, `on-pointerup` and `on-pointercancel`. The event then includes `code`, the keyboard modifiers (`alt`, `ctrl`, `meta`, `shift`), `repeat`, the pointer's position (`client_x`, `client_y`, `page_x`, `page_y`), `button`, `pointer_id` and `pointer_type` where they apply. The modifier `prevent: true` cancels the browser's own action before the request: `@on-keydown(call: $save, key: [ctrl, s], prevent: true)`.
+
+A handler's `confirm:` modifier asks before the action runs: `@on-click(delete: $item, confirm: 'Remove this item?')`.
+
+`on-init` runs a handler when the block mounts, and `on-visible` when its element first comes into view. Each runs once per block.
+
+### Binding inputs
+
+`@bind($name)` ties an input to a state variable both ways, and redraws the block as you type:
+
+```html
+<live id="search">
+  <state name="query" value="''" />
+  <input @bind($query) placeholder="Search…">
+  <li @each($people->filter(fn(p) => $p.name->lower()->contains($query->lower())), as: p)>{$p.name}</li>
+</live>
+```
+
+A bound value is what a form control sends: text, a number, true or false, or a list of those. Anything else from the browser is refused with a `422`. A radio group binds to one value, and a multiple select to a list of the selected values. `@bind($draft.title)` updates one field of a state map and keeps its others.
+
+`on:` chooses when an edit sends an update: `@bind($name, on: change)` or `on: blur`. With `on: action`, the value travels with the block's next action.
+
+### Timers
+
+`on-tick="…" every="200ms"` runs a handler every 200 milliseconds for as long as the element is in the block, counted from when the last answer arrived. Give it `@if` to start and stop it:
+
+```html
+<span on-tick="frame += 1" every="100ms" @if($playing)></span>
+```
+
+### Dragging and sorting
+
+To drag one element onto another, mark the source with `@drag(copy: true, value: $item.id)`, handle `on-drop` on the destination, and read `$event.drag_value`. Check the ID and the person's permissions in a handler that saves changes, and offer a keyboard action that does the same.
+
+To reorder siblings, use `on-sort` on their container and a unique `sort-item="{$item.id}"` on each child. People may drag a child, or focus it and press Alt+Up or Alt+Down. `sort-axis="horizontal"` suits left-to-right lists. The handler receives `$event.item`, `$event.from` and `$event.index` (counted from 0), and the proposed `$event.order`. Check the order before saving it.
+
+### Feedback while a request runs
+
+`live-loading` shows a status message while a request runs, `live-disable` disables a control, and `live-offline` shows an offline notice. `live-dirty` shows that an edit hasn't been sent yet, and naming a binding watches only that field. `<span role="alert" live-error></span>` shows a failed request:
+
+```html
+<live id="note">
+  <state name="draft" value="''" />
+  <textarea @bind($draft)></textarea>
+  <button on-click="draft = $draft->trim()" live-disable>Save</button>
+  <p live-loading>Saving…</p>
+  <p live-dirty>Unsaved changes</p>
+  <span role="alert" live-error></span>
+</live>
+```
+
+`lazy` on a live block waits until it comes into view before starting its state and drawing it, and `defer` loads it just after the page is ready. A `<placeholder>` directly inside the block reserves space while it loads.
+
+### Keeping elements
+
+Live updates keep matching elements in place. Give repeated siblings `live-key="{$item.id}"`, so they keep their identity when they're reordered, and use `live-replace` on an element that should be rebuilt on every update. `live-cloak` hides an element until the browser runtime starts. `live-ignore` keeps a widget the browser owns as it is through updates. Keep server handlers and bindings outside that widget.
+
+### Blocks inside blocks, and events between them
+
+A live block may hold another, independent one. Give the inner block a unique, stable ID so it keeps its state when the outer one redraws, and change the ID when a change should start a fresh one. Requests from the inner block carry the signed state of the blocks around it.
+
+`@emit_event('items-changed', data: $item.id, target: 'summary')` in a handler tells another block that something happened. Leave out `target` to tell the whole page. The first matching `on-event` in each block runs. `event-name="items-changed"` filters by name, and the handler reads `$event.name`, `$event.data` and `$event.source`. Check event data before saving a change.
+
+### Uploads, downloads and navigation
+
+A named `<input type="file" name="attachment" live-upload>` sends what was picked with its `on-change` handler, or its form's `on-submit`. The handler receives `$event.files.attachment`, a list with each file's `name`, `type`, `size` and base64 `bytes`. Uploads are limited to 8 MiB per request. Treat file names and types as the browser's word, and check the content before saving it. `live-replace` on the input clears what was picked after the action.
+
+From a handler, `@live_redirect('/account')` goes to another page on the site once the action succeeds, `@live_download('report.txt', bytes: $report->to_base64())` downloads a file, and `@skip_render()` keeps the block's HTML as it is, for an action that only changes state or sends an event.
+
+### How live requests are checked
+
+A live block calls back by asking for its page again with `GET`. A view shown in answer to a `POST` needs a `GET` route at the same address, or better, a redirect to a `GET` page after the `POST`. Without one, the page is an error that says so.
+
+For a controller view, each interaction runs the original route and its middleware again. KScript ties the block's state and actions to the current session, URL and block ID, and checks that a field or action it receives is still on the page before using it. Give each block a unique ID when you render one in a loop, such as `id="profile-{$profile.id}"`. Keep render expressions free of side effects, because the server may evaluate them more than once, and put lasting changes in an action that checks who may make them, or in a model binding.
+
+Set [`KSCRIPT_SECRET`](/reference/environment#env-kscript-secret) so pages keep working when the server restarts.
+
+See the [component guide](components.md) for reusable component classes, more live interactions and client extensions.
 
 ## Model forms
 
-Create a component for an existing model, or create the two files together.
+`kscript make component` may write a component for an existing model, or a model and its component together:
 
 ```sh
-kscript make component NoteCard --model Note --fields title,body   # a component that shows a Note
+kscript make component NoteCard --model Note --fields title,body              # a component that shows a Note
 kscript make model Note --fields "title: string, body: string" --component   # a model, and a component for it
 ```
 
-The first command writes `_components/note-card.kscript`. A page renders it with `<note-card record="{$note}" />`, where `$note` is a model row.
+The first command writes `_components/note-card.kscript`. A page renders it with `<note-card record="{$note}" />`, where `$note` is a model row:
 
 ````kscript
 import KScript.Web
@@ -88,9 +405,11 @@ type NoteCard extends Component {
 }
 ````
 
-The tag passes attributes into fields, which `render()` reads as `$record` or `$.record`. Computed fields such as `$.heading`, local constants, and methods called with `$this->method()` are available to the HTML. The editor completes props on the tag and model fields inside the fence. `Component` requires `fn render()`. Existing HTML and Markdown components also work, and the editor recognises `$record` as an input when a legacy template uses it.
+The tag's attributes fill the component's fields, which `render()` reads as `$record` or `$.record`. Computed fields such as `$.heading`, local constants, and methods called with `$this->method()` are there for the HTML. The editor completes props on the tag, and model fields inside the fence. A `Component` needs `fn render()`. HTML and Markdown components work too, and the editor sees `$record` as an input when an older template uses it.
 
-A component can save edits directly to a [KScript.Data model](data.md). Declare the writable fields and the ownership rule once in the web routes. For example, a `Profile` model in `models/profile.kscript` holds a `user_id` and a `bio`. Its `bio` field can declare a length limit such as `string(max: 500)`.
+### Saving edits to a model
+
+A component may save edits straight to a [KScript.Data model](data.md). Declare the fields that may be written, and who owns the row, once in the web routes. Here a `Profile` model holds a `user_id` and a `bio`:
 
 ```kscript
 import KScript.Http
@@ -100,130 +419,32 @@ Routes {
 }
 ```
 
-Generate the reusable editor after declaring the binding.
+Then generate the editor:
 
 ```sh
-kscript make component ProfileEditor --model-update edit_profile
+kscript make component ProfileEditor --model-update edit_profile   # a form that saves the bio
 ```
 
-Pass the owned row as `<profile-editor record="{$profile}" />`. The generated form has a Save button. Add `--autosave` to the command to save after typing pauses. For a component with its own interactive state, start with `kscript make component OrderDetails --live`.
+Pass the owned row as `<profile-editor record="{$profile}" />`. A protected GET controller loads the signed-in user's row and passes it to the page, which renders `<profile-editor record="{$data.profile}" />`. The [auth sample](../samples/auth-app/README.md) includes this [profile editor](../samples/auth-app/_components/profile-editor.kscript) and its migration. For a component with its own interactive state, start with `kscript make component OrderDetails --live`.
 
-A protected GET controller loads the signed-in user's row and passes it to the page. Render `<profile-editor record="{$data.profile}" />` to use the [profile component](../samples/auth-app/_components/profile-editor.kscript). Its stable live ID identifies the record during a redraw. The scaffold generates a `<live>` wrapper for `--live` and `--model-update`.
+The generated form saves when Save is clicked. Typing leaves the database alone until then. In a live block, Save updates the model in place and a message confirms it. A form outside a live block posts as usual and redirects back, so it works with JavaScript turned off.
 
-**Save on click.** Omit `autosave` for a manual editor. Typing leaves the database untouched until the user chooses Save. In a live block, Save updates the model in place and a status message confirms the write. A standalone form uses a native POST and redirects back to the page. Native submission also works with JavaScript disabled.
+Add `--autosave` to save when typing pauses, after 500 ms, or choose a delay with `autosave="750ms"`. Save still sends pending edits at once. The runtime sends only edited fields, waits for each save to finish, and keeps the draft when validation fails.
 
-**Save while typing.** Add `autosave` for a 500 ms pause, or choose a delay such as `autosave="750ms"`. The example binds this setting to a checkbox. Save submits pending edits immediately in either mode. The runtime sends edited fields, waits for each save to finish, and keeps the draft when validation fails. Live redraws preserve matching editable controls and their caret. Opening the saved bio preview runs the page's protected GET controller again and reads the stored value.
+### How saves are checked
 
-KScript generates the POST handler and includes a CSRF token. Every save checks the session and token, matches the row's `user_id` against the signed-in user's ID, and validates the submitted fields against the model and the binding's allowlist. Use `owner: id` when the row's key is the account ID. Add route middleware to `ModelUpdate` for project-specific permissions. Apply ownership when reading the row as well. Keep custom SQLite files outside the public site or in an underscore-prefixed folder. The [auth sample](../samples/auth-app/README.md) includes this editor and its migration.
+KScript writes the POST handler and includes a CSRF token. Every save checks the session and token, matches the row's `user_id` with the signed-in user's id, and validates the fields against the model and the binding's list of fields. Use `owner: id` when the row's key is the account id, and add route middleware to `ModelUpdate` for permissions of your own. Check ownership when reading the row too. Keep SQLite files of your own outside the public site, or in a folder whose name starts with `_`.
 
-## Docs while you work: --with-docs
+## Docs while you work
 
 `kscript serve --with-docs` also serves these docs on localhost, next to the site, with a page about your project at `/project`:
 
 ```sh
-kscript serve --with-docs
-# Serving /home/me/shop on http://localhost:8080
-# Docs for shop: http://localhost:4180/project
+kscript serve --with-docs   # the site, and the docs with a page about your project
 ```
 
-The project page is built from the project itself, and is rebuilt when a script changes:
+The project page is built from the project itself, and is rebuilt when a script changes. It shows how code is written here (the project's format, standard, layout and lint rules, the packages every script gets, and the folders `kscript make` puts files in), the routes `kscript routes` lists, and every function, type and constant each script declares at its top level, with its `///` doc comment. Search finds them too.
 
-- **How code is written here**: the project's format (`make.syntax`), standard, layout and lint rules, the packages every script gets, and the folders `kscript make` puts files in.
-- **Routes**: what `kscript routes` lists, with what answers each route and its middleware.
-- **Functions, types and constants**: everything each script declares at its top level, with its `///` doc comment (`@param`, `@returns`, `@example`, `@deprecated`), file by file. Search finds them too.
+The docs listen on localhost only, even when the site is served with `--host 0.0.0.0`, because their examples run code. `--docs-port 4190` picks their port (4180, or a free one, otherwise). To have them every time, set `"docs": true` in the `serve` section of kscript.json, and `"docs_port"` to pick the port. `--no-docs` turns them off for one run. Compiled programs never serve the docs, and neither does `kscript serve` in the `production` environment.
 
-Examples show in the project's format, and the switch at the top shows them in the other. The docs listen on localhost only, even when the site is served with `--host 0.0.0.0`, because their examples run code. `--docs-port 4190` picks their port (4180, or a free one, otherwise).
-
-For the same docs as a file, run `kscript docs --project`. It writes `.kscript/docs/project.md`, Markdown that reads well in an editor, on GitHub or in a code review. From then on `kscript watch`, `kscript serve` and saving a script in the editor keep it up to date. Delete `.kscript/docs` to stop.
-
-To have them every time, set `"docs": true` in the `serve` section of kscript.json (and `"docs_port"` to pick the port); `--no-docs` turns them off for one run. The docs are for working on a site: compiled programs (`kscript compile`) never serve them, and neither does `kscript serve` in the `production` environment (`--env production`, or `KSCRIPT_ENV=production`).
-
-For controllers, JSON APIs and middleware, add a route file: see [Routes, controllers and middleware](http.md). Routes are matched before pages, and anything they don't match is served as described here.
-
-See `Example Sites/team` for a complete site with a layout, a component, a Markdown page, a dynamic route and a JSON endpoint.
-
-## Template props and component scripts
-
-Declare required inputs at the top level of a layout or component.
-
-```html
-<!-- _layout.html -->
-<prop name="page-title" required />
-<prop name="subtitle" />
-<h1>{$page_title}</h1>
-<slot />
-```
-
-Call the layout with `<layout path="_layout.html" page-title="Home">…</layout>`. The editor suggests the declared props and reports missing required values for a known layout path. Rendering checks required props even for layout paths computed at runtime. Markdown pages pass layout props in front matter. Optional props default to `null` when omitted.
-
-Place `note.kscript` next to `_components/note.html`. The component template can call the companion's exported functions. An optional `load(props: map)` function receives the props and supplies `$data` to the template. The template can also read `$props` and its individual prop variables.
-
-```kscript
-fn load(props: map) => { title: $props.title->trim() }
-fn heading(title: string) => $title->upper()
-```
-
-```html
-<!-- _components/note.html -->
-<prop name="title" required />
-<article>{@heading($data.title)}<slot /></article>
-```
-
-```html
-<Note title="A note" onLoad={fn(data) => @note_loaded($data)}>
-  <p>Content supplied by the page</p>
-</Note>
-```
-
-`onLoad` is an optional server-side callback defined in the calling page. It receives the result of `load`, or `null` when the component has no load function. Loading can run again when the component renders, including during live redraws, so keep render-time hooks free of persistent writes.
-
-## Reactive pages with `<live>` (no JavaScript)
-
-A `<live>` block reacts to clicks and typing without any JavaScript in the page. Its handlers are KScript statements; the server runs them and sends back just that block's new HTML.
-
-Reusable components become live automatically when their templates use state, event handlers, bindings or live directives. Use a `<live>` block in a page, or when a component needs to customize its live root.
-
-```html
-<live id="counter">
-  <state name="count" value="0" />
-  <p>{$count}</p>
-  <button on-click="decrement: $count">−</button>
-  <button on-click="increment: $count">+</button>
-</live>
-
-<live id="search">
-  <state name="query" value="''" />
-  <input @bind($query) placeholder="Search…">
-  <li @each($people->filter(fn(p) => $p.name->lower()->contains($query->lower())), as: p)>{$p.name}</li>
-</live>
-```
-
-- `<state name value>` declares the block's state. It travels with the page, signed so the browser can't change it, so the server can restore the component from the browser's next request. A signed state is not used up: the browser can send the same one again (the back button, a second tab), so a handler that must run once checks that for itself, for example against the database.
-- A live block calls back by asking for its page again with `GET`. A view shown in answer to a `POST` needs a `GET` route at the same address, or better a redirect to a `GET` page after the `POST`; without one the page is an error that says so.
-- `on-click`, `on-change`, `on-input`, `on-submit`, `on-keydown` and `on-enter` run statements like `count += 1; draft = ''`. Inside a loop, the loop variable is available to the handler (`on-click="items = $items->reject(fn(i) => $i.id == $item.id)"`). `$event.value`, `$event.key` and `$event.checked` describe the browser event.
-- A component can declare its own `<live>` block and use `on-keyup`, `on-escape`, `on-focusin`, `on-focusout`, `on-cancel`, `on-close`, `on-pointerdown`, `on-pointerup` and `on-pointercancel`. The event includes `code`, keyboard modifiers (`alt`, `ctrl`, `meta`, `shift`), `repeat`, pointer coordinates (`client_x`, `client_y`, `page_x`, `page_y`), `button`, `pointer_id` and `pointer_type` where applicable. The handler modifier `prevent: true` cancels the browser's own action before the request, as in `@on-keydown(call: $save, key: [ctrl, s], prevent: true)`.
-- To drag one element onto another, mark the source `@drag(copy: true, value: $item.id)` and handle `on-drop` on the destination. Read `$event.drag_value`. Validate the ID and permissions in a handler that saves changes. Offer a keyboard action for the same operation.
-- To reorder siblings, use `on-sort` on their container and a unique `sort-item="{$item.id}"` on each child. Users can drag a child or focus it and press Alt+Up or Alt+Down. Set `sort-axis="horizontal"` for left-to-right lists. The action receives `$event.item`, zero-based `$event.from` and `$event.index`, and the proposed `$event.order` list. Validate the order before saving it.
-- `on-tick="…" every="200ms"` runs a handler every 200 milliseconds for as long as that element is in the block, counted from when the last answer arrived. Give it `@if` to start and stop it: `<span on-tick="frame += 1" every="100" @if($playing)></span>`.
-- `@bind($name)` ties an input to a state variable both ways and redraws the block as you type. A bound value is what a form control sends: text, a number, true or false, or a list of those. Anything else from the browser is refused with a `422`.
-- A radio group binds to a single value. A multiple select binds to a list of selected values. Give `@bind` an `on:` option to choose when an edit triggers an update: `@bind($name, on: change)` or `on: blur`. With `on: action`, the value travels with the next component action.
-- Use `@bind($draft.title)` to update an existing field in a live state map while retaining its other fields.
-- Add `query="page"` to `<state name="page" value="1" />` to initialize it from the query string and reflect changes in the URL. Use this for filters or pagination. Query-backed state holds text, a number, a boolean or null. Null clears the parameter. Each update replaces the browser's current history entry.
-- Use `session="search-filters"` to carry a state value across visits in the current session. Use a separate key for independent instances. Add `locked` when only server actions should change a state variable. Signed state is visible in the page, so keep secrets in server-side values.
-- Use `on-init` to run a handler when the block mounts and `on-visible` when its element first enters the viewport. Each runs once per block. Use `live-loading` for a status message, `live-disable` to disable a control during a request, `live-offline` to display an offline notice, and a handler's `confirm:` modifier (`@on-click(delete: $item, confirm: 'Remove this item?')`) to ask before an action.
-- Add `lazy` to a live block to defer its state initialization and rendering until it enters the viewport. Add `defer` to load it just after the initial document is ready. Put optional `<placeholder>` markup directly inside the block to reserve space while it loads.
-- Live updates retain matching DOM nodes. Add `live-key="{$item.id}"` to repeated siblings so they keep their identity when reordered. Use `live-replace` on an element that should be rebuilt on every update.
-- Use `live-dirty` to show an unsent edit notice. Set it to a binding name to watch only that field. Use `live-cloak` to hide an element until the browser runtime starts. Use `live-ignore` on a client-owned widget whose markup should survive updates. Keep server event controls and bindings outside that widget.
-- You can place an independent live block inside another live component. Give the child a unique, stable ID so it keeps its state through parent renders. Change the child's ID when a parent change should mount a fresh instance. Requests from a child carry the signed ancestor state used to render it.
-- Use `@emit_event('items-changed', data: $item.id, target: 'summary')` in a live handler to notify another block. Omit `target` to broadcast to the page. The first matching `on-event` in each block runs. Use `event-name="items-changed"` to filter by name and read `$event.name`, `$event.data` and `$event.source` in the handler. Validate event data before persisting a change.
-- A named `<input type="file" name="attachment" live-upload>` sends its selection with its `on-change` handler or its form's `on-submit` handler. The handler receives `$event.files.attachment`, a list with `name`, `type`, `size` and base64 `bytes` for each file. Uploads are limited to 8 MiB per request. Treat filenames and media types as client input and validate the content before saving it. Use `live-replace` on the input to reset the selection after the action.
-- Add `<span role="alert" live-error></span>` to display a failed request. Call `@live_redirect('/account')` from a live action to navigate to a same-site path after it succeeds.
-- Call `@skip_render()` for an action that should update state or send an event while keeping its current HTML.
-- Call `@live_download('report.txt', bytes: $report->to_base64())` to download a generated file from a component action.
-- `kscript serve` adds its small runtime (`/_ks/live.js`) to pages that use `<live>`; pages never include it themselves. Set `KSCRIPT_SECRET` so pages keep working across server restarts.
-
-When you use `kscript serve`, a live component posts back to the GET URL that rendered it. For a controller view, each interaction runs the original route and its middleware again. KScript binds the component state and actions to the current session, URL and component ID. It checks that a submitted field or action is still rendered before using it. Use a unique ID per instance when rendering a component in a loop, for example `id="profile-{$profile.id}"`. Keep render expressions free of side effects because the server may evaluate them more than once. Put persistent changes in an authorized action or model binding. State and action arguments travel in the HTML and are readable by the browser.
-
-See `/demo` in `Example Sites/team` for a counter, live search, a to-do list and a temperature converter, and [`samples/life-lab`](../samples/life-lab) for a game whose rules are a KScript script shared with a terminal version and a desktop app.
-
-See the [component guide](components.md) for reusable component classes, advanced live interactions, and client extensions.
+For the same docs as a file, run `kscript docs --project`. It writes `.kscript/docs/project.md`, Markdown that reads well in an editor, on GitHub or in a code review. From then on, `kscript watch`, `kscript serve` and saving a script in the editor keep it up to date. Delete `.kscript/docs` to stop.
