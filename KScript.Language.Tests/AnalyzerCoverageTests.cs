@@ -55,6 +55,14 @@ namespace KScript.Language.Tests
                 $"Expected {code} with '{fragment}', got:\n" + Describe(a));
         }
 
+        [Fact]
+        public void ContentOnAnElementThatTakesNoneIsAnError()
+        {
+            Diagnostic d = Assert.Single(Check("<for each=\"i\" in=\"[1]\"><echo>{$i}</echo><break><echo>x</echo></break></for>").Diagnostics, d => d.Code == DiagnosticCodes.StrayText);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+            Assert.Equal("<break> doesn't take any content; write it as <break ... />.", d.Message);
+        }
+
         [Theory]
         [InlineData("<fn value=\"1\" />", DiagnosticCodes.MissingAttribute, "<fn> needs the 'name' attribute")]
         [InlineData("!<echo>hi</echo>", DiagnosticCodes.MisplacedElement, "Scripts start with <kscript>.")]

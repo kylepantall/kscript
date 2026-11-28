@@ -953,8 +953,8 @@ namespace KScript.Language.Analysis
                     MarkupNode content = e.Children.FirstOrDefault(c => !(c is MarkupComment) && !(c is MarkupText t && t.IsWhitespace));
                     if (content != null)
                     {
-                        Report(content is MarkupElement ce ? ce.NameSpan : TrimmedSpan(((MarkupText)content).Content), DiagnosticSeverity.Warning,
-                            DiagnosticCodes.StrayText, $"<{e.Name}> doesn't take any content; write <{e.Name} ... />.");
+                        Report(content is MarkupElement ce ? ce.NameSpan : TrimmedSpan(((MarkupText)content).Content), DiagnosticSeverity.Error,
+                            DiagnosticCodes.StrayText, ContentRules.NoContent(e.Name));
                     }
                     break;
 
