@@ -678,7 +678,7 @@ public sealed class MigrationTests : DataFixture
 
             model Note {
               title: string
-              owner?: string
+              owner: string
             }
 
             fn author() => User->first()
@@ -687,7 +687,7 @@ public sealed class MigrationTests : DataFixture
         Ok("migrate");
         Keep("""
             $db->sql("insert into users (name, email, password) values ('Ann', 'ann@example.com', 'x')")
-            $db->sql("insert into notes (title, owner) values ('mine', 'user:1'), ('theirs', 'guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966'), ('nobody', null)")
+            $db->sql("insert into notes (title, owner) values ('mine', 'user:1'), ('theirs', 'guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966')")
             """);
         FileOf("models/note.kscript", """
             import KScript.Data
@@ -704,16 +704,22 @@ public sealed class MigrationTests : DataFixture
         Assert.Contains("->insert({ id: $guest, created_at: @now(), updated_at: @now() })", written);
         Assert.Contains("->update(owner: \"user:{ $row.user_id }\")", written);
         Assert.Contains("Down {", written);
+        // owner was required: the Down block adds it optional, fills it, then makes it required again, so rollback
+        // works on a table with rows.
+        string down = written.Substring(written.IndexOf("Down {", StringComparison.Ordinal));
+        Assert.Contains("AddField(table: 'notes', name: 'owner', type: string, optional)", down);
+        Assert.Contains("ChangeField(table: 'notes', name: 'owner', type: string)", down);
+        Assert.True(down.IndexOf("Run {", StringComparison.Ordinal) < down.IndexOf("ChangeField(table: 'notes', name: 'owner'", StringComparison.Ordinal), down);
         Assert.True(written.IndexOf("Run {", StringComparison.Ordinal) < written.IndexOf("DropField(table: 'notes', name: 'owner')", StringComparison.Ordinal), written);
 
         Ok("migrate");
-        Assert.Equal("mine 1 -|theirs - 7db08f23-2860-4a36-a5d3-f2e8b8b24966|nobody - -|guests 1", Keep("""
+        Assert.Equal("mine 1 -|theirs - 7db08f23-2860-4a36-a5d3-f2e8b8b24966|guests 1", Keep("""
             rows = $db->sql('select * from notes order by id')->map(fn(n) => "{ $n.title } { $n.user_id ?? '-' } { $n.guest_id ?? '-' }")
             echo $rows->join('|') + "|guests { $db->sql('select count(*) as n from guests')[0].n }"
             """));
 
         Ok("rollback");
-        Assert.Equal("user:1|guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966|-", Keep("""
+        Assert.Equal("user:1|guest:7db08f23-2860-4a36-a5d3-f2e8b8b24966", Keep("""
             echo $db->sql('select owner from notes order by id')->map(fn(n) => $n.owner ?? '-')->join('|')
             """));
     }
@@ -723,7 +729,7 @@ public sealed class MigrationTests : DataFixture
     {
         FileOf("kscript.json", """{ "name": "blog", "http": { "auth": { "users": "User", "folder": "storage/auth" } } }""");
         FileOf("storage/auth/users/7db08f23-2860-4a36-a5d3-f2e8b8b24966.json", """
-            { "name": "Ann", "email": "ann@example.com", "password_hash": "$argon2id$v=19$x", "created_at": "2026-01-01 10:00:00", "updated_at": "2026-01-02 10:00:00" }
+            { "name": "Ann", "email": "ann@example.com", "password_hash": "$argon2id$v=19$x", "created_at": "2026-01-01T10:00:00Z", "updated_at": "2026-01-02T10:00:00Z" }
             """);
         // User published into the project, with a uuid key so the ids stay what they were.
         FileOf("models/user.kscript", """
@@ -765,6 +771,12 @@ public sealed class MigrationTests : DataFixture
         Assert.Equal("7db08f23-2860-4a36-a5d3-f2e8b8b24966 Ann $argon2id$v=19$x", Keep("""
             u = $db->sql('select * from users')[0]
             echo "{ $u.id } { $u.name } { $u.password }"
+            """));
+        // The files' dates come as dates, so they go into date columns on Postgres and MySQL too.
+        Assert.Equal("true true", Keep("""
+            import KScript.Auth
+            u = @file_users()[0]
+            echo "{ $u.created_at->is_a(date) } { $u.updated_at->is_a(date) }"
             """));
         Ok("rollback", "--steps", "1");
         Assert.Equal("0", Keep("echo $db->sql('select count(*) as n from users')[0].n"));
