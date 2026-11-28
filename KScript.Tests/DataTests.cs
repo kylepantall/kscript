@@ -91,6 +91,26 @@ public abstract class DataFixture : IDisposable
 public sealed class DataModelTests : DataFixture
 {
     [Fact]
+    public void WordUnionsAreEnumColumnsAndTypeUnionsKeepTheirValue()
+    {
+        string[] lines = Lines("""
+            model Post {
+              title: string
+              status: draft|live = 'draft'
+              ref?: int|uuid
+              sort: Self.fields = 'title'
+            }
+            $db->create_table(Post)
+            Post->create(title: 'A', status: live, ref: 5, sort: status)
+            post = Post->first()
+            echo "{ $post.status } { $post.ref } { $post.sort }"
+            echo Post->where(status: live)->count()
+            """);
+        Assert.Equal(new[] { "live 5 status", "1" }, lines);
+        Assert.Contains("$.status: must be one of these words (draft, live), but got the string 'gone'.", Fails("model Post {\n  status: draft|live = 'draft'\n}\n$db->create_table(Post)\nPost->create(status: gone)").Message);
+    }
+
+    [Fact]
     public void ModelMixinsAndModelBasesShareFieldsAndOptionsWithoutSharingTables()
     {
         string[] lines = Lines("""

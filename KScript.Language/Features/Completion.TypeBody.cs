@@ -133,9 +133,9 @@ namespace KScript.Language.Features
                     Detail = "model option",
                     Documentation = a?.Description,
                     // A flag is on by being named: model User(timestamps).
-                    InsertText = a?.Kind == AttributeKind.Bool ? name : a?.ModelFields is ModelFieldKind.List or ModelFieldKind.Groups ? name + ": [$1]" : name + ": \"$1\"",
+                    InsertText = a?.Kind == AttributeKind.Bool ? name : FieldNameType.Of(a) is { IsSelf: true, IsList: true } ? name + ": [$1]" : name + ": \"$1\"",
                     IsSnippet = a?.Kind != AttributeKind.Bool,
-                    SuggestAgain = a?.ModelFields is ModelFieldKind.Single or ModelFieldKind.List or ModelFieldKind.Groups,
+                    SuggestAgain = FieldNameType.Of(a) is { IsSelf: true },
                     ReplaceSpan = replace,
                     SortText = "0" + name,
                 });
@@ -250,12 +250,12 @@ namespace KScript.Language.Features
                     Label = v, Kind = CompletionKind.Value, Detail = setting, ReplaceSpan = replace, SortText = v == "true" ? "0" : "1",
                 }).ToList() : new List<CompletionItem>();
             }
-            if (option == null || option.ModelFields == ModelFieldKind.None) return new List<CompletionItem>();
+            if (FieldNameType.Of(option) is not { IsSelf: true } names) return new List<CompletionItem>();
 
             int beforeWord = wordStart;
             if (beforeWord > start && text[beforeWord - 1] is '\'' or '"') beforeWord--;
             while (beforeWord > start && char.IsWhiteSpace(text[beforeWord - 1])) beforeWord--;
-            bool single = option.ModelFields == ModelFieldKind.Single;
+            bool single = !names.IsList;
             bool startList = !single && wordStart == start;
             if (startList)
             {
@@ -282,7 +282,7 @@ namespace KScript.Language.Features
                     if (text[i] == '[') depth++;
                     else if (text[i] == ']') depth--;
                 }
-                if (depth < 1 || depth > (option.ModelFields == ModelFieldKind.Groups ? 2 : 1)) return new List<CompletionItem>();
+                if (depth < 1 || depth > (names.Shape == FieldNameShape.Groups ? 2 : 1)) return new List<CompletionItem>();
                 MarkupAttribute attr = model.GetAttribute(setting);
                 int limit = attr?.Span.End ?? offset;
                 int groupStart = depth == 1 ? start : text.LastIndexOf('[', beforeWord - 1);
