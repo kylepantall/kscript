@@ -353,6 +353,19 @@ namespace KScript.Language.Tests
         private static IEnumerable<OutlineItem> Flatten(IEnumerable<OutlineItem> items) => items.SelectMany(i => new[] { i }.Concat(Flatten(i.Children)));
 
         [Fact]
+        public void KeysAreMarkedSoEditorsColourThemLikeNamedArguments()
+        {
+            string text = "let account = { id: 1, name: 'Ada' }\nlet row = {\n  id: $account.id,\n  label: \"{ $account.name }\",\n}\n";
+            DocumentAnalysis a = Service.Analyze(text, "test.kscript");
+            List<SemanticToken> tokens = Service.GetSemanticTokens(a);
+            List<string> keys = tokens.Where(t => t.Modifiers.HasFlag(SemanticTokenModifiers.Key)).Select(t => a.Source[t.Span]).ToList();
+            Assert.Equal(new[] { "id", "name", "id", "label" }, keys);
+            // .id and .name are field access, not keys.
+            Assert.Equal(2, tokens.Count(t => t.Type == SemanticTokenType.Property && !t.Modifiers.HasFlag(SemanticTokenModifiers.Key)));
+            Assert.Contains("key", KScript.LanguageServer.KScriptLanguageServer.TokenModifiers);
+        }
+
+        [Fact]
         public void SemanticTokensAreOrderedAndClassified()
         {
             DocumentAnalysis a = Service.Analyze(Script("<let name=\"n\" value=\"1 + @length('ab')\" const=\"yes\" /><echo>{ $n->round() gt 2 }</echo>"), "test.ks.xml");
