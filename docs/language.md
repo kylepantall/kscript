@@ -376,6 +376,8 @@ A value that doesn't fit is reported the way any typed argument is, listing ever
 The 'id' argument of @find() doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
 ```
 
+Built-in options are typed the same way. A model's `hidden:` and `guarded:` take `Self.fields[]`, `key:` takes `Self.fields`, `unique:` and `index:` take `(Self.fields|Self.fields[])[]` (a name or a group of names), and a migration's `Index(columns:)` takes the fields of its table. A model field written `status: draft|live` is stored as a database enum column.
+
 In a one-of group, a `|` before the colon separates the names and a `|` after it is a union: `id|slug: int|uuid` takes `id:` or `slug:`, either an int or a uuid. In a group whose members have different types, a `|` followed by `name:` starts the next member: `(as: draft|live | template: Template)`.
 
 ## Values and methods

@@ -37,7 +37,7 @@ namespace KScript.Data.Migrations
         private static A[] ColumnAttributes(bool table, string what, bool existing = false) => new[]
         {
             table ? new A("table", K.Text, $"The table {what}.", true) { Literal = true } : null,
-            new A("name", K.Text, "The column's name.", true) { Literal = true, ColumnsOf = existing ? "table" : null },
+            new A("name", K.Text, "The column's name.", true) { Literal = true, Type = existing ? "table.fields" : null },
             new A("type", K.Enum, "string, int, number, bool, date, email, handle, uuid, password, json or enum (with values:). Each database stores it the way models do.", true, TypeWords),
             new A("max", K.Expression, "The most characters a string may have: varchar(max)."),
             new A("values", K.Text, "The words an enum column may hold: [member, admin].") { NameList = true },
@@ -46,14 +46,14 @@ namespace KScript.Data.Migrations
             new A("key", K.Bool, "true makes it the table's key."),
             new A("auto", K.Bool, "true on an int key: the database numbers the rows itself."),
             new A("references", K.Text, "A foreign key: the table the column points to.") { Literal = true },
-            new A("references_column", K.Text, "The column it points to there, the table's key by default.") { Literal = true, ColumnsOf = "references" },
+            new A("references_column", K.Text, "The column it points to there, the table's key by default.") { Literal = true, Type = "references.fields" },
             new A("on_delete", K.Enum, "What deleting the row it points to does: cascade (the default for a required column), set_null (the default for one that may be null) or restrict.", false, "cascade", "set_null", "restrict"),
         }.Where(a => a != null).ToArray();
 
         private static A[] IndexAttributes(bool table) => new[]
         {
             table ? new A("table", K.Text, "The table.", true) { Literal = true } : null,
-            new A("columns", K.Text, "The columns, in order: [status, created_at].", true) { NameList = true, ColumnsOf = table ? "table" : "CreateTable" },
+            new A("columns", K.Text, "The columns, in order: [status, created_at].", true) { NameList = true, Type = table ? "table.fields[]" : "CreateTable.fields[]" },
             new A("unique", K.Bool, "true stops two rows from having the same values."),
         }.Where(a => a != null).ToArray();
 
@@ -112,7 +112,7 @@ namespace KScript.Data.Migrations
             {
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "CreateTable" },
-                Example = "<KScript.Migration>\n  <CreateTable name=\"orders\">\n    <Index columns=\"status, created_at\" />\n  </CreateTable>\n</KScript.Migration>",
+                Example = "<KScript.Migration>\n  <CreateTable name=\"orders\">\n    <Field name=\"status\" type=\"string\" />\n    <Field name=\"created_at\" type=\"date\" />\n    <Index columns=\"status, created_at\" />\n  </CreateTable>\n</KScript.Migration>",
             }, run =>
             {
                 List<string> columns = Names(run, "columns");
@@ -121,11 +121,11 @@ namespace KScript.Data.Migrations
             });
 
             p.Element(new ElementInfo("Key", "A key of two or more columns, for the table CreateTable makes: a pivot table's.", ContentKind.Empty,
-                new A("columns", K.Text, "The columns: [post_id, tag_id].", true) { NameList = true, ColumnsOf = "CreateTable" })
+                new A("columns", K.Text, "The columns: [post_id, tag_id].", true) { NameList = true, Type = "CreateTable.fields[]" })
             {
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "CreateTable" },
-                Example = "<KScript.Migration>\n  <CreateTable name=\"post_tag\">\n    <Key columns=\"post_id, tag_id\" />\n  </CreateTable>\n</KScript.Migration>",
+                Example = "<KScript.Migration>\n  <CreateTable name=\"post_tag\">\n    <Field name=\"post_id\" type=\"int\" />\n    <Field name=\"tag_id\" type=\"int\" />\n    <Key columns=\"post_id, tag_id\" />\n  </CreateTable>\n</KScript.Migration>",
             }, run =>
             {
                 InTable(run).Key = Names(run, "columns");
@@ -156,7 +156,7 @@ namespace KScript.Data.Migrations
 
             p.Element(Step("DropField", "Drops a column, with its indexes. Rollback adds it back, empty.", ContentKind.Empty, "<DropField table=\"users\" name=\"nickname\" />",
                 new A("table", K.Text, "The table.", true) { Literal = true },
-                new A("name", K.Text, "The column.", true) { Literal = true, ColumnsOf = "table" }), run =>
+                new A("name", K.Text, "The column.", true) { Literal = true, Type = "table.fields" }), run =>
             {
                 Plan(run).Add(new DropColumnStep(run.RequiredRaw("table").Trim(), run.RequiredRaw("name").Trim()));
                 return null;
@@ -164,7 +164,7 @@ namespace KScript.Data.Migrations
 
             p.Element(Step("RenameField", "Renames a column, keeping its rows.", ContentKind.Empty, "<RenameField table=\"users\" from=\"nick\" to=\"handle\" />",
                 new A("table", K.Text, "The table.", true) { Literal = true },
-                new A("from", K.Text, "The column's name now.", true) { Literal = true, ColumnsOf = "table" },
+                new A("from", K.Text, "The column's name now.", true) { Literal = true, Type = "table.fields" },
                 new A("to", K.Text, "Its new name.", true) { Literal = true }), run =>
             {
                 Plan(run).Add(new RenameColumnStep(run.RequiredRaw("table").Trim(), run.RequiredRaw("from").Trim(), run.RequiredRaw("to").Trim()));

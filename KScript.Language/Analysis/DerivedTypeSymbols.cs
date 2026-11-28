@@ -201,19 +201,12 @@ namespace KScript.Language.Analysis
                 string mode = Values.ToStr(relations);
                 if (mode is not ("true" or "True" or "false" or "False" or "only"))
                     throw new DerivedTypeException($"{display}: relations: is true, false or only, not {mode}.");
-                if (mode is "false" or "False") list = list.Where(f => !IsRelation(f)).ToList();
-                else if (mode == "only") list = list.Where(IsRelation).ToList();
+                if (mode is "false" or "False") list = list.Where(f => !DataColumns.IsRelation(f)).ToList();
+                else if (mode == "only") list = list.Where(DataColumns.IsRelation).ToList();
             }
             return list.Select(f => f.Name).ToList();
         }
 
-        /// <summary>A relation's records are a model's: <c>author: User</c>, <c>comments: Comment[]</c>.</summary>
-        internal static bool IsRelation(FieldInfo field)
-        {
-            TypeShape shape = field.Shape;
-            while (shape is { Type: KType.List }) shape = shape.Element;
-            return shape is { Kind: KType.Record };
-        }
 
         /// <summary><c>Post.title</c>: the field's own type. An enum field gives the enum's symbol, under this name.</summary>
         private Symbol FieldType(string path, int offset, MarkupElement self, string display)

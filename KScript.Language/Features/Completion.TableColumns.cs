@@ -8,7 +8,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>
-        /// In an attribute that names columns (<see cref="AttributeInfo.ColumnsOf"/>): the columns of its table.
+        /// In an attribute that names columns (a type such as <c>table.fields[]</c>, see <see cref="FieldNameType"/>): the columns of its table.
         /// <c>Index(columns: [‸])</c> offers the Fields of the CreateTable around it; <c>AddIndex(table: 'posts', columns: [‸])</c>
         /// and <c>DropField(table: 'posts', name: ‸)</c> offer the columns posts has by then: what the earlier migrations
         /// and the steps above it in this file make, or the model's fields for a table no migration makes yet. Null
@@ -18,7 +18,7 @@ namespace KScript.Language.Features
         {
             if (!cursor.InAttributeValue || cursor.Attribute?.Value is not DecodedText value || cursor.TagElement == null) return null;
             ElementInfo info = Catalog.GetElement(cursor.TagElement.Name) ?? Catalog.GetElement(ElementInfo.BareName(cursor.TagElement.Name));
-            if (info?.GetAttribute(cursor.Attribute.Name) is not { ColumnsOf: not null } attribute) return null;
+            if (info?.GetAttribute(cursor.Attribute.Name) is not AttributeInfo attribute || FieldNameType.Of(attribute) is not { IsSelf: false }) return null;
 
             string text = value.Value;
             int local = value.FromSource(cursor.Offset);

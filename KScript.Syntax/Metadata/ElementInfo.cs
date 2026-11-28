@@ -1,8 +1,5 @@
 namespace KScript.Metadata
 {
-    /// <summary>How a declaration option refers to the fields of its own model.</summary>
-    public enum ModelFieldKind { None, Single, List, Groups }
-
     public sealed class AttributeInfo
     {
         public AttributeInfo(string name, AttributeKind kind, string description, bool required = false, params string[] options)
@@ -23,15 +20,15 @@ namespace KScript.Metadata
         /// <summary>
         /// The type of value an expression attribute takes, when it has one: <c>duration</c> for a length of time
         /// (<c>timeout: 30s</c>), or <c>slash_path</c> for a text argument that is a path (<c>path: /people/{id}</c>),
-        /// which may be written with or without quotes. Null when any value fits.
+        /// which may be written with or without quotes. Field names are types too (see <see cref="FieldNameType"/>):
+        /// <c>Self.fields[]</c> for a model option such as <c>hidden: [password]</c>, <c>table.fields[]</c> for the
+        /// columns of the table the <c>table</c> attribute names. Null when any value fits.
         /// </summary>
         public string Type { get; init; }
 
         /// <summary>The fixed arguments passed to a function reference, or null for an unrestricted reference.</summary>
         public Signature FunctionSignature { get; init; }
         public bool RequiresDeclaredRecord { get; init; }
-
-        public ModelFieldKind ModelFields { get; init; }
 
         /// <summary>Another attribute that can stand in for this one when it is required (<c>value</c> or element text).</summary>
         public bool SatisfiedByContent { get; init; }
@@ -50,13 +47,6 @@ namespace KScript.Metadata
 
         /// <summary>A list of names: <see cref="NameList"/>, or any list of function names.</summary>
         public bool IsNameList => NameList || Kind == AttributeKind.FunctionReferences;
-
-        /// <summary>
-        /// For an attribute that names columns of a table: where the table comes from, so the editor can offer its
-        /// columns. An element name (<c>CreateTable</c>) means the enclosing one, whose <c>Field</c>s are the columns; an
-        /// attribute name (<c>table</c>, <c>references</c>) means the table that attribute of the same element names.
-        /// </summary>
-        public string ColumnsOf { get; init; }
     }
 
     public sealed class ElementInfo
