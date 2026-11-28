@@ -1,18 +1,27 @@
 # Formatting: kscript fmt
 
-`kscript fmt` tidies scripts (`.kscript` and `.ks.xml` files) and the `.html` pages that `kscript serve` runs. The editor uses the same formatter for **Format Document** and format on save, so the command line and every editor agree.
+## Introduction
+
+Code is easier to read when everyone lays it out the same way, and nobody should spend a review on spaces. `kscript fmt` tidies scripts (`.kscript` and `.ks.xml` files) and the `.html` pages that `kscript serve` runs. The editor uses the same formatter for **Format Document** and format on save, so the command line and every editor agree.
+
+To get started, format the project you're in:
 
 ```sh
-kscript fmt                     # format every script and page in the current project
-kscript fmt scripts/ index.html # format these files and folders
-kscript fmt --check             # change nothing; list unformatted files and exit 1 if there are any (for CI)
+kscript fmt   # format every script and page in the current project
+```
+
+You may also name files and folders, or check without changing anything, which suits CI:
+
+```sh
+kscript fmt scripts/ index.html   # format these files and folders
+kscript fmt --check               # change nothing; list unformatted files and exit 1 if there are any
 ```
 
 A folder covers the same files as `kscript check`: scripts everywhere, and `.html` pages in folders that look like a site (`_layout.html`, `_components/`, `_layouts/` or `kscript.json`). Inside a project, `format.include` and `format.exclude` in `kscript.json` decide instead. Markdown pages are never reformatted, because their whitespace is part of the Markdown.
 
 ## What it changes
 
-The formatter adjusts layout and separators while preserving what the file does.
+The formatter changes layout and separators, and keeps what the file does.
 
 ### .kscript files
 
@@ -49,23 +58,17 @@ if $x->count() > 2 {
 }
 ```
 
-#### Long lines
+### Long lines
 
-A line longer than `print_width` is broken where the code joins most loosely, one step at a time, until it fits, the way
-Prettier and dart format do. Each step is tried in this order:
+A line longer than `print_width` is broken where the code joins most loosely, one step at a time, until it fits, the way Prettier and dart format do. Each step is tried in this order:
 
 1. **A one-line function's body** moves to the next line, after the `=>`.
-2. **A chain** of `->` calls, or a pipe of `|>` steps, puts each call on its own line, one level in from where the
-   chain starts. One call on a plain name (`$user->save(...)`) is left for its arguments to wrap, and a name no wider
-   than an indent keeps its first call (`$s->trim()`).
+2. **A chain** of `->` calls, or a pipe of `|>` steps, puts each call on its own line, one level in from where the chain starts. One call on a plain name (`$user->save(...)`) is left for its arguments to wrap, and a name no wider than an indent keeps its first call (`$s->trim()`).
 3. **A call, array or map** puts one item per line.
 4. **A lambda** that is a call's only argument breaks after its `=>`.
-5. **A string** is broken between words, with a `\` at the end of the line so the break isn't part of it (the
-   [`wrap_strings`](#turning-rules-off) rule).
+5. **A string** is broken between words, with a `\` at the end of the line so the break isn't part of it (the [`wrap_strings`](#turning-rules-off) rule).
 
-A `//` or `///` comment that runs past `print_width` is broken between words, and the words that move down join the next
-comment line when it carries on the same paragraph. In a doc comment, the rest of a tag (`@param`) or a list item hangs
-under its text. `@example` code, ``` fences, tables, headings and words too long to fit (like links) are left alone, and a line is never broken just before a word that would start something new on its own line: a tag such as `@deprecated`, a list item or a heading.
+A `//` or `///` comment that runs past `print_width` is broken between words, and the words that move down join the next comment line when it carries on the same paragraph. In a doc comment, the rest of a tag (`@param`) or a list item hangs under its text. `@example` code, ``` fences, tables, headings and words too long to fit (like links) are left alone, and a line is never broken just before a word that would start something new on its own line: a tag such as `@deprecated`, a list item or a heading.
 
 ```kscript
 import KScript.IO
@@ -106,14 +109,15 @@ names = $people
   |> sort()
 ```
 
-Lines are only broken, never joined, so a short line you split on purpose stays split. Set `print_width` in
-`kscript.json` (or your [standard](standards.md)) to choose the width, and turn any step off with the rules below.
+Lines are only broken, never joined, so a short line you split on purpose stays split. Set `print_width` in `kscript.json` (or your [standard](standards.md)) to choose the width, and turn any step off with the rules below.
 
 Text in quotes, `/* */` comments, enum values and the arms of a match used as a value (`label = match $n { 1 => 'one', _ => 'many' }`) are kept as they are, apart from the long-line wrapping above. The arms of a match statement are laid out as statements: each arm keeps its line (`1, 2 => echo "low"`), and an arm's `{ }` block is opened up like any other block. After formatting, `kscript fmt` reads the file again and checks that it is the same program, statement for statement; if it isn't, the file is left alone with an error (please report it).
 
 HTML fences returned from a function declared as `Component` use the page formatter. This indents nested markup and wraps long tags, with the same whitespace rules as an HTML page. Fences used as string values keep their contents.
 
 ### XML scripts and pages
+
+In XML scripts and pages:
 
 - Elements are indented by how deeply they're nested, and each statement in a script goes on its own line.
 - Start tags are tidied: one space between attributes, and `<let name="x"/>` becomes `<let name="x" />`. A tag with several attributes that would run past `print_width` gets one attribute per line, and so does a tag you already wrote that way.
