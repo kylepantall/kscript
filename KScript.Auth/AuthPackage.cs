@@ -106,6 +106,17 @@ namespace KScript.Auth
             return reader.ReadToEnd();
         }
 
+        /// <summary>The users in the app's users folder, read from the files whichever store http.auth.users picks.</summary>
+        private static List<object> FileUsers(AuthApp app)
+        {
+            (string data, _) = AuthApp.StorageFolders(app.Root, app.Name, app.Settings);
+            return new FileRecordStore(Path.Combine(data, "users")).All().Select(kv =>
+            {
+                var user = new Dictionary<string, object>(kv.Value, StringComparer.Ordinal) { ["id"] = kv.Key };
+                return (object)user;
+            }).ToList();
+        }
+
         internal static AuthApp App(CallContext c) =>
             AuthRequest.Current(c.Host)?.App ?? AuthApp.ForFolder(c.Module?.Directory ?? c.Host.WorkingDirectory);
 
@@ -202,6 +213,10 @@ namespace KScript.Auth
             p.Command("users", "", "The app's users, kept in its data folder: ->find(id), ->find_email(email), ->all(), ->count(), ->verify(email, password), ->update(id, ...), ->set_password(id, password), ->delete(id).",
                 UsersType, c => new UserStore(App(c)),
                 "<echo>{ @users()->count() } people have signed up</echo>");
+            p.Command("file_users", "",
+                "The users kept as files in the app's data folder, as before http.auth.users kept them in a model: each with its id, password_hash and dates. For a migration's Run block that copies them into the User model with the ids they had.",
+                KType.List, c => FileUsers(App(c)),
+                "<echo>{ @file_users()->count() } people signed up before the users moved into a model</echo>");
             p.Command("csrf_token", "", "The session's CSRF token. Forms send it back as _token, and scripts as an X-CSRF-Token header.",
                 KType.String, c => Need(c).CsrfToken,
                 "<meta name=\"csrf-token\" content=\"{ @csrf_token() }\" />");
