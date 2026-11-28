@@ -358,3 +358,25 @@ test('a call inside a statement call does not end the statement early', async ()
   assert.match(scopeOf(tokens, ')', 1), /punctuation\.definition\.attributes\.end\.kscript/);
   assert.doesNotMatch(scopeOf(tokens, ')'), /punctuation\.definition\.attributes\.end/);
 });
+
+test('keys on their own line in a multi-line map and bare flag arguments are coloured like named arguments', async () => {
+  const tokens = tokenize(await load(), [
+    'Run {',
+    "  @db('users')->insert({",
+    '    id: $account.id,',
+    '    created_at: "{ $account.created_at }"->to_date(),',
+    '  })',
+    '}',
+    'AddField(',
+    "  table: 'board_notes',",
+    '  optional,',
+    '  on_delete: cascade',
+    ')',
+  ].join('\n'));
+  assert.match(scopeOf(tokens, 'id'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, 'created_at'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, 'optional'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, '$account'), /variable\.other\.kscript/);
+  assert.match(scopeOf(tokens, '$account', 1), /meta\.interpolation\.kscript.*variable\.other\.kscript/);
+  assert.doesNotMatch(scopeOf(tokens, 'cascade'), /attribute-name/);
+});

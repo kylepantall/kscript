@@ -170,6 +170,9 @@ namespace KScript.Language.Features
 
         /// <summary>A part of a method signature, a <c>fn</c> line with no body (<c>fn label(): string;</c>). Editors show it in italics.</summary>
         Signature = 16,
+
+        /// <summary>A key: a named argument or map key (<c>where(id: 1)</c>, <c>{ name: 'x' }</c>). Editors colour it like an element's named arguments, not like <c>.field</c> access.</summary>
+        Key = 32,
     }
 
     public readonly struct SemanticToken
