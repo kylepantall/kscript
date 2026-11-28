@@ -1,5 +1,7 @@
 # Documents: KScript.Document
 
+## Introduction
+
 KScript.Document writes scientific and professional documents: papers, reports, letters and invoices. One script can save the same document as **PDF**, **Word** (.docx), **LaTeX** (.tex), **Markdown** and **HTML**. It has LaTeX maths, numbered sections, tables and figures, citations from BibTeX, footnotes and cross-references. The PDF is written by KScript itself, so you don't need TeX, Word or anything else installed.
 
 ```kscript
@@ -22,11 +24,11 @@ Document(template: paper, title: "How Gliders Move", author: "Ada Lovelace", to:
 }
 ```
 
-`import KScript.Document` brings in `Document` and the elements that go inside it. Everything inside a `Document` block is ordinary KScript, so `for`, `if`, variables and functions work between the elements: a table can come from data, and a section can repeat for each item of a list.
+To get started, `import KScript.Document`, which brings in `Document` and the elements that go inside it. Everything inside a `Document` block is ordinary KScript, so `for`, `if`, variables and functions work between the elements: a table can come from data, and a section can repeat for each item of a list.
 
 The [samples/documents](https://github.com/kylepantall/kscript/tree/master/samples/documents) folder has a full paper, a report, a letter and an invoice. `kscript make document` starts a new one.
 
-## Saving
+## Saving documents
 
 `to:` saves the document when the block ends. The extension picks the format, and a list of paths saves several formats:
 
@@ -70,9 +72,7 @@ echo "{ $doc->pages() } pages, { $doc->words() } words"
 
 ## Documents from source
 
-A Markdown or LaTeX fence makes a `markdown` or `latex` value, with no import: `.text` is its source and `.extension`
-its file extension. Import `KScript.Document` for the methods below. `@document(source)` turns a fence into a document,
-or a string with `as: latex` for LaTeX source. A plain string defaults to Markdown.
+A Markdown or LaTeX fence makes a `markdown` or `latex` value, with no import: `.text` is its source and `.extension` its file extension. Import `KScript.Document` for the methods below. `@document(source)` turns a fence into a document, or a string with `as: latex` for LaTeX source. A plain string defaults to Markdown.
 
 ````kscript
 import KScript.Document
@@ -91,20 +91,15 @@ echo @notes()->html()
 @paper()->replace('Draft', 'Final')->save('paper')
 ````
 
-Both kinds of fence have `->find(text)` for the first source offset, `->replace(search, replacement)` for every literal
-match, and `->insert(content, at?)` to insert text or a same-format fence. Offsets are zero-based and an omitted offset
-appends. These methods return a new value for each edit. `->save(path, as?)` writes the source when the path ends in
-`.md` or `.tex` or has no extension.
+Both kinds of fence have `->find(text)` for the first source offset, `->replace(search, replacement)` for every literal match, and `->insert(content, at?)` to insert text or a same-format fence. Offsets are zero-based and an omitted offset appends. These methods return a new value for each edit. `->save(path, as?)` writes the source when the path ends in `.md` or `.tex` or has no extension.
 
-A Markdown fence is a document already. It has the document's `->html()`, `->latex()`, `->words()` and `->pages()`, and
-`->save()` renders it as PDF, Word, LaTeX or HTML by the path's extension or `as:`.
+A Markdown fence is a document already. It has the document's `->html()`, `->latex()`, `->words()` and `->pages()`, and `->save()` renders it as PDF, Word, LaTeX or HTML by the path's extension or `as:`.
 
-KScript doesn't render LaTeX. A LaTeX fence saves as `.tex` for a LaTeX engine such as pdflatex, and asking it for
-another format, such as `->html()` or `->save('paper.pdf')`, is an error (KS5005 in the editor and `kscript check`).
+KScript doesn't render LaTeX. A LaTeX fence saves as `.tex` for a LaTeX engine such as pdflatex, and asking it for another format, such as `->html()` or `->save('paper.pdf')`, is an error (KS5005 in the editor and `kscript check`).
 
 ## Templates
 
-`template:` picks the overall look. Every setting under [Page and style](#page-and-style) can then change it.
+A template is a document's overall look. `template:` picks the overall look. Every setting under [Page and style](#page-and-style) can then change it.
 
 | Template | What it is |
 | --- | --- |
