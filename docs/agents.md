@@ -1,21 +1,29 @@
 # Coding agents
 
-KScript writes its own docs for coding agents such as Claude Code, Codex and Cursor. They come from your code, so they
-say what your functions really take and return, and they stay short, so an agent can read them in full every time.
+## Introduction
+
+Coding agents such as Claude Code, Codex and Cursor work best when they know a project's own functions, types and rules. KScript writes docs for them from your code, so the docs say what your functions really take and return. They stay short, so an agent can read them in full every time.
+
+To get started, run `kscript agents` in a project:
 
 ```sh
-kscript agents            # write AGENTS.md and .kscript/agents
-kscript agents --check    # write nothing; fail if they are out of date (for CI)
-kscript agents --print    # print AGENTS.md's generated part
-kscript watch             # rewrite them each time a file changes, until Ctrl+C
-kscript check --output json   # problems as JSON, with fixes as exact text edits
+kscript agents   # write AGENTS.md and .kscript/agents
 ```
 
-`kscript make project` (and `--bare`) writes them for you. After that they keep themselves up to date: the editor
-rewrites `.kscript/agents` and AGENTS.md each time you save a script, and `kscript serve` and `kscript watch` do the
-same whenever a file changes, so edits made anywhere (another editor, a coding agent, `git pull`) are picked up too.
+`kscript make project` (and `--bare`) writes them for you. After that, they keep themselves up to date. The editor rewrites `.kscript/agents` and AGENTS.md each time you save a script, and `kscript serve` and `kscript watch` do the same whenever a file changes, so edits made anywhere (another editor, a coding agent, `git pull`) are picked up too.
 
-## Implement a feature in an existing project
+For an assistant that reads the KScript docs themselves, see [AI assistants (MCP)](mcp.md).
+
+### Checking and printing
+
+`--check` writes nothing, and fails when the docs are out of date, which suits CI. `--print` shows the generated part of AGENTS.md:
+
+```sh
+kscript agents --check    # write nothing; fail if they are out of date (for CI)
+kscript agents --print    # print AGENTS.md's generated part
+```
+
+## Implementing a feature in an existing project
 
 The generated `AGENTS.md` gives coding agents required project conventions and a checklist to run before finishing a change. Read `kscript.json`, the generated symbol index and one neighboring feature first. The manifest sets the entry point, native sources and generator paths. The index shows which types and operations already exist. Follow the project's configured folders and script format. Look up command and method signatures in the generated package reference or MCP.
 
@@ -40,11 +48,7 @@ Test a valid normalized value, an invalid value, and the feature's observable re
 
 ## Watching
 
-`kscript watch` builds everything the project makes from its code, then rebuilds it a moment after its files stop
-changing: the agent docs, the project's own docs (`.kscript/docs/project.md`, once `kscript docs --project` has
-written it; see [Docs while you work](web.md#docs-while-you-work)) and, when `http.openapi.file` is set, the
-[OpenAPI document](http.md#api-docs-openapi). Other generated files join the same watch as packages add them, so one
-command, the editor and `kscript serve` keep all of them in step with the code.
+`kscript watch` builds everything the project makes from its code, then rebuilds it a moment after its files stop changing: the agent docs, the project's own docs (`.kscript/docs/project.md`, once `kscript docs --project` has written it; see [Docs while you work](web.md#docs-while-you-work)) and, when `http.openapi.file` is set, the [OpenAPI document](http.md#api-docs-openapi). Other generated files join the same watch as packages add them, so one command, the editor and `kscript serve` keep all of them in step with the code.
 
 ```sh
 kscript watch            # build, then rebuild on every change until Ctrl+C
@@ -63,15 +67,11 @@ It ignores its own files, hidden folders (such as `.git` and `.kscript`), `bin`,
 | `.kscript/agents/index.md` | The project's routes, then one line per top-level `fn`, `type`, `enum` and `const`, by file | up to about 4,000 tokens |
 | `.kscript/agents/packages/<name>.md` | Package guidance and one line per command, method and statement | up to about 7,000 tokens each |
 
-Only packages the project uses get a file, and a file whose package is no longer used is removed. When a file
-would go over its budget, it stops at a whole entry and says how many were left out; the [`kscript mcp`](mcp.md) server has the
-rest. KScript leaves AGENTS.md and CLAUDE.md out of script checking, formatting, testing and serving.
+Only packages the project uses get a file, and a file whose package is no longer used is removed. When a file would go over its budget, it stops at a whole entry and says how many were left out; the [`kscript mcp`](mcp.md) server has the rest. KScript leaves AGENTS.md and CLAUDE.md out of script checking, formatting, testing and serving.
 
-## Add project guidance
+## Adding project guidance
 
-Write project instructions above the generated block in AGENTS.md or on a new line below
-`<!-- kscript agents: end -->`. KScript keeps both sections when it updates the file. Keep the two generated
-marker comments on their own lines.
+Write project instructions above the generated block in AGENTS.md or on a new line below `<!-- kscript agents: end -->`. KScript keeps both sections when it updates the file. Keep the two generated marker comments on their own lines.
 
 To maintain guidance in separate Markdown files, list them in `kscript.json`:
 
@@ -83,14 +83,9 @@ To maintain guidance in separate Markdown files, list them in `kscript.json`:
 }
 ```
 
-Run `kscript agents` to include the files in a **Project guidance** section near the top of the generated
-block, in the order listed. Edit the source Markdown and regenerate. File paths are relative to
-`kscript.json`. Each file must be a local `.md` or `.markdown` file inside the project. Generated files, symbolic
-links and reserved marker lines outside code fences are rejected. Close any code fences within each source file.
-Missing or invalid inputs leave the current AGENTS.md untouched.
+Run `kscript agents` to include the files in a **Project guidance** section near the top of the generated block, in the order listed. Edit the source Markdown and regenerate. File paths are relative to `kscript.json`. Each file must be a local `.md` or `.markdown` file inside the project. Generated files, symbolic links and reserved marker lines outside code fences are rejected. Close any code fences within each source file. Missing or invalid inputs leave the current AGENTS.md untouched.
 
-`kscript agents --print` includes the merged guidance and `kscript agents --check` detects changes to it
-without updating files. The built-in reference budget leaves the project guidance whole.
+`kscript agents --print` includes the merged guidance and `kscript agents --check` detects changes to it without updating files. The built-in reference budget leaves the project guidance whole.
 
 ## Made from the code
 
@@ -112,9 +107,7 @@ You don't need to tag anything for the docs to be useful. For each function, typ
   - calls: @add_task
 ```
 
-For a site with [KScript.Http](http.md) routes, the index starts with a summary of explicit route declarations.
-The generator reads them without running startup code, imports or route files. Run `kscript routes` for the
-resolved table, including routes added by resource controllers or conditional code.
+For a site with [KScript.Http](http.md) routes, the index starts with a summary of explicit route declarations. The generator reads them without running startup code, imports or route files. Run `kscript routes` for the resolved table, including routes added by resource controllers or conditional code.
 
 Names that start with `_`, test files and pages are left out.
 
@@ -149,13 +142,11 @@ fn reset_store() {
 | `@example` | Shown when it fits on one line of up to 100 characters. |
 | `@agent hide` | Leaves the symbol out of the agent docs. |
 
-The editor shows `@prefer`, `@avoid` and `@pitfall` in hover too, so they help people as well. In XML, write the same
-tags in the `<!--- ... -->` comment before the element.
+The editor shows `@prefer`, `@avoid` and `@pitfall` in hover too, so they help people as well. In XML, write the same tags in the `<!--- ... -->` comment before the element.
 
 ## Notes on built-in commands
 
-Packages add the same kind of notes to their commands, methods and elements, next to their examples. The package files
-show them under each entry:
+Packages add the same kind of notes to their commands, methods and elements, next to their examples. The package files show them under each entry:
 
 ```text
 - `->push(items...): list` A new list with items added to the end.
@@ -167,9 +158,7 @@ show them under each entry:
   - pitfall: A 4xx or 5xx status doesn't throw: chain ->check() (throws Network) or test .is_ok.
 ```
 
-A package written in C# adds them with `p.AgentNotes(("list->push", new AgentNotes(pitfall: "...")))`, keyed like
-`p.Examples` (`"@api"`, `"list->push"`, or `"<input>"` for an element). Keep each note to one short line,
-since agents read all of them.
+A package written in C# adds them with `p.AgentNotes(("list->push", new AgentNotes(pitfall: "...")))`, keyed like `p.Examples` (`"@api"`, `"list->push"`, or `"<input>"` for an element). Keep each note to one short line, since agents read all of them.
 
 ## JSON diagnostics
 
@@ -195,15 +184,11 @@ since agents read all of them.
 }
 ```
 
-Lines and columns count from 1, and each range ends just past its last character. A fix is the same quick fix the
-editor offers: apply its edits from the last to the first, so the earlier positions stay right. The exit code is the
-same as for text: 0 with no errors, 1 with errors (or warnings with `--warnings-as-errors`), and 2 for bad usage, where the
-JSON is `{ "error": "..." }`.
+Lines and columns count from 1, and each range ends just past its last character. A fix is the same quick fix the editor offers: apply its edits from the last to the first, so the earlier positions stay right. The exit code is the same as for text: 0 with no errors, 1 with errors (or warnings with `--warnings-as-errors`), and 2 for bad usage, where the JSON is `{ "error": "..." }`.
 
 ## CI
 
-Add `kscript agents --check` next to `kscript check`, so a pull request that changes a signature also updates the agent
-docs:
+Add `kscript agents --check` next to `kscript check`, so a pull request that changes a signature also updates the agent docs:
 
 ```sh
 kscript check --warnings-as-errors   # fail on any problem, warnings too
