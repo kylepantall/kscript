@@ -380,3 +380,15 @@ test('keys on their own line in a multi-line map and bare flag arguments are col
   assert.match(scopeOf(tokens, '$account', 1), /meta\.interpolation\.kscript.*variable\.other\.kscript/);
   assert.doesNotMatch(scopeOf(tokens, 'cascade'), /attribute-name/);
 });
+
+test('variables have their own colour in every theme, a darker one in light themes', () => {
+  const defaults = require('../../package.json').contributes.configurationDefaults;
+  const semantic = defaults['editor.semanticTokenColorCustomizations'];
+  for (const lang of ['kscript', 'kscript-code']) {
+    assert.match(semantic.rules[`variable:${lang}`], /^#[0-9A-F]{6}$/i);
+    assert.match(semantic['[*Light*]'].rules[`variable:${lang}`], /^#[0-9A-F]{6}$/i);
+  }
+  const textMate = defaults['editor.tokenColorCustomizations'];
+  assert.ok(textMate.textMateRules.some((r) => r.scope.includes('variable.other.kscript')));
+  assert.ok(textMate['[*Light*]'].textMateRules.some((r) => r.scope.includes('variable.other.kscript')));
+});

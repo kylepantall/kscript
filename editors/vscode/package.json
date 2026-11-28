@@ -405,7 +405,45 @@
         "rules": {
           "*.signature:kscript": {
             "italic": true
+          },
+          "variable:kscript": "#E5A46B",
+          "parameter:kscript": "#E5A46B",
+          "variable:kscript-code": "#E5A46B",
+          "parameter:kscript-code": "#E5A46B"
+        },
+        "[*Light*]": {
+          "rules": {
+            "variable:kscript": "#A1521B",
+            "parameter:kscript": "#A1521B",
+            "variable:kscript-code": "#A1521B",
+            "parameter:kscript-code": "#A1521B"
           }
+        }
+      },
+      "editor.tokenColorCustomizations": {
+        "textMateRules": [
+          {
+            "scope": [
+              "variable.other.kscript",
+              "variable.parameter.kscript"
+            ],
+            "settings": {
+              "foreground": "#E5A46B"
+            }
+          }
+        ],
+        "[*Light*]": {
+          "textMateRules": [
+            {
+              "scope": [
+                "variable.other.kscript",
+                "variable.parameter.kscript"
+              ],
+              "settings": {
+                "foreground": "#A1521B"
+              }
+            }
+          ]
         }
       },
       "[kscript]": {
