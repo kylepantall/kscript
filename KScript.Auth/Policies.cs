@@ -132,8 +132,8 @@ namespace KScript.Auth
         public const string GuestKey = "KScript.Auth.ActingAsGuest";
 
         /// <summary>
-        /// Acts as a guest until the test ends: no one is signed in, and <c>@guest()</c> is <paramref name="id"/> (a new
-        /// uuid when it is null). Returns the guest id.
+        /// Acts as a guest until the test ends: <c>@guest()</c> is <paramref name="id"/> (a new uuid when it is null),
+        /// and no one is signed in unless a request sends a signed-in session cookie. Returns the guest id.
         /// </summary>
         public static object ActAsGuest(CallContext call, object id)
         {
@@ -143,7 +143,10 @@ namespace KScript.Auth
             if (id != null && guest == null)
                 throw new KScriptException($"@acting_as_guest() takes a guest id, which is a Guest's key, not '{Values.ToStr(id)}'.", "Argument");
             string text = id != null ? Values.ToStr(Values.Unwrap(guest)) : Owners.New(call);
-            ActAs(host, null);
+            // Acting as a guest ends acting as a user, without standing in for the session: a request that sends the
+            // session cookie of someone who signed in runs as them, as it would in a browser.
+            host.Items.Remove(ActingKey);
+            AuthRequest.Current(host)?.Request.Remove(ActingKey);
             if (!host.Items.ContainsKey(GuestKey)) host.AfterTest.Add(() => host.Items.Remove(GuestKey));
             host.Items[GuestKey] = text;
             if (AuthRequest.Current(host) is AuthRequest auth) auth.Request[GuestKey] = text;

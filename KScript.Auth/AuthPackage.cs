@@ -171,7 +171,7 @@ namespace KScript.Auth
             p.Command("guest", "", "The browser's guest id: the key of its Guest (a uuid, unless your copy of Guest says otherwise), kept in a long-lived cookie (http.auth.guest_lifetime, a year by default) and made the first time it is read. Null once someone is signed in, and outside a request. Ownable records a guest makes belong to it.",
                 KType.Any, c => Owners.Guest(c, create: true),
                 "<echo>{ @guest() }</echo>");
-            p.Command("acting_as_guest", "id?: any", "In a test, acts as a guest until the test ends, in the test and in routes it calls with @api(/...) or @visit(): no one is signed in, and @guest() is this id (a new one when it is left out). Returns the guest id.",
+            p.Command("acting_as_guest", "id?: any", "In a test, acts as a guest until the test ends, in the test and in routes it calls with @api(/...) or @visit(): @guest() is this id (a new one when it is left out), and no one is signed in until a request sends the session cookie of someone who signed in, as a browser would after sign-in. Returns the guest id.",
                 KType.Any, c => Policies.ActAsGuest(c, c.Arg(0, "id")),
                 "<do>@acting_as_guest()</do>");
             p.Command("acting_as", "user", "In a test, sets who @can, @authorize and @user() ask about until the test ends, in the test and in routes it calls with @api(/...): @acting_as($editor). Pass null to act as a guest.",

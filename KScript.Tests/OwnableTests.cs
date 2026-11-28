@@ -312,4 +312,27 @@ public sealed class OwnableTests : StorageFixture
             """.Replace("ADOPTED", adopt ? "['milk']" : "[]").Replace("COUNT", adopt ? "2" : "0").Replace("LEFT", adopt ? "0" : "2").Replace("CLEARED", adopt ? "true" : "false"), adopt);
         AllPass(site, "owned.test.kscript");
     }
+
+    [Fact]
+    public void A_signed_in_session_wins_over_acting_as_a_guest()
+    {
+        using var site = Site("""
+            import KScript.Auth
+            import KScript.Net
+
+            test(name: 'follows a guest through sign-in') {
+              @register('bea@example.test', 'correct-horse-battery-9', name: 'Bea')
+              @acting_as_guest(id: '0f8fad5b-d9cb-469f-a165-70867728950e')
+              @api('/api/notes', post: { title: 'milk' })
+              reply = @api('/api/signin', post: { email: 'bea@example.test' })
+              expect($reply->json().notes, equals: ['milk'])
+              cookie = $reply.cookies.ks_session
+              signed_in = { headers: { Cookie: "ks_session={ $cookie }" } }
+              expect(@api('/api/notes', options: $signed_in)->json(), equals: ['milk'])
+              // Without the session, the request is still the guest's, whose rows are now Bea's.
+              expect(@api('/api/notes')->json(), equals: [])
+            }
+            """, adopt: true);
+        AllPass(site, "owned.test.kscript");
+    }
 }
