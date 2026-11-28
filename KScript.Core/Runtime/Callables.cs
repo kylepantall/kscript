@@ -285,7 +285,7 @@ namespace KScript.Runtime
                     // sizes: Size[] takes [large, small] with bare values.
                     try
                     {
-                        if (Shapes.Resolve(TypeRef.Parse(t.Name), Closure, Module) is EnumType item) enumLists[p.Name] = item;
+                        if (Shapes.Resolve(t.Item, Closure, Module) is EnumType item) enumLists[p.Name] = item;
                     }
                     catch (KScriptException)
                     {
@@ -293,7 +293,7 @@ namespace KScript.Runtime
                     }
                     continue;
                 }
-                if (!t.IsSimple || t.IsBuiltIn || t.Args != null) continue;
+                if (!t.IsSimple || t.IsBuiltIn || t.Args != null && !t.IsDerived) continue;
                 object declared;
                 try
                 {
@@ -310,7 +310,7 @@ namespace KScript.Runtime
             int[] order = Enumerable.Range(0, Parameters.Count).OrderBy(i => Parameters[i].InGroup ? 1 : 0).ToArray();
             IReadOnlyList<object> bound = ArgumentBinder.BindByName(call,
                 order.Select(i => Parameters[i]).Select(p => new ArgumentBinder.Slot(p.Name, false, Values: enums.TryGetValue(p.Name, out EnumType e) ? e.Names : null,
-                    TypeName: e?.Name ?? enumLists.GetValueOrDefault(p.Name)?.Name, ItemValues: enumLists.GetValueOrDefault(p.Name)?.Names,
+                    TypeName: e?.Noun ?? enumLists.GetValueOrDefault(p.Name)?.Noun, ItemValues: enumLists.GetValueOrDefault(p.Name)?.Names,
                     RawText: p.Type == null || e != null ? null : Shapes.RawTextKind(TypeRef.Parse(p.Type), Closure, Module))
                     { RawItemText = rawItems?.GetValueOrDefault(p.Name), NamedOnly = p.InGroup }).ToList(), out HashSet<int> boundGiven);
             var args = new object[Parameters.Count];

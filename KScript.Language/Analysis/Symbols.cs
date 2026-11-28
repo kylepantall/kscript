@@ -253,6 +253,15 @@ namespace KScript.Language.Analysis
 
         public TypeShape Shape { get; internal set; } = TypeShape.Unknown;
 
+        /// <summary>For a field's type used as a type (<c>Post.title</c>): the field's type as written, such as <c>string(min: 3)</c>.</summary>
+        internal string FieldTypeText { get; init; }
+
+        /// <summary>For a derived type: what a value of it is, to finish "isn't ...": <c>one of Post's fields</c>.</summary>
+        internal string Noun { get; init; }
+
+        /// <summary>For a derived type: how a bare word for it reads ("word", "handle"), or null.</summary>
+        internal string RawText { get; init; }
+
         /// <summary>For a parameter with no type of its own: true when its type comes from what every call in the file passes.</summary>
         public bool TypeFromCalls { get; internal set; }
 
@@ -407,8 +416,18 @@ namespace KScript.Language.Analysis
                     }
                 }
             }
+            // Post.fields, Post.title, draft|live: types made from other types.
+            if (name != null && KScript.Runtime.DerivedTypes.IsDerivedName(name))
+            {
+                Scope root = this;
+                while (root.Parent != null) root = root.Parent;
+                return root.Derived?.Lookup(name, offset);
+            }
             return null;
         }
+
+        /// <summary>On the root scope: the types made from other types (see <see cref="DerivedTypeSymbols"/>).</summary>
+        internal DerivedTypeSymbols Derived { get; set; }
 
         /// <summary>Every symbol visible at the offset, innermost first, without shadowed duplicates.</summary>
         public IEnumerable<Symbol> VisibleAt(int offset, bool includeMethods = false)

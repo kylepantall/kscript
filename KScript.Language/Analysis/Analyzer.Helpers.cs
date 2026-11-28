@@ -448,7 +448,11 @@ namespace KScript.Language.Analysis
                 CheckMoneyRates(type, typeSpan);
                 ReferenceTypeName(type, typeSpan);
             }
-            if (checkType && !IsBuiltInTypeName(TypeBase(type)) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
+            if (checkType && KScript.Runtime.DerivedTypes.IsDerivedName(TypeBase(type)))
+            {
+                CheckDerivedType(type, typeSpan);
+            }
+            else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
             {
                 Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />.");
             }
@@ -565,6 +569,11 @@ namespace KScript.Language.Analysis
         private void ReferenceTypeName(string text, TextSpan span, Scope scope = null)
         {
             string name = TypeBase(text);
+            if (KScript.Runtime.DerivedTypes.IsDerivedName(name))
+            {
+                ReferenceDerivedType(text, span);
+                return;
+            }
             TextSpan nameSpan = name.Length > 0 && name.Length <= span.Length && text.TrimStart().StartsWith(name, StringComparison.Ordinal)
                 ? new TextSpan(span.Start, name.Length) : span;
             if ((scope ?? result.RootScope).Lookup(name, span.Start) is Symbol symbol && symbol.SourcePath == null && IsTypeSymbol(symbol))

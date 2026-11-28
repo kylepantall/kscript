@@ -79,7 +79,7 @@ namespace KScript.Language.Analysis
         private void Run()
         {
             result.Diagnostics.AddRange(result.Markup.Diagnostics);
-            Scope root = new Scope(null, new TextSpan(0, source.Length));
+            Scope root = new Scope(null, new TextSpan(0, source.Length)) { Derived = new DerivedTypeSymbols(result, (types, offset) => types.Select(t => RawTextKindOf(t, null, offset)).FirstOrDefault(k => k != null)) };
             result.RootScope = root;
             result.IsPartial = IsPartialPath(result.Path);
             Dictionary<string, TypeShape> jsonCache = new Dictionary<string, TypeShape>(StringComparer.Ordinal);

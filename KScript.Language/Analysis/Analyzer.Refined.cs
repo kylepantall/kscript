@@ -310,7 +310,8 @@ namespace KScript.Language.Analysis
                 string lower = BuiltInTypeName(t);
                 return KScript.Metadata.NativeTypes.Get(lower) is { } native ? (lower == "port" ? null : native.RawKind) : hasArgs && lower == "string" ? "word" : null;
             }
-            Symbol symbol = scope?.Lookup(t, offset) ?? result.RootScope.Lookup(t, int.MaxValue);
+            Symbol symbol = scope?.Lookup(t, offset) ?? result.RootScope.Lookup(t, offset);
+            if (symbol?.RawText != null) return symbol.RawText;
             if (symbol?.EnumValues != null || result.Markup.DescendantElements().Any(e => IsKScriptElementName(e, "enum") && e.GetAttributeValue("name")?.Trim() == t))
             {
                 return "word";
@@ -474,7 +475,7 @@ namespace KScript.Language.Analysis
                     return null;
                 }
                 string close = Suggestions.Closest(word, values);
-                return $"'{word}' isn't a {name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", values)}.";
+                return $"'{word}' isn't {symbol.Noun ?? "a " + name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", values)}.";
             }
 
             MarkupElement element = TypeElementNamed(name);
