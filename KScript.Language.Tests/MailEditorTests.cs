@@ -23,7 +23,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void Send_mail_and_fake_mail_come_with_the_import()
         {
-            Assert.DoesNotContain("send_mail", Complete("x = @‸"));
+            // Without the import, picking @send_mail adds it too.
+            (string bare, int at) = TestHelpers.WithCaret("x = @‸");
+            CompletionItem send = Service.GetCompletions(Service.Analyze(bare, Path.Combine(Folder, "main.kscript")), at).Single(i => i.Label.TrimStart('@') == "send_mail");
+            Assert.Contains(send.AdditionalEdits, e => e.NewText.Contains("import KScript.Mail", StringComparison.Ordinal));
             List<string> commands = Complete("import KScript.Mail\nx = @‸");
             Assert.Contains("send_mail", commands);
             Assert.Contains("fake_mail", commands);
