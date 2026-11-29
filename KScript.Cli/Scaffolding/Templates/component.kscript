@@ -1,38 +1,107 @@
 --- make
-description: A component type with a render method, used as an HTML tag
+description: A component type with a render method: an HTML tag in a page, or a statement in a window, a document or the terminal
 category: Pages and styles
-usage: <Name> [--model Model] [--fields title,body] [--model-update binding [--autosave]] [--props title,image] [--live]
---model: Bind to an existing model, e.g. --model Note, and pass a row as record
+usage: <Name> [--for window|terminal|document] [--model Model [--inject [ability]]] [--fields title,body] [--model-update binding [--autosave]] [--props title,image] [--live]
+--for: Draw it in a window, a document or the terminal instead of a page
+--model: Bind to an existing model, e.g. --model Note, and take a row as its input
+--inject: Take the route's record with @inject(can: read), so a page needn't pass it. Supply another ability, e.g. --inject update
 --model-update: Use an existing ModelUpdate route to save edits
 --fields: Model fields to display or edit, comma separated. Defaults to the fields of a known ModelUpdate route
 --autosave: Save after typing pauses (500ms by default). Supply a delay, e.g. --autosave 750ms
---props: Extra tag attributes, comma separated
+--props: Extra inputs, comma separated
 --live: Add an interactive live block
 example: kscript make component Hero --props title,subtitle
 example: kscript make component OrderDetails --live
-to: {{ paths.components }}/{{ kebab }}.kscript
-hint: Use it in a page: <{{ kebab }}{{#if record_input}} record="{$record}"{{/if}}{{#each props}} {{ item }}="…"{{/each}} />
+example: kscript make component NoteCard --for window --props title,body
+checks: for=window|terminal|document
+to: {{ component_dir }}/{{ kebab }}.kscript
+hint: {{#if for}}Draw it in {{ surface_phrase }}: import "components/{{ kebab }}.kscript", then {{ pascal }}{{ component_suffix }}({{ call_inputs }}){{else}}Use it in a page: <{{ kebab }}{{#if pass_record}} {{ record_tag }}="{${{ record_var }}}"{{/if}}{{#each props}} {{ item }}="…"{{/each}} />{{/if}}
 ---
+{{#if for is window}}
+import KScript.UI
+{{/if}}
+{{#if for is document}}
+import KScript.Document
+{{/if}}
+{{#unless for}}
 import KScript.Web
+{{/unless}}
 {{#if model_path}}
 import "{{ model_path }}"
 {{/if}}
 
 type {{ pascal }}{{ component_suffix }} extends Component {
+{{#if construct}}
+  construct({ {{ construct }} })
+
+{{/if}}
+{{#if for is window}}
+  fn render(window) {
+    Box(padding: 8) {
 {{#if record_input}}
-  record: {{ model_type ?? any }}
+{{#each fields}}
+      Text "{${{ record_var }}.{{ item }}}"
+{{else}}
+      Text(weight: bold) "{{ title }} {${{ record_var }}.{{ model_key }}}"
+{{/each}}
 {{/if}}
 {{#each props}}
-  {{ item | var }}: any
+      Text "{${{ item | var }}}"
 {{/each}}
-
-  fn render() {
-    return ```html
-{{#if model_update}}
-    <live id="{{ kebab }}-{$.record.{{ model_key }}}">
-      <form model-update="{{ model_update }}" key="{$.record.{{ model_key }}}"{{#if autosave}} autosave{{#unless autosave is true}}="{{ autosave }}"{{/unless}}{{/if}}>
+{{#unless record_input}}
+{{#unless props}}
+      Text(weight: bold) "{{ title }}"
+{{/unless}}
+{{/unless}}
+      slot
+    }
+  }
+}
+{{/if}}
+{{#if for is terminal}}
+  fn render(terminal) {
+{{#if record_input}}
 {{#each fields}}
-        <p><label>{{ item | title }} <input name="{{ item }}" value="{$.record.{{ item }}}"></label></p>
+    echo "{${{ record_var }}.{{ item }}}"
+{{else}}
+    echo "{{ title }} {${{ record_var }}.{{ model_key }}}"
+{{/each}}
+{{/if}}
+{{#each props}}
+    echo "{${{ item | var }}}"
+{{/each}}
+{{#unless record_input}}
+{{#unless props}}
+    echo "{{ title }}"
+{{/unless}}
+{{/unless}}
+    slot
+  }
+}
+{{/if}}
+{{#if for is document}}
+  fn render(document) {
+    Section(title: "{{ title }}") {
+{{#if record_input}}
+{{#each fields}}
+      Paragraph "{${{ record_var }}.{{ item }}}"
+{{/each}}
+{{/if}}
+{{#each props}}
+      Paragraph "{${{ item | var }}}"
+{{/each}}
+      slot
+    }
+  }
+}
+{{/if}}
+{{#unless for}}
+  fn render() => ```html
+{{#if model_update}}
+    <live id="{{ kebab }}-{${{ record_var }}.{{ model_key }}}">
+      <form model-update="{{ model_update }}" key="{${{ record_var }}.{{ model_key }}}"{{#if autosave}} autosave{{#unless autosave is true}}="{{ autosave }}"{{/unless}}{{/if}}>
+{{#each fields}}
+        <p><label>{{ item | title }} <input name="{{ item }}" value="{${{ record_var }}.{{ item }}}"></label></p>
 {{/each}}
         <button type="submit">Save</button>
       </form>
@@ -48,13 +117,13 @@ type {{ pascal }}{{ component_suffix }} extends Component {
 {{/if}}
 {{#if record_input}}
 {{#each fields}}
-{{#if live}}  {{/if}}      <p>{$.record.{{ item }}}</p>
+{{#if live}}  {{/if}}      <p>{${{ record_var }}.{{ item }}}</p>
 {{else}}
-{{#if live}}  {{/if}}      <h2>{{ title }} {$.record.{{ model_key }}}</h2>
+{{#if live}}  {{/if}}      <h2>{{ title }} {${{ record_var }}.{{ model_key }}}</h2>
 {{/each}}
 {{/if}}
 {{#each props}}
-{{#if live}}  {{/if}}      <p>{$.{{ item | var }}}</p>
+{{#if live}}  {{/if}}      <p>{${{ item | var }}}</p>
 {{/each}}
 {{#unless record_input}}
 {{#unless props}}
@@ -70,5 +139,5 @@ type {{ pascal }}{{ component_suffix }} extends Component {
 {{/if}}
 {{/if}}
     ```
-  }
 }
+{{/unless}}

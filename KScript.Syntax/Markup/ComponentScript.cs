@@ -85,6 +85,38 @@ namespace KScript.Syntax.Markup
             return null;
         }
 
+        /// <summary>
+        /// Where the statements written directly inside <paramref name="container"/> draw: the surface of the render
+        /// or the surface element (<c>Window</c>, <c>Document</c>) around them. Null when nothing around them names one;
+        /// <paramref name="inFunction"/> is then true when a plain <c>fn</c> came first, which draws wherever it is called.
+        /// </summary>
+        public static string SurfaceAround(MarkupElement container, Func<string, string> packageOf, out bool inFunction)
+        {
+            inFunction = false;
+            for (MarkupElement outer = container; outer != null; outer = outer.Parent)
+            {
+                if (IsRender(outer)) return SurfaceOf(outer, packageOf);
+                if (outer.Name == "fn")
+                {
+                    inFunction = true;
+                    return null;
+                }
+                if (SurfaceOfElement(packageOf(ElementInfo.BareName(outer.Name))) is string surface) return surface;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Where a statement written inside <paramref name="container"/> draws, as the checker and the runtime read it:
+        /// the surface around it, or else the terminal. Null inside a function.
+        /// </summary>
+        public static string SurfaceAt(MarkupElement container, Func<string, string> packageOf) =>
+            SurfaceAround(container, packageOf, out bool inFunction) ?? (inFunction ? null : Terminal);
+
+        /// <summary>The surfaces a component has a render for.</summary>
+        public static IEnumerable<string> RenderSurfaces(MarkupElement type, Func<string, string> packageOf) =>
+            type.ChildElements.Where(IsRender).Select(render => SurfaceOf(render, packageOf)).Where(s => s != null);
+
         private static IEnumerable<MarkupElement> Within(MarkupElement element) =>
             element.ChildElements.SelectMany(child => Within(child).Prepend(child));
 

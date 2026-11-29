@@ -106,9 +106,9 @@ public class ScaffolderTests
         var made = Make(site.Root, "component", "ProfileEditor", "--model-update", "edit_profile", "--fields", "bio,website", "--autosave");
         Assert.True(made.Code == 0, made.Err);
         string source = Read(site, "_components/profile-editor.kscript");
-        Assert.Contains("model-update=\"edit_profile\" key=\"{$.record.id}\" autosave", source);
-        Assert.Contains("name=\"bio\" value=\"{$.record.bio}\"", source);
-        Assert.Contains("name=\"website\" value=\"{$.record.website}\"", source);
+        Assert.Contains("model-update=\"edit_profile\" key=\"{$record.id}\" autosave", source);
+        Assert.Contains("name=\"bio\" value=\"{$record.bio}\"", source);
+        Assert.Contains("name=\"website\" value=\"{$record.website}\"", source);
         Assert.Contains("record=\"{$record}\"", made.Out);
         Assert.Equal(0, Make(site.Root, "component", "ProfileEditor", "--model-update", "edit_profile", "--fields", "bio", "--autosave", "750ms", "--force").Code);
         Assert.Contains("autosave=\"750ms\"", Read(site, "_components/profile-editor.kscript"));
@@ -132,8 +132,8 @@ public class ScaffolderTests
         Assert.Contains("<hero title=\"…\" sub-title=\"…\" />", output);
         string source = Read(site, "_components/hero.kscript");
         Assert.Contains("type Hero extends Component", source);
-        Assert.Contains("fn render() {", source);
-        Assert.Contains("<p>{$.sub_title}</p>", source);
+        Assert.Contains("fn render() => ```html", source);
+        Assert.Contains("<p>{$sub_title}</p>", source);
 
         // A one-word component works as <hero>, not only hyphenated names.
         site.Write("index.html", "<hero title=\"Hello\" sub-title=\"World\"><b>inner</b></hero>");
@@ -141,6 +141,58 @@ public class ScaffolderTests
         Assert.Contains("<p>Hello</p>", html);
         Assert.Contains("<p>World</p>", html);
         Assert.Contains("<b>inner</b>", html);
+    }
+
+    [Fact]
+    public void ComponentForAWindowADocumentOrTheTerminalDrawsThere()
+    {
+        using var site = new TempSite();
+        var window = Make(site.Root, "component", "NoteCard", "--for", "window", "--props", "title,body");
+        Assert.True(window.Code == 0, window.Err);
+        Assert.Contains("Created components/note-card.kscript", window.Out);
+        Assert.Contains("NoteCard(title: …, body: …)", window.Out);
+        string source = Read(site, "components/note-card.kscript");
+        Assert.Contains("import KScript.UI", source);
+        Assert.Contains("construct({ title: string, body: string })", source);
+        Assert.Contains("fn render(window) {", source);
+        Assert.Contains("Text \"{$body}\"", source);
+
+        var document = Make(site.Root, "component", "Finding", "--for", "document", "--props", "title");
+        Assert.True(document.Code == 0, document.Err);
+        string part = Read(site, "documents/components/finding.kscript");
+        Assert.Contains("import KScript.Document", part);
+        Assert.Contains("fn render(document) {", part);
+        Assert.Contains("Paragraph \"{$title}\"", part);
+
+        var terminal = Make(site.Root, "component", "Banner", "--for", "terminal");
+        Assert.True(terminal.Code == 0, terminal.Err);
+        Assert.Contains("fn render(terminal) {", Read(site, "scripts/components/banner.kscript"));
+        Assert.Contains("echo \"Banner\"", Read(site, "scripts/components/banner.kscript"));
+
+        site.Write("main.kscript", "import \"scripts/components/banner.kscript\"\n\nBanner()\n");
+        site.Write("documents/report.kscript", "import KScript.Document\nimport \"components/finding.kscript\"\n\nDocument(title: \"Report\", into: report) {\n  Finding(title: \"Gliders\")\n}\n\necho $report->markdown()\n");
+        var o = new StringWriter();
+        Assert.True(KScript.LanguageServer.CheckCommand.Run(new[] { site.Root }, o) == 0, o.ToString());
+
+        Assert.Equal(2, Make(site.Root, "component", "Card", "--for", "page").Code);
+        Assert.Contains("--live", Make(site.Root, "component", "Card", "--for", "window", "--live").Err);
+    }
+
+    [Fact]
+    public void ModelComponentCanTakeTheRoutesRecordWithInject()
+    {
+        using var site = new TempSite();
+        Assert.Equal(0, Make(site.Root, "model", "Post", "--fields", "title: string").Code);
+        var made = Make(site.Root, "component", "PostCard", "--model", "Post", "--fields", "title", "--inject");
+        Assert.True(made.Code == 0, made.Err);
+        string source = Read(site, "_components/post-card.kscript");
+        Assert.Contains("construct({ post: Post = @inject(can: read) })", source);
+        Assert.Contains("<p>{$post.title}</p>", source);
+        Assert.Contains("<post-card />", made.Out);
+        Assert.Equal(0, Make(site.Root, "component", "PostEditor", "--model", "Post", "--inject", "update").Code);
+        Assert.Contains("@inject(can: update)", Read(site, "_components/post-editor.kscript"));
+        Assert.Contains("--model", Make(site.Root, "component", "Lonely", "--inject").Err);
+        Assert.Contains("--inject", Make(site.Root, "component", "Desk", "--model", "Post", "--for", "window", "--inject").Err);
     }
 
     [Fact]
@@ -183,15 +235,15 @@ public class ScaffolderTests
 
         var made = Make(site.Root, args);
         Assert.True(made.Code == 0, made.Err);
-        Assert.Contains("record: Note", Read(site, "_components/note.kscript"));
+        Assert.Contains("construct({ note: Note })", Read(site, "_components/note.kscript"));
 
         var card = Make(site.Root, "component", "NoteCard", "--model", "Note", "--fields", "title");
         Assert.True(card.Code == 0, card.Err);
         site.Write("index.html", """
             <import path="models/note.kscript" />
             <let name="note" value="Note({ id: 12, title: 'A & B', body: 'Private draft' })" />
-            <note record="{$note}" />
-            <note-card record="{$note}" />
+            <note note="{$note}" />
+            <note-card note="{$note}" />
             """);
         string html = site.Render("index.html").Body;
         Assert.Contains("Note 12", html);
@@ -487,7 +539,7 @@ public class ScaffolderTests
 
         // Published templates produce the same files as the built-ins, and are not overwritten again without --force.
         Assert.Equal(0, Make(site.Root, "component", "Hero", "--props", "title").Code);
-        Assert.Contains("<p>{$.title}</p>", Read(site, "_components/hero.kscript"));
+        Assert.Contains("<p>{$title}</p>", Read(site, "_components/hero.kscript"));
         site.Write("_templates/page.html", "custom");
         Assert.Contains("Nothing to copy", Make(site.Root, "templates", "page").Out);
         Assert.Equal("custom", Read(site, "_templates/page.html"));

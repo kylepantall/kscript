@@ -12,7 +12,7 @@ To try passkeys, open `/account` at `http://localhost:8080` after signing in. Ch
 
 The pages in `views/auth/` are made of the components in `_components/`: `<sign-in-form>`, `<sign-up-form>`, the password reset forms, and on `/account`, `<account-details>`, `<passkey-list>` and `<api-tokens>`. Tokens and passkeys are made and removed by the components' own live actions, so the account page needs no controller.
 
-To try a model-bound component, run `kscript db migrate` from this folder and open `/profile` while signed in. Enter a bio and choose **Save profile**, or turn on **Save as I type** to save after a half-second pause. **Show saved bio** reads the persisted value and keeps your current draft in the editor. `_components/profile-editor.kscript` takes the profile as its `record` input, listed in `construct`, and uses the `edit_profile` binding in `routes/web.kscript`. It permits the account to update its own bio. Profiles live in `_data/profile.sqlite`.
+To try a model-bound component, run `kscript db migrate` from this folder and open `/profile` while signed in. Enter a bio and choose **Save profile**, or turn on **Save as I type** to save after a half-second pause. **Show saved bio** reads the persisted value and keeps your current draft in the editor. `_components/profile-editor.kscript` takes the profile as its `profile` input, listed in `construct`, and uses the `edit_profile` binding in `routes/web.kscript`. It permits the account to update its own bio. Profiles live in `_data/profile.sqlite`.
 
 With the API:
 

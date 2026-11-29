@@ -244,6 +244,35 @@ namespace KScript.Documents
             return null;
         }
 
+        internal static bool? Latex(ElementRun run)
+        {
+            Builder b = Current(run);
+            string text, attribute = null;
+            if (run.Has("path"))
+            {
+                attribute = "path";
+                string path = Located(run, () => run.Host.ResolvePath(run.Template("path"), run.Module.Directory), "path");
+                if (!File.Exists(path)) throw run.Error($"There is no LaTeX file at {path}.", "path", "IO");
+                text = KScript.Runtime.Dependencies.DependencyTrace.ReadText(path);
+            }
+            else if (run.Has("value"))
+            {
+                attribute = "value";
+                text = run.Eval("value") switch
+                {
+                    FencedFile { TypeName: KType.Latex } fence => fence.ToText(),
+                    string plain => plain,
+                    _ => throw run.Error("value: takes a latex value, such as a function that returns a latex block.", "value", "Type"),
+                };
+            }
+            else
+            {
+                text = run.Text();
+            }
+            b.Target.AddRange(Located(run, () => LatexBlocks.Parse(text), attribute));
+            return null;
+        }
+
         internal static bool? List(ElementRun run)
         {
             Builder b = Current(run);

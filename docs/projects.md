@@ -441,6 +441,8 @@ kscript make request NewPerson --fields "name: string, age?: int"   # requests/n
 kscript make middleware secure-headers                # middleware/secure-headers.kscript
 kscript make view people/show --vars person           # views/people/show.html, for @view('people/show', person: $p)
 kscript make component Hero --props title,sub-title   # _components/hero.kscript, used as <hero title="…" sub-title="…" />
+kscript make component NoteCard --for window --props title   # components/note-card.kscript, drawn in a window as NoteCard(title: …)
+kscript make component PostCard --model Post --inject  # _components/post-card.kscript, takes the route's post with @inject(can: read)
 kscript make page about --title "About us"            # about.html, wrapped in _layout.html (created if missing)
 kscript make page "people/[id]"                       # people/[id].html, with $id read from the URL
 kscript make css theme --primary "#3355ff"            # styles/theme.ks.css, served as /styles/theme.css

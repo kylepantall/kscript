@@ -1939,8 +1939,15 @@ namespace KScript.Language.Analysis
                 AnalyzeTemplate(text, scope, attribute.Owner, attribute, allowBare: false, TextLiterals.Maths);
                 return;
             }
-            foreach ((_, _, DecodedText value) in ComponentScript.LatexValues(text))
+            char[] latex = text.Value.ToCharArray();
+            foreach ((int open, int close, DecodedText value) in ComponentScript.LatexValues(text))
+            {
                 AnalyzeExpressionRegion(value, RegionKind.Expression, scope, attribute.Owner, attribute);
+                // The value is filled in before the LaTeX is read, so its $ and braces aren't LaTeX's.
+                for (int i = open + 1; i < close; i++) latex[i] = 'x';
+            }
+            foreach ((int start, int length, string message) in KScript.Documents.Text.LatexBlocks.Problems(new string(latex)))
+                Report(TextSpan.FromBounds(text.ToSource(start), text.ToSource(start + length - 1) + 1), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, message);
         }
 
         private void AnalyzeFn(MarkupElement e, Scope outer, bool markupMode)

@@ -287,14 +287,52 @@ namespace KScript.Scaffolding
             values["model_key"] = "id";
             values["component_suffix"] = "";
             values["record_input"] = Set(model) || Set(update) || request.PlannedModel != null ? "true" : "false";
+
+            // --for draws the component in a window, a document or the terminal: a statement there, kept in a
+            // components folder beside the windows, the documents or the scripts.
+            string surface = values.GetValueOrDefault("for");
+            string inject = values.GetValueOrDefault("inject");
+            if (Set(surface))
+            {
+                surface = surface.Trim().ToLowerInvariant();
+                values["for"] = surface;
+                if (Set(update) || Set(delay) || Set(values.GetValueOrDefault("live")))
+                    throw new StubException("--live, --model-update and --autosave are for pages. Leave them out with --for " + surface + ".");
+                if (Set(inject))
+                    throw new StubException($"In {ComponentScript.SurfacePhrase(surface)} there is no route to take a record from, so the caller passes it. Leave out --inject.");
+                values["surface_phrase"] = ComponentScript.SurfacePhrase(surface);
+            }
+            string folder = surface switch
+            {
+                ComponentScript.Window => values.GetValueOrDefault("paths.windows") ?? ".",
+                ComponentScript.Document => values.GetValueOrDefault("paths.documents") ?? "documents",
+                ComponentScript.Terminal => values.GetValueOrDefault("paths.scripts") ?? "scripts",
+                _ => null,
+            };
+            values["component_dir"] = folder == null ? values["paths.components"] : folder.TrimEnd('/', '\\') + "/components";
+            if (Set(inject) && !Set(model) && !Set(update))
+                throw new StubException("--inject takes the route's record, so it needs --model, e.g. --model Post --inject.");
+            if (Set(inject) && inject != "true" && !Identifier(inject))
+                throw new StubException("--inject takes an ability such as read or update, e.g. --inject update.");
+
             var props = Names(values.GetValueOrDefault("props"));
             if (props.Any(prop => prop == "true" || !Identifier(StubNames.Var(prop)))
-                || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length
-                || (Set(values["record_input"]) && props.Any(prop => StubNames.Var(prop) == "record")))
-                throw new StubException("Use distinct tag attributes with --props, e.g. title,sub-title. A model-bound component already has record.");
+                || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length)
+                throw new StubException("Use distinct inputs with --props, e.g. title,sub-title.");
             values["props"] = string.Join(",", props);
+            var inputs = props.Select(prop => StubNames.Var(prop) + ": string").ToList();
+            values["construct"] = string.Join(", ", inputs);
+            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …"));
 
-            if (!Set(model) && request.PlannedModel == null) return;
+            if (!Set(model) && request.PlannedModel == null)
+            {
+                // A ModelUpdate route that isn't found leaves the model unknown: the row is any record.
+                if (!Set(values["record_input"])) return;
+                values["record_var"] = values["record_tag"] = "record";
+                values["pass_record"] = "true";
+                values["construct"] = string.Join(", ", inputs.Prepend("record: any"));
+                return;
+            }
 
             string modelsDir = Path.Combine(root, values["paths.models"]);
             var planned = request.PlannedModel;
@@ -313,8 +351,21 @@ namespace KScript.Scaffolding
             values["model_type"] = modelName;
             if (values["pascal"] == modelName) values["component_suffix"] = ComponentScript.Contract;
             values["model_key"] = declaration.GetAttributeValue("key")?.Trim() ?? "id";
+
+            // The record is an input named after its model: construct({ post: Post }), or taken from the route
+            // with --inject: construct({ post: Post = @inject(can: read) }).
+            string recordVar = StubNames.Snake(modelName);
+            if (props.Any(prop => StubNames.Var(prop) == recordVar))
+                throw new StubException($"A {modelName} component already takes {recordVar}. Leave it out of --props.");
+            values["record_var"] = recordVar;
+            values["record_tag"] = recordVar.Replace('_', '-');
+            string ability = !Set(inject) ? null : inject == "true" ? "read" : inject;
+            values["pass_record"] = ability == null ? "true" : "false";
+            inputs.Insert(0, $"{recordVar}: {modelName}" + (ability == null ? string.Empty : $" = @inject(can: {ability})"));
+            values["construct"] = string.Join(", ", inputs);
+            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …").Prepend($"{recordVar}: ${recordVar}"));
             string componentDir = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(root,
-                request.To ?? Path.Combine(values["paths.components"], values["kebab"] + ".kscript"))))!;
+                request.To ?? Path.Combine(values["component_dir"], values["kebab"] + ".kscript"))))!;
             values["model_path"] = Path.GetRelativePath(componentDir, file).Replace('\\', '/').Replace("\"", "\\\"");
         }
 

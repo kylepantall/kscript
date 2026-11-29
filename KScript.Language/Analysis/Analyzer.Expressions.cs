@@ -1018,8 +1018,6 @@ namespace KScript.Language.Analysis
                 if (method.ReceiverType == KType.String) return $" Use .text{arrow}{name}() to work on its source text.";
                 if ((type == KType.Latex && name == "latex") || (type == KType.Markdown && name == "markdown"))
                     return $" It is {(type == KType.Latex ? "LaTeX" : "Markdown")} already: .text is its source.";
-                if (type == KType.Latex && method.ReceiverType is KType.Document or KType.Markdown)
-                    return " LaTeX source can be edited, and saved as .tex for a LaTeX engine, but KScript doesn't render it. Write a Markdown fence to make PDF, Word or HTML.";
                 return string.Empty;
             }
             if (method.ReceiverType != KType.String || !(IsSemanticText(type) || HasTextForm(type)))

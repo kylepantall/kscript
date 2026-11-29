@@ -263,9 +263,13 @@ namespace KScript.Language.Features
                 return items;
             }
 
-            // A statement can start with an assignment or a call on a declared type.
+            // A component draws as a statement where it has a render; other declared types start an assignment or a call.
+            List<CompletionItem> components = ComponentStatementItems(analysis, parent, offset, replace);
+            items.AddRange(components);
+            var componentNames = ScriptComponents(analysis, offset).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
             Scope scope = analysis.ScopeAt(offset);
             items.AddRange(scope.VisibleAt(offset)
+                .Where(s => !componentNames.Contains(s.Name))
                 .Where(s => s.IsTypeDeclaration ? scope.Lookup(s.Name, offset) == s
                     : s.Kind is SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.LoopVariable)
                 .GroupBy(s => s.Name).Select(g => g.First())
@@ -302,7 +306,7 @@ namespace KScript.Language.Features
                     || previous?.Name == "catch" && previous.Parent?.Name is "try" or "fn" or "type" or "model");
                 if (!e.Context.HasFlag(ElementContext.Script) || e.Planned || NotCodeStatements.Contains(e.Name)
                     || (e.Name == "catch" ? !attachedCatch : follows != followOn || !FitsHere(e, parent, previous))
-                    || NeedsImport(analysis, e.Package))
+                    || NeedsImport(analysis, e.Package) || OtherSurface(e, parent))
                 {
                     continue;
                 }

@@ -37,8 +37,99 @@ namespace KScript.Documents.Text
 
         private static KScriptException Error(string message) => new KScriptException(message, "Syntax");
 
-        private static KScriptException Unknown(string what) =>
-            Error($"{what} isn't LaTeX a document part reads. Write that part with document elements, or leave it out.");
+        private static KScriptException Unknown(string what) => Error(UnknownMessage(what));
+
+        /// <summary>What to say about a command or environment a part's LaTeX can't use: <c>\foo isn't LaTeX ...</c>.</summary>
+        public static string UnknownMessage(string what) =>
+            $"{what} isn't LaTeX a document part reads. Write that part with document elements, or leave it out.";
+
+        /// <summary>The commands a part's LaTeX can use outside maths (<c>section</c> for <c>\section</c>).</summary>
+        public static IReadOnlySet<string> Commands { get; } = new HashSet<string>(Sections.Keys.Concat(Skips.Keys).Concat(Words.Keys).Concat(new[]
+        {
+            "label", "begin", "end", "item", "par", "newpage", "clearpage", "pagebreak", "tableofcontents", "hrule", "documentclass", "usepackage",
+            "textbf", "textit", "emph", "texttt", "underline", "textrm", "textsf", "mbox", "href", "url", "cite", "citep", "citet",
+            "ref", "eqref", "autoref", "footnote",
+        }), StringComparer.Ordinal);
+
+        /// <summary>The environments a part's LaTeX can open with <c>\begin</c>.</summary>
+        public static IReadOnlySet<string> Environments { get; } = new HashSet<string>(new[]
+        {
+            "document", "itemize", "enumerate", "quote", "quotation", "center", "verbatim", "figure",
+        }.Concat(MathEnvironments), StringComparer.Ordinal);
+
+        /// <summary>The characters a backslash can come before outside maths: <c>\\</c>, <c>\%</c>, <c>\(</c> and the rest.</summary>
+        private const string Symbols = "\\(), ;\n%&#_${}[]";
+
+        /// <summary>
+        /// The commands and environments in <paramref name="text"/> that <see cref="Parse"/> doesn't read, each with
+        /// where it is written, so a checker can name them before the part is drawn. Maths, comments and the body
+        /// of a verbatim, figure or maths environment are left alone.
+        /// </summary>
+        public static IEnumerable<(int Start, int Length, string Message)> Problems(string text)
+        {
+            text ??= string.Empty;
+            int i = 0;
+            int Past(string close, int from)
+            {
+                int at = text.IndexOf(close, from, StringComparison.Ordinal);
+                return at < 0 ? text.Length : at + close.Length;
+            }
+            while (i < text.Length)
+            {
+                char c = text[i];
+                if (c == '%')
+                {
+                    i = Past("\n", i);
+                    continue;
+                }
+                if (c == '$')
+                {
+                    i = text.AsSpan(i).StartsWith("$$") ? Past("$$", i + 2) : Past("$", i + 1);
+                    continue;
+                }
+                if (c != '\\' || i + 1 >= text.Length)
+                {
+                    i++;
+                    continue;
+                }
+                char next = text[i + 1];
+                if (next == '(' || next == '[')
+                {
+                    i = Past(next == '(' ? "\\)" : "\\]", i + 2);
+                    continue;
+                }
+                if (!char.IsLetter(next))
+                {
+                    if (!Symbols.Contains(next)) yield return (i, 2, UnknownMessage("\\" + next));
+                    i += 2;
+                    continue;
+                }
+                int end = i + 1;
+                while (end < text.Length && char.IsLetter(text[end])) end++;
+                if (end < text.Length && text[end] == '*') end++;
+                string command = text.Substring(i + 1, end - i - 1);
+                if (command == "begin")
+                {
+                    int open = end;
+                    while (open < text.Length && text[open] is ' ' or '\t') open++;
+                    int close = open < text.Length && text[open] == '{' ? text.IndexOf('}', open) : -1;
+                    if (close < 0)
+                    {
+                        i = end;
+                        continue;
+                    }
+                    string environment = text.Substring(open + 1, close - open - 1).Trim();
+                    if (!Environments.Contains(environment))
+                        yield return (i, close + 1 - i, UnknownMessage($"\\begin{{{environment}}}"));
+                    i = environment is "verbatim" or "figure" || MathEnvironments.Contains(environment)
+                        ? Past("\\end{" + environment + "}", close + 1) : close + 1;
+                    continue;
+                }
+                if (!Commands.Contains(command) && !(command.EndsWith('*') && Sections.ContainsKey(command.TrimEnd('*'))))
+                    yield return (i, end - i, UnknownMessage("\\" + command));
+                i = end;
+            }
+        }
 
         private sealed class Reader
         {

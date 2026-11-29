@@ -383,29 +383,28 @@ kscript make component NoteCard --model Note --fields title,body              # 
 kscript make model Note --fields "title: string, body: string" --component   # a model, and a component for it
 ```
 
-The first command writes `_components/note-card.kscript`. A page renders it with `<note-card record="{$note}" />`, where `$note` is a model row:
+The first command writes `_components/note-card.kscript`. The component takes the row as an input named after its model, so a page renders it with `<note-card note="{$note}" />`:
 
 ````kscript
 import KScript.Web
 import "../models/note.kscript"
 
 type NoteCard extends Component {
-  record: Note
-  heading: string => $.record.title
+  construct({ note: Note })
 
-  fn render() {
-    return ```html
-    <article>
-      <h2>{$.heading}</h2>
-      <p>{$.record.body}</p>
+  fn render() => ```html
+    <section class="note-card">
+      <p>{$note.title}</p>
+      <p>{$note.body}</p>
       <slot />
-    </article>
+    </section>
     ```
-  }
 }
 ````
 
-The tag's attributes fill the component's fields, which `render()` reads as `$record` or `$.record`. Computed fields such as `$.heading`, local constants, and methods called with `$this->method()` are there for the HTML. The editor completes props on the tag, and model fields inside the fence. A `Component` needs `fn render()`. HTML and Markdown components work too, and the editor sees `$record` as an input when an older template uses it.
+The tag's attributes fill the component's inputs, which `render()` reads as `$note`. Computed fields, local constants, and methods called with `$this->method()` are there for the HTML too. The editor completes props on the tag, and model fields inside the fence. A `Component` needs `fn render()`.
+
+Add `--inject` to take the record from the route instead, so the page writes `<note-card />` on `/notes/{note}`. The component asks the model's [policy](auth.md#policies) as it takes the record: `construct({ note: Note = @inject(can: read) })`. Give another ability with `--inject update`. See [Take the route's record with @inject()](components.md#take-the-routes-record-with-inject).
 
 ### Saving edits to a model
 
@@ -425,7 +424,7 @@ Then generate the editor:
 kscript make component ProfileEditor --model-update edit_profile   # a form that saves the bio
 ```
 
-Pass the owned row as `<profile-editor record="{$profile}" />`. A protected GET controller loads the signed-in user's row and passes it to the page, which renders `<profile-editor record="{$data.profile}" />`. The [auth sample](../samples/auth-app/README.md) includes this [profile editor](../samples/auth-app/_components/profile-editor.kscript) and its migration. For a component with its own interactive state, start with `kscript make component OrderDetails --live`.
+Pass the owned row as `<profile-editor profile="{$profile}" />`. A protected GET controller loads the signed-in user's row and passes it to the page, which renders `<profile-editor profile="{$data.profile}" />`. The [auth sample](../samples/auth-app/README.md) includes this [profile editor](../samples/auth-app/_components/profile-editor.kscript) and its migration. For a component with its own interactive state, start with `kscript make component OrderDetails --live`.
 
 The generated form saves when Save is clicked. Typing leaves the database alone until then. In a live block, Save updates the model in place and a message confirms it. A form outside a live block posts as usual and redirects back, so it works with JavaScript turned off.
 

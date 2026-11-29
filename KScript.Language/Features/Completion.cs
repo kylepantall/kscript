@@ -97,6 +97,10 @@ namespace KScript.Language.Features
         {
             Cursor cursor = Locate(analysis, offset);
             string text = analysis.Source.Text;
+            if (RenderSurfaceCompletions(analysis, offset) is List<CompletionItem> surfaces)
+            {
+                return surfaces;
+            }
             if (TableColumnCompletions(analysis, cursor) is List<CompletionItem> columns)
             {
                 return columns;
@@ -288,7 +292,7 @@ namespace KScript.Language.Features
                 }
 
                 // Only offer elements that would be valid here, mirroring the analyzer's placement checks.
-                if (!FitsHere(e, parent, previous))
+                if (!FitsHere(e, parent, previous) || OtherSurface(e, parent))
                 {
                     continue;
                 }
@@ -548,6 +552,8 @@ namespace KScript.Language.Features
                         });
                 }
             }
+            if (info == null && analysis.MarkupAt(offset).Kind == DocumentKind.Script
+                && ComponentInputCompletions(analysis, e, start, offset) is List<CompletionItem> inputs) return inputs;
             if (info == null || analysis.MarkupAt(offset).Kind != DocumentKind.Script &&
                 (!info.Context.HasFlag(ElementContext.Page) || info.HtmlWins)) return items;
 
