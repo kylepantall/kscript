@@ -78,6 +78,14 @@ namespace KScript.Data
                 new A("extra", K.Enum, "Keys ->create() is given that the model doesn't have: drop them (the default), keep them, or make them an error.") { Type = "drop|keep|error" },
                 new A("description", K.Text, "What the model is, shown on hover."),
             };
+            // The parser, the converter and the editor know a model's settings from the Lexicon's table: each is an attribute here.
+            foreach (var setting in KScript.Syntax.Grammar.Lexicon.ModelSettings)
+            {
+                A attribute = attributes.FirstOrDefault(x => x.Name == setting.Name)
+                    ?? throw new ConventionException($"KScript.Data: the model setting '{setting.Name}' has no attribute on <model>.");
+                if ((setting.Form == KScript.Syntax.Grammar.ModelSettingForm.Flag) != (attribute.Kind == K.Bool))
+                    throw new ConventionException($"KScript.Data: the model setting '{setting.Name}' is a flag in one place and not the other.");
+            }
             p.Element(new ElementInfo("model", "Declares a model: a <type> whose records are kept in a database table. `User->where(role: admin)->get()` reads them, `User->create({...})` adds one, and `$user->save()` writes changes. Its fields are checked by their types and rules on every save.",
                 ContentKind.Statements, attributes.ToArray())
             {

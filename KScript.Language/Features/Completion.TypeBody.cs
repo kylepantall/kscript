@@ -107,7 +107,7 @@ namespace KScript.Language.Features
                 if (job) return null;
                 int lineStart = text.LastIndexOf('\n', offset - 1) + 1;
                 Match setting = BodySettingLine.Match(text[lineStart..offset]);
-                if (!setting.Success || !CodeParser.ModelSettings.Contains(setting.Groups[1].Value)
+                if (!setting.Success || !KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(setting.Groups[1].Value)
                     || model.Children.OfType<MarkupComment>().Any(c => offset > c.Span.Start && offset <= c.Span.End))
                     return null;
                 return ModelSettingValueCompletions(analysis, model, setting.Groups[1].Value, offset - setting.Groups[2].Length, offset);
@@ -143,7 +143,7 @@ namespace KScript.Language.Features
         {
             ElementInfo info = Catalog.GetElement("model");
             List<CompletionItem> items = new List<CompletionItem>();
-            foreach (string name in CodeParser.ModelSettings.Where(n => !have.Contains(n) && !ModelMixins.IsRetiredOption(n)))
+            foreach (string name in KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Where(n => !have.Contains(n) && !ModelMixins.IsRetiredOption(n)))
             {
                 AttributeInfo a = info?.GetAttribute(name);
                 items.Add(new CompletionItem
@@ -446,7 +446,7 @@ namespace KScript.Language.Features
             MarkupAttribute line = owner?.Attributes.FirstOrDefault(a => a.NameSpan.Length > 0 && offset >= a.NameSpan.Start && offset <= a.NameSpan.End && a.NameSpan.Start >= owner.StartTagSpan.End);
             if (line != null && Catalog.GetElement(owner.Name)?.GetAttribute(line.Name) is AttributeInfo a)
             {
-                string what = owner.Name == "model" && CodeParser.ModelSettings.Contains(line.Name) ? "model setting" : "rule";
+                string what = owner.Name == "model" && KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(line.Name) ? "model setting" : "rule";
                 return new HoverResult($"**{a.Name}** ({what})\n\n{a.Description}{OptionsLine(a)}", line.NameSpan);
             }
 

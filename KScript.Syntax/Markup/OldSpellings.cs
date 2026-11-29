@@ -339,7 +339,7 @@ namespace KScript.Syntax.Markup
                 return (new List<MarkupAttribute>(), options);
             }
             List<MarkupAttribute> lines = e.Attributes
-                .Where(a => CodeParser.ModelSettings.Contains(a.Name) && a.NameSpan.Length > 0 && a.NameSpan.Start >= e.ContentSpan.Start && a.Span.End <= e.ContentSpan.End)
+                .Where(a => KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(a.Name) && a.NameSpan.Length > 0 && a.NameSpan.Start >= e.ContentSpan.Start && a.Span.End <= e.ContentSpan.End)
                 .OrderBy(a => a.NameSpan.Start).ToList();
             foreach (MarkupAttribute line in lines)
             {

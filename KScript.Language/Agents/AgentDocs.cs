@@ -343,7 +343,7 @@ namespace KScript.Language.Agents
             }
             bool model = type.Name == "model";
             string options = string.Join(", ", type.Attributes.Where(a => a.Name is "extra" or "path"
-                || model && CodeParser.ModelSettings.Contains(a.Name)).Select(a => TypeOption(a, model)));
+                || model && KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(a.Name)).Select(a => TypeOption(a, model)));
             var bases = Shapes.TypeNames(type.GetAttributeValue("with"));
             string head = $"{type.Name} {s.Name}" + (options.Length == 0 ? string.Empty : $"({options})");
             if (bases.Count > 0) head += (model ? " extends [" : " with [") + string.Join(", ", bases) + "]";
@@ -362,14 +362,12 @@ namespace KScript.Language.Agents
         {
             string name = attribute.Name;
             string value = attribute.ValueText?.Trim() ?? string.Empty;
-            if (model)
-            {
-                if (name is "timestamps" or "soft_deletes" or "mixin" or "auto_create")
-                    return IsYes(value) ? name : $"{name}: {value}";
-                if (name is "unique" or "index" or "hidden" or "guarded")
-                    return $"{name}: " + (value.StartsWith('[') ? value : $"[{value}]");
-            }
-            if (name is "path" or "table" or "connection" or "key")
+            KScript.Syntax.Grammar.ModelSetting setting = model ? KScript.Syntax.Grammar.Lexicon.ModelSetting(name) : null;
+            if (setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.Flag)
+                return IsYes(value) ? name : $"{name}: {value}";
+            if (setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.List)
+                return $"{name}: " + (value.StartsWith('[') ? value : $"[{value}]");
+            if (name == "path" || setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.Text)
                 value = "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
             return $"{name}: {value}";
         }

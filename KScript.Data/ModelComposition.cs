@@ -7,8 +7,9 @@ namespace KScript.Data
     /// <summary>Fields are composed by RecordType. This handles the model options shared by concrete models and mixins.</summary>
     internal static class ModelComposition
     {
+        /// <summary>The model settings a mixin or parent passes to the models that extend it.</summary>
         private static readonly string[] InheritedOptions =
-            { "key", "timestamps", "soft_deletes", "unique", "index", "hidden", "guarded" };
+            KScript.Syntax.Grammar.Lexicon.ModelSettings.Where(s => s.Inherited).Select(s => s.Name).ToArray();
 
         internal sealed record Base(string Name, IReadOnlyDictionary<string, string> Options);
 

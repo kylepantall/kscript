@@ -57,6 +57,15 @@ namespace KScript.Syntax.Grammar
     /// The words and symbols of a .kscript file, as data. The parser, lexer, formatter, completion, help and docs
     /// read these tables, and the editor grammar is checked against them, so a word is added in one place.
     /// </summary>
+    /// <summary>How a model setting is written: text (<c>table: people</c>), a flag that is on when written bare (<c>timestamps</c>), or a list of fields (<c>hidden: [password]</c>).</summary>
+    public enum ModelSettingForm { Text, Flag, List }
+
+    /// <summary>
+    /// One of a model's settings. <paramref name="Inherited"/> settings pass from a mixin or parent model to the models
+    /// that extend it.
+    /// </summary>
+    public sealed record ModelSetting(string Name, ModelSettingForm Form, bool Inherited = false);
+
     public static class Lexicon
     {
         private const StatementKind Flow = StatementKind.Flow;
@@ -264,6 +273,33 @@ namespace KScript.Syntax.Grammar
         {
             ("w", 604800d), ("d", 86400d), ("h", 3600d), ("min", 60d), ("m", 60d), ("s", 1d), ("ms", 0.001),
         };
+
+        /// <summary>
+        /// A model's settings besides its fields (KScript.Data's <c>model</c> attributes, checked against this table when
+        /// the package registers): written as lines of its block (<c>table: people</c>, <c>unique: [email]</c>) or as
+        /// options (<c>model User(timestamps, unique: [email])</c>). In a model, a line starting with one is always a
+        /// setting. The parser, the converter, KScript.Data and the agent docs all read this one table.
+        /// </summary>
+        public static IReadOnlyList<ModelSetting> ModelSettings { get; } = new ModelSetting[]
+        {
+            new("table", ModelSettingForm.Text),
+            new("connection", ModelSettingForm.Text),
+            new("key", ModelSettingForm.Text, Inherited: true),
+            new("timestamps", ModelSettingForm.Flag, Inherited: true),
+            new("soft_deletes", ModelSettingForm.Flag, Inherited: true),
+            new("unique", ModelSettingForm.List, Inherited: true),
+            new("index", ModelSettingForm.List, Inherited: true),
+            new("hidden", ModelSettingForm.List, Inherited: true),
+            new("guarded", ModelSettingForm.List, Inherited: true),
+            new("mixin", ModelSettingForm.Flag),
+            new("auto_create", ModelSettingForm.Flag),
+        };
+
+        /// <summary>The names of <see cref="ModelSettings"/>, in order.</summary>
+        public static IReadOnlyList<string> ModelSettingNames { get; } = ModelSettings.Select(s => s.Name).ToArray();
+
+        /// <summary>The model setting with this name, or null.</summary>
+        public static ModelSetting ModelSetting(string name) => ModelSettings.FirstOrDefault(s => s.Name == name);
 
         /// <summary>Rules every type can have, as attributes of a type or field and as type arguments: <c>string(min: 3)</c>.</summary>
         public static IReadOnlyList<string> TypeRuleAttributes { get; } = new[] { "min", "max", "pattern", "one_of", "not" };

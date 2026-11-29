@@ -401,9 +401,6 @@ namespace KScript.Data
 
         #region Declaring
 
-        /// <summary>The settings a model has besides fields, as attributes (XML) or lines of its block (.kscript).</summary>
-        public static readonly string[] Settings = CodeParser.ModelSettings;
-
         /// <summary>Builds the model a &lt;model&gt; element declares: a record type, with a table behind it.</summary>
         public static RecordType Declare(ElementRun run)
         {

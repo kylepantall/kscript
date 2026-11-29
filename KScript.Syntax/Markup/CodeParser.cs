@@ -1565,12 +1565,6 @@ namespace KScript.Syntax.Markup
         }
 
 
-        /// <summary>
-        /// A model's settings (KScript.Data), written as lines of its block (<c>table: people</c>, <c>unique: [email]</c>)
-        /// or as options (<c>model User(timestamps: yes)</c>). In a model, a line starting with one is always a setting.
-        /// </summary>
-        public static readonly string[] ModelSettings = { "table", "connection", "key", "timestamps", "soft_deletes", "unique", "index", "hidden", "guarded", "mixin", "auto_create" };
-
         /// <summary>True while parsing the block of a model, whose settings are lines too.</summary>
         private bool inModel;
 
@@ -1580,7 +1574,7 @@ namespace KScript.Syntax.Markup
         /// </summary>
         private string RuleLineAhead()
         {
-            if (inModel && ModelSettings.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length])) is string setting)
+            if (inModel && Lexicon.ModelSettingNames.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length])) is string setting)
             {
                 int after = pos + setting.Length;
                 while (after < text.Length && (text[after] == ' ' || text[after] == '\t')) after++;
@@ -1708,7 +1702,7 @@ namespace KScript.Syntax.Markup
             else
             {
                 bool plainList = rule is "one_of" or "not" && Peek(0) != '[';
-                (int s, int end) = ReadExpression(ModelSettings.Contains(rule) ? Stop.Line : Stop.Rule, plainList);
+                (int s, int end) = ReadExpression(Lexicon.ModelSettingNames.Contains(rule) ? Stop.Line : Stop.Rule, plainList);
                 value = TextSpan.FromBounds(s, end);
             }
             if (value.Length == 0)
@@ -1718,7 +1712,7 @@ namespace KScript.Syntax.Markup
             }
             if (type.GetAttribute(rule) != null)
             {
-                Error(nameSpan, DiagnosticCodes.MarkupSyntax, ModelSettings.Contains(rule) && type.Name == "model" ? $"This model already sets {rule}." : $"This type already has a {rule} rule.");
+                Error(nameSpan, DiagnosticCodes.MarkupSyntax, Lexicon.ModelSettingNames.Contains(rule) && type.Name == "model" ? $"This model already sets {rule}." : $"This type already has a {rule} rule.");
                 return;
             }
             AddAttribute(type, rule, DecodedText.Plain(text.Substring(value.Start, value.Length), value.Start), value, nameSpan, '\0');
@@ -2186,7 +2180,7 @@ namespace KScript.Syntax.Markup
                     }
                     else
                     {
-                        bool modelList = e.Name == "model" && Peek(0) == '[' && ModelSettings.Contains(name);
+                        bool modelList = e.Name == "model" && Peek(0) == '[' && Lexicon.ModelSettingNames.Contains(name);
                         (int s, int end) = ReadExpression(Stop.Argument, recoverModelList: modelList);
                         if (end == s)
                         {
