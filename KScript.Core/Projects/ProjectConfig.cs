@@ -330,6 +330,9 @@ namespace KScript.Projects
         /// <summary>Sign-in settings for KScript.Auth (http.auth in kscript.json).</summary>
         public AuthSettings Auth { get; } = new AuthSettings();
 
+        /// <summary>The most bytes of files one request may upload, for $request.files and live uploads (8 MiB by default).</summary>
+        public long UploadLimit { get; set; } = 8 * 1024 * 1024;
+
         /// <summary>Requests per window for the throttle middleware, per client address.</summary>
         public int ThrottleLimit { get; set; } = 60;
         public double ThrottleSeconds { get; set; } = 60;
@@ -1423,8 +1426,12 @@ namespace KScript.Projects
                     case "openapi":
                         ReadOpenApi(p.Value, http.OpenApi, config);
                         break;
+                    case "upload_limit":
+                        if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
+                        else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");
+                        break;
                     default:
-                        config.Warnings.Add($"unknown setting 'http.{p.Name}' (expected routes, middleware, groups, views, api_prefix, write_files, cors, auth, throttle or openapi).");
+                        config.Warnings.Add($"unknown setting 'http.{p.Name}' (expected routes, middleware, groups, views, api_prefix, write_files, cors, auth, throttle, upload_limit or openapi).");
                         break;
                 }
             }
@@ -1531,6 +1538,18 @@ namespace KScript.Projects
                     config.Warnings.Add($"unknown setting '{name}' (expected {string.Join(", ", AuthSettings.SettingNames)}).");
                     break;
             }
+        }
+
+        /// <summary>A size in bytes: a whole number of bytes, or text such as "500KB", "8MB" or "1GB" (each 1024 of the one before). Null if it isn't above 0.</summary>
+        public static long? Bytes(JsonElement e)
+        {
+            if (e.ValueKind == JsonValueKind.Number) return e.TryGetInt64(out long n) && n > 0 ? n : null;
+            if (e.ValueKind != JsonValueKind.String) return null;
+            var match = System.Text.RegularExpressions.Regex.Match(e.GetString().Trim(), @"^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|KIB|MIB|GIB)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+            double scale = match.Groups[2].Value.ToUpperInvariant() switch { "KB" or "KIB" => 1024d, "MB" or "MIB" => 1024d * 1024, "GB" or "GIB" => 1024d * 1024 * 1024, _ => 1 };
+            double bytes = double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * scale;
+            return bytes >= 1 && bytes < long.MaxValue ? (long)bytes : null;
         }
 
         /// <summary>A length of time in seconds: a number of seconds, or text such as "500ms", "90s", "15m", "1h30m", "30d" or "1w".</summary>

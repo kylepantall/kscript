@@ -44,7 +44,7 @@ public sealed class DocsTests
         var api = site.Catalog.GetCommand("api");
         var options = api.Signatures.Single().Parameters.Single(p => p.Name == "options");
         Assert.Equal(KType.Map, options.Type);
-        Assert.Equal(new[] { "headers", "timeout", "retries", "retry_delay" }, options.Fields.Select(f => f.Name));
+        Assert.Equal(new[] { "headers", "timeout", "retries", "retry_delay", "encoding", "query" }, options.Fields.Select(f => f.Name));
         string html = site.Find("/reference/net").Body;
         Assert.Contains("href=\"#cmd-api-options\"", html);
         Assert.Contains("id=\"cmd-api-options\"", html);

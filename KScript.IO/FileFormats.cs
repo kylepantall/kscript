@@ -3,8 +3,6 @@ using System.Text;
 using KScript.Metadata;
 using KScript.Runtime;
 
-using Microsoft.VisualBasic.FileIO;
-
 namespace KScript.IO
 {
     internal static class FileFormats
@@ -85,66 +83,17 @@ namespace KScript.IO
         private static object ReadCsv(CallContext call)
         {
             string path = IOPackage.PathOf(call.Need(0), call);
-            using var parser = new TextFieldParser(path) { HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
-            parser.SetDelimiters(",");
-            var rows = new List<object>();
-            try
-            {
-                string[] header = call.Bool(1, true) && !parser.EndOfData ? parser.ReadFields() : null;
-                if (header != null && (header.Any(string.IsNullOrEmpty) || header.Distinct(StringComparer.Ordinal).Count() != header.Length))
-                    throw call.Error("CSV headers must be nonempty and unique.", "Format");
-                while (!parser.EndOfData)
-                {
-                    long line = parser.LineNumber;
-                    string[] fields = parser.ReadFields();
-                    if (header == null)
-                        rows.Add(fields.Cast<object>().ToList());
-                    else
-                    {
-                        if (fields.Length != header.Length)
-                            throw call.Error($"CSV row on line {line} has {fields.Length} fields and the header has {header.Length}.", "Format");
-                        rows.Add(header.Zip(fields).ToDictionary(field => field.First, field => (object)field.Second, StringComparer.Ordinal));
-                    }
-                }
-            }
-            catch (MalformedLineException ex)
-            {
-                throw call.Error($"Malformed CSV near line {ex.LineNumber}.", "Format");
-            }
-            return Shapes.MapJson(call, rows, 2);
+            using var reader = new StreamReader(path);
+            return Shapes.MapJson(call, Csv.Read(call, reader, call.Bool(1, true)), 2);
         }
 
         private static object WriteCsv(CallContext call)
         {
             call.Host.CheckWrite("@write_csv()");
             string path = IOPackage.PathOf(call.Need(0), call);
-            List<object> rows = call.List(1);
             string[] headers = call.Has(2) ? call.List(2).Select(Values.ToStr).ToArray() : null;
-            if (headers == null && rows.FirstOrDefault() is Dictionary<string, object> first)
-                headers = first.Keys.ToArray();
-            if (headers != null && (headers.Length == 0 || headers.Any(string.IsNullOrEmpty) || headers.Distinct(StringComparer.Ordinal).Count() != headers.Length))
-                throw call.Error("CSV headers must be nonempty and unique.", "Argument");
-            var text = new StringBuilder();
-            if (headers != null) Append(headers);
-            foreach (object row in rows)
-            {
-                switch (row)
-                {
-                    case Dictionary<string, object> map when headers != null:
-                        Append(headers.Select(key => Values.ToStr(map.GetValueOrDefault(key))));
-                        break;
-                    case List<object> fields when headers == null || fields.Count == headers.Length:
-                        Append(fields.Select(Values.ToStr));
-                        break;
-                    default:
-                        throw call.Error("Each CSV row must match the header or be a list of cells.", "Argument");
-                }
-            }
-            Atomic(path, Encoding.UTF8.GetBytes(text.ToString()));
+            Atomic(path, Encoding.UTF8.GetBytes(Csv.Write(call, call.List(1), headers)));
             return null;
-
-            void Append(IEnumerable<string> fields) =>
-                text.AppendJoin(',', fields.Select(field => "\"" + field.Replace("\"", "\"\"") + "\"")).Append("\r\n");
         }
     }
 }

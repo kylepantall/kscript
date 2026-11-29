@@ -66,8 +66,23 @@ echo "{ $doc->pages() } pages, { $doc->words() } words"
 | `->pages()` | How many pages the PDF has. |
 | `->words()` | How many words the text has, not counting maths and code. |
 | `->markdown()`, `->latex()`, `->html()` | The document as text, to print, send or save yourself. |
+| `->bytes(as: pdf\|docx\|html)` | The rendered file as a `base64` value, without writing a file. |
 
 `$doc.title` is the title.
+
+A route can send a document without saving it first. `->bytes(as: pdf)` renders it in memory, and `@response()` sends the bytes:
+
+```kscript
+import KScript.Http
+import KScript.Document
+
+fn invoice(id) {
+  Document(title: "Invoice { $id }", into: doc) {
+    Paragraph "Thank you for your order."
+  }
+  return @response($doc->bytes(as: pdf), type: 'application/pdf', headers: { 'Content-Disposition': "inline; filename=invoice-{ $id }.pdf" })
+}
+```
 
 
 ## Documents from source

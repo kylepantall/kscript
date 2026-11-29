@@ -96,6 +96,26 @@ public sealed class NetTests : IDisposable
     }
 
     [Fact]
+    public void Api_sends_forms_multipart_and_query_values()
+    {
+        string output = Run(
+            $"<echo>{{ @api('{server.Url}/echo', post: {{ grant_type: 'client_credentials', scope: ['a', 'b'] }}, encoding: form).text }}</echo>" +
+            $"<echo>{{ @api('{server.Url}/echo?x=1', query: {{ page: 2, tag: ['a b'] }}).url }}</echo>");
+        Assert.Equal($"POST application/x-www-form-urlencoded grant_type=client_credentials&scope=a&scope=b \n{server.Url}/echo?x=1&page=2&tag=a%20b\n", output);
+        Assert.Equal("/echo?x=1&page=2&tag=a%20b", server.Requests[1].Path);
+
+        Run($"<let name=\"photo\" type=\"base64\" value=\"'aGk='\" /><do>@api('{server.Url}/echo', post: {{ title: 'Cat', photo: $photo, upload: {{ name: 'cat.png', type: 'image/png', bytes: $photo }} }}, encoding: multipart)</do>");
+        var multipart = server.Requests[2];
+        Assert.StartsWith("multipart/form-data; boundary=", multipart.Headers["Content-Type"]);
+        Assert.Contains("name=title", multipart.Body);
+        Assert.Contains("Cat", multipart.Body);
+        Assert.Contains("filename=cat.png", multipart.Body);
+        Assert.Contains("Content-Type: image/png", multipart.Body);
+        Assert.Contains("filename=photo", multipart.Body);
+        Assert.Contains("encoding: form sends a map", Fails($"<do>@api('{server.Url}/echo', post: 'a=1', encoding: form)</do>").Message);
+    }
+
+    [Fact]
     public void Http_log_provider_sends_the_default_user_agent()
     {
         Run($"<log_provider type=\"http\" url=\"{server.Url}/logs\" batch=\"1\" replace=\"yes\" /><log>ready</log>");

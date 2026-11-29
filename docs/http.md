@@ -202,6 +202,7 @@ A controller's parameters are filled in by name. Ask only for what it needs:
 | `body` | The JSON if there was any, otherwise the raw text. |
 | `input` | The query, form and JSON fields together. |
 | `query`, `form`, `headers`, `cookies` | Each part of the request on its own. |
+| `files` | The [uploaded files](#uploaded-files), by input name. |
 
 ### Typed input
 
@@ -229,6 +230,33 @@ Data that doesn't fit is the client's mistake, so the controller doesn't run. A 
 ```
 
 A path parameter that doesn't fit, such as `/people/abc` for `id: int`, gets `404`.
+
+### Uploaded files
+
+A form posted as `multipart/form-data` puts its text fields in `form` and its files in `files`. Each input name holds a list, because one input can send several files. A file has a `name`, a `type`, a `size` in bytes and its `bytes` as a `base64` value, the same shape a live component's `$event.files` has:
+
+```html
+<form method="post" action="/avatar" enctype="multipart/form-data">
+  <input type="file" name="avatar">
+  <button>Upload</button>
+</form>
+```
+
+```kscript
+import KScript.Http
+import KScript.Storage
+
+fn store(files) {
+  avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
+  if !$avatar.type->starts_with('image/') {
+    return @redirect_back('/profile')
+  }
+  @storage(data)->write_bytes("avatars/{ @uuid() }.png", $avatar.bytes)
+  return @redirect('/profile')
+}
+```
+
+The file's name and type are what the browser said, so check the content before trusting them, and choose the saved name yourself. The files of one request may be 8 MiB in all; `http.upload_limit` in `kscript.json` changes that, and a bigger request is answered `413`. `$request.files` holds the same map, and an empty file input sends nothing.
 
 ### Route model binding
 
@@ -294,6 +322,7 @@ What a controller returns becomes the response:
 | `@view('people/show', person: $p)` | The view, rendered with its layout. `status:` sets the status: `@view('auth/login', data: { error: $err.message }, status: 429)`. |
 | `@response(body, status: 201, type: 'text/csv', headers: { … })` | Your own status, type and headers. A map or list body is JSON. |
 | `@redirect(/people)`, `@redirect(to: '/new', status: 301)` | A redirect. |
+| `@redirect_back('/people')` | A redirect to the page the request came from, or to the default when the `Referer` is missing or another site's. |
 | nothing (`null`) | `204 No Content`. |
 
 When you need a status or headers of your own, return `@response()`:
@@ -548,6 +577,7 @@ A key with no record gets `404` before the policy is asked.
 | `method` | The method, in upper case. |
 | `path`, `url` | The path, and the path with its query. |
 | `query`, `form`, `json`, `input` | The query, the form fields, the JSON body, and all three together. |
+| `files` | Uploaded files by input name, each a list of `{ name, type, size, bytes }`. See [Uploaded files](#uploaded-files). |
 | `body` | The raw text of the body. |
 | `headers` | The headers, with lower-case names. |
 | `cookies` | The cookies, by name. |
@@ -563,7 +593,8 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 
 - Read it with `.status`, `.body`, `.type`, `.headers`, `->header(name)`, `.is_ok` and `->json()`.
 - Change it with `->with_status(code)`, `->with_header(name, value)`, `->with_type(type)`, `->with_etag(value)` and `->with_cache(directives)`. Each returns the response, so the calls chain.
-- `->with_header('Set-Cookie', ...)` adds a cookie each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
+- `->with_cookie(name, value)` sets a cookie, and `->without_cookie(name)` deletes one. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with_cookie('theme', 'dark', expires: 30d, http_only: false)`. `path:`, `domain:`, `secure:` and `same_site: lax|strict|none` are there too.
+- `->with_header('Set-Cookie', ...)` adds a raw cookie header each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
 - `@response($answer)` given a response returns it as it is, with its status, and `@response($answer, status: 410)` changes the status.
 
 `kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with_header('Server', 'my-app')`.
@@ -591,6 +622,20 @@ The method and its body are one named argument, and the options people set most 
 | `bearer: $token` | Adds `Authorization: Bearer …` to the headers. |
 | `timeout: 5s`, `retries: 3` | The same as those fields in `options`. |
 | `as: Note` | The response must succeed, and its JSON becomes `Note` records. |
+| `encoding: form`, `encoding: multipart` | Sends a map body as an HTML form (`application/x-www-form-urlencoded`) or as `multipart/form-data` instead of JSON. |
+| `query: { page: 2 }` | Adds values to the URL's query string. A list is sent once per item. |
+
+Many APIs want a form rather than JSON, such as an OAuth token endpoint, and file uploads want multipart. In a multipart body a `base64` value is sent as a file, and an uploaded file from `$request.files` keeps its name and type, so a route can pass an upload on:
+
+```kscript
+import KScript.Net
+
+token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->json()
+@api('https://files.example.com/upload', post: { title: 'Avatar', file: $files.avatar[0] }, encoding: multipart, bearer: $token.access_token)
+@api('https://api.example.com/search', query: { q: 'cats', tag: ['a', 'b'] })
+```
+
+Your own routes take `encoding: form` and JSON; multipart is for addresses on the network.
 
 `post: null` and `delete: false` send nothing, so a helper may pass its own arguments straight on: `@api($url, post: $post, delete: $delete)`. An option given both ways is an error, so a request says each thing once.
 
@@ -631,6 +676,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
     "throttle": { "limit": 60, "seconds": 60 },
+    "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
   }
 }

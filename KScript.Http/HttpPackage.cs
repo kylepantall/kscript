@@ -44,6 +44,23 @@ namespace KScript.Http
         private static A Middleware(string description, string name = "middleware", bool required = false) =>
             new A(name, K.FunctionReferences, description, required, BuiltInMiddleware) { FunctionSignature = MiddlewareSignature };
 
+        /// <summary>
+        /// Where @redirect_back() goes: the Referer's path and query when it is on this site (the same host as the
+        /// request, or a path), else the default. A Referer naming another site is never followed.
+        /// </summary>
+        internal static string BackTo(CallContext c)
+        {
+            string fallback = c.Has(0, "default") && c.Arg(0, "default") != null ? Values.ToStr(c.Arg(0, "default")) : "/";
+            var request = RequestContext.Current(c.Host)?.Request;
+            string referer = request == null ? null : KScript.Http.BuiltInMiddleware.Header(request, "referer");
+            if (string.IsNullOrWhiteSpace(referer)) return fallback;
+            if (referer.StartsWith('/') && !referer.StartsWith("//", StringComparison.Ordinal) && !referer.Contains('\\')) return referer;
+            if (!Uri.TryCreate(referer, UriKind.Absolute, out Uri from) || (from.Scheme != Uri.UriSchemeHttp && from.Scheme != Uri.UriSchemeHttps)) return fallback;
+            string host = KScript.Http.BuiltInMiddleware.Header(request, "host");
+            if (host == null || !string.Equals(from.Authority, host, StringComparison.OrdinalIgnoreCase)) return fallback;
+            return from.PathAndQuery;
+        }
+
         protected override void Register(PackageBuilder p)
         {
             p.Element(new ElementInfo("Routes", "A route file: maps HTTP methods and paths to controllers, views and redirects. kscript serve loads routes.ks.xml (or routes.kscript) and api.ks.xml (under /api, with JSON errors). Its <import>, <fn> and <let> children run on every request before the route is matched.", ContentKind.Statements,
@@ -167,6 +184,10 @@ namespace KScript.Http
             p.Command("redirect", "to, status?: number", "A redirect to another address (302 Found by default; 301 for a permanent move).",
                 KType.HttpResponse, c => Redirect(c.Str(0), c.Has(1, "status") ? (int)Values.ToNumber(c.Arg(1, "status"), "status") : 302),
                 "<return value=\"@redirect('/people')\" />");
+            p.Command("redirect_back", "default?, status?: number",
+                "A redirect to the page the request came from (its Referer), the usual answer to a form that didn't validate. Only a page on this site counts: a Referer from anywhere else, or none, goes to default (/ when left out).",
+                KType.HttpResponse, c => Redirect(BackTo(c), c.Has(1, "status") ? (int)Values.ToNumber(c.Arg(1, "status"), "status") : 302),
+                "<return value=\"@redirect_back('/posts')\" />");
             p.Command("abort", "status: number, message?", "Stops the request with an error status, such as @abort(404) or @abort(403, 'Admins only').",
                 KType.Any, c =>
                 {
@@ -200,6 +221,8 @@ namespace KScript.Http
                 ("http_response->json", "<let name=\"response\" value=\"@response({ saved: true }, status: 201)\" />\n<echo>{ $response->json().saved }</echo>"),
                 ("http_response->with_status", "<fn name=\"store\" params=\"request\">\n  <return value=\"@response({ saved: true })->with_status(201)\" />\n</fn>"),
                 ("http_response->with_header", "<fn name=\"secure_headers\" params=\"request, next\">\n  <return value=\"$next($request)->with_header('X-Frame-Options', 'DENY')\" />\n</fn>"),
+                ("http_response->with_cookie", "<fn name=\"remember_theme\" params=\"request\">\n  <return value=\"@redirect('/')->with_cookie('theme', 'dark', expires: 30d)\" />\n</fn>"),
+                ("http_response->without_cookie", "<fn name=\"forget_theme\" params=\"request\">\n  <return value=\"@redirect('/')->without_cookie('theme')\" />\n</fn>"),
                 ("http_response->with_type", "<fn name=\"export\" params=\"request\">\n  <return value=\"@response('name,email')->with_type('text/csv')\" />\n</fn>"),
                 ("http_response->with_etag", "<fn name=\"show\" params=\"request\">\n  <return value=\"@response({ id: 1, title: 'Hello' })->with_etag()\" />\n</fn>"),
                 ("http_response->with_cache", "<fn name=\"index\" params=\"request\">\n  <return value=\"@view('posts/index')->with_cache(300)\" />\n</fn>"),

@@ -13,7 +13,23 @@ namespace KScript.IO
     {
         public FileValue(string path) => Path = System.IO.Path.GetFullPath(path);
 
+        /// <summary>
+        /// A file inside a folder the script may use whatever the host's file root (an app folder from
+        /// <c>@storage()</c>): paths under <paramref name="root"/> skip the host's path check.
+        /// </summary>
+        public FileValue(string path, string root) : this(path) => Root = root == null ? null : System.IO.Path.GetFullPath(root);
+
         public string Path { get; }
+
+        /// <summary>The folder this file may be used in without the host's path check, or null.</summary>
+        public string Root { get; }
+
+        /// <summary>Throws when the script may not use the file: outside its root (if it has one) and the host's file root.</summary>
+        internal void Check(KScriptHost host)
+        {
+            if (Root != null && (Path == Root || Path.StartsWith(Root.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))) return;
+            host.CheckPath(Path);
+        }
 
         public string TypeName => KType.File;
 
@@ -38,7 +54,8 @@ namespace KScript.IO
             "name" => System.IO.Path.GetFileName(Path),
             "stem" => System.IO.Path.GetFileNameWithoutExtension(Path),
             "extension" => Extension(),
-            "directory" => new FileValue(System.IO.Path.GetDirectoryName(Path) ?? Path),
+            "mime" => MimeType.ForFile(Path),
+            "directory" => new FileValue(System.IO.Path.GetDirectoryName(Path) ?? Path, Root),
             "exists" => File.Exists(Path) || Directory.Exists(Path),
             "is_file" => File.Exists(Path),
             "is_folder" => Directory.Exists(Path),
@@ -52,13 +69,20 @@ namespace KScript.IO
 
         public bool TryCallMethod(CallContext call, string name, out object result)
         {
-            call.Host.CheckPath(Path);
+            Check(call.Host);
             result = name switch
             {
                 "read_text" => KScript.Runtime.Dependencies.DependencyTrace.ReadText(Path),
                 "read_lines" => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(Path).Cast<object>().ToList(),
-                "join" => Checked(call, new FileValue(IOPackage.JoinPath(call.Args.Prepend(Path)))),
+                "join" => Checked(call, new FileValue(IOPackage.JoinPath(call.Args.Prepend(Path)), Root)),
                 "relative_to" => System.IO.Path.GetRelativePath(IOPackage.PathOf(call.Arg(0), call), Path),
+                "read_bytes" => Base64Type.EncodeBytes(KScript.Runtime.Dependencies.DependencyTrace.ReadBytes(Path)),
+                "read_json" => Shapes.MapJson(call, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(Path)), 0),
+                "sha256" => Sha256(),
+                "write_text" => WriteText(call),
+                "copy_to" => IOPackage.Transfer(call, Path, IOPackage.PathOf(call.Need(0), call), call.Bool(1), move: false),
+                "move_to" => IOPackage.Transfer(call, Path, IOPackage.PathOf(call.Need(0), call), call.Bool(1), move: true),
+                "delete" => Delete(call),
                 "to_string" => Path,
                 _ => NoMethod,
             };
@@ -72,9 +96,39 @@ namespace KScript.IO
 
         private static readonly object NoMethod = new object();
 
+        private object Sha256()
+        {
+            if (!File.Exists(Path)) throw new KScriptException($"There is no file at '{Path}'.", "FileNotFound");
+            using var stream = File.OpenRead(Path);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
+        }
+
+        private object WriteText(CallContext call)
+        {
+            call.Host.CheckWrite("->write_text()");
+            string dir = System.IO.Path.GetDirectoryName(Path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            // No encoding argument, as for @write_text: a new file never starts with a byte order mark.
+            File.WriteAllText(Path, call.Str(0));
+            return this;
+        }
+
+        private object Delete(CallContext call)
+        {
+            call.Host.CheckWrite("->delete()");
+            if (File.Exists(Path))
+            {
+                File.Delete(Path);
+                return true;
+            }
+            if (!Directory.Exists(Path)) return false;
+            Directory.Delete(Path, recursive: true);
+            return true;
+        }
+
         private static FileValue Checked(CallContext call, FileValue file)
         {
-            call.Host.CheckPath(file.Path);
+            file.Check(call.Host);
             return file;
         }
 
@@ -84,6 +138,7 @@ namespace KScript.IO
             ("name", KType.String, "The file name with its extension: report.pdf."),
             ("stem", KType.String, "The file name without its extension: report."),
             ("extension", KType.String, "The extension without the dot: pdf (empty if there isn't one)."),
+            ("mime", "mime", "The media type its extension names, such as image/png; application/octet-stream when the extension isn't a known one."),
             ("directory", KType.File, "The folder the file is in."),
             ("exists", KType.Bool, "True when a file or folder is there."),
             ("is_file", KType.Bool, "True when it is a file."),
@@ -99,6 +154,13 @@ namespace KScript.IO
             ("read_lines", "", "The file's lines.", KType.List),
             ("join", "parts...", "A file value for the joined path. Parts can be separate arguments or a list, as in $dir->join(['a', 'b.txt']).", KType.File),
             ("relative_to", "folder", "The path relative to a folder.", KType.String),
+            ("read_bytes", "", "Every byte of the file as a base64 value, including binary data.", "base64"),
+            ("read_json", "as?: type", "The file read as JSON. With as: a type, the data is checked and turned into records.", KType.Any),
+            ("sha256", "", "The SHA-256 hash of the file's bytes, in hex.", KType.String),
+            ("write_text", "text", "Writes text to the file, replacing it. Folders are created as needed. Returns the file.", KType.File),
+            ("copy_to", "to, overwrite?: bool", "Copies the file or folder and returns the copy. to is a full path, or an existing folder to copy it into.", KType.File),
+            ("move_to", "to, overwrite?: bool", "Moves (or renames) the file or folder and returns it at its new place. to is a full path, or an existing folder to move it into.", KType.File),
+            ("delete", "", "Deletes the file, or the folder and everything in it. True if something was deleted.", KType.Bool),
         };
     }
 
@@ -124,7 +186,7 @@ namespace KScript.IO
         {
             if (value is FileValue f)
             {
-                host.CheckPath(f.Path);
+                f.Check(host);
                 return f.Path;
             }
             return host.ResolvePath(Values.ToStr(value), baseDirectory);
@@ -135,7 +197,7 @@ namespace KScript.IO
             foreach (var f in FileValue.Fields)
                 p.Field(KType.File, f.Name, f.Type, f.Description, (t, i) =>
                 {
-                    i.Host.CheckPath(((FileValue)t).Path);
+                    ((FileValue)t).Check(i.Host);
                     return ((FileValue)t).Field(f.Name);
                 });
             foreach (var m in FileValue.Methods)
@@ -249,7 +311,15 @@ namespace KScript.IO
                 ("file->read_text", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt')->read_text() }</echo>"),
                 ("file->read_lines", "<do>@write_text('a.txt', 'one' + @char_of(10) + 'two')</do>\n<echo>{ @file('a.txt')->read_lines() }</echo>"),
                 ("file->join", "@file('reports')->join('2026', 'q3.pdf').name"),
-                ("file->relative_to", "@file('reports/2026/q3.pdf')->relative_to('reports')"));
+                ("file->relative_to", "@file('reports/2026/q3.pdf')->relative_to('reports')"),
+                ("file.mime", "@file('photos/cat.png').mime"),
+                ("file->read_bytes", "<do>@write_text('a.txt', 'hi')</do>\n<echo>{ @file('a.txt')->read_bytes() }</echo>"),
+                ("file->read_json", "<do>@write_json('settings.json', { theme: 'dark' })</do>\n<echo>{ @file('settings.json')->read_json().theme }</echo>"),
+                ("file->sha256", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt')->sha256() }</echo>"),
+                ("file->write_text", "<echo>{ @file('notes/today.txt')->write_text('Buy milk')->read_text() }</echo>"),
+                ("file->copy_to", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @file('a.txt')->copy_to('b.txt').name }</echo>"),
+                ("file->move_to", "<do>@write_text('draft.txt', 'a')</do>\n<echo>{ @file('draft.txt')->move_to('final.txt').name } { @exists('draft.txt') }</echo>"),
+                ("file->delete", "<do>@write_text('old.txt', 'x')</do>\n<echo>{ @file('old.txt')->delete() } { @exists('old.txt') }</echo>"));
         }
 
         private static object Write(CallContext c, string text, bool append)
@@ -278,12 +348,11 @@ namespace KScript.IO
             return enumerate(folder, pattern, option).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => (object)new FileValue(x)).ToList();
         }
 
-        private static object Transfer(CallContext c, bool move)
+        private static object Transfer(CallContext c, bool move) => Transfer(c, PathOf(c.Need(0), c), PathOf(c.Need(1), c), c.Bool(2), move);
+
+        internal static object Transfer(CallContext c, string from, string to, bool overwrite, bool move)
         {
-            c.Host.CheckWrite($"@{c.Name}()");
-            string from = PathOf(c.Need(0), c);
-            string to = PathOf(c.Need(1), c);
-            bool overwrite = c.Bool(2);
+            c.Host.CheckWrite(c.Name.EndsWith("_to", StringComparison.Ordinal) ? $"->{c.Name}()" : $"@{c.Name}()");
             bool isFolder = Directory.Exists(from);
             if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no file or folder at '{from}'.", "FileNotFound");
             if (Directory.Exists(to)) to = System.IO.Path.Combine(to, System.IO.Path.GetFileName(from.TrimEnd(System.IO.Path.DirectorySeparatorChar)));

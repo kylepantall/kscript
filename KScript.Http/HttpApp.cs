@@ -72,7 +72,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));
@@ -302,7 +302,7 @@ namespace KScript.Http
             bool live = PageServer.IsLiveRequest(request);
             if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
 
-            var (map, error) = await PageServer.ReadPageRequestAsync(request, live);
+            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
                 return ToPage(HttpResponse.Json(new Dictionary<string, object>
@@ -351,6 +351,7 @@ namespace KScript.Http
             request["method"] = "GET";
             request["body"] = string.Empty;
             request["form"] = new Dictionary<string, object>();
+            request[RequestFields.Files.Name] = new Dictionary<string, object>();
             return null;
         }
 
@@ -379,6 +380,7 @@ namespace KScript.Http
             request.TryAdd(RequestFields.Url.Name, request[RequestFields.Path.Name]);
             request.TryAdd(RequestFields.Query.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Form.Name, new Dictionary<string, object>());
+            request.TryAdd(RequestFields.Files.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Headers.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Cookies.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Body.Name, string.Empty);
@@ -572,7 +574,7 @@ namespace KScript.Http
         }
 
         /// <summary>The parameter names a controller can ask for, besides the route's {parameters}.</summary>
-        public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "input", "headers", "cookies" };
+        public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
         private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, Dictionary<string, object> request)
         {
@@ -587,6 +589,7 @@ namespace KScript.Http
                 ["body"] = request["json"] ?? request["body"],
                 ["query"] = request["query"],
                 ["form"] = request["form"],
+                ["files"] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new Dictionary<string, object>(),
                 ["input"] = request[RouteRequestFields.Input.Name],
                 ["headers"] = request["headers"],
                 ["cookies"] = request["cookies"],
@@ -672,6 +675,7 @@ namespace KScript.Http
                     "json" or "body" => "The request body",
                     "query" => "The query string",
                     "form" => "The form",
+                    "files" => "The uploaded files",
                     "input" => "The request's input",
                     _ => $"The request's {p.Name}",
                 };
