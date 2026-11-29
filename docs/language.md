@@ -715,7 +715,7 @@ key = $config->require('api.key') // stops with a clear message when it's missin
 
 A setting that isn't there is `null`, so `$config.port ?? 8080` works. Names don't depend on case, so `$config.app.name` and `$config.APP.NAME` are the same setting. In the editor, hovering over `$config.app.name` shows its type, and Go to Definition opens the key in the file that supplies it, inside interpolated strings too.
 
-Packages read their own parts of `$config`: KScript.Data reads `database`, KScript.Cache reads `cache`, `$log` reads `logging`, translations read `i18n`, and money arithmetic reads `money.exchange_rates` (see [Money](types.md#money)).
+Packages read their own parts of `$config`: KScript.Data reads `database`, KScript.Cache reads `cache`, KScript.Mail reads `mail`, `$log` reads `logging`, translations read `i18n`, and money arithmetic reads `money.exchange_rates` (see [Money](types.md#money)).
 
 **Environments.** The same app often needs other settings in another place: an in-memory database for tests, or a real server in production. Put those in `kscript.<env>.json` beside `kscript.json`. Its `config` section is laid over the one in `kscript.json`, and maps merge field by field, so it only needs the settings that change:
 
@@ -871,6 +871,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | `KScript.Cache` | `$cache` (in memory) and `@cache(file)` with `->get` `->set` `->remember(key, fn, ttl: 10m)` `->has` `->remove` `->increment` `->ttl` `->keys` `->clear`. See [Caching](cache.md). |
 | `KScript.Data` | Stores records with `model`, queries them with a query builder, and manages schema changes with `Migration` and `kscript db migrate`. See [Databases](data.md). |
 | `KScript.Queue` | Declares background work with `job`, queues it with `->dispatch()` and runs it with `kscript worker`. Its `Schedule` runs tasks at set times. See [Queues and jobs](queues.md) and [Scheduling tasks](scheduling.md). |
+| `KScript.Mail` | Sends email with `@send_mail(to:, subject:, html:\|text:\|view:)` over SMTP, to the log or to a fake, now or with `queue` from `kscript worker`. `@fake_mail()` keeps it for tests. See [Mail](mail.md). |
 | `KScript.Auth` | Sign-in for `kscript serve` apps: `@register`, `@attempt`, `@login`, `@logout`, `@user()`, `@is_signed_in()`, `$session` (`->get` `->set` `->flash` …), `@users()`, `@csrf_field()`, `@reset_token`, `@reset_password`, `@api_token`, and the `auth` and `guest` middleware. See [Sign-in](auth.md). |
 | `KScript.Document` | `Document(template: paper, to: "paper.pdf") { }` with `Section`, `Paragraph`, `List`, `Table`, `Figure`, `Math`, `Bibliography` and more; `Letter` and `Invoice`; `->save` `->pages` `->words` `->markdown` `->latex` `->html`. See [Documents](documents.md). |
 | `KScript.UI` | Desktop windows: a `Window { }` block opens one. `Column` `Row` `Grid` `Text` `Button` `TextBox` `CheckBox` `Select` `Slider` `Box` `Spacer` `Timer`, `@close_window()`. See [Desktop apps](desktop.md). |

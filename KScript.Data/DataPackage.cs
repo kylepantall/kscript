@@ -41,6 +41,7 @@ namespace KScript.Data
 
         protected override void Register(PackageBuilder p)
         {
+            TypeRules.DatabaseCheck = RequestRules.Check;
             RegisterModel(p);
             RegisterQueries(p);
             RegisterRecords(p);

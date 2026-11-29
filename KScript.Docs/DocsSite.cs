@@ -93,6 +93,7 @@ namespace KScript.Docs
             new Guide("data", "data.md", "Build", "Databases: KScript.Data", "kscript"),
             new Guide("auth", "auth.md", "Build", "Sign-in: KScript.Auth", "kscript"),
             new Guide("queues", "queues.md", "Build", "Queues and jobs: KScript.Queue", "kscript"),
+            new Guide("mail", "mail.md", "Build", "Mail: KScript.Mail", "kscript"),
             new Guide("scheduling", "scheduling.md", "Build", "Scheduling tasks", "kscript"),
             new Guide("documents", "documents.md", "Build", "Documents: KScript.Document", "kscript"),
             new Guide("testing", "testing.md", "Build", "Testing"),

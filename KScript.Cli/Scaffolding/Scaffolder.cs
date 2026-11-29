@@ -143,6 +143,14 @@ namespace KScript.Scaffolding
             var (header, body) = SplitHeader(template.Source, template.FileName);
             if (header.ContainsKey("adds-to") && !request.Rendering)
                 throw new StubException($"kscript make {template.Type} adds to a file rather than making one; run it as kscript make {template.Type} {Example(template.Type)}.");
+            if (string.Equals(template.Type, "controller", StringComparison.OrdinalIgnoreCase) && template.BuiltIn && StubTemplate.IsSet(values.GetValueOrDefault("model")))
+            {
+                string model = values["model"].Trim();
+                if (model == "true" || !Syntax.Lexer.IsIdentStart(model[0]) || !model.All(Syntax.Lexer.IsIdentChar) || !char.IsUpper(model[0]))
+                    throw new StubException("--model needs the name of a model, such as Post.");
+                values["model"] = model;
+                values.TryAdd("resource", "true");
+            }
             ApplyDefaults(header, values);
             CheckOptions(header, values, request.Options, root);
 
@@ -197,27 +205,60 @@ namespace KScript.Scaffolding
             return new MakeResult { RelativePath = to, FullPath = full, Content = content, Hint = hint, Template = template, Overwrote = exists };
         }
 
-        /// <summary>Plans both files before writing a model and its component.</summary>
+        /// <summary>
+        /// The files <c>kscript make model</c> makes with it besides the model: --component, --policy, --controller
+        /// (a resource controller filled in with the model, kscript make controller --model) and --seeder. --all
+        /// means all of them and --migration; the migration is written by kscript db diff once the model is saved.
+        /// </summary>
+        public static readonly string[] ModelCompanions = { "component", "policy", "controller", "seeder" };
+
+        /// <summary>True when kscript make model was asked for a migration too (--migration or --all).</summary>
+        public static bool WantsMigration(MakeRequest request) =>
+            FindTemplate(request.Root, request.Type).Type == "model"
+            && (StubTemplate.IsSet(request.Options.GetValueOrDefault("migration")) || StubTemplate.IsSet(request.Options.GetValueOrDefault("all")));
+
+        /// <summary>Plans every file before writing a model and the files made with it, then writes them all or none.</summary>
         public static IReadOnlyList<MakeResult> MakeAll(MakeRequest request)
         {
-            if (FindTemplate(request.Root, request.Type).Type != "model"
-                || !StubTemplate.IsSet(request.Options.GetValueOrDefault("component")))
-                return new[] { Make(request) };
+            bool all = StubTemplate.IsSet(request.Options.GetValueOrDefault("all"));
+            var companions = FindTemplate(request.Root, request.Type).Type != "model" ? new List<string>()
+                : ModelCompanions.Where(c => all || StubTemplate.IsSet(request.Options.GetValueOrDefault(c))).ToList();
+            if (companions.Count == 0) return new[] { Make(request) };
 
             var model = Make(new MakeRequest
             {
                 Type = request.Type, Name = request.Name, Root = request.Root, To = request.To,
                 Options = request.Options, Force = request.Force, DryRun = true,
             });
-            var component = Make(new MakeRequest
+            string pascal = StubNames.Pascal(request.Name.Replace('\\', '/').Split('/').Last());
+            var files = new List<MakeResult> { model };
+            Dictionary<string, string> Options(params (string Key, string Value)[] extra)
             {
-                Type = "component", Name = request.Name, Root = request.Root, Force = request.Force, DryRun = true, PlannedModel = model,
-            });
-            if (string.Equals(model.FullPath, component.FullPath, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
-                throw new StubException("The model and component templates point to the same file. Set separate output paths.");
+                var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (request.Options.TryGetValue(ScriptFormat.Option, out string syntax)) options[ScriptFormat.Option] = syntax;
+                foreach (var (key, value) in extra) options[key] = value;
+                return options;
+            }
+            foreach (string companion in companions)
+            {
+                var made = companion switch
+                {
+                    "component" => Make(new MakeRequest { Type = "component", Name = request.Name, Root = request.Root, Force = request.Force, DryRun = true, PlannedModel = model }),
+                    "policy" => Make(new MakeRequest { Type = "policy", Name = pascal, Root = request.Root, Force = request.Force, DryRun = true, Options = Options() }),
+                    "controller" => Make(new MakeRequest
+                    {
+                        Type = "controller", Name = StubNames.Kebab(KScript.Data.ModelInfo.TableName(pascal)), Root = request.Root, Force = request.Force, DryRun = true,
+                        Options = Options(("model", pascal)),
+                    }),
+                    _ => Make(new MakeRequest { Type = "seeder", Name = KScript.Data.ModelInfo.TableName(pascal), Root = request.Root, Force = request.Force, DryRun = true, Options = Options(("model", pascal)) }),
+                };
+                files.Add(made);
+            }
+            var paths = files.Select(f => f.FullPath).ToList();
+            if (paths.Distinct(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase).Count() != paths.Count)
+                throw new StubException("Two of the templates point to the same file. Set separate output paths.");
             if (!request.DryRun)
             {
-                var files = new[] { model, component };
                 var previous = files.Select(file => file.Overwrote ? File.ReadAllBytes(file.FullPath) : null).ToArray();
                 int written = 0;
                 try
@@ -241,7 +282,7 @@ namespace KScript.Scaffolding
                     throw;
                 }
             }
-            return new[] { model, component };
+            return files;
         }
 
         private static void PrepareComponent(string root, ProjectConfig project, MakeRequest request, Dictionary<string, string> values)
@@ -582,6 +623,7 @@ namespace KScript.Scaffolding
             "request" => "NewPerson",
             "middleware" => "secure-headers",
             "view" => "people/show",
+            "mail" => "welcome",
             "partial" => "footer",
             "css" => "site",
             "module" => "pricing",
@@ -628,7 +670,7 @@ namespace KScript.Scaffolding
         /// <summary>The command directory's sections, in order, and the built-in types in each.</summary>
         public static readonly IReadOnlyList<(string Name, string[] Types)> Categories = new[]
         {
-            ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view" }),
+            ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view", "mail" }),
             ("Pages and styles", new[] { "page", "markdown", "layout", "component", "partial", "css" }),
             ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "schedule", "extension", "policy" }),
             ("Desktop apps", new[] { "window" }),

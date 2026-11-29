@@ -229,7 +229,8 @@ namespace KScript.Scaffolding
                     return 0;
                 }
 
-                var results = Scaffolder.MakeAll(new MakeRequest { Type = type, Name = positional[1], Root = root, Options = options, Force = force, DryRun = dryRun });
+                var request = new MakeRequest { Type = type, Name = positional[1], Root = root, Options = options, Force = force, DryRun = dryRun };
+                var results = Scaffolder.MakeAll(request);
                 foreach (var result in results)
                 {
                     // In a project, files are made from its site root; show them relative to where the command was run.
@@ -255,6 +256,19 @@ namespace KScript.Scaffolding
                         file.Info(dryRun ? $"Would also create {file.Style.Bold(layout.RelativePath)}, the layout pages use by default." : $"Created {file.Style.Bold(layout.RelativePath)}, the layout pages use by default");
                     }
                     if (!string.IsNullOrEmpty(result.Hint)) file.Comment("  " + result.Hint);
+                }
+                // --migration: kscript db diff writes the migration that makes the new model's table.
+                if (Scaffolder.WantsMigration(request))
+                {
+                    string table = KScript.Data.ModelInfo.TableName(StubNames.Pascal(positional[1].Replace('\\', '/').Split('/').Last()));
+                    var diff = new List<string> { "diff", "create_" + table, "--project", root };
+                    if (options.TryGetValue(ScriptFormat.Option, out string syntax)) diff.AddRange(new[] { "--" + ScriptFormat.Option, syntax });
+                    if (dryRun)
+                    {
+                        new CliOutput(output).Info($"Would run kscript db diff create_{table}, to write the migration that makes its table.");
+                        return 0;
+                    }
+                    return KScript.Databases.DbCommand.Run(diff.ToArray(), output, error, interactive: false);
                 }
                 return 0;
             }

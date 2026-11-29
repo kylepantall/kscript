@@ -38,6 +38,19 @@ namespace KScript.Runtime
         /// <summary>The rules every type can have, as attributes of &lt;type&gt; and &lt;field&gt; and as type arguments.</summary>
         public static readonly string[] Attributes = { "min", "max", "pattern", "one_of", "not" };
 
+        /// <summary>
+        /// Rules that ask the database (KScript.Data): <c>unique: Post.slug</c> (no record has the value yet) and
+        /// <c>exists: User.id</c> (a record has it). They are type arguments of a field, such as
+        /// <c>slug: string(unique: Post.slug)</c>, so a request type answers a duplicate with 422 naming the field.
+        /// </summary>
+        public static readonly string[] DatabaseRules = { "unique", "exists" };
+
+        /// <summary>
+        /// Checks a database rule: given the rule, its target (<c>Post.slug</c>) and the value, the problem or null.
+        /// KScript.Data sets it; without it, a database rule is an error that says to import KScript.Data.
+        /// </summary>
+        public static Func<Interpreter, Scope, Module, string, string, object, string> DatabaseCheck { get; set; }
+
         /// <summary>The plain rules and options by name: numbers, text, bools and lists.</summary>
         internal Dictionary<string, object> Options { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
 
@@ -150,6 +163,12 @@ namespace KScript.Runtime
         internal IEnumerable<string> Check(Interpreter interpreter, object value, Scope closure, Module module, Func<object, object> convert)
         {
             foreach (string problem in CheckPlain(value, convert, interpreter)) yield return problem;
+            foreach (string rule in DatabaseRules)
+            {
+                if (!Options.TryGetValue(rule, out object target) || target == null || value == null) continue;
+                if (DatabaseCheck == null) throw new KScriptException($"{rule}: asks the database, which needs import KScript.Data.", "Import");
+                if (DatabaseCheck(interpreter, closure, module, rule, Values.ToStr(target), value) is string problem) yield return problem;
+            }
             foreach (Validator v in Validators)
             {
                 Scope s = closure.Child();
@@ -253,6 +272,9 @@ namespace KScript.Runtime
                 case IdentifierNode word:
                     // A bare word is its text, as for an enum: one_of: [small, large], algorithm: bcrypt.
                     return word.Name;
+                case MemberNode { DottedName: string dotted }:
+                    // A model's field, as unique: and exists: name one: Post.slug.
+                    return dotted;
                 case UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } n }:
                     return -double.Parse(n.Value, CultureInfo.InvariantCulture);
                 case ListNode list:
@@ -331,7 +353,7 @@ namespace KScript.Runtime
             IReadOnlyList<string> options = SemanticTypes.OptionsOf(root);
             foreach (string key in Options.Keys)
             {
-                if (!Attributes.Contains(key) && !options.Contains(key))
+                if (!Attributes.Contains(key) && !DatabaseRules.Contains(key) && !options.Contains(key))
                     return $"{owner} has no rule or option '{key}'. Use {string.Join(", ", Attributes.Concat(options))}.";
             }
             foreach (string key in new[] { "min", "max" })

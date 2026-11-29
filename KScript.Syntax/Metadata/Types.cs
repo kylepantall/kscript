@@ -61,6 +61,9 @@ namespace KScript.Metadata
         public const string Queue = "queue";
         public const string FakeQueue = "fake_queue";
 
+        /// <summary>KScript.Mail: the fake mailer @fake_mail() gives a test, which keeps what was sent.</summary>
+        public const string FakeMail = "fake_mail";
+
         /// <summary>KScript.Web: a page rendered in a test by @visit('/'), to click through.</summary>
         public const string PageVisit = "page_visit";
 

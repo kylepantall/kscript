@@ -1,0 +1,15 @@
+--- make
+unless: passkeys
+to: {{ paths.views }}/auth/verify-email.html
+---
+<import package="KScript.Auth" />
+<layout path="{{ layout }}" title="Verify your email">
+  <h1>Verify your email</h1>
+  <status-message />
+  <p class="error" @if($data.error != null)>{$data.error}</p>
+  <p>We sent a link to your email address. Open it to finish signing up.</p>
+  <form method="post" action="/email/verification-notification">
+    {! @csrf_field() }
+    <button type="submit">Send the link again</button>
+  </form>
+</layout>

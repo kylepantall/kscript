@@ -105,8 +105,8 @@ Every entry records its package, which is how the analyzer knows a script needs 
 
 KScript 1 elements, attributes and commands are in `KScript.Runtime.Retired`, with what to write instead; both the
 interpreter and the analyzer report them from there. Parts of the KScript 2 proposal that no package implements yet
-(such as `<llm>`) are described in `LanguageCatalog` itself and marked *planned*; once a package implements one, the
-package wins.
+(the browser's `<render>`, `<on>` and `@dom`) are described in `LanguageCatalog` itself and marked *planned*; once a
+package implements one, the package wins, as KScript.AI's `<llm>` did.
 
 A script imports KScript.Core, the packages in the nearest `kscript.json`, the ones named in `<import package>`, and
 the owner of any `<KScript.X>` element. Pages need no imports, but a page's `<import package>` gives it the package's

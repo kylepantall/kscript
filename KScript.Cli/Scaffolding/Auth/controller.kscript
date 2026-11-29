@@ -1,15 +1,17 @@
 --- make
 to: {{ paths.controllers }}/accounts.kscript
 ---
-// Signing up, in and out{{#unless passkeys}} and password resets{{/unless}}{{#if api}}, and API tokens{{/if}}, made by kscript make auth.
+// Signing up, in and out{{#unless passkeys}}, email verification and password resets{{/unless}}{{#if api}}, and API tokens{{/if}}, made by kscript make auth.
 // The routes are in {{ routes_file }}, the pages in {{ paths.views }}/auth/
 // and their parts in {{ paths.components }}/. The account page's components
 // make and revoke API tokens and passkeys themselves. KScript.Auth keeps the
 // users, sessions and tokens, and checks the CSRF token every form sends with
-// {! @csrf_field() } (see the Sign-in guide).
+// {! @csrf_field() } (see the Sign-in guide). Mail goes out with the driver in
+// config.mail of kscript.json: until you set one, it is written to the log.
 import KScript.Http
 import KScript.Auth
 {{#unless passkeys}}
+import KScript.Mail
 import "{{ sign_up_import }}"
 {{/unless}}
 
@@ -37,8 +39,9 @@ fn sign_in(form: map) {
 fn show_register() => @view('auth/register', data: {})
 
 {{#unless passkeys}}
-/// POST /register: makes the account and signs it in.
-fn sign_up(form: map) {
+/// POST /register: makes the account, signs it in and emails a link that
+/// verifies its address.
+fn sign_up(form: map, request: map) {
   user = null
   try {
     data = SignUp($form)
@@ -47,7 +50,38 @@ fn sign_up(form: map) {
     return @view('auth/register', data: { problems: $err.problems ?? [], name: $form.name, email: $form.email }, status: 422)
   }
   @login($user)
+  @send_verification($user, $request)
   return @redirect(@intended())
+}
+
+/// The site's address, for links in emails.
+fn site(request: map) => ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
+
+/// Emails a user the link that verifies their address.
+fn send_verification(user: map, request: map) {
+  link = @site($request) + @route('verification.verify', token: @verification_token($user, expires: 24h))
+  @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
+}
+
+/// GET /email/verify: asks people to open the link in the email. The verified
+/// middleware sends people here until they have.
+fn show_verify_notice() => @view('auth/verify-email', data: {})
+
+/// GET /email/verify/:token: the link in the email.
+fn verify(token: string) {
+  user = @verify_email($token)
+  if $user == null {
+    return @view('auth/verify-email', data: { error: "That link has expired or isn't right. Ask for a new one." }, status: 422)
+  }
+  $session->flash('status', 'Your email address is verified.')
+  return @redirect(/account)
+}
+
+/// POST /email/verification-notification: sends the link again.
+fn resend_verification(request: map) {
+  @send_verification(@user(), $request)
+  $session->flash('status', 'A new link is on its way.')
+  return @redirect(/email/verify)
 }
 
 {{/unless}}
@@ -66,11 +100,8 @@ fn show_forgot() => @view('auth/forgot-password', data: {})
 fn send_reset(form: map, request: map) {
   token = @reset_token($form.email ?? '')
   if $token != null {
-    site = ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
-    link = $site + @route('password.reset', token: $token)
-    // Email $link to $form.email with your mail provider. Until then, it is
-    // written to the server's log.
-    log "Password reset link for {$form.email}: {$link}"
+    link = @site($request) + @route('password.reset', token: $token)
+    @send_mail(to: $form.email, subject: 'Reset your password', view: 'mail/reset-password', data: { link: $link })
   }
   $session->flash('status', 'If that email has an account, a link to reset its password is on its way.')
   return @redirect(/forgot-password)

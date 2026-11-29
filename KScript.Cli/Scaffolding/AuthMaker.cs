@@ -170,6 +170,14 @@ namespace KScript.Scaffolding
                 if (Publisher.Existing(root, project, user) == null) userModel = Publisher.PathFor(project, user, format);
             }
 
+            // The password kit emails reset and verification links: they need an address to come from.
+            if (!passkeys && !Regex.IsMatch(newConfig ?? config ?? string.Empty, @"""mail""\s*:"))
+            {
+                configFile ??= Path.Combine(root, "kscript.json");
+                string start = newConfig ?? config ?? "{\n}\n";
+                string name = project?.AppName ?? Path.GetFileName(root);
+                newConfig = SetJsonProperty(start, new[] { "config", "mail", "from" }, "{ \"address\": \"hello@example.com\", \"name\": " + JsonConfigEdit.Quote(name) + " }");
+            }
             if (newConfig == config) newConfig = null;
             if (!dryRun)
             {
@@ -197,7 +205,7 @@ namespace KScript.Scaffolding
 
             result.Next.Add("kscript serve, then open /register to make an account and /account to see it.");
             if (passkeys) result.Next.Add("Set http.auth.passkey_origin to your public HTTPS origin before deploying. Add a backup passkey on /account.");
-            else result.Next.Add("Password reset links are written to the server's log until you email them (see send_reset in " + controllerFile + ").");
+            else result.Next.Add("Verification and password reset emails are written to the server's log until config.mail in kscript.json names a mail server (see the Mail guide).");
             if (api && passkeys) result.Next.Add($"Create a token on /account to call {values["api_prefix"]}/me.");
             if (api && !passkeys) result.Next.Add($"POST {values["api_prefix"]}/tokens with {{ \"email\": …, \"password\": … }} gives a token for Authorization: Bearer.");
             if (project?.Http.Routes == null)

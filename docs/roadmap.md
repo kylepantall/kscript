@@ -1,10 +1,15 @@
 # Roadmap
 
-These are ideas KScript is heading towards. None of them is built yet, and the details may change.
+These are ideas KScript is heading towards. The ones below aren't built yet, and the details may change.
 
-## Built-in APIs
+## Already built
 
-The [built-in API tracker](builtin-api-gaps.md) starts with route discovery and localized route labels, then covers common gaps across web, collections, IO, data, cache, and testing.
+Some ideas that used to be on this page have shipped:
+
+- The [built-in APIs](builtin-api-gaps.md): route discovery and localized route labels, and the gaps it listed across web, collections, IO, data, cache and testing.
+- [Mail](mail.md): `@send_mail` over SMTP, to the log or to a fake, queued with `queue`, and `@fake_mail()` for tests. `kscript make auth` emails password reset and [email verification](auth.md#email-verification) links with it.
+- The [database queue driver](queues.md) claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on Postgres, MySQL and MariaDB, so several workers share one queue safely.
+- [Scheduled tasks](scheduling.md), signed URLs and encryption ([HTTP](http.md#signed-urls)), and rate limits outside routes ([Caching](cache.md)).
 
 ## Converters: compiling KScript to other languages
 
@@ -30,4 +35,4 @@ This is separate from `kscript convert`, which only switches a script between th
 
 ## More for queues
 
-[KScript.Queue](queues.md) keeps jobs in files, in a database or in memory today. When [KScript.Data](data.md) supports databases other than SQLite, the database driver will claim jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on them. After that: a Redis driver, batches of jobs that report when they all finish, and middleware that wraps a job's `handle`, such as rate limits.
+[KScript.Queue](queues.md) keeps jobs in files, in a database or in memory today. Next: a Redis driver, batches of jobs that report when they all finish, and middleware that wraps a job's `handle`, such as rate limits.

@@ -1,0 +1,8 @@
+--- make
+unless: passkeys
+to: {{ paths.views }}/mail/verify-email.html
+---
+<p>Hello { $name },</p>
+<p>Please confirm that this is your email address:</p>
+<p><a href="{ $link }">Verify your email</a></p>
+<p>The link works for a day. If you didn't make an account, you can ignore this email.</p>
