@@ -1475,7 +1475,7 @@ namespace KScript.Runtime
         /// <summary>A regex, email, UUID, URL, slash path or duration written without quotes. One that isn't valid fails at the literal.</summary>
         private object TypedLiteral(LiteralNode lit, Scope scope, EvalContext ctx)
         {
-            string type = lit.Kind switch { LiteralKind.Regex => SemanticTypes.Regex, LiteralKind.Email => SemanticTypes.Email, LiteralKind.Url => "url", LiteralKind.SlashPath => "slash_path", LiteralKind.Duration => Duration.TypeName, _ => SemanticTypes.Uuid };
+            string type = LiteralKinds.TypeName(lit.Kind);
             string text = lit.Template != null ? FillIn(lit.Template, scope, ctx) : lit.Value;
             if (SemanticTypes.TryConvert(type, text, out object value, out string reason)) return value;
             throw Fail(lit, ctx, $"{text} isn't {KScript.Metadata.NativeTypes.Get(type).WithArticle}: {reason}.", "Syntax");

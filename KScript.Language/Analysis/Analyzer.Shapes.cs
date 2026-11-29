@@ -435,48 +435,9 @@ namespace KScript.Language.Analysis
             }
         }
 
-        /// <summary>Splits on commas outside brackets and quotes, with each part's start.</summary>
-        private static IEnumerable<(string Part, int Start)> SplitTopLevel(string text)
-        {
-            int depth = 0, start = 0;
-            char quote = '\0';
-            for (int i = 0; i <= text.Length; i++)
-            {
-                char c = i < text.Length ? text[i] : ',';
-                if (quote != '\0')
-                {
-                    if (Quotes.IsEscape(text, i, text.Length, quote))
-                    {
-                        i++;
-                    }
-                    else if (c == quote)
-                    {
-                        quote = '\0';
-                    }
-                    continue;
-                }
-                if (c == '\'' || c == '"')
-                {
-                    quote = c;
-                }
-                else if (c == '(' || c == '[' || c == '{')
-                {
-                    depth++;
-                }
-                else if (c == ')' || c == ']' || c == '}')
-                {
-                    depth--;
-                }
-                else if (c == ',' && (depth <= 0 || i == text.Length))
-                {
-                    if (text.Substring(start, i - start).Trim().Length > 0)
-                    {
-                        yield return (text.Substring(start, i - start), start);
-                    }
-                    start = i + 1;
-                }
-            }
-        }
+        /// <summary>Splits on commas outside brackets and quotes, with each part's start; blank parts are left out.</summary>
+        private static IEnumerable<(string Part, int Start)> SplitTopLevel(string text) =>
+            TopLevel.Parts(text, ',').Where(p => p.Text.Trim().Length > 0);
 
         /// <summary>Walks a &lt;type&gt;: checks its fields attribute and its children (which must be &lt;field&gt;s).</summary>
         private void AnalyzeType(MarkupElement e, ElementInfo info, Scope scope, Scope inner, bool markupMode)

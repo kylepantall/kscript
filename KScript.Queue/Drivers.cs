@@ -534,7 +534,7 @@ namespace KScript.Queueing
                     {
                         return false;
                     }
-                    if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime held) && held > now) return false;
+                    if (Dates.ReadStored(text) is DateTime held && held > now) return false;
                     File.Delete(file);
                 }
             }

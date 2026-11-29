@@ -56,6 +56,25 @@ namespace KScript.Syntax
         SlashPath,
     }
 
+    /// <summary>What each kind of literal is: the one map from <see cref="LiteralKind"/> to a type name.</summary>
+    public static class LiteralKinds
+    {
+        /// <summary>The type a literal of <paramref name="kind"/> has: <c>30s</c> is a duration, <c>/a/</c> a regex.</summary>
+        public static string TypeName(LiteralKind kind) => kind switch
+        {
+            LiteralKind.Number => KScript.Metadata.KType.Number,
+            LiteralKind.String => KScript.Metadata.KType.String,
+            LiteralKind.Bool => KScript.Metadata.KType.Bool,
+            LiteralKind.Regex => KScript.Metadata.KType.Regex,
+            LiteralKind.Email => KScript.Metadata.KType.Email,
+            LiteralKind.Uuid => KScript.Metadata.KType.Uuid,
+            LiteralKind.Url => "url",
+            LiteralKind.SlashPath => "slash_path",
+            LiteralKind.Duration => "duration",
+            _ => KScript.Metadata.KType.Null,
+        };
+    }
+
     public sealed class LiteralNode : ExprNode
     {
         public LiteralKind Kind { get; internal set; }

@@ -85,13 +85,7 @@ namespace KScript.Runtime
         private static string LocaleArg(CallContext c, int i) =>
             c.Arg(i, "locale") is object l ? Translator.Normalise(Values.ToStr(l)) : TranslatorFor(c.Interpreter, c.Module).Locale;
 
-        private static DateTime DateArg(object value)
-        {
-            value = Values.Unwrap(value);
-            if (value is DateTime d) return d;
-            if (value is string s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)) return parsed;
-            throw new KScriptException($"@format_date() needs a date, such as @now() or '2026-11-20', but got {Values.Describe(value)}.", "Argument");
-        }
+        private static DateTime DateArg(object value) => Dates.Read(value, "@format_date()");
 
         private static Translator TranslatorFor(Interpreter interpreter, Module module)
         {

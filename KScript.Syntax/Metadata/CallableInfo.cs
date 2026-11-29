@@ -86,7 +86,7 @@ namespace KScript.Metadata
             {
                 ParameterInfo supplied = call.Parameters[i];
                 ParameterInfo accepted = Parameters[Math.Min(i, Parameters.Count - 1)];
-                string type = accepted.Type?.TrimEnd('?');
+                string type = accepted.Type is string written ? KScript.Syntax.Text.TypeText.WithoutOptional(written) : null;
                 if (accepted.Values.Count != 0 || (type != null && type != "any" && type != supplied.Type)) return false;
             }
             return true;

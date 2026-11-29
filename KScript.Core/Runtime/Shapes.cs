@@ -4,6 +4,7 @@ using System.Text;
 
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -137,76 +138,32 @@ namespace KScript.Runtime
             string t = (text ?? string.Empty).Trim();
             // draft|int[]: each member of a union has its own [] and ?, so (draft|int)[] is a list of the union.
             if (DerivedTypes.IsUnion(t)) return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, false, null) : null;
-            bool optional = t.EndsWith('?');
-            if (optional) t = t.Substring(0, t.Length - 1).TrimEnd();
-            // Peel [] and (args) off the end: string(min: 1)[] is a list of such strings, string[](max: 5) a short list.
-            var suffixes = new List<string>();
-            while (true)
+            // string(min: 1)[] is a list of such strings, string[](max: 5) a short list.
+            if (TypeText.Read(t) is not TypeText written) return null;
+            string head = written.Head;
+            if (written.IsGroup)
             {
-                if (t.EndsWith("[]", StringComparison.Ordinal))
-                {
-                    suffixes.Add("[]");
-                    t = t.Substring(0, t.Length - 2).TrimEnd();
-                    continue;
-                }
-                if (t.EndsWith(')'))
-                {
-                    int open = MatchingParen(t);
-                    if (open < 0) return null;
-                    // (int|uuid)[]: brackets around the whole type group it.
-                    if (open == 0) break;
-                    suffixes.Add(t.Substring(open));
-                    t = t.Substring(0, open).TrimEnd();
-                    continue;
-                }
-                break;
-            }
-            if (t.StartsWith('(') && t.EndsWith(')'))
-            {
-                t = t.Substring(1, t.Length - 2).Trim();
+                // (int|uuid)[]: brackets around the whole type group it.
+                head = head.Substring(1, head.Length - 2).Trim();
                 // A group holding a list or optional type keeps it as a whole: (int[]|uuid).
-                if (DerivedTypes.TopLevel(t, '|').Count == 1 && Parse(t) is TypeRef inner && !inner.IsSimple && suffixes.Count == 0) return optional ? inner.WithOptional(true) : inner;
+                if (TypeText.Members(head).Count == 1 && Parse(head) is TypeRef inner && !inner.IsSimple && written.Suffixes.Count == 0)
+                    return written.Optional ? inner.WithOptional(true) : inner;
             }
-            if (DerivedTypes.Canonical(t) is not string name) return null;
-            t = name;
-            var type = new TypeRef(t, 0, false, null);
-            for (int i = suffixes.Count - 1; i >= 0; i--)
+            if (DerivedTypes.Canonical(head) is not string name) return null;
+            var type = new TypeRef(name, 0, false, null);
+            foreach (string suffix in written.Suffixes)
             {
-                if (suffixes[i] == "[]")
+                if (suffix == "[]")
                 {
                     type = type.ListOf();
                     continue;
                 }
-                string inner = suffixes[i].Substring(1, suffixes[i].Length - 2);
-                IReadOnlyDictionary<string, object> args = ParseArgs(inner);
+                string inside = suffix.Substring(1, suffix.Length - 2);
+                IReadOnlyDictionary<string, object> args = ParseArgs(inside);
                 if (args == null) return null;
-                type = type.WithArgs(args, inner);
+                type = type.WithArgs(args, inside);
             }
-            return optional ? type.WithOptional(true) : type;
-        }
-
-        /// <summary>The ( that the ) ending <paramref name="t"/> closes, skipping brackets and quotes inside.</summary>
-        private static int MatchingParen(string t)
-        {
-            int depth = 0;
-            char quote = '\0';
-            for (int i = t.Length - 1; i >= 0; i--)
-            {
-                char c = t[i];
-                if (quote != '\0')
-                {
-                    if (c == quote) quote = '\0';
-                    continue;
-                }
-                if (c is '\'' or '"') quote = c;
-                else if (c is ')' or ']' or '}') depth++;
-                else if (c is '(' or '[' or '{')
-                {
-                    depth--;
-                    if (depth == 0) return c == '(' ? i : -1;
-                }
-            }
-            return -1;
+            return written.Optional ? type.WithOptional(true) : type;
         }
 
         /// <summary><c>v: 4, domains: ['example.com']</c> as plain values by name, or null if they aren't plain.</summary>

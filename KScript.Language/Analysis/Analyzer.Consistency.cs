@@ -72,13 +72,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>Text without the quotes around it, or null when it isn't one plain quoted string.</summary>
-        private static string Unquoted(string written)
-        {
-            written = written.Trim();
-            return written.Length >= 2 && written[0] is '\'' or '"' && written[^1] == written[0] && written.IndexOf(written[0], 1) == written.Length - 1
-                ? written.Substring(1, written.Length - 2)
-                : null;
-        }
+        private static string Unquoted(string written) => Quotes.TryUnquoteWhole(written, out string value) ? value : null;
 
         private void ReportDurationUnit(TextSpan span, string name, string duration, bool attribute = false) =>
             Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.DurationUnit,

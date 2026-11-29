@@ -402,7 +402,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>yes/no, true/false or on/off, from config or an attribute.</summary>
-        internal static bool Flag(object value) => Values.Unwrap(value) is string s ? !(s.Trim().ToLowerInvariant() is "no" or "false" or "off" or "0" or "") : Values.Truthy(value);
+        internal static bool Flag(object value) => Values.Unwrap(value) is string s ? KScript.Syntax.Text.FlagText.Read(s) != false : Values.Truthy(value);
 
         internal static string Format(LogProviderContext c)
         {

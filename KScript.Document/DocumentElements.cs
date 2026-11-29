@@ -158,12 +158,7 @@ namespace KScript.Documents
         internal static List<string> OutputPaths(string to) =>
             NameList.Names(to).Select(Unquote).Where(p => p.Length > 0).ToList();
 
-        private static string Unquote(string s)
-        {
-            s = s.Trim();
-            if (s.Length >= 2 && (s[0] == '"' || s[0] == '\'') && s[s.Length - 1] == s[0]) s = s.Substring(1, s.Length - 2).Trim();
-            return s;
-        }
+        private static string Unquote(string s) => KScript.Syntax.Text.Quotes.UnquoteWhole(s).Trim();
 
         private static string Blank(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

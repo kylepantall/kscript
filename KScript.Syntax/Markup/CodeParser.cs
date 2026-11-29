@@ -2680,115 +2680,11 @@ namespace KScript.Syntax.Markup
             return TextSpan.FromBounds(start, end);
         }
 
-        /// <summary>
-        /// Where the type starting at <paramref name="p"/> ends, or -1 if its arguments aren't closed on the line. A union
-        /// (<c>draft|live</c>, <c>int | uuid</c>) is one type; <c>|&gt;</c> and <c>||</c> end it.
-        /// </summary>
-        private int TypeEnd(int p)
-        {
-            int end = TypeMemberEnd(p);
-            if (end <= p) return end;
-            while (true)
-            {
-                int bar = end;
-                while (bar < text.Length && text[bar] is ' ' or '\t') bar++;
-                if (bar >= text.Length || text[bar] != '|' || bar + 1 < text.Length && text[bar + 1] is '|' or '>') return end;
-                int next = bar + 1;
-                while (next < text.Length && text[next] is ' ' or '\t') next++;
-                int member = TypeMemberEnd(next);
-                if (member < 0) return -1;
-                if (member == next) return end;
-                end = member;
-            }
-        }
-
-        /// <summary>One member of a type: a name, a quoted word (<c>'email'</c>) or a bracketed group, then its [], arguments and ?.</summary>
-        private int TypeMemberEnd(int p)
-        {
-            int start = p;
-            if (p < text.Length && text[p] is '\'' or '"')
-            {
-                int close = text.IndexOf(text[p], p + 1);
-                int line = text.IndexOf('\n', p);
-                return close > p && (line < 0 || close < line) ? close + 1 : p;
-            }
-            if (p < text.Length && text[p] == '(')
-            {
-                int close = ClosingBracket(p);
-                if (close < 0) return -1;
-                p = close + 1;
-            }
-            else
-            {
-                while (p < text.Length && (Lexer.IsIdentChar(text[p]) || text[p] == '.'))
-                {
-                    p++;
-                }
-            }
-            if (p == start)
-            {
-                return p;
-            }
-            while (p < text.Length)
-            {
-                if (text[p] == '[' && p + 1 < text.Length && text[p + 1] == ']')
-                {
-                    p += 2;
-                }
-                else
-                {
-                    int open = p;
-                    while (open < text.Length && text[open] is ' ' or '\t') open++;
-                    if (open >= text.Length || text[open] != '(') break;
-                    int close = ClosingBracket(open);
-                    if (close < 0) return -1;
-                    p = close + 1;
-                }
-            }
-            return p < text.Length && text[p] == '?' ? p + 1 : p;
-        }
+        /// <summary>Where the type starting at <paramref name="p"/> ends, or -1 if its arguments aren't closed on the line (see <see cref="TypeText.End"/>).</summary>
+        private int TypeEnd(int p) => TypeText.End(text, p, text.Length);
 
         /// <summary>The bracket closing the one at <paramref name="open"/>, skipping strings and nested brackets; -1 if none on this line.</summary>
-        private int ClosingBracket(int open)
-        {
-            int depth = 0;
-            char quote = '\0';
-            for (int i = open; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0')
-                {
-                    if (Quotes.IsEscape(text, i, text.Length, quote))
-                    {
-                        i++;
-                    }
-                    else if (c == quote)
-                    {
-                        quote = '\0';
-                    }
-                    continue;
-                }
-                switch (c)
-                {
-                    case '\'' or '"':
-                        quote = c;
-                        break;
-                    case '(' or '[' or '{':
-                        depth++;
-                        break;
-                    case ')' or ']' or '}':
-                        depth--;
-                        if (depth == 0)
-                        {
-                            return i;
-                        }
-                        break;
-                    case '\n':
-                        return -1;
-                }
-            }
-            return -1;
-        }
+        private int ClosingBracket(int open) => TopLevel.MatchingClose(text, open, withinLine: true);
 
         private TextSpan ReadNameSpan(bool allowDash = true)
         {

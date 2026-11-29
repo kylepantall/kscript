@@ -37,8 +37,7 @@ namespace KScript.Language.Analysis
         private bool NeverChanges(Symbol symbol) =>
             !result.References.Any(r => r.Symbol == symbol && r.IsWrite && !r.IsDeclaration);
 
-        private static bool IsNumberText(string text) =>
-            text.Trim().Length > 0 && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        private static bool IsNumberText(string text) => NumberText.IsNumber(text);
 
         /// <summary>
         /// Says what <paramref name="node"/> is when it can't be a number: text that isn't one (<c>'Joan'</c>, or a

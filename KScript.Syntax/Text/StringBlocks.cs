@@ -298,6 +298,22 @@ namespace KScript.Syntax.Text
             return -1;
         }
 
+        /// <summary>
+        /// The value of <paramref name="text"/> when, trimmed, it is one quoted string and nothing else ('mail' and
+        /// "mail" are mail, with escapes decoded); otherwise the trimmed text as it is.
+        /// </summary>
+        public static string UnquoteWhole(string text) => TryUnquoteWhole(text, out string value) ? value : text?.Trim() ?? string.Empty;
+
+        /// <summary>True, with its value, when <paramref name="text"/> (trimmed) is one quoted string and nothing else.</summary>
+        public static bool TryUnquoteWhole(string text, out string value)
+        {
+            value = null;
+            string t = text?.Trim();
+            if (t == null || t.Length < 2 || t[0] is not ('\'' or '"') || Close(t, 0, t.Length) != t.Length - 1) return false;
+            value = Decode(t, 1, t.Length - 1, t[0]);
+            return true;
+        }
+
         /// <summary>The value of the string between <paramref name="start"/> and <paramref name="end"/> (the quotes left out).</summary>
         public static string Decode(string text, int start, int end, char quote)
         {

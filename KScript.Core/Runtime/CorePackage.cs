@@ -793,8 +793,7 @@ namespace KScript.Runtime
             }
         }
 
-        internal static IEnumerable<string> ErrorNames(string text) =>
-            text.Trim().TrimStart('[').TrimEnd(']').Split(',', '|').Select(t => t.Trim()).Where(t => t.Length > 0);
+        internal static IEnumerable<string> ErrorNames(string text) => NameList.Names(text, bars: true);
 
         /// <summary>Builds the error type an &lt;error&gt; element declares.</summary>
         private static ErrorType DeclareError(ElementRun run)

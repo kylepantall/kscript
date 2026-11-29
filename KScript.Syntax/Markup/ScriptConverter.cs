@@ -121,7 +121,7 @@ namespace KScript.Syntax.Markup
             .Where(s => s.Kind != StatementKind.Declaration || s.Word is "fn" or "import").Select(s => s.Word)
             .Concat(new[] { "kscript", "let", "set", "do", "call", "case", "default" }).ToHashSet(StringComparer.Ordinal);
 
-        internal static bool IsYes(string value) => value != null && (value.Trim() == "yes" || value.Trim() == "true");
+        internal static bool IsYes(string value) => FlagText.IsYes(value);
 
         /// <summary>Text content of an element when it holds only text (comments ignored), else null.</summary>
         internal static string TextOf(MarkupElement e)
@@ -245,52 +245,7 @@ namespace KScript.Syntax.Markup
             }
         }
 
-        internal static List<string> SplitTopLevel(string text)
-        {
-            var parts = new List<string>();
-            int depth = 0;
-            char quote = '\0';
-            int start = 0;
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0')
-                {
-                    if (Quotes.IsEscape(text, i, text.Length, quote))
-                    {
-                        i++;
-                    }
-                    else if (c == quote)
-                    {
-                        quote = '\0';
-                    }
-                    continue;
-                }
-                switch (c)
-                {
-                    case '\'':
-                    case '"':
-                        quote = c;
-                        break;
-                    case '(':
-                    case '[':
-                    case '{':
-                        depth++;
-                        break;
-                    case ')':
-                    case ']':
-                    case '}':
-                        depth--;
-                        break;
-                    case ',' when depth == 0:
-                        parts.Add(text.Substring(start, i - start));
-                        start = i + 1;
-                        break;
-                }
-            }
-            parts.Add(text.Substring(start));
-            return parts;
-        }
+        internal static List<string> SplitTopLevel(string text) => TopLevel.Split(text, ',');
 
         /// <summary>Lexical scopes of variable names, to tell a first assignment (a declaration) from a change.</summary>
         private static readonly System.Text.RegularExpressions.Regex FieldPart =
@@ -1059,7 +1014,7 @@ namespace KScript.Syntax.Markup
                     string written = name switch
                     {
                         "pattern" => value.StartsWith('/') ? value : Quote(value),
-                        "min" or "max" => double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _) ? value : Quote(value),
+                        "min" or "max" => NumberText.IsNumber(value) ? value : Quote(value),
                         "one_of" or "not" => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
                         _ => value,
                     };
@@ -1280,8 +1235,7 @@ namespace KScript.Syntax.Markup
             }
 
             /// <summary>The names in a catch's type: <c>NotFound, Conflict</c>, <c>NotFound | Conflict</c> or <c>[IO, Network]</c>.</summary>
-            private static List<string> ErrorTypeNames(string text) =>
-                text.Trim().TrimStart('[').TrimEnd(']').Split(',', '|').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+            private static List<string> ErrorTypeNames(string text) => KScript.Metadata.NameList.Names(text, bars: true);
 
             private void WriteTry(MarkupElement e, int indent, bool chained)
             {
@@ -1484,8 +1438,7 @@ namespace KScript.Syntax.Markup
                 }
             }
 
-            private static bool IsNumber(string value) =>
-                double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+            private static bool IsNumber(string value) => NumberText.IsNumber(value);
 
             /// <summary>True when the value is one "double quoted" string and nothing else.</summary>
             private static bool IsWholeString(string value) =>

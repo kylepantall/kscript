@@ -41,8 +41,7 @@ namespace KScript.Runtime
         /// <summary>True when errors also show the .NET exception and stack trace: --debug, or KSCRIPT_DEBUG set (and not 0 or false).</summary>
         public static bool Debug { get; set; } = IsOn(Environment.GetEnvironmentVariable(DebugVariable));
 
-        internal static bool IsOn(string value) =>
-            !string.IsNullOrWhiteSpace(value) && value.Trim() != "0" && !value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsOn(string value) => KScript.Syntax.Text.FlagText.Read(value) != false;
 
         /// <summary>The exception as a KScript error. A KScriptException is returned as it is.</summary>
         public static KScriptException ToKScript(Exception ex)

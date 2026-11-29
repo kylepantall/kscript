@@ -80,9 +80,9 @@ public sealed partial class LanguageService
         if (type.EndsWith('?') && "null".StartsWith(typed, StringComparison.OrdinalIgnoreCase))
             items.Add(new CompletionItem { Label = "null", Kind = CompletionKind.Value, InsertText = AsExpression("null"), ReplaceSpan = replace });
         if (finite) return items;
-        if (type.TrimEnd('?') is "int" or "float" or "number" && "0".StartsWith(typed, StringComparison.Ordinal))
+        if (TypeText.WithoutOptional(type) is "int" or "float" or "number" && "0".StartsWith(typed, StringComparison.Ordinal))
             items.Add(new CompletionItem { Label = "0", Kind = CompletionKind.Value, Detail = type, InsertText = AsExpression("0"), ReplaceSpan = replace });
-        if ((type.TrimEnd('?').EndsWith("[]") || type.TrimEnd('?') == KType.List) && typed.Length == 0)
+        if ((TypeText.IsList(type) || TypeText.WithoutOptional(type) == KType.List) && typed.Length == 0)
             items.Add(new CompletionItem { Label = "[]", Kind = CompletionKind.Value, Detail = type, InsertText = AsExpression("[]"), ReplaceSpan = replace });
         if (!expression && typed.Length > 0 && typed[0] is not ('$' or '@')) return items;
 

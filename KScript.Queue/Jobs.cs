@@ -294,12 +294,8 @@ namespace KScript.Queueing
             if (delay != null) options.Delay = Durations.Seconds(delay, "delay");
             if (at != null)
             {
-                options.At = at switch
-                {
-                    DateTime d => d.ToUniversalTime(),
-                    string s when DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeLocal, out DateTime parsed) => parsed,
-                    _ => throw new KScriptException($"at: should be a date, such as @now()->add(hours: 1), not {Values.Describe(at)}.", "Argument"),
-                };
+                options.At = Dates.TryReadUtc(at, out DateTime utc) ? utc
+                    : throw new KScriptException($"at: should be a date, such as @now()->add(hours: 1), not {Values.Describe(at)}.", "Argument");
             }
             if (call.Arg(first + 2, "queue") is object q) options.Queue = NonEmpty("queue", Values.ToStr(q));
             if (call.Arg(first + 3, "connection") is object c) options.Connection = NonEmpty("connection", Values.ToStr(c));

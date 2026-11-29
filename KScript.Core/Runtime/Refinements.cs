@@ -311,7 +311,7 @@ namespace KScript.Runtime
             message = null;
             if (value is DateTime date)
             {
-                if (!DateTime.TryParse(limit, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime bound)) return false;
+                if (!Dates.TryRead(limit, out DateTime bound)) return false;
                 message = $"must be on or {(isMin ? "after" : "before")} {limit}";
                 return isMin ? date < bound : date > bound;
             }
@@ -340,7 +340,7 @@ namespace KScript.Runtime
                 if (text == null) continue;
                 if (root == "date")
                 {
-                    if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out _)) return $"{key} on {owner} must be a date, such as 2020-01-01.";
+                    if (!Dates.TryRead(text, out _)) return $"{key} on {owner} must be a date, such as 2020-01-01.";
                     continue;
                 }
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || (!numeric && (n < 0 || n != Math.Floor(n))))

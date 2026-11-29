@@ -524,8 +524,7 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private static bool IsYes(string value) =>
-            value != null && new[] { "yes", "y", "true", "t", "1" }.Contains(value.Trim().ToLowerInvariant());
+        private static bool IsYes(string value) => FlagText.IsYes(value);
 
         private static TextSpan TrimmedSpan(DecodedText value)
         {
@@ -588,10 +587,10 @@ namespace KScript.Language.Analysis
 
         private static string TypeBase(string type)
         {
-            string t = TypeInference.WithoutTypeArguments(type.Trim()).TrimEnd('?').TrimEnd();
-            while (t.EndsWith("[]", StringComparison.Ordinal))
+            string t = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(type.Trim()));
+            while (TypeText.ItemOf(t) is string item)
             {
-                t = t.Substring(0, t.Length - 2).TrimEnd();
+                t = item;
             }
             return t;
         }

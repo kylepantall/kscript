@@ -275,7 +275,7 @@ namespace KScript.Syntax.Markup
         /// <summary>A number, a list, a map, true, false or null: a value as it stands, never mistaken for a name.</summary>
         private static bool IsPlainValue(string text) =>
             text is "true" or "false" or "null" || text[0] is '[' or '{' or '(' or '$' or '@' or '\'' or '`'
-            || double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+            || KScript.Syntax.Text.NumberText.IsNumber(text);
 
         /// <summary>The value of an argument as written, quotes included.</summary>
         public static TextSpan ValueSpan(MarkupAttribute attr, string text)

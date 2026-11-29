@@ -64,7 +64,7 @@ namespace KScript.Runtime
         public static string QuotedWord(string text) => KScript.Metadata.WordUnion.QuotedWord(text);
 
         /// <summary>The top-level pieces of <paramref name="text"/> between <paramref name="separator"/>s, outside brackets and quotes.</summary>
-        public static List<string> TopLevel(string text, char separator) => KScript.Metadata.WordUnion.TopLevel(text, separator);
+        public static List<string> TopLevel(string text, char separator) => KScript.Syntax.Text.TopLevel.Split(text, separator);
 
         /// <summary>
         /// What a derived type is: an <see cref="EnumType"/> for field names and word unions, a <see cref="RefinedType"/>

@@ -178,10 +178,6 @@ namespace KScript.Queueing
 
         private static object Time(DateTime? time) => time?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
-        private static DateTime? ParseTime(object value) => value switch
-        {
-            string s when DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime parsed) => parsed,
-            _ => null,
-        };
+        private static DateTime? ParseTime(object value) => value is string s ? Dates.ReadStored(s) : null;
     }
 }

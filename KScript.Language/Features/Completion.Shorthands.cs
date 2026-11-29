@@ -109,7 +109,7 @@ namespace KScript.Language.Features
         /// <summary>True when a field of this type is one the action changes (a number for increment:, a list for add:).</summary>
         internal static bool FitsShorthand(string type, string wanted) =>
             type == KType.Any || type == wanted || wanted == KType.Number && type is "int" or "float"
-            || wanted == KType.List && (type == KType.List || type.EndsWith("[]", StringComparison.Ordinal));
+            || wanted == KType.List && (type == KType.List || TypeText.IsList(type));
 
         /// <summary>Hover on a shorthand's name in a handler: what it does and the statement it stands for.</summary>
         private static HoverResult ShorthandHover(Cursor cursor)

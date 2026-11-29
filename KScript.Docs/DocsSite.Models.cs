@@ -18,7 +18,7 @@ namespace KScript.Docs
         /// <summary>A declaration in a package's own KScript script.</summary>
         internal sealed record PackageDeclaration(string Package, string Kind, string Name, MarkupElement Element)
         {
-            public bool IsMixin => Kind == "model" && Element.GetAttributeValue("mixin") is string m && m.Trim() is "yes" or "true";
+            public bool IsMixin => Kind == "model" && KScript.Syntax.Text.FlagText.IsYes(Element.GetAttributeValue("mixin"));
 
             /// <summary>What it is, in words: mixin, model, type, function.</summary>
             public string What => IsMixin ? "mixin" : Kind == "fn" ? "function" : Kind;
@@ -98,7 +98,7 @@ namespace KScript.Docs
                     string use = d.IsMixin ? $"{imports}\n\nmodel Note extends {d.Name} {{\n  text: string\n}}" : $"{imports}\n\nrows = {d.Name}->all()";
                     sb.Append(Html.Code(use, "kscript"));
                     md.Append($"\n```kscript\n{use}\n```\n");
-                    string options = string.Join(", ", d.Element.Attributes.Where(a => a.Name is not ("name" or "description" or "mixin") && !ModelMixins.IsRetiredOption(a.Name)).Select(a => a.ValueText.Trim() is "yes" or "true" ? a.Name : $"{a.Name}: {a.ValueText.Trim()}"));
+                    string options = string.Join(", ", d.Element.Attributes.Where(a => a.Name is not ("name" or "description" or "mixin") && !ModelMixins.IsRetiredOption(a.Name)).Select(a => KScript.Syntax.Text.FlagText.IsYes(a.ValueText) ? a.Name : $"{a.Name}: {a.ValueText.Trim()}"));
                     if (options.Length > 0) sb.Append($"<p>Options: <code>{Html.H(options)}</code>.</p>");
 
                     var fields = d.Element.ChildElements.Where(c => c.Name == "field").ToList();

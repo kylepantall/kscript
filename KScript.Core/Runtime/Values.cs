@@ -248,7 +248,7 @@ namespace KScript.Runtime
             {
                 case double d: number = d; return true;
                 // 'NaN' and 'Infinity' are words, not numbers.
-                case string s when s.Trim().Length > 0 && double.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed):
+                case string s when KScript.Syntax.Text.NumberText.TryRead(s, out double parsed):
                     number = parsed; return true;
                 default: number = 0; return false;
             }
@@ -271,7 +271,7 @@ namespace KScript.Runtime
         public static bool TryDate(string text, out DateTime date)
         {
             date = default;
-            return !TryNumber(text, out _) && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out date);
+            return Dates.TryRead(text, out date);
         }
 
         /// <summary>Moves a date, or says so when the result is outside the years a date can hold.</summary>
@@ -288,12 +288,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>yes/no, true/false, on/off and 1/0, as written in attributes like <c>const="yes"</c>.</summary>
-        public static bool? ParseBool(string text) => (text ?? string.Empty).Trim().ToLowerInvariant() switch
-        {
-            "yes" or "y" or "true" or "1" or "on" => true,
-            "no" or "n" or "false" or "0" or "off" or "" => false,
-            _ => null,
-        };
+        public static bool? ParseBool(string text) => KScript.Syntax.Text.FlagText.Read(text);
 
         public static string Describe(object value) => Unwrap(value) switch
         {

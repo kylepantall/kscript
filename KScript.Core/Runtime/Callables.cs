@@ -112,41 +112,7 @@ namespace KScript.Runtime
             Groups(parameters).Select(g => ParameterList.GroupProblem(display, g.Select(p => p.Name).ToList(), g[0].GroupOptional, g.Count(passed)))
                 .FirstOrDefault(problem => problem != null);
 
-        internal static IEnumerable<string> SplitTopLevel(string text, char separator)
-        {
-            int depth = 0, start = 0;
-            char quote = '\0';
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0') { if (Quotes.IsEscape(text, i, text.Length, quote)) i++; else if (c == quote) quote = '\0'; continue; }
-                if (c == '\'' || c == '"') quote = c;
-                else if (c == '(' || c == '[' || c == '{') depth++;
-                else if (c == ')' || c == ']' || c == '}') depth--;
-                else if (c == separator && depth == 0)
-                {
-                    yield return text.Substring(start, i - start);
-                    start = i + 1;
-                }
-            }
-            yield return text.Substring(start);
-        }
-
-        private static int IndexOfTopLevel(string text, char target)
-        {
-            int depth = 0;
-            char quote = '\0';
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0') { if (Quotes.IsEscape(text, i, text.Length, quote)) i++; else if (c == quote) quote = '\0'; continue; }
-                if (c == '\'' || c == '"') quote = c;
-                else if (c == '(' || c == '[' || c == '{') depth++;
-                else if (c == ')' || c == ']' || c == '}') depth--;
-                else if (c == target && depth == 0) return i;
-            }
-            return -1;
-        }
+        internal static IEnumerable<string> SplitTopLevel(string text, char separator) => KScript.Syntax.Text.TopLevel.Split(text, separator);
     }
 
     /// <summary><c>fn(x) => expression</c>, closed over the scope it was written in.</summary>

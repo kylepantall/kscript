@@ -98,19 +98,7 @@ namespace KScript.Language.Analysis
                     return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
 
                 case LiteralNode lit:
-                    return new TypeShape(lit.Kind switch
-                    {
-                        LiteralKind.Number => KType.Number,
-                        LiteralKind.String => StringBlock.ValueType(lit.FenceTag),
-                        LiteralKind.Bool => KType.Bool,
-                        LiteralKind.Regex => KType.Regex,
-                        LiteralKind.Email => KType.Email,
-                        LiteralKind.Uuid => KType.Uuid,
-                        LiteralKind.Url => "url",
-                        LiteralKind.SlashPath => "slash_path",
-                        LiteralKind.Duration => "duration",
-                        _ => KType.Null,
-                    });
+                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind));
 
                 case ListNode list:
                 {
@@ -491,16 +479,12 @@ namespace KScript.Language.Analysis
         /// </summary>
         public TypeShape TypeNamed(string text, int offset)
         {
-            string t = WithoutTypeArguments((text ?? string.Empty).Trim());
-            if (t.EndsWith("?", StringComparison.Ordinal))
-            {
-                t = t.Substring(0, t.Length - 1).TrimEnd();
-            }
+            string t = TypeText.WithoutOptional(WithoutTypeArguments((text ?? string.Empty).Trim()));
             int depth = 0;
-            while (t.EndsWith("[]", StringComparison.Ordinal))
+            while (TypeText.ItemOf(t) is string item)
             {
                 depth++;
-                t = t.Substring(0, t.Length - 2).TrimEnd();
+                t = item;
             }
             TypeShape shape = t.ToLowerInvariant() switch
             {

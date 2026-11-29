@@ -26,7 +26,7 @@ namespace KScript.Syntax.Markup
 
         /// <summary>True for a field or method only the type's own code can use: <c>private count: int</c>, <c>private fn tally()</c>.</summary>
         public static bool IsPrivate(MarkupElement member) =>
-            member?.GetAttributeValue(PrivateWord)?.Trim().ToLowerInvariant() is "yes" or "true";
+            KScript.Syntax.Text.FlagText.IsYes(member?.GetAttributeValue(PrivateWord));
 
         /// <summary>What to tell code outside a type that uses one of its private members.</summary>
         public static string PrivateMessage(string member, string type) =>

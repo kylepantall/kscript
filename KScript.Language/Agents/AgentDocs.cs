@@ -376,7 +376,7 @@ namespace KScript.Language.Agents
 
         private static readonly HashSet<string> FieldBasics = new HashSet<string>(StringComparer.Ordinal) { "name", "type", "from", "default", "optional", "value", "description" };
 
-        private static bool IsYes(string value) => value?.Trim() is "yes" or "true";
+        private static bool IsYes(string value) => KScript.Syntax.Text.FlagText.IsYes(value);
 
         /// <summary>
         /// The first sentence (or line) of some doc text, without Markdown emphasis, cut to <see cref="SummaryLimit"/>
