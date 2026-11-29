@@ -184,7 +184,7 @@ A package written in C# adds them with `p.AgentNotes(("list->push", new AgentNot
 }
 ```
 
-Lines and columns count from 1, and each range ends just past its last character. A fix is the same quick fix the editor offers: apply its edits from the last to the first, so the earlier positions stay right. The exit code is the same as for text: 0 with no errors, 1 with errors (or warnings with `--warnings-as-errors`), and 2 for bad usage, where the JSON is `{ "error": "..." }`.
+Lines and columns count from 1, and each range ends just past its last character. A fix is the same quick fix the editor offers: apply its edits from the last to the first, so the earlier positions stay right. A fix that reaches other files, such as moving a type to `types/`, also has `files`: each is `{ "action": "create", "path": ..., "contents": ... }`, `{ "action": "edit", "path": ..., "edits": [...] }` or `{ "action": "rename", "path": ..., "new_path": ... }`, to apply before its own edits. The exit code is the same as for text: 0 with no errors, 1 with errors (or warnings with `--warnings-as-errors`), and 2 for bad usage, where the JSON is `{ "error": "..." }`.
 
 ## CI
 

@@ -284,6 +284,7 @@ namespace KScript.Language.Features
                     SortText = "1" + s.Name,
                 }));
             items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
+            items.AddRange(ProjectTypeCompletions(analysis, replace));
             return items;
         }
 

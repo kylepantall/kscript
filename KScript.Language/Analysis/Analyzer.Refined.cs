@@ -93,6 +93,40 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// The fix for a name an imported component declares inside its block: move the declaration to its own file,
+        /// import that in the component, and here. Null when no imported component holds the name.
+        /// </summary>
+        private QuickFix[] NestedElsewhereFix(string name)
+        {
+            if (result.Path == null || !IsCode || importedMarkup == null) return null;
+            foreach ((string path, MarkupDocument doc) in importedMarkup)
+            {
+                MarkupElement nested = doc?.DescendantElements().FirstOrDefault(e => ComponentScript.IsNestedDeclaration(e) && e.GetAttributeValue("name")?.Trim() == name);
+                if (nested == null || files.ReadText(path) is not string text) continue;
+                string target = MoveTarget(nested, path);
+                if (target == null || files.FileExists(target)) return null;
+                TextChange import = DeclarationMove.ImportChange(result.Markup, DeclarationMove.Relative(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(result.Path)), target));
+                QuickFix fix = DeclarationMove.Fix($"Move {name} to {ProjectRelative(target)}", path, new SourceText(text), doc, nested, target, sourceIsCurrent: false, new[] { import });
+                return fix == null ? null : new[] { fix };
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Where a declaration moves to have a file of its own: types/, models/ or errors/ of the project (by
+        /// kscript.json's paths), named after it. Null outside a project.
+        /// </summary>
+        private string MoveTarget(MarkupElement declaration, string from)
+        {
+            string name = declaration.GetAttributeValue("name")?.Trim().TrimStart('$');
+            KScript.Projects.ProjectConfig config = ProjectFor(out string projectDir);
+            if (projectDir == null || string.IsNullOrEmpty(name)) return null;
+            string folder = DeclarationMove.Folder(declaration);
+            string ext = from.EndsWith(".ks.xml", StringComparison.OrdinalIgnoreCase) ? ".ks.xml" : System.IO.Path.GetExtension(from);
+            return System.IO.Path.GetFullPath(System.IO.Path.Combine(projectDir, (config?.PathFor(folder) ?? folder).Trim('/', '\\'), KebabName(name) + ext));
+        }
+
+        /// <summary>
         /// A type named where a value is declared (<c>sku: Sku</c>, <c>fn f(p: Percent)</c>) uses the import that brought it
         /// in, so the import isn't reported as unused and go to definition works on the name.
         /// </summary>

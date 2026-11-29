@@ -193,9 +193,19 @@ namespace KScript.Language.Features
     public sealed class RenameResult
     {
         public string Error { get; init; }
+
+        /// <summary>The name everything is renamed to.</summary>
+        public string NewName { get; init; }
+
         public List<TextChange> Changes { get; } = new List<TextChange>();
 
         /// <summary>Where the name is written in the other files of the project: each gets the same new name.</summary>
         public List<SourceLocation> OtherFiles { get; } = new List<SourceLocation>();
+
+        /// <summary>Other edits in other files, by full path: import paths and a component's tags.</summary>
+        public List<(string Path, TextChange Change)> OtherFileChanges { get; } = new List<(string, TextChange)>();
+
+        /// <summary>The files renamed with the name: a type's file follows it (types/post.kscript for Post).</summary>
+        public List<(string OldPath, string NewPath)> FileRenames { get; } = new List<(string, string)>();
     }
 }

@@ -23,6 +23,43 @@ namespace KScript.Syntax
         public string NewText { get; }
     }
 
+    /// <summary>What a fix does to a file other than the one it is offered in.</summary>
+    public enum FileChangeKind
+    {
+        /// <summary>Makes a new file with <see cref="FileChange.Contents"/>.</summary>
+        Create,
+
+        /// <summary>Changes an existing file: <see cref="FileChange.Changes"/> are spans of its text.</summary>
+        Edit,
+
+        /// <summary>Moves a file to <see cref="FileChange.NewPath"/>.</summary>
+        Rename,
+    }
+
+    /// <summary>A file a fix makes, changes or moves, by its full path.</summary>
+    public sealed class FileChange
+    {
+        private FileChange(FileChangeKind kind, string path)
+        {
+            Kind = kind;
+            Path = path;
+        }
+
+        public FileChangeKind Kind { get; }
+        public string Path { get; }
+        public string NewPath { get; private init; }
+        public string Contents { get; private init; }
+        public IReadOnlyList<TextChange> Changes { get; private init; } = Array.Empty<TextChange>();
+
+        public static FileChange Create(string path, string contents) => new FileChange(FileChangeKind.Create, path) { Contents = contents };
+
+        public static FileChange Edit(string path, params TextChange[] changes) => new FileChange(FileChangeKind.Edit, path) { Changes = changes };
+
+        public static FileChange Rename(string path, string newPath) => new FileChange(FileChangeKind.Rename, path) { NewPath = newPath };
+
+        public override string ToString() => Kind == FileChangeKind.Rename ? $"{Kind} {Path} -> {NewPath}" : $"{Kind} {Path}";
+    }
+
     /// <summary>A one-click fix offered for a diagnostic.</summary>
     public sealed class QuickFix
     {
@@ -33,7 +70,18 @@ namespace KScript.Syntax
         }
 
         public string Title { get; }
+
+        /// <summary>The changes to the document the fix is offered in.</summary>
         public IReadOnlyList<TextChange> Changes { get; }
+
+        /// <summary>The other files the fix makes, changes or moves, applied before <see cref="Changes"/>.</summary>
+        public IReadOnlyList<FileChange> Files { get; init; } = Array.Empty<FileChange>();
+
+        /// <summary>
+        /// The declaration the fix moves to the file it creates, or null. The editor also imports that file in
+        /// the other files that use the name.
+        /// </summary>
+        public string Moves { get; init; }
     }
 
     /// <summary>A problem found in a document.</summary>
