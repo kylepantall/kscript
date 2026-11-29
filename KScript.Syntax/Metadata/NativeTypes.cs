@@ -47,6 +47,12 @@ namespace KScript.Metadata
         /// </summary>
         public string RawKind { get; init; } = "word";
 
+        /// <summary>
+        /// A bare word in a call (<c>@wait(30s)</c>, <c>@flag(GB)</c>) can be a value of it. False for a port, whose
+        /// values are numbers: a bare word there is a name.
+        /// </summary>
+        public bool TakesBareWords { get; init; } = true;
+
         /// <summary>The name ignores case (Email is email), as the first native types always have. Newer ones don't.</summary>
         public bool IgnoresCase { get; init; }
 

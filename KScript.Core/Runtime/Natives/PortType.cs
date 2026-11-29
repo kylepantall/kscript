@@ -21,6 +21,8 @@ namespace KScript.Runtime
 
         public override bool TakesNumbers => true;
 
+        public override bool TakesBareWords => false;
+
         public override IReadOnlyList<string> StringMethods => Array.Empty<string>();
 
         public override IReadOnlyList<string> Completions => new[] { "80", "443", "8080", "3000", "5432" };

@@ -180,8 +180,8 @@ namespace KScript.Http
             p.Command("route", "name: string(min: 1), params...", "Returns the URL for a named route. Pass the route name as nonempty text and supply the values for its path parameters. For example, @route('people.show', id: 3) returns /people/3. Extra named values become query parameters.",
                 KType.String, c =>
                 {
-                    if (Values.Unwrap(c.Need(0)) is not string name || string.IsNullOrWhiteSpace(name))
-                        throw c.Error("@route() needs a nonempty route name as text, for example 'people.show'.", "Argument");
+                    // The binder refuses a name that isn't nonempty text (name: string(min: 1)).
+                    string name = (string)Values.Unwrap(c.Need(0));
                     RouteTable table = RouteCatalog.Current(c).Table;
                     var values = new Dictionary<string, object>(c.Named, StringComparer.Ordinal);
                     if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;

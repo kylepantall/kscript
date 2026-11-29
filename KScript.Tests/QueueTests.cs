@@ -362,8 +362,8 @@ public sealed class QueueTests : StorageFixture
         Assert.Single(Driver().Waiting("later"));
         Assert.Single(Driver("memory").Waiting("later"));
         Assert.Contains("has no parameter named 'soon'", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(soon: 1)").Message);
-        Assert.Contains("at: should be a date", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)").Message);
-        Assert.Contains("delay should be a length of time", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 'soon')").Message);
+        Assert.Contains("'at' of ->dispatch() must be a date", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)").Message);
+        Assert.Contains("'delay' of ->dispatch() needs a duration", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 'soon')").Message);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class QueueTests : StorageFixture
             <echo>{ $queued.queue } { $queued.available_at->format('HH:mm') }</echo>
             """, file: "main.ks.xml", setup: h => h.WorkingDirectory = Project);
         Assert.Equal("q1 09:01\n", output);
-        Assert.Contains("should be a date", Assert.Throws<KScriptException>(() => Run("<import path=\"jobs/welcome.kscript\" /><do>Welcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)</do>", file: "main.ks.xml")).Message);
+        Assert.Contains("must be a date", Assert.Throws<KScriptException>(() => Run("<import path=\"jobs/welcome.kscript\" /><do>Welcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)</do>", file: "main.ks.xml")).Message);
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed class QueueTests : StorageFixture
     [Fact]
     public void DispatchRefusesAnEmptyQueueName()
     {
-        Assert.Contains("queue: can't be empty", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(queue: ' ')").Message);
+        Assert.Contains("->dispatch() needs 'queue' as nonempty text", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(queue: ' ')").Message);
     }
 
     [Fact]

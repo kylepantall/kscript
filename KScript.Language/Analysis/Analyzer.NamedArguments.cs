@@ -17,9 +17,12 @@ namespace KScript.Language.Analysis
         /// <remarks><paramref name="RawText"/>: how a bare word is read for the parameter's type, as text ("word") or a handle ("handle").</remarks>
         internal readonly record struct ParameterSlot(string Name, bool Required, bool Variadic, bool Flag = false, IReadOnlyList<string> Values = null, string TypeName = null,
             IReadOnlyList<string> ItemValues = null, string RawText = null, string Type = null, bool AcceptsModel = false, bool OptionalNativeCallback = false,
-            bool ScriptParameter = false, TypeArgumentConstraint TypeConstraint = TypeArgumentConstraint.None, Signature FunctionSignature = null, bool RequiresRouteName = false,
+            bool ScriptParameter = false, TypeArgumentConstraint TypeConstraint = TypeArgumentConstraint.None, Signature FunctionSignature = null, bool NonEmptyText = false,
             int Group = -1, bool GroupOptional = false)
         {
+            /// <summary>The parameter as <see cref="BindingPlan"/> sees it, as the runtime binds it.</summary>
+            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = InGroup };
+
             /// <summary>A member of a one-of group (<c>add|remove: file</c>): passed by name, and at most one per group.</summary>
             public bool InGroup => Group >= 0;
 
@@ -50,12 +53,12 @@ namespace KScript.Language.Analysis
         /// <summary>Words joined by - . + or / (<c>dd-MM-yyyy</c>, <c>1.4.2</c>) waiting for their call: text for a parameter whose type reads it.</summary>
         private readonly HashSet<ArgumentNode> pendingRaw = new HashSet<ArgumentNode>();
 
-        private static List<List<ParameterSlot>> SlotsOf(IEnumerable<CallableInfo> callables, bool knownReceiver = true) =>
-            callables.SelectMany(c => c.Signatures.Select(s => s.Parameters.Select(p => new ParameterSlot(p.Name, !p.Optional && !p.Variadic, p.Variadic, p.IsFlag, p.Values.Count > 0 ? p.Values : null,
-                    RawText: NativeTypes.Get(p.Type) is { } native && native.Name != "port" ? native.RawKind : p.Type == "word" ? "word" : null,
+        internal static List<List<ParameterSlot>> SlotsOf(IEnumerable<CallableInfo> callables, bool knownReceiver = true) =>
+            callables.SelectMany(c => c.Signatures.Select(s => s.Parameters.Select(p => new ParameterSlot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.IsFlag, p.Values.Count > 0 ? p.Values : null,
+                    RawText: p.RawText,
                     Type: p.Type, AcceptsModel: knownReceiver && p.AcceptsModel, OptionalNativeCallback: p.Optional && p.Type == KType.Fn,
                     TypeConstraint: p.TypeConstraint, FunctionSignature: p.FunctionSignature,
-                    RequiresRouteName: c is { Package: "KScript.Http", Name: "route" } && p.Name == "name", Group: p.Group, GroupOptional: p.GroupOptional)).ToList()))
+                    NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional)).ToList()))
                 .ToList();
 
         private List<List<ParameterSlot>> SlotsOf(Symbol fn, Scope scope) =>
@@ -124,14 +127,15 @@ namespace KScript.Language.Analysis
                     $"The '{slot.Name}' argument requires a type with the {slot.TypeConstraint} constraint.");
         }
 
-        private void CheckRouteName(ExprNode value, ExpressionRegion region)
+        /// <summary>A parameter declared <c>string(min: 1)</c>: text with something in it, as the binder requires at run time.</summary>
+        private void CheckNonEmptyText(ExprNode value, ParameterSlot slot, ExpressionRegion region)
         {
             TypeShape actual = Infer(value, region);
             if (actual.Type is not (KType.Any or KType.String)
-                || value is LiteralNode { Kind: LiteralKind.String, Template: null } name && string.IsNullOrWhiteSpace(name.Value))
+                || value is LiteralNode { Kind: LiteralKind.String, Template: null } text && string.IsNullOrWhiteSpace(text.Value))
             {
                 Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                    "@route() needs a nonempty route name as text, for example 'people.show'.");
+                    $"'{slot.Name}' needs nonempty text, but this value is {(actual.Type == KType.String ? "empty" : actual.Type)}.");
             }
         }
 
@@ -141,9 +145,9 @@ namespace KScript.Language.Analysis
             if (slot.TypeConstraint != TypeArgumentConstraint.None && a.Value != null)
                 CheckTypeConstraint(a.Value, slot, region);
 
-            if (slot.RequiresRouteName && a.Value != null)
+            if (slot.NonEmptyText && a.Value != null)
             {
-                CheckRouteName(a.Value, region);
+                CheckNonEmptyText(a.Value, slot, region);
                 return;
             }
             if (slot.Type is "fn" or "fn?" && a.Value != null)
@@ -282,8 +286,9 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
-        /// Checks a call's arguments against its signatures. Returns true when it checked the argument count itself
-        /// (the call names arguments or uses bare words), so the caller skips its plain count check.
+        /// Checks a call's arguments against its signatures, with the <see cref="BindingPlan"/> the runtime binds them
+        /// with, and reports its problems. Returns true when it checked the argument count itself (the call names
+        /// arguments or uses bare words), so the caller skips its plain count check.
         /// </summary>
         private bool CheckNamedArguments(string display, IReadOnlyList<ArgumentNode> args, int piped, List<List<ParameterSlot>> signatures, ExpressionRegion region, TextSpan callSpan)
         {
@@ -291,19 +296,42 @@ namespace KScript.Language.Analysis
             bool special = args.Any(a => a.Name != null || BareWord(a) != null || pendingRaw.Contains(a))
                 || signatures.Any(s => s.Any(p => p.InGroup));
 
-            static int IndexOf(List<ParameterSlot> s, string name) => s.FindIndex(p => !p.Variadic && p.Name == name);
-            // Of the signatures that have every name given, one that takes as many arguments as were given (->with() on
-            // a logger takes one, on a query any number).
-            int given = piped + args.Count(a => a.Name == null);
-            List<ParameterSlot> signature = signatures.Where(s => args.Where(a => a.Name != null).All(a => IndexOf(s, a.Name) >= 0))
-                .OrderBy(s => s.Any(p => p.Variadic) || given <= s.Count ? 0 : 1).FirstOrDefault()
-                ?? signatures.FirstOrDefault(s => s.Any(p => p.Variadic));
+            // The arguments as written: the piped value first, then each argument. A bare word is one no name claimed.
+            var shapes = new List<ArgumentShape>();
+            for (int i = 0; i < piped; i++) shapes.Add(new ArgumentShape(ArgumentForm.Piped));
+            bool seenNamed = false;
+            foreach (ArgumentNode a in args)
+            {
+                var bare = pendingBare.Contains(a) ? BareWord(a) : null;
+                if (a.Name != null)
+                {
+                    seenNamed = true;
+                    shapes.Add(new ArgumentShape(ArgumentForm.Named, a.Name, bare is (string word, false, _) ? word : null));
+                }
+                else if (bare is var (w, negated, _))
+                    shapes.Add(new ArgumentShape(ArgumentForm.Bare, Word: w, Negated: negated, AfterNamed: seenNamed));
+                else
+                    shapes.Add(new ArgumentShape(seenNamed ? ArgumentForm.Late : ArgumentForm.Value));
+            }
+            ArgumentNode NodeAt(int i) => i < piped ? null : args[i - piped];
 
-            if (signature == null)
+            List<List<BindingSlot>> plans = signatures.Select(s => s.Select(p => p.Plan).ToList()).ToList();
+            (int chosen, BindingPlan plan) = BindingPlan.Choose(plans.Cast<IReadOnlyList<BindingSlot>>().ToList(), shapes, new BindingOptions
+            {
+                // A word a pattern type or money reads, where no enum claims it, as at run time.
+                Infers = (i, slot) => !shapes[i].Negated && NodeAt(i)?.Value is IdentifierNode literal && TryPatternLiteral(literal, region, record: false),
+            });
+            List<ParameterSlot> signature = signatures[chosen];
+            ParameterSlot? SlotOf(int slot) => slot >= 0 && slot < signature.Count ? signature[slot] : null;
+
+            // Names the signature doesn't have: nothing else is checked, as no signature fits.
+            List<BindingProblem> unknown = plan.Problems.Where(p => p.Kind == BindingProblemKind.UnknownName).ToList();
+            if (unknown.Count > 0)
             {
                 List<string> known = signatures.SelectMany(s => s).Where(p => !p.Variadic).Select(p => p.Name).Distinct().ToList();
-                foreach (ArgumentNode a in args.Where(a => a.Name != null && IndexOf(signatures[0], a.Name) < 0))
+                foreach (BindingProblem problem in unknown)
                 {
+                    ArgumentNode a = NodeAt(problem.Argument);
                     TextSpan span = region.Source.ToSource(a.NameSpan);
                     string suggestion = Suggestions.Closest(a.Name, known);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
@@ -314,198 +342,116 @@ namespace KScript.Language.Analysis
                 return true;
             }
 
-            ParameterSlot? SlotAt(int index) => index < signature.Count ? signature[index] : signature.Any(p => p.Variadic) ? signature.Last(p => p.Variadic) : null;
-
+            var notAValue = plan.Problems.Where(p => p.Kind == BindingProblemKind.NotAValue).Select(p => p.Argument).ToHashSet();
+            var twice = plan.Problems.Where(p => p.Kind == BindingProblemKind.GivenTwice).ToDictionary(p => p.Argument);
+            var namedOnly = plan.Problems.Where(p => p.Kind == BindingProblemKind.NamedOnly).Select(p => p.Argument).ToHashSet();
             var filled = new Dictionary<int, ArgumentNode>();
-            for (int i = 0; i < Math.Min(piped, signature.Count); i++)
+            foreach (ArgumentBinding b in plan.Bindings)
             {
-                filled[i] = null;
-            }
-            int positional = piped;
-            bool seenNamed = false;
-            var late = new List<ArgumentNode>();
-            var flagged = new HashSet<string>(StringComparer.Ordinal);
-
-            void Fill(int index, ArgumentNode a, string name)
-            {
-                if (filled.TryGetValue(index, out ArgumentNode previous))
+                ArgumentNode a = NodeAt(b.Argument);
+                ArgumentShape shape = shapes[b.Argument];
+                if (twice.TryGetValue(b.Argument, out BindingProblem given))
                 {
-                    TextSpan at = region.Source.ToSource(a.Name != null ? a.NameSpan : a.Span);
-                    Report(at, DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
-                        previous == null && piped > 0 && index == 0 ? $"'{name}' is already given as argument 1 (the piped value)."
-                        : previous != null && previous.Name == null && BareWord(previous) == null ? $"'{name}' is already given as argument {index + 1}."
+                    ArgumentNode previous = NodeAt(given.First);
+                    string name = a.Name ?? shape.Word ?? SlotOf(b.Slot)?.Name;
+                    Report(region.Source.ToSource(a.Name != null ? a.NameSpan : a.Span), DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
+                        previous == null && given.First >= 0 && given.First < piped ? $"'{name}' is already given as argument 1 (the piped value)."
+                        : previous != null && shapes[given.First].Form is ArgumentForm.Value ? $"'{name}' is already given as argument {b.Slot + 1}."
                         : $"'{name}' is given twice.");
-                    return;
-                }
-                filled[index] = a;
-                if (a != null && index < signature.Count)
-                {
-                    ResolveEnumItems(display, a, signature[index], region);
-                }
-            }
-
-            foreach (ArgumentNode a in args)
-            {
-                var bare = BareWord(a);
-                if (a.Name != null)
-                {
-                    seenNamed = true;
-                    int index = IndexOf(signature, a.Name);
-                    if (index < 0)
-                    {
-                        continue; // Extra names on a variadic signature.
-                    }
-                    if (bare is var (word, negated, _) && !negated && pendingBare.Contains(a))
-                    {
-                        ResolveEnumWord(display, a, signature[index], word, region);
-                    }
-                    else
-                    {
-                        CheckEnumLiteral(display, a, signature[index], region);
-                    }
-                    ClaimTyped(a, signature[index], region);
-                    Fill(index, a, a.Name);
                     continue;
                 }
-
-                if (bare is var (w, neg, _) && pendingBare.Contains(a))
-                {
-                    ParameterSlot? slot = SlotAt(positional);
-                    if (!seenNamed && !neg && slot?.Match(w) != null)
-                    {
-                        pendingBare.Remove(a);
-                        ClaimTyped(a, slot.Value, region);
-                        Fill(positional, a, slot.Value.Name);
-                        positional++;
-                        continue;
-                    }
-                    int flag = IndexOf(signature, w);
-                    if (flag >= 0)
-                    {
-                        pendingBare.Remove(a);
-                        ParameterSlot target = signature[flag];
-                        if (!target.Flag && (target.IsEnum || target.TypeName != null || target.RequiresRouteName))
-                        {
-                            Report(region.Source.ToSource(a.Span), DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
-                                $"'{w}' isn't a true/false parameter of {display}, so it can't be written as a flag. Give it a value: {w}: ...");
-                        }
-                        flagged.Add(w);
-                        Fill(flag, a, w);
-                        continue;
-                    }
-                    if (seenNamed)
-                    {
-                        late.Add(a);
-                        continue;
-                    }
-                    if (slot?.IsEnum == true)
-                    {
-                        pendingBare.Remove(a);
-                        ResolveEnumWord(display, a, slot.Value, w, region);
-                        Fill(positional, a, slot.Value.Name);
-                        positional++;
-                        continue;
-                    }
-                    if (!neg && a.Value is IdentifierNode literal && TryPatternLiteral(literal, region))
-                    {
-                        pendingBare.Remove(a);
-                        if (slot is { AcceptsModel: true } modelSlot)
-                        {
-                            ClaimTyped(a, modelSlot, region);
-                        }
-                        filled[positional++] = a;
-                        continue;
-                    }
-                    string close = Suggestions.Closest(w, signature.Where(p => !p.Variadic).Select(p => p.Name));
-                    if (close != null)
-                    {
-                        pendingBare.Remove(a);
-                        TextSpan span = region.Source.ToSource(BareWord(a).Value.Node.Span);
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter, $"{display} has no flag '{w}'. Did you mean '{close}'?",
-                            new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
-                        continue;
-                    }
-                    // Left pending: reported as an unknown name after the call. It is still the value given for this
-                    // parameter, so the call isn't also told that it needs one.
-                    filled[positional] = a;
-                    positional++;
-                    continue;
-                }
-
-                if (seenNamed)
-                {
-                    late.Add(a);
-                    continue;
-                }
-                if (SlotAt(positional) is ParameterSlot { InGroup: true } member)
+                if (b.Position >= 0) filled.TryAdd(b.Position, a);
+                if (a == null || b.Role == BindingRole.Rest) continue;
+                ParameterSlot? slot = SlotOf(b.Slot);
+                if (namedOnly.Contains(b.Argument) && slot is ParameterSlot member && shape.Form is ArgumentForm.Value or ArgumentForm.Late)
                 {
                     Report(region.Source.ToSource(a.Span), DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
                         $"{display} takes '{member.Name}' by name, as one of a group: write {member.Name}: and the value.");
+                    continue;
                 }
-                else if (SlotAt(positional) is ParameterSlot s)
+                if (notAValue.Contains(b.Argument))
                 {
-                    CheckEnumLiteral(display, a, s, region);
-                    ClaimTyped(a, s, region);
-                    ResolveEnumItems(display, a, s, region);
+                    ReportNotAValue(display, a, shape, slot, signature, region);
+                    continue;
                 }
-                filled[positional] = a;
-                positional++;
+                switch (b.Role)
+                {
+                    case BindingRole.Flag:
+                        pendingBare.Remove(a);
+                        if (slot is ParameterSlot target && !target.Flag && (target.IsEnum || target.TypeName != null || target.NonEmptyText))
+                            Report(region.Source.ToSource(a.Span), DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
+                                $"'{shape.Word}' isn't a true/false parameter of {display}, so it can't be written as a flag. Give it a value: {shape.Word}: ...");
+                        break;
+                    case BindingRole.Word:
+                        pendingBare.Remove(a);
+                        if (slot != null) ClaimTyped(a, slot.Value, region);
+                        break;
+                    case BindingRole.Inferred:
+                        pendingBare.Remove(a);
+                        TryPatternLiteral((IdentifierNode)a.Value, region);
+                        if (shape.Form != ArgumentForm.Late && slot is { AcceptsModel: true } model) ClaimTyped(a, model, region);
+                        break;
+                    default:
+                        if (slot is ParameterSlot s)
+                        {
+                            CheckEnumLiteral(display, a, s, region);
+                            ClaimTyped(a, s, region);
+                            ResolveEnumItems(display, a, s, region);
+                        }
+                        break;
+                }
             }
 
-            int max = signature.Any(p => p.Variadic) ? int.MaxValue : signature.Count;
             if (!special)
             {
                 return false;
             }
-            if (positional > max)
+            if (plan.Problems.FirstOrDefault(p => p.Kind == BindingProblemKind.TooMany) is BindingProblem tooMany)
             {
+                int max = signature.Count;
                 Report(callSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                    $"{display} takes at most {max} argument{(max == 1 ? string.Empty : "s")}, but {positional} {(positional == 1 ? "was" : "were")} given.");
+                    $"{display} takes at most {max} argument{(max == 1 ? string.Empty : "s")}, but {tooMany.Count} {(tooMany.Count == 1 ? "was" : "were")} given.");
                 return true;
             }
-
-            // Positional arguments after named ones fill the parameters still empty, in order.
-            foreach (ArgumentNode a in late)
+            foreach (BindingProblem problem in plan.Problems.Where(p => p.Kind == BindingProblemKind.NoSlotLeft))
             {
-                int free = 0;
-                while (filled.ContainsKey(free))
-                {
-                    free++;
-                }
-                ParameterSlot? slot = SlotAt(free);
-                if (slot == null)
-                {
-                    Report(region.Source.ToSource(a.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount, $"{display} has no parameter left for this argument.");
-                    continue;
-                }
-                if (BareWord(a) is var (w, neg, _) && pendingBare.Contains(a))
-                {
-                    pendingBare.Remove(a);
-                    if (neg || slot.Value.Match(w) == null)
-                    {
-                        ResolveEnumWord(display, a, slot.Value, w, region);
-                    }
-                }
-                else
-                {
-                    CheckEnumLiteral(display, a, slot.Value, region);
-                    ClaimTyped(a, slot.Value, region);
-                    ResolveEnumItems(display, a, slot.Value, region);
-                }
-                filled[free] = a;
+                Report(region.Source.ToSource(NodeAt(problem.Argument).Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount, $"{display} has no parameter left for this argument.");
             }
-
-            if (special)
+            List<string> missing = plan.Problems.Where(p => p.Kind == BindingProblemKind.Missing).Select(p => p.Name).ToList();
+            if (missing.Count > 0)
             {
-                List<string> missing = signature.Where((p, i) => p.Required && !filled.ContainsKey(i)).Select(p => p.Name).ToList();
-                if (missing.Count > 0)
-                {
-                    Report(callSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                        $"{display} needs a value for {string.Join(" and ", missing.Select(m => "'" + m + "'"))}.");
-                }
-                CheckGroups(display, signature, filled, region, callSpan);
+                Report(callSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                    $"{display} needs a value for {string.Join(" and ", missing.Select(m => "'" + m + "'"))}.");
             }
-            return special;
+            CheckGroups(display, signature, filled, region, callSpan);
+            return true;
+        }
+
+        /// <summary>
+        /// A bare word nothing claimed. On an enum parameter it is a value that isn't one of its values; named, or after
+        /// a named argument, it isn't a value at all; in its place it may be a misspelt flag. Otherwise it is left to be
+        /// reported as an unknown name after the call.
+        /// </summary>
+        private void ReportNotAValue(string display, ArgumentNode a, ArgumentShape shape, ParameterSlot? slot, List<ParameterSlot> signature, ExpressionRegion region)
+        {
+            if (shape.Form == ArgumentForm.Named || shape.AfterNamed)
+            {
+                if (slot is ParameterSlot target) ResolveEnumWord(display, a, target, shape.Word, region);
+                return;
+            }
+            if (slot is { IsEnum: true } values)
+            {
+                ResolveEnumWord(display, a, values, shape.Word, region);
+                return;
+            }
+            string close = Suggestions.Closest(shape.Word, signature.Where(p => !p.Variadic).Select(p => p.Name));
+            if (close != null)
+            {
+                pendingBare.Remove(a);
+                TextSpan span = region.Source.ToSource(BareWord(a).Value.Node.Span);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter, $"{display} has no flag '{shape.Word}'. Did you mean '{close}'?",
+                    new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+            }
         }
 
         /// <summary>

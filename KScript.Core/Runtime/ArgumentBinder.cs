@@ -87,7 +87,10 @@ namespace KScript.Runtime
             /// <summary>A list of an enum (<c>sizes: Size[]</c>), whose items can be written bare.</summary>
             public bool IsEnumList => ItemValues != null && ItemValues.Count > 0;
 
-            public static Slot From(ParameterInfo p) => new Slot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values, RawText: KScript.Metadata.NativeTypes.Get(p.Type)?.RawKind ?? (p.Type == "word" ? "word" : null)) { NamedOnly = p.InGroup };
+            public static Slot From(ParameterInfo p) => new Slot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values, RawText: p.RawText) { NamedOnly = p.InGroup };
+
+            /// <summary>The parameter as <see cref="BindingPlan"/> sees it.</summary>
+            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly };
         }
 
         /// <summary>
@@ -100,7 +103,7 @@ namespace KScript.Runtime
             if (info.Signatures.Count == 0) return Plain(call);
             bool simple = call.Named.Count == 0 && !call.Args.Any(a => a is BareWord || a is LatePositional || a is BareList);
             if (simple && !info.Signatures.Any(s => s.Parameters.Any(p => p.Values.Count > 0 || p.InGroup)))
-                return ForNativeParameters(call, info.Signatures[0]);
+                return ForNativeParameters(call, info.Signatures[0], info);
 
             KScriptException first = null;
             // Give every overload its ordinary flag, enum and field-name meanings before trying inferred literals.
@@ -120,7 +123,7 @@ namespace KScript.Runtime
                         {
                             ParameterNames = signature.Parameters.Select(p => p.Name).ToList(),
                         };
-                        return ForNativeParameters(bound, signature);
+                        return ForNativeParameters(bound, signature, info);
                     }
                     first ??= error;
                 }
@@ -130,7 +133,7 @@ namespace KScript.Runtime
 
         // A native parameter with a concrete type receives its ordinary .NET representation.
         // Untyped and any parameters can store or return the caller's value with its own methods.
-        private static CallContext ForNativeParameters(CallContext call, Signature signature)
+        private static CallContext ForNativeParameters(CallContext call, Signature signature, CallableInfo info)
         {
             for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
             {
@@ -154,9 +157,25 @@ namespace KScript.Runtime
                 }
             }
             object[] raw = null;
+            // Declared types the binder converts (numbers, bools, dates, durations, nonempty text): the handler gets the value it declared.
+            if (!info.KeepsArgumentsAsGiven)
+            {
+                for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
+                {
+                    ParameterInfo parameter = signature.Parameters[i];
+                    if (!ArgumentTypes.Converts(parameter) || (!call.Has(i) && !parameter.IsNonEmptyText)) continue;
+                    object given = call.Has(i) ? call.Args[i] : null;
+                    if (given == null && parameter.Optional) continue;
+                    object converted = ArgumentTypes.Convert(call, parameter, given);
+                    if (!ReferenceEquals(converted, given)) (raw ??= call.Args.ToArray())[i] = converted;
+                }
+                // A required nonempty text parameter that wasn't given at all.
+                for (int i = call.Count; i < signature.Parameters.Count; i++)
+                    if (signature.Parameters[i] is { IsNonEmptyText: true, Optional: false, InGroup: false } text) ArgumentTypes.Convert(call, text, null);
+            }
             for (int i = 0; i < call.Count; i++)
             {
-                if (call.Args[i] is not RefinedValue refined) continue;
+                if ((raw?[i] ?? call.Args[i]) is not RefinedValue refined) continue;
                 ParameterInfo parameter = i < signature.Parameters.Count ? signature.Parameters[i] : signature.Parameters.LastOrDefault();
                 if (parameter?.Type is null or "any" || (i >= signature.Parameters.Count && !parameter.Variadic)) continue;
                 (raw ??= call.Args.ToArray())[i] = refined.Value;
@@ -210,8 +229,41 @@ namespace KScript.Runtime
         private static IEnumerable<Signature> Ordered(CallableInfo info, CallContext call)
         {
             // Signatures that know every name first, then the rest (so the error comes from the closest one).
-            IEnumerable<string> names = call.Named.Keys.Concat(call.Args.OfType<BareWord>().Select(b => b.Name));
-            return info.Signatures.OrderBy(s => names.All(n => s.Parameters.Any(p => !p.Variadic && p.Name == n) || s.Parameters.Any(p => p.Variadic)) ? 0 : 1);
+            List<ArgumentShape> shapes = ShapesOf(call, out _);
+            return BindingPlan.Order(info.Signatures.Select(s => (IReadOnlyList<BindingSlot>)s.Parameters.Select(BindingSlot.From).ToList()).ToList(), shapes)
+                .Select(i => info.Signatures[i]);
+        }
+
+        /// <summary>The call's arguments as written, for <see cref="BindingPlan"/>: those in their places, then the named ones. <paramref name="values"/> holds each one's value.</summary>
+        private static List<ArgumentShape> ShapesOf(CallContext call, out List<object> values)
+        {
+            var shapes = new List<ArgumentShape>();
+            values = new List<object>();
+            foreach (object a in call.Args)
+            {
+                switch (a)
+                {
+                    case LatePositional late:
+                        shapes.Add(new ArgumentShape(ArgumentForm.Late));
+                        values.Add(late.Value);
+                        break;
+                    case BareWord word:
+                        shapes.Add(new ArgumentShape(ArgumentForm.Bare, Word: word.Name, Negated: word.Negated, AfterNamed: word.AfterNamed));
+                        values.Add(word);
+                        break;
+                    default:
+                        shapes.Add(new ArgumentShape(ArgumentForm.Value));
+                        values.Add(a);
+                        break;
+                }
+            }
+            foreach (KeyValuePair<string, object> pair in call.Named)
+            {
+                BareWord word = pair.Value as BareWord;
+                shapes.Add(new ArgumentShape(ArgumentForm.Named, pair.Key, word?.Name, word?.Negated ?? false));
+                values.Add(pair.Value);
+            }
+            return shapes;
         }
 
         /// <summary>A call that passed two members of a one-of group, or none of a required one.</summary>
@@ -249,8 +301,6 @@ namespace KScript.Runtime
             rest = new Dictionary<string, object>(StringComparer.Ordinal);
             error = null;
 
-            int Index(string name) => slots.FindIndex(s => !s.Variadic && s.Name == name);
-            bool variadic = slots.Any(s => s.Variadic);
             bool hasPatterns = false;
             object InferredValue(BareWord word, Slot slot)
             {
@@ -259,161 +309,44 @@ namespace KScript.Runtime
                 hasPatterns = true;
                 return match;
             }
-            var positional = new List<object>();
-            var named = new List<KeyValuePair<string, object>>();
-            var flags = new HashSet<string>(StringComparer.Ordinal);
 
-            // Bare words among the positional arguments: an enum value where they land, otherwise a flag.
-            var late = new List<object>();
-            foreach (object a in call.Args)
+            // Which argument goes where is the plan's (the editor checks calls with the same plan); the values are ours.
+            List<ArgumentShape> shapes = ShapesOf(call, out List<object> values);
+            var inferred = new Dictionary<int, object>();
+            BindingPlan plan = BindingPlan.Make(slots.Select(s => s.Plan).ToList(), shapes, new BindingOptions
             {
-                if (a is LatePositional || a is BareWord { AfterNamed: true })
-                {
-                    late.Add(a);
-                    continue;
-                }
-                if (!(a is BareWord bare))
-                {
-                    positional.Add(a);
-                    continue;
-                }
-                Slot slot = positional.Count < slots.Count ? slots[positional.Count] : slots.LastOrDefault(s => s.Variadic);
-                string value = !bare.Negated && !bare.AfterNamed ? EnumValue(slot, bare.Name) : null;
-                if (value != null)
-                {
-                    positional.Add(value);
-                }
-                else if (keepBare && !bare.Negated && slot != null && !slot.IsEnum)
-                {
-                    // A column name or word the method reads itself: ->pluck(email), @db(users).
-                    positional.Add(bare);
-                }
-                else if (Index(bare.Name) >= 0)
-                {
-                    named.Add(new KeyValuePair<string, object>(bare.Name, !bare.Negated));
-                    flags.Add(bare.Name);
-                }
-                else if (InferredValue(bare, slot) is object match)
-                {
-                    positional.Add(match);
-                }
-                else
-                {
-                    error = NotAValue(call, bare, slot, slots);
-                    return false;
-                }
-            }
-
-            foreach (KeyValuePair<string, object> pair in call.Named)
+                KeepBare = keepBare,
+                Lenient = lenient,
+                Infers = (i, slot) => InferredValue((BareWord)values[i], slot >= 0 ? slots[slot] : null) is object value && inferred.TryAdd(i, value),
+            });
+            if (!plan.Fits)
             {
-                object value = pair.Value;
-                if (value is BareWord bare)
-                {
-                    int index = Index(pair.Key);
-                    Slot slot = index >= 0 ? slots[index] : null;
-                    object resolved = !bare.Negated ? EnumValue(slot, bare.Name) : null;
-                    if (resolved == null && keepBare && (index < 0 ? variadic : slots[index].Values == null || slots[index].Values.Count == 0))
-                    {
-                        named.Add(new KeyValuePair<string, object>(pair.Key, bare));
-                        continue;
-                    }
-                    resolved ??= InferredValue(bare, slot);
-                    if (resolved == null)
-                    {
-                        error = NotAValue(call, bare, index >= 0 ? slots[index] : null, slots);
-                        return false;
-                    }
-                    value = resolved;
-                }
-                named.Add(new KeyValuePair<string, object>(pair.Key, value));
-            }
-
-            if (!lenient && !variadic && positional.Count > slots.Count)
-            {
-                error = new KScriptException($"{call.Display} takes {slots.Count} argument{(slots.Count == 1 ? string.Empty : "s")} but was given {positional.Count}.", "Argument");
+                error = ProblemError(call, plan.Problems[0], slots, shapes, values);
                 return false;
             }
 
-            int namedOnly = slots.FindIndex(s => s.NamedOnly);
-            if (namedOnly >= 0 && positional.Count > namedOnly)
+            var bound = new List<object>();
+            var given = new HashSet<int>();
+            foreach (ArgumentBinding b in plan.Bindings)
             {
-                error = NamedOnlyError(call, slots[namedOnly]);
-                return false;
-            }
-
-            var bound = new List<object>(positional);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, object> pair in named)
-            {
-                int index = Index(pair.Key);
-                if (index < 0)
+                object value = b.Role switch
                 {
-                    if (variadic)
-                    {
-                        rest[pair.Key] = pair.Value;
-                        continue;
-                    }
-                    error = UnknownName(call, pair.Key, slots.Where(s => !s.Variadic).Select(s => s.Name));
-                    return false;
-                }
-                if (index < positional.Count || !seen.Add(pair.Key))
+                    BindingRole.Word => b.Text,
+                    BindingRole.Flag => !shapes[b.Argument].Negated,
+                    BindingRole.Inferred => inferred[b.Argument],
+                    _ => values[b.Argument],
+                };
+                if (b.Position < 0)
                 {
-                    error = new KScriptException(index < positional.Count
-                        ? $"{call.Display} was given '{pair.Key}' twice: as argument {index + 1} and {(flags.Contains(pair.Key) ? "as a flag" : "by name")}."
-                        : $"{call.Display} was given '{pair.Key}' twice.", "Argument");
-                    return false;
-                }
-                while (bound.Count <= index)
-                {
-                    skipped.Add(bound.Count);
-                    bound.Add(null);
-                }
-                bound[index] = pair.Value;
-                skipped.Remove(index);
-            }
-
-            // Positional arguments after named ones fill the parameters still empty, in order.
-            foreach (object a in late)
-            {
-                if (a is BareWord word && Index(word.Name) is int flag && flag >= 0)
-                {
-                    if (flag < bound.Count && !skipped.Contains(flag) || !seen.Add(word.Name))
-                    {
-                        error = new KScriptException($"{call.Display} was given '{word.Name}' twice.", "Argument");
-                        return false;
-                    }
-                    while (bound.Count <= flag) { skipped.Add(bound.Count); bound.Add(null); }
-                    bound[flag] = !word.Negated;
-                    skipped.Remove(flag);
+                    rest[shapes[b.Argument].Name] = value;
                     continue;
                 }
-                int free = skipped.Count > 0 ? skipped.Min() : bound.Count;
-                Slot target = free < slots.Count ? slots[free] : slots.LastOrDefault(s => s.Variadic);
-                object value = a is LatePositional lp ? lp.Value : null;
-                if (a is BareWord bare2)
-                {
-                    value = !bare2.Negated ? EnumValue(target, bare2.Name) : null;
-                    value ??= InferredValue(bare2, target);
-                    if (value == null)
-                    {
-                        error = NotAValue(call, bare2, target, slots);
-                        return false;
-                    }
-                }
-                if (target?.NamedOnly == true)
-                {
-                    error = NamedOnlyError(call, target);
-                    return false;
-                }
-                if (target == null && !lenient)
-                {
-                    error = new KScriptException($"{call.Display} takes {slots.Count} argument{(slots.Count == 1 ? string.Empty : "s")}, and has no parameter left for {Values.Describe(value)}.", "Argument");
-                    return false;
-                }
-                if (free < bound.Count) bound[free] = value;
-                else bound.Add(value);
-                skipped.Remove(free);
+                while (bound.Count <= b.Position) bound.Add(null);
+                bound[b.Position] = value;
+                given.Add(b.Position);
             }
+            for (int i = 0; i < bound.Count; i++)
+                if (!given.Contains(i)) skipped.Add(i);
 
             // A list's declared item type takes priority over pattern inference.
             List<object> BindList(BareList list, Slot slot, out KScriptException problem)
@@ -463,11 +396,6 @@ namespace KScript.Runtime
             {
                 Slot slot = slots[i];
                 bool has = i < bound.Count && !skipped.Contains(i);
-                if (slot.Required && !has)
-                {
-                    error = new KScriptException($"{call.Display} needs a value for '{slot.Name}'.", "Argument");
-                    return false;
-                }
                 if (has && slot.IsEnum && Values.Unwrap(bound[i]) is string text)
                 {
                     if (EnumValue(slot, text) is not string canonical)
@@ -494,11 +422,32 @@ namespace KScript.Runtime
         }
 
         /// <summary>The enum value <paramref name="word"/> names (ignoring case and spaces), or null.</summary>
-        private static string EnumValue(Slot slot, string word)
+        private static string EnumValue(Slot slot, string word) => slot?.Plan.Match(word);
+
+        /// <summary>The runtime's words for the first problem a plan has.</summary>
+        private static KScriptException ProblemError(CallContext call, BindingProblem problem, List<Slot> slots, List<ArgumentShape> shapes, List<object> values)
         {
-            if (slot?.IsEnum == true) return slot.Values.FirstOrDefault(v => string.Equals(v, word.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (slot?.RawText == null) return null;
-            return slot.RawText == "handle" || !word.StartsWith('@') ? word : null;
+            Slot slot = problem.Slot >= 0 ? slots[problem.Slot] : null;
+            string Count(int n) => $"{n} argument{(n == 1 ? string.Empty : "s")}";
+            switch (problem.Kind)
+            {
+                case BindingProblemKind.NotAValue:
+                    return NotAValue(call, (BareWord)values[problem.Argument], slot, slots);
+                case BindingProblemKind.TooMany:
+                    return new KScriptException($"{call.Display} takes {Count(slots.Count)} but was given {problem.Count}.", "Argument");
+                case BindingProblemKind.NamedOnly:
+                    return NamedOnlyError(call, slot);
+                case BindingProblemKind.UnknownName:
+                    return UnknownName(call, problem.Name, slots.Where(s => !s.Variadic).Select(s => s.Name));
+                case BindingProblemKind.GivenTwice:
+                    return new KScriptException(problem.FirstInPlace
+                        ? $"{call.Display} was given '{problem.Name}' twice: as argument {problem.Slot + 1} and {(problem.AsFlag ? "as a flag" : "by name")}."
+                        : $"{call.Display} was given '{problem.Name}' twice.", "Argument");
+                case BindingProblemKind.NoSlotLeft:
+                    return new KScriptException($"{call.Display} takes {Count(slots.Count)}, and has no parameter left for {Values.Describe(values[problem.Argument])}.", "Argument");
+                default:
+                    return new KScriptException($"{call.Display} needs a value for '{slot?.Name}'.", "Argument");
+            }
         }
 
         private static string Or(IEnumerable<string> values)

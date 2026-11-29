@@ -292,19 +292,12 @@ namespace KScript.Queueing
             if (delay != null && at != null)
                 throw new KScriptException(BothTimes, "Argument");
             if (delay != null) options.Delay = Durations.Seconds(delay, "delay");
-            if (at != null)
-            {
-                options.At = Dates.TryReadUtc(at, out DateTime utc) ? utc
-                    : throw new KScriptException($"at: should be a date, such as @now()->add(hours: 1), not {Values.Describe(at)}.", "Argument");
-            }
-            if (call.Arg(first + 2, "queue") is object q) options.Queue = NonEmpty("queue", Values.ToStr(q));
-            if (call.Arg(first + 3, "connection") is object c) options.Connection = NonEmpty("connection", Values.ToStr(c));
+            // The binder has made at a date and refused an empty queue or connection (at?: date, queue?: string(min: 1)).
+            if (at != null && Dates.TryReadUtc(at, out DateTime utc)) options.At = utc;
+            if (call.Arg(first + 2, "queue") is object q) options.Queue = Values.ToStr(q).Trim();
+            if (call.Arg(first + 3, "connection") is object c) options.Connection = Values.ToStr(c).Trim();
             return options;
         }
-
-        /// <summary>A queue or connection name given to dispatch: a job's own options refuse an empty one too.</summary>
-        private static string NonEmpty(string option, string value) =>
-            string.IsNullOrWhiteSpace(value) ? throw new KScriptException($"->dispatch() {option}: can't be empty.", "Argument") : value.Trim();
     }
 
     /// <summary>@release_job(after:) in a handle: put the job back without using up a try.</summary>

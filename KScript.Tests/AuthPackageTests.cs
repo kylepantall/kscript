@@ -427,7 +427,7 @@ public sealed class AuthPackageTests : IDisposable
         string token = Values.ToStr(Map(Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "1h" }"""))["token"]);
         Assert.StartsWith("ks_", token);
         Assert.StartsWith("ks_", Post(b, "/token-bare", $$"""{ "id": "{{id}}" }""").Body.Trim('"'));
-        Assert.Contains("should be a length of time", Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "soon" }""").Body);
+        Assert.Contains("'expires' of @api_token() needs a duration", Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "soon" }""").Body);
         Assert.Equal(404, Post(b, "/token-nobody").Status);
 
         var bearer = new Dictionary<string, object> { ["authorization"] = "Bearer " + token };

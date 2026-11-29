@@ -24,13 +24,12 @@ namespace KScript.Net
 
         internal static void Register(KScriptPackage.PackageBuilder p)
         {
-            p.Command("with_loopback_json", "port: int, action: fn, timeout?: duration",
+            p.Command("with_loopback_json", "port: port, action: fn, timeout?: duration",
                 "Connects to a JSON Lines service on IPv4 loopback, returns action(connection), and closes it. Each transaction has one timeout (2m by default).",
                 KType.Any, c =>
                 {
                     var action = c.Fn(1);
                     int port = c.Int(0);
-                    if (port is < 1 or > 65535) throw c.Error("port must be between 1 and 65535.", "Argument");
                     double seconds = c.Arg(2) == null ? 120 : Duration.Seconds(c.Arg(2), "timeout");
                     if (!(seconds > 0 && seconds <= (uint.MaxValue - 1) / 1000d))
                         throw c.Error("timeout must be a positive duration within the system timer range.", "Argument");

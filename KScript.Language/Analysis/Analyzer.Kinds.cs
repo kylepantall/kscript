@@ -209,11 +209,18 @@ namespace KScript.Language.Analysis
                 return;
             }
             string problem = NotANumber(a.Value, region, out Symbol holder);
-            if (problem != null)
+            if (problem == null)
             {
-                WarnUnless(holder, region.Source.ToSource(a.Value.Span), DiagnosticCodes.TypeMismatch,
-                    $"The '{slot.Name}' argument needs a number, but {problem}.");
+                return;
             }
+            // Written right here (text that isn't a number, a list, a map), it never converts: the binder refuses it at run time.
+            if (holder == null && a.Value is LiteralNode { Kind: LiteralKind.String, Template: null } or ListNode or MapNode)
+            {
+                Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"The '{slot.Name}' argument needs a number, but {problem}.");
+                return;
+            }
+            WarnUnless(holder, region.Source.ToSource(a.Value.Span), DiagnosticCodes.TypeMismatch,
+                $"The '{slot.Name}' argument needs a number, but {problem}.");
         }
 
         /// <summary>

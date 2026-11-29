@@ -88,6 +88,17 @@ To try it locally: `dotnet publish KScriptApp/KScriptApp.csproj -c Release -r li
 
 The reference in `kscript docs`, editor completion and hover, and `kscript check` all read the same catalog: what each package registers in its `Register` method. Change a command's parameters there and every one of them changes with it.
 
+Arguments are matched to parameters by one `BindingPlan` (KScript.Syntax/Metadata), which the runtime binds with and `kscript check` checks with, so the two always agree about a call. A parameter's declared type does the checking for the handler. The binder converts `int`, `float`, `number`, `bool`, `date` and `duration` arguments, and refuses null or blank text for `string(min: 1)`, before the handler runs. Each type has one error message, so don't check the value again in the handler:
+
+```csharp
+p.Command("route", "name: string(min: 1), params...", "...", KType.String,
+    c => table.Url((string)c.Arg(0), c.Named));     // name is already nonempty text
+```
+
+A handler that accepts looser forms on purpose sets `Info.KeepsArgumentsAsGiven = true`. Its arguments then arrive as they were written.
+
+The basic types (`string`, `int`, `list`, `date`, `markdown`, ...) are rows of one table, `BasicTypes` (KScript.Syntax/Metadata). Each row gives a type's description, case rule, whether `extend`, `is_a` and `@bind` take it, and its JSON Schema. The editor, the runtime and the docs all read that table. The order in which a value's methods are looked up (its record kind, `semver[]`, its own type, `map` for a record, `number` for text that holds one, `string` for an email, then `any`) is `MethodReceivers.CandidatesFor`. The interpreter dispatches by it and the editor ranks completions by it.
+
 To retire something, deprecate it first, so scripts keep working while they move off it:
 
 ```csharp
@@ -127,7 +138,7 @@ Each registration is checked on its own:
 - **Lengths of time.** An argument or parameter called `timeout`, `ttl`, `every`, `delay`, `wait`, `backoff`, `duration`, `expires`, `lockout` or ending in `_for`, `_after`, `_until`, `_timeout` or `_ttl` is declared as a duration, and none is named for a unit (`ms`, `seconds`, ...).
 - **Words.** Every name says `color`. Descriptions say true and false, never yes and no, and the description of an `is_x` or `has_x` starts with "True".
 - **Variables, echo formats, log providers and native types** are snake_case; **error types** are PascalCase and only `Error` itself ends in Error; the **settings** a section of `kscript.json` declares (`Conventions.Settings`) are snake_case.
-- **Native types.** Each one is a subclass of `NativeType` (KScript.Core/Runtime/Natives, one per file), listed in `NativeTypeRegistry.BuiltIn` or registered by a package with `p.NativeType(...)`. The base class's abstract members make it declare its parsing, its unquoted form, `Equality`, `Ordering`, `Iteration`, operators, members, list filters and list methods, string methods and editor completions, so a new type can't leave one out. An operator names the type on each side and the result's type, one side is always the declaring type, and each pairing has one meaning in the whole language (`NativeOperators`, checked by `NativeTypeRegistry.Register`). The runtime and the editor both read these declarations. `DurationType` is the one to copy.
+- **Native types.** Each one is a subclass of `NativeType` (KScript.Core/Runtime/Natives, one per file), listed in `NativeTypeRegistry.BuiltIn` or registered by a package with `p.NativeType(...)`. The base class's abstract members make it declare its parsing, its unquoted form, `Equality`, `Ordering`, `Iteration`, operators, members, list filters and list methods, string methods and editor completions, so a new type can't leave one out. An operator names the type on each side and the result's type, one side is always the declaring type, and each pairing has one meaning in the whole language (`NativeOperators`, checked by `NativeTypeRegistry.Register`). The runtime and the editor both read these declarations. `DurationType` is the one to copy. A native type's name is checked by `Conventions.Name` when it registers.
 
 Rules about several registrations are checked by `Conventions.Together`, when a package has finished registering and again when the registry has loaded every package (`PackageRegistry.LoadAll`), so they hold across packages too:
 

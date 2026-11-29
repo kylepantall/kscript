@@ -551,8 +551,9 @@ namespace KScript.Language.Analysis
             if (count < 0) return;
             if (command.Name == Injection.Command && command.Package == "KScript.Core") CheckInject(arguments, region, callSpan);
             if (command.Package == "KScript.Auth" && KScript.Auth.PolicyRules.Commands.Contains(command.Name)) CheckAbility(arguments, region);
-            if (pipedValue != null && command is { Package: "KScript.Http", Name: "route" })
-                CheckRouteName(pipedValue, region);
+            // A piped value fills the first parameter: one declared as nonempty text is checked as it would be in its place.
+            if (pipedValue != null && command.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault() is { IsNonEmptyText: true } first)
+                CheckNonEmptyText(pipedValue, new ParameterSlot(first.Name, true, false, NonEmptyText: true), region);
 
             if (CheckNamedArguments($"@{writtenName}()", arguments, piped, SlotsOf(new[] { command }), region, callSpan))
                 return;

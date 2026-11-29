@@ -78,14 +78,12 @@ namespace KScript.Runtime
                 c => Formats.Percent(c.Num(0), c.Int(1, 0), LocaleArg(c, 2)));
             p.Command("format_currency", "amount, currency, locale?", "An amount of money for the locale: @format_currency(9.5, 'EUR') is €9.50 in en and 9,50 € in fr.", KType.String,
                 c => Formats.Currency(c.Num(0), c.Str(1), LocaleArg(c, 2)));
-            p.Command("format_date", "date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
-                c => Formats.Date(DateArg(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
+            p.Command("format_date", "date: date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
+                c => Formats.Date((DateTime)Values.Unwrap(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
         }
 
         private static string LocaleArg(CallContext c, int i) =>
             c.Arg(i, "locale") is object l ? Translator.Normalise(Values.ToStr(l)) : TranslatorFor(c.Interpreter, c.Module).Locale;
-
-        private static DateTime DateArg(object value) => Dates.Read(value, "@format_date()");
 
         private static Translator TranslatorFor(Interpreter interpreter, Module module)
         {

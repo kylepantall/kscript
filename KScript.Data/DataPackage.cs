@@ -227,7 +227,7 @@ namespace KScript.Data
             new("max", "column: Self.fields", "The largest value of a column, or null when no rows match.", "Self[column]", (q, c) => q.Aggregate(c, "MAX", Word(c.Arg(0), "->max()")), Bare: true),
             new("pluck", "column: Self.fields", "One column of every row that matches, as a list: `User->pluck(email)`.", "Self[column][]", (q, c) => q.Pluck(c, Word(c.Arg(0), "->pluck()")), Bare: true),
             new("value", "column: Self.fields", "One column of the first row, or null.", "Self[column]", (q, c) => q.Value(c, Word(c.Arg(0), "->value()")), Bare: true),
-            new("paginate", "per_page?: number, page?: number", "One page of rows: { items, page, per_page, total, last_page, from, to, has_more }. per_page is 15 by default; page (1 by default) can be text such as $query.page.", KType.Map,
+            new("paginate", "per_page?: number, page?", "One page of rows: { items, page, per_page, total, last_page, from, to, has_more }. per_page is 15 by default; page (1 by default) can be a number or text such as $query.page, and text that isn't a number is page 1.", KType.Map,
                 (q, c) =>
                 {
                     int perPage = c.Has(0) && c.Arg(0) != null ? Count(c.Arg(0), "per_page") : 15;

@@ -60,6 +60,19 @@ namespace KScript.Metadata
 
         public bool IsFlag => Type == KType.Bool;
 
+        /// <summary>
+        /// How a bare word given for it is read as text: "handle" (<c>@kyle</c> too), "word" or "slash" for a native
+        /// type written without quotes, or null when a bare word is a name. A port's values are numbers, so a bare word
+        /// there is a name.
+        /// </summary>
+        public string RawText => Type == "word" ? "word" : NativeTypes.Get(Type) is { TakesBareWords: true } native ? native.RawKind : null;
+
+        /// <summary>
+        /// Declared <c>string(min: 1)</c>: text with something in it. The binder refuses null, a value that isn't text,
+        /// and blank text, with one message, so the handler never checks it again.
+        /// </summary>
+        public bool IsNonEmptyText => Type != null && Type.Replace(" ", string.Empty) == "string(min:1)";
+
         public bool AcceptsModel => Type is KType.Model or ModelOrString;
 
         public string Label => (Variadic ? Name + "..." : Optional ? Name + "?" : Name)
@@ -196,6 +209,12 @@ namespace KScript.Metadata
         /// columns and values do in <c>User->where(role: admin)</c>: they reach it as they are instead of being an error.
         /// </summary>
         public bool KeepsBareWords { get; set; }
+
+        /// <summary>
+        /// The handler reads its arguments as given, in the looser forms it accepts on purpose, so the binder doesn't
+        /// convert them by their declared types (see <c>ArgumentTypes</c> in KScript.Core).
+        /// </summary>
+        public bool KeepsArgumentsAsGiven { get; set; }
 
         /// <summary>True if the callable is in the KScript 2 design but no package implements it yet.</summary>
         public bool Planned => Package == null && Kind != CallableKind.Function;
