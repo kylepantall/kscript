@@ -351,7 +351,8 @@ namespace KScript.Language.Tests
                 Assert.False(string.IsNullOrWhiteSpace(m.Description), $"->{m.Name} has no description.");
                 // A list of one native type has methods of its own: semver[]->latest().
                 Assert.True(KScript.Metadata.NativeTypes.IsNative(m.ReceiverType) || ListOfNative(m.ReceiverType) || typeof(KType).GetFields().Any(f => f.FieldType == typeof(string) && (string)f.GetValue(null) == m.ReceiverType), $"->{m.Name} has an unknown receiver type '{m.ReceiverType}'.");
-                Assert.True(KScript.Metadata.NativeTypes.IsNative(m.ReturnType) || ListOfNative(m.ReturnType) || typeof(KType).GetFields().Any(f => f.FieldType == typeof(string) && (string)f.GetValue(null) == m.ReturnType), $"->{m.Name} has an unknown return type '{m.ReturnType}'.");
+                Assert.True(KScript.Metadata.NativeTypes.IsNative(m.ReturnType) || ListOfNative(m.ReturnType) || typeof(KType).GetFields().Any(f => f.FieldType == typeof(string) && (string)f.GetValue(null) == m.ReturnType)
+                    || (KScript.Metadata.SelfType.Parse(m.ReturnType) != null && KScript.Metadata.SelfType.Problem(m) == null), $"->{m.Name} has an unknown return type '{m.ReturnType}'.");
             }
         }
 

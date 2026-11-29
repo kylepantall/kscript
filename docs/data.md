@@ -432,6 +432,23 @@ If you only need one column, `->pluck()` gives it for every row and `->value()` 
 names = Order->pluck(customer)
 ```
 
+### What a query gives
+
+The [query reference](/reference/methods/query) writes a query method's types with `Self`, which stands for the model's records. `->find(id): Self?` gives an `Order` or `null`, `->get(): Self[]` a list of them, and `->value(column: Self.fields): Self[column]` the type of the field you name, so `Order->value(total)` is a `number`. A parameter typed `Self.fields` takes one of the model's field names, and `values...: Self` takes fields and values, each checked against its field's type:
+
+```kscript wrong KS5012
+import KScript.Data
+
+model Order {
+  customer: string
+  total: number
+}
+
+paid = Order->where(total: 'lots')->get()    // error: total is a number
+```
+
+The editor follows these types along a chain, so after `Order->find(1)->` it offers a record's methods, and after `Order->find(1).` the model's fields. A query on a table with no model, `@db('orders')`, gives maps with the table's columns, read from your migrations or a model whose table it is.
+
 ### Conditions
 
 The simplest condition names fields and the values they must equal:

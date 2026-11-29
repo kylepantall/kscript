@@ -23,12 +23,15 @@ namespace KScript.Language.Analysis
         public static string TableName(ArgumentNode argument) => ColumnWord(argument);
 
         /// <summary>A plain name written as an argument: a quoted <c>'title'</c> or the bare word <c>title</c>.</summary>
-        public static string ColumnWord(ArgumentNode argument) => argument is { Name: null or "table" or "column" } ? argument.Value switch
+        public static string ColumnWord(ArgumentNode argument) => Word(argument?.Value);
+
+        /// <summary>A plain name: a quoted <c>'title'</c> or the bare word <c>title</c>; null for anything worked out at run time.</summary>
+        public static string Word(ExprNode value) => value switch
         {
             LiteralNode { Kind: LiteralKind.String, Template: null } text => text.Value,
             IdentifierNode word => word.Name,
             _ => null,
-        } : null;
+        };
 
         /// <summary>The tables known where <paramref name="offset"/> is, by name, with their columns; <paramref name="complete"/> is false when some may be missing.</summary>
         public static Dictionary<string, List<FieldInfo>> Known(DocumentAnalysis analysis, int offset, out bool complete)

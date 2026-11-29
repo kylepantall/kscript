@@ -118,7 +118,7 @@ namespace KScript.Metadata
                     ? new ParameterInfo(e.Name, optional: true, type: e.Type) { Group = e.Group, GroupOptional = e.GroupOptional }
                     : Parse(parameters.Substring(e.Start, e.Length)).Parameters[0]).ToArray());
             }
-            return new Signature(parameters.Split(',').Select(p => p.Trim()).Select(p =>
+            return new Signature(KScript.Syntax.Markup.ScriptConverter.SplitTopLevel(parameters).Select(p => p.Trim()).Select(p =>
             {
                 string type = null;
                 string[] values = null;
