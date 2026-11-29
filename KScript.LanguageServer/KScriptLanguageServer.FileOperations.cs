@@ -56,21 +56,21 @@ namespace KScript.LanguageServer
                 {
                     case FileChangeKind.Create:
                         changes.Add((JsonNode)new JsonObject { ["kind"] = "create", ["uri"] = uri, ["options"] = new JsonObject { ["ignoreIfExists"] = true } });
-                        changes.Add(DocumentEdit(uri, new JsonArray(new JsonObject
+                        changes.Add((JsonNode)DocumentEdit(uri, new JsonArray(new JsonObject
                         {
                             ["range"] = new JsonObject { ["start"] = Position(new LinePosition(0, 0)), ["end"] = Position(new LinePosition(0, 0)) },
                             ["newText"] = file.Contents,
                         })));
                         break;
                     case FileChangeKind.Edit:
-                        if (TextOf(file.Path) is SourceText other) changes.Add(DocumentEdit(uri, Edits(other, file.Changes)));
+                        if (TextOf(file.Path) is SourceText other) changes.Add((JsonNode)DocumentEdit(uri, Edits(other, file.Changes)));
                         break;
                     case FileChangeKind.Rename:
                         renames.Add((JsonNode)new JsonObject { ["kind"] = "rename", ["oldUri"] = uri, ["newUri"] = Workspace.PathToUri(file.NewPath) });
                         break;
                 }
             }
-            if (fix.Changes.Count > 0) changes.Add(DocumentEdit(doc.Uri, Edits(source, fix.Changes)));
+            if (fix.Changes.Count > 0) changes.Add((JsonNode)DocumentEdit(doc.Uri, Edits(source, fix.Changes)));
             // Edits name each file as it is before it moves, so the moves come last.
             foreach (JsonNode rename in renames.ToList())
             {
@@ -112,7 +112,7 @@ namespace KScript.LanguageServer
                 return new JsonObject { ["changes"] = changes };
             }
             var documentChanges = new JsonArray();
-            foreach ((string uri, JsonArray edits) in byFile) documentChanges.Add(DocumentEdit(uri, edits));
+            foreach ((string uri, JsonArray edits) in byFile) documentChanges.Add((JsonNode)DocumentEdit(uri, edits));
             foreach ((string oldPath, string newPath) in result.FileRenames)
                 documentChanges.Add((JsonNode)new JsonObject { ["kind"] = "rename", ["oldUri"] = Workspace.PathToUri(oldPath), ["newUri"] = Workspace.PathToUri(newPath) });
             return new JsonObject { ["documentChanges"] = documentChanges };
