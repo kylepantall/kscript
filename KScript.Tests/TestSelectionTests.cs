@@ -271,19 +271,20 @@ public sealed class TestSelectionTests : IDisposable
         TestCommand.WatchQuietMilliseconds = 50;
         var output = new StringWriter { NewLine = "\n" };
         var shared = TextWriter.Synchronized(output);
+        string Read() { lock (shared) return output.ToString(); }
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         Task<int> watching = Task.Run(() => TestCommand.Run(new[] { "--watch" }, shared, shared, stop.Token, false, site.Root));
         try
         {
-            await Until(() => output.ToString().Contains("Watching for changes"));
+            await Until(() => Read().Contains("Watching for changes"));
             Edit("services/billing.kscript", "* 2", "* 2 + 0");
-            await Until(() => output.ToString().Contains("✓ bills"));
-            Assert.DoesNotContain("✓ greets", output.ToString());
-            Assert.Contains("Changed: services/billing.kscript", output.ToString());
+            await Until(() => Read().Contains("✓ bills"));
+            Assert.DoesNotContain("✓ greets", Read());
+            Assert.Contains("Changed: services/billing.kscript", Read());
 
             // A change no test reaches runs nothing.
             site.Write("notes.txt", "hello");
-            await Until(() => output.ToString().Contains("Nothing the tests reach changed"));
+            await Until(() => Read().Contains("Nothing the tests reach changed"));
         }
         finally
         {
@@ -304,17 +305,19 @@ public sealed class TestSelectionTests : IDisposable
             {
                 var output = new StringWriter { NewLine = "\n" };
                 var shared = TextWriter.Synchronized(output);
+                // The synchronized writer locks on itself, so read under the same lock while the watcher writes.
+                string Read() { lock (shared) return output.ToString(); }
                 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
                 Task<int> watching = Task.Run(() => TestCommand.Run(new[] { "--watch" }, shared, shared, stop.Token, colour, site.Root));
-                await Until(() => output.ToString().Contains("Watching for changes"));
-                Assert.Equal(-1, output.ToString().IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal));
+                await Until(() => Read().Contains("Watching for changes"));
+                Assert.Equal(-1, Read().IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal));
                 Edit("services/billing.kscript", colour ? "* 2" : "* 2 + 0", colour ? "* 2 + 0" : "* 2");
-                await Until(() => output.ToString().Split("Watching for changes").Length == 3);
+                await Until(() => Read().Split("Watching for changes").Length == 3);
                 stop.Cancel();
                 Assert.Equal(0, await watching);
 
                 // At a terminal the screen is cleared before each later run, so the summary shows once; otherwise runs pile up.
-                string text = output.ToString();
+                string text = Read();
                 int clear = text.IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal);
                 Assert.Equal(colour, clear >= 0);
                 if (colour) Assert.True(clear < text.IndexOf("Changed: services/billing.kscript", StringComparison.Ordinal));
