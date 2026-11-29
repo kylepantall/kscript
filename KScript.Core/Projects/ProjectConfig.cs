@@ -248,8 +248,6 @@ namespace KScript.Projects
 
         public static readonly string[] Drivers = { "sync", "memory", "file", "database" };
 
-        public static readonly string[] SettingNames = KScript.Runtime.Conventions.Settings("queue", "default", "connections", "queues", "failed", "worker", "env");
-
         /// <summary>The connection jobs use unless they name one.</summary>
         public string Default { get; set; } = "file";
 
@@ -459,7 +457,6 @@ namespace KScript.Projects
 
         public static readonly string[] SameSiteValues = { "Lax", "Strict", "None" };
 
-        public static readonly string[] SettingNames = KScript.Runtime.Conventions.Settings("auth", "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "guest_lifetime", "guest_cookie", "adopt_guest");
     }
 
     public sealed class ProjectConfig
@@ -959,7 +956,7 @@ namespace KScript.Projects
                             }
                             break;
                         default:
-                            config.Warnings.Add($"unknown setting '{prop.Name}' (expected name, standard, packages, extensions, natives, paths, types, serve, http, queue, lint, test, config, format, agents, make, app, library or libraries).");
+                            config.Warnings.Add(SettingsSections.Root.Unknown(prop.Name));
                             break;
                     }
                 }
@@ -1134,7 +1131,7 @@ namespace KScript.Projects
             {
                 if (p.Name != "merge")
                 {
-                    config.Warnings.Add($"unknown setting 'agents.{p.Name}' (expected merge).");
+                    config.Warnings.Add(SettingsSections.Agents.Unknown(p.Name));
                     continue;
                 }
                 if (p.Value.ValueKind != JsonValueKind.Array
@@ -1187,7 +1184,7 @@ namespace KScript.Projects
                         break;
                     default:
                         RefuseRetired("make." + p.Name);
-                        config.Warnings.Add($"unknown setting 'make.{p.Name}' (expected syntax).");
+                        config.Warnings.Add(SettingsSections.Make.Unknown(p.Name));
                         break;
                 }
             }
@@ -1207,7 +1204,7 @@ namespace KScript.Projects
                     case "icon": config.App.Icon = String(p.Value, "app.icon", config); break;
                     case "user_config": config.App.UserConfig = Bool(p.Value, "app.user_config", config) ?? false; break;
                     default:
-                        config.Warnings.Add($"unknown setting 'app.{p.Name}' (expected main, name, id, version, icon or user_config).");
+                        config.Warnings.Add(SettingsSections.App.Unknown(p.Name));
                         break;
                 }
             }
@@ -1268,11 +1265,11 @@ namespace KScript.Projects
                                                 case "failed": connection.FailedTable = table; break;
                                                 case "locks": connection.LocksTable = table; break;
                                                 case "batches": connection.BatchesTable = table; break;
-                                                default: config.Warnings.Add($"unknown setting '{where}.tables.{t.Name}' (expected jobs, failed, locks or batches)."); break;
+                                                default: config.Warnings.Add(SettingsSections.QueueTables.Unknown(t.Name, where + ".tables")); break;
                                             }
                                         }
                                         break;
-                                    default: config.Warnings.Add($"unknown setting '{where}.{o.Name}' (expected driver, path, connection, url_env, tables or auto_create)."); break;
+                                    default: config.Warnings.Add(SettingsSections.QueueConnection.Unknown(o.Name, where)); break;
                                 }
                             }
                             if (connection.Driver == null)
@@ -1298,7 +1295,7 @@ namespace KScript.Projects
                         foreach (var f in p.Value.EnumerateObject())
                         {
                             if (f.Name == "keep") queue.FailedKeep = Duration(f.Value, name + ".keep", config) ?? queue.FailedKeep;
-                            else config.Warnings.Add($"unknown setting '{name}.{f.Name}' (expected keep).");
+                            else config.Warnings.Add(SettingsSections.QueueFailed.Unknown(f.Name, name));
                         }
                         break;
                     case "worker":
@@ -1315,7 +1312,7 @@ namespace KScript.Projects
                                     queue.WorkerSleep = Duration(w.Value, name + ".sleep", config) ?? queue.WorkerSleep;
                                     break;
                                 default:
-                                    config.Warnings.Add($"unknown setting '{name}.{w.Name}' (expected concurrency or sleep).");
+                                    config.Warnings.Add(SettingsSections.QueueWorker.Unknown(w.Name, name));
                                     break;
                             }
                         }
@@ -1328,12 +1325,12 @@ namespace KScript.Projects
                             foreach (var o in env.Value.EnumerateObject())
                             {
                                 if (o.Name == "default" && String(o.Value, $"{name}.{env.Name}.default", config) is string d) queue.DefaultByEnvironment[env.Name] = d;
-                                else if (o.Name != "default") config.Warnings.Add($"unknown setting '{name}.{env.Name}.{o.Name}' (expected default).");
+                                else if (o.Name != "default") config.Warnings.Add(SettingsSections.QueueEnvironment.Unknown(o.Name, $"{name}.{env.Name}"));
                             }
                         }
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting '{name}' (expected {string.Join(", ", QueueSettings.SettingNames)}).");
+                        config.Warnings.Add(SettingsSections.Queue.Unknown(p.Name));
                         break;
                 }
             }
@@ -1376,7 +1373,7 @@ namespace KScript.Projects
                                     case "file": route.File = String(f.Value, "http.routes[].file", config); break;
                                     case "prefix": route.Prefix = String(f.Value, "http.routes[].prefix", config) ?? string.Empty; break;
                                     case "api": route.Api = Bool(f.Value, "http.routes[].api", config) ?? false; break;
-                                    default: config.Warnings.Add($"unknown setting 'http.routes[].{f.Name}' (expected file, prefix or api)."); break;
+                                    default: config.Warnings.Add(SettingsSections.HttpRoute.Unknown(f.Name)); break;
                                 }
                             }
                             if (string.IsNullOrWhiteSpace(route.File)) config.Warnings.Add("http.routes: an entry has no \"file\".");
@@ -1414,7 +1411,7 @@ namespace KScript.Projects
                                 case "methods": http.CorsMethods = Strings(c.Value, "http.cors.methods", config) ?? http.CorsMethods; break;
                                 case "headers": http.CorsHeaders = Strings(c.Value, "http.cors.headers", config) ?? http.CorsHeaders; break;
                                 case "credentials": http.CorsCredentials = Bool(c.Value, "http.cors.credentials", config) ?? http.CorsCredentials; break;
-                                default: config.Warnings.Add($"unknown setting 'http.cors.{c.Name}' (expected origins, methods, headers or credentials)."); break;
+                                default: config.Warnings.Add(SettingsSections.HttpCors.Unknown(c.Name)); break;
                             }
                         }
                         break;
@@ -1442,7 +1439,7 @@ namespace KScript.Projects
                                     if (store is "memory" or "file" or "database") http.ThrottleStore = store;
                                     else config.Warnings.Add("http.throttle.store should be memory, file or database.");
                                     break;
-                                default: config.Warnings.Add($"unknown setting 'http.throttle.{t.Name}' (expected limit, seconds or store)."); break;
+                                default: config.Warnings.Add(SettingsSections.HttpThrottle.Unknown(t.Name)); break;
                             }
                         }
                         break;
@@ -1454,7 +1451,7 @@ namespace KScript.Projects
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting 'http.{p.Name}' (expected routes, middleware, groups, views, api_prefix, write_files, cors, auth, throttle, upload_limit or openapi).");
+                        config.Warnings.Add(SettingsSections.Http.Unknown(p.Name));
                         break;
                 }
             }
@@ -1483,7 +1480,7 @@ namespace KScript.Projects
                         else if (routes != null) config.Warnings.Add($"http.openapi.routes should be {string.Join(", ", OpenApiSettings.RouteChoices)}, not '{routes}'.");
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting 'http.openapi.{o.Name}' (expected enabled, title, version, description, routes or file).");
+                        config.Warnings.Add(SettingsSections.HttpOpenApi.Unknown(o.Name));
                         break;
                 }
             }
@@ -1559,7 +1556,7 @@ namespace KScript.Projects
                 case "guest_cookie": auth.GuestCookie = String(a.Value, name, config) ?? auth.GuestCookie; break;
                 case "adopt_guest": auth.AdoptGuest = Bool(a.Value, name, config) ?? auth.AdoptGuest; break;
                 default:
-                    config.Warnings.Add($"unknown setting '{name}' (expected {string.Join(", ", AuthSettings.SettingNames)}).");
+                    config.Warnings.Add(SettingsSections.Auth.Unknown(a.Name));
                     break;
             }
         }
@@ -1628,7 +1625,7 @@ namespace KScript.Projects
                         ReadDockerServe(p.Value, config);
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting 'serve.{p.Name}' (expected root, port, host, docs, docs_port or docker).");
+                        config.Warnings.Add(SettingsSections.Serve.Unknown(p.Name));
                         break;
                 }
             }
@@ -1671,7 +1668,7 @@ namespace KScript.Projects
                             ? null : String(property.Value, "serve.docker.mount", config) ?? "/app";
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting 'serve.docker.{property.Name}' (expected enabled, build, compose_file, service or mount).");
+                        config.Warnings.Add(SettingsSections.ServeDocker.Unknown(property.Name));
                         break;
                 }
             }
@@ -1752,7 +1749,7 @@ namespace KScript.Projects
                         break;
                     default:
                         RefuseRetired("lint." + p.Name);
-                        config.Warnings.Add($"unknown setting 'lint.{p.Name}' (expected include, exclude, rules or warnings_as_errors).");
+                        config.Warnings.Add(SettingsSections.Lint.Unknown(p.Name));
                         break;
                 }
             }
@@ -1793,7 +1790,7 @@ namespace KScript.Projects
                         else config.Warnings.Add("test.database should be memory or config.");
                         break;
                     default:
-                        config.Warnings.Add($"unknown setting 'test.{p.Name}' (expected include, exclude, timeout, packages, env or database).");
+                        config.Warnings.Add(SettingsSections.Test.Unknown(p.Name));
                         break;
                 }
             }
@@ -1927,7 +1924,7 @@ namespace KScript.Projects
                         break;
                     default:
                         RefuseRetired("format." + p.Name);
-                        config.Warnings.Add($"unknown setting 'format.{p.Name}' (expected enabled, rules, indent, tab_width, print_width, max_blank_lines, end_of_line, preserve, include or exclude).");
+                        config.Warnings.Add(SettingsSections.Format.Unknown(p.Name));
                         break;
                 }
             }

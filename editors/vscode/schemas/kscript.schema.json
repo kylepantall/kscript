@@ -450,7 +450,20 @@
                 "description": "file: one JSON file per job (the default). database: rows in a KScript.Data database. memory: in this process only, for kscript serve --with-worker. sync: run jobs as they are dispatched."
               },
               "path": { "type": "string", "description": "file only: the folder jobs are kept in, relative to kscript.json. Default: the app's data folder." },
-              "connection": { "type": "string", "description": "database only: the database connection (under database.connections in config) the jobs tables go in. Default: the default database." }
+              "connection": { "type": "string", "description": "database only: the database connection (under database.connections in config) the jobs tables go in. Default: the default database." },
+              "url_env": { "type": "string", "description": "For a driver that connects by URL (redis, planned): the environment variable that holds the URL." },
+              "auto_create": { "type": "boolean", "default": true, "description": "database only: make the tables the first time they are needed. kscript publish queue writes their migration and sets this to false." },
+              "tables": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "database only: the names of the queue's tables.",
+                "properties": {
+                  "jobs": { "type": "string", "default": "kscript_jobs", "description": "The table jobs wait in." },
+                  "failed": { "type": "string", "default": "kscript_failed_jobs", "description": "The table failed jobs are kept in." },
+                  "locks": { "type": "string", "default": "kscript_job_locks", "description": "The table of locks for unique and overlapping jobs." },
+                  "batches": { "type": "string", "default": "kscript_job_batches", "description": "The table batches of jobs are tracked in." }
+                }
+              }
             }
           }
         },

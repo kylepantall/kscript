@@ -239,8 +239,7 @@ public sealed class CliConventionTests : IDisposable
     public void Every_format_rule_and_setting_the_code_reads_is_snake_case()
     {
         Assert.All(FormatSettings.RuleNames, n => Assert.True(IsSnake(n), n));
-        Assert.All(AuthSettings.SettingNames, n => Assert.True(IsSnake(n.Substring(n.LastIndexOf('.') + 1)), n));
-        Assert.All(QueueSettings.SettingNames, n => Assert.True(IsSnake(n.Substring(n.LastIndexOf('.') + 1)), n));
+        Assert.All(SettingsSections.All.SelectMany(section => section.Keys).Where(n => !n.StartsWith('$')), n => Assert.True(IsSnake(n), n));
         Assert.All(ProjectConfig.DefaultPaths.Keys, n => Assert.True(IsSnake(n), n));
 
         // Every key ProjectConfig switches on: `case "name":` in the file that reads kscript.json.
