@@ -594,15 +594,12 @@ namespace KScript.Language.Analysis
             receiver?.Type == KType.List && NativeTypes.IsNative(receiver.Element?.Type) ? receiver.Element.Type + "[]" : null;
 
         /// <summary>
-        /// What a KScript.Data method gives, in terms of the model's records: a query on User is a query of Users,
-        /// ->get() a list of them, and ->first() one.
+        /// What a KScript.Data method that doesn't say Self gives: a query on User is a query of Users, and a record
+        /// method's record is the record. Methods typed with Self (->find(): Self?) are read by <see cref="DataColumns.Returns"/>.
         /// </summary>
-        private static TypeShape ModelResult(CallableInfo method, TypeShape receiver, IReadOnlyList<ArgumentNode> args)
+        private static TypeShape ModelResult(CallableInfo method, TypeShape receiver)
         {
-            TypeShape record = receiver.Kind == KType.Model ? receiver.Instance
-                : receiver.Type == KType.Query ? receiver.Instance
-                : receiver.Kind == KType.Record ? receiver
-                : null;
+            TypeShape record = DataColumns.SelfOf(receiver);
             if (record == null || method.Package != "KScript.Data")
             {
                 return null;
@@ -613,22 +610,18 @@ namespace KScript.Language.Analysis
                     return new TypeShape(KType.Query) { Name = record.Name, Instance = record };
                 case KType.Record:
                     return record;
-                case KType.List when method.Name is "get" or "all":
-                    return new TypeShape(KType.List) { Element = record };
-                case KType.Any when method.Name is "first" or "first_or_fail" or "find" or "find_or_fail":
-                    return record;
-                case KType.Any or KType.List when method.Name is "value" or "min" or "max" or "pluck" && args.Count > 0
-                    && DataTables.ColumnWord(args[0]) is string column && record.Fields.TryGetValue(column, out FieldInfo field):
-                    // ->value(title) is a title; ->pluck(title) a list of them.
-                    return method.Name == "pluck" ? new TypeShape(KType.List) { Element = field.Shape } : field.Shape;
                 default:
                     return null;
             }
         }
 
         /// <summary>What a method returns when called on a value of this shape.</summary>
-        public static TypeShape MethodResult(CallableInfo method, TypeShape receiver)
+        public static TypeShape MethodResult(CallableInfo method, TypeShape receiver, IReadOnlyList<ArgumentNode> args = null)
         {
+            if (DataColumns.Returns(method, receiver, args) is TypeShape self)
+            {
+                return self;
+            }
             if (receiver.Type == KType.List)
             {
                 if (SameShapeListMethods.Contains(method.Name))
@@ -714,11 +707,11 @@ namespace KScript.Language.Analysis
             {
                 return mapped;
             }
-            if (method != null && ModelResult(method, receiver, args) is TypeShape records)
+            if (method != null && ModelResult(method, receiver) is TypeShape records)
             {
                 return records;
             }
-            return method != null ? ShapeOfTypeName(method.ReturnType) : TypeShape.Unknown;
+            return method != null ? MethodResult(method, receiver, args) : TypeShape.Unknown;
         }
 
     }

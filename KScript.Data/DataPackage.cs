@@ -174,11 +174,11 @@ namespace KScript.Data
 
         private static readonly QueryMethod[] QueryMethods =
         {
-            new("where", "conditions...", "Keeps the rows that match: a lambda compiled to SQL, `fn(u) => $u.age >= 18 and $u.name->starts_with('J')`, or names and values, `role: admin, team_id: 3` (a list means any of them; null means none).", KType.Query,
+            new("where", "conditions...: Self", "Keeps the rows that match: a lambda compiled to SQL, `fn(u) => $u.age >= 18 and $u.name->starts_with('J')`, or names and values, `role: admin, team_id: 3` (a list means any of them; null means none).", KType.Query,
                 (q, c) => q.And(Conditions(q, c, "where")), Bare: true),
-            new("or_where", "conditions...", "Like ->where(), joined with or: rows that match the conditions so far, or these.", KType.Query,
+            new("or_where", "conditions...: Self", "Like ->where(), joined with or: rows that match the conditions so far, or these.", KType.Query,
                 (q, c) => q.Or(Conditions(q, c, "or_where")), Bare: true),
-            new("where_not", "conditions...", "Leaves out the rows that match.", KType.Query,
+            new("where_not", "conditions...: Self", "Leaves out the rows that match.", KType.Query,
                 (q, c) => q.And(new SqlUnary("IS NOT TRUE", Conditions(q, c, "where_not"))), Bare: true),
             new("when", "test, then: fn, otherwise?: fn", "Changes the query only when the test is true: `->when($search != null, fn(q) => $q->where(fn(u) => $u.name->contains($search)))`.", KType.Query,
                 (q, c) =>
@@ -187,10 +187,10 @@ namespace KScript.Data
                     if (fn == null) return q;
                     return c.Call(fn, q) as Query ?? throw new KScriptException("The function given to ->when() must return the query.", "Type");
                 }),
-            new("select", "columns...", "Reads only these columns: `->select(id, name)`. Records get null for the others.", KType.Query,
+            new("select", "columns...: Self.fields", "Reads only these columns: `->select(id, name)`. Records get null for the others.", KType.Query,
                 (q, c) => q.Selecting(Flatten(c.Args).Select(a => { string w = Word(a, "->select()"); q.ColumnNamed(w, " for ->select()"); return w; }).ToList()), Bare: true),
             new("distinct", "", "Leaves out rows that repeat an earlier one, in the columns selected.", KType.Query, (q, c) => q.Unique()),
-            new("order_by", "columns...", "Sorts the rows: `->order_by(name)`, `->order_by(created_at: desc, name: asc)`.", KType.Query,
+            new("order_by", "columns...: Self.fields", "Sorts the rows: `->order_by(name)`, `->order_by(created_at: desc, name: asc)`.", KType.Query,
                 (q, c) =>
                 {
                     foreach (object a in Flatten(c.Args)) q = q.OrderBy(q.ColumnNamed(Word(a, "->order_by()"), " for ->order_by()"), false);
@@ -203,9 +203,9 @@ namespace KScript.Data
                     if (c.Args.Count == 0 && c.Named.Count == 0) throw new KScriptException("->order_by() needs a column: ->order_by(name), or ->order_by(created_at: desc).", "Argument");
                     return q;
                 }, Bare: true),
-            new("latest", "column?", "Sorts newest first by the supplied column. Defaults to created_at, or the primary key for a model that doesn't extend Timestamps.", KType.Query,
+            new("latest", "column?: Self.fields", "Sorts newest first by the supplied column. Defaults to created_at, or the primary key for a model that doesn't extend Timestamps.", KType.Query,
                 (q, c) => q.OrderBy(q.ColumnNamed(c.Has(0) ? Word(c.Arg(0), "->latest()") : DefaultTimeColumn(q), " for ->latest()"), true), Bare: true),
-            new("oldest", "column?", "Sorts oldest first by the supplied column. Defaults to created_at, or the primary key for a model that doesn't extend Timestamps.", KType.Query,
+            new("oldest", "column?: Self.fields", "Sorts oldest first by the supplied column. Defaults to created_at, or the primary key for a model that doesn't extend Timestamps.", KType.Query,
                 (q, c) => q.OrderBy(q.ColumnNamed(c.Has(0) ? Word(c.Arg(0), "->oldest()") : DefaultTimeColumn(q), " for ->oldest()"), false), Bare: true),
             new("limit", "count: number", "Reads at most this many rows.", KType.Query, (q, c) => q.Taking(Count(c.Arg(0), "->limit()"))),
             new("offset", "count: number", "Skips this many rows first.", KType.Query, (q, c) => q.Skipping(Count(c.Arg(0), "->offset()"))),
@@ -214,19 +214,19 @@ namespace KScript.Data
             new("lock_for_update", "", "Locks the rows read until the transaction ends, so nobody else changes them first. Use it inside a transaction. On SQLite, which locks the whole database for a transaction's writes instead, it changes nothing.", KType.Query, (q, c) => q.Locking("update", false)),
             new("skip_locked", "", "With ->lock_for_update(): skips rows another transaction has locked, instead of waiting. Good for taking jobs from a queue. On SQLite, which has no row locks, it changes nothing.", KType.Query, (q, c) => q.Locking(null, true)),
 
-            new("get", "", "Runs the query: a list of records (maps, for a table with no model).", KType.List, (q, c) => q.Get(c)),
-            new("first", "", "The first row, or null when none match.", KType.Any, (q, c) => q.First(c)),
-            new("first_or_fail", "", "The first row, or a ModelNotFound error (a 404 in a route) when none match.", KType.Any, (q, c) => q.FirstOrFail(c)),
-            new("find", "id", "The record with this key, or null.", KType.Any, (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).First(c) : null),
-            new("find_or_fail", "id", "The record with this key, or a ModelNotFound error (a 404 in a route).", KType.Any, (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).FirstOrFail(c, c.Arg(0)) : throw Records.NotFound(q.Model, q.Table, c.Arg(0))),
+            new("get", "", "Runs the query: a list of records (maps, for a table with no model).", "Self[]", (q, c) => q.Get(c)),
+            new("first", "", "The first row, or null when none match.", "Self?", (q, c) => q.First(c)),
+            new("first_or_fail", "", "The first row, or a ModelNotFound error (a 404 in a route) when none match.", "Self", (q, c) => q.FirstOrFail(c)),
+            new("find", "id", "The record with this key, or null.", "Self?", (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).First(c) : null),
+            new("find_or_fail", "id", "The record with this key, or a ModelNotFound error (a 404 in a route).", "Self", (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).FirstOrFail(c, c.Arg(0)) : throw Records.NotFound(q.Model, q.Table, c.Arg(0))),
             new("exists", "", "True when any row matches.", KType.Bool, (q, c) => q.Exists(c)),
             new("count", "", "How many rows match.", KType.Number, (q, c) => q.Count(c)),
-            new("sum", "column", "The total of a column over the rows that match (0 when none do).", KType.Number, (q, c) => q.Aggregate(c, "SUM", Word(c.Arg(0), "->sum()")), Bare: true),
-            new("average", "column", "The average of a column, or null when no rows match.", KType.Number, (q, c) => q.Aggregate(c, "AVG", Word(c.Arg(0), "->average()")), Bare: true),
-            new("min", "column", "The smallest value of a column, or null when no rows match.", KType.Any, (q, c) => q.Aggregate(c, "MIN", Word(c.Arg(0), "->min()")), Bare: true),
-            new("max", "column", "The largest value of a column, or null when no rows match.", KType.Any, (q, c) => q.Aggregate(c, "MAX", Word(c.Arg(0), "->max()")), Bare: true),
-            new("pluck", "column", "One column of every row that matches, as a list: `User->pluck(email)`.", KType.List, (q, c) => q.Pluck(c, Word(c.Arg(0), "->pluck()")), Bare: true),
-            new("value", "column", "One column of the first row, or null.", KType.Any, (q, c) => q.Value(c, Word(c.Arg(0), "->value()")), Bare: true),
+            new("sum", "column: Self.fields", "The total of a column over the rows that match (0 when none do).", KType.Number, (q, c) => q.Aggregate(c, "SUM", Word(c.Arg(0), "->sum()")), Bare: true),
+            new("average", "column: Self.fields", "The average of a column, or null when no rows match.", KType.Number, (q, c) => q.Aggregate(c, "AVG", Word(c.Arg(0), "->average()")), Bare: true),
+            new("min", "column: Self.fields", "The smallest value of a column, or null when no rows match.", "Self[column]", (q, c) => q.Aggregate(c, "MIN", Word(c.Arg(0), "->min()")), Bare: true),
+            new("max", "column: Self.fields", "The largest value of a column, or null when no rows match.", "Self[column]", (q, c) => q.Aggregate(c, "MAX", Word(c.Arg(0), "->max()")), Bare: true),
+            new("pluck", "column: Self.fields", "One column of every row that matches, as a list: `User->pluck(email)`.", "Self[column][]", (q, c) => q.Pluck(c, Word(c.Arg(0), "->pluck()")), Bare: true),
+            new("value", "column: Self.fields", "One column of the first row, or null.", "Self[column]", (q, c) => q.Value(c, Word(c.Arg(0), "->value()")), Bare: true),
             new("paginate", "per_page?: number, page?: number", "One page of rows: { items, page, per_page, total, last_page, from, to, has_more }. per_page is 15 by default; page (1 by default) can be text such as $query.page.", KType.Map,
                 (q, c) =>
                 {
@@ -241,16 +241,16 @@ namespace KScript.Data
                 (q, c) => q.CursorPaginate(c, c.Int(0, 15), c.Arg(1), c.Str(2, null), c.Bool(3))),
             new("chunk", "size: number, work: fn", "Reads the rows a batch at a time and calls work with each batch (and its number from 0): for going through more rows than fit in memory. Return false from work to stop.", KType.Null,
                 (q, c) => { q.Chunk(c, Count(c.Arg(0), "->chunk() size"), c.Fn(1)); return null; }),
-            new("update", "values...", "Sets columns on every row that matches, without reading them: `->update(active: false)`. Returns how many rows changed.", KType.Number,
+            new("update", "values...: Self", "Sets columns on every row that matches, without reading them: `->update(active: false)`. Returns how many rows changed.", KType.Number,
                 (q, c) =>
                 {
                     Dictionary<string, object> values = ValuesOf(c, "update");
                     if (q.Model != null && values.Keys.Any(k => Records.ChangesOwner(q.Model, k))) throw Records.OwnerIsFixed(q.Model);
                     return q.Update(c, q.Model != null ? Records.Fillable(q.Model, values) : values);
                 }, Bare: true),
-            new("increment", "column, by?: number", "Adds to a number column on every row that matches (1 by default). Returns how many rows changed.", KType.Number,
+            new("increment", "column: Self.fields, by?: number", "Adds to a number column on every row that matches (1 by default). Returns how many rows changed.", KType.Number,
                 (q, c) => q.Increment(c, Word(c.Arg(0), "->increment()"), c.Num(1, 1)), Bare: true),
-            new("decrement", "column, by?: number", "Takes away from a number column on every row that matches (1 by default). Returns how many rows changed.", KType.Number,
+            new("decrement", "column: Self.fields, by?: number", "Takes away from a number column on every row that matches (1 by default). Returns how many rows changed.", KType.Number,
                 (q, c) => q.Increment(c, Word(c.Arg(0), "->decrement()"), -c.Num(1, 1), "decrement"), Bare: true),
             new("delete", "", "Deletes every row that matches: models that extend SoftDeletes only mark them deleted. Returns how many.", KType.Number, (q, c) => q.Delete(c, force: false)),
             new("force_delete", "", "Deletes every row that matches, even for models that extend SoftDeletes. Returns how many.", KType.Number, (q, c) => q.Delete(c, force: true)),
@@ -259,9 +259,9 @@ namespace KScript.Data
             new("upsert", "row: map, key?: string", "Atomically inserts a row or updates supplied fields on unique conflict. The key must name a unique column. The returned count is the provider’s affected-row count.", KType.Number,
                 (q, c) => q.Upsert(c, c.Map(0), c.Str(1, null))),
             new("sql", "", "The SQL the query runs and its parameters, without running it: { sql, params }.", KType.Map, (q, c) => q.Describe()),
-            new("with", "relations...", "Loads relations with the records, one query per relation rather than one per record: `->with(author, tags)`, `->with(posts.tags)`, or `->with(posts: fn(q) => $q->where(published: true))` to load only some.", KType.Query,
+            new("with", "relations...: Self.fields(relations: only)", "Loads relations with the records, one query per relation rather than one per record: `->with(author, tags)`, `->with(posts.tags)`, or `->with(posts: fn(q) => $q->where(published: true))` to load only some.", KType.Query,
                 (q, c) => Relations(c, "with").Aggregate(q, (acc, r) => acc.Loading(r.Path, r.Constrain)), Bare: true),
-            new("with_count", "relations...", "Counts a list relation for each record, as a field named after it: `->with_count(posts)` gives each user posts_count. `->with_count(posts: fn(q) => $q->where(published: true))` counts only some.", KType.Query,
+            new("with_count", "relations...: Self.fields(relations: only)", "Counts a list relation for each record, as a field named after it: `->with_count(posts)` gives each user posts_count. `->with_count(posts: fn(q) => $q->where(published: true))` counts only some.", KType.Query,
                 (q, c) => Relations(c, "with_count").Aggregate(q, (acc, r) => acc.Counting(r.Path, r.Constrain)), Bare: true),
         };
 
@@ -288,7 +288,7 @@ namespace KScript.Data
 
         private static readonly QueryMethod[] RelationMethods =
         {
-            new("create", "values...", "Adds a record to the relation: `$user->posts()->create(title: 'Hi')` sets the post's author to the user. For a many to many relation it saves the record and links it.", KType.Record,
+            new("create", "values...: Self", "Adds a record to the relation: `$user->posts()->create(title: 'Hi')` sets the post's author to the user. For a many to many relation it saves the record and links it.", "Self",
                 (q, c) =>
                 {
                     Relation r = RelationOf(q, c);
@@ -333,10 +333,10 @@ namespace KScript.Data
 
         private static readonly QueryMethod[] ModelMethods =
         {
-            new("create", "values...", "Checks the values against the model, saves a new record and returns it: `User->create({ name: 'Joan', email: 'joan@example.com' })` or `User->create(name: 'Joan', ...)`. Guarded fields are left out.", KType.Record,
+            new("create", "values...: Self", "Checks the values against the model, saves a new record and returns it: `User->create({ name: 'Joan', email: 'joan@example.com' })` or `User->create(name: 'Joan', ...)`. Guarded fields are left out.", "Self",
                 (q, c) => Records.Create(c, q.Model, ValuesOf(c, "create", allowEmpty: true)), Bare: true),
-            new("all", "", "Every record (leaving out soft-deleted ones).", KType.List, (q, c) => q.Get(c)),
-            new("first_or_create", "match: map, values?: map", "The first record that matches, or a new one made from both maps.", KType.Record,
+            new("all", "", "Every record (leaving out soft-deleted ones).", "Self[]", (q, c) => q.Get(c)),
+            new("first_or_create", "match: map, values?: map", "The first record that matches, or a new one made from both maps.", "Self",
                 (q, c) =>
                 {
                     Dictionary<string, object> match = c.Map(0);
@@ -346,9 +346,9 @@ namespace KScript.Data
                     return Records.Create(c, q.Model, values);
                 }),
             new("query", "", "A query on the model with no conditions yet, to build on.", KType.Query, (q, c) => q),
-            new("fake", "values...", "Saves a record with made-up values for the fields that need one, and these values: `User->fake(role: 'admin')`. Optional fields and fields with defaults are left to the model, and a required relation gets a fake record too. For tests and seeders.", KType.Record,
+            new("fake", "values...: Self", "Saves a record with made-up values for the fields that need one, and these values: `User->fake(role: 'admin')`. Optional fields and fields with defaults are left to the model, and a required relation gets a fake record too. For tests and seeders.", "Self",
                 (q, c) => Fakes.Make(c, q.Model, ValuesOf(c, "fake", allowEmpty: true)), Bare: true),
-            new("fake_many", "count: number, values...", "Saves count fake records, each with these values, and returns them: `Post->fake_many(3, author: $joan)`.", KType.List,
+            new("fake_many", "count: number, values...: Self", "Saves count fake records, each with these values, and returns them: `Post->fake_many(3, author: $joan)`.", "Self[]",
                 (q, c) =>
                 {
                     int count = Count(c.Arg(0, "count"), "->fake_many()'s count");

@@ -195,47 +195,64 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
-        /// Checks the column names a KScript.Data method is given against the model's fields:
-        /// <c>User->where(nmae: 'Joan')</c> and <c>->order_by(agee)</c> are warnings that suggest the closest one.
+        /// Checks the field names a KScript.Data method is given, as its parameter types say (<see cref="DataColumns"/>):
+        /// <c>User->where(nmae: 'Joan')</c> and <c>->order_by(agee)</c> are errors that suggest the closest field, and
+        /// <c>->where(views: 'many')</c> is a value that can't be the field's type.
         /// </summary>
-        private void CheckColumns(string method, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        private void CheckColumns(CallableInfo method, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
             TypeShape record = DataColumns.RecordOf(receiver);
             if (record == null || args == null || region == null)
             {
                 return;
             }
-            bool named = DataColumns.Named.Contains(method);
-            bool bare = DataColumns.Bare.Contains(method);
-            bool relations = DataColumns.Relations.Contains(method);
+            int position = 0;
             foreach (ArgumentNode a in args)
             {
-                if (a.Name != null && named)
+                if (a.Name != null)
                 {
-                    // fake_many(count: 3, ...) and update's values: count is the method's own.
-                    if (method == "fake_many" && a.Name == "count")
-                    {
-                        continue;
-                    }
-                    Column(record, a.Name, region.Source.ToSource(a.NameSpan), relationsOnly: false);
+                    ColumnUse named = DataColumns.Named(method, a.Name);
+                    if (named == ColumnUse.None) continue;
+                    if (!Column(record, a.Name, region.Source.ToSource(a.NameSpan), relationsOnly: false)) continue;
+                    if (named == ColumnUse.Value && record.Fields.TryGetValue(a.Name, out FieldInfo field)) CheckFieldValue(record, field, a.Value, region);
                     continue;
                 }
-                if (a.Name != null || !(bare || relations))
-                {
-                    continue;
-                }
-                if (relations && (BareWord(a)?.Word ?? (a.Value as MemberNode)?.DottedName) is string path)
+                ColumnUse use = DataColumns.Use(DataColumns.Positional(method, position++));
+                if (use == ColumnUse.Relation && (BareWord(a)?.Word ?? (a.Value as MemberNode)?.DottedName) is string path)
                 {
                     string first = path.Split('.')[0];
                     TextSpan whole = region.Source.ToSource(a.Value.Span);
                     Column(record, first, new TextSpan(whole.Start, first.Length), relationsOnly: true);
                     continue;
                 }
-                if (bare && BareWord(a) is var (word, _, node))
+                if (use == ColumnUse.Field && BareWord(a) is var (word, _, node))
                 {
                     Column(record, word, region.Source.ToSource(node.Span), relationsOnly: false);
                 }
             }
+        }
+
+        /// <summary>
+        /// A literal set or compared to a field (<c>->where(views: 'many')</c>) that can't be the field's type, as
+        /// <c>Post.views</c> would say. Lists (any of them), null and worked-out values are left to run time.
+        /// </summary>
+        private void CheckFieldValue(TypeShape record, FieldInfo field, ExprNode value, ExpressionRegion region)
+        {
+            string type = field.DeclaredType;
+            if (type == null || DataColumns.IsRelation(field)) return;
+            object literal = value switch
+            {
+                LiteralNode { Kind: LiteralKind.String, Template: null } text => text.Value,
+                LiteralNode { Kind: LiteralKind.Number } number => double.Parse(number.Value, System.Globalization.CultureInfo.InvariantCulture),
+                LiteralNode { Kind: LiteralKind.Bool } flag => flag.Value == "true",
+                IdentifierNode word => word.Name,
+                _ => null,
+            };
+            if (literal == null) return;
+            string problem = LiteralProblem(literal, type, region.Scope, region.Source.ToSource(value.Span.Start));
+            if (problem != null)
+                Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                    $"{problem} {record.Name}.{field.Name} is {type}.");
         }
 
         /// <summary>
@@ -277,10 +294,12 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private void Column(TypeShape record, string name, TextSpan span, bool relationsOnly)
+        /// <summary>Checks one field name against the record's; false when it isn't one.</summary>
+        private bool Column(TypeShape record, string name, TextSpan span, bool relationsOnly)
         {
             string[] known = record.Fields.Values.Where(f => !relationsOnly || DataColumns.IsRelation(f)).Select(f => f.Name).ToArray();
             CheckColumnName(record.Name, name, span, relationsOnly ? "relation" : "field", known, DiagnosticSeverity.Error);
+            return known.Contains(name, StringComparer.Ordinal);
         }
 
         private void CheckColumnName(string modelName, string name, TextSpan span, string what, string[] known, DiagnosticSeverity severity)
