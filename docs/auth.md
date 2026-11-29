@@ -661,7 +661,7 @@ import KScript.Http
 import KScript.Auth
 import KScript.Mail
 
-fn send_verification(user, request: map) {
+fn send_verification(user: map, request: map) {
   link = 'https://' + $request.headers.host + @route('verification.verify', token: @verification_token($user, expires: 24h))
   @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
 }

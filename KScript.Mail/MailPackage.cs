@@ -22,7 +22,7 @@ namespace KScript.Mail
         /// <summary>The job a queued send is kept as.</summary>
         internal const string SendJob = "SendMail";
 
-        private const string SendParameters = "to, subject: string, (html: string | text: string | view: string), data?: map, cc?, bcc?, reply_to?, from?, attachments?: list, queue?: bool";
+        private const string SendParameters = "to, subject: string, (html: string | text: string | view: string)?, data?: map, cc?, bcc?, reply_to?, from?, attachments?: list, queue?: bool";
 
         protected override void Register(PackageBuilder p)
         {
@@ -87,6 +87,7 @@ namespace KScript.Mail
             if (message.From == null) throw c.Error("@send_mail() needs a from: address, or config.mail.from in kscript.json, such as \"from\": { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.", "Config");
 
             object html = c.Arg(2, "html"), text = c.Arg(3, "text"), view = c.Arg(4, "view");
+            if (html == null && text == null && view == null) throw c.Error("@send_mail() needs a body: html:, text: or view:.", "Argument");
             if (view != null)
             {
                 message.View = Values.ToStr(view);

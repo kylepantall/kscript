@@ -406,7 +406,7 @@
           "properties": {
             "driver": { "enum": ["smtp", "log", "fake"], "default": "log", "description": "smtp sends through a mail server, log writes each message to the log, and fake keeps them in memory." },
             "host": { "type": "string", "default": "localhost", "description": "The SMTP server." },
-            "port": { "type": "integer", "default": 587 },
+            "port": { "type": "integer", "default": 587, "description": "The SMTP port: 587 for STARTTLS, 25 or a test server's port otherwise." },
             "username": { "type": "string", "description": "The SMTP user. Defaults to the MAIL_USERNAME environment variable." },
             "password": { "type": "string", "description": "The SMTP password. Leave it out to read the MAIL_PASSWORD environment variable." },
             "encryption": { "enum": ["tls", "none"], "default": "tls", "description": "tls upgrades the connection with STARTTLS; none sends in the clear, for a local test server." },

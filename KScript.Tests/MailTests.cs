@@ -81,6 +81,7 @@ public sealed class MailTests : StorageFixture
     public void Mistakes_name_what_is_wrong()
     {
         Assert.Contains("There is no mail view 'mail/missing'", Assert.Throws<KScriptException>(() => Code("@send_mail(to: 'a@example.com', subject: 'x', view: 'mail/missing')")).Message);
+        Assert.Contains("needs a body: html:, text: or view:", Assert.Throws<KScriptException>(() => Code("@send_mail(to: 'a@example.com', subject: 'x')")).Message);
         Assert.Contains("takes one of html:, text: or view:", Assert.Throws<KScriptException>(() => Code("@send_mail(to: 'a@example.com', subject: 'x', html: '<p>a</p>', text: 'a')")).Message);
         Assert.Contains("isn't an email address", Assert.Throws<KScriptException>(() => SmtpRun("not an address")).Message);
         Settings("\"driver\": \"pigeon\"");

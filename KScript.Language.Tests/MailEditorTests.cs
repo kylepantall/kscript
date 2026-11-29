@@ -44,7 +44,7 @@ namespace KScript.Language.Tests
             Assert.Contains(Problems("import KScript.Mail\n@send_mail(to: 'a@example.com', subject: 'Hi', text: 'Hello', html: '<p>Hello</p>')\n"), m => m.Contains("html:", StringComparison.Ordinal));
             List<string> named = Complete("import KScript.Mail\n@send_mail(to: 'a@example.com', subject: 'Hi', text: 'Hello', ‸)");
             Assert.Contains("queue", named);
-            Assert.Contains("attachments", named);
+            Assert.Contains("attachments:", named);
         }
 
         [Fact]
