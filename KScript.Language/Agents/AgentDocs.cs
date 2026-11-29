@@ -723,11 +723,8 @@ namespace KScript.Language.Agents
         }
 
         /// <summary>Core elements that .kscript writes as syntax (if, for, fn...), which AGENTS.md's crash course shows.</summary>
-        private static readonly HashSet<string> CodeSyntax = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "kscript", "if", "elif", "else", "for", "while", "match", "case", "default", "try", "catch", "finally", "break", "continue",
-            "return", "fn", "let", "set", "const", "enum", "type", "field", "do", "import", "echo", "throw", "exit",
-        };
+        private static readonly HashSet<string> CodeSyntax = KScript.Syntax.Grammar.Lexicon.Statements.Select(s => s.Word)
+            .Concat(new[] { "kscript", "case", "default", "let", "set", "field", "do" }).ToHashSet(StringComparer.Ordinal);
 
         internal static string ElementLine(ElementInfo el, bool xml)
         {

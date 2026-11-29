@@ -2,6 +2,7 @@ using System.Text;
 
 using KScript.Language.Rules;
 using KScript.Syntax;
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Markup;
 using KScript.Syntax.Text;
 
@@ -30,27 +31,6 @@ namespace KScript.Language.Formatting
     /// </summary>
     public static class CodeFormatter
     {
-        private static readonly string[] TrailingContinuations =
-        {
-            "|>", "->", "=>", "??", "==", "!=", ">=", "<=", "+", "-", "*", "/", "%", ",", "?", ":", "=", "<", ">", "..",
-        };
-
-        private static readonly string[] LeadingContinuations = { "|>", "->", "??", "?.", "?", ":", "." };
-
-        private static readonly string[] WordContinuations = { "and", "or", "not", "step", "in" };
-
-        /// <summary>Words after which a '{' starts a map, not a block.</summary>
-        private static readonly HashSet<string> ValueWords = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "return", "echo", "throw", "exit", "and", "or", "not", "in", "step", "when", "is",
-        };
-
-        /// <summary>Words that may follow a block's '}' on the same line.</summary>
-        private static readonly HashSet<string> ChainWords = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "else", "elif", "catch", "finally",
-        };
-
         public static FormatResult Format(string text, FormatOptions options = null) =>
             Format(text, options, DocumentRules.Default);
 
@@ -307,7 +287,7 @@ namespace KScript.Language.Formatting
                             for (int j = i; j < pathEnd; j++) s.States[j] = State.Double;
                             i = pathEnd - 1;
                         }
-                        else if (c == '/' && CodeParser.RegexCanStart(text, i)
+                        else if (c == '/' && Lexer.RegexCanStart(text, i)
                             && Lexer.SlashPathLiteralEnd(text, i, text.Length) < 0
                             && Lexer.RegexEnd(text, i, text.Length) is int regexEnd && regexEnd > 0)
                         {
@@ -405,7 +385,7 @@ namespace KScript.Language.Formatting
             int end = p + 1;
             while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '.' || text[p] == '-')) p--;
             string word = text.Substring(p + 1, end - p - 1);
-            if (ValueWords.Contains(word)) return false;
+            if (Lexicon.MapWords.Contains(word)) return false;
             // enum Size { small, medium } holds a list of names, not statements: leave its layout alone.
             string head = text.Substring(lineStart, brace - lineStart).TrimStart();
             if (head.StartsWith("enum ", StringComparison.Ordinal)) return false;
@@ -644,7 +624,7 @@ namespace KScript.Language.Formatting
                         // }\nelse { becomes } else {, when only whitespace is between them.
                         int p = i + 1;
                         while (p < text.Length && char.IsWhiteSpace(text[p])) p++;
-                        if (p > next && p < text.Length && Editable(s, p) && ChainWords.Contains(WordAt(text, p)) && !s.Verbatim[i + 1])
+                        if (p > next && p < text.Length && Editable(s, p) && Lexicon.ContinuationWords.Contains(WordAt(text, p)) && !s.Verbatim[i + 1])
                         {
                             edits.Replace(i + 1, p - (i + 1), " ");
                         }
@@ -1145,38 +1125,7 @@ namespace KScript.Language.Formatting
             while (p >= 0 && (char.IsWhiteSpace(s.Text[p]) && s.Text[p] != '\n' || s.States[p] == State.LineComment || s.States[p] == State.BlockComment)) p--;
             if (p < 0 || s.Text[p] == '\n' || s.States[p] != State.Code) return false;
             int lineStart = s.Text.LastIndexOf('\n', p) + 1;
-            string line = s.Text.Substring(lineStart, p + 1 - lineStart);
-            if (EndsWithRegexLiteral(line))
-            {
-                return false;
-            }
-            if (CastSyntax.ContinuesAfter(line) is bool cast) return cast;
-            if (TrailingContinuations.Any(op => line.EndsWith(op, StringComparison.Ordinal)))
-            {
-                // A block's own { or a closing } never continue; '-' and '>' as part of -> and => are covered above.
-                return true;
-            }
-            return WordContinuations.Any(w => line.EndsWith(" " + w, StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// The line ends with a regex literal (<c>pattern: /^[a-z]+$/</c>), whose closing / isn't division. The literal
-        /// opens with a / that follows an operator, a bracket, a comma or nothing, where a value starts.
-        /// </summary>
-        private static bool EndsWithRegexLiteral(string line)
-        {
-            if (!line.EndsWith('/') || line.EndsWith("//", StringComparison.Ordinal)) return false;
-            for (int open = line.Length - 2; open >= 0; open--)
-            {
-                if (line[open] != '/') continue;
-                int backslashes = 0;
-                for (int b = open - 1; b >= 0 && line[b] == '\\'; b--) backslashes++;
-                if (backslashes % 2 == 1) continue;
-                int before = open - 1;
-                while (before >= 0 && (line[before] == ' ' || line[before] == '\t')) before--;
-                return before < 0 || ":=(,[{!&|?>".IndexOf(line[before]) >= 0 || line.Substring(0, before + 1).EndsWith("return", StringComparison.Ordinal);
-            }
-            return false;
+            return StatementLines.EndsWithContinuation(s.Text.Substring(lineStart, p + 1 - lineStart));
         }
 
         private static readonly string[] ChainOperators = { "->", "|>", "?.", "." };
@@ -1189,17 +1138,7 @@ namespace KScript.Language.Formatting
             return ChainOperators.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0);
         }
 
-        private static bool StartsWithContinuation(string text, int p)
-        {
-            while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
-            if (CastSyntax.StartsLine(text, p) || ExpressionParser.StartsArrowCatch(text, p)) return true;
-            if (LeadingContinuations.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0)) return true;
-            foreach (string w in WordContinuations)
-            {
-                if (string.CompareOrdinal(text, p, w, 0, w.Length) == 0 && p + w.Length < text.Length && text[p + w.Length] == ' ') return true;
-            }
-            return false;
-        }
+        private static bool StartsWithContinuation(string text, int p) => StatementLines.StartsWithContinuation(text, p);
 
         private static void FlushBlanks(StringBuilder sb, ref int blankRun, FormatOptions options)
         {

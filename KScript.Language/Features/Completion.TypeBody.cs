@@ -231,7 +231,7 @@ namespace KScript.Language.Features
             Kind = CompletionKind.Keyword,
             Detail = "method",
             Documentation = Catalog.GetElement("fn")?.Description,
-            InsertText = CodeStatementSnippets["fn"],
+            InsertText = CodeStatementSnippet("fn"),
             IsSnippet = true,
             ReplaceSpan = replace,
             SortText = "2fn",

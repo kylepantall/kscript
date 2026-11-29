@@ -14,10 +14,8 @@ namespace KScript.Runtime
     {
         private static readonly (char Unit, double Seconds)[] Units = { ('w', 604800), ('d', 86400), ('h', 3600), ('m', 60), ('s', 1) };
 
-        private static readonly Dictionary<string, double> UnitNames = new Dictionary<string, double>
-        {
-            ["w"] = 604800, ["d"] = 86400, ["h"] = 3600, ["m"] = 60, ["min"] = 60, ["s"] = 1, ["ms"] = 0.001,
-        };
+        private static readonly Dictionary<string, double> UnitNames =
+            KScript.Syntax.Grammar.Lexicon.DurationUnits.ToDictionary(u => u.Unit, u => u.Seconds, StringComparer.Ordinal);
 
         public override string Name => "duration";
 

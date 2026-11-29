@@ -2,14 +2,19 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using KScript.Runtime;
 using KScript.Syntax;
+using KScript.Syntax.Grammar;
+using KScript.Syntax.Markup;
+using KScript.Metadata;
 
 namespace KScript.Tests.Conventions;
 
 /// <summary>
 /// The .kscript editor grammar colours only what the language has: its operators and word operators are compared
 /// with the lexer's own lists, so the editor can't present <c>is</c>, <c>++</c> or <c>%=</c> as valid again, and
-/// its strings escape only what the language escapes.
+/// its strings escape only what the language escapes. Its word lists (statements, type names, duration units,
+/// rule words and fence languages) are compared with the <see cref="Lexicon"/> and the type tables.
 /// </summary>
 public sealed class EditorConventionTests
 {
@@ -137,5 +142,90 @@ public sealed class EditorConventionTests
             Assert.Equal(KScript.Syntax.Text.Quotes.IsEscape(text, 2, text.Length, '"'), escape.IsMatch("\\" + c));
             Assert.False(KScript.Syntax.Text.Quotes.IsEscape("'a\\" + c + "'", 2, 5, '\''));
         }
+    }
+
+    /// <summary>The words of the first <c>(a|b|c)</c> alternation in <paramref name="pattern"/> that holds <paramref name="anchor"/>.</summary>
+    private static string[] Words(string pattern, string anchor) =>
+        Regex.Matches(pattern, @"\((?:\?:)?((?:[a-z_0-9]+\|)+[a-z_0-9]+)\)").Select(m => m.Groups[1].Value.Split('|'))
+            .FirstOrDefault(words => words.Contains(anchor)) ?? throw new Xunit.Sdk.XunitException($"No alternation with {anchor} in {pattern}");
+
+    private static string Match(JsonElement rule) =>
+        rule.TryGetProperty("match", out JsonElement m) ? m.GetString() : rule.GetProperty("begin").GetString();
+
+    private static void Same(IEnumerable<string> grammar, IEnumerable<string> code, string what)
+    {
+        var g = grammar.ToHashSet(StringComparer.Ordinal);
+        var c = code.ToHashSet(StringComparer.Ordinal);
+        var missing = c.Except(g).OrderBy(w => w, StringComparer.Ordinal).ToList();
+        var extra = g.Except(c).OrderBy(w => w, StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0 && extra.Count == 0,
+            $"The grammar's {what} differ from the code's. Not coloured: {string.Join(", ", missing)}. Coloured but not in the language: {string.Join(", ", extra)}.");
+    }
+
+    [Fact]
+    public void The_grammar_colours_every_flow_statement_of_the_lexicon()
+    {
+        string flow = Patterns("keywords").Select(p => p.TryGetProperty("name", out JsonElement n) && n.GetString() == "keyword.control.flow.kscript" ? Match(p) : null)
+            .First(m => m != null && m.Contains("if|", StringComparison.Ordinal));
+        Same(Words(flow, "if"), Lexicon.FlowWords, "flow keywords");
+
+        // An element is name(...): a statement word never starts one.
+        foreach (JsonElement element in Patterns("element"))
+        {
+            string[] notElements = Words(Match(element), "if");
+            var starters = Lexicon.FlowWords.Concat(new[] { "fn", "const", "import", "echo" });
+            Assert.All(starters, w => Assert.Contains(w, notElements));
+        }
+    }
+
+    [Fact]
+    public void The_grammar_colours_every_type_declaration_of_the_lexicon()
+    {
+        var declared = Patterns("typeDeclaration").SelectMany(p => Regex.Match(Match(p), @"^\\b\(((?:[a-z_]+\|)*[a-z_]+)\)").Groups[1].Value.Split('|'))
+            .Where(w => w.Length > 0);
+        Same(declared, Lexicon.Statements.Where(s => s.DeclaresType).Select(s => s.Word), "type declaration keywords");
+    }
+
+    [Fact]
+    public void The_grammar_colours_every_built_in_type_name()
+    {
+        // The basic types, then every native type that ships (a package's or a test's own native type isn't listed).
+        var names = new[] { "any" }.Concat(KType.BasicNames).Concat(NativeTypeRegistry.BuiltIn.Select(t => t.Name)).ToList();
+        JsonElement repository = Grammar().GetProperty("repository");
+        Same(Words(Match(repository.GetProperty("typeName").GetProperty("patterns")[0]), "string"), names, "type names (typeName)");
+        Same(Words(repository.GetProperty("typeAnnotation").GetProperty("match").GetString(), "string"), names, "type names (typeAnnotation)");
+        Same(Words(repository.GetProperty("namedArgument").GetProperty("match").GetString(), "string"), names, "type names (namedArgument)");
+    }
+
+    [Fact]
+    public void The_grammar_colours_duration_units_and_rule_words_as_the_language_reads_them()
+    {
+        string duration = Patterns("constants").Single(p => p.GetProperty("name").GetString() == "constant.numeric.duration.kscript").GetProperty("match").GetString();
+        Same(Words(duration, "ms"), Lexicon.DurationUnits.Select(u => u.Unit), "duration units");
+        foreach ((string unit, double seconds) in Lexicon.DurationUnits)
+            Assert.Equal(seconds, KScript.Runtime.Duration.Seconds("1" + unit, "x"), 6);
+
+        string rule = Grammar().GetProperty("repository").GetProperty("typeRule").GetProperty("match").GetString();
+        Same(Words(rule, "min"), Lexicon.TypeRuleWords, "type rule words");
+    }
+
+    [Fact]
+    public void The_grammar_has_a_fence_for_every_language_a_text_block_names()
+    {
+        var fenced = new List<string>();
+        foreach (JsonElement block in Patterns("textBlock"))
+        {
+            string language = Regex.Match(block.GetProperty("begin").GetString(), @"^\(`\{3,\}\)\[ \\t\]\*\((.*)\)\[ \\t\]\*\$$").Groups[1].Value;
+            // ((?:md|markdown)?), (ya?ml), (ks\.css): spell out each language the pattern names.
+            language = language.Replace("(?:", string.Empty).Replace(")?", string.Empty).Replace(")", string.Empty);
+            if (language.Contains('<') || language.Contains('[')) continue;
+            foreach (string alternative in language.Split('|'))
+            {
+                if (alternative == "ya?ml") fenced.AddRange(new[] { "yaml", "yml" });
+                else fenced.Add(Unescape(alternative));
+            }
+        }
+        Same(fenced.Concat(Lexicon.PlainFenceLanguages), Lexicon.FenceLanguages, "fence languages");
+        Assert.Same(Lexicon.FenceLanguages, KScript.Syntax.Text.StringBlock.Languages);
     }
 }

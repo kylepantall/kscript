@@ -2,6 +2,7 @@ using KScript.Metadata;
 using System.Text;
 
 using KScript.Syntax.Text;
+using KScript.Syntax.Grammar;
 
 namespace KScript.Syntax.Markup
 {
@@ -115,11 +116,10 @@ namespace KScript.Syntax.Markup
 
         #region Shared
 
-        private static readonly HashSet<string> BlockStatements = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "kscript", "let", "set", "do", "echo", "if", "guard", "elif", "else", "for", "while", "match", "case", "default", "fn", "return",
-            "call", "try", "catch", "finally", "throw", "import", "exit", "break", "continue",
-        };
+        /// <summary>Elements the short form writes as statements of their own: the Lexicon's flow and value statements, fn, import, and assignments, calls and match arms.</summary>
+        private static readonly HashSet<string> BlockStatements = Lexicon.Statements
+            .Where(s => s.Kind != StatementKind.Declaration || s.Word is "fn" or "import").Select(s => s.Word)
+            .Concat(new[] { "kscript", "let", "set", "do", "call", "case", "default" }).ToHashSet(StringComparer.Ordinal);
 
         internal static bool IsYes(string value) => value != null && (value.Trim() == "yes" || value.Trim() == "true");
 

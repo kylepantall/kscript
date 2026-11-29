@@ -1,3 +1,4 @@
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
 
 namespace KScript.Syntax
@@ -117,7 +118,7 @@ namespace KScript.Syntax
             return token;
         }
 
-        /// <summary>True where a value can start, so a / there opens a regex rather than dividing.</summary>
+        /// <summary>True where a value can start, so a / there opens a regex rather than dividing: the rule <see cref="RegexCanStart"/> applies to text.</summary>
         private bool ValueCanStart()
         {
             switch (previous.Kind)
@@ -125,12 +126,41 @@ namespace KScript.Syntax
                 case TokenKind.EndOfInput:
                     return true;
                 case TokenKind.Punctuation:
-                    return previous.Text is not (")" or "]" or "}");
+                    return Lexicon.RegexCanFollow(previous.Text[^1]);
                 case TokenKind.Identifier:
-                    return Keywords.Contains(previous.Text) && previous.Text is not ("true" or "false" or "null");
+                    return Lexicon.ValueWords.Contains(previous.Text);
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// True where a value can start in <paramref name="text"/> at <paramref name="position"/>, so a / there begins a
+        /// regex rather than dividing: at the start, after an operator, an open bracket or a comma, or after a word a
+        /// value follows (<see cref="Lexicon.ValueWords"/>). The lexer, the code parser and the formatter all use it.
+        /// </summary>
+        public static bool RegexCanStart(string text, int position, int start = 0)
+        {
+            int p = position - 1;
+            while (p >= start && (text[p] == ' ' || text[p] == '\t'))
+            {
+                p--;
+            }
+            if (p < start)
+            {
+                return true;
+            }
+            char before = text[p];
+            if (IsIdentChar(before))
+            {
+                int w = p;
+                while (w >= start && IsIdentChar(text[w]))
+                {
+                    w--;
+                }
+                return Lexicon.ValueWords.Contains(text.Substring(w + 1, p - w));
+            }
+            return Lexicon.RegexCanFollow(before);
         }
 
         private Token NextToken()
@@ -652,7 +682,7 @@ namespace KScript.Syntax
         }
 
         /// <summary>The units a duration literal may use, as the duration type reads them.</summary>
-        private static readonly string[] DurationUnits = { "ms", "min", "w", "d", "h", "m", "s" };
+        private static readonly HashSet<string> DurationUnits = Lexicon.DurationUnits.Select(u => u.Unit).ToHashSet(StringComparer.Ordinal);
 
         /// <summary>
         /// Where a duration literal starting at <paramref name="start"/> ends, or -1: one or more numbers, each with a
@@ -673,7 +703,7 @@ namespace KScript.Syntax
                 }
                 int unitStart = i;
                 while (i < end && text[i] >= 'a' && text[i] <= 'z') i++;
-                if (Array.IndexOf(DurationUnits, text.Substring(unitStart, i - unitStart)) < 0) return -1;
+                if (!DurationUnits.Contains(text.Substring(unitStart, i - unitStart))) return -1;
                 any = true;
             }
             return any && (i >= end || !IsIdentChar(text[i])) ? i : -1;

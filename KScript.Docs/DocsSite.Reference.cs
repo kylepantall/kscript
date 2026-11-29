@@ -54,19 +54,14 @@ namespace KScript.Docs
             e.Example != null && e.Example.Contains("<KScript." + e.Name, StringComparison.Ordinal) ? "KScript." + e.Name : e.Name;
 
         /// <summary>Elements that a .kscript file writes another way than <c>name(…)</c>.</summary>
-        private static readonly IReadOnlyDictionary<string, string> CodeForms = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["kscript"] = "a .kscript file",
-            ["let"] = "name = value",
-            ["set"] = "name += value",
-            ["do"] = "name = value; …",
-            ["const"] = "const name = value",
-            ["field"] = "name: type",
-            ["for"] = "for item in list",
-            ["catch"] = "catch err",
-            ["case"] = "value => …",
-            ["default"] = "_ => …",
-        };
+        private static readonly IReadOnlyDictionary<string, string> CodeForms = KScript.Syntax.Grammar.Lexicon.Statements
+            .Where(s => s.CodeForm != null).Select(s => (s.Word, s.CodeForm))
+            .Concat(new[]
+            {
+                ("kscript", "a .kscript file"), ("let", "name = value"), ("set", "name += value"), ("do", "name = value; …"),
+                ("field", "name: type"), ("case", "value => …"), ("default", "_ => …"),
+            })
+            .ToDictionary(f => f.Item1, f => f.Item2, StringComparer.Ordinal);
 
         /// <summary>How an element is written in a .kscript file: <c>break</c>, <c>name = value</c>, <c>KScript.Window</c>.</summary>
         internal static string CodeName(ElementInfo e) => CodeForms.TryGetValue(e.Name, out string form) ? form : e.Name;

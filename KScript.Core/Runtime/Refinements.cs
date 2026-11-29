@@ -36,7 +36,7 @@ namespace KScript.Runtime
     public sealed class TypeRules
     {
         /// <summary>The rules every type can have, as attributes of &lt;type&gt; and &lt;field&gt; and as type arguments.</summary>
-        public static readonly string[] Attributes = { "min", "max", "pattern", "one_of", "not" };
+        public static IReadOnlyList<string> Attributes => KScript.Syntax.Grammar.Lexicon.TypeRuleAttributes;
 
         /// <summary>The plain rules and options by name: numbers, text, bools and lists.</summary>
         internal Dictionary<string, object> Options { get; } = new Dictionary<string, object>(StringComparer.Ordinal);

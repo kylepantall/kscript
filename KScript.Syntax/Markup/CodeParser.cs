@@ -1,5 +1,6 @@
 using System.Text;
 
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
 
 namespace KScript.Syntax.Markup
@@ -16,16 +17,24 @@ namespace KScript.Syntax.Markup
     {
         private static readonly string[] SetOperators = { "??=", "+=", "-=", "*=", "/=", "=" };
 
-        // A line that ends with one of these carries on onto the next line.
-        private static readonly string[] TrailingContinuations =
+        /// <summary>
+        /// The words <see cref="ParseStatement"/>'s switch dispatches on. Every <see cref="Lexicon.Statements"/> word must
+        /// be one of them (checked when the parser is first used); the others are spellings it reports: retired
+        /// (let, set, var), from other languages (function, def, func) or out of place (case, when, default).
+        /// </summary>
+        internal static readonly IReadOnlySet<string> DispatchedWords = new HashSet<string>(StringComparer.Ordinal)
         {
-            "|>", "->", "=>", "??", "==", "!=", ">=", "<=", "+", "-", "*", "/", "%", ",", "?", ":", "=", "<", ">", "..",
+            "import", "const", "let", "set", "var", "echo", "if", "guard", "while", "for", "match", "fn", "function", "def", "func",
+            "override", "extend", "type", "model", "enum", "error", "job", "policy", "try", "return", "exit", "wait", "throw",
+            "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default",
         };
 
-        // A line that starts with one of these continues the line before.
-        private static readonly string[] LeadingContinuations = { "|>", "->", "??", "?.", "?", ":", "." };
-
-        private static readonly string[] WordContinuations = { "and", "or", "not", "step", "in" };
+        static CodeParser()
+        {
+            string[] missing = Lexicon.Statements.Select(s => s.Word).Where(w => !DispatchedWords.Contains(w)).ToArray();
+            if (missing.Length > 0)
+                throw new InvalidOperationException("CodeParser.ParseStatement doesn't read these statements of the Lexicon: " + string.Join(", ", missing));
+        }
 
         private readonly SourceText source;
         private readonly string text;
@@ -1550,7 +1559,6 @@ namespace KScript.Syntax.Markup
             Finish(e, start);
         }
 
-        private static readonly string[] RuleWords = { "min", "max", "pattern", "one_of", "not", "validate", "normalize", "parse" };
 
         /// <summary>
         /// A model's settings (KScript.Data), written as lines of its block (<c>table: people</c>, <c>unique: [email]</c>)
@@ -1576,7 +1584,7 @@ namespace KScript.Syntax.Markup
                     return setting;
                 }
             }
-            string word = RuleWords.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length]));
+            string word = Lexicon.TypeRuleWords.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length]));
             if (word == null)
             {
                 return null;
@@ -2433,59 +2441,16 @@ namespace KScript.Syntax.Markup
         }
 
         /// <summary>True where a value can start, so a / begins a regex rather than dividing: after =, (, a comma, an operator or a keyword.</summary>
-        private bool RegexCanStart(int start) => RegexCanStart(text, pos, start);
-
-        public static bool RegexCanStart(string text, int position, int start = 0)
-        {
-            int p = position - 1;
-            while (p >= start && (text[p] == ' ' || text[p] == '\t'))
-            {
-                p--;
-            }
-            if (p < start)
-            {
-                return true;
-            }
-            char before = text[p];
-            if (Lexer.IsIdentChar(before))
-            {
-                int w = p;
-                while (w >= start && Lexer.IsIdentChar(text[w]))
-                {
-                    w--;
-                }
-                string word = text.Substring(w + 1, p - w);
-                return word is "echo" or "return" or "not" or "and" or "or" or "in" or "is" or "when" or "if" or "elif" or "while" or "match";
-            }
-            return before is '\n' or '=' or '(' or ',' or ':' or '[' or '{' or '!' or '&' or '|' or '?' or ';' or '>' or '<' or '+' or '-' or '*' or '%';
-        }
+        private bool RegexCanStart(int start) => Lexer.RegexCanStart(text, pos, start);
 
         /// <summary>Moves past a regex literal at pos (<c>/^[a-z]+$/i</c>). False, without moving, if it doesn't close on this line.</summary>
         private bool SkipRegex()
         {
-            int p = pos + 1;
-            bool inClass = false;
-            while (p < text.Length && text[p] != '\n')
-            {
-                char ch = text[p];
-                if (ch == '\\')
-                {
-                    p += 2;
-                    continue;
-                }
-                if (ch == '[') inClass = true;
-                else if (ch == ']') inClass = false;
-                else if (ch == '/' && !inClass)
-                {
-                    // The caller has ruled out // and /*, so the literal isn't empty.
-                    p++;
-                    while (p < text.Length && char.IsLetter(text[p])) p++;
-                    pos = p;
-                    return true;
-                }
-                p++;
-            }
-            return false;
+            // The caller has ruled out // and /*, so the literal isn't empty.
+            int end = Lexer.RegexEnd(text, pos, text.Length);
+            if (end < 0) return false;
+            pos = end;
+            return true;
         }
 
         /// <summary>True when the next line with code on it can only be a new statement: an assignment, or a keyword no value starts with.</summary>
@@ -2535,14 +2500,7 @@ namespace KScript.Syntax.Markup
             {
                 return true;
             }
-            string line = WithoutTrailingComments(text.Substring(start, end - start));
-            if (CastSyntax.ContinuesAfter(line) is bool cast) return cast;
-            if (TrailingContinuations.Any(op => line.EndsWith(op, StringComparison.Ordinal))
-                && !(line.EndsWith('/') && Lexer.Tokenize(line) is { Count: > 0 } tokens && tokens[^1].Kind == TokenKind.Regex))
-            {
-                return true;
-            }
-            return WordContinuations.Any(w => line.EndsWith(" " + w, StringComparison.Ordinal));
+            return StatementLines.EndsWithContinuation(WithoutTrailingComments(text.Substring(start, end - start)));
         }
 
         /// <summary>The text with any /* */ comments at its end removed, so a closing */ isn't read as an operator.</summary>
@@ -2568,20 +2526,7 @@ namespace KScript.Syntax.Markup
             {
                 p++;
             }
-            if (CastSyntax.StartsLine(text, p) || ExpressionParser.StartsArrowCatch(text, p)) return true;
-            if (LeadingContinuations.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0))
-            {
-                // "..." would be a spread, but a line starting with '.' is always a continuation here.
-                return true;
-            }
-            foreach (string w in WordContinuations)
-            {
-                if (string.CompareOrdinal(text, p, w, 0, w.Length) == 0 && p + w.Length < text.Length && text[p + w.Length] == ' ')
-                {
-                    return true;
-                }
-            }
-            return false;
+            return StatementLines.StartsWithContinuation(text, p);
         }
 
         private void SkipQuoted(char quote)

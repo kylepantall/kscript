@@ -183,7 +183,7 @@
           }
         },
         {
-          "match": "(?<![\\w$@.-])(if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue)(?![\\w-])",
+          "match": "(?<![\\w$@.-])(if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue|wait)(?![\\w-])",
           "name": "keyword.control.flow.kscript"
         },
         {
@@ -204,7 +204,7 @@
     "element": {
       "patterns": [
         {
-          "begin": "(?:^|(?<=[{;]))\\s*(?!(?:if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue|fn|construct|const|import|from|as|echo|let|set|and|or|not|is|true|false|null)(?![\\w-]))([A-Za-z_][\\w.:-]*)(?<!:)\\s*(\\()",
+          "begin": "(?:^|(?<=[{;]))\\s*(?!(?:if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue|wait|fn|construct|const|import|from|as|echo|let|set|and|or|not|is|true|false|null)(?![\\w-]))([A-Za-z_][\\w.:-]*)(?<!:)\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.tag.kscript"
@@ -249,7 +249,7 @@
           ]
         },
         {
-          "match": "(?:^|(?<=[{;]))\\s*(?!(?:if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue|fn|construct|const|import|from|as|echo|let|set|and|or|not|is|true|false|null)(?![\\w-]))([A-Za-z_][\\w.:-]*)(?<!:)(?=\\s*(?:\\\"|\\{|$))",
+          "match": "(?:^|(?<=[{;]))\\s*(?!(?:if|guard|elif|else|for|in|at|while|match|when|try|catch|finally|throw|return|exit|break|continue|wait|fn|construct|const|import|from|as|echo|let|set|and|or|not|is|true|false|null)(?![\\w-]))([A-Za-z_][\\w.:-]*)(?<!:)(?=\\s*(?:\\\"|\\{|$))",
           "captures": {
             "1": {
               "name": "entity.name.tag.kscript"
@@ -498,7 +498,7 @@
     "typeName": {
       "patterns": [
         {
-          "match": "(?<![\\w$@.-])(string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card)(?![\\w-])",
+          "match": "(?<![\\w$@.-])(string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])",
           "name": "support.type.builtin.kscript"
         },
         {
@@ -508,7 +508,7 @@
       ]
     },
     "typeAnnotation": {
-      "match": "(?<=[\\w?])\\s*(:)\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//))",
+      "match": "(?<=[\\w?])\\s*(:)\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//))",
       "captures": {
         "1": {
           "name": "punctuation.separator.type.kscript"
@@ -1080,7 +1080,7 @@
     },
     "namedArgument": {
       "comment": "A named argument or map key: @range(step: 2), @on-click(call: $add, with: [...]), { name: 'x' }, or a key on its own line in a multi-line map. Not a typed parameter (a: int), which typeAnnotation colours.",
-      "match": "(?:(?<=[(,{])|^)\\s*([A-Za-z_]\\w*)\\s*(:)(?![:=])(?!\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//)))",
+      "match": "(?:(?<=[(,{])|^)\\s*([A-Za-z_]\\w*)\\s*(:)(?![:=])(?!\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//)))",
       "captures": {
         "1": {
           "name": "entity.other.attribute-name.kscript"
