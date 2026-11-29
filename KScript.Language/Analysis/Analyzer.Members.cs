@@ -125,6 +125,35 @@ namespace KScript.Language.Analysis
 
         private IEnumerable<MarkupElement> FnChildren(MarkupElement e) => e.ChildElements.Where(c => IsKScriptElementName(c, "fn"));
 
+        /// <summary>
+        /// A model's lifecycle hooks (fn saving() and the rest): one declared with parameters is an error, as at run
+        /// time, and each hook the model doesn't have can be added, like an override.
+        /// </summary>
+        private void CheckModelHooks(MarkupElement model)
+        {
+            var own = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MarkupElement fn in FnChildren(model))
+            {
+                string name = fn.GetAttributeValue("name")?.Trim();
+                if (name == null || !KScript.Data.ModelHooks.IsHook(name))
+                {
+                    continue;
+                }
+                own.Add(name);
+                if (fn.GetAttribute("params") is { Value: DecodedText value } && value.Value.Trim().Length > 0)
+                {
+                    Report(TrimmedSpan(value), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount, KScript.Data.ModelHooks.TakesNothing(name));
+                }
+            }
+            foreach ((string hook, string description) in KScript.Data.ModelHooks.All.Where(h => !own.Contains(h.Name)))
+            {
+                if (AddMembersChange(model, new[] { new MemberStub(hook, null, description) }) is TextChange change)
+                {
+                    Offer(model.StartTagSpan, new QuickFix($"Add the {hook} hook: fn {hook}()", change));
+                }
+            }
+        }
+
         /// <summary>A code action offered on <paramref name="span"/>, without a problem to report.</summary>
         private void Offer(TextSpan span, QuickFix fix)
         {

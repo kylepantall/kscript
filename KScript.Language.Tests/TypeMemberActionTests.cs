@@ -64,6 +64,26 @@ namespace KScript.Language.Tests
             Assert.Contains("<fn name=\"failed\" params=\"err\">", Apply(xml, Action(a, "Add fn failed(err), run when the job gives up")), StringComparison.Ordinal);
         }
 
+        [Fact]
+        public void A_model_can_add_each_hook_it_does_not_have()
+        {
+            const string model = "import KScript.Data\n\nmodel Post {\n  title: string\n\n  fn saving() {\n    echo $title\n  }\n}\n";
+            DocumentAnalysis a = Analyze(model, "post.kscript");
+            Assert.Empty(Errors(a));
+            Assert.DoesNotContain(a.Actions, x => x.Fix.Title.Contains("saving hook", StringComparison.Ordinal));
+            string fixedText = Apply(model, Action(a, "Add the deleted hook: fn deleted()"));
+            Assert.Contains("  fn deleted() {\n    // Runs after a record is deleted", fixedText, StringComparison.Ordinal);
+            Assert.Empty(Errors(Analyze(fixedText, "post.kscript")));
+        }
+
+        [Fact]
+        public void A_model_hook_takes_no_parameters()
+        {
+            DocumentAnalysis a = Analyze("import KScript.Data\n\nmodel Post {\n  title: string\n\n  fn saving(post) {\n  }\n}\n", "post.kscript");
+            Diagnostic d = Assert.Single(Errors(a));
+            Assert.Contains("hooks take no parameters", d.Message, StringComparison.Ordinal);
+        }
+
         private const string Types = "type User {\n  name: string\n\n  fn greet(who: string) => 'Hi ' + $who\n}\n";
 
         [Theory]

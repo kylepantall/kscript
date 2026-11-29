@@ -441,6 +441,100 @@ A length of time is a duration: a number and a unit with no quotes, such as `500
 
 The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON, and `$text->csv(as: Row)` (or `->csv(not header)` for rows of lists) and `$rows->to_csv(headers: ['name'])` to and from CSV, reading it as `@read_csv` does.
 
+### Dates
+
+A date's calendar facts are fields: `.year`, `.month`, `.day`, `.weekday`, `.quarter`, `.day_of_year`, `.week` (the ISO week number) and `.days_in_month`. `.is_past`, `.is_future`, `.is_today` and `.is_weekend` compare it with now, so they suit templates:
+
+```kscript
+post = { title: 'Launch', published_at: '2030-01-01 09:00'->to_date() }
+echo $post.published_at.is_future ? 'Coming soon' : $post.title
+```
+
+`->start_of(unit)` and `->end_of(unit)` give the first and last moment of the `day`, `week`, `month`, `quarter` or `year` a date is in, which is what a report of "this month's orders" needs. A week starts on the locale's first day (Monday in `en-GB`, Sunday in `en-US`), or the one `week_start:` names:
+
+```kscript
+now = '2026-11-19 14:30'->to_date()
+from = $now->start_of(month)                      // 2026-11-01 00:00
+to = $now->end_of(month)                          // 2026-11-30 23:59:59
+monday = $now->start_of(week, week_start: monday) // 2026-11-16
+```
+
+Calendar arithmetic counts whole units. `->add_years(n)` sits beside `->add_days()`, `->add_hours()`, `->add_minutes()` and `->add_months()`, and `->months_since(other)` and `->years_since(other)` count whole months and years, as a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
+
+```kscript
+born = '1990-12-01'->to_date()
+age = '2026-11-19'->to_date()->years_since($born)    // 35
+same = @today()->is_same(@now(), day)               // true
+```
+
+Now comes from the computer's clock, so in tests `@with_clock(date, fn)` fixes it for `@now()`, `@today()`, the fields above and `@format_relative()`.
+
+### Working with text
+
+Text has helpers for the jobs that come up again and again: changing the case of a name, cutting at a separator, tidying spaces, and signing a payload.
+
+```kscript
+echo 'Order Total'->snake_case()           // order_total
+echo 'order_total'->camel_case()           // orderTotal
+echo 'order total'->pascal_case()          // OrderTotal
+echo 'orderTotal'->kebab_case()            // order-total
+
+email = 'joan@example.com'
+echo "{ $email->before('@') } at { $email->after('@') }" // joan at example.com
+echo 'archive.tar.gz'->after_last('.')     // gz
+
+echo '  too   many    spaces '->squish()   // too many spaces
+words = 'Hello, world!'->words()       // ['Hello', 'world']
+echo '4242424242424242'->mask('*', keep_end: 4)
+```
+
+`->before()`, `->after()`, `->before_last()` and `->after_last()` give the whole text back when the separator isn't there. `->wrap(width: 60)` breaks text between words so it fits a width, such as `@terminal_width()`. `->is_numeric()` is true for text such as `'42'` or `'-3.5'`.
+
+`->contains()`, `->starts_with()`, `->ends_with()`, `->index_of()`, `->last_index_of()` and `->replace()` match case exactly. Pass `ignore_case: true` to match upper and lower case alike:
+
+```kscript
+query = 'TEA'
+echo 'Green tea'->contains($query, ignore_case: true) // true
+```
+
+To check a webhook, work out the signature with `->hmac(key)` (SHA-256 by default, or `sha1` or `sha512`) and compare it with `@secure_equals()`, which takes the same time however much of the two matches:
+
+```kscript
+body = '{"id": 1}'
+signature = $body->hmac('whsec_test')
+echo @secure_equals($signature, $body->hmac('whsec_test')) // true
+```
+
+`->md5()`, `->sha1()`, `->sha256()` and `->sha512()` give hashes in hex. `@escape_regex(text)` escapes what a user typed so a pattern built from it matches only that text.
+
+### Lists and maps
+
+Lists compare as sets with `->difference(other)`, `->intersect(other)` and `->union(other)`. Each keeps the order of the first list, gives every item once and matches items with `==`, or by what `by:` gives for each:
+
+```kscript
+left = [1, 2, 3, 4]->difference([2, 4])            // [1, 3]
+both = ['tea', 'milk']->union(['milk', 'sugar'])   // ['tea', 'milk', 'sugar']
+people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
+kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
+```
+
+`->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
+
+```kscript
+counts = ['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first()) // { a: 2, b: 1 }
+pairs = [1, 2, 3, 4]->window(2)                                       // [[1, 2], [2, 3], [3, 4]]
+fixed = ['a', 'x', 'c']->replace_at(1, 'b')                           // ['a', 'b', 'c']
+```
+
+Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort_by()` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
+
+```kscript
+stock = { apples: 3, pears: 0, plums: 2 }
+empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
+order = $stock->sort_by(fn(n) => $n, 'desc')->keys()  // ['apples', 'plums', 'pears']
+renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->camel_case()) // { firstName: 'Ada' }
+```
+
 ### Adding methods to a type: extend
 
 `extend` adds your own methods to a type, built-in or your own. Inside, each `fn` is a method, and `$this` is the value it is called on:
@@ -449,7 +543,7 @@ The editor completes the fields and methods for each type and shows what they do
 extend date {
   /// The date as text for an API: 2026-11-21.
   fn json() => $this->format('yyyy-MM-dd')
-  fn is_weekend() => $this->format('ddd') in ['Sat', 'Sun']
+  fn is_payday() => $this.day == 25
 }
 
 extend list {
@@ -460,7 +554,7 @@ extend string {
   fn slug() => $this->lower()->trim()->replace(' ', '-')
 }
 
-echo "{ '2026-11-21'->to_date()->json() } { '2026-11-21'->to_date()->is_weekend() }"
+echo "{ '2026-11-25'->to_date()->json() } { '2026-11-25'->to_date()->is_payday() }"
 echo "{ ['a', 'b', 'c']->second() } { 'Hello World'->slug() } { 'Hello World' |> slug() }"
 ```
 
@@ -486,7 +580,7 @@ extensions/
     slug.kscript      extend string { … }
 ```
 
-`kscript make extension date --methods json,is_weekend` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
+`kscript make extension date --methods json,is_payday` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
 
 The editor completes and checks extension methods only where they apply: in a file that neither declares, imports nor (through the project) gets `->json()` on dates, `@today()->json()` is still an unknown method. Hover shows the method's `///` docs and which file adds it, and go to definition opens that file.
 
@@ -638,6 +732,24 @@ If you already have a map with `type`, `message`, and other fields, throw the ma
 
 In XML, the same throw is `<throw value="Error(message: 'Could not save profile', value: $age, cause: $original)" />`. The outer XML `value` attribute holds the entire error expression. The inner `value:` argument is the extra field on that error. For a type and message alone, `<throw type="Validation" message="Invalid age" />` corresponds to `throw Validation "Invalid age"`.
 
+### Trying again
+
+Some failures go away on their own: a busy database, a network blip, an API that is rate limiting you. `@retry(times, work)` calls `work`, and calls it again each time it throws, up to `times` calls in all. It returns what `work` returns, or throws the last error. `work` is given the attempt, `1` for the first:
+
+```kscript
+fn fetch_rates(attempt: int) {
+  if $attempt < 3 {
+    throw Timeout "The rates service is busy"
+  }
+  return { eur: 0.86 }
+}
+
+rates = @retry(3, @fetch_rates, backoff: 100ms)
+echo $rates.eur
+```
+
+`backoff` waits between calls. `when` is given the error and says whether to try again, so a mistake that will never succeed fails at once: `@retry(5, @charge, when: fn(err) => $err.type == 'Timeout')`.
+
 ### Error types
 
 Declare your own error types with `error`. Fields work as in a [`type`](#typed-data), the message can use them, and `extends` says what kind of error it is:
@@ -682,7 +794,7 @@ The built-in error types, which KScript itself raises, form a tree that `catch` 
 | `Network` | `Error` | Requests. `Timeout` extends it, and `$e.status` is the response's status. |
 | `Import`, `Config`, `Input`, `Limit`, `Context`, `Platform`, `Cancelled`, `Retired`, `Http`, `AI`, `UI`, `Reference`, `Assertion`, `Internal` | `Error` | Imports, settings, input, limits such as recursion, the wrong place, the OS, a stopped script, retired features, KScript.Http apps, language models, desktop windows, a document's references, failed test checks, a fault in KScript itself. |
 | `Validation` (422), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `Conflict` (409), `TooManyRequests` (429) | `Error` | For your own code to throw or extend. The number is the HTTP status. |
-| `Query`, `Connection` (503) | `Error` | [KScript.Data](data.md#errors): a query the database refused, a database that can't be opened. `Migration`: a migration that can't be read or run, or a `kscript db` command that can't go ahead. `ModelNotFound` extends `NotFound`; `UniqueViolation` and `ForeignKeyViolation` extend `Conflict`. |
+| `Query`, `Connection` (503) | `Error` | [KScript.Data](data.md#errors): a query the database refused, a database that can't be opened. `Migration`: a migration that can't be read or run, or a `kscript db` command that can't go ahead. `ModelNotFound` extends `NotFound`; `UniqueViolation` and `ForeignKeyViolation` extend `Conflict`; `MultipleRecordsFound` (from `->sole()`) extends `Query`. |
 | `JobFailed` | `Error` | [KScript.Queue](queues.md): a job that used up its tries. `JobTimeout` extends `Timeout`. |
 
 No type's name ends in `Error`: they are all errors. (`QueryError` and `ConnectionError` are now `Query` and `Connection`, and `catch QueryError` says so.)
@@ -839,8 +951,22 @@ echo "{ @format_currency($total, 'EUR') } { @format_date(@today(), 'long') }" //
   - `@format_number(1234.5)` gives 1,234.5 or 1 234,5;
   - `@format_percent(0.25)`;
   - `@format_currency(9.5, 'GBP')`;
-  - `@format_date(date, 'short' | 'medium' | 'long' | 'full' | 'time' | 'datetime' | 'd MMMM yyyy')`.
+  - `@format_date(date, 'short' | 'medium' | 'long' | 'full' | 'time' | 'datetime' | 'd MMMM yyyy')`;
+  - `@format_relative(date, from?)` gives 3 hours ago, in 2 days or just now, measured from now unless `from:` is given;
+  - `@format_duration(1h30m)` gives 1 hour 30 minutes;
+  - `@format_list(['tea', 'coffee', 'milk'])` gives tea, coffee and milk, or tea, coffee or milk with `style: 'or'`;
+  - `@format_ordinal(23)` gives 23rd, and 23e in French;
+  - `@format_bytes($file.size)` gives 1.4 MB, or 1.3 MiB with `binary: true`.
 - **Settings:** `i18n: { folder: lang, default: en-GB, locale: fr }` in config, or `translations(folder: lang, default: en-GB)`. `@has_t(key)` checks whether a key has a translation, and `@plural(count)` gives the plural category.
+
+The words for relative times, lengths of time, lists and ordinals are built in for English, French, German, Spanish, Italian, Portuguese and Dutch. For another language, or to change them, add these keys to its translation file: `time.second` up to `time.year` with plural forms and `{count}`, `time.ago` and `time.in` with `{time}`, `time.now`, `list.and`, `list.or`, and `ordinal` with `{count}`:
+
+```yaml
+# locales/pl.yaml
+time:
+  hour: { one: "{count} godzina", few: "{count} godziny", many: "{count} godzin" }
+  ago: "{time} temu"
+```
 
 ## Packages
 
@@ -858,13 +984,13 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 
 | Package | What it adds |
 | --- | --- |
-| `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options)`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
-| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev`, `$pi` `$e` |
+| `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options, multiple)`, `progress(into, total)` with `->advance()`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
+| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
 | `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.mime` `.size` `.modified`… and the methods `->read_text()` `->read_bytes()` `->read_json(as:)` `->sha256()` `->write_text(text)` `->copy_to(path)` `->move_to(path)` `->delete()`. |
 | `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:`, `as:`, `encoding:` (json, form or multipart) and `query:`. The response has `.status`, `.is_ok`, `.text`, `->json()` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
 | `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->markdown()` |
 | `KScript.Web` | Renders pages with layouts, components and live blocks for `kscript serve`. Pages have KScript.IO, KScript.Markdown and KScript.Web without importing them. |
-| `KScript.AI` | `@llm(prompt, system, schema, tools, model, max_tokens)`, `llm(into, system, schema, tools, model, max_tokens)`, `@chat(system)` with `->ask()` `.history` `->reset()`. Claude, with the key from `ANTHROPIC_API_KEY` (see [Language models](#language-models-kscriptai)). |
+| `KScript.AI` | `@llm(prompt, system, schema, tools, model, max_tokens)`, `llm(into, system, schema, tools, model, max_tokens)`, `@chat(system)` with `->ask()` `.history` `->reset()`, and `@fake_llm(replies)` for tests. Claude, with the key from `ANTHROPIC_API_KEY` (see [Language models](#language-models-kscriptai)). |
 | `KScript.Style` | Stylesheets written in KScript (`.ks.css`, `.ks.scss`, `.ks.sass`); `@up`, `@down`, `@between`, `@rem`, `@fluid`, `@adjust_lightness`, `@lighten`, `@darken`, `@mix`, `@alpha`, `@contrast_color`, `@css_var`, `@css_vars`; `@stylesheet(path, vars)` (see [Stylesheets](stylesheets.md)). |
 | `KScript.Http` | Routes, controllers and middleware for `kscript serve`: a `Routes { }` file holds `Get` `Post` `Put` `Patch` `Delete` `Any` `Route` `Resource` `Group` `Middleware`. Controllers use `@view`, `@response`, `@redirect`, `@abort` and `@route`. See [Routes, controllers and middleware](http.md). |
 | `KScript.Storage` | The app's own folders, in the right place on each platform: `@storage(config)` (also `data`, `cache`, `state`, `logs`) with `->read` `->read_json` `->write` `->write_json` `->read_bytes` `->write_bytes` `->file` `->move` `->copy` `->append` `->list` `->delete` `->folder` `->path_of`, plus `@app_name()` and `@app_folders()`. See [App folders](storage.md). |
@@ -944,6 +1070,20 @@ Report
 
 `[bracketed]` parts of a label are shown in bold. `alert(type: error)` writes to stderr. Numbers in a table line up on the right; `align: ['left', 'right']` sets each column.
 
+Work done in steps gets a progress bar. `progress(into: bar, total: n)` shows it with its text as the label, and `$bar->advance()` moves it on one step (or `->advance(5)` for five). At a terminal it is redrawn in place; piped output and tests get one line, like a task's, when it reaches the total:
+
+```kscript
+import KScript.Terminal
+
+files = ['a.csv', 'b.csv', 'c.csv']
+progress(into: bar, total: $files->count()) "Importing"
+for _file in $files {
+  $bar->advance()
+}
+```
+
+`menu(multiple: true)` lets the answer pick several choices, such as `1, 3`, and stores a list of them in the menu's order (and `at:` a list of their positions).
+
 ## Language models: KScript.AI
 
 `KScript.AI` lets a script ask Claude. The API key comes from the `ANTHROPIC_API_KEY` environment variable (or a token in `ANTHROPIC_AUTH_TOKEN`, or the profile `ant auth login` saved, when the `ant` command is installed), never from the script. `ANTHROPIC_BASE_URL` sends requests to another host, such as a proxy. Scripts use `claude-opus-5-5` unless they ask for another model, or `KSCRIPT_AI_MODEL` names one.
@@ -978,6 +1118,7 @@ echo "{ $chat->ask('Is 91 one?') }"
 - **`llm` and `@llm(prompt, ...)`** ask the same question with the same options: `system`, `schema`, `tools` (a list such as `[@order_status]`), `model` and `max_tokens` (16,000 by default). The one difference is where the prompt comes from and where the answer goes: the `llm` statement takes the prompt as its text and stores the answer in `to:`, and `@llm()` takes the prompt as a value and returns the answer, so it fits inside an expression. `@llm()` takes its options by name: `@llm($prompt, system: 'Be brief.', max_tokens: 500)`.
 - **Schemas**: each field is required. `'string'`, `'number'`, `'int'`, `'bool'` and `'date'` name a type, `'int 1-5'` gives a range, `'a|b|c'` lists the choices, a map is a nested object, `['string']` is a list, and any other text describes a string field.
 - **Tools** are `fn` functions. Their `params` (with types such as `id: int`) and `description` tell the model how to call them. If a tool fails, the model is told the error and can carry on.
+- **Tests** use `@fake_llm(replies)` instead of Claude: see [Faking a language model](testing.md#faking-a-language-model).
 - **Errors** have the type `AI`, so a `try` with `catch e` can check `$e.type` and handle a missing key, a refusal, or an answer cut off by `max_tokens`. When Claude's safety checks decline a request, the API first retries it on a fallback model.
 
 ## Writing portable scripts

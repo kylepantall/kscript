@@ -140,7 +140,11 @@ namespace KScript.Language.Analysis
         /// <summary>A &lt;type&gt;, or a KScript.Data &lt;model&gt; (a type whose records are kept in a table).</summary>
         private bool IsTypeElement(MarkupElement e) =>
             (IsKScriptElementName(e, "type") && catalog.GetElement("type")?.Package == "KScript.Core")
-            || IsModelElement(e);
+            || IsModelElement(e)
+            || IsEventElement(e);
+
+        private bool IsEventElement(MarkupElement e) =>
+            IsKScriptElementName(e, "event") && catalog.GetElement("event")?.Package == "KScript.Queue";
 
         private sealed class LiteralVocabulary
         {

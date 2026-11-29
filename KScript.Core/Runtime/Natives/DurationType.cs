@@ -64,6 +64,7 @@ namespace KScript.Runtime
             m.Field("seconds", N, "The length in seconds: 5400 for 1h30m.", (t, _) => Seconds(t), Let + "<echo>{ $x.seconds }</echo>");
             m.Field("minutes", N, "The length in minutes: 90 for 1h30m.", (t, _) => Seconds(t) / 60, Let + "<echo>{ $x.minutes }</echo>");
             m.Field("hours", N, "The length in hours: 1.5 for 1h30m.", (t, _) => Seconds(t) / 3600, Let + "<echo>{ $x.hours }</echo>");
+            m.Field("days", N, "The length in days: 1.5 for 1d12h.", (t, _) => Seconds(t) / 86400, Let + "<echo>{ $x.days }</echo>");
             m.Field("ms", N, "The length in milliseconds.", (t, _) => Seconds(t) * 1000, Let + "<echo>{ $x.ms }</echo>");
             m.Method("iso", "", "The length in ISO 8601: PT1H30M.", S, (t, c) => System.Xml.XmlConvert.ToString(TimeSpan.FromSeconds(Seconds(t))),
                 Let + "<echo>{ $x->iso() }</echo>");
@@ -74,6 +75,9 @@ namespace KScript.Runtime
             m.Method("plus", "other: duration", "The two lengths added: 1h + 30m is 1h30m.", "duration", (t, c) =>
                 Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", "Type"))),
                 Let + "<echo>{ $x->plus(45m) }</echo>");
+            m.Method("minus", "other: duration", "The second length taken from this one: 1h30m minus 45m is 45m.", "duration", (t, c) =>
+                Of(Seconds(t) - Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"minus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", "Type"))),
+                Let + "<echo>{ $x->minus(45m) }</echo>");
         }
 
         protected override void DeclareListMembers(NativeListMembers l)

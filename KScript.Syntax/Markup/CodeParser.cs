@@ -328,6 +328,8 @@ namespace KScript.Syntax.Markup
                 case "error" when StartsDeclaration(5): ParseError(parent, start, doc); return;
                 case "job" when StartsDeclaration(3): ParseJob(parent, start, doc); return;
                 case "policy" when StartsPolicy(): ParsePolicy(parent, start, doc); return;
+                case "event" when StartsDeclaration(5): ParseType(parent, start, doc, "event"); return;
+                case "listener" when StartsPolicy("listener"): ParsePolicy(parent, start, doc, "listener"); return;
                 case "try": ParseTry(parent, start); return;
                 case "return": ParseOptionalValue(parent, start, "return", "value"); return;
                 case "exit": ParseOptionalValue(parent, start, "exit", "code"); return;
@@ -1090,10 +1092,10 @@ namespace KScript.Syntax.Markup
             Finish(e, start);
         }
 
-        /// <summary>True at <c>policy for Name</c>, so a variable called policy stays a variable.</summary>
-        private bool StartsPolicy()
+        /// <summary>True at <c>policy for Name</c> (or <c>listener for Name</c>), so a variable called policy stays a variable.</summary>
+        private bool StartsPolicy(string keyword = "policy")
         {
-            int p = pos + 6;
+            int p = pos + keyword.Length;
             int Spaces()
             {
                 int from = p;
@@ -1107,11 +1109,12 @@ namespace KScript.Syntax.Markup
 
         /// <summary>
         /// <c>policy for Post { fn update(user, post) => ... }</c>: a &lt;policy&gt; whose block holds the abilities
-        /// of one model, each a function of the user and the record.
+        /// of one model, each a function of the user and the record. <c>listener for OrderPlaced { fn ... }</c> is
+        /// read the same way: a &lt;listener&gt; whose functions each take the event.
         /// </summary>
-        private void ParsePolicy(MarkupElement parent, int start, string doc)
+        private void ParsePolicy(MarkupElement parent, int start, string doc, string keyword = "policy")
         {
-            MarkupElement e = Begin(parent, "policy", start);
+            MarkupElement e = Begin(parent, keyword, start);
             SkipSpaces();
             pos += 3;
             SkipSpaces();
@@ -1171,6 +1174,8 @@ namespace KScript.Syntax.Markup
         {
             "fn" or "override" or "extend" or "type" or "model" or "enum" or "error" or "job" or "private" => StartsDeclaration(word.Length),
             "policy" => StartsPolicy(),
+            "event" => StartsDeclaration(5),
+            "listener" => StartsPolicy("listener"),
             _ => false,
         };
 

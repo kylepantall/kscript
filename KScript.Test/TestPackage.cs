@@ -25,7 +25,7 @@ namespace KScript.Testing
         public const string AssertionType = "Assertion";
 
         /// <summary>The attributes of &lt;expect&gt; that say what to check, one per element.</summary>
-        internal static readonly string[] Matchers = { "equals", "not_equals", "same", "contains", "not_contains", "matches", "type", "count", "count_at_most", "throws" };
+        internal static readonly string[] Matchers = { "equals", "not_equals", "same", "contains", "not_contains", "matches", "type", "count", "count_at_most", "close_to", "has", "throws" };
 
         protected override void Register(PackageBuilder p)
         {
@@ -72,6 +72,9 @@ namespace KScript.Testing
                 new A("type", K.Enum, "Its type is this.") { Type = "'string'|'number'|'bool'|'list'|'map'|'date'|'fn'|error|null" },
                 new A("count", K.Expression, "A list, map or text has this many items or characters."),
                 new A("count_at_most", K.Expression, "A list, map or text has at most this many items or characters: `expect(@queries(), count_at_most: 4)`."),
+                new A("close_to", K.Expression, "A number is within `within` of this, for maths that floats can't hold exactly: `expect(0.1 + 0.2, close_to: 0.3)`."),
+                new A("within", K.Expression, "How far from close_to the number may be (0.000000001 by default): `expect($average, close_to: 4.33, within: 0.01)`."),
+                new A("has", K.Expression, "A map has these keys with these values, and may have others; for a list, every item does: `expect($order, has: { status: 'paid' })`. Nested maps are checked the same way."),
                 new A("throws", K.ErrorType, "Working out the value stops with an error of this type, or one that extends it: throws=\"NotFound\"."),
                 new A("message", K.Template, "What to say when it fails, instead of the usual message."))
             {
@@ -250,6 +253,8 @@ namespace KScript.Testing
                     ? Wording.Of($"<expect> needs one check, such as equals=\"5\". Checks: {string.Join(", ", Matchers)}.")
                     : Wording.Of($"<expect> takes one check, but has {string.Join(" and ", given)}. Write one <expect> for each."), given.Length > 1 ? given[1] : null, "Syntax");
             string matcher = given[0];
+            if (run.Has("within") && matcher != "close_to")
+                throw run.Error($"within=\"...\" goes with close_to=\"...\": <expect value=\"$x\" close_to=\"0.3\" within=\"0.01\" />.", "within", "Syntax");
             if (matcher == "throws") return ExpectThrows(run);
             object actual = run.Eval("value");
             string subject = run.Raw("value").Trim();
@@ -307,6 +312,30 @@ namespace KScript.Testing
                     if (!string.Equals(type, expected, StringComparison.OrdinalIgnoreCase)) throw Failure(run, $"Expected {subject} to be a {expected}, but it was {Show(actual)}, a {type}.", "value");
                     break;
                 }
+                case "close_to":
+                {
+                    double expected = Values.ToNumber(run.Eval("close_to"), run.Module.ArgumentHint("expect", "close_to"));
+                    double within = run.Has("within") ? Values.ToNumber(run.Eval("within"), run.Module.ArgumentHint("expect", "within")) : 1e-9;
+                    if (Values.Unwrap(actual) is not double number) throw Failure(run, $"Expected {subject} to be a number close to {Values.FormatNumber(expected)}, {got}.", "value");
+                    if (Math.Abs(number - expected) > Math.Abs(within))
+                        throw Failure(run, $"Expected {subject} to be within {Values.FormatNumber(Math.Abs(within))} of {Values.FormatNumber(expected)}, {got}, which is {Values.FormatNumber(Math.Abs(number - expected))} away.", "value");
+                    break;
+                }
+                case "has":
+                {
+                    if (Values.Unwrap(run.Eval("has")) is not Dictionary<string, object> wanted)
+                        throw run.Error($"has=\"...\" takes a map of the keys and values to look for, such as has=\"{{ status: 'paid' }}\".", "has", "Syntax");
+                    object value = Values.Unwrap(actual);
+                    if (value is List<object> items)
+                    {
+                        for (int i = 0; i < items.Count; i++)
+                            if (Missing(run, items[i], wanted, string.Empty) is string problem)
+                                throw Failure(run, $"Expected every item of {subject} to have {Show(wanted)}, but item {i} doesn't: {problem}.", "value");
+                    }
+                    else if (Missing(run, value, wanted, string.Empty) is string problem)
+                        throw Failure(run, $"Expected {subject} to have {Show(wanted)}, {got}: {problem}.", "value");
+                    break;
+                }
                 case "count":
                 case "count_at_most":
                 {
@@ -325,6 +354,26 @@ namespace KScript.Testing
                     if (!most && count != expected) throw Failure(run, $"Expected {subject} to have {Values.FormatNumber(expected)} {unit}, but it has {count}: {Show(actual)}.", "value");
                     break;
                 }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Why a value doesn't have the keys and values a has= check asks for, or null when it does. A nested map is
+        /// checked the same way, so it may hold more keys too; anything else is compared with ==.
+        /// </summary>
+        private static string Missing(ElementRun run, object value, Dictionary<string, object> wanted, string path)
+        {
+            if (Values.Unwrap(value) is not Dictionary<string, object> map) return $"{(path.Length == 0 ? "it" : $"'{path}'")} is {Show(value)}, not a map";
+            foreach (var kv in wanted)
+            {
+                string at = path.Length == 0 ? kv.Key : path + "." + kv.Key;
+                if (!map.TryGetValue(kv.Key, out object found)) return $"it has no '{at}'";
+                if (Values.Unwrap(kv.Value) is Dictionary<string, object> inner)
+                {
+                    if (Missing(run, found, inner, at) is string problem) return problem;
+                }
+                else if (!Values.LooseEquals(found, kv.Value)) return $"'{at}' is {Show(found)}, not {Show(kv.Value)}";
             }
             return null;
         }

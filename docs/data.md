@@ -345,6 +345,12 @@ Sometimes you want a record only if it isn't there already. `->first_or_create()
 tag = Tag->first_or_create({ name: 'urgent' }, { colour: 'red' })
 ```
 
+`->first_or_new()` takes the same maps, but a record it makes isn't saved until you call `->save()`. `->update_or_create()` is the one to reach for when you sync records from another system: it updates the first record that matches with the second map, or makes one from both:
+
+```kscript
+product = Product->update_or_create({ sku: $item.sku }, { price: $item.price, name: $item.name })
+```
+
 To add many rows at once, pass a list to `->insert()`. Each row is checked the same way `->create()` checks one:
 
 ```kscript
@@ -374,6 +380,23 @@ Values are checked as soon as you set them. `note.pinned = 'maybe'` fails with a
 
 You may ask a record whether it has unsaved changes with `->is_dirty()`, optionally for one field, and `->dirty()` names the fields that changed. `->fresh()` reads the record again, as the database has it now.
 
+#### Counters, touching and copies
+
+`->increment()` and `->decrement()` change a number field in the database in one statement, so two requests counting at once both count. The record gets the new value too:
+
+```kscript
+$post->increment(views)
+$post->decrement(stock, by: 2)
+```
+
+`->touch()` sets `updated_at` to now and saves, for a model that extends `Timestamps`. `->replicate()` gives an unsaved copy of a record without its key and timestamps. Fields named in `except` are left for you to fill in:
+
+```kscript
+copy = $post->replicate(except: [slug])
+copy.slug = "{$post.slug}-copy"
+$copy->save()
+```
+
 ### Deleting records
 
 `->delete()` removes a record. On a model that extends `SoftDeletes`, it marks the record deleted instead. Use `->force_delete()` to remove it for good, and `->restore()` to bring a soft-deleted record back:
@@ -381,6 +404,41 @@ You may ask a record whether it has unsaved changes with `->is_dirty()`, optiona
 ```kscript
 $note->delete()
 ```
+
+### Model hooks
+
+A model can run code of its own when its records are saved or deleted: filling in a slug, keeping an audit field, clearing a cache. Declare a hook as a method with one of these names, and no parameters. Inside it, as in any model method, the fields and `$this` are the record's:
+
+| Hook | Runs |
+| --- | --- |
+| `saving` | before a record is inserted or updated |
+| `creating` | before a new record is inserted, after `saving` |
+| `created` | after a new record is inserted |
+| `saved` | after a record is inserted or updated, after `created` |
+| `deleting` | before a record is deleted, or marked deleted |
+| `deleted` | after a record is deleted |
+
+```kscript
+import KScript.Data
+
+model Post extends Timestamps {
+  title: string
+  slug: string = ''
+  is_pinned: bool = false
+
+  fn saving() {
+    this.slug = $title->lower()->replace(' ', '-')
+  }
+
+  fn deleting() {
+    if $this.is_pinned {
+      throw Conflict "Unpin the post before deleting it."
+    }
+  }
+}
+```
+
+A hook that throws stops the write, and the error carries on to the caller. A model with a `created`, `saved` or `deleted` hook writes in a transaction, so an error in one of those undoes the write too. Hooks run for `->create()`, `->save()`, `->update()`, `->delete()` and `->insert()` on a model, one record at a time. A query that changes many rows in one statement, such as `Post->where(...)->update(...)`, doesn't read the records, so it doesn't run their hooks.
 
 ## Queries
 
@@ -417,7 +475,7 @@ echo $paid->count()
 echo $paid->where(customer: 'Ada')->count()
 ```
 
-To read one record, use `->find()` with a key or `->first()` with a query. Both give `null` when nothing matches:
+To read one record, use `->find()` with a key or `->first()` with a query. Both give `null` when nothing matches. `->sole()` is for a query that must match exactly one row: it throws `ModelNotFound` when none do and `MultipleRecordsFound` when more than one does:
 
 ```kscript
 order = Order->find(1)
@@ -502,7 +560,7 @@ results = Order->when($search != '', fn(q) => $q->where(.customer->contains($sea
 biggest_first = Order->order_by(total: desc)->get()
 ```
 
-`->latest()` and `->oldest()` sort by `created_at`, or by the key when the model doesn't extend `Timestamps`. Both also take a field name.
+`->latest()` and `->oldest()` sort by `created_at`, or by the key when the model doesn't extend `Timestamps`. Both also take a field name. `->in_random_order()` shuffles the rows, a new order each time: `Quote->in_random_order()->first()`.
 
 `->limit()` reads at most that many rows, and `->offset()` skips rows first. `->select()` reads only some columns, and `->distinct()` leaves out rows that repeat.
 
@@ -525,6 +583,17 @@ echo Order->where(status: 'open')->count()
 ```kscript
 echo Order->where(status: 'paid')->sum(total)
 ```
+
+#### Totals per group
+
+`->group_by()` splits the rows into groups that share a value, and the totals after it give one total per group, as a map keyed by the group's value. It's what every dashboard needs, without writing SQL:
+
+```kscript
+echo Order->group_by(status)->count()        // { open: 1, paid: 2 }
+echo Order->group_by(customer)->sum(total)   // { Ada: 180, Ben: 35 }
+```
+
+With more than one column, each total is in a map inside a map, one level per column: `Order->group_by(status, customer)->count()` gives `{ open: { Ada: 1 }, paid: { Ada: 1, Ben: 1 } }`. Conditions go before `->group_by()`, and the totals are `->count()`, `->sum()`, `->average()`, `->min()` and `->max()`. A group whose value is empty is keyed `''`.
 
 ### Scopes
 
@@ -859,6 +928,7 @@ KScript.Data throws errors you can catch by type. In a route, each one becomes a
 - `UniqueViolation`, a kind of `Conflict`, means a save would give two records the same unique value. `$e.fields` names the fields. A route answers 409.
 - `ForeignKeyViolation`, also a `Conflict`, means a change would leave a row pointing at one that isn't there. A route answers 409.
 - `Query` means the database refused a query, or a condition can't be turned into SQL. A route answers 500.
+- `MultipleRecordsFound`, a kind of `Query`, comes from `->sole()` when more than one row matches.
 - `Connection` means the database can't be opened. A route answers 503.
 
 ```kscript

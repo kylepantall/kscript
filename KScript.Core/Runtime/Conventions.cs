@@ -73,6 +73,7 @@ namespace KScript.Runtime
             "needs_rehash",                                    // $password->needs_rehash(hash)
             "can", "cannot",                                   // @can('edit', $post)
             "not",                                             // $flag->not(): the operator as a method, for pipes
+            "secure_equals",                                   // @secure_equals(a, b): are these two secrets the same?
         };
 
         /// <summary>The verb questions that may take no arguments: the value itself is what is asked about.</summary>
@@ -160,7 +161,6 @@ namespace KScript.Runtime
             ["logger->entries"] = "copies what a memory provider holds",
             // Actions.
             ["cache->clear"] = "removes every key",
-            ["queue->clear"] = "removes every waiting job",
             ["storage->clear"] = "deletes every file",
             ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",

@@ -31,6 +31,8 @@ namespace KScript.Metadata
         public const string LoopbackJsonConnection = "loopback_json_connection";
         public const string LoopbackJsonStream = "loopback_json_stream";
         public const string Chat = "chat";
+        public const string FakeLlm = "fake_llm";
+        public const string ProgressBar = "progress_bar";
         public const string Config = "config";
         public const string Logger = "logger";
         public const string Element = "element";
@@ -51,6 +53,9 @@ namespace KScript.Metadata
         public const string Model = "model";
         public const string Record = "record";
         public const string Query = "query";
+
+        /// <summary>A query split into groups by <c>->group_by(status)</c>: its totals are maps keyed by each group's value.</summary>
+        public const string GroupedQuery = "grouped_query";
         public const string Database = "database";
         public const string PasswordHash = "password_hash";
 
@@ -60,6 +65,12 @@ namespace KScript.Metadata
         public const string Chain = "chain";
         public const string Queue = "queue";
         public const string FakeQueue = "fake_queue";
+
+        /// <summary>KScript.Queue: jobs dispatched together by @batch(), whose progress is kept by the queue.</summary>
+        public const string Batch = "batch";
+
+        /// <summary>KScript.Queue: what runs around a job's handle, from @without_overlapping() or @rate_limited().</summary>
+        public const string JobMiddleware = "job_middleware";
 
         /// <summary>KScript.Web: a page rendered in a test by @visit('/'), to click through.</summary>
         public const string PageVisit = "page_visit";

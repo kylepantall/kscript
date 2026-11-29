@@ -511,7 +511,7 @@ namespace KScript.Docs
         internal static readonly IReadOnlyDictionary<string, string> ExampleInputs = new Dictionary<string, string>
         {
             ["<input>"] = "Joan\n42\n",
-            ["<menu>"] = "1\n",
+            ["<menu>"] = "1\n1, 3\n",
             ["<confirm>"] = "y\n",
             ["<pause>"] = "\n",
         };

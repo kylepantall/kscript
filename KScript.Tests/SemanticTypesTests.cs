@@ -60,7 +60,7 @@ public class SemanticTypesTests
     [InlineData("u: uuid = '3f2a8c1e-9b7d-9c2a-8e1f-0a9b8c7d6e5f'", "version")]
     [InlineData("u: uuid = '3f2a8c1e-9b7d-4c2a-0e1f-0a9b8c7d6e5f'", "variant")]
     [InlineData("echo uuid('bad')", "Use 'value as uuid'")]
-    [InlineData("echo @uuid(v: 5)", "version 4 (random) or 8 (custom)")]
+    [InlineData("echo @uuid(v: 5)", "version 4 (random), 7 (time-ordered) or 8 (custom)")]
     [InlineData("r: regex = '(['", "the pattern is invalid at character 2. Unterminated [] set.")]
     [InlineData("r: regex = '/a/q'", "flag")]
     [InlineData("p: password = 5", "needs a password")]

@@ -525,6 +525,7 @@ namespace KScript.Language.Analysis
             }
             CheckWithNames(e);
             CheckInheritedMembers(e);
+            if (IsModelElement(e)) CheckModelHooks(e);
             CheckMethodContract(e, instance);
             // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
             Scope typeScope = new Scope(inner, e.Span);

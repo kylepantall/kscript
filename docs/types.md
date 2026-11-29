@@ -29,7 +29,7 @@ The rest of this page covers each native type, the operators they support, value
 | --- | --- | --- | --- |
 | `email` | An address such as `joan@example.com`. | Spaces are trimmed and the domain is lowercased. | `.local`, `.domain` |
 | `handle` | `@` followed by letters, digits, `_`, `.` or `-`, up to 30 of them. | Lowercased. | `.name` (without the `@`) |
-| `uuid` | A UUID, versions 1 to 8, plus the nil and max UUIDs. | Lowercased to `8-4-4-4-12`. `urn:uuid:`, braces and 32 hex digits are read too. | `.version` |
+| `uuid` | A UUID, versions 1 to 8, plus the nil and max UUIDs. | Lowercased to `8-4-4-4-12`. `urn:uuid:`, braces and 32 hex digits are read too. | `.version`, `.timestamp` |
 | `regex` | A regular expression with flags `i`, `m`, `s` and `x`. | | `->test()`, `->match()`, `->match_all()`, `->replace()`, `->split()`, `.pattern`, `.flags` |
 | `password` | A secret. It never prints. | | `->hash()`, `->verify()`, `->needs_rehash()`, `->strength()`, `->is_strong()`, `->reveal()` |
 
@@ -82,7 +82,7 @@ echo "{ $id.version } { $key.version } { $key == @uuid(v: 8, name: 'joan@example
 
 To check whether text is a UUID, use `$text->is_a(uuid)`. Use `$text as uuid` to convert it and report invalid text as an error.
 
-`@uuid()` makes a random version 4 UUID. `@uuid(v: 8)` makes a version 8 UUID that is time-ordered. With `name:`, it is the same UUID every time for that name, and `namespace:` keeps names from different places apart.
+`@uuid()` makes a random version 4 UUID. `@uuid(v: 7)` makes a time-ordered version 7 UUID, the usual choice for database keys because new ones sort after old ones; its `.timestamp` is the time it was made. `@uuid(v: 8)` makes a version 8 UUID that is time-ordered too. With `name:`, it is the same UUID every time for that name, and `namespace:` keeps names from different places apart.
 
 A value of the wrong form fails where it is made, with a `Shape` error that says why:
 
@@ -124,7 +124,7 @@ echo "{ $pay } { $pay.brand }"
 
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
-| `url` | An absolute `http`, `https`, `ftp`, `ws` or `wss` URL. | The scheme and host are lowercased. | `.scheme`, `.host`, `.port`, `.path`, `.query`, `.fragment`, `.origin`, `->with_query(values)`, `->join(path)` |
+| `url` | An absolute `http`, `https`, `ftp`, `ws` or `wss` URL. | The scheme and host are lowercased. | `.scheme`, `.host`, `.port`, `.path`, `.query`, `.fragment`, `.origin`, `->with_query(values)`, `->without_query(keys...)`, `->with_path(path)`, `->with_fragment(text)`, `->join(path)` |
 | `domain` | A domain name such as `api.example.co.uk`. International names work. | Lowercased, without a trailing dot. | `.tld`, `.labels`, `->is_subdomain_of(domain)`, `->ascii()` |
 | `ip` | An IPv4 or IPv6 address. | Written the standard way: `2001:db8::1`. | `.version`, `->in(cidr)`, `.is_private`, `.is_loopback` |
 | `cidr` | A block of addresses, such as `10.0.0.0/8`. | Host bits are cleared: `10.1.2.3/8` is `10.0.0.0/8`. | `->contains(ip)`, `.network`, `.prefix`, `.size` |
@@ -158,7 +158,7 @@ echo "{ $pay } { $pay.brand }"
 
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
-| `duration` | A length of time: `1h30m`, `90s`, `2d`, ISO 8601 such as `PT1H30M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->plus(other)` |
+| `duration` | A length of time: `1h30m`, `90s`, `2d`, ISO 8601 such as `PT1H30M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.days`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->plus(other)`, `->minus(other)` |
 | `date_format` | How a date is written: `dd-MM-yyyy`, `d MMMM yyyy` or `HH:mm`. Every letter must mean something, so `YYYY-DD` fails with a hint. See [date formats](#date-formats). | | `.tokens`, `.has_date`, `.has_time`, `.example`, `->format(date)`, `->parse(text)` |
 | `cron` | A cron schedule of five fields, or `@daily`, `@hourly` and the like. | Lowercased. | `->next(after?)`, `->next_times(count, after?)` |
 | `color` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` or a CSS colour name. | `#rrggbb`, or `#rrggbbaa` with transparency. | `->rgb()`, `->hex()`, `->css()`, `->mix(other, amount?)`, `->lighten(amount?)`, `->darken(amount?)`, `.luminance`, `->contrast_ratio(other)` |

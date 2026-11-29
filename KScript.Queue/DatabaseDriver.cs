@@ -14,7 +14,7 @@ namespace KScript.Queueing
     /// claims a job in one write transaction that reads and takes the next due row, so only one worker ever gets it. Failed jobs go to
     /// kscript_failed_jobs, and unique-job locks to kscript_job_locks. The tables are made when first needed.
     /// </summary>
-    public sealed class DatabaseQueueDriver : IQueueDriver
+    public sealed partial class DatabaseQueueDriver : IQueueDriver
     {
         internal const string JobsTable = QueueSettings.DefaultJobsTable;
         internal const string FailedTable = QueueSettings.DefaultFailedTable;
@@ -23,7 +23,7 @@ namespace KScript.Queueing
         private static readonly ConcurrentDictionary<(Database, string), bool> Ready = new ConcurrentDictionary<(Database, string), bool>();
 
         private readonly Database db;
-        private readonly string jobs, failed, locks;
+        private readonly string jobs, failed, locks, batches;
         private readonly bool autoCreate;
 
         internal DatabaseQueueDriver(string name, Database db, QueueSettings.Connection settings = null)
@@ -33,6 +33,7 @@ namespace KScript.Queueing
             jobs = settings?.JobsTable ?? JobsTable;
             failed = settings?.FailedTable ?? FailedTable;
             locks = settings?.LocksTable ?? LocksTable;
+            batches = settings?.BatchesTable ?? QueueSettings.DefaultBatchesTable;
             autoCreate = settings?.AutoCreate ?? true;
         }
 
@@ -150,6 +151,9 @@ namespace KScript.Queueing
                     Array.Empty<TableIndex>(), ifMissing: true))
                 .Concat(d.CreateTable(locks,
                     new[] { $"{Q("key")} {key} PRIMARY KEY", $"{Q("until")} {number} NOT NULL" },
+                    Array.Empty<TableIndex>(), ifMissing: true))
+                .Concat(d.CreateTable(batches,
+                    new[] { $"{Q("id")} {key} PRIMARY KEY", $"{Q("created_at")} {number} NOT NULL", $"{Q("payload")} {text} NOT NULL" },
                     Array.Empty<TableIndex>(), ifMissing: true)))
             {
                 db.Execute(null, new SqlStatement(sql, Array.Empty<object>()));

@@ -1,0 +1,92 @@
+import KScript.AI
+import KScript.Terminal
+
+fn triage(report: string) =>
+  @llm("Triage: { $report }", schema: { category: 'bug|feature' })
+
+fn import_files(files: list) {
+  progress(into: bar, total: $files->count()) "Importing"
+  for _file in $files {
+    $bar->advance()
+  }
+  return $bar.current
+}
+
+fn pick_toppings() {
+  menu(
+    into: picks,
+    options: ['Cheese', 'Ham', 'Olives'],
+    multiple: true,
+    at: where
+  ) "Toppings?"
+  return { picks: $picks, where: $where }
+}
+
+describe(name: 'Checks for floats and partial structures') {
+  test(name: 'close_to allows for floating point error') {
+    expect(0.1 + 0.2, close_to: 0.3)
+    expect(13 / 3, close_to: 4.33, within: 0.01)
+    expect_error(type: Assertion, contains: 'within 0.001 of 4') {
+      expect(4.1, close_to: 4, within: 0.001)
+    }
+  }
+
+  test(name: 'has matches a subset of a map, nested maps and each list item') {
+    order = {
+      id: 7,
+      status: 'paid',
+      customer: { name: 'Ann', email: 'ann@example.com' }
+    }
+    expect($order, has: { status: 'paid', customer: { name: 'Ann' } })
+    expect(
+      [{ id: 1, active: true }, { id: 2, active: true }],
+      has: { active: true }
+    )
+    expect_error(type: Assertion, contains: "'customer.name' is 'Ann'") {
+      expect($order, has: { customer: { name: 'Bo' } })
+    }
+    expect_error(type: Assertion, contains: 'item 1') {
+      expect([{ active: true }, { active: false }], has: { active: true })
+    }
+  }
+}
+
+describe(name: 'A fake language model') {
+  test(name: 'answers in order and keeps the prompts') {
+    fake = @fake_llm([{ category: 'bug' }, 'Hello'])
+    expect(@triage('It crashes'), has: { category: 'bug' })
+    expect(@llm('Say hello'), same: 'Hello')
+    expect($fake->prompts(), same: ['Triage: It crashes', 'Say hello'])
+    expect($fake->count(), same: 2)
+    expect_error(type: AI, contains: 'Once more') {
+      @llm('Once more')
+    }
+  }
+
+  test(name: 'a function answers each prompt, in a chat too') {
+    @fake_llm(fn(prompt) => "You said { $prompt }")
+    chat = @chat('Be brief.')
+    expect($chat->ask('hi'), same: 'You said hi')
+    expect($chat.history->count(), same: 2)
+  }
+}
+
+describe(name: 'Terminal progress and multiple choice') {
+  test(name: 'a progress bar finishes with one line when output is piped') {
+    capture(into: out) {
+      expect(@import_files(['a.csv', 'b.csv', 'c.csv']), same: 3)
+    }
+    expect($out, contains: 'Importing (3)')
+    expect($out, contains: 'DONE')
+  }
+
+  test(name: 'a multiple menu stores every chosen item in order') {
+    capture(into: out, input: '3, 1') {
+      expect(
+        @pick_toppings(),
+        same: { picks: ['Cheese', 'Olives'], where: [0, 2] }
+      )
+    }
+    expect($out, contains: 'Toppings?')
+  }
+}

@@ -127,8 +127,20 @@ namespace KScript.AI
             p.Field(KType.Chat, "model", KType.String, "The model the chat uses.");
             p.Field(KType.Chat, "system", KType.String, "The system prompt, or null.");
             p.Method(KType.Chat, "reset", "", "Forgets the conversation (keeps the system prompt).", KType.Chat, Chat("reset"));
+            p.Command("fake_llm", "replies: list|fn", "For tests: from now on in this run, @llm, llm and $chat->ask() answer from replies instead of asking Claude: a list used in order, or fn(prompt) => answer. A map reply answers a question with a schema. `$fake->prompts()` lists what was asked.",
+                KType.FakeLlm, c =>
+                {
+                    var fake = new FakeLanguageModel(c.Need(0), c);
+                    c.Host.Items[ModelKey] = fake;
+                    return fake;
+                });
+            FakeMethod(p, "prompts", "The prompts the script sent, oldest first: the text of each question.", KType.List);
+            FakeMethod(p, "count", "How many times the script asked the model.", KType.Number);
             p.Examples(
                 ("chat->ask", "<let name=\"chat\" value=\"@chat('Answer in one word.')\" />\n<echo>{ $chat->ask('What colour is the sky?') }</echo>\n<echo>{ $chat->ask('And grass?') }</echo>\n<let name=\"rating\" value=\"$chat->ask('Rate this review: Loved it!', schema: { stars: 'int 1-5' })\" />\n<echo>{ $rating.stars } stars</echo>"),
+                ("@fake_llm", "<let name=\"fake\" value=\"@fake_llm(['Paris'])\" />\n<echo>{ @llm('What is the capital of France?') }</echo>\n<echo>{ $fake->prompts() }</echo>"),
+                ("fake_llm->prompts", "<let name=\"fake\" value=\"@fake_llm(fn(prompt) => $prompt->upper())\" />\n<do>@llm('hello')</do>\n<echo>{ $fake->prompts() }</echo>"),
+                ("fake_llm->count", "<let name=\"fake\" value=\"@fake_llm(['One', 'Two'])\" />\n<do>@llm('First?')</do>\n<echo>{ $fake->count() }</echo>"),
                 ("chat->reset", "<let name=\"chat\" value=\"@chat('You are a helpful assistant.')\" />\n<do>$chat->ask('Remember the number 7.')</do>\n<do>$chat->reset()</do>\n<echo>{ $chat.history->count() } messages</echo>"));
 
             p.Element(new ElementInfo("llm", "Sends its text as a prompt to a language model (Claude) and stores the answer. @llm(prompt, ...) takes the same options and returns the answer instead, for a prompt that is already a value.", ContentKind.Template,
@@ -166,6 +178,9 @@ namespace KScript.AI
                 return null;
             });
         }
+
+        private static void FakeMethod(PackageBuilder p, string name, string description, string returns) =>
+            p.Method(KType.FakeLlm, name, "", description, returns, (t, c) => ((FakeLanguageModel)t).TryCallMethod(c, name, out object r) ? r : null);
 
         private static MethodHandler Chat(string name) => (t, c) => ((ChatValue)t).TryCallMethod(c, name, out object r) ? r : null;
 

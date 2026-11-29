@@ -116,7 +116,7 @@ internal sealed class FunctionErrors
     }
 
     // These bodies are invoked later by the test runner, HTTP server or runtime, outside script entry.
-    private static bool Deferred(MarkupElement element) => element.Name is "fn" or "type" or "model" or "enum" or "error" or "extend" or "job"
+    private static bool Deferred(MarkupElement element) => element.Name is "fn" or "type" or "model" or "enum" or "error" or "extend" or "job" or "event"
         or "test" or "describe" or "before_each" or "after_each" or "Routes" or "KScript.Routes" or "Migration" or "on";
 
     private void CheckBoundary(DocumentAnalysis analysis, MarkupElement statement)

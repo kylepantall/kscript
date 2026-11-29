@@ -19,7 +19,7 @@ namespace KScript.Queueing
 
         protected override void Register(PackageBuilder p)
         {
-            p.Element(new ElementInfo("job", "Declares a job: work to do later, on a queue, by `kscript worker`. Its fields are the data it needs, typed like a <type>'s; `fn handle()` does the work and sees the fields as variables. `SendWelcome(user_id: 7)->dispatch()` queues one. An error in handle is retried after its backoff until its tries run out; then `fn failed(err)` runs and the job is kept with the failed jobs (`kscript queue failed`).",
+            p.Element(new ElementInfo("job", "Declares a job: work to do later, on a queue, by `kscript worker`. Its fields are the data it needs, typed like a <type>'s; `fn handle()` does the work and sees the fields as variables. `SendWelcome(user_id: 7)->dispatch()` queues one. An error in handle is retried after its backoff until its tries run out; then `fn failed(err)` runs and the job is kept with the failed jobs (`kscript queue failed`). `fn middleware()` gives what runs around each attempt, such as `[@without_overlapping()]`.",
                 ContentKind.Statements,
                 new A("name", K.DeclareVariable, "The job's name, starting with a capital letter: SendWelcome, BuildReport.", true),
                 new A("queue", K.Text, "The queue it goes on, unless the dispatch names one. Defaults to default."),
@@ -32,6 +32,7 @@ namespace KScript.Queueing
                 new A("unique_by", K.Text, "The fields that make two dispatches the same for unique_for: [user_id]. Defaults to all of them.") { NameList = true, Type = "Self.fields[]" },
                 new A("retry_on", K.ErrorType, "Only errors of these types are retried: [Timeout, Network]. Others fail the job at once."),
                 new A("fail_on", K.ErrorType, "Errors of these types fail the job at once, without more tries: [Validation, NotFound]."),
+                new A("listens_to", K.Text, "An event the job listens to: each @dispatch_event() of it queues the job, with its fields filled from the event's.") { IsName = true },
                 new A("fields", K.Fields, "The fields on one line, like fn params: `user_id: int, email: email`. Bigger jobs list them one per line."),
                 new A("description", K.Text, "What the job does, shown on hover."))
             {
@@ -41,10 +42,42 @@ namespace KScript.Queueing
             {
                 JobType type = DeclareJob(run);
                 run.Scope.Declare(type.Name, type, isConst: true);
+                if (run.Raw("listens_to") is string listensTo) Events.AddJob(run, type, listensTo.Trim());
                 return null;
             });
 
             ScheduleElements.Register(p);
+            p.Element(new ElementInfo("event", "Declares an event: something that happened in the app, with the fields its listeners need, typed like a <type>'s. Keep events in the project's events folder. `@dispatch_event(OrderPlaced(order_id: $order.id))` tells every listener: each `listener for OrderPlaced { }` function, and each job declared with `listens_to: OrderPlaced`, which is queued.",
+                ContentKind.Statements,
+                new A("name", K.DeclareVariable, "The event's name, starting with a capital letter and saying what happened: OrderPlaced, UserSignedUp.", true),
+                new A("fields", K.Fields, "The fields on one line, like fn params: `order_id: int, total: number`. Bigger events list them one per line."),
+                new A("description", K.Text, "What happened, shown on hover."))
+            {
+                Context = ElementContext.Script,
+                Example = "<event name=\"OrderPlaced\">\n  <field name=\"order_id\" type=\"int\" />\n</event>\n<echo>{ OrderPlaced(order_id: 7).order_id }</echo>",
+            }, run =>
+            {
+                RecordType type = Events.Declare(run);
+                run.Scope.Declare(type.Name, type, isConst: true);
+                return null;
+            });
+
+            p.Element(new ElementInfo("listener", "Listens for an event. Each <fn> inside takes the event and runs, in order, when @dispatch_event() dispatches it: `listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }`. An error in one stops the rest and reaches the dispatch. Keep listeners in the project's listeners folder, whose scripts run the first time an event is dispatched. Work that should happen later goes in a job with `listens_to: OrderPlaced` instead.",
+                ContentKind.Statements,
+                new A("for", K.Text, "The event it listens for.", true) { IsName = true },
+                new A("description", K.Text, "What the listener does, shown on hover."))
+            {
+                Context = ElementContext.Script,
+                Example = "<event name=\"OrderPlaced\">\n  <field name=\"order_id\" type=\"int\" />\n</event>\n<listener for=\"OrderPlaced\">\n  <fn name=\"log_order\" params=\"event: OrderPlaced\">\n    <echo>Order { $event.order_id } placed</echo>\n  </fn>\n</listener>\n<do>@dispatch_event(OrderPlaced(order_id: 7))</do>",
+            }, run =>
+            {
+                Events.DeclareListener(run);
+                return null;
+            });
+
+            p.Command("dispatch_event", "event: record", "Tells every listener of an event: runs each `listener for` function with it, in order, then queues each job that `listens_to` it (after the transaction commits, inside one). Returns how many listeners it reached. Not @emit_event(), which sends an event to the browser.",
+                KType.Number, Events.Dispatch,
+                "<event name=\"OrderPlaced\">\n  <field name=\"order_id\" type=\"int\" />\n</event>\n<listener for=\"OrderPlaced\">\n  <fn name=\"log_order\" params=\"event: OrderPlaced\">\n    <echo>Order { $event.order_id } placed</echo>\n  </fn>\n</listener>\n<echo>{ @dispatch_event(OrderPlaced(order_id: 7)) } listener</echo>");
 
             p.Command("chain", "jobs: list", "Jobs that run one after another: each starts when the one before it succeeds, and a failure stops the rest. `@chain([ImportCsv(path: $f), RebuildIndex()])->dispatch()`.",
                 KType.Chain, c =>
@@ -52,6 +85,30 @@ namespace KScript.Queueing
                     List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @chain() isn't a job, but {Values.Describe(j)}.", "Type")).ToList();
                     if (jobs.Count == 0) throw c.Error("@chain() needs at least one job.", "Argument");
                     return new ChainValue(jobs);
+                });
+
+            p.Command("batch", "jobs: list", "Jobs dispatched together, whose progress the queue keeps: `@batch($rows->map(fn(r) => ImportRow(id: $r.id)))->then(ImportDone())->catch(ImportFailed())->dispatch()`. then runs when every job succeeded, catch at the first failure, and finally when all have run. `->dispatch()` returns the batch; `@queue()->batch($batch.id).progress` reads how far it has got.",
+                KType.Batch, c =>
+                {
+                    List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @batch() isn't a job, but {Values.Describe(j)}.", "Type")).ToList();
+                    return new BatchValue(jobs);
+                });
+
+            p.Command("without_overlapping", "key?: string, release_after?: duration, expires?: duration", "Job middleware, for fn middleware(): only one job of this type with the same key runs at a time; another goes back on its queue for release_after (10s by default) without using up a try. expires frees the key if a worker stops while holding it (the job's timeout by default).",
+                KType.JobMiddleware, c => new JobMiddleware("without_overlapping", c.Arg(0, "key") is object key ? Values.ToStr(key) : null)
+                {
+                    ReleaseAfter = c.Arg(1, "release_after") is object after ? Durations.Seconds(after, "release_after") : 10,
+                    Expires = c.Arg(2, "expires") is object expires ? Durations.Seconds(expires, "expires") : null,
+                });
+
+            p.Command("rate_limited", "key: string, limit: number, per: duration", "Job middleware, for fn middleware(): at most limit jobs with this key start in each period, across every worker: `@rate_limited('mail', limit: 10, per: 1m)`. A job over the limit goes back on its queue until the next period, without using up a try.",
+                KType.JobMiddleware, c =>
+                {
+                    double limit = c.Num(1, 0);
+                    if (limit < 1 || limit != Math.Floor(limit) || limit > 10_000) throw c.Error("limit should be a whole number from 1 to 10000.", "Argument");
+                    double per = Durations.Seconds(c.Arg(2, "per") ?? throw c.Error("@rate_limited() needs per:, such as per: 1m.", "Argument"), "per");
+                    if (per <= 0) throw c.Error("per should be more than 0 seconds.", "Argument");
+                    return new JobMiddleware("rate_limited", c.Str(0)) { Limit = (int)limit, Per = per };
                 });
 
             p.Command("queue", "name?: string, connection?: string", "A queue, to look at or empty: `@queue('mail')->size()`. Defaults to the default queue of the default connection.",
@@ -80,18 +137,27 @@ namespace KScript.Queueing
                     return fake;
                 });
 
-            Method(p, KType.Job, "dispatch", "(delay: duration | at: date)?, queue?: string(min: 1), connection?: string(min: 1)", "Queues the job and returns what was queued: { id, job, queue, connection, available_at }. delay (10m) or at (a date) make it wait; null when a unique job is already queued.", KType.Map);
+            Method(p, KType.Job, "dispatch", "(delay: duration | at: date)?, queue?: string(min: 1), connection?: string(min: 1), after_commit?: bool", "Queues the job and returns what was queued: { id, job, queue, connection, available_at }. delay (10m) or at (a date) make it wait; null when a unique job is already queued. Inside a transaction the job is queued when it commits, and dropped if it rolls back; not after_commit queues it at once.", KType.Map);
             Method(p, KType.Job, "run", "", "Runs the job's handle now, here, without a queue. Errors reach the caller.", KType.Any);
-            Method(p, KType.Chain, "dispatch", "(delay: duration | at: date)?, queue?: string(min: 1), connection?: string(min: 1)", "Queues the first job of the chain; each of the others is queued when the one before it succeeds.", KType.Map);
+            Method(p, KType.Chain, "dispatch", "(delay: duration | at: date)?, queue?: string(min: 1), connection?: string(min: 1), after_commit?: bool", "Queues the first job of the chain; each of the others is queued when the one before it succeeds. Inside a transaction it waits for the commit, as a job does.", KType.Map);
             Method(p, KType.Chain, "run", "", "Runs the jobs now, here, one after another.", KType.Null);
             Method(p, KType.Chain, "count", "", "How many jobs are in the chain.", KType.Number);
+            Method(p, KType.Batch, "then", "job: job", "The job to dispatch once every job of the batch has succeeded. Returns the batch, to chain.", KType.Batch);
+            Method(p, KType.Batch, "catch", "job: job", "The job to dispatch when the first job of the batch fails. Returns the batch, to chain.", KType.Batch);
+            Method(p, KType.Batch, "finally", "job: job", "The job to dispatch once every job of the batch has run, whether or not they succeeded. Returns the batch, to chain.", KType.Batch);
+            Method(p, KType.Batch, "dispatch", "queue?: string(min: 1), connection?: string(min: 1), after_commit?: bool", "Queues the batch's jobs and returns the batch, with its id. Inside a transaction it waits for the commit, as a job does. On the sync connection the jobs run now.", KType.Batch);
+            foreach ((string field, string type, string description) in BatchValue.Fields) p.Field(KType.Batch, field, type, description);
+            p.Field(KType.JobMiddleware, "kind", KType.String, "without_overlapping or rate_limited.");
+            p.Field(KType.JobMiddleware, "key", KType.String, "The key the middleware counts or locks by, or null.");
             p.Field(KType.Queue, "name", KType.String, "The queue's name.");
             p.Field(KType.Queue, "connection", KType.String, "The connection the queue is on.");
             Method(p, KType.Queue, "size", "", "How many jobs are waiting, including delayed ones.", KType.Number);
             Method(p, KType.Queue, "waiting", "", "The waiting jobs: id, job, queue, fields, attempts, available_at.", KType.List);
             Method(p, KType.Queue, "failed", "", "The jobs of this queue that failed: id, job, fields, attempts, failed_at and error.", KType.List);
-            Method(p, KType.Queue, "clear", "", "Removes every waiting job and returns how many there were.", KType.Number);
-            Method(p, KType.Queue, "retry", "id: string", "Puts a failed job back on its queue, with its tries reset. True when there was one with that id.", KType.Bool);
+            Method(p, KType.Queue, "clear", "failed?: bool", "Removes every waiting job and returns how many there were. With failed, deletes every failed job of this queue instead, as kscript queue delete --all does.", KType.Number);
+            Method(p, KType.Queue, "retry", "id?: string, all?: bool", "Puts a failed job back on its queue, with its tries reset: true when there was one with that id. With all, puts back every failed job of this queue, as kscript queue retry --all does: true when there was one.", KType.Bool);
+            Method(p, KType.Queue, "remove", "id: string", "Deletes a failed job of this queue for good, as kscript queue delete does. True when there was one with that id.", KType.Bool);
+            Method(p, KType.Queue, "batch", "id: string", "A batch dispatched on this connection, as the queue has it now, or null: `@queue()->batch($id).progress`.", KType.Batch);
             Method(p, KType.FakeQueue, "pushed", "job?", "The jobs dispatched so far, or only those of one job type: pushed(SendWelcome).", KType.List);
             Method(p, KType.FakeQueue, "dispatches", "job?", "What each dispatch asked for: job, queue, connection, delay, available_at.", KType.List);
             Method(p, KType.FakeQueue, "count", "", "How many jobs were dispatched.", KType.Number);
@@ -102,7 +168,14 @@ namespace KScript.Queueing
             p.Examples(
                 ("@chain", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><echo>Step { $n }</echo></fn>\n</job>\n<do>@chain([Step(n: 1), Step(n: 2)])->run()</do>"),
                 ("@queue", "<echo>{ @queue('mail', connection: 'memory')->size() } waiting</echo>"),
-                ("@release_job", "<job name=\"Poll\">\n  <fn name=\"handle\">\n    <do>@release_job(after: 30s)</do>\n  </fn>\n</job>\n<do>Poll()->run()</do>"),
+                ("@batch", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><echo>Step { $n }</echo></fn>\n</job>\n<job name=\"Done\">\n  <fn name=\"handle\"><echo>All done</echo></fn>\n</job>\n<let name=\"batch\" value=\"@batch([Step(n: 1), Step(n: 2)])->then(Done())->dispatch()\" />\n<echo>{ $batch.progress }%</echo>"),
+                ("@without_overlapping", "<job name=\"Import\" fields=\"user_id: int\">\n  <fn name=\"middleware\" value=\"[@without_overlapping(&quot;import-{$user_id}&quot;)]\" />\n  <fn name=\"handle\"><echo>Importing for { $user_id }</echo></fn>\n</job>\n<do>Import(user_id: 7)->run()</do>"),
+                ("@rate_limited", "<job name=\"Send\" fields=\"to: string\">\n  <fn name=\"middleware\" value=\"[@rate_limited('mail', limit: 10, per: 1m)]\" />\n  <fn name=\"handle\"><echo>Sending to { $to }</echo></fn>\n</job>\n<do>Send(to: 'joan@example.com')->run()</do>"),
+                ("batch->then", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><echo>Step { $n }</echo></fn>\n</job>\n<job name=\"Done\">\n  <fn name=\"handle\"><echo>All done</echo></fn>\n</job>\n<do>@batch([Step(n: 1)])->then(Done())->dispatch()</do>"),
+                ("batch->catch", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><if test=\"$n == 2\"><do>@fail_job('bad row')</do></if></fn>\n</job>\n<job name=\"Report\">\n  <fn name=\"handle\"><echo>A step failed</echo></fn>\n</job>\n<let name=\"batch\" value=\"@batch([Step(n: 1), Step(n: 2)])->catch(Report())->dispatch()\" />\n<echo>{ $batch.failed_count } failed</echo>"),
+                ("batch->finally", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><echo>Step { $n }</echo></fn>\n</job>\n<job name=\"Tidy\">\n  <fn name=\"handle\"><echo>Tidied up</echo></fn>\n</job>\n<do>@batch([Step(n: 1)])->finally(Tidy())->dispatch()</do>"),
+                ("batch->dispatch", "<job name=\"Step\" fields=\"n: int\">\n  <fn name=\"handle\"><echo>Step { $n }</echo></fn>\n</job>\n<let name=\"batch\" value=\"@batch([Step(n: 1), Step(n: 2)])->dispatch()\" />\n<echo>{ $batch.processed } of { $batch.total }</echo>"),
+                                ("@release_job", "<job name=\"Poll\">\n  <fn name=\"handle\">\n    <do>@release_job(after: 30s)</do>\n  </fn>\n</job>\n<do>Poll()->run()</do>"),
                 ("@fail_job", "<job name=\"Check\" fields=\"n: int\">\n  <fn name=\"handle\">\n    <if test=\"$n lt 0\"><do>@fail_job('n must not be negative')</do></if>\n  </fn>\n</job>\n<try>\n  <do>Check(n: -1)->run()</do>\n  <catch as=\"err\"><echo>{ $err.message }</echo></catch>\n</try>"),
                 ("@fake_queue", "<job name=\"Hello\" fields=\"who: string\">\n  <fn name=\"handle\"><echo>Hello { $who }</echo></fn>\n</job>\n<let name=\"q\" value=\"@fake_queue()\" />\n<do>Hello(who: 'Joan')->dispatch()</do>\n<echo>{ $q->count() } queued</echo>\n<do>$q->run_all()</do>"),
                 ("job->dispatch", "<job name=\"Hello\" fields=\"who: string\">\n  <fn name=\"handle\"><echo>Hello { $who }</echo></fn>\n</job>\n<do>@fake_queue()</do>\n<let name=\"queued\" value=\"Hello(who: 'Joan')->dispatch(delay: 10m, queue: 'high')\" />\n<echo>{ $queued.queue }</echo>"),
@@ -113,8 +186,10 @@ namespace KScript.Queueing
                 ("queue->size", "<echo>{ @queue('default', connection: 'memory')->size() }</echo>"),
                 ("queue->waiting", "<echo>{ @queue('default', connection: 'memory')->waiting()->count() }</echo>"),
                 ("queue->failed", "<echo>{ @queue('default', connection: 'memory')->failed()->count() }</echo>"),
-                ("queue->clear", "<echo>{ @queue('default', connection: 'memory')->clear() } removed</echo>"),
-                ("queue->retry", "<echo>{ @queue('default', connection: 'memory')->retry('no-such-id') }</echo>"),
+                ("queue->clear", "<echo>{ @queue('default', connection: 'memory')->clear() } removed, { @queue('default', connection: 'memory')->clear(failed) } failed deleted</echo>"),
+                ("queue->retry", "<echo>{ @queue('default', connection: 'memory')->retry('no-such-id') } { @queue('default', connection: 'memory')->retry(all) }</echo>"),
+                ("queue->remove", "<echo>{ @queue('default', connection: 'memory')->remove('no-such-id') }</echo>"),
+                ("queue->batch", "<echo>{ @queue('default', connection: 'memory')->batch('no-such-id') ?? 'none' }</echo>"),
                 ("fake_queue->pushed", "<job name=\"Hello\" fields=\"who: string\">\n  <fn name=\"handle\"><echo>Hello { $who }</echo></fn>\n</job>\n<let name=\"q\" value=\"@fake_queue()\" />\n<do>Hello(who: 'Joan')->dispatch()</do>\n<echo>{ $q->pushed(Hello)[0].who }</echo>"),
                 ("fake_queue->dispatches", "<job name=\"Hello\" fields=\"who: string\">\n  <fn name=\"handle\"><echo>Hello { $who }</echo></fn>\n</job>\n<let name=\"q\" value=\"@fake_queue()\" />\n<do>Hello(who: 'Joan')->dispatch(delay: 60s)</do>\n<echo>{ $q->dispatches()[0].delay }</echo>"),
                 ("fake_queue->count", "<let name=\"q\" value=\"@fake_queue()\" />\n<echo>{ $q->count() }</echo>"),
@@ -176,10 +251,17 @@ namespace KScript.Queueing
             fields.OwnMethods.TryGetValue("handle", out MarkupElement handle);
             if (handle == null) throw run.Error($"<job name=\"{name}\"> needs a handle function that does its work: fn handle() {{ ... }}.", null, "Syntax");
             fields.OwnMethods.TryGetValue("failed", out MarkupElement failed);
-            string other = fields.OwnMethods.Keys.FirstOrDefault(k => k is not ("handle" or "failed"));
-            if (other != null) throw run.Error($"A job has two functions, handle and failed, not {other}. Put helpers outside the job.", null, "Syntax");
-            return new JobType(name, run.Raw("description"), fields, options, handle, failed, run.Scope, run.Module);
+            fields.OwnMethods.TryGetValue("middleware", out MarkupElement middleware);
+            string other = fields.OwnMethods.Keys.FirstOrDefault(k => !JobFunctions.Contains(k));
+            if (other != null) throw run.Error(NotAJobFunction(other), null, "Syntax");
+            return new JobType(name, run.Raw("description"), fields, options, handle, failed, run.Scope, run.Module, middleware);
         }
+
+        /// <summary>The functions a job may declare: handle does the work, failed runs when it gives up, middleware runs around each attempt.</summary>
+        public static readonly IReadOnlyList<string> JobFunctions = new[] { "handle", "failed", "middleware" };
+
+        /// <summary>The words for any other function inside a job.</summary>
+        public static string NotAJobFunction(string name) => $"A job has three functions, handle, failed and middleware, not {name}. Put helpers outside the job.";
 
         private static string NonEmpty(ElementRun run, string attribute, string value) =>
             string.IsNullOrWhiteSpace(value) ? throw run.Error($"{attribute} can't be empty.", attribute, "Syntax") : value.Trim();

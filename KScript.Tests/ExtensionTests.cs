@@ -30,14 +30,14 @@ public class ExtensionTests
     public void ExtendAddsMethodsToBuiltInTypes()
     {
         string output = RunCode(
-            "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_weekend() => $this->format('ddd') in ['Sat', 'Sun']\n}\n"
+            "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n"
             + "extend list {\n  fn second() => $this[1]\n}\n"
             + "extend int {\n  fn double(by = 2) => $this * $by\n}\n"
             + "extend string {\n  fn slug() => $this->lower()->replace(' ', '-')\n}\n"
             + "extend map {\n  fn size() => $this->keys()->count()\n}\n"
-            + "echo \"{ '2026-11-21'->to_date()->json() } { '2026-11-21'->to_date()->is_weekend() } { [1, 2, 3]->second() }\"\n"
+            + "echo \"{ '2026-11-25'->to_date()->json() } { '2026-11-25'->to_date()->is_payday() } { [1, 2, 3]->second() }\"\n"
             + "echo \"{ 4->double() } { 4->double(by: 3) } { 4 |> double() } { 'Hello World'->slug() } { { a: 1 }->size() }\"\n");
-        Assert.Equal("2026-11-21 true 2\n8 12 8 hello-world 1\n", output);
+        Assert.Equal("2026-11-25 true 2\n8 12 8 hello-world 1\n", output);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class ExtensionTests
     public void ExtensionMethodsCanHaveBodies()
     {
         Assert.Equal("weekday\n", RunCode(
-            "extend date {\n  fn kind() {\n    if $this->format('ddd') in ['Sat', 'Sun'] {\n      return 'weekend'\n    }\n    return 'weekday'\n  }\n}\necho '2026-11-20'->to_date()->kind()\n"));
+            "extend date {\n  fn kind() {\n    if $this.day == 25 {\n      return 'weekend'\n    }\n    return 'weekday'\n  }\n}\necho '2026-11-20'->to_date()->kind()\n"));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class ExtensionTests
     [Fact]
     public void ExtensionMethodsOnlyApplyWhereDeclared()
     {
-        Assert.Contains("Dates have no method ->is_weekend()", Fails("<echo>{ @today()->is_weekend() }</echo>").Message);
+        Assert.Contains("Dates have no method ->is_payday()", Fails("<echo>{ @today()->is_payday() }</echo>").Message);
     }
 
     [Fact]

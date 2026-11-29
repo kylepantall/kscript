@@ -21,12 +21,12 @@ namespace KScript.Scaffolding
         public const string Name = "queue";
 
         /// <summary>What kscript publish lists for it.</summary>
-        public const string Summary = "The tables the database queue keeps its jobs, failed jobs and locks in, as a migration.";
+        public const string Summary = "The tables the database queue keeps its jobs, failed jobs, locks and batches in, as a migration.";
 
         private const string FileSuffix = "_create_queue_tables";
 
         /// <summary>The migration's .kscript text for these table names.</summary>
-        public static string Migration(string connection, string jobs, string failed, string locks) => $$"""
+        public static string Migration(string connection, string jobs, string failed, string locks, string batches = QueueSettings.DefaultBatchesTable) => $$"""
             // Written by kscript publish queue: the tables the {{connection}} queue keeps its jobs in.
             // To rename one, change it here and in queue.connections.{{connection}}.tables in kscript.json,
             // then run kscript db migrate.
@@ -50,6 +50,11 @@ namespace KScript.Scaffolding
               CreateTable(name: '{{locks}}') {
                 Field(name: 'key', type: string, key)
                 Field(name: 'until', type: int)
+              }
+              CreateTable(name: '{{batches}}') {
+                Field(name: 'id', type: string, key)
+                Field(name: 'created_at', type: int)
+                Field(name: 'payload', type: string)
               }
             }
 
@@ -87,7 +92,7 @@ namespace KScript.Scaffolding
 
             string folder = (project.PathFor("migrations") ?? ProjectConfig.DefaultPaths["migrations"]).Replace('\\', '/').Trim('/');
             string rel = existing ?? folder + "/" + Scaffolder.Clock().ToString("yyyy_MM_dd_HHmmss", CultureInfo.InvariantCulture) + FileSuffix + ".kscript";
-            string text = Migration(connectionName, connection.JobsTable, connection.FailedTable, connection.LocksTable);
+            string text = Migration(connectionName, connection.JobsTable, connection.FailedTable, connection.LocksTable, connection.BatchesTable);
             string format = existing != null ? (MarkupParser.IsCodePath(existing) ? ScriptFormat.KScript : ScriptFormat.Xml) : ScriptFormat.Resolve(options, project);
             (rel, text) = ScriptFormat.Apply("migration.kscript", rel, text, format, FormatOptions.From(project));
 

@@ -469,7 +469,7 @@
           ]
         },
         {
-          "match": "\\b(policy)[ \\t]+(for)[ \\t]+([A-Za-z_]\\w*)",
+          "match": "\\b(policy|listener)[ \\t]+(for)[ \\t]+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "storage.type.kscript"
@@ -483,7 +483,7 @@
           }
         },
         {
-          "match": "\\b(type|model|enum|extend|error|job)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(type|model|enum|extend|error|job|event)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "storage.type.kscript"

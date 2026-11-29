@@ -181,6 +181,16 @@ namespace KScript.Syntax.Grammar
                 DeclaresType = true, Snippet = "extend ${1:string} {\n\tfn ${2:name}() => $0\n}",
                 Help = "Adds methods to a type. Write `extend string { fn example() => $this }`.",
             },
+            new Statement("event", Declaration)
+            {
+                DeclaresType = true, Snippet = "event ${1:OrderPlaced} {\n\t${2:order_id}: ${3:int}\n}",
+                Help = "Declares an app event (KScript.Queue). Write `event OrderPlaced { order_id: int }`, then `@dispatch_event(OrderPlaced(order_id: 7))`.",
+            },
+            new Statement("listener", Declaration)
+            {
+                Snippet = "listener for ${1:OrderPlaced} {\n\tfn ${2:send_receipt}(event: ${1:OrderPlaced}) {\n\t\t$0\n\t}\n}",
+                Help = "Listens for an event (KScript.Queue). Write `listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }`.",
+            },
             new Statement("policy", Declaration)
             {
                 DeclaresType = true, Snippet = "policy for ${1:Post} {\n\tfn ${2:update}(user: User, ${3:post}: ${1:Post}) => $0\n}",

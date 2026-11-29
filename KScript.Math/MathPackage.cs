@@ -127,6 +127,20 @@ namespace KScript.Mathematics
             p.Command("average", "values...", "The mean of the numbers (or of one list).", KType.Number, c => NonEmpty(c).Average());
             p.Command("median", "values...", "The middle number (or the mean of the two middle numbers).", KType.Number, c => Median(NonEmpty(c)));
             p.Command("stdev", "values...", "The population standard deviation.", KType.Number, c => StdDev(NonEmpty(c)));
+            p.Command("variance", "values...", "The population variance: the mean of the squared distances from the mean.", KType.Number, c => Variance(NonEmpty(c)));
+            p.Command("mode", "values...", "The number that occurs most often. When several tie, the smallest of them.", KType.Number, c =>
+                NonEmpty(c).GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key);
+            p.Command("percentile", "values: list, p: number", "The value below which p percent of the numbers fall, from 0 to 100, between neighbours when it falls between two: @percentile($times, 95).", KType.Number, c =>
+            {
+                double percent = c.Num(1);
+                if (percent < 0 || percent > 100) throw c.Error($"@percentile() needs p from 0 to 100, not {Values.FormatNumber(percent)}.", "Argument");
+                List<double> numbers = NonEmpty(c, c.List(0));
+                numbers.Sort();
+                double rank = percent / 100 * (numbers.Count - 1);
+                int below = (int)M.Floor(rank);
+                int above = M.Min(below + 1, numbers.Count - 1);
+                return numbers[below] + (numbers[above] - numbers[below]) * (rank - below);
+            });
 
             p.Method(KType.List, "median", "", "The middle number in the list.", KType.Number, (t, c) => Median(NonEmpty(c, (List<object>)t)));
             p.Method(KType.List, "stdev", "", "The population standard deviation of the list.", KType.Number, (t, c) => StdDev(NonEmpty(c, (List<object>)t)));
@@ -170,6 +184,9 @@ namespace KScript.Mathematics
                 ("@average", "@average(2, 4, 9)"),
                 ("@median", "@median(3, 1, 4, 1, 5)"),
                 ("@stdev", "@stdev(2, 4, 4, 4, 5, 5, 7, 9)->round(digits: 3)"),
+                ("@variance", "@variance(2, 4, 4, 4, 5, 5, 7, 9)"),
+                ("@mode", "@mode(3, 1, 4, 1, 5)"),
+                ("@percentile", "@percentile([12, 15, 20, 22, 30, 41, 95], 90)"),
                 ("list->median", "[3, 1, 4, 1, 5]->median()"),
                 ("list->stdev", "[2, 4, 4, 4, 5, 5, 7, 9]->stdev()->round(digits: 3)"),
                 ("number->sqrt", "16->sqrt()"));
@@ -220,10 +237,12 @@ namespace KScript.Mathematics
             return numbers.Count % 2 == 1 ? numbers[mid] : (numbers[mid - 1] + numbers[mid]) / 2;
         }
 
-        private static double StdDev(List<double> numbers)
+        private static double StdDev(List<double> numbers) => M.Sqrt(Variance(numbers));
+
+        private static double Variance(List<double> numbers)
         {
             double mean = numbers.Average();
-            return M.Sqrt(numbers.Sum(x => (x - mean) * (x - mean)) / numbers.Count);
+            return numbers.Sum(x => (x - mean) * (x - mean)) / numbers.Count;
         }
 
         /// <summary>How many metres one of the unit is.</summary>

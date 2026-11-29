@@ -184,6 +184,29 @@ import "jobs/send-welcome.kscript"
 SendWelcome(user_id: 8, email: 'ann@example.com')->dispatch(delay: 10m, queue: 'low')
 ```
 
+### Dispatching inside a transaction
+
+A job dispatched inside a [transaction](data.md#transactions) waits for it to commit. If the transaction rolls back, the job is dropped, so a worker never picks up a job for an order that was never saved:
+
+```kscript
+import KScript.Data
+import KScript.Queue
+import "jobs/orders.kscript"
+
+model Order {
+  total: number
+}
+
+fn place_order(total: number) {
+  order = Order->create(total: $total)
+  SendReceipt(order_id: $order.id)->dispatch()    // queued once the order is saved
+}
+
+$db->transaction(fn() => @place_order(25))
+```
+
+A transaction inside another waits for the outermost one, and a job dispatched in an inner transaction that rolls back is dropped with it. Write `->dispatch(not after_commit)` to queue the job at once anyway. The transaction a test runs in doesn't count, because it never commits.
+
 ### Running a job now
 
 `->run()` runs `handle` here and now, with no queue and no retries, and its errors reach the caller:
@@ -207,6 +230,137 @@ import "jobs/orders.kscript"
 
 @chain([ChargeCard(order_id: 42), ShipOrder(order_id: 42), SendReceipt(order_id: 42)])->dispatch()
 ```
+
+### Batches
+
+`@batch([...])` dispatches jobs together and keeps count as they finish, which suits work split into many small jobs, such as importing the rows of a file. Name a job to dispatch when the batch ends: `->then()` when every job succeeded, `->catch()` at the first failure, and `->finally()` once every job has run either way:
+
+```kscript
+import KScript.Queue
+import "jobs/import.kscript"
+
+batch = @batch($rows->map(fn(row) => ImportRow(id: $row.id)))
+  ->then(ImportFinished(file: $path))
+  ->catch(ImportFailed(file: $path))
+  ->dispatch()
+
+echo "Batch {$batch.id}: {$batch.total} rows"
+```
+
+The queue keeps each batch, so you can ask how far it has got from anywhere, such as a page that shows a progress bar. `@queue()->batch(id)` gives the batch as it is now, with `.total`, `.pending`, `.processed`, `.failed_count`, `.failed_ids`, `.progress` (0 to 100), `.is_finished` and `.finished_at`. Inside a batch's jobs, and its then, catch and finally jobs, `$job.batch_id` is its id:
+
+```kscript
+import KScript.Queue
+
+batch = @queue()->batch($id)
+echo "{$batch.progress}% done, {$batch.failed_count} failed"
+```
+
+A job that fails for good counts once, after its tries, and doesn't stop the others. On the `sync` connection the jobs run as the batch is dispatched; there, without a `->catch()` job, the first error reaches the caller once every job has run. `@fake_queue()` keeps a batch's jobs, with their `batch_id`, but doesn't run its then, catch or finally jobs.
+
+## Job middleware
+
+Middleware runs around each attempt at a job. A job lists its middleware in `fn middleware()`, which is worked out with the job's fields, so a key can include them:
+
+```kscript
+import KScript.Queue
+
+job ImportContacts {
+  user_id: int
+
+  fn middleware() => [@without_overlapping("contacts-{$user_id}"), @rate_limited('crm', limit: 10, per: 1m)]
+
+  fn handle() {
+    echo "Importing contacts for {$user_id}"
+  }
+}
+```
+
+`@without_overlapping(key)` runs one job of this type with the same key at a time. Another one goes back on its queue for `release_after` (10s by default) without using up a try. If a worker stops while it holds the key, the key is freed after `expires`, the job's timeout by default.
+
+`@rate_limited(key, limit:, per:)` lets at most `limit` jobs with that key start in each period, across every worker on the connection. A job over the limit goes back on its queue until the next period, without using up a try.
+
+A middleware can also be a function. It is given `next`, which runs the rest of the middleware and then `handle`, and decides whether to call it:
+
+```kscript
+import KScript.Queue
+
+job Sync {
+  fn middleware() => [fn(next) => @env('SYNC_PAUSED', 'no') == 'yes' ? null : $next()]
+
+  fn handle() {
+    echo 'Syncing'
+  }
+}
+```
+
+## Events and listeners
+
+An **event** says that something happened, such as an order being placed. The code that places the order dispatches the event, and **listeners** react to it: send a receipt, update a report, tell the warehouse. The order code doesn't need to know about any of them.
+
+Declare an event with `event`, and the fields its listeners need. Keep events in the project's `events` folder (`kscript make event OrderPlaced`):
+
+```kscript
+import KScript.Queue
+
+event OrderPlaced {
+  order_id: int
+  total: number
+}
+```
+
+A listener says what to do when an event is dispatched. Each function inside takes the event, and they run in order. Keep listeners in the `listeners` folder (`kscript make listener OrderPlaced`). The first `@dispatch_event()` runs the scripts there, so the code that dispatches doesn't import them:
+
+```kscript
+import KScript.Queue
+
+event OrderPlaced {
+  order_id: int
+  total: number
+}
+
+listener for OrderPlaced {
+  fn log_order(event: OrderPlaced) {
+    log "Order {$event.order_id} placed"
+  }
+
+  fn thank(event: OrderPlaced) {
+    echo "Thanks for spending {$event.total}"
+  }
+}
+
+reached = @dispatch_event(OrderPlaced(order_id: 7, total: 25))
+echo "{$reached} listeners"
+```
+
+`@dispatch_event(event)` returns how many listeners it reached. An error in a listener stops the ones after it, and reaches the code that dispatched the event. This is not `@emit_event()`, which sends an event to the browser in a [live page](web.md).
+
+### Queued listeners
+
+Work that shouldn't make the dispatch wait goes in a job declared with `listens_to`. Each dispatch of the event queues the job, with its fields filled from the event's fields of the same names. Inside a transaction, the job is queued when it commits, like any other dispatch:
+
+```kscript
+import KScript.Queue
+
+event OrderPlaced {
+  order_id: int
+  total: number
+}
+
+job SendReceipt(listens_to: OrderPlaced, queue: 'mail') {
+  order_id: int
+
+  fn handle() {
+    log "Sending the receipt for order {$order_id}"
+  }
+}
+
+queue = @fake_queue()
+@dispatch_event(OrderPlaced(order_id: 7, total: 25))
+echo $queue->count_of(SendReceipt)
+```
+
+Each field of the job must be one of the event's, or have a default.
 
 ## Controlling a running job
 
@@ -298,7 +452,7 @@ With no `connection`, it uses the default database: `data/app.sqlite` in the pro
 {
   "queue": {
     "connections": {
-      "database": { "driver": "database", "tables": { "jobs": "jobs", "failed": "failed_jobs", "locks": "job_locks" } }
+      "database": { "driver": "database", "tables": { "jobs": "jobs", "failed": "failed_jobs", "locks": "job_locks", "batches": "job_batches" } }
     }
   }
 }
@@ -364,7 +518,7 @@ mail = @queue('mail')
 echo "{ $mail->size() } emails waiting, { $mail->failed()->count() } failed"
 ```
 
-`@queue()` also has `->waiting()`, `->retry(id)` and `->clear()`.
+`@queue()` also has `->waiting()` and `->clear()` for the waiting jobs, and for the failed ones `->retry(id)`, `->retry(all)`, `->remove(id)` and `->clear(failed)`, as `kscript queue retry`, `retry --all`, `delete` and `delete --all` do.
 
 ## Testing jobs
 
