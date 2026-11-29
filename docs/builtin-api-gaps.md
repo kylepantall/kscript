@@ -23,7 +23,7 @@ This document tracks the built-in API work and the contracts that guided it. The
 Return structured route records for the current project. A page can filter these records for navigation, and a test can assert that a path is registered.
 
 ```text
-pages = @routes(kind: 'page')
+pages = @routes(kind: page)
 post = $pages->find(fn(entry) => $entry.path == '/posts/{slug}')
 echo $post.parameters                  // ['slug']
 ```
@@ -38,7 +38,7 @@ echo $post.parameters                  // ['slug']
 | `label_key`, `label` | Optional translation key and its resolved display text. See [Localized route labels](#localized-route-labels). |
 | `data` | Optional record made from a declared type. See [Typed route data](#typed-route-data). |
 
-- Default to both kinds. Support `kind: 'page'` and `kind: 'http'` so scripts can ask for one. Sites with no explicit route files still return their file-based pages.
+- Default to both kinds. Support `kind: page` and `kind: http` so scripts can ask for one. Sites with no explicit route files still return their file-based pages.
 - Use the same page exclusions and precedence as the live resolver. Keep one canonical entry for each page. Respect reserved directories, configured views, static assets, explicit route ownership, and HTML versus Markdown precedence. Represent dynamic patterns without inventing parameter values. The listing uses canonical paths without locale prefixes. A dynamic pattern remains in the listing when an explicit route shadows only some of its URLs.
 - Read route metadata from the current app's cached or in-flight route table. Listing from a request must not render a page, dispatch a controller, call middleware, or recursively load the route files. Define an outside-request path for project scripts and tests that follows the existing route-loading rules.
 - Keep introspection separate from authorization. A route listing can include protected patterns, so public navigation or sitemap code must choose what to expose. Leave handler internals and filesystem locations to development tooling.

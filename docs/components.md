@@ -695,7 +695,7 @@ Paste this block into `index.html` and click **Run**. The action sends text to t
 </live>
 ```
 
-Call `@stream()` more than once to send several chunks. The target must be rendered in the same component. Chunks append by default. Use `mode: 'replace'` for a progress label, and `html: true` only with markup you trust. A successful action normally replaces the preview with its final rendered fragment. Use `@skip_render()` to keep the streamed output. A failed action restores the pre-stream content. Actions that change session cookies, such as signing in or out, need a regular response.
+Call `@stream()` more than once to send several chunks. The target must be rendered in the same component. Chunks append by default. Use `mode: replace` for a progress label, and `html: true` only with markup you trust. A successful action normally replaces the preview with its final rendered fragment. Use `@skip_render()` to keep the streamed output. A failed action restores the pre-stream content. Actions that change session cookies, such as signing in or out, need a regular response.
 
 ## Portals
 

@@ -1,6 +1,6 @@
 import KScript.Math
 
 test(name: "generate a 128-bit hex key") {
-  key = @random_bytes(16, format: 'hex')
+  key = @random_bytes(16, format: hex)
   expect($key->count(), equals: 32)
 }
