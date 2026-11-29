@@ -115,6 +115,7 @@ namespace KScript.Language.Analysis
             CheckScriptRoot();
             CheckOneTypePerFile();
             CheckPolicies();
+            CheckListeners();
 
             WalkChildren(result.Markup.Children, root, markupMode: Kind != DocumentKind.Script);
             WalkTestBodies();
@@ -232,7 +233,7 @@ namespace KScript.Language.Analysis
             Dictionary<string, Symbol> seen = new Dictionary<string, Symbol>(StringComparer.Ordinal);
             foreach (MarkupElement e in result.Markup.DescendantElements())
             {
-                if (IsKScriptElementName(e, "fn") && !(e.Parent is MarkupElement owner && (IsTypeElement(owner) || IsKScriptElementName(owner, "job") || IsKScriptElementName(owner, "extend") || IsKScriptElementName(owner, "policy"))))
+                if (IsKScriptElementName(e, "fn") && !(e.Parent is MarkupElement owner && (IsTypeElement(owner) || IsKScriptElementName(owner, "job") || IsKScriptElementName(owner, "extend") || IsKScriptElementName(owner, "policy") || IsKScriptElementName(owner, "listener"))))
                 {
                     MarkupAttribute nameAttr = e.GetAttribute("name");
                     string name = nameAttr?.ValueText?.Trim();
@@ -609,7 +610,7 @@ namespace KScript.Language.Analysis
             {
                 return constants;
             }
-            foreach (MarkupElement let in root.ChildElements.Where(x => (x.Name == "let" && IsYes(x.GetAttributeValue("const"))) || x.Name == "const" || x.Name == "enum" || x.Name == "type" || x.Name == "model" || x.Name == "error" || x.Name == "job"))
+            foreach (MarkupElement let in root.ChildElements.Where(x => (x.Name == "let" && IsYes(x.GetAttributeValue("const"))) || x.Name == "const" || x.Name == "enum" || x.Name == "type" || x.Name == "model" || x.Name == "error" || x.Name == "job" || x.Name == "event"))
             {
                 MarkupAttribute nameAttr = let.GetAttribute("name");
                 if (string.IsNullOrWhiteSpace(nameAttr?.ValueText))
@@ -651,7 +652,7 @@ namespace KScript.Language.Analysis
             MarkupDocument doc = MarkupParser.Parse(other, MarkupParser.KindFromPath(path), path);
             CodeArguments.Normalise(doc, catalog.GetElement);
             Dictionary<string, (FunctionParameter[], ExternalLocation, string)> exports = new Dictionary<string, (FunctionParameter[], ExternalLocation, string)>(StringComparer.Ordinal);
-            foreach (MarkupElement fn in doc.DescendantElements().Where(x => x.Name == "fn" && x.Parent?.Name is not ("extend" or "type" or "model" or "job" or "policy")))
+            foreach (MarkupElement fn in doc.DescendantElements().Where(x => x.Name == "fn" && x.Parent?.Name is not ("extend" or "type" or "model" or "job" or "policy" or "listener" or "event")))
             {
                 MarkupAttribute nameAttr = fn.GetAttribute("name");
                 if (string.IsNullOrWhiteSpace(nameAttr?.ValueText))
@@ -827,6 +828,7 @@ namespace KScript.Language.Analysis
 
                 case "type" when info.Package == "KScript.Core":
                 case "model" when info.Package == "KScript.Data":
+                case "event" when info.Package == "KScript.Queue":
                     AnalyzeType(e, info, scope, inner, markupMode);
                     return;
 

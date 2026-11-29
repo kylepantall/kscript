@@ -682,7 +682,7 @@ namespace KScript.Language.Formatting
             Edits edits = new Edits();
             foreach (MarkupElement declaration in CodeParser.Parse(text).DescendantElements())
             {
-                if (declaration.Name is "model" or "type" or "error" or "job" or "fn"
+                if (declaration.Name is "model" or "type" or "error" or "job" or "event" or "fn"
                     && declaration.GetAttribute("name") is MarkupAttribute name)
                 {
                     int nameEnd = declaration.GetAttribute("optional")?.Span.End ?? name.Span.End;
@@ -851,7 +851,7 @@ namespace KScript.Language.Formatting
             if (head.StartsWith("const ", StringComparison.Ordinal)) head = head.Substring(6).TrimStart();
             if (head.Length == 0 || !(Lexer.IsIdentStart(head[0]) || head[0] == '$')) return false;
             string first = WordAt(head, head[0] == '$' ? 1 : 0);
-            if (first is "if" or "elif" or "while" or "for" or "match" or "case" or "when" or "return" or "echo" or "throw" or "fn" or "import" or "type" or "enum" or "exit" or "extend" or "policy" or "override")
+            if (first is "if" or "elif" or "while" or "for" or "match" or "case" or "when" or "return" or "echo" or "throw" or "fn" or "import" or "type" or "enum" or "exit" or "extend" or "policy" or "listener" or "event" or "override")
             {
                 return false;
             }

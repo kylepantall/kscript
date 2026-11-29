@@ -1,0 +1,20 @@
+--- make
+description: A listener in listeners/: functions that run when an event is dispatched with @dispatch_event()
+category: Scripts and data
+usage: <Event>
+example: kscript make listener OrderPlaced
+example: kscript make listener UserSignedUp
+to: {{ paths.listeners }}/{{ kebab }}{{ ext }}
+hint: Dispatch the event with @dispatch_event({{ pascal }}(...)): every function here runs, in order. Work for later goes in a job with listens_to: {{ pascal }}.
+---
+import KScript.Queue
+import "../{{ paths.events }}/{{ kebab }}{{ ext }}"
+
+/// What happens when {{ pascal }} is dispatched. Each function is given the
+/// event and runs in order; an error stops the rest.
+listener for {{ pascal }} {
+  fn handle(event: {{ pascal }}) {
+    // TODO: React to the event here.
+    log "{{ title }}"
+  }
+}

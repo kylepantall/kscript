@@ -18,7 +18,7 @@ namespace KScript.Runtime.Dependencies
         public const string Rest = "*";
 
         /// <summary>The declarations fingerprinted on their own. extend blocks stay in the rest, since they change values they never name.</summary>
-        public static readonly IReadOnlyCollection<string> DeclarationKinds = new HashSet<string>(StringComparer.Ordinal) { "fn", "enum", "type", "error", "model", "job" };
+        public static readonly IReadOnlyCollection<string> DeclarationKinds = new HashSet<string>(StringComparer.Ordinal) { "fn", "enum", "type", "error", "model", "job", "event" };
 
         /// <summary>The fingerprint of everything outside the declarations and tests.</summary>
         public string RestHash { get; init; }

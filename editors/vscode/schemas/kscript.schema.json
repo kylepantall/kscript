@@ -294,6 +294,8 @@
         "storage": { "type": "string", "default": "lib", "description": "JSON file stores (kscript make storage)." },
         "jobs": { "type": "string", "default": "jobs", "description": "Jobs (kscript make job)." },
         "policies": { "type": "string", "default": "policies", "description": "Policies, one per model, that @can and @authorize ask (kscript make policy)." },
+        "events": { "type": "string", "default": "events", "description": "Events, dispatched with @dispatch_event() (kscript make event)." },
+        "listeners": { "type": "string", "default": "listeners", "description": "Listeners, run the first time an event is dispatched (kscript make listener)." },
         "windows": { "type": "string", "default": ".", "description": "Desktop windows (kscript make window)." },
         "documents": { "type": "string", "default": "documents", "description": "Document scripts that write PDF and Word files (kscript make document)." },
         "locales": { "type": "string", "default": "locales", "description": "Translations (kscript make locale)." },

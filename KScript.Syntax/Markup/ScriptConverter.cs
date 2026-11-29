@@ -742,14 +742,14 @@ namespace KScript.Syntax.Markup
                             WriteBlock("extend " + extended.Trim(), e, indent, chained);
                             return;
                         }
-                    case "policy" when Only("for", "description") && Attr("for") is string model && IsName(model.Trim())
+                    case "policy" or "listener" when Only("for", "description") && Attr("for") is string model && IsName(model.Trim())
                         && e.Children.All(n => n is MarkupComment || (n is MarkupText t && t.IsWhitespace) || n is MarkupElement { Name: "fn" }):
                         {
                             if (!chained)
                             {
                                 WriteDoc(e, indent);
                             }
-                            WriteBlock("policy for " + model.Trim(), e, indent, chained);
+                            WriteBlock(e.Name + " for " + model.Trim(), e, indent, chained);
                             return;
                         }
                     case "fn" when Only("name", "params", "value", "description", "override", "returns", "signature", "optional", "surface", TypeBody.PrivateWord) && Attr("name") != null
@@ -797,7 +797,7 @@ namespace KScript.Syntax.Markup
                             Line(indent, "enum " + enumName.Trim() + (values.Length > 0 ? " { " + values + " }" : " { }"));
                             return;
                         }
-                    case "type" or "model" when Attr("name") is string typeName && IsName(typeName.Trim()) && !typeName.Contains('.') && e.Children.All(IsTypeLine)
+                    case "type" or "model" or "event" when Attr("name") is string typeName && IsName(typeName.Trim()) && !typeName.Contains('.') && e.Children.All(IsTypeLine)
                         && TypeRuleLines(e) is List<string> rules:
                         {
                             if (!chained)

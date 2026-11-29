@@ -604,6 +604,8 @@ namespace KScript.Scaffolding
             "document" => "annual-report",
             "extension" => "date",
             "policy" => "BlogPost",
+            "event" => "OrderPlaced",
+            "listener" => "OrderPlaced",
             _ => "Example",
         };
 
@@ -622,6 +624,7 @@ namespace KScript.Scaffolding
             ["model"] = "model",
             ["error"] = "error",
             ["job"] = "job",
+            ["event"] = "event",
         };
 
         /// <summary>The command directory's sections, in order, and the built-in types in each.</summary>
@@ -629,7 +632,7 @@ namespace KScript.Scaffolding
         {
             ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view" }),
             ("Pages and styles", new[] { "page", "markdown", "layout", "component", "partial", "css" }),
-            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "extension", "policy" }),
+            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "event", "listener", "extension", "policy" }),
             ("Desktop apps", new[] { "window" }),
             ("Documents", new[] { "document" }),
             ("Settings", new[] { "config", "env", "locale", "logger" }),

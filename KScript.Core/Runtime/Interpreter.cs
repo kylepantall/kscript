@@ -837,7 +837,7 @@ namespace KScript.Runtime
         /// The kinds of thing a script declares by name at its top level, which scripts that import it see:
         /// functions, constants, enums and types. kscript make has a generator for each one.
         /// </summary>
-        public static readonly IReadOnlyList<string> Declarations = new[] { "fn", "const", "enum", "type", "error", "model", "job" };
+        public static readonly IReadOnlyList<string> Declarations = new[] { "fn", "const", "enum", "type", "error", "model", "job", "event" };
 
         private void CollectExports(Module module)
         {
@@ -953,7 +953,7 @@ namespace KScript.Runtime
         private bool IsTypeDeclaration(Module module, MarkupElement e) =>
             (e.Name is "type" or "enum" or "error" or "extend" && module.DefinitionOf(e)?.Package is CorePackage)
             || module.DefinitionOf(e)?.Hoisted == true
-            || (e.Name == "job" && module.DefinitionOf(e)?.Package?.Name == "KScript.Queue");
+            || (e.Name is "job" or "event" && module.DefinitionOf(e)?.Package?.Name == "KScript.Queue");
 
         /// <summary>Runs one element. <paramref name="chain"/> is the result of the element before it, for &lt;elif&gt; and &lt;else&gt;.</summary>
         public bool? ExecuteElement(MarkupElement e, Scope scope, Module module, bool? chain)

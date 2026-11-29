@@ -545,6 +545,8 @@ namespace KScript.Projects
             ["storage"] = "lib",
             ["jobs"] = "jobs",
             ["policies"] = "policies",
+            ["events"] = "events",
+            ["listeners"] = "listeners",
             ["windows"] = ".",
             ["documents"] = "documents",
             ["locales"] = "locales",

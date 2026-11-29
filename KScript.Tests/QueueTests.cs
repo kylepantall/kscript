@@ -1489,4 +1489,106 @@ public sealed class QueueTests : StorageFixture
         Assert.Equal("2\n", Code("import KScript.Queue\necho @queue()->clear(failed)", "clear.kscript"));
         Assert.Empty(driver.Failed());
     }
+
+    private const string OrderEvents = """
+        /// An order went through.
+        event OrderPlaced {
+          order_id: int
+          total: number
+        }
+        """;
+
+    [Fact]
+    public void AnEventReachesTheListenersInTheListenersFolderAndQueuesTheJobsThatListenToIt()
+    {
+        FileOf("events/orders.kscript", OrderEvents);
+        FileOf("listeners/orders.kscript", """
+            import "../events/orders.kscript"
+
+            listener for OrderPlaced {
+              fn log_order(event: OrderPlaced) {
+                echo "Order {$event.order_id} placed"
+              }
+
+              fn thank(event: OrderPlaced) {
+                echo "Thanks for spending {$event.total}"
+              }
+            }
+
+            job SendReceipt(listens_to: OrderPlaced, queue: 'mail') {
+              order_id: int
+              copy: bool = false
+
+              fn handle() {
+                echo "Receipt for order {$order_id}"
+              }
+            }
+            """);
+        string output = Code("""
+            import "events/orders.kscript"
+
+            echo @dispatch_event(OrderPlaced(order_id: 7, total: 25))
+            echo @dispatch_event(OrderPlaced(order_id: 8, total: 5))
+            """);
+        Assert.Equal("Order 7 placed\nThanks for spending 25\n3\nOrder 8 placed\nThanks for spending 5\n3\n", output);
+        Assert.Equal(2, Driver().Waiting("mail").Count);
+        Work(queues: "mail");
+        Assert.Equal("Receipt for order 7\nReceipt for order 8\n", JobOutput());
+    }
+
+    [Fact]
+    public void AnEventWithNoListenersReachesNoOneAndOnlyEventsCanBeDispatched()
+    {
+        Assert.Equal("0\n", Code(OrderEvents + "\necho @dispatch_event(OrderPlaced(order_id: 1, total: 2))\n"));
+        Assert.Contains("takes an event", CodeFails("type Note {\n  text: string\n}\n@dispatch_event(Note(text: 'x'))\n").Message);
+        Assert.Contains("isn't an event", CodeFails("type Note {\n  text: string\n}\nlistener for Note {\n  fn a(event: Note) {\n  }\n}\n").Message);
+        Assert.Contains("takes the event and nothing else", CodeFails(OrderEvents + "\nlistener for OrderPlaced {\n  fn a(event: OrderPlaced, more: int) {\n  }\n}\n").Message);
+        Assert.Contains("OrderPlaced has no 'email'", CodeFails(OrderEvents + "\njob Mail(listens_to: OrderPlaced) {\n  email: string\n\n  fn handle() {\n  }\n}\n").Message);
+    }
+
+    [Fact]
+    public void AListenerThatThrowsStopsTheRestAndAQueuedListenerWaitsForTheCommit()
+    {
+        string output = Code(OrderEvents + "\n" + """
+            import KScript.Data
+
+            listener for OrderPlaced {
+              fn first(event: OrderPlaced) {
+                throw Conflict "Out of stock"
+              }
+
+              fn second(event: OrderPlaced) {
+                echo 'never'
+              }
+            }
+
+            try {
+              @dispatch_event(OrderPlaced(order_id: 1, total: 2))
+            } catch Conflict as err {
+              echo $err.message
+            }
+            """);
+        Assert.Equal("Out of stock\n", output);
+
+        output = Code(OrderEvents + "\n" + """
+            import KScript.Data
+
+            job Receipt(listens_to: OrderPlaced) {
+              order_id: int
+
+              fn handle() {
+              }
+            }
+
+            fn place(fake) {
+              @dispatch_event(OrderPlaced(order_id: 1, total: 2))
+              echo $fake->count_of(Receipt)
+            }
+
+            fake = @fake_queue()
+            $db->transaction(fn() => @place($fake))
+            echo $fake->count_of(Receipt)
+            """, "commit.kscript");
+        Assert.Equal("0\n1\n", output);
+    }
 }

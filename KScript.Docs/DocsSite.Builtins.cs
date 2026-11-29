@@ -197,7 +197,7 @@ namespace KScript.Docs
         #region A to Z
 
         /// <summary>The declarations whose options are listed in the index on their own, such as model's unique.</summary>
-        private static readonly string[] DeclarationElements = { "model", "type", "enum", "error", "job", "fn", "const", "extend", "component", "policy" };
+        private static readonly string[] DeclarationElements = { "model", "type", "enum", "error", "job", "fn", "const", "extend", "component", "policy", "event", "listener" };
 
         /// <summary>One entry of the A to Z index.</summary>
         internal sealed record IndexEntry(string Name, string Kind, string Url, string Description);

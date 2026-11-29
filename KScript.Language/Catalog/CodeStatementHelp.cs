@@ -39,6 +39,8 @@ public static class CodeStatementHelp
         "enum" => "Declares a set of named values. Write `enum Size { small, large }`.",
         "job" => "Declares a background job. Put its fields and a `fn handle() { ... }` method inside `job SendMessage { ... }`.",
         "extend" => "Adds methods to a type. Write `extend string { fn example() => $this }`.",
+        "event" => "Declares an app event (KScript.Queue). Write `event OrderPlaced { order_id: int }`, then `@dispatch_event(OrderPlaced(order_id: 7))`.",
+        "listener" => "Listens for an event (KScript.Queue). Write `listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }`.",
         "policy" => "Says who may do what to a model's records. Write `policy for Post { fn update(user: User, post: Post) => $user.id == $post.author_id }`.",
         "import" => """Imports a package with `import KScript.IO`, or another script with `import "./helpers.kscript"`.""",
         "const" => "Defines a constant. Write `const limit = 10`.",

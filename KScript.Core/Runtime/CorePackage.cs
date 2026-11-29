@@ -153,7 +153,7 @@ namespace KScript.Runtime
                 new A(TypeBody.PrivateWord, K.Bool, "true keeps the field to the type's own methods: other code can't read, set or pass it. In a .kscript file, `private count: int`."))
             {
                 Example = "<type name=\"Repo\">\n  <field name=\"name\" type=\"string\" />\n  <field name=\"stars\" type=\"int(min: 0)\" from=\"stargazers_count\" />\n  <field name=\"topics\" type=\"string[]\" default=\"[]\" />\n</type>\n<let name=\"repo\" value=\"Repo({ name: 'kscript', stargazers_count: 42 })\" />\n<echo>{ $repo.name } has { $repo.stars } stars and { $repo.topics->count() } topics</echo>",
-                MustBeInside = new[] { "type", "error", "model", "job", "construct" },
+                MustBeInside = new[] { "type", "error", "model", "job", "event", "construct" },
             }, run => throw run.Error($"<field> must be directly inside <type>, <error>, <model> or <job>.", null, "Syntax"));
 
             p.Element(new ElementInfo("construct", "A type's constructor. Its fields are what a caller may pass, as `Point(x: 1)` or as a component's attributes, and every other field of the type is the value's own state. The statements run once when a value is made, with the fields as variables they can set. In a .kscript file: `construct({ x: number, y: number = 0 }) { ... }`.",
