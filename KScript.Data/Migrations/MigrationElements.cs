@@ -38,7 +38,7 @@ namespace KScript.Data.Migrations
         {
             table ? new A("table", K.Text, $"The table {what}.", true) { Literal = true } : null,
             new A("name", K.Text, "The column's name.", true) { Literal = true, Type = existing ? "table.fields" : null },
-            new A("type", K.Enum, "string, int, number, bool, date, email, handle, uuid, password, json or enum (with values:). Each database stores it the way models do.", true, TypeWords),
+            new A("type", K.Enum, "string, int, number, bool, date, email, handle, uuid, password, json or enum (with values:). Each database stores it the way models do.", true) { Type = WordUnion.Write(TypeWords) },
             new A("max", K.Expression, "The most characters a string may have: varchar(max)."),
             new A("values", K.Text, "The words an enum column may hold: [member, admin].") { NameList = true },
             new A("optional", K.Bool, "Lets the column be empty (null)."),
@@ -47,7 +47,7 @@ namespace KScript.Data.Migrations
             new A("auto", K.Bool, "true on an int key: the database numbers the rows itself."),
             new A("references", K.Text, "A foreign key: the table the column points to.") { Literal = true },
             new A("references_column", K.Text, "The column it points to there, the table's key by default.") { Literal = true, Type = "references.fields" },
-            new A("on_delete", K.Enum, "What deleting the row it points to does: cascade (the default for a required column), set_null (the default for one that may be null) or restrict.", false, "cascade", "set_null", "restrict"),
+            new A("on_delete", K.Enum, "What deleting the row it points to does: cascade (the default for a required column), set_null (the default for one that may be null) or restrict.") { Type = "cascade|set_null|restrict" },
         }.Where(a => a != null).ToArray();
 
         private static A[] IndexAttributes(bool table) => new[]

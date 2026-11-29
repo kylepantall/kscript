@@ -39,7 +39,7 @@ namespace KScript.Documents
 
             var style = new List<A>
             {
-                new A("template", K.Enum, "The look: plain (the default), paper, report, letter or invoice.", false, "plain", "paper", "report", "letter", "invoice"),
+                new A("template", K.Enum, "The look: plain (the default), paper, report, letter or invoice.") { Type = "plain|paper|report|letter|invoice" },
                 new A("title", K.Template, "The document's title."),
                 new A("subtitle", K.Template, "A line under the title."),
                 new A("author", K.Template, "The author, or several separated by ; (Author elements can add affiliations and emails)."),
@@ -50,19 +50,19 @@ namespace KScript.Documents
                 new A("paper", K.Template, "Paper size: a4 (the default), a3, a5, b5, letter, legal, or a size such as '15cm x 20cm'.", false, "a4", "a3", "a5", "b5", "letter", "legal"),
                 new A("landscape", K.Bool, "true turns the paper sideways."),
                 new A("margin", K.Template, "Margins: one size (2.5cm), or top/right/bottom/left like CSS ('2cm 2.5cm')."),
-                new A("font", K.Enum, "Body text: serif (Times), sans (Helvetica) or mono (Courier).", false, "serif", "sans", "mono"),
-                new A("heading_font", K.Enum, "Headings: serif, sans or mono.", false, "serif", "sans", "mono"),
+                new A("font", K.Enum, "Body text: serif (Times), sans (Helvetica) or mono (Courier).") { Type = "serif|sans|mono" },
+                new A("heading_font", K.Enum, "Headings: serif, sans or mono.") { Type = "serif|sans|mono" },
                 new A("size", K.Template, "Body text size in points, such as 11."),
                 new A("line_height", K.Template, "Baseline to baseline as a multiple of the text size, such as 1.4."),
-                new A("align", K.Enum, "Body text: justify, left, center or right.", false, "justify", "left", "center", "right"),
+                new A("align", K.Enum, "Body text: justify, left, center or right.") { Type = "justify|left|center|right" },
                 new A("accent", K.Template, "The colour of headings and the title page: '#1f4e79' or a name such as 'navy'."),
                 new A("numbered", K.Bool, "false leaves sections without numbers."),
                 new A("title_page", K.Bool, "true puts the title, authors, date and abstract on a page of their own."),
                 new A("chapters", K.Bool, "true starts each top-level section on a new page."),
-                new A("citations", K.Enum, "numeric ([1]) or author-year ((Conway, 1970)).", false, "numeric", "author-year"),
+                new A("citations", K.Enum, "numeric ([1]) or author-year ((Conway, 1970)).") { Type = "numeric|author-year" },
                 new A("header", K.Template, "The page header: 'left | centre | right', with [page], [pages], [title], [author] and [date]."),
                 new A("footer", K.Template, "The page footer, like header. The default shows the page number."),
-                new A("rules", K.Enum, "Table lines: booktabs (above, below and under the header), grid or none.", false, "booktabs", "grid", "none"),
+                new A("rules", K.Enum, "Table lines: booktabs (above, below and under the header), grid or none.") { Type = "booktabs|grid|none" },
                 new A("language", K.Template, "The language, such as en or en-GB, for Word and HTML."),
             };
             p.Element(new ElementInfo("Document", "A document. Its content (Section, Paragraph, List, Table, Figure, Math...) is laid out by the template and saved where to: says, or kept in into:. Statements such as for, if and let work inside it.", ContentKind.Statements, style.ToArray())
@@ -85,14 +85,14 @@ namespace KScript.Documents
                 new A("new_page", K.Bool, "true starts it on a new page.")), DocumentElements.Section);
             p.Element(Info("Paragraph", "A paragraph. Its text may hold **bold**, *italic*, `code`, [links](https://...), \\( maths \\), [@key] citations, [#id] cross-references and ^[footnotes]. A blank line starts a new paragraph.", ContentKind.Template,
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <Paragraph>Gliders travel **diagonally**, one cell every \\( 4 \\) generations.^[Down and to the right.]</Paragraph>\n</KScript.Document>",
-                Id, new A("align", K.Enum, "left, center, right or justify (the document's setting is the default).", false, "left", "center", "right", "justify"),
+                Id, new A("align", K.Enum, "left, center, right or justify (the document's setting is the default).") { Type = "left|center|right|justify" },
                 new A("lines", K.Bool, "true keeps the line breaks in the text, as in an address or a poem.")), DocumentElements.Paragraph);
             p.Element(Info("Markdown", "Markdown, from its text or a file: # headings become sections, with paragraphs, lists, tables, code, quotes, images and maths (\\[ \\] in scripts, also $ $ and $$ $$ in files).", ContentKind.Template,
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <Markdown path=\"chapters/results.md\" />\n</KScript.Document>",
                 new A("path", K.Path, "A Markdown file, relative to the script.")), DocumentElements.Markdown);
             p.Element(Info("List", "A bulleted or numbered list of Item elements. A List right after an Item is nested in it.", ContentKind.Statements,
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <List style=\"number\">\n    <Item>Measure</Item>\n    <Item>Compare</Item>\n  </List>\n</KScript.Document>",
-                new A("style", K.Enum, "bullet (the default), number, letter or roman.", false, "bullet", "number", "letter", "roman"),
+                new A("style", K.Enum, "bullet (the default), number, letter or roman.") { Type = "bullet|'number'|letter|roman" },
                 new A("start", K.Expression, "The first number, such as 3.")), DocumentElements.List);
             p.Element(new ElementInfo("Item", "An item of a list. Its text works like a Paragraph's.", ContentKind.Template)
             {
@@ -108,7 +108,7 @@ namespace KScript.Documents
                 new A("columns", K.Expression, "Which values of each map to show, in order: a list of keys ['name', 'age'], or a map from heading to key { Name: 'name' }. Defaults to the first row's keys."),
                 new A("align", K.Expression, "left, center or right for each column, such as ['left', 'right']. Numbers line up right by default."),
                 new A("widths", K.Expression, "Relative column widths for a table across the page, such as [3, 1, 1]."),
-                new A("rules", K.Enum, "booktabs, grid or none (the document's setting is the default).", false, "booktabs", "grid", "none"),
+                new A("rules", K.Enum, "booktabs, grid or none (the document's setting is the default).") { Type = "booktabs|grid|none" },
                 new A("header", K.Bool, "false: no heading row."),
                 new A("size", K.Expression, "Text size relative to the body, such as 0.9.")), DocumentElements.Table);
             p.Element(new ElementInfo("Tr", "A table row: cells separated by |, each like a Paragraph's text. \\| is a | inside a cell.", ContentKind.Template,
@@ -200,7 +200,7 @@ namespace KScript.Documents
                 string name = m.Name;
                 p.Method(KType.Markdown, name, m.Params, m.Description, m.Returns, (t, c) => DocumentValue.FromFence(t, c).Invoke(c, name));
             }
-            p.Command("document", "text, as?: markdown|latex",
+            p.Command("document", "text, as?: 'markdown'|'latex'",
                 "Makes a document from Markdown or LaTeX source. A fenced value supplies the format. A plain string defaults to Markdown.",
                 KType.Document, DocumentValue.FromSource, "@document('# Notes')->save('notes.pdf')");
 

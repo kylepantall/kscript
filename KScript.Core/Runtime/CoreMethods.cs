@@ -181,7 +181,7 @@ namespace KScript.Runtime
                 }
                 return copy.OrderBy(x => x, Values.Comparer("sort")).ToList();
             });
-            p.Method(l, "sort_by", "fn, order?", "A copy sorted by fn(item); order 'desc' sorts largest first.", l, (t, c) =>
+            p.Method(l, "sort_by", "fn, order?: asc|desc", "A copy sorted by fn(item); order: desc sorts largest first.", l, (t, c) =>
             {
                 var keyed = L(t).Select(x => (x, k: c.Call(c.Fn(0), x))).ToList();
                 bool desc = c.Str(1, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);

@@ -25,7 +25,7 @@ namespace KScript.Terminal
         {
             p.Element(new ElementInfo("input", "Asks for a line of input and stores it. The element text is the prompt. With `type`, the answer is converted and asked again until it fits.", ContentKind.Template,
                 new A("into", K.DeclareVariable, "The variable that receives the answer.", true),
-                new A("type", K.Enum, "Convert the answer: string (the default), int, number, bool, email, handle, uuid or password. A password is never echoed back.", false, "string", "int", "number", "float", "bool", "email", "handle", "uuid", "password"),
+                new A("type", K.Enum, "Convert the answer: string (the default), int, number, bool, email, handle, uuid or password. A password is never echoed back.") { Type = "'string'|'int'|'number'|'float'|'bool'|'email'|'handle'|'uuid'|'password'" },
                 new A("default", K.Expression, "The value used when the answer is empty (or input has ended)."),
                 new A("secret", K.Bool, "true hides what is typed. type=\"password\" hides it too and keeps the answer as a password."),
                 new A("error", K.Template, "What to say when the answer doesn't fit the type."))
@@ -37,7 +37,7 @@ namespace KScript.Terminal
 
             p.Element(new ElementInfo("picker", "Asks for a file or folder path, and asks again until it exists.", ContentKind.Template,
                 new A("into", K.DeclareVariable, "The variable that receives the path.", true),
-                new A("type", K.Enum, "What to ask for: folder (the default) or file.", false, "folder", "file"),
+                new A("type", K.Enum, "What to ask for: folder (the default) or file.") { Type = "folder|file" },
                 new A("must_exist", K.Bool, "no accepts paths that don't exist yet."),
                 new A("error", K.Template, "What to say when the path doesn't exist."))
             {
@@ -141,7 +141,7 @@ namespace KScript.Terminal
             Label("warn", "WARN", CliOutput.WarnCode, "Prints the text after a yellow WARN label.");
 
             p.Element(new ElementInfo("alert", "Prints the text after a label: type is info (the default), success, warn or error. Errors go to stderr.", ContentKind.Template,
-                new A("type", K.Enum, "The label: info, success, warn or error.", false, "info", "success", "warn", "error"))
+                new A("type", K.Enum, "The label: info, success, warn or error.") { Type = "info|success|warn|error" })
             {
                 Context = ElementContext.Script,
                 Example = "<alert type=\"error\">The file [data.csv] is empty.</alert>",

@@ -101,7 +101,7 @@ namespace KScript.Runtime
                 new A("name", K.DeclareVariable, "The type's name, used as `type=\"Repo\"`, `as: Repo` and Repo.", true),
                 new A("fields", K.Fields, "A short type's fields on one line, like fn params: `login: string, id: int, avatar_url?: string`. Bigger types list their fields one per line instead (<field> elements)."),
                 new A("path", K.Path, "A JSON file holding a sample of the data. Its keys become fields; <field> elements and `fields` replace the ones they name."),
-                new A("extra", K.Enum, "Keys in the data that the type doesn't list: drop them (the default), keep them, or make them an error.", false, "drop", "keep", "error"),
+                new A("extra", K.Enum, "Keys in the data that the type doesn't list: drop them (the default), keep them, or make them an error.") { Type = "drop|keep|error" },
                 new A("extends", K.Text, "A type whose required method signatures this type implements."),
                 new A("with", K.TypeNames, "Other types this one is made from. Types with fields are joined: `with=\"User, Auditable\"` has all their fields and rules, and fits wherever they do. One built-in type, such as `with=\"int\"` or `with=\"handle\"`, makes a type with rules instead of fields: min, max, pattern, one_of, not, <validate> and <normalize>.", false, Values.DeclarableTypes.ToArray()),
                 new A("min", K.Text, "The smallest value allowed: a number for numbers, a date for dates, the length for text (a handle's name without its @), the count for lists. Needs with=\"...\" naming one built-in type."),
@@ -183,7 +183,7 @@ namespace KScript.Runtime
                 ContentKind.Expression,
                 new A("name", K.VariableReference, "The variable to change."),
                 new A("value", K.Expression, "The new value. Can be written as the element's text instead."),
-                new A("op", K.Enum, "Update instead of replace: op=\"+=\" value=\"1\".", false, "=", "+=", "-=", "*=", "/=", "??="),
+                new A("op", K.Enum, "Update instead of replace: op=\"+=\" value=\"1\".") { Type = "'='|'+='|'-='|'*='|'/='|'??='" },
                 new A("type", K.TypeName, "Convert the value to this type, or fail: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()))
             {
                 Example = "<let name=\"total\" value=\"0\" />\n<let name=\"count\" value=\"0\" />\n<set name=\"total\" value=\"$total + 2.50 * 3\" />\n<set>count += 1</set>\n<echo>$count item, $total</echo>",
@@ -201,7 +201,7 @@ namespace KScript.Runtime
 
             p.Element(new ElementInfo("echo", "Prints its text. `{ expr }` inserts a value; `$name` and `$name->method()` work directly.", ContentKind.Template,
                 new A("value", K.Expression, "Print this value instead of the text."),
-                new A("format", K.Enum, "How to print: text (the default), json (indented and, in a terminal, coloured), or markdown (with KScript.Terminal). A map or nested list on its own is printed as json.", false, "text", "json", "markdown"),
+                new A("format", K.Enum, "How to print: text (the default), json (indented and, in a terminal, coloured), or markdown (with KScript.Terminal). A map or nested list on its own is printed as json.") { Type = "text|'json'|'markdown'" },
                 new A("newline", K.Bool, "no leaves the cursor at the end of the line."))
             {
                 Example = "<let name=\"name\" value=\"'Joan'\" />\n<let name=\"items\" value=\"['tea', 'cake']\" />\n<echo>Hello, $name! You have { $items->count() } items.</echo>",
@@ -329,7 +329,7 @@ namespace KScript.Runtime
                 new A("returns", K.Text, "The declared return type."),
                 new A("signature", K.Text, "Declares a method signature without an implementation."),
                 new A("optional", K.Text, "The method may be omitted by a type implementing this signature."),
-                new A("surface", K.Enum, "For a component's render: where it draws, when its content doesn't show it.", false, ComponentScript.Surfaces.ToArray()),
+                new A("surface", K.Enum, "For a component's render: where it draws, when its content doesn't show it.") { Type = WordUnion.Write(ComponentScript.Surfaces) },
                 new A(TypeBody.PrivateWord, K.Bool, "Inside a <type> or <model>: true keeps the method to the type's own methods. In a .kscript file, `private fn tally()`."),
                 new A("override", K.Bool, "Inside <extend>: true replaces the type's built-in method of the same name. Without it, reusing a built-in method's name is an error."),
                 new A("description", K.Text, "What the function does. Shown in hover, and to a model when used as an <llm> tool."))

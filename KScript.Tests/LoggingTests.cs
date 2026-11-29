@@ -135,7 +135,7 @@ public sealed class LoggingTests : IDisposable
         Assert.Contains("there is no function called nope", Fails("<log_provider fn=\"nope\" />").Message);
         Assert.Contains("fn should be a function", Fails("<let name=\"n\" value=\"1\" /><log_provider fn=\"n\" />").Message);
         Assert.Contains("level=\"loud\" isn't one of", Fails("<log level=\"loud\">x</log>").Message);
-        Assert.Contains("$log->log() level", Fails("<do>$log->log('loud', 'x')</do>").Message);
+        Assert.Contains("'loud' isn't a valid level for ->log(). Use trace, debug, info, warn, error or fatal.", Fails("<do>$log->log('loud', 'x')</do>").Message);
     }
 
     [Fact]

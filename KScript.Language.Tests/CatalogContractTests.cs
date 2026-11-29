@@ -165,7 +165,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("has_table", "->has_table(name: model or string)")]
+        [InlineData("has_table", "->has_table(name: model|string)")]
         [InlineData("create_table", "->create_table(model: model)")]
         public void DatabaseTableSignaturesDescribeModelArguments(string name, string label)
         {
@@ -222,6 +222,7 @@ namespace KScript.Language.Tests
                 if (a.Kind == AttributeKind.Enum)
                 {
                     Assert.True(a.Options.Count > 0, $"<{name} {a.Name}> is an enum with no options.");
+                    Assert.Equal(a.Type, WordUnion.Write(a.Options));
                 }
                 if (a.Kind == AttributeKind.Bool)
                 {

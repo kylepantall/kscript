@@ -69,6 +69,16 @@ namespace KScript.Metadata
         /// <summary>An error type: <c>NotFound</c> from <c>error NotFound { id: int }</c>, or a built-in such as Validation.</summary>
         public const string ErrorType = "error_type";
 
+        /// <summary>The basic built-in type names, before the native ones.</summary>
+        public static readonly IReadOnlyList<string> BasicNames = new[] { "string", "int", "float", "number", "bool", "list", "map", "fn", "date", "email", "password", "handle", "uuid", "regex", "markdown", "latex", "formatted_file", "document" };
+
+        /// <summary>
+        /// True for a built-in type name. The basic types and the first native ones (email, handle, ...) ignore case; the
+        /// newer native types don't, so a script's own Color or Duration type is never taken for color or duration.
+        /// </summary>
+        public static bool IsBuiltInName(string name) =>
+            name != null && (name.Equals("any", StringComparison.OrdinalIgnoreCase) || BasicNames.Contains(name, StringComparer.OrdinalIgnoreCase) || NativeTypes.IsNative(name));
+
         /// <summary>The types a parameter or variable can declare: the basic ones, then every native type.</summary>
         public static IReadOnlyList<string> Declarable => new[] { "string", "int", "float", "bool", "list", "map", "fn", Markdown, Latex, FormattedFile, Document }.Concat(NativeTypes.Names).ToList();
 

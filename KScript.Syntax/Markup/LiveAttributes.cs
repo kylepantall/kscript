@@ -85,7 +85,7 @@ namespace KScript.Pages
             yield return new("on-action", AttributeKind.Statements, "Runs when client code calls the action named by `@live-action` with `KScriptLive.call()`. What it sent is in `$event.data`.");
             yield return new("live-action", AttributeKind.Text, "Names the `@on-action` handler, so client code can call it with `KScriptLive.call()`.");
             yield return new("bind", AttributeKind.VariableReference, "Keeps a control and a field in step: `@bind($title)`. Options such as `on: blur` and `trim: true` go after the field.");
-            yield return new("bind-on", AttributeKind.Enum, "Choose when the control sends its value.", false, "input", "change", "blur", "action");
+            yield return new("bind-on", AttributeKind.Enum, "Choose when the control sends its value.") { Type = "input|change|blur|action" };
             yield return new("live-id", AttributeKind.Template, "Gives this component a name that stays the same between updates, so two of the same component keep their own state.");
             yield return new("live-upload", AttributeKind.Bool, "Sends the files picked in this file input with the next action. They are in `$event.files`.");
             yield return new("live-loading", AttributeKind.Bool, "Shows the element only while an action is running, such as a spinner.");
@@ -108,7 +108,7 @@ namespace KScript.Pages
             yield return new("live-navigate", AttributeKind.Bool, "Follows the link without a full page load, swapping in the new page.");
             yield return new("live-navigate-once", AttributeKind.Bool, "Runs this `<script>` only once, even when in-page navigation comes back to the page.");
             yield return new("sort-item", AttributeKind.Template, "Marks a child of an `@on-sort` element as one that can be dragged to a new place, with the value it is known by: `sort-item=\"{$task.id}\"`.");
-            yield return new("sort-axis", AttributeKind.Enum, "Says which way the `@sort-item` children run: vertical (the default) or horizontal.", false, "vertical", "horizontal");
+            yield return new("sort-axis", AttributeKind.Enum, "Says which way the `@sort-item` children run: vertical (the default) or horizontal.") { Type = "vertical|horizontal" };
             yield return new(Syntax.Markup.DragDirective.Attribute, AttributeKind.Expression, "Move this element with the pointer, and run its on-dragend handler where it lands: @drag(front: true). With copy: true, drag a ghost onto an on-drop target.");
             yield return new("drop-files", AttributeKind.Text, "Send files dropped on this element through the named live-upload input inside it: @drop-files('upload').");
             yield return new("drop-class", AttributeKind.Text, "Add classes while something this element accepts is dragged over it: @drop-class('file-over').");

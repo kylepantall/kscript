@@ -71,7 +71,7 @@ namespace KScript.Data
                 new A("index", K.Text, "Fields to index, so queries on them are fast: `[team_id, [team_id, created_at]]`.") { Type = "(Self.fields|Self.fields[])[]" },
                 new A("hidden", K.Text, "Fields left out of JSON (and so out of route responses): `[password]`.") { Type = "Self.fields[]" },
                 new A("guarded", K.Text, "Fields ->create($form) and ->update($form) don't set, so a form can't change them: `[role]`. Set them on the record instead: `user.role = 'admin'`.") { Type = "Self.fields[]" },
-                new A("extra", K.Enum, "Keys ->create() is given that the model doesn't have: drop them (the default), keep them, or make them an error.", false, "drop", "keep", "error"),
+                new A("extra", K.Enum, "Keys ->create() is given that the model doesn't have: drop them (the default), keep them, or make them an error.") { Type = "drop|keep|error" },
                 new A("description", K.Text, "What the model is, shown on hover."),
             };
             p.Element(new ElementInfo("model", "Declares a model: a <type> whose records are kept in a database table. `User->where(role: admin)->get()` reads them, `User->create({...})` adds one, and `$user->save()` writes changes. Its fields are checked by their types and rules on every save.",
