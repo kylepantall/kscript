@@ -87,6 +87,7 @@ namespace KScript
             bool? withDocs = null;
             int? docsPort = null;
             bool withWorker = false;
+            bool withScheduler = false;
             bool? withDocker = null;
             bool migrate = watch && Environment.GetEnvironmentVariable(DockerServe.MigrateSetting) == "1";
             bool liveReload = Environment.GetEnvironmentVariable(DockerServe.ReloadSetting) != "0";
@@ -120,6 +121,9 @@ namespace KScript
                         break;
                     case "--with-worker":
                         withWorker = true;
+                        break;
+                    case "--with-scheduler":
+                        withScheduler = true;
                         break;
                     case "--no-reload":
                         liveReload = false;
@@ -176,7 +180,7 @@ namespace KScript
             if (inDocker && DockerServe.StorageWarning(Environment.GetEnvironmentVariable) is string storageWarning) Error.WriteLine(storageWarning);
             bool subfolder = folder != null && project != null && !Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Equals(
                 root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker;
+            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler;
             var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
             if (watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions))
             {
@@ -255,6 +259,11 @@ namespace KScript
             if (withWorker && allowDocs)
                 worker = StartWorker(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
 
+            // The scheduler runs the schedule file's due tasks at the start of every minute while the server runs.
+            System.Threading.Tasks.Task scheduler = System.Threading.Tasks.Task.CompletedTask;
+            if (withScheduler && allowDocs)
+                scheduler = StartScheduler(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
+
             using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
             try
             {
@@ -283,6 +292,7 @@ namespace KScript
                 docs.GetAwaiter().GetResult();
                 stopWorker.Cancel();
                 worker.GetAwaiter().GetResult();
+                scheduler.GetAwaiter().GetResult();
                 watching.Cancel();
             }
         }
@@ -294,6 +304,12 @@ namespace KScript
                 int code = KScript.Queueing.QueueCommand.RunWorker(Array.Empty<string>(), Out, Error, stop, directory, EnvironmentName);
                 if (code != 0) Error.WriteLine("Worker: stopped.");
             }, System.Threading.Tasks.TaskCreationOptions.LongRunning);
+
+        /// <summary>The scheduler for kscript serve --with-scheduler, on its own thread until the server stops.</summary>
+        System.Threading.Tasks.Task StartScheduler(string directory, System.Threading.CancellationToken stop) =>
+            System.Threading.Tasks.Task.Factory.StartNew(
+                () => KScript.Queueing.ScheduleCommand.RunBeside(directory, EnvironmentName, Out, Error, stop),
+                System.Threading.Tasks.TaskCreationOptions.LongRunning);
 
         /// <summary>
         /// Starts the docs for kscript serve --with-docs. A method of its own, so serving a compiled site (whose program
@@ -689,6 +705,11 @@ namespace KScript
                 return RunWorker(args.Skip(1).ToArray());
             }
 
+            if (args[0] == "schedule")
+            {
+                return RunSchedule(args.Skip(1).ToArray());
+            }
+
             if (args[0] == "db")
             {
                 return KScript.Databases.DbCommand.Run(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
@@ -886,6 +907,22 @@ namespace KScript
             try
             {
                 return KScript.Queueing.QueueCommand.RunWorker(args, Out, Error, cancel.Token, environment: EnvironmentName);
+            }
+            finally
+            {
+                Console.CancelKeyPress -= stop;
+            }
+        }
+
+        /// <summary>kscript schedule: Ctrl+C stops schedule work after the running tasks finish.</summary>
+        int RunSchedule(string[] args)
+        {
+            using var cancel = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            ConsoleCancelEventHandler stop = (_, e) => e.Cancel = StopOnFirstCtrlC(cancel);
+            Console.CancelKeyPress += stop;
+            try
+            {
+                return KScript.Queueing.ScheduleCommand.Run(args, Out, Error, cancel.Token, environment: EnvironmentName);
             }
             finally
             {

@@ -96,7 +96,7 @@ namespace KScript
                     O("--junit file", "Also write a JUnit XML report, for CI."),
                 },
                 Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
-            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker]",
+            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler]",
                 "Serve pages, and routes.kscript / api.kscript routes.",
                 new[]
                 {
@@ -109,8 +109,9 @@ namespace KScript
                     O("--with-docs", "Also serve the docs on localhost, with a page about this project: its conventions, routes, and the functions, types and constants its scripts declare. serve.docs in kscript.json turns it on by default; --no-docs turns it off. Never for compiled programs or the production environment."),
                     O("--docs-port N", "The port for the docs (default 4180, or a free one if that is in use)."),
                     O("--with-worker", "Also run a queue worker in the server's process, for working on a site: it runs the jobs routes dispatch, including on the memory connection."),
+                    O("--with-scheduler", "Also run the schedule file's tasks at their times, as kscript schedule work does, while the server runs."),
                 },
-                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work.")), "web") { Group = "web" },
+                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work."), ("kscript serve --with-worker --with-scheduler", "Also runs the scheduled tasks, and a worker for the jobs they dispatch.")), "web") { Group = "web" },
             new CliCommand("worker", "kscript worker [--connection name] [--queue a,b] [--concurrency n] [--once] [--stop-when-empty] [--max-jobs n] [--max-time 1h] [--sleep 1s]",
                 "Run queued jobs until stopped. Ctrl+C lets the running jobs finish first.",
                 new[]
@@ -139,6 +140,17 @@ namespace KScript
                     O("--output text|json", "How to print: text (a table, the default) or json."),
                 },
                 Ex(("kscript queue status", "Shows how many jobs are waiting, running and failed in each queue."), ("kscript queue failed", "Lists the failed jobs with their errors."), ("kscript queue retry --all", "Puts every failed job back on its queue.")), "queues") { Group = "queue" },
+            new CliCommand("schedule", "kscript schedule run [--task name]|work|list [--file path]",
+                "Run the tasks of the schedule file (schedule.kscript) at their times: once for this minute, every minute until stopped, or list them.",
+                new[]
+                {
+                    O("run", "Run the tasks due this minute, then stop: for a system cron line that runs it every minute."),
+                    O("run --task name", "Run one task now, whether or not it is due."),
+                    O("work", "Run the due tasks at the start of every minute until Ctrl+C, which lets running tasks finish."),
+                    O("list", "Each task with when it runs, what it does and its next run."),
+                    O("--file path", "The schedule file (default schedule.kscript, or routes/schedule.kscript)."),
+                },
+                Ex(("kscript schedule work", "Runs the scheduled tasks at their times until you stop it."), ("kscript schedule list", "Shows each task and when it next runs."), ("kscript schedule run --task prune-sessions", "Runs one task now, to try it.")), "scheduling") { Group = "queue", Details = "Jobs a task dispatches go on their queue, for kscript worker. In production, run kscript schedule work as a service, or kscript schedule run from cron every minute." },
             new CliCommand("db", "kscript db diff [name] [--syntax kscript|xml]|migrate|rollback [--steps n]|status [--output text|json]|fresh [--seed]|seed [name] [--pretend] [--force]",
                 "Migrations and seeders: write a migration from the models, run it on the database, undo it, and fill the tables.",
                 new[]
@@ -290,7 +302,7 @@ namespace KScript
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),
-            ("queue", new[] { "worker", "queue" }),
+            ("queue", new[] { "worker", "queue", "schedule" }),
             ("build", new[] { "make", "publish", "repo", "lib", "compile" }),
             ("docs", new[] { "docs", "mcp" }),
             ("tools", new[] { "ide", "lsp", "update", "version" }),

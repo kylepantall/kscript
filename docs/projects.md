@@ -474,6 +474,7 @@ An option's value is checked before anything is written. `kscript make job Send 
 ```text
 my-app/
   kscript.json     settings, including "paths"
+  schedule.kscript tasks that run at set times (make schedule)
   Makefile
   .env             secrets (make env); never served
   routes/          web.kscript (served at /) and api.kscript (served at /api)

@@ -71,7 +71,7 @@ public class ConventionEngineTests
     {
         var c = typeof(KScript.Runtime.Conventions);
         Assert.Equal(3, Conventions.ThingPackages.Count);
-        Assert.Equal(new[] { "KScript.Data" }, Conventions.ThingsInside.Keys);
+        Assert.Equal(new[] { "KScript.Data", "KScript.Queue" }, Conventions.ThingsInside.Keys);
         Assert.Empty(Conventions.NotALengthOfTime);
         Assert.True(Conventions.StatementAndCommand.Count <= 5);
         Assert.True(Conventions.DeliberatePairs.Count <= 20);

@@ -45,6 +45,7 @@ namespace KScript.Runtime
         public static readonly IReadOnlyDictionary<string, string> ThingsInside = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["KScript.Data"] = "Migration",
+            ["KScript.Queue"] = "Schedule",
         };
 
         /// <summary>The names an argument that declares a variable may have: what is declared (name), a result (into), a caught error or import prefix (as), loop variables (each, at).</summary>

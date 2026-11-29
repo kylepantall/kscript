@@ -47,7 +47,12 @@ namespace KScript.Queueing
             if (queued.AvailableAt < now) queued.AvailableAt = now;
             foreach (JobValue next in jobs.Skip(1)) queued.Chain.Add(Build(context, next, options.Queue ?? (next.Type.Options.Queue != "default" ? next.Type.Options.Queue : null), driver.Name, now).ToMap());
 
-            if (first.Type.Options.UniqueFor is double uniqueFor)
+            if (options.LockKey != null)
+            {
+                queued.UniqueKey = options.LockKey;
+                if (!driver.Lock(queued.UniqueKey, options.LockUntil, now)) return null;
+            }
+            else if (first.Type.Options.UniqueFor is double uniqueFor)
             {
                 queued.UniqueKey = QueueRuntime.UniqueKey(first);
                 if (!driver.Lock(queued.UniqueKey, queued.AvailableAt.AddSeconds(uniqueFor), now)) return null;

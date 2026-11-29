@@ -15,7 +15,7 @@ namespace KScript.Queueing
     {
         public override string Name => "KScript.Queue";
 
-        public override string Description => "Queued jobs: job declarations, dispatch, retries with backoff, failed jobs, and the worker that runs them.";
+        public override string Description => "Queued jobs: job declarations, dispatch, retries with backoff, failed jobs, the worker that runs them, and the schedule of tasks that run at set times.";
 
         protected override void Register(PackageBuilder p)
         {
@@ -43,6 +43,8 @@ namespace KScript.Queueing
                 run.Scope.Declare(type.Name, type, isConst: true);
                 return null;
             });
+
+            ScheduleElements.Register(p);
 
             p.Command("chain", "jobs: list", "Jobs that run one after another: each starts when the one before it succeeds, and a failure stops the rest. `@chain([ImportCsv(path: $f), RebuildIndex()])->dispatch()`.",
                 KType.Chain, c =>
