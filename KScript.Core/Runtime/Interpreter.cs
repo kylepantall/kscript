@@ -412,11 +412,14 @@ namespace KScript.Runtime
 
         private void CheckStatements(Module module, MarkupElement parent)
         {
+            ElementInfo holder = ContentRules.StepsHolder(parent, name => module.Elements.TryGetValue(name, out ElementDefinition held) ? held.Info : null);
             foreach (MarkupNode node in parent.Children)
             {
                 if (node is MarkupElement child)
                 {
                     CheckElement(module, child);
+                    if (!ContentRules.Fits(holder, module.Elements.TryGetValue(BareName(child.Name), out ElementDefinition step) ? step.Info : null))
+                        throw Located(new KScriptException(ContentRules.OnlySteps(holder, module.Elements.Values.Select(d => d.Info)), "Syntax"), module, child.Span.Start);
                 }
                 else if (node is MarkupText text && !text.IsWhitespace)
                 {

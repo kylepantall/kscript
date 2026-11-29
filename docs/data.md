@@ -932,7 +932,7 @@ Migration {
 
 A `Run` block may use anything a script can, such as `@read_json()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
 
-The rest of a migration file runs when kscript reads its steps, which happens before any of them run, and for `db status` and `db diff` too. That's why database work outside a `Run` block is an error that points you to one. A loop that writes steps, such as `for name in ['drafts', 'trash'] { DropTable(name: $name) }`, is fine anywhere.
+`Migration { }` and `Down { }` hold only steps, and `CreateTable { }` holds only its `Field`, `Index` and `Key` lines. Any other code there, such as `@db('posts')->update(...)` or a variable, is an error that points you to `Run`, and the editor suggests only the steps that fit where you're typing. That's because kscript reads a migration's steps before any of them run, and for `db status` and `db diff` too, so code beside them would run at the wrong time.
 
 Rollback can't know what a `Run` block did, so a migration with one needs a `Down { ... }` block to be undone.
 

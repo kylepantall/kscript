@@ -288,6 +288,8 @@ A built-in type that was renamed is an error, with a fix that writes the new nam
 
 **A column the model doesn't have**, named in a [KScript.Data](data.md) query, `->create()` or `->update()`: `User->where(nmae: 'Joan')` or `->order_by(agee)`. The message suggests the closest field.
 
+`@db('pots')` naming a table that none of the project's migrations or models make is a warning with the same code, since the database may hold tables made some other way. A blank name, `@db('')`, is an error.
+
 ## KS5014
 
 **A model the migrations don't match.** The model's table, as its fields say it should be, isn't what the files in `database/migrations` make. Run `kscript db diff` to write the migration, or `kscript db diff --pretend` to see it first. See [Migrations](data.md#migrations).

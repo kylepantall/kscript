@@ -39,7 +39,7 @@ namespace KScript.Language.Features
         /// </summary>
         public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null)
         {
-            if (InCodeComment(analysis, offset)) return new List<CompletionItem>();
+            if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
 
             // Typing the function's opening brace should leave Enter free to start its first statement.
             if (trigger == "{" && analysis.Markup.Syntax == SourceSyntax.Code && offset > 0 && analysis.Source.Text[offset - 1] == '{'
@@ -339,6 +339,10 @@ namespace KScript.Language.Features
 
         private bool FitsHere(ElementInfo e, MarkupElement parent, MarkupElement previous)
         {
+            if (!ContentRules.Fits(StepsHolder(parent), e))
+            {
+                return false;
+            }
             if (parent?.Name == "match" && e.MustBeInside?.Contains("match") != true)
             {
                 return false;
@@ -370,6 +374,23 @@ namespace KScript.Language.Features
             }
             return true;
         }
+
+        /// <summary>
+        /// True past the start of a statement that can't go where it is, directly inside an element that holds only its
+        /// steps (<c>@db(‸)</c> written beside a migration's steps): nothing written there would run, so nothing is offered.
+        /// Typing the statement's first word still offers the steps.
+        /// </summary>
+        private bool InCodeBesideSteps(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Kind != DocumentKind.Script || analysis.MarkupAt(offset) != analysis.Markup) return false;
+            // The innermost statement the caret is in or at the end of: @d‸ is still the statement @d.
+            MarkupElement e = analysis.Markup.DescendantElements().Where(x => x.Span.Start < offset && offset <= x.Span.End).OrderBy(x => x.Span.Length).FirstOrDefault();
+            return e != null && offset > e.NameSpan.End && StepsHolder(e.Parent) is ElementInfo holder
+                && !ContentRules.Fits(holder, Catalog.GetElement(ElementInfo.BareName(e.Name)));
+        }
+
+        /// <summary>The element <paramref name="parent"/> is when only its steps go inside it (Migration, CreateTable), or null.</summary>
+        private ElementInfo StepsHolder(MarkupElement parent) => ContentRules.StepsHolder(parent, Catalog.GetElement);
 
         /// <summary>Just after the opening fence of a ``` block in a .kscript file: the languages it can name. Null elsewhere.</summary>
         private static List<CompletionItem> FenceTagCompletions(DocumentAnalysis analysis, int offset)
@@ -1128,6 +1149,12 @@ namespace KScript.Language.Features
 
             TypeShape receiver = target == null ? TypeShape.Unknown : InferAt(analysis, region, target);
             List<CompletionItem> items = MethodItems(analysis, receiver, replace, existingArguments);
+            if (UntypedResult(target, receiver))
+            {
+                // A call whose result the editor can't type (@sql(...), $x->first()): only the methods every value
+                // has, rather than every type's, which would offer ->add_days() on a row.
+                items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
+            }
 
             if (pipe)
             {
@@ -1146,6 +1173,13 @@ namespace KScript.Language.Features
             }
             return items;
         }
+
+        /// <summary>
+        /// True when <paramref name="target"/> is a call whose result has no known type. A variable of no known type
+        /// keeps every method, since what it holds comes from the script; a call's result is what its method gives.
+        /// </summary>
+        private static bool UntypedResult(ExprNode target, TypeShape receiver) =>
+            target is MethodCallNode or CommandCallNode or CallNode && receiver.Type == KType.Any && receiver.Kind == null && !receiver.Declared;
 
         /// <summary>
         /// The methods a value of this shape has. The value's own type's methods come first, then the ones every
