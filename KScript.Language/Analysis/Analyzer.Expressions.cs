@@ -894,7 +894,7 @@ namespace KScript.Language.Analysis
             {
                 KeepBareWords(args);
             }
-            if (applicable.FirstOrDefault(m => m.Package == "KScript.Data") is CallableInfo data)
+            if ((applicable.FirstOrDefault(m => m.Package == "KScript.Data") ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
             {
                 CheckColumns(data, receiver, args, region);
             }

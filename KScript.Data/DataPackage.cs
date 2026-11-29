@@ -401,7 +401,7 @@ namespace KScript.Data
                 (t, c) => Records.Restore(c, RecordOf(t, c)));
             p.Method(KType.Record, "fresh", "", "The record as the database has it now (a new record), or null if it was deleted.", KType.Record,
                 (t, c) => Records.Fresh(c, RecordOf(t, c)));
-            p.Method(KType.Record, "is_dirty", "field?", "True when the record has changes that aren't saved: any field, or the one named.", KType.Bool,
+            p.Method(KType.Record, "is_dirty", "field?: Self.fields", "True when the record has changes that aren't saved: any field, or the one named.", KType.Bool,
                 (t, c) =>
                 {
                     Record r = RecordOf(t, c);

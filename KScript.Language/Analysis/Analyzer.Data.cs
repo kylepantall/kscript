@@ -201,7 +201,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void CheckColumns(CallableInfo method, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
-            TypeShape record = DataColumns.RecordOf(receiver);
+            TypeShape record = DataColumns.FieldsOf(receiver);
             if (record == null || args == null || region == null)
             {
                 return;
@@ -228,6 +228,16 @@ namespace KScript.Language.Analysis
                 if (use == ColumnUse.Field && BareWord(a) is var (word, _, node))
                 {
                     Column(record, word, region.Source.ToSource(node.Span), relationsOnly: false);
+                }
+                else if (use == ColumnUse.Field && a.Value is ListNode list)
+                {
+                    // ->pick([title, views]): each name in the list.
+                    foreach (ExprNode item in list.Items)
+                    {
+                        if (item is IdentifierNode id && id.Name != "_") Column(record, id.Name, region.Source.ToSource(id.Span), relationsOnly: false);
+                        else if (item is LiteralNode { Kind: LiteralKind.String, Template: null } text && text.Value.Length > 0)
+                            Column(record, text.Value, region.Source.ToSource(new TextSpan(item.Span.Start + 1, item.Span.Length - 2)), relationsOnly: false);
+                    }
                 }
             }
         }

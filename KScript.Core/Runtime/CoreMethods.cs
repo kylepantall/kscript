@@ -140,7 +140,7 @@ namespace KScript.Runtime
                 }
                 return new List<object> { matching, remaining };
             });
-            p.Method(l, "pluck", "key", "One field from each item, or a map of the selected fields for each item when given a list of keys.", l, Pluck).Info.KeepsBareWords = true;
+            p.Method(l, "pluck", "key: Self.fields|Self.fields[]", "One field from each item, or a map of the selected fields for each item when given a list of keys.", l, Pluck).Info.KeepsBareWords = true;
             p.Method(l, "find", "fn", "The first item for which fn is true, or null.", KType.Any, (t, c) => L(t).Where((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).FirstOrDefault());
             p.Method(l, "find_last", "fn: fn", "The last item for which fn(item, index) is true, or null. Indexes refer to the original list.", KType.Any, (t, c) =>
             {
@@ -322,13 +322,32 @@ namespace KScript.Runtime
                 foreach (var kv in c.Map(0)) copy[kv.Key] = kv.Value;
                 return copy;
             });
-            p.Method(m, "pick", "keys: list", "A copy containing only the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), c.List(0), keep: true));
-            p.Method(m, "omit", "keys: list", "A copy without the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), c.List(0), keep: false));
+            p.Method(m, "pick", "keys: Self.fields[]", "A copy containing only the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), Keys(t, c), keep: true)).Info.KeepsBareWords = true;
+            p.Method(m, "omit", "keys: Self.fields[]", "A copy without the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), Keys(t, c), keep: false)).Info.KeepsBareWords = true;
             p.Method(m, "deep_merge", "other: map", "Recursively merges maps. The right value replaces lists, nulls, and other leaves.", m, (t, c) => DeepMerge(M(t), c.Map(0), c, 0));
             p.Method(m, "count", "", "The number of keys.", KType.Number, (t, c) => (double)M(t).Count);
             p.Method(m, "is_empty", "", "True when the map has no keys.", KType.Bool, (t, c) => M(t).Count == 0);
             p.Method(m, "map", "fn", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToDictionary(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
             p.Method(m, "filter", "fn", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }
+
+        /// <summary>
+        /// The keys ->pick() and ->omit() are given, written bare or quoted. On a record they are Self.fields[]: each
+        /// must be one of its fields.
+        /// </summary>
+        private static List<string> Keys(object target, CallContext call)
+        {
+            var keys = call.List(0).Select(k => Values.Unwrap(k) is BareWord word ? word.Name : Values.ToStr(k)).ToList();
+            if (Values.Unwrap(target) is Record record)
+            {
+                foreach (string key in keys.Where(k => record.Type.Field(k) == null))
+                {
+                    var names = record.Type.Fields.Select(f => f.Name).ToList();
+                    string close = Values.Closest(key, names);
+                    throw call.Error($"{record.Type.Name} has no field '{key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), "Argument");
+                }
+            }
+            return keys;
         }
 
         private static Dictionary<string, object> SelectKeys(Dictionary<string, object> map, IEnumerable<object> keys, bool keep)
