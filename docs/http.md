@@ -460,7 +460,7 @@ In XML, attributes are text, so the same list is written `use="secure_headers, j
 | `guest` | Lets through only people who aren't signed in, for the sign-in and sign-up pages. Others are sent to `http.auth.home` (`/`), or get `403` when they want JSON. |
 | `signed` | Lets through only URLs made by [`@signed_url()`](#signed-urls) that haven't been changed or run out. Others get `403`. |
 | `csrf` | Needs the session's CSRF token on every request except `GET`, `HEAD` and `OPTIONS`, as a `_token` form field or an `X-CSRF-Token` header. Without it, `419 Page Expired`. Web routes in a file that imports KScript.Auth get it on their own (see [Forms and CSRF](auth.md#forms-and-csrf)). |
-| `throttle` | Allows 60 requests a minute per client address and route (`http.throttle`), or the number you give: `throttle:30`. Over the limit gets `429` with `Retry-After`. Every response has `X-RateLimit-Limit` and `X-RateLimit-Remaining`. |
+| `throttle` | Allows 60 requests a minute per client address and route (`http.throttle`), or the number you give: `throttle:30`. `throttle:user` (or `throttle:30:user`) counts a signed-in user's requests wherever they come from, and visitors by address. Over the limit gets `429` with `Retry-After`. Every response has `X-RateLimit-Limit` and `X-RateLimit-Remaining`. |
 | `etag` | Tags `GET` answers with an ETag, and answers `If-None-Match` with `304 Not Modified` (see [Caching and ETags](#caching-and-etags)). `etag:weak` gives weak tags. |
 | `cache_control` | Sets `Cache-Control` on `GET` answers: `cache_control:300` (public for five minutes) or `cache_control:private;max-age=60`. |
 | `cache_response` | Keeps whole `GET` answers in memory and answers again from there: `cache_response:5m` (one minute if you don't say). |
@@ -733,7 +733,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "write_files": true,                        // false: controllers and their live actions can only read files
     "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
-    "throttle": { "limit": 60, "seconds": 60 },
+    "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
   }

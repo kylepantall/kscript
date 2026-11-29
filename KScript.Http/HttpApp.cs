@@ -747,8 +747,38 @@ namespace KScript.Http
         private PageResult ErrorPage(KScriptException ex) =>
             PageServer.ErrorPage(new PageException(ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), !PageSite.HideErrorDetails);
 
+        private KScript.Caching.CacheStore throttleStore;
+
+        /// <summary>
+        /// The cache store the throttle middleware counts in when http.throttle.store is file or database, so the
+        /// counts last across restarts or are shared by every server. Null for memory: the counts below.
+        /// </summary>
+        internal KScript.Caching.CacheStore ThrottleStore
+        {
+            get
+            {
+                if (Settings.ThrottleStore is not ("file" or "database")) return null;
+                lock (throttle)
+                {
+                    if (throttleStore != null) return throttleStore;
+                    string app = AppFolders.CleanName(AppFolders.AppNameFor(projectRoot, null));
+                    return throttleStore = Settings.ThrottleStore == "file"
+                        ? new KScript.Caching.FileCacheStore("throttle", Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", "throttle"))
+                        : KScript.Caching.DatabaseCacheStore.For(projectRoot, app, "throttle");
+                }
+            }
+        }
+
         internal bool Throttle(string key, int limit, double seconds, out int remaining, out double retryAfter)
         {
+            if (ThrottleStore is KScript.Caching.CacheStore store)
+            {
+                DateTime at = Clock();
+                var (count, expires) = store.Hit("throttle:" + key, at.AddSeconds(seconds));
+                remaining = (int)Math.Max(0, limit - count);
+                retryAfter = expires is DateTime ends ? Math.Max(0, (ends - at).TotalSeconds) : 0;
+                return count <= limit;
+            }
             lock (throttle)
             {
                 DateTime now = Clock();

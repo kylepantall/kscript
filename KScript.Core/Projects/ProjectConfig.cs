@@ -337,6 +337,9 @@ namespace KScript.Projects
         public int ThrottleLimit { get; set; } = 60;
         public double ThrottleSeconds { get; set; } = 60;
 
+        /// <summary>Where the throttle middleware counts requests: memory (this process), file or database (shared by every server).</summary>
+        public string ThrottleStore { get; set; } = "memory";
+
         public static readonly string[] DefaultRouteNames = { "routes", "api", "routes/web", "routes/api" };
 
         /// <summary>The <c>http.openapi</c> section: the OpenAPI document made from the routes.</summary>
@@ -385,8 +388,17 @@ namespace KScript.Projects
         /// <summary>Where the guest middleware sends people who are already signed in, and where @intended() goes by default.</summary>
         public string Home { get; set; } = "/";
 
-        /// <summary>Where sessions are kept: file (the app's state folder, so they last across restarts) or memory.</summary>
+        /// <summary>
+        /// Where sessions, API tokens, password reset tokens and passkey challenges are kept: file (the app's state
+        /// folder, so they last across restarts), memory, or database (the kscript_sessions table, shared by every server).
+        /// </summary>
         public string Sessions { get; set; } = "file";
+
+        /// <summary>The sessions table of sessions: database.</summary>
+        public const string SessionsTable = "kscript_sessions";
+
+        /// <summary>With sessions: database, false leaves making the table to the project's migrations (kscript publish sessions sets it).</summary>
+        public bool AutoCreate { get; set; } = true;
 
         /// <summary>A folder for users, sessions and tokens, relative to the site folder. Null means the app's own data and state folders.</summary>
         public string Folder { get; set; }
@@ -444,7 +456,7 @@ namespace KScript.Projects
 
         public static readonly string[] SameSiteValues = { "Lax", "Strict", "None" };
 
-        public static readonly string[] SettingNames = KScript.Runtime.Conventions.Settings("auth", "token_env", "login", "home", "sessions", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "guest_lifetime", "guest_cookie", "adopt_guest");
+        public static readonly string[] SettingNames = KScript.Runtime.Conventions.Settings("auth", "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "guest_lifetime", "guest_cookie", "adopt_guest");
     }
 
     public sealed class ProjectConfig
@@ -1419,7 +1431,12 @@ namespace KScript.Projects
                                     if (t.Value.ValueKind == JsonValueKind.Number && t.Value.TryGetDouble(out double seconds) && seconds > 0) http.ThrottleSeconds = seconds;
                                     else config.Warnings.Add("http.throttle.seconds should be a number above 0.");
                                     break;
-                                default: config.Warnings.Add($"unknown setting 'http.throttle.{t.Name}' (expected limit or seconds)."); break;
+                                case "store":
+                                    string store = t.Value.ValueKind == JsonValueKind.String ? t.Value.GetString() : null;
+                                    if (store is "memory" or "file" or "database") http.ThrottleStore = store;
+                                    else config.Warnings.Add("http.throttle.store should be memory, file or database.");
+                                    break;
+                                default: config.Warnings.Add($"unknown setting 'http.throttle.{t.Name}' (expected limit, seconds or store)."); break;
                             }
                         }
                         break;
@@ -1514,9 +1531,10 @@ namespace KScript.Projects
                 case "csrf": auth.Csrf = Bool(a.Value, name, config) ?? auth.Csrf; break;
                 case "sessions":
                     string kind = String(a.Value, name, config);
-                    if (kind == "file" || kind == "memory") auth.Sessions = kind;
-                    else if (kind != null) config.Warnings.Add($"{name} should be file or memory.");
+                    if (kind is "file" or "memory" or "database") auth.Sessions = kind;
+                    else if (kind != null) config.Warnings.Add($"{name} should be file, memory or database.");
                     break;
+                case "auto_create": auth.AutoCreate = Bool(a.Value, name, config) ?? auth.AutoCreate; break;
                 case "same_site":
                     string site = String(a.Value, name, config);
                     string known = AuthSettings.SameSiteValues.FirstOrDefault(v => string.Equals(v, site, StringComparison.OrdinalIgnoreCase));

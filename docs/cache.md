@@ -18,7 +18,7 @@ echo "{ $repos->count() } repos"
 
 ## Stores
 
-A store is where cached values live. KScript.Cache has two.
+A store is where cached values live. KScript.Cache has three.
 
 `$cache` keeps values in memory, for as long as kscript runs. In `kscript serve`, every request shares it, so a value one request keeps is there for the next:
 
@@ -37,6 +37,16 @@ import KScript.Cache
 weather = @cache(file)
 $weather->set('london', { high: 14, low: 6 }, ttl: 3h)
 echo $weather->get('london').high
+```
+
+`@cache(database)` keeps values in the `kscript_cache` table of the project's [database](data.md), so every server that uses the database shares them: counts, locks and rate limits then hold across all of them. The table is made the first time it is needed:
+
+```kscript
+import KScript.Cache
+
+shared = @cache(database, name: 'reports')
+$shared->increment('built')
+echo "{ $shared->get('built') } reports built"
 ```
 
 Give a store a name to keep its keys apart from other stores': `@cache(file, name: 'weather')`. Stores also belong to their app, so two apps never see each other's keys. `@cache(memory)` is the same store as `$cache`.
@@ -133,7 +143,7 @@ if $report == null {
 }
 ```
 
-Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process; the file store locks across processes on one machine.
+Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process, the file store across processes on one machine, and the database store across every server that uses the database.
 
 ## Rate limits
 
@@ -160,7 +170,7 @@ $limit->clear()
 | `->available_in()` | How long until attempts are allowed again: `0s` when some are left. |
 | `->clear()` | Forgets the attempts, such as after a successful sign-in. |
 
-The window starts with the first attempt and lasts `per`.
+The window starts with the first attempt and lasts `per`. To count across several servers, give a shared store: `@rate_limit('login:' + $email, limit: 5, per: 1m, store: @cache(database))`.
 
 ### Groups
 

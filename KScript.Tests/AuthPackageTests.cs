@@ -554,7 +554,7 @@ public sealed class AuthPackageTests : IDisposable
             { "http": { "auth": { "sessions": "redis", "same_site": "sometimes", "attempts": 0, "lifetime": "soon", "colour": 1 } } }
             """, Path.Combine(site.Root, "kscript.json"));
         string warnings = string.Join("\n", bad.Warnings);
-        Assert.Contains("http.auth.sessions should be file or memory", warnings);
+        Assert.Contains("http.auth.sessions should be file, memory or database", warnings);
         Assert.Contains("http.auth.same_site should be Lax, Strict or None", warnings);
         Assert.Contains("http.auth.attempts should be a whole number above 0", warnings);
         Assert.Contains("http.auth.lifetime should be a number of seconds", warnings);

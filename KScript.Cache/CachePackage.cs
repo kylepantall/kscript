@@ -25,7 +25,7 @@ namespace KScript.Caching
         /// <summary>The store's name, which keeps its keys apart from other stores'.</summary>
         public string Name { get; }
 
-        /// <summary>memory or file.</summary>
+        /// <summary>memory, file or database.</summary>
         public abstract string Kind { get; }
 
         public string TypeName => KType.Cache;
@@ -222,7 +222,7 @@ namespace KScript.Caching
         internal static readonly (string Name, string Type, string Description)[] Fields =
         {
             ("name", KType.String, "The store's name, which keeps its keys apart from other stores'."),
-            ("kind", KType.String, "Where the values are kept: memory or file."),
+            ("kind", KType.String, "Where the values are kept: memory, file or database."),
         };
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
@@ -571,9 +571,12 @@ namespace KScript.Caching
             string app = StoragePackage.AppName(c, 99);
             string name = c.Has(nameArgument) && c.Arg(nameArgument) != null ? StoreName(c, c.Str(nameArgument)) : "default";
             // The store's type (memory|file) means the interpreter has already refused any other name.
-            return kind == "file"
-                ? new FileCacheStore(name, Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", name))
-                : MemoryCacheStore.Named(app + "/" + name);
+            return kind switch
+            {
+                "file" => new FileCacheStore(name, Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", name)),
+                "database" => DatabaseCacheStore.For(c.Module?.Directory ?? c.Host.WorkingDirectory, app, name, c.Host),
+                _ => MemoryCacheStore.Named(app + "/" + name),
+            };
         }
 
         protected override void Register(PackageBuilder p)
@@ -587,8 +590,8 @@ namespace KScript.Caching
                 "The app's cache in memory: $cache->remember('repos', fn() => @get_json($url), ttl: 10m). It lasts while kscript runs, so in kscript serve it is shared by every request. @cache(file) keeps values between runs.",
                 (i, m) => MemoryCacheStore.Named(AppFolders.CleanName(AppFolders.AppNameFor(m?.Directory ?? i.Host.WorkingDirectory, m?.Path)) + "/default"));
 
-            p.Command("cache", "store?: memory|file, name?",
-                "A cache store: memory (the default, like $cache) or file, which keeps values in files in the app's cache folder so they last between runs. A name keeps a store's keys apart from other stores'.",
+            p.Command("cache", "store?: memory|file|database, name?",
+                "A cache store: memory (the default, like $cache), file, which keeps values in files in the app's cache folder so they last between runs, or database, which keeps them in the kscript_cache table of the project's database so every server shares them. A name keeps a store's keys apart from other stores'.",
                 KType.Cache, c => Store(c, 0, 1),
                 "<let name=\"weather\" value=\"@cache(file, name: 'weather')\" />\n<echo>{ $weather->remember('today', fn() => 'sunny', ttl: 1h) }</echo>");
 

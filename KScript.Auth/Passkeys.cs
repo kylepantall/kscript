@@ -91,11 +91,15 @@ namespace KScript.Auth
                 string options = action == "login"
                     ? fido.GetAssertionOptions(new GetAssertionOptionsParams { UserVerification = UserVerificationRequirement.Required }).ToJson()
                     : RegisterOptions(fido, store, rp, userId, user);
-                store.Challenge(binding, options, Lifetime);
+                auth.App.Challenges.Put(binding, new Dictionary<string, object> { ["options"] = options, ["expires"] = AuthApp.Now() + Lifetime });
+                auth.App.Wrote();
                 return options;
             }
 
-            string pending = store.Consume(binding) ?? throw Rejected();
+            Dictionary<string, object> ceremony = auth.App.Challenges.Take(binding);
+            string pending = ceremony != null && ceremony.GetValueOrDefault("expires") is double ends && ends > AuthApp.Now()
+                ? AuthApp.Text(ceremony.GetValueOrDefault("options")) : null;
+            if (pending == null) throw Rejected();
             try
             {
                 if (action == "login") SignIn(fido, auth, rp, pending, body);

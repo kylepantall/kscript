@@ -693,7 +693,8 @@ Every setting has a safe default, so set only what you want to change. Times are
 | --- | --- | --- |
 | `login` | `/login` | Where `auth` sends people who aren't signed in. |
 | `home` | `/` | Where `guest` sends people who are, and `@intended()`'s default. |
-| `sessions` | `file` | `file` keeps sessions in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. |
+| `sessions` | `file` | Where sessions, API tokens, reset tokens and passkey challenges are kept. `file` keeps them in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. `database` keeps them in the project's database, so every server shares them. See [Sessions on several servers](#sessions-on-several-servers). |
+| `auto_create` | `true` | With `sessions: database`, `false` leaves making the `kscript_sessions` table to the project's migrations. |
 | `folder` | the app folders | A folder, relative to the site, for users, sessions and tokens. |
 | `users` | files | A KScript.Data model in the models folder, such as `User`, that holds the users. See [Users in a model](#users-in-a-model). |
 | `lifetime` | `2h` | How long a session lasts after the last request. |
@@ -712,5 +713,22 @@ Every setting has a safe default, so set only what you want to change. Times are
 | `guest_cookie` | `ks_guest` | The guest id cookie's name. |
 | `adopt_guest` | `false` | `true` moves a guest's rows of [Ownable](#guests-and-owners) models to their account when they sign in. |
 | `token_env` | `API_TOKEN` | The environment variable with the shared token the `auth` middleware also accepts. |
+
+### Sessions on several servers
+
+With `file` or `memory` sessions, each server keeps its own, so a visitor whose requests reach two servers behind a load balancer is signed out on one of them. `"sessions": "database"` keeps sessions, API tokens, password reset tokens and the challenges of passkey sign-ins in one table of the project's [database](data.md), `kscript_sessions`, that every server reads:
+
+```json
+{ "http": { "auth": { "sessions": "database" } } }
+```
+
+The table is made the first time it is needed. To make it with the project's migrations instead, run `kscript publish sessions`: it writes the migration, sets `sessions` to `database` and `auto_create` to `false`, and `kscript db migrate` then makes the table.
+
+```sh
+kscript publish sessions
+kscript db migrate
+```
+
+Users stay where `users` says. A passkey challenge started on one server can be finished on another, but only once.
 
 The password rules are the `password` type's, under `types` (see [Types and validation](types.md)). `@register`, `@reset_password` and `->set_password` use them, and so do typed fields such as `password: password` in a `type`.

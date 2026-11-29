@@ -198,7 +198,8 @@
             "token_env": { "type": "string", "default": "API_TOKEN", "description": "The environment variable holding the shared bearer token the auth middleware also accepts." },
             "login": { "type": "string", "default": "/login", "description": "Where the auth middleware sends people who aren't signed in." },
             "home": { "type": "string", "default": "/", "description": "Where the guest middleware sends people who are signed in, and @intended()'s default." },
-            "sessions": { "enum": ["file", "memory"], "default": "file", "description": "Where sessions are kept: file (the app's state folder, so they last across restarts) or memory." },
+            "sessions": { "enum": ["file", "memory", "database"], "default": "file", "description": "Where sessions, API tokens, reset tokens and passkey challenges are kept: file (the app's state folder, so they last across restarts), memory, or database (the kscript_sessions table, shared by every server)." },
+            "auto_create": { "type": "boolean", "default": true, "description": "With sessions: database, false leaves making the kscript_sessions table to the project's migrations (kscript publish sessions sets it)." },
             "folder": { "type": "string", "description": "A folder, relative to the site, for users, sessions and tokens. By default they go in the app's data and state folders." },
             "users": { "type": "string", "description": "A KScript.Data model in the models folder, such as \"User\", that holds the users. By default they are JSON files in the app's data folder." },
             "lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "2h", "description": "How long a session lasts after the last request." },
@@ -224,7 +225,8 @@
           "description": "Settings for the throttle middleware.",
           "properties": {
             "limit": { "type": "integer", "minimum": 1, "default": 60, "description": "Requests allowed per window, per address and route." },
-            "seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60, "description": "The length of the window." }
+            "seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60, "description": "The length of the window." },
+            "store": { "enum": ["memory", "file", "database"], "default": "memory", "description": "Where requests are counted: memory (this process), file (the app's cache folder) or database (shared by every server)." }
           }
         },
         "openapi": {
