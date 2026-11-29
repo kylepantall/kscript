@@ -218,6 +218,7 @@ namespace KScript.Runtime
                 ("@format_currency", "@format_currency(19.99, currency: 'EUR', locale: 'fr')"),
                 ("@format_date", "@format_date('2026-11-19'->to_date(), style: 'long')"));
             RegisterTextExamples(p);
+            RegisterDateExamples(p);
         }
     }
 }

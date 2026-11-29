@@ -97,6 +97,7 @@ namespace KScript.Runtime
             RegisterMoreMapMethods(p);
             RegisterNumberMethods(p);
             RegisterDateMethods(p);
+            RegisterMoreDateMethods(p);
             RegisterStringMethods(p);
             RegisterNativeMethods(p);
         }

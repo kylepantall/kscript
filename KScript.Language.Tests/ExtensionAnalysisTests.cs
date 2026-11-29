@@ -11,7 +11,7 @@ namespace KScript.Language.Tests
     {
         private static readonly LanguageService Service = new LanguageService();
 
-        private const string Dates = "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_weekend() => $this->format('ddd') in ['Sat', 'Sun']\n}\n";
+        private const string Dates = "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n";
 
         private static string TempProject(params (string Path, string Text)[] files)
         {
@@ -37,7 +37,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ExtensionMethodsAreKnownInTheirFile()
         {
-            DocumentAnalysis a = Code(Dates + "extend list {\n  fn second() => $this[1]\n}\necho \"{ @today()->json() } { @today()->is_weekend() } { [1, 2]->second() }\"\n");
+            DocumentAnalysis a = Code(Dates + "extend list {\n  fn second() => $this[1]\n}\necho \"{ @today()->json() } { @today()->is_payday() } { [1, 2]->second() }\"\n");
             AssertClean(a);
             Assert.Contains(a.Symbols, s => s.Name == "this");
         }
@@ -45,9 +45,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void TheyAreOnlyForTheTypeTheyExtend()
         {
-            DocumentAnalysis a = Code(Dates + "echo \"{ [1, 2]->is_weekend() }\"\n");
-            Assert.Contains(a.Diagnostics, d => d.Message.Contains("is_weekend"));
-            a = Code("echo \"{ @today()->is_weekend() }\"\n");
+            DocumentAnalysis a = Code(Dates + "echo \"{ [1, 2]->is_payday() }\"\n");
+            Assert.Contains(a.Diagnostics, d => d.Message.Contains("is_payday"));
+            a = Code("echo \"{ @today()->is_payday() }\"\n");
             Assert.Contains(a.Diagnostics, d => d.Code == DiagnosticCodes.UnknownMethod);
         }
 
@@ -55,11 +55,11 @@ namespace KScript.Language.Tests
         public void CompletionOffersThemOnlyWhereTheyApply()
         {
             List<string> labels = Labels(Dates + "echo \"{ @today()->‸ }\"\n");
-            Assert.Contains("is_weekend", labels);
+            Assert.Contains("is_payday", labels);
             Assert.Contains("json", labels);
             Assert.Single(labels, l => l == "json");
-            Assert.DoesNotContain("is_weekend", Labels(Dates + "echo \"{ [1]->‸ }\"\n"));
-            Assert.DoesNotContain("is_weekend", Labels("echo \"{ @today()->‸ }\"\n"));
+            Assert.DoesNotContain("is_payday", Labels(Dates + "echo \"{ [1]->‸ }\"\n"));
+            Assert.DoesNotContain("is_payday", Labels("echo \"{ @today()->‸ }\"\n"));
         }
 
         [Fact]
@@ -147,7 +147,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ExtensionMethodsAreNotFunctionsOrExports()
         {
-            Assert.Contains(Code(Dates + "echo @is_weekend()\n").Diagnostics, d => d.Code == DiagnosticCodes.UndefinedFunction || d.Code == DiagnosticCodes.UnknownCommand);
+            Assert.Contains(Code(Dates + "echo @is_payday()\n").Diagnostics, d => d.Code == DiagnosticCodes.UndefinedFunction || d.Code == DiagnosticCodes.UnknownCommand);
             DocumentAnalysis full = Service.Analyze(Dates, "/tmp/kscript-ext-lsp/lib.kscript");
             Assert.DoesNotContain(full.Diagnostics, d => d.Code == DiagnosticCodes.UnusedFunction);
         }

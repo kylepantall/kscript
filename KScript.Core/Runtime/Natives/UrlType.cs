@@ -68,6 +68,26 @@ namespace KScript.Runtime
                 string qs = string.Join("&", query.Select(kv => Uri.EscapeDataString(kv.Key) + (Values.ToStr(kv.Value).Length > 0 ? "=" + Uri.EscapeDataString(Values.ToStr(kv.Value)) : string.Empty)));
                 return Make(head + (qs.Length > 0 ? "?" + qs : string.Empty) + fragment);
             }, Let + "<echo>{ $x->with_query({ page: 3, q: 'tea' }) }</echo>");
+            m.Method("with_path", "path: string", "The url with its path replaced, keeping the query and fragment: ->with_path('/docs/start').", "url", (t, c) =>
+            {
+                (string start, _, string query, string fragment) = Pieces(((NativeText)t).Text);
+                string path = c.Str(0);
+                return Make(start + (path.StartsWith('/') ? path : "/" + path) + query + fragment);
+            }, Let + "<echo>{ $x->with_path('/blog/') }</echo>");
+            m.Method("with_fragment", "text?: string", "The url with its fragment (the part after #) replaced, or removed when text is empty or left out.", "url", (t, c) =>
+            {
+                (string start, string path, string query, _) = Pieces(((NativeText)t).Text);
+                string fragment = c.Arg(0) == null ? string.Empty : c.Str(0).TrimStart('#');
+                return Make(start + path + query + (fragment.Length > 0 ? "#" + Uri.EscapeDataString(fragment).Replace("%2F", "/") : string.Empty));
+            }, Let + "<echo>{ $x->with_fragment('install') }</echo>");
+            m.Method("without_query", "keys...", "The url without these query values, or without its whole query when no keys are given.", "url", (t, c) =>
+            {
+                var remove = c.Args.SelectMany(a => Values.Unwrap(a) is List<object> list ? list : new List<object> { a }).Select(Values.ToStr).ToHashSet(StringComparer.Ordinal);
+                var query = ((Dictionary<string, object>)Part(t, "query")).Where(kv => remove.Count > 0 && !remove.Contains(kv.Key)).ToList();
+                (string start, string path, _, string fragment) = Pieces(((NativeText)t).Text);
+                string qs = string.Join("&", query.Select(kv => Uri.EscapeDataString(kv.Key) + (Values.ToStr(kv.Value).Length > 0 ? "=" + Uri.EscapeDataString(Values.ToStr(kv.Value)) : string.Empty)));
+                return Make(start + path + (qs.Length > 0 ? "?" + qs : string.Empty) + fragment);
+            }, Let + "<echo>{ $x->without_query('page') }</echo>");
             m.Method("join", "path: string", "The url a link to path leads to from here: ../img/a.png or /about.", "url", (t, c) =>
                 Make(new Uri((Uri)Part(t, "uri"), c.Str(0)).ToString()),
                 Let + "<echo>{ $x->join('../blog/') }</echo>");
@@ -129,6 +149,19 @@ namespace KScript.Runtime
             value is List<object> list ? list.Select(v => Values.ToStr(v).Trim()).ToList() : new List<string> { Values.ToStr(value).Trim() };
 
         private static object Part(object url, string name) => ((NativeText)url).Part(name);
+
+        /// <summary>A url's text in four pieces: scheme and authority, path, query (with its ?) and fragment (with its #).</summary>
+        private static (string Start, string Path, string Query, string Fragment) Pieces(string text)
+        {
+            int hash = text.IndexOf('#');
+            string fragment = hash >= 0 ? text.Substring(hash) : string.Empty;
+            string rest = hash >= 0 ? text.Substring(0, hash) : text;
+            int question = rest.IndexOf('?');
+            string query = question >= 0 ? rest.Substring(question) : string.Empty;
+            rest = question >= 0 ? rest.Substring(0, question) : rest;
+            int slash = rest.IndexOf('/', rest.IndexOf("://", StringComparison.Ordinal) + 3);
+            return slash >= 0 ? (rest.Substring(0, slash), rest.Substring(slash), query, fragment) : (rest, string.Empty, query, fragment);
+        }
 
         private NativeText Make(string text)
         {

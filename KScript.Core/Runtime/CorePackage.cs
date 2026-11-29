@@ -315,7 +315,7 @@ namespace KScript.Runtime
                 new A("type", K.Text, "The type to add methods to: date, string, number, bool, list, map, fn, email, handle, uuid, regex, password, a package's type such as file or response, or a <type>'s name.", true),
                 new A("description", K.Text, "What the methods are for, shown on hover."))
             {
-                Example = "<extend type=\"date\">\n  <fn name=\"is_weekend\" value=\"$this->format('ddd') in ['Sat', 'Sun']\" />\n</extend>\n<echo>{ @today()->is_weekend() }</echo>",
+                Example = "<extend type=\"date\">\n  <fn name=\"is_payday\" value=\"$this.day == 25\" />\n</extend>\n<echo>{ @today()->is_payday() }</echo>",
             }, run =>
             {
                 Extensions.Declare(run);
@@ -886,8 +886,8 @@ namespace KScript.Runtime
                 }
                 return list;
             });
-            p.Command("uuid", "v?: int, name?: string, namespace?: string", "A new UUID. Version 4 (the default) is random. Version 8 is custom: with a name it is a SHA-256 hash of the namespace and the name, so the same name always gives the same UUID; without one it starts with the time, so newer ones sort later.", KType.Uuid,
-                c => UuidValue.New(c.Int(0, 4), c.Arg(1) == null ? null : c.Str(1), c.Arg(2) == null ? null : c.Str(2)), "@uuid().version");
+            p.Command("uuid", "v?: int, name?: string, namespace?: string", "A new UUID. Version 4 (the default) is random. Version 7 starts with the time, so newer ones sort later and sit together in a database index; its .timestamp gives the time back. Version 8 is custom: with a name it is a SHA-256 hash of the namespace and the name, so the same name always gives the same UUID; without one it starts with the time, so newer ones sort later.", KType.Uuid,
+                c => UuidValue.New(c.Int(0, 4), c.Arg(1) == null ? null : c.Str(1), c.Arg(2) == null ? null : c.Str(2), new DateTimeOffset(c.Host.Now)), "@uuid().version");
             p.Command("min", "values...", "The smallest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: true));
             p.Command("max", "values...", "The largest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: false));
             p.Command("char_of", "code: number", "The character with this character code: @char_of(65) is A.", KType.String, c => char.ConvertFromUtf32(c.Int(0)));

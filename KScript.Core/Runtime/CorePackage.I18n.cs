@@ -80,6 +80,7 @@ namespace KScript.Runtime
                 c => Formats.Currency(c.Num(0), c.Str(1), LocaleArg(c, 2)));
             p.Command("format_date", "date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
                 c => Formats.Date(DateArg(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
+            RegisterHumanFormats(p);
         }
 
         private static string LocaleArg(CallContext c, int i) =>

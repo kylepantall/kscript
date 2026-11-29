@@ -5,7 +5,7 @@ namespace KScript.Runtime
 {
     /// <summary>
     /// A UUID such as <c>3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f</c>, in lower case with dashes. <c>.version</c> is
-    /// its version (4 for random ones, 8 for custom ones). <c>@uuid()</c> makes new ones.
+    /// its version (4 for random ones, 7 for time-ordered ones, 8 for custom ones). <c>@uuid()</c> makes new ones.
     /// </summary>
     public sealed class UuidValue : ISemanticText
     {
@@ -47,7 +47,7 @@ namespace KScript.Runtime
         /// namespace and the name (the same name gives the same UUID); without one, the time in milliseconds then
         /// random bits, so new ones sort after old ones.
         /// </summary>
-        public static UuidValue New(int version, string name = null, string space = null)
+        public static UuidValue New(int version, string name = null, string space = null, DateTimeOffset? now = null)
         {
             byte[] bytes;
             switch (version)
@@ -58,18 +58,30 @@ namespace KScript.Runtime
                 case 8 when name != null:
                     bytes = SHA256.HashData(Encoding.UTF8.GetBytes((space ?? string.Empty) + "\0" + name)).AsSpan(0, 16).ToArray();
                     break;
+                case 7:
                 case 8:
                     bytes = RandomNumberGenerator.GetBytes(16);
-                    long ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    long ms = (now ?? DateTimeOffset.UtcNow).ToUnixTimeMilliseconds();
                     for (int i = 0; i < 6; i++) bytes[i] = (byte)(ms >> (8 * (5 - i)));
                     break;
                 default:
-                    throw new KScriptException($"@uuid() makes version 4 (random) or 8 (custom) UUIDs, not version {version}.", "Value");
+                    throw new KScriptException($"@uuid() makes version 4 (random), 7 (time-ordered) or 8 (custom) UUIDs, not version {version}.", "Value");
             }
             bytes[6] = (byte)((bytes[6] & 0x0F) | (version << 4));
             bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
             string hex = Convert.ToHexString(bytes).ToLowerInvariant();
             return new UuidValue($"{hex.Substring(0, 8)}-{hex.Substring(8, 4)}-{hex.Substring(12, 4)}-{hex.Substring(16, 4)}-{hex.Substring(20)}");
+        }
+
+        /// <summary>When a version 7 UUID was made (its first 48 bits are milliseconds since 1970, UTC), or null for other versions.</summary>
+        public DateTime? Timestamp
+        {
+            get
+            {
+                if (Version != 7) return null;
+                long ms = Convert.ToInt64(Text.Substring(0, 8) + Text.Substring(9, 4), 16);
+                return DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime;
+            }
         }
 
         public bool TryGetMember(string name, out object value)

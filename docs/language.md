@@ -441,6 +441,34 @@ A length of time is a duration: a number and a unit with no quotes, such as `500
 
 The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON.
 
+### Dates
+
+A date's calendar facts are fields: `.year`, `.month`, `.day`, `.weekday`, `.quarter`, `.day_of_year`, `.week` (the ISO week number) and `.days_in_month`. `.is_past`, `.is_future`, `.is_today` and `.is_weekend` compare it with now, so they suit templates:
+
+```kscript
+post = { title: 'Launch', published_at: '2030-01-01 09:00'->to_date() }
+echo $post.published_at.is_future ? 'Coming soon' : $post.title
+```
+
+`->start_of(unit)` and `->end_of(unit)` give the first and last moment of the `day`, `week`, `month`, `quarter` or `year` a date is in, which is what a report of "this month's orders" needs. A week starts on the locale's first day (Monday in `en-GB`, Sunday in `en-US`), or the one `week_start:` names:
+
+```kscript
+now = '2026-11-19 14:30'->to_date()
+from = $now->start_of(month)                      // 2026-11-01 00:00
+to = $now->end_of(month)                          // 2026-11-30 23:59:59
+monday = $now->start_of(week, week_start: monday) // 2026-11-16
+```
+
+Calendar arithmetic counts whole units. `->add_years(n)` sits beside `->add_days()`, `->add_hours()`, `->add_minutes()` and `->add_months()`, and `->months_since(other)` and `->years_since(other)` count whole months and years, as a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
+
+```kscript
+born = '1990-12-01'->to_date()
+age = '2026-11-19'->to_date()->years_since($born)    // 35
+same = @today()->is_same(@now(), day)               // true
+```
+
+Now comes from the computer's clock, so in tests `@with_clock(date, fn)` fixes it for `@now()`, `@today()`, the fields above and `@format_relative()`.
+
 ### Working with text
 
 Text has helpers for the jobs that come up again and again: changing the case of a name, cutting at a separator, tidying spaces, and signing a payload.
@@ -515,7 +543,7 @@ renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->camel_case()) // { fi
 extend date {
   /// The date as text for an API: 2026-11-21.
   fn json() => $this->format('yyyy-MM-dd')
-  fn is_weekend() => $this->format('ddd') in ['Sat', 'Sun']
+  fn is_payday() => $this.day == 25
 }
 
 extend list {
@@ -526,7 +554,7 @@ extend string {
   fn slug() => $this->lower()->trim()->replace(' ', '-')
 }
 
-echo "{ '2026-11-21'->to_date()->json() } { '2026-11-21'->to_date()->is_weekend() }"
+echo "{ '2026-11-25'->to_date()->json() } { '2026-11-25'->to_date()->is_payday() }"
 echo "{ ['a', 'b', 'c']->second() } { 'Hello World'->slug() } { 'Hello World' |> slug() }"
 ```
 
@@ -552,7 +580,7 @@ extensions/
     slug.kscript      extend string { … }
 ```
 
-`kscript make extension date --methods json,is_weekend` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
+`kscript make extension date --methods json,is_payday` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
 
 The editor completes and checks extension methods only where they apply: in a file that neither declares, imports nor (through the project) gets `->json()` on dates, `@today()->json()` is still an unknown method. Hover shows the method's `///` docs and which file adds it, and go to definition opens that file.
 
@@ -905,8 +933,22 @@ echo "{ @format_currency($total, 'EUR') } { @format_date(@today(), 'long') }" //
   - `@format_number(1234.5)` gives 1,234.5 or 1 234,5;
   - `@format_percent(0.25)`;
   - `@format_currency(9.5, 'GBP')`;
-  - `@format_date(date, 'short' | 'medium' | 'long' | 'full' | 'time' | 'datetime' | 'd MMMM yyyy')`.
+  - `@format_date(date, 'short' | 'medium' | 'long' | 'full' | 'time' | 'datetime' | 'd MMMM yyyy')`;
+  - `@format_relative(date, from?)` gives 3 hours ago, in 2 days or just now, measured from now unless `from:` is given;
+  - `@format_duration(1h30m)` gives 1 hour 30 minutes;
+  - `@format_list(['tea', 'coffee', 'milk'])` gives tea, coffee and milk, or tea, coffee or milk with `style: 'or'`;
+  - `@format_ordinal(23)` gives 23rd, and 23e in French;
+  - `@format_bytes($file.size)` gives 1.4 MB, or 1.3 MiB with `binary: true`.
 - **Settings:** `i18n: { folder: lang, default: en-GB, locale: fr }` in config, or `translations(folder: lang, default: en-GB)`. `@has_t(key)` checks whether a key has a translation, and `@plural(count)` gives the plural category.
+
+The words for relative times, lengths of time, lists and ordinals are built in for English, French, German, Spanish, Italian, Portuguese and Dutch. For another language, or to change them, add these keys to its translation file: `time.second` up to `time.year` with plural forms and `{count}`, `time.ago` and `time.in` with `{time}`, `time.now`, `list.and`, `list.or`, and `ordinal` with `{count}`:
+
+```yaml
+# locales/pl.yaml
+time:
+  hour: { one: "{count} godzina", few: "{count} godziny", many: "{count} godzin" }
+  ago: "{time} temu"
+```
 
 ## Packages
 
