@@ -479,6 +479,8 @@ $session->flash('status', 'Your profile was saved.')
 | `->set(key, value)` | Keeps a value. Values are kept as JSON, and a password is refused. |
 | `->flash(key, value)` | Keeps a value for the next request only: a message to show after a redirect. |
 | `->remove(key)` | Removes a key. True if it was there. |
+| `->pull(key, default?)` | The value, which is then removed: for a one-time code or message. |
+| `->clear()` | Removes every value, keeping the session and who is signed in. Returns how many there were. |
 | `->all()` | Every value, as a map. |
 | `->regenerate()` | Gives the session a new id with the same values. `@login` does this for you. |
 | `.token` | The CSRF token, like `@csrf_token()`. |

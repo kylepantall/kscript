@@ -458,6 +458,7 @@ In XML, attributes are text, so the same list is written `use="secure_headers, j
 | `cors` | Answers browser preflight requests and adds `Access-Control-Allow-Origin`. The allowed origins, methods, headers and credentials come from `http.cors`. |
 | `auth` | Lets through someone signed in with [KScript.Auth](auth.md), by the session cookie or an API token, and sets `$request.user`. It also accepts `Authorization: Bearer <token>` matching the `API_TOKEN` environment variable (`http.auth.token_env` names another). Anyone else is sent to `http.auth.login` (`/login`) in a browser, or gets `401` when they want JSON. `auth:session` and `auth:token` accept only one kind of sign-in. `auth:ADMIN_TOKEN` accepts only the token in that variable, and refuses every request (`500`) when it isn't set. Requests that pass have `$request.authenticated` set. |
 | `guest` | Lets through only people who aren't signed in, for the sign-in and sign-up pages. Others are sent to `http.auth.home` (`/`), or get `403` when they want JSON. |
+| `signed` | Lets through only URLs made by [`@signed_url()`](#signed-urls) that haven't been changed or run out. Others get `403`. |
 | `csrf` | Needs the session's CSRF token on every request except `GET`, `HEAD` and `OPTIONS`, as a `_token` form field or an `X-CSRF-Token` header. Without it, `419 Page Expired`. Web routes in a file that imports KScript.Auth get it on their own (see [Forms and CSRF](auth.md#forms-and-csrf)). |
 | `throttle` | Allows 60 requests a minute per client address and route (`http.throttle`), or the number you give: `throttle:30`. Over the limit gets `429` with `Retry-After`. Every response has `X-RateLimit-Limit` and `X-RateLimit-Remaining`. |
 | `etag` | Tags `GET` answers with an ETag, and answers `If-None-Match` with `304 Not Modified` (see [Caching and ETags](#caching-and-etags)). `etag:weak` gives weak tags. |
@@ -465,6 +466,62 @@ In XML, attributes are text, so the same list is written `use="secure_headers, j
 | `cache_response` | Keeps whole `GET` answers in memory and answers again from there: `cache_response:5m` (one minute if you don't say). |
 
 A function with the same name as a built-in wins, so you may replace one.
+
+## Signed URLs
+
+A signed URL is a link only your app could have made, for unsubscribe, email verification and download links. `@signed_url()` takes a route's name and parameters, as `@route()` does, or a path, and adds a signature. `expires:` makes the link stop working after that long:
+
+```kscript
+// routes.kscript
+import KScript.Http
+import "controllers/mail.kscript" as mail
+
+Routes {
+  Get(path: "/unsubscribe/{user}", to: @mail.unsubscribe, name: "unsubscribe", middleware: signed)
+}
+```
+
+```kscript
+// controllers/mail.kscript
+import KScript.Http
+
+fn link(user: int) => @signed_url('unsubscribe', user: $user, expires: 7d)
+
+fn unsubscribe(user: int) {
+  // Only a link from link() gets here: the signed middleware answers 403 to anything else.
+  return @view('mail/unsubscribed', user: $user)
+}
+```
+
+Changing any part of the path or query breaks the signature. Without the middleware, `$request.has_valid_signature` says whether a request's link is good. The signature is an HMAC made with a key from `KSCRIPT_SECRET`, so set that in production: without it, a key made at start-up is used, and links stop working when the server restarts.
+
+### Encrypting values
+
+`@encrypt()` turns a value into text only your app can read, and `@decrypt()` gives it back. Use it for a third party's token kept in the database, or a value in a cookie. It works on text, numbers, maps and lists, and uses AES-GCM with a key made from `KSCRIPT_SECRET`:
+
+```kscript
+stored = @encrypt({ access_token: 'ya29.a0', expires_in: 3600 })
+token = @decrypt($stored).access_token
+```
+
+Text that was changed, or encrypted under another `KSCRIPT_SECRET`, is a `Format` error. Keep the secret the same across restarts and servers, or nothing encrypted before can be read.
+
+## Rate limiting
+
+The `throttle` middleware limits whole routes. `@rate_limit()` from [KScript.Cache](cache.md#rate-limits) limits anything else, such as password resets per email:
+
+```kscript
+import KScript.Http
+import KScript.Auth
+import KScript.Cache
+
+fn send_reset(form: map) {
+  @rate_limit("reset:{ $form.email }", limit: 5, per: 1h)->attempt(fn() => @reset_token($form.email))
+  return @redirect_back('/forgot')
+}
+```
+
+Past the limit, `->attempt()` throws `TooManyRequests`, which a route answers with `429` and `Retry-After`.
 
 ## Caching and ETags
 
@@ -584,6 +641,7 @@ A key with no record gets `404` before the policy is asked.
 | `params` | The path parameters. |
 | `ip` | The client's address. |
 | `route` | The matched route's name, or `null`. |
+| `has_valid_signature` | True when the URL carries a signature from [`@signed_url()`](#signed-urls) that matches it and hasn't run out. |
 
 A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`) is a list of texts, so no value is lost. A typed field says which you want: `tags: string[]` takes the name sent once or many times and is always a list, while `tag: string` answers `422` when it is sent twice.
 

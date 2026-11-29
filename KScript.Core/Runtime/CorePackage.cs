@@ -28,6 +28,7 @@ namespace KScript.Runtime
             FencedFile.Register(p);
             RegisterConfig(p);
             RegisterLogging(p);
+            RegisterSecrets(p);
             RegisterI18n(p);
             RegisterExamples(p);
             RegisterAgentNotes(p);

@@ -165,6 +165,7 @@ namespace KScript.Runtime
             ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",
+            ["session->clear"] = "removes every value",
             ["logger->flush"] = "writes out what is held back",
         };
 

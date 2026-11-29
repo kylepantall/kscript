@@ -22,7 +22,7 @@ namespace KScript.Http
         public const string ContextKey = "KScript.Http.Request";
 
         /// <summary>The middleware that ship with KScript.Http.</summary>
-        public static readonly string[] BuiltInMiddleware = { "log", "cors", "auth", "guest", "csrf", "throttle", "etag", "cache_control", "cache_response" };
+        public static readonly string[] BuiltInMiddleware = { "log", "cors", "auth", "guest", "csrf", "signed", "throttle", "etag", "cache_control", "cache_response" };
 
         /// <summary>The method elements: &lt;Get&gt;, &lt;Post&gt;... and the HTTP method each answers.</summary>
         public static readonly (string Element, string Method)[] MethodElements =
@@ -208,6 +208,22 @@ namespace KScript.Http
                     if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;
                     return table.Url(name, values);
                 }, "<a href=\"{ @route('people.show', id: $p.id) }\">{ $p.name }</a>");
+
+            p.Command("signed_url", "to: string(min: 1), expires?: duration, params...",
+                "A link only this app could have made, for unsubscribe, verify and download links: a route's name with its parameters (as @route() takes them), or a path, with a signature added. expires: makes it stop working after that long, such as 7d. Check it with the signed middleware or $request.has_valid_signature; changing any part of the link breaks it.",
+                KType.String, c =>
+                {
+                    string to = c.Str(0);
+                    var values = new Dictionary<string, object>(c.Named, StringComparer.Ordinal);
+                    values.Remove("to");
+                    values.Remove("expires");
+                    if (c.Count > 2 && Values.Unwrap(c.Arg(2)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;
+                    string url = to.StartsWith('/')
+                        ? (values.Count == 0 ? to : to + (to.Contains('?') ? "&" : "?") + string.Join("&", values.Where(kv => kv.Value != null).Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(Values.ToStr(kv.Value)))))
+                        : RouteCatalog.Current(c).Table.Url(to, values);
+                    object expires = c.Arg(1, "expires");
+                    return SignedUrls.Sign(url, expires == null ? null : DateTime.UtcNow.AddSeconds(Duration.Seconds(expires, "expires")));
+                }, "<a href=\"{ @signed_url('/unsubscribe', user: 42, expires: 7d) }\">Unsubscribe</a>");
 
             RouteCatalog.Register(p);
             Injection.AddSource(RequestContext.Inject);

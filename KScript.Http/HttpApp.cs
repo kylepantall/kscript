@@ -387,6 +387,7 @@ namespace KScript.Http
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
             request[RequestFields.Params.Name] = new Dictionary<string, object>();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
+            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, DateTime.UtcNow);
         }
 
         private PageResult HandleHere(Dictionary<string, object> request)

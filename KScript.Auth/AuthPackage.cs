@@ -48,6 +48,15 @@ namespace KScript.Auth
                 case "set": auth.Put(Key(c), c.Arg(1)); return c.Arg(1);
                 case "flash": auth.Flash(Key(c), c.Arg(1)); return c.Arg(1);
                 case "remove": return auth.Forget(Key(c));
+                case "pull":
+                {
+                    string key = Key(c);
+                    if (!auth.Has(key)) return c.Arg(1);
+                    object value = auth.Get(key);
+                    auth.Forget(key);
+                    return value;
+                }
+                case "clear": return (double)auth.Clear();
                 case "all": return auth.All();
                 case "regenerate": auth.Regenerate(); return null;
                 default: throw c.Error($"$session has no method ->{name}().", "Name");
@@ -68,6 +77,8 @@ namespace KScript.Auth
             ("set", "key, value", "Keeps a value in the session, for this request and the ones after it. It starts a session (and sends its cookie) if there isn't one.", KType.Any),
             ("flash", "key, value", "Keeps a value for this request and the next one only: a message to show after a redirect, or the form's input to fill it in again.", KType.Any),
             ("remove", "key", "Removes a value. True when it was there.", KType.Bool),
+            ("pull", "key, default?", "The value kept under a key, which is then removed: a one-time value such as a code. default (null) when it isn't there.", KType.Any),
+            ("clear", "", "Removes every value, keeping the session (and who is signed in). Returns how many there were.", KType.Number),
             ("all", "", "Every value in the session, as a map.", KType.Map),
             ("regenerate", "", "Gives the session a new id, keeping its values. @login() does this for you.", KType.Null),
         };
@@ -267,6 +278,8 @@ namespace KScript.Auth
                 ("session->flash", "<do>$session->flash('status', 'Your profile was saved.')</do>"),
                 ("session->remove", "<do>$session->remove('cart')</do>"),
                 ("session->all", "<echo>{ $session->all() }</echo>"),
+                ("session->pull", "<let name=\"code\" value=\"$session->pull('login_code')\" />"),
+                ("session->clear", "<do>$session->clear()</do>"),
                 ("session->regenerate", "<do>$session->regenerate()</do>"),
                 ("session.token", "<echo>{ $session.token }</echo>"),
                 ("users->find", "<let name=\"user\" value=\"@users()->find($id)\" />"),

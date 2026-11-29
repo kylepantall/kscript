@@ -47,6 +47,25 @@ namespace KScript.Caching
         /// </summary>
         public abstract double Add(string key, double by, DateTime? expires);
 
+        /// <summary>
+        /// Counts one more hit under a key in one step, for rate limits: a key that isn't there (or ran out) starts at
+        /// 1 and runs out at <paramref name="expiresIfNew"/>; one that is there keeps its time limit.
+        /// </summary>
+        public abstract (double Count, DateTime? Expires) Hit(string key, DateTime expiresIfNew);
+
+        /// <summary>Removes a key only while it still holds <paramref name="expected"/>, in one step: a lock's owner releasing it.</summary>
+        public abstract bool ForgetIf(string key, object expected);
+
+        /// <summary>Gets a key's value and removes it.</summary>
+        public virtual bool Pull(string key, out object value)
+        {
+            if (!TryGet(key, out value, out _)) return false;
+            Forget(key);
+            return true;
+        }
+
+        protected static bool Same(object a, object b) => Values.ToJson(a) == Values.ToJson(b);
+
         protected static double Number(string key, object current) => current == null ? 0 : Values.ToNumber(current, $"The value of '{key}'");
 
         public abstract CacheStore Group(string name);
@@ -116,6 +135,12 @@ namespace KScript.Caching
                 case "remove":
                     result = Forget(Key(call));
                     return true;
+                case "pull":
+                    result = Pull(Key(call), out object pulled) ? pulled : call.Arg(1);
+                    return true;
+                case "lock":
+                    result = Lock(call);
+                    return true;
                 case "increment":
                 {
                     string key = Key(call);
@@ -136,6 +161,40 @@ namespace KScript.Caching
                 default:
                     result = null;
                     return false;
+            }
+        }
+
+        /// <summary>How often a lock that is busy is asked again while lock(wait:) waits for it.</summary>
+        internal static TimeSpan LockPoll = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>
+        /// ->lock(key, ttl:, work:, wait?): runs work while holding a lock no other request, worker or process using
+        /// this store can hold at the same time, and returns what it returns. The lock is kept under lock:key with a
+        /// token only this call knows, so it is released only by its owner (or when ttl runs out, should the
+        /// process die). Null when the lock stays busy: at once, or after waiting up to wait.
+        /// </summary>
+        private object Lock(CallContext call)
+        {
+            string key = "lock:" + Key(call);
+            DateTime? expires = Expires(call.Need(1)) ?? throw call.Error("A lock needs a ttl, such as ttl: 30s, so it can't be held forever.", "Argument");
+            double ttl = (expires.Value - Clock()).TotalSeconds;
+            ICallable work = call.Fn(2);
+            double? wait = call.Has(3) && call.Arg(3) != null ? Duration.Seconds(call.Arg(3), "wait") : null;
+            string owner = Guid.NewGuid().ToString("N");
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (!PutIfAbsent(key, owner, Clock().AddSeconds(ttl)))
+            {
+                if (wait == null || waited.Elapsed.TotalSeconds >= wait.Value) return null;
+                call.Interpreter.Options.Cancellation.ThrowIfCancellationRequested();
+                Thread.Sleep(LockPoll);
+            }
+            try
+            {
+                return call.Call(work);
+            }
+            finally
+            {
+                ForgetIf(key, owner);
             }
         }
 
@@ -176,6 +235,8 @@ namespace KScript.Caching
             ("clear_group", "name: string", "Clears this named cache group and returns how many entries were removed.", KType.Number),
             ("remember", "key, compute: fn, ttl?: duration", "The value under a key; when there isn't one, calls compute, keeps what it returns and returns that.", KType.Any),
             ("remove", "key", "Removes a key. True when it was there.", KType.Bool),
+            ("pull", "key, default?", "The value kept under a key, which is then removed; default (null) when it isn't there.", KType.Any),
+            ("lock", "key, ttl: duration, work: fn, wait?: duration", "Runs work while holding a lock that no other request or worker using this store can hold, and returns what work returns. ttl is the longest the lock is kept, in case the process stops. When another holds it, the result is null at once, or after waiting up to wait.", KType.Any),
             ("increment", "key, by?: number, ttl?: duration", "Adds to the number under a key (1 by default; 0 when it isn't there) and returns the new number.", KType.Number),
             ("ttl", "key", "How long until a key runs out, as a duration, or null when it never does or isn't there.", "duration"),
             ("keys", "", "The keys that are kept and haven't run out.", KType.List),
@@ -260,6 +321,28 @@ namespace KScript.Caching
         }
 
         public override bool Forget(string key) => entries.TryRemove(key, out _);
+
+        public override (double Count, DateTime? Expires) Hit(string key, DateTime expiresIfNew)
+        {
+            DateTime now = Clock();
+            var entry = entries.AddOrUpdate(key, _ => (1d, expiresIfNew), (_, old) => old.Expires == null || old.Expires > now
+                ? (Number(key, old.Value) + 1, old.Expires)
+                : (1d, expiresIfNew));
+            Prune();
+            return ((double)entry.Value, entry.Expires);
+        }
+
+        public override bool ForgetIf(string key, object expected) =>
+            entries.TryGetValue(key, out var entry) && Same(entry.Value, expected) && entries.TryRemove(new KeyValuePair<string, (object Value, DateTime? Expires)>(key, entry));
+
+        public override bool Pull(string key, out object value)
+        {
+            value = null;
+            if (!entries.TryRemove(key, out var entry)) return false;
+            if (entry.Expires != null && entry.Expires <= Clock()) return false;
+            value = entry.Value;
+            return true;
+        }
 
         public override int Flush()
         {
@@ -397,6 +480,33 @@ namespace KScript.Caching
             return true;
         });
 
+        public override (double Count, DateTime? Expires) Hit(string key, DateTime expiresIfNew) => Locked(() =>
+        {
+            bool kept = TryGetUnlocked(key, out object current, out DateTime? ends);
+            (double Count, DateTime? Expires) hit = kept ? (Number(key, current) + 1, ends) : (1d, expiresIfNew);
+            PutUnlocked(key, hit.Count, hit.Expires);
+            return hit;
+        });
+
+        public override bool ForgetIf(string key, object expected) => Locked(() =>
+        {
+            if (!TryGetUnlocked(key, out object current, out _) || !Same(current, expected)) return false;
+            File.Delete(FileFor(key));
+            return true;
+        });
+
+        public override bool Pull(string key, out object value)
+        {
+            var taken = Locked(() =>
+            {
+                if (!TryGetUnlocked(key, out object stored, out _)) return (false, (object)null);
+                File.Delete(FileFor(key));
+                return (true, stored);
+            });
+            value = taken.Item2;
+            return taken.Item1;
+        }
+
         public override int Flush() => Locked(() =>
         {
             if (!Directory.Exists(Folder)) return 0;
@@ -482,6 +592,32 @@ namespace KScript.Caching
                 KType.Cache, c => Store(c, 0, 1),
                 "<let name=\"weather\" value=\"@cache(file, name: 'weather')\" />\n<echo>{ $weather->remember('today', fn() => 'sunny', ttl: 1h) }</echo>");
 
+            foreach (var m in RateLimitValue.Methods)
+                p.Method(KType.RateLimit, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((RateLimitValue)t).Invoke(c, m.Name));
+            p.Command("rate_limit", "key, limit: number, per: duration, store?: cache",
+                "A rate limit for anything, not just routes: at most limit attempts per key in each window of per, such as 5 password resets an hour per email. The attempts are counted in a cache store: the app's memory cache by default, or the store given (@cache(file), or a shared store when several servers must count together).",
+                KType.RateLimit, c =>
+                {
+                    double limit = c.Num(1);
+                    if (limit < 1 || limit != Math.Truncate(limit)) throw c.Error("limit: is a whole number of attempts, 1 or more.", "Argument");
+                    double per = Seconds(c.Need(2)) ?? throw c.Error("per: is how long the attempts are counted for, such as 1m or 1h.", "Argument");
+                    CacheStore store = c.Has(3) && c.Arg(3) != null
+                        ? c.Arg(3) as CacheStore ?? throw c.Error("store: is a cache, such as @cache(file).", "Type")
+                        : MemoryCacheStore.Named(StoragePackage.AppName(c, 99) + "/default");
+                    string key = c.Str(0);
+                    if (string.IsNullOrEmpty(key)) throw c.Error("A rate limit needs a key, such as 'reset:' + $email.", "Argument");
+                    return new RateLimitValue(store, key, limit, per);
+                },
+                "<let name=\"limit\" value=\"@rate_limit('reset:ann@example.com', limit: 5, per: 1h)\" />\n<echo>{ $limit->attempt(fn() => 'sent') } { $limit->remaining() } left</echo>");
+
+            p.Examples(
+                ("rate_limit->attempt", "<echo>{ @rate_limit('report', limit: 2, per: 1m)->attempt(fn() => 'built') }</echo>"),
+                ("rate_limit->hit", "<echo>{ @rate_limit('login:ann', limit: 5, per: 1m)->hit() } left</echo>"),
+                ("rate_limit->is_limited", "<echo>{ @rate_limit('login:joan', limit: 5, per: 1m)->is_limited() }</echo>"),
+                ("rate_limit->remaining", "<echo>{ @rate_limit('search', limit: 10, per: 1m)->remaining() }</echo>"),
+                ("rate_limit->available_in", "<echo>{ @rate_limit('search', limit: 10, per: 1m)->available_in() }</echo>"),
+                ("rate_limit->clear", "<do>@rate_limit('login:ann', limit: 5, per: 1m)->clear()</do>"));
+
             p.Examples(
                 ("cache->get", "<do>$cache->set('greeting', 'hello')</do>\n<echo>{ $cache->get('greeting') } { $cache->get('missing', default: 'none') }</echo>"),
                 ("cache->has", "<do>$cache->set('token', 'abc', ttl: 5m)</do>\n<echo>{ $cache->has('token') }</echo>"),
@@ -494,6 +630,8 @@ namespace KScript.Caching
                 ("cache->clear", "<echo>{ $cache->clear() } keys removed</echo>"),
                 ("cache->set_if_absent", "<echo>{ $cache->set_if_absent('lock:report', 'me', ttl: 1m) } { $cache->set_if_absent('lock:report', 'you') }</echo>"),
                 ("cache->group", "<let name=\"users\" value=\"$cache->group('users')\" />\n<do>$users->set('1', 'Joan')</do>\n<echo>{ $users->get('1') } { $cache->get('1', default: 'not in the main cache') }</echo>"),
+                ("cache->pull", "<do>$cache->set('code', 1234)</do>\n<echo>{ $cache->pull('code') } { $cache->pull('code', default: 'gone') }</echo>"),
+                ("cache->lock", "<let name=\"report\" value=\"$cache->lock('report', ttl: 1m, work: fn() => 'built once')\" />\n<echo>{ $report }</echo>"),
                 ("cache->clear_group", "<do>$cache->group('users')->set('1', 'Joan')</do>\n<echo>{ $cache->clear_group('users') } removed</echo>"));
         }
     }

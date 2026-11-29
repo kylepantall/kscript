@@ -39,6 +39,7 @@ namespace KScript.Metadata
         public const string HttpResponse = "http_response";
         public const string Storage = "storage";
         public const string Cache = "cache";
+        public const string RateLimit = "rate_limit";
         public const string Session = "session";
         public const string Users = "users";
         public const string Document = "document";
