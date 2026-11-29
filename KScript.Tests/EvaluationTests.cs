@@ -71,6 +71,7 @@ public sealed class EvaluationTests : IDisposable
     [InlineData("<echo>{ @sqrt(4) }</echo>", "Import", "@sqrt() is part of KScript.Math.")]
     [InlineData("<echo>{ @char_off(65) }</echo>", "Name", "Unknown command @char_off(). Did you mean @char_of?")]
     [InlineData("<echo>{ zork(1) }</echo>", "Name", "Unknown command @zork().")]
+    [InlineData("<echo>{ @len([1, 2]) }</echo>", "Name", "KScript has no @len. Use the count method: $list->count().")]
     [InlineData("<echo>{ @char_of() }</echo>", "Argument", "@char_of() needs 1 argument: @char_of(code: number).")]
     [InlineData("<echo>{ @range() }</echo>", "Argument", "@range() needs at least 1 argument")]
     [InlineData("<echo>{ @now(1, 2) }</echo>", "Argument", "@now() takes at most 0 arguments")]

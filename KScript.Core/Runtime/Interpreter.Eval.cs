@@ -1249,6 +1249,10 @@ namespace KScript.Runtime
             if (owner != null)
                 throw Fail(node, ctx, $"@{name}() is part of {owner.Name}. Add {ImportHint(module, owner.Name)} at the top of the script.", "Import");
 
+            // A habit from another language (@len($list)) gets the hint the editor gives.
+            if (ForeignHabits.UnknownCommand(name) is string foreign)
+                throw Fail(node, ctx, foreign, "Name");
+
             IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.Names().Where(n => scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
             throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), "Name");
         }

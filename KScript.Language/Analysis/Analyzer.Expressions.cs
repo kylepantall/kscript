@@ -523,9 +523,9 @@ namespace KScript.Language.Analysis
                 return;
             }
 
-            if (ForeignCommandHint(c.Name) is string hint)
+            if (ForeignCommandMessage(c.Name) is string foreign)
             {
-                Report(full, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"KScript has no @{c.Name}. {hint}");
+                Report(full, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, foreign);
                 return;
             }
 

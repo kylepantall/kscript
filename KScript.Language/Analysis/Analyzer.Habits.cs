@@ -12,58 +12,13 @@ namespace KScript.Language.Analysis
     /// </summary>
     public sealed partial class Analyzer
     {
-        /// <summary>Words other languages print with.</summary>
-        private static readonly HashSet<string> PrintWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "print", "println", "printf", "puts", "say", "console.log", "console.writeline", "system.out.println", "print_r", "var_dump", "writeln",
-        };
+        private static IReadOnlySet<string> PrintWords => ForeignHabits.PrintWords;
 
-        /// <summary>Keywords of other languages, with KScript's word for the same thing and what it looks like.</summary>
-        private static readonly Dictionary<string, (string Use, string Example)> ForeignKeywords = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
-        {
-            ["foreach"] = ("for", "for item in $list { }"),
-            ["switch"] = ("match", "match $value { 1 => { } _ => { } }"),
-            ["elseif"] = ("elif", "} elif $n > 1 { }"),
-            ["elsif"] = ("elif", "} elif $n > 1 { }"),
-            ["require"] = ("import", "import \"lib/tools.kscript\""),
-            ["include"] = ("import", "import \"lib/tools.kscript\""),
-            ["using"] = ("import", "import KScript.IO"),
-            ["raise"] = ("throw", "throw Validation \"Age must be positive\""),
-            ["except"] = ("catch", "} catch err { }"),
-            ["rescue"] = ("catch", "} catch err { }"),
-            ["class"] = ("type", "type Person { name: string, age: int }"),
-            ["struct"] = ("type", "type Person { name: string, age: int }"),
-            ["function"] = ("fn", "fn greet(who) { }"),
-            ["def"] = ("fn", "fn greet(who) { }"),
-            ["func"] = ("fn", "fn greet(who) { }"),
-        };
+        private static IReadOnlyDictionary<string, (string Use, string Example)> ForeignKeywords => ForeignHabits.Keywords;
 
-        /// <summary>Commands other languages have, and what to write in KScript.</summary>
-        private static readonly Dictionary<string, string> ForeignCommands = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["len"] = "Use the count method: $list->count().",
-            ["length"] = "Use the count method: $list->count().",
-            ["size"] = "Use the count method: $list->count().",
-            ["count"] = "Use the count method: $list->count().",
-            ["strlen"] = "Use the count method: $text->count().",
-            ["print"] = "Print with echo: echo \"Hello\".",
-            ["println"] = "Print with echo: echo \"Hello\".",
-            ["typeof"] = "Use the type method: $value->type().",
-            ["str"] = "Use the to_string method: $value->to_string().",
-            ["tostring"] = "Use the to_string method: $value->to_string().",
-            ["int"] = "Use the to_int method: $text->to_int().",
-            ["float"] = "Use the to_number method: $text->to_number().",
-            ["parseint"] = "Use the to_int method: $text->to_int().",
-            ["parsefloat"] = "Use the to_number method: $text->to_number().",
-            ["upper"] = "Use the upper method: $text->upper().",
-            ["lower"] = "Use the lower method: $text->lower().",
-            ["strtoupper"] = "Use the upper method: $text->upper().",
-            ["strtolower"] = "Use the lower method: $text->lower().",
-        };
-
-        /// <summary>What to write instead of a command KScript doesn't have but other languages do, or null.</summary>
-        private string ForeignCommandHint(string name) =>
-            catalog.GetCommand(name) == null && ForeignCommands.TryGetValue(name, out string hint) ? hint : null;
+        /// <summary>The message for a command KScript doesn't have but other languages do (<see cref="ForeignHabits"/>), or null.</summary>
+        private string ForeignCommandMessage(string name) =>
+            catalog.GetCommand(name) == null ? ForeignHabits.UnknownCommand(name) : null;
 
         /// <summary>
         /// A statement KScript doesn't have that reads like another language. Reports it in KScript's terms, drops the

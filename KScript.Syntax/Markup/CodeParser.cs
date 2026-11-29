@@ -313,7 +313,7 @@ namespace KScript.Syntax.Markup
                 case "for": ParseFor(parent, start); return;
                 case "match": ParseMatch(parent, start); return;
                 case "fn": ParseFn(parent, start, doc); return;
-                case "function" or "def" or "func" when StartsForeignFunction(word.Length):
+                case string foreign when ForeignHabits.IsFunctionWord(foreign) && StartsForeignFunction(word.Length):
                     // A habit from another language: say what KScript calls it, and read it as the fn it was meant to be.
                     Error(new TextSpan(start, word.Length), DiagnosticCodes.UnknownElement,
                         $"Functions start with fn, not {word}: fn greet(who) {{ }}.",
