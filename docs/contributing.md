@@ -173,6 +173,8 @@ Every package follows the same rules, so what you learn in one works in the next
 
 **A name that is taken away says what to write instead.** `Retired` (KScript.Core/Runtime/Retired.cs) holds removed statements, arguments and commands, and `RetiredMembers` holds removed methods by receiver type. The runtime stops with the replacement and the editor offers a quick fix when it is a plain rename. Nothing retired keeps working.
 
+**One method takes the options; yes/no options are flags.** When an action has variants, give it one method with named arguments rather than a method per option: `$url->with(path: '/docs', fragment: 'top')` and `$url->without(query, fragment)`, not `->with_path()`, `->with_fragment()` and `->without_query()`. Every yes/no option is a plain `bool` parameter named for what it turns on (`ignore_case`, `overwrite`, `binary`, `after_commit`), so callers write the bare word, or `not` and the word: `->contains('ada', ignore_case)`, `->csv(not header)`. Docs, stubs and samples use that form, never `name: true`. When options fold into one method, the old methods are retired with a "renamed to" error.
+
 **Settings are read one way.** `$config.database.host`, and `$config->get('database.host', 'localhost')` when the path is built at run time or needs a default.
 
 **Things kept by key use `get`, `set`, `has` and `remove`.** `clear` empties the whole thing. `delete` is for files and records (`$storage->delete(name)`, `$record->delete()`, `kscript queue delete`). `flush` only ever means "write out what is being held back" (`$log->flush()`). Storage reads and writes files, so it keeps `read`, `write` and `delete`.
