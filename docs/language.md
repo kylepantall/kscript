@@ -382,6 +382,7 @@ Built-in options are typed the same way, and hover, signature help and the refer
 - A job's `unique_by:` takes `Self.fields[]`.
 - `ModelUpdate`'s `fields:` takes `model.fields[]`, the fields of the model its `model:` names.
 - A migration's `Index(columns:)` takes the fields of its table.
+- Methods name the receiver's fields the same way: `$post->is_dirty(title)` takes `Self.fields`, `->pick([title, views])` and `->omit([body])` on a record take `Self.fields[]`, and `$posts->pluck(title)` or `->pluck([title, views])` on a list of records takes `Self.fields|Self.fields[]`. A name the receiver doesn't have is an error with a suggestion.
 - Options with a few fixed words are word unions: `Document(template: plain|paper|report|letter|invoice)`, `->sort_by(fn, order?: asc|desc)`, and `Resource(only:)`, which takes `(index|store|show|update|destroy)[]`. A word that is also a type's name is quoted in the type, as in `echo`'s `format: text|'json'|'markdown'`, but you still write it bare: `format: json`.
 
 A model field written `status: draft|live` is stored as a database enum column.
