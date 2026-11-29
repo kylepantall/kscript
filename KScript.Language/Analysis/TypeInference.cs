@@ -53,10 +53,13 @@ namespace KScript.Language.Analysis
                 // @inject(Post) is a Post.
                 return record;
             }
-            if (command.Package == "KScript.Data" && command.Name == "db")
+            if (DataTables.IsDb(command))
             {
-                // @db('users') is a query on the table; @db() and @db(connection: reports) are the database.
-                return new TypeShape(c.Arguments.Any(a => a.Name == null || a.Name == "table") ? KType.Query : KType.Database);
+                // @db('users') is a query on the table, whose rows are maps with its columns; @db() and
+                // @db(connection: reports) are the database.
+                if (DataTables.TableArgument(c.Arguments) is not ArgumentNode table) return new TypeShape(KType.Database);
+                string name = DataTables.TableName(table);
+                return new TypeShape(KType.Query) { Name = name, Instance = DataTables.Row(result, name, region.Source.ToSource(c.Span.Start)) };
             }
             if (command.ReturnShape != null && ShapeText.Parse(command.ReturnShape) is TypeShape described)
             {
@@ -594,7 +597,7 @@ namespace KScript.Language.Analysis
         /// What a KScript.Data method gives, in terms of the model's records: a query on User is a query of Users,
         /// ->get() a list of them, and ->first() one.
         /// </summary>
-        private static TypeShape ModelResult(CallableInfo method, TypeShape receiver)
+        private static TypeShape ModelResult(CallableInfo method, TypeShape receiver, IReadOnlyList<ArgumentNode> args)
         {
             TypeShape record = receiver.Kind == KType.Model ? receiver.Instance
                 : receiver.Type == KType.Query ? receiver.Instance
@@ -614,6 +617,10 @@ namespace KScript.Language.Analysis
                     return new TypeShape(KType.List) { Element = record };
                 case KType.Any when method.Name is "first" or "first_or_fail" or "find" or "find_or_fail":
                     return record;
+                case KType.Any or KType.List when method.Name is "value" or "min" or "max" or "pluck" && args.Count > 0
+                    && DataTables.ColumnWord(args[0]) is string column && record.Fields.TryGetValue(column, out FieldInfo field):
+                    // ->value(title) is a title; ->pluck(title) a list of them.
+                    return method.Name == "pluck" ? new TypeShape(KType.List) { Element = field.Shape } : field.Shape;
                 default:
                     return null;
             }
@@ -707,7 +714,7 @@ namespace KScript.Language.Analysis
             {
                 return mapped;
             }
-            if (method != null && ModelResult(method, receiver) is TypeShape records)
+            if (method != null && ModelResult(method, receiver, args) is TypeShape records)
             {
                 return records;
             }

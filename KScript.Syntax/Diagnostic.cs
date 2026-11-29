@@ -120,7 +120,7 @@ namespace KScript.Syntax
         /// <summary>A literal that can't be the type it is written for: a bad email, an Age of 200, a word not in an enum.</summary>
         public const string InvalidTypedValue = "KS5012";
 
-        /// <summary>A KScript.Data query, create or update that names a column the model doesn't have.</summary>
+        /// <summary>A KScript.Data query, create or update that names a column the model doesn't have, or @db() a table nothing makes.</summary>
         public const string UnknownColumn = "KS5013";
 
         /// <summary>A model whose table the migrations don't make as it is now: kscript db diff writes the migration.</summary>
