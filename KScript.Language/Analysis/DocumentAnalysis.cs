@@ -56,6 +56,10 @@ namespace KScript.Language.Analysis
         public string Path { get; }
 
         public DocumentKind Kind { get; }
+
+        /// <summary>True when the project's saved files (migrations, models) may be read for this document.</summary>
+        internal bool ReadsDisk { get; set; }
+
         public MarkupDocument Markup { get; }
         internal List<(TextSpan Span, MarkupDocument Markup)> ComponentMarkup { get; } = new();
         internal MarkupDocument MarkupAt(int offset) => ComponentMarkup.FirstOrDefault(m => m.Span.Contains(offset)).Markup ?? Markup;

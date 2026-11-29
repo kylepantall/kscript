@@ -335,6 +335,7 @@ namespace KScript.Docs
             else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
             if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(TagName))}.");
             if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(TagName))}.");
+            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(TagName))}.");
             if (e.IsLoop) facts.Add(Html.Dual("A loop: <code>&lt;break /&gt;</code> and <code>&lt;continue /&gt;</code> work inside.", "A loop: <code>break</code> and <code>continue</code> work inside."));
             if (e.AllowsExtraAttributes) facts.Add(Html.Dual($"Other attributes {e.ExtraAttributesDo}.", $"Other options {e.ExtraAttributesDo}."));
             sb.Append($"<p class=\"facts{(codeHelp == null ? string.Empty : " f-xml")}\">{string.Join(" ", facts)}</p>");

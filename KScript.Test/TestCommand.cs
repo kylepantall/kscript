@@ -154,7 +154,7 @@ namespace KScript.Testing
 
             int code = RunOnce(first: true);
             if (!watch || code == ExitCodes.Usage || code == 130) return code;
-            return Watch(paths, cwd, output, cancellation, () => RunOnce(first: false));
+            return Watch(paths, cwd, new CliOutput(output, color), cancellation, () => RunOnce(first: false));
 
             int RunOnce(bool first)
             {
@@ -294,10 +294,12 @@ namespace KScript.Testing
 
         /// <summary>
         /// kscript test --watch: after the first run, runs again each time a file in the project (or the folders given)
-        /// changes, and then only the tests the change can affect, until Ctrl+C.
+        /// changes, and then only the tests the change can affect, until Ctrl+C. At a terminal each run replaces the
+        /// last on screen, as vitest and jest do; piped, in CI or with --no-ansi, each run is added below the last.
         /// </summary>
-        private static int Watch(List<string> paths, string cwd, TextWriter output, CancellationToken cancellation, Func<int> run)
+        private static int Watch(List<string> paths, string cwd, CliOutput cli, CancellationToken cancellation, Func<int> run)
         {
+            TextWriter output = cli.Writer;
             string root;
             try
             {
@@ -324,9 +326,10 @@ namespace KScript.Testing
             watcher.EnableRaisingEvents = true;
 
             int code = 0;
-            var style = new CliOutput(output).Style;
+            var style = cli.Style;
             while (true)
             {
+                output.WriteLine();
                 output.WriteLine(style.Dim("  Watching for changes. Press Ctrl+C to stop."));
                 output.Flush();
                 var changed = new SortedSet<string>(StringComparer.Ordinal);
@@ -339,12 +342,11 @@ namespace KScript.Testing
                 {
                     return code;
                 }
-                output.WriteLine();
+                if (!cli.ClearScreen()) output.WriteLine();
                 output.WriteLine(style.Dim($"  Changed: {string.Join(", ", changed.Take(5))}{(changed.Count > 5 ? $" and {changed.Count - 5} more" : string.Empty)}"));
                 output.WriteLine();
                 code = run();
                 if (code == 130) return code;
-                output.WriteLine();
             }
         }
 
