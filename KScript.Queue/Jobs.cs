@@ -274,6 +274,11 @@ namespace KScript.Queueing
         public string Queue;
         public string Connection;
 
+        /// <summary>A lock the job holds from its dispatch until a worker finishes it (a schedule's without_overlapping); a dispatch while it is held is dropped.</summary>
+        public string LockKey;
+
+        public DateTime LockUntil;
+
         public static readonly string[] Names = { "delay", "at", "queue", "connection" };
 
         /// <summary>The error for a dispatch given both a delay and a time: (delay: duration | at: date)? is one group.</summary>

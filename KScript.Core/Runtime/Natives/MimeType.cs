@@ -56,6 +56,30 @@ namespace KScript.Runtime
 
         private static object Part(object target, string name) => ((NativeText)target).Part(name);
 
+        /// <summary>Common media types by file extension (without the dot). Anything else is application/octet-stream.</summary>
+        private static readonly Dictionary<string, string> ByExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["txt"] = "text/plain", ["md"] = "text/markdown", ["html"] = "text/html", ["htm"] = "text/html", ["css"] = "text/css",
+            ["csv"] = "text/csv", ["tsv"] = "text/tab-separated-values", ["xml"] = "application/xml", ["js"] = "text/javascript", ["mjs"] = "text/javascript",
+            ["json"] = "application/json", ["yaml"] = "application/yaml", ["yml"] = "application/yaml", ["pdf"] = "application/pdf",
+            ["zip"] = "application/zip", ["gz"] = "application/gzip", ["tar"] = "application/x-tar", ["wasm"] = "application/wasm",
+            ["png"] = "image/png", ["jpg"] = "image/jpeg", ["jpeg"] = "image/jpeg", ["gif"] = "image/gif", ["webp"] = "image/webp",
+            ["svg"] = "image/svg+xml", ["ico"] = "image/x-icon", ["avif"] = "image/avif", ["bmp"] = "image/bmp", ["tif"] = "image/tiff", ["tiff"] = "image/tiff",
+            ["mp3"] = "audio/mpeg", ["wav"] = "audio/wav", ["ogg"] = "audio/ogg", ["m4a"] = "audio/mp4", ["mp4"] = "video/mp4", ["webm"] = "video/webm", ["mov"] = "video/quicktime",
+            ["woff"] = "font/woff", ["woff2"] = "font/woff2", ["ttf"] = "font/ttf", ["otf"] = "font/otf",
+            ["doc"] = "application/msword", ["docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ["xls"] = "application/vnd.ms-excel", ["xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ["ppt"] = "application/vnd.ms-powerpoint", ["pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        };
+
+        /// <summary>The media type for a file name, as a mime value: image/png for photo.png.</summary>
+        public static object ForFile(string name)
+        {
+            string ext = System.IO.Path.GetExtension(name ?? string.Empty).TrimStart('.');
+            string type = ByExtension.GetValueOrDefault(ext, "application/octet-stream");
+            return new MimeType().Parse(type).Value;
+        }
+
         public override (object Value, string Reason) Parse(string s)
         {
             s = s.Trim();

@@ -108,6 +108,7 @@ namespace KScript.Documents
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
             ("save", "path: string, as?: pdf|docx|'latex'|'markdown'|html", "Saves the document. The filename extension selects the format unless as is given.", KType.Null),
+            ("bytes", "as: pdf|docx|html", "The document rendered as pdf, docx or html, as a base64 value, ready for @response($doc->bytes(as: pdf), type: 'application/pdf') without a file.", "base64"),
             ("find", "text: string", "The zero-based match offset in the document's source, or -1.", KType.Number),
             ("replace", "search: string, replacement: string", "Returns a document made from the source with every literal match replaced.", KType.Document),
             ("insert", "content, at?: int", "Returns a document with same-format source or plain text added at the given offset.", KType.Document),
@@ -125,6 +126,8 @@ namespace KScript.Documents
                 case "save":
                     Save(call.Host, call.Str(0), call.Module?.Directory, call.Str(1, null));
                     return null;
+                case "bytes":
+                    return Base64Type.EncodeBytes(Bytes(call.Str(0)));
                 case "find":
                     return (double)RequireSource().Find(call.Str(0));
                 case "replace":
@@ -162,6 +165,15 @@ namespace KScript.Documents
         }
 
         private static int Count(string text) => text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Any(char.IsLetterOrDigit));
+
+        /// <summary>The document's bytes as pdf, docx or html.</summary>
+        internal byte[] Bytes(string format) => format switch
+        {
+            "pdf" => PdfWriter.Write(RequireStructured()),
+            "docx" => DocxWriter.Write(RequireStructured()),
+            "html" => System.Text.Encoding.UTF8.GetBytes(HtmlWriter.Write(RequireStructured())),
+            _ => throw new KScriptException($"A document's bytes can be pdf, docx or html, not '{format}'.", "Argument"),
+        };
 
         /// <summary>The formats save understands, by extension.</summary>
         internal static readonly string[] Extensions = { ".pdf", ".docx", ".tex", ".md", ".markdown", ".html", ".htm" };

@@ -16,8 +16,9 @@ namespace KScript.Http
     /// API_TOKEN environment variable (http.auth.token_env). <c>auth:session</c> and <c>auth:token</c> take only one
     /// kind; <c>auth:OTHER_VARIABLE</c> takes only the shared token in that variable.</item>
     /// <item><c>guest</c>: only for people who aren't signed in, such as the sign-in page.</item>
+    /// <item><c>signed</c>: the URL must carry a signature from @signed_url() that hasn't run out, or the answer is 403.</item>
     /// <item><c>csrf</c>: forms must send back the session's CSRF token (web routes in files that import KScript.Auth get it).</item>
-    /// <item><c>throttle</c>: allows 60 requests a minute per address and route (http.throttle, or <c>throttle:30</c>).</item>
+    /// <item><c>throttle</c>: allows 60 requests a minute per address and route (http.throttle, or <c>throttle:30</c>); <c>throttle:user</c> counts per signed-in user.</item>
     /// <item><c>etag</c>, <c>cache_control</c> and <c>cache_response</c>: HTTP caching (see <see cref="HttpCaching"/>).</item>
     /// </list>
     /// </summary>
@@ -31,6 +32,7 @@ namespace KScript.Http
                 "auth" => Auth(middleware.Argument, ctx, request, next),
                 "guest" => Guest(ctx, request, next),
                 "csrf" => Csrf(ctx, next),
+                "signed" => Signed(ctx, request, next),
                 "throttle" => Throttle(middleware.Argument, ctx, request, next),
                 "etag" => HttpCaching.Etag(middleware.Argument, request, next),
                 "cache_control" => HttpCaching.SetCacheControl(middleware.Argument, request, next),
@@ -161,15 +163,31 @@ namespace KScript.Http
             return HttpPackage.Redirect(ctx.Settings.Auth.Home, 302);
         }
 
+        private static HttpResponse Signed(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next) =>
+            request.GetValueOrDefault(RouteRequestFields.HasValidSignature.Name) is true ? next() : ctx.ErrorResponse(403, "This link isn't valid or has run out.");
+
         private static HttpResponse Csrf(RequestContext ctx, Func<HttpResponse> next) =>
             ctx.Auth.CsrfValid() ? next() : ctx.ErrorResponse(419, "This form has expired. Go back, reload the page and try again.");
+
+        private static string UserId(RequestContext ctx)
+        {
+            object id = ctx.Auth?.User?.GetValueOrDefault("id");
+            return id == null ? null : Values.ToStr(id);
+        }
 
         private static HttpResponse Throttle(string argument, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
         {
             int limit = ctx.Settings.ThrottleLimit;
-            if (!string.IsNullOrWhiteSpace(argument) && (!int.TryParse(argument, out limit) || limit <= 0))
-                throw new KScriptException($"throttle:{argument}: the limit is a whole number of requests, such as throttle:30.", "Http");
-            string key = Values.ToStr(request["ip"]) + " " + (ctx.Route?.Pattern.Path ?? Values.ToStr(request["path"]));
+            bool perUser = false;
+            foreach (string part in (argument ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (part == "user") perUser = true;
+                else if (!int.TryParse(part, out limit) || limit <= 0)
+                    throw new KScriptException($"throttle:{argument}: give a whole number of requests (throttle:30), user to count per signed-in user (throttle:user), or both (throttle:30:user).", "Http");
+            }
+            // throttle:user counts a signed-in user's requests wherever they come from; visitors are counted by address.
+            string who = perUser && UserId(ctx) is string id ? "user " + id : Values.ToStr(request["ip"]);
+            string key = who + " " + (ctx.Route?.Pattern.Path ?? Values.ToStr(request["path"]));
             bool ok = ctx.App.Throttle(key, limit, ctx.Settings.ThrottleSeconds, out int remaining, out double retryAfter);
             HttpResponse response = ok ? next() : ctx.ErrorResponse(429, "Too many requests. Try again in a moment.");
             response.Headers["X-RateLimit-Limit"] = limit.ToString(System.Globalization.CultureInfo.InvariantCulture);

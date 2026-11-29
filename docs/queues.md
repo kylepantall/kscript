@@ -340,6 +340,8 @@ Each attempt runs in a fresh interpreter that loads the job's file again, so a w
 
 If a worker stops in the middle of a job, such as when the machine restarts, the job is held for its timeout plus 30 seconds. It then goes back on the queue for the next worker, and counts as a try.
 
+To dispatch a job at set times, such as every hour or at 03:00 each day, list it in the project's schedule file and run `kscript schedule work`. See [Scheduling tasks](scheduling.md).
+
 ## Managing queues
 
 `kscript queue` shows what is waiting and what has failed, and lets you retry or remove jobs. Use a job ID from `kscript queue failed` in place of `42`:

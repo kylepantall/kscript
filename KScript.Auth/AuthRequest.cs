@@ -187,6 +187,20 @@ namespace KScript.Auth
             return true;
         }
 
+        /// <summary>Removes every value the script kept, leaving the session itself (its id, CSRF token and sign-in).</summary>
+        public int Clear()
+        {
+            if (Session(create: false) is not { } s) return 0;
+            var data = DataOf(s);
+            int count = data.Count;
+            if (count == 0) return 0;
+            data.Clear();
+            aging.Clear();
+            if (s[Flashed] is List<object> flashed) flashed.Clear();
+            dirty = true;
+            return count;
+        }
+
         public Dictionary<string, object> All() =>
             Session(create: false) is { } s ? new Dictionary<string, object>(DataOf(s), StringComparer.Ordinal) : new Dictionary<string, object>();
 

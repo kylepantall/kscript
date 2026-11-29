@@ -186,21 +186,22 @@ public sealed class PasskeyTests : IDisposable
         var returning = Request();
         var beforeRestart = Begin(returning, "login");
         string anonymous = Cookie(returning);
-        // A fresh server instance starts with the same durable auth folder and no in-flight ceremonies.
+        // A fresh server instance with the same auth folder shares the session store, so it can finish a ceremony
+        // the first one began, but only once.
         var restarted = AuthApp.For(Path.Combine(site.Root, "second-instance"), new AuthSettings
         {
             Folder = Path.Combine(site.Root, "storage"), PasskeyOrigin = Origin, PasskeyRpId = Rp, PasskeySignup = true,
         });
         string handle = (string)options["user"]["id"];
-        var stale = Request(anonymous, server: restarted);
-        Assert.Throws<KScriptException>(() => Passkeys.Handle(stale, "login", "verify", AssertCredential(beforeRestart, handle)));
-        Assert.Null(stale.User);
-        var fresh = Begin(Request(anonymous, server: restarted), "login");
+        string assertion = AssertCredential(beforeRestart, handle);
         var verified = Request(anonymous, server: restarted);
-        Passkeys.Handle(verified, "login", "verify", AssertCredential(fresh, handle));
+        Passkeys.Handle(verified, "login", "verify", assertion);
         Assert.Equal(account, verified.User["id"]);
         Assert.Equal("test-license", verified.User["license"]);
         string cookie = Cookie(verified);
+        var replayed = Request(anonymous, server: restarted);
+        Assert.Throws<KScriptException>(() => Passkeys.Handle(replayed, "login", "verify", assertion));
+        Assert.Null(replayed.User);
         Assert.True(verified.Users.Delete(account));
         Assert.Null(Request(cookie, server: restarted).User);
         Assert.Null(restarted.PasskeyStore.Find(Rp, B64(id)));

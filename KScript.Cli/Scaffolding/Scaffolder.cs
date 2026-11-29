@@ -646,6 +646,7 @@ namespace KScript.Scaffolding
             "storage" => "people",
             "cache" => "api-cache",
             "job" => "SendReminders",
+            "schedule" => "prune-sessions",
             "window" => "settings",
             "config" => "staging",
             "env" => "base",
@@ -680,7 +681,7 @@ namespace KScript.Scaffolding
         {
             ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view" }),
             ("Pages and styles", new[] { "page", "markdown", "layout", "component", "partial", "css" }),
-            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "extension", "policy" }),
+            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "schedule", "extension", "policy" }),
             ("Desktop apps", new[] { "window" }),
             ("Documents", new[] { "document" }),
             ("Settings", new[] { "config", "env", "locale", "logger" }),

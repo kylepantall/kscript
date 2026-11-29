@@ -233,6 +233,7 @@ namespace KScript.Documents
             p.Examples(
                 ("document->save", "@document('# Notes')->save('notes', as: pdf)"),
                 ("document->find", "@document('# Notes')->find('Notes')"),
+                ("document->bytes", "<echo>{ @document('# Invoice')->bytes(as: pdf).bytes > 0 }</echo>"),
                 ("document->replace", "@document('# Notes')->replace('Notes', 'Outline')->markdown()"),
                 ("document->insert", "@document('# Notes')->insert(' and ideas')->markdown()"),
                 ("document->pages", "<echo>{ $doc->pages() } pages</echo>"),

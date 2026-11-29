@@ -106,6 +106,22 @@ import KScript.Storage
 @storage(logs)->append('app.log', "Started\n")
 ```
 
+### Binary files, moving and copying
+
+`->read_bytes()` and `->write_bytes()` read and write any file, an image say, as a `base64` value. `->file()` gives a file in the folder as a [file value](language.md), with `.size`, `.modified`, `.mime` and the file methods. `->move()` and `->copy()` keep a file inside the folder, and `overwrite` replaces what is already there:
+
+```kscript
+import KScript.Storage
+
+data = @storage(data)
+$data->write_bytes('avatars/ann.png', $upload.bytes)
+echo "{ $data->file('avatars/ann.png').size } bytes"
+$data->copy('avatars/ann.png', 'avatars/ann-original.png')
+$data->move('avatars/ann.png', 'avatars/1.png', overwrite)
+```
+
+This is how a route keeps an [uploaded file](http.md#uploaded-files).
+
 ### Listing, deleting and clearing
 
 `->list()` gives the names of the files, sorted, such as `['notes/a.txt', 'settings.json']`. Give it a wildcard such as `'*.json'` to list only some, and `recursive` to look inside folders too. `->delete()` deletes a file, or a folder and everything in it, and returns true if something was deleted. `->clear()` deletes everything in the folder and returns how many files there were:

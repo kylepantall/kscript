@@ -202,6 +202,7 @@ A controller's parameters are filled in by name. Ask only for what it needs:
 | `body` | The JSON if there was any, otherwise the raw text. |
 | `input` | The query, form and JSON fields together. |
 | `query`, `form`, `headers`, `cookies` | Each part of the request on its own. |
+| `files` | The [uploaded files](#uploaded-files), by input name. |
 
 ### Typed input
 
@@ -229,6 +230,33 @@ Data that doesn't fit is the client's mistake, so the controller doesn't run. A 
 ```
 
 A path parameter that doesn't fit, such as `/people/abc` for `id: int`, gets `404`.
+
+### Uploaded files
+
+A form posted as `multipart/form-data` puts its text fields in `form` and its files in `files`. Each input name holds a list, because one input can send several files. A file has a `name`, a `type`, a `size` in bytes and its `bytes` as a `base64` value, the same shape a live component's `$event.files` has:
+
+```html
+<form method="post" action="/avatar" enctype="multipart/form-data">
+  <input type="file" name="avatar">
+  <button>Upload</button>
+</form>
+```
+
+```kscript
+import KScript.Http
+import KScript.Storage
+
+fn store(files: map) {
+  avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
+  if !$avatar.type->starts_with('image/') {
+    return @redirect_back('/profile')
+  }
+  @storage(data)->write_bytes("avatars/{ @uuid() }.png", $avatar.bytes)
+  return @redirect('/profile')
+}
+```
+
+The file's name and type are what the browser said, so check the content before trusting them, and choose the saved name yourself. The files of one request may be 8 MiB in all; `http.upload_limit` in `kscript.json` changes that, and a bigger request is answered `413`. `$request.files` holds the same map, and an empty file input sends nothing.
 
 ### Route model binding
 
@@ -294,6 +322,7 @@ What a controller returns becomes the response:
 | `@view('people/show', person: $p)` | The view, rendered with its layout. `status:` sets the status: `@view('auth/login', data: { error: $err.message }, status: 429)`. |
 | `@response(body, status: 201, type: 'text/csv', headers: { … })` | Your own status, type and headers. A map or list body is JSON. |
 | `@redirect(/people)`, `@redirect(to: '/new', status: 301)` | A redirect. |
+| `@redirect_back('/people')` | A redirect to the page the request came from, or to the default when the `Referer` is missing or another site's. |
 | nothing (`null`) | `204 No Content`. |
 
 When you need a status or headers of your own, return `@response()`:
@@ -429,13 +458,70 @@ In XML, attributes are text, so the same list is written `use="secure_headers, j
 | `cors` | Answers browser preflight requests and adds `Access-Control-Allow-Origin`. The allowed origins, methods, headers and credentials come from `http.cors`. |
 | `auth` | Lets through someone signed in with [KScript.Auth](auth.md), by the session cookie or an API token, and sets `$request.user`. It also accepts `Authorization: Bearer <token>` matching the `API_TOKEN` environment variable (`http.auth.token_env` names another). Anyone else is sent to `http.auth.login` (`/login`) in a browser, or gets `401` when they want JSON. `auth:session` and `auth:token` accept only one kind of sign-in. `auth:ADMIN_TOKEN` accepts only the token in that variable, and refuses every request (`500`) when it isn't set. Requests that pass have `$request.authenticated` set. |
 | `guest` | Lets through only people who aren't signed in, for the sign-in and sign-up pages. Others are sent to `http.auth.home` (`/`), or get `403` when they want JSON. |
+| `signed` | Lets through only URLs made by [`@signed_url()`](#signed-urls) that haven't been changed or run out. Others get `403`. |
 | `csrf` | Needs the session's CSRF token on every request except `GET`, `HEAD` and `OPTIONS`, as a `_token` form field or an `X-CSRF-Token` header. Without it, `419 Page Expired`. Web routes in a file that imports KScript.Auth get it on their own (see [Forms and CSRF](auth.md#forms-and-csrf)). |
-| `throttle` | Allows 60 requests a minute per client address and route (`http.throttle`), or the number you give: `throttle:30`. Over the limit gets `429` with `Retry-After`. Every response has `X-RateLimit-Limit` and `X-RateLimit-Remaining`. |
+| `throttle` | Allows 60 requests a minute per client address and route (`http.throttle`), or the number you give: `throttle:30`. `throttle:user` (or `throttle:30:user`) counts a signed-in user's requests wherever they come from, and visitors by address. Over the limit gets `429` with `Retry-After`. Every response has `X-RateLimit-Limit` and `X-RateLimit-Remaining`. |
 | `etag` | Tags `GET` answers with an ETag, and answers `If-None-Match` with `304 Not Modified` (see [Caching and ETags](#caching-and-etags)). `etag:weak` gives weak tags. |
 | `cache_control` | Sets `Cache-Control` on `GET` answers: `cache_control:300` (public for five minutes) or `cache_control:private;max-age=60`. |
 | `cache_response` | Keeps whole `GET` answers in memory and answers again from there: `cache_response:5m` (one minute if you don't say). |
 
 A function with the same name as a built-in wins, so you may replace one.
+
+## Signed URLs
+
+A signed URL is a link only your app could have made, for unsubscribe, email verification and download links. `@signed_url()` takes a route's name and parameters, as `@route()` does, or a path, and adds a signature. `expires:` makes the link stop working after that long:
+
+```kscript
+// routes.kscript
+import KScript.Http
+import "controllers/mail.kscript" as mail
+
+Routes {
+  Get(path: "/unsubscribe/{user}", to: @mail.unsubscribe, name: "unsubscribe", middleware: signed)
+}
+```
+
+```kscript
+// controllers/mail.kscript
+import KScript.Http
+
+fn link(user: int) => @signed_url('unsubscribe', user: $user, expires: 7d)
+
+fn unsubscribe(user: int) {
+  // Only a link from link() gets here: the signed middleware answers 403 to anything else.
+  return @view('mail/unsubscribed', user: $user)
+}
+```
+
+Changing any part of the path or query breaks the signature. Without the middleware, `$request.has_valid_signature` says whether a request's link is good. The signature is an HMAC made with a key from `KSCRIPT_SECRET`, so set that in production: without it, a key made at start-up is used, and links stop working when the server restarts.
+
+### Encrypting values
+
+`@encrypt()` turns a value into text only your app can read, and `@decrypt()` gives it back. Use it for a third party's token kept in the database, or a value in a cookie. It works on text, numbers, maps and lists, and uses AES-GCM with a key made from `KSCRIPT_SECRET`:
+
+```kscript
+stored = @encrypt({ access_token: 'ya29.a0', expires_in: 3600 })
+token = @decrypt($stored).access_token
+```
+
+Text that was changed, or encrypted under another `KSCRIPT_SECRET`, is a `Format` error. Keep the secret the same across restarts and servers, or nothing encrypted before can be read.
+
+## Rate limiting
+
+The `throttle` middleware limits whole routes. `@rate_limit()` from [KScript.Cache](cache.md#rate-limits) limits anything else, such as password resets per email:
+
+```kscript
+import KScript.Http
+import KScript.Auth
+import KScript.Cache
+
+fn send_reset(form: map) {
+  @rate_limit("reset:{ $form.email }", limit: 5, per: 1h)->attempt(fn() => @reset_token($form.email))
+  return @redirect_back('/forgot')
+}
+```
+
+Past the limit, `->attempt()` throws `TooManyRequests`, which a route answers with `429` and `Retry-After`.
 
 ## Caching and ETags
 
@@ -548,12 +634,14 @@ A key with no record gets `404` before the policy is asked.
 | `method` | The method, in upper case. |
 | `path`, `url` | The path, and the path with its query. |
 | `query`, `form`, `json`, `input` | The query, the form fields, the JSON body, and all three together. |
+| `files` | Uploaded files by input name, each a list of `{ name, type, size, bytes }`. See [Uploaded files](#uploaded-files). |
 | `body` | The raw text of the body. |
 | `headers` | The headers, with lower-case names. |
 | `cookies` | The cookies, by name. |
 | `params` | The path parameters. |
 | `ip` | The client's address. |
 | `route` | The matched route's name, or `null`. |
+| `has_valid_signature` | True when the URL carries a signature from [`@signed_url()`](#signed-urls) that matches it and hasn't run out. |
 
 A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`) is a list of texts, so no value is lost. A typed field says which you want: `tags: string[]` takes the name sent once or many times and is always a list, while `tag: string` answers `422` when it is sent twice.
 
@@ -563,7 +651,8 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 
 - Read it with `.status`, `.body`, `.type`, `.headers`, `->header(name)`, `.is_ok` and `->json()`.
 - Change it with `->with_status(code)`, `->with_header(name, value)`, `->with_type(type)`, `->with_etag(value)` and `->with_cache(directives)`. Each returns the response, so the calls chain.
-- `->with_header('Set-Cookie', ...)` adds a cookie each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
+- `->with_cookie(name, value)` sets a cookie, and `->without_cookie(name)` deletes one. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with_cookie('theme', 'dark', expires: 30d, not http_only)`. `path:`, `domain:`, `secure` and `same_site: lax|strict|none` are there too.
+- `->with_header('Set-Cookie', ...)` adds a raw cookie header each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
 - `@response($answer)` given a response returns it as it is, with its status, and `@response($answer, status: 410)` changes the status.
 
 `kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with_header('Server', 'my-app')`.
@@ -591,6 +680,20 @@ The method and its body are one named argument, and the options people set most 
 | `bearer: $token` | Adds `Authorization: Bearer …` to the headers. |
 | `timeout: 5s`, `retries: 3` | The same as those fields in `options`. |
 | `as: Note` | The response must succeed, and its JSON becomes `Note` records. |
+| `encoding: form`, `encoding: multipart` | Sends a map body as an HTML form (`application/x-www-form-urlencoded`) or as `multipart/form-data` instead of JSON. |
+| `query: { page: 2 }` | Adds values to the URL's query string. A list is sent once per item. |
+
+Many APIs want a form rather than JSON, such as an OAuth token endpoint, and file uploads want multipart. In a multipart body a `base64` value is sent as a file, and an uploaded file from `$request.files` keeps its name and type, so a route can pass an upload on:
+
+```kscript
+import KScript.Net
+
+token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->json()
+@api('https://files.example.com/upload', post: { title: 'Avatar', file: $files.avatar[0] }, encoding: multipart, bearer: $token.access_token)
+@api('https://api.example.com/search', query: { q: 'cats', tag: ['a', 'b'] })
+```
+
+Your own routes take `encoding: form` and JSON; multipart is for addresses on the network.
 
 `post: null` and `delete: false` send nothing, so a helper may pass its own arguments straight on: `@api($url, post: $post, delete: $delete)`. An option given both ways is an error, so a request says each thing once.
 
@@ -630,7 +733,8 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "write_files": true,                        // false: controllers and their live actions can only read files
     "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
-    "throttle": { "limit": 60, "seconds": 60 },
+    "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
+    "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
   }
 }

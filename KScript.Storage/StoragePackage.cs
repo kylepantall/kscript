@@ -71,6 +71,11 @@ namespace KScript.Storage
                 "exists" => call.Has(0) && call.Arg(0) != null ? Exists(Resolve(call.Str(0))) : Directory.Exists(Path),
                 "read" => Read(call, File.ReadAllText),
                 "read_json" => Read(call, path => Shapes.MapJson(call, Values.ParseJson(File.ReadAllText(path)), 2)),
+                "read_bytes" => Read(call, path => Base64Type.EncodeBytes(File.ReadAllBytes(path))),
+                "write_bytes" => WriteBytes(call),
+                "file" => new KScript.IO.FileValue(Resolve(call.Str(0)), Path),
+                "move" => Transfer(call, move: true),
+                "copy" => Transfer(call, move: false),
                 "write" => Write(call, call.Str(1), append: false),
                 "append" => Write(call, call.Str(1), append: true),
                 "write_json" => Write(call, Values.ToJson(call.Arg(1), indented: true), append: false),
@@ -122,6 +127,59 @@ namespace KScript.Storage
                 File.Delete(temp);
             }
             return null;
+        }
+
+        private object WriteBytes(CallContext call)
+        {
+            call.Host.CheckWrite("->write_bytes()");
+            if (!Base64Type.TryDecodeBytes(call.Need(1), out byte[] bytes)) throw call.Error("bytes must be a base64 value, such as an upload's .bytes or @read_bytes(path).", "Type");
+            string path = Resolve(call.Str(0));
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            string temp = path + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            try
+            {
+                File.WriteAllBytes(temp, bytes);
+                File.Move(temp, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+            return null;
+        }
+
+        /// <summary>Moves or copies a file (or folder) to another name in the folder; overwrite replaces what is there.</summary>
+        private object Transfer(CallContext call, bool move)
+        {
+            call.Host.CheckWrite($"->{call.Name}()");
+            string from = Resolve(call.Str(0)), to = Resolve(call.Str(1));
+            bool isFolder = Directory.Exists(from);
+            if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no '{call.Str(0)}' in the app's {Kind} folder.", "FileNotFound");
+            if (string.Equals(from, to, StringComparison.Ordinal)) return null;
+            if (isFolder && to.StartsWith(from.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new KScriptException($"'{call.Str(0)}' can't be {(move ? "moved" : "copied")} into itself.", "Argument");
+            bool overwrite = call.Bool(2);
+            if (!overwrite && (File.Exists(to) || Directory.Exists(to)))
+                throw new KScriptException($"'{call.Str(1)}' is already in the app's {Kind} folder. Add overwrite to replace it.", "IO");
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to));
+            if (!isFolder)
+            {
+                if (move) File.Move(from, to, overwrite);
+                else File.Copy(from, to, overwrite);
+                return null;
+            }
+            if (Directory.Exists(to)) Directory.Delete(to, recursive: true);
+            else if (File.Exists(to)) File.Delete(to);
+            if (move) Directory.Move(from, to);
+            else CopyFolder(from, to);
+            return null;
+        }
+
+        private static void CopyFolder(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string file in Directory.GetFiles(from)) File.Copy(file, System.IO.Path.Combine(to, System.IO.Path.GetFileName(file)), true);
+            foreach (string dir in Directory.GetDirectories(from)) CopyFolder(dir, System.IO.Path.Combine(to, System.IO.Path.GetFileName(dir)));
         }
 
         private object Delete(CallContext call)
@@ -189,6 +247,11 @@ namespace KScript.Storage
             ("exists", "name?", "True if the file (or, without a name, the folder) is there.", KType.Bool),
             ("read", "name, default?", "A file's text, or default (null) when it isn't there yet.", KType.String),
             ("read_json", "name, default?, as?: type", "Reads JSON and checks it against the optional as type, mapping a list item by item. A missing file returns default (null if omitted) as supplied.", KType.Any),
+            ("read_bytes", "name, default?", "Every byte of a file as a base64 value, or default (null) when it isn't there yet.", "base64"),
+            ("write_bytes", "name, bytes: base64", "Writes the exact bytes of a base64 value (an upload's .bytes, say) to a file, replacing it safely.", KType.Null),
+            ("file", "name", "A file in the folder as a file value, with .size, .modified, .mime and the file methods.", KType.File),
+            ("move", "from, to, overwrite?: bool", "Moves (or renames) a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
+            ("copy", "from, to, overwrite?: bool", "Copies a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
             ("write", "name, text", "Writes text to a file, replacing it safely. Folders are created as needed.", KType.Null),
             ("append", "name, text", "Adds text to the end of a file.", KType.Null),
             ("write_json", "name, value", "Writes a value to a file as indented JSON, replacing it safely.", KType.Null),
@@ -231,6 +294,7 @@ namespace KScript.Storage
             foreach (var m in StorageFolder.Methods)
                 p.Method(KType.Storage, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((StorageFolder)t).Invoke(c, m.Name, out object r) ? r : null);
 
+            p.Requires("KScript.IO");
             p.Command("storage", "kind?: config|data|cache|state|logs, app?",
                 "One of the app's folders, in the right place for this platform: config (settings), data (the app's files), cache (files that can be made again), state (history, recent files) or logs. The default is data. The app is app.name in kscript.json, else the script's name.",
                 KType.Storage, c => Folder(c, 0, 1),
@@ -256,7 +320,12 @@ namespace KScript.Storage
                 ("storage->delete", "<do>@storage(cache)->delete('thumbnails')</do>"),
                 ("storage->list", "<for each=\"name\" in=\"@storage(data)->list('*.txt', recursive)\"><echo>{ $name }</echo></for>"),
                 ("storage->folder", "<let name=\"notes\" value=\"@storage(data)->folder('notes')\" />\n<do>$notes->write('today.txt', 'Buy milk')</do>"),
-                ("storage->clear", "<echo>{ @storage(cache)->clear() } files removed</echo>"));
+                ("storage->clear", "<echo>{ @storage(cache)->clear() } files removed</echo>"),
+                ("storage->read_bytes", "<do>@storage(data)->write('logo.txt', 'hi')</do>\n<echo>{ @storage(data)->read_bytes('logo.txt') }</echo>"),
+                ("storage->write_bytes", "<do>@storage(data)->write_bytes('avatars/1.bin', 'hi'->to_base64())</do>"),
+                ("storage->file", "<do>@storage(data)->write('notes.txt', 'Buy milk')</do>\n<echo>{ @storage(data)->file('notes.txt').size } bytes</echo>"),
+                ("storage->move", "<do>@storage(data)->write('draft.txt', 'hi'); @storage(data)->move('draft.txt', 'final.txt')</do>\n<echo>{ @storage(data)->exists('final.txt') }</echo>"),
+                ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"));
         }
     }
 }

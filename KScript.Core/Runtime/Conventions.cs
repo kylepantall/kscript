@@ -45,6 +45,7 @@ namespace KScript.Runtime
         public static readonly IReadOnlyDictionary<string, string> ThingsInside = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["KScript.Data"] = "Migration",
+            ["KScript.Queue"] = "Schedule",
         };
 
         /// <summary>The names an argument that declares a variable may have: what is declared (name), a result (into), a caught error or import prefix (as), loop variables (each, at).</summary>
@@ -144,6 +145,8 @@ namespace KScript.Runtime
             // Work that reads a file, a database, a queue or the network.
             ["file->read_text"] = "reads the file",
             ["file->read_lines"] = "reads the file",
+            ["file->read_bytes"] = "reads the file",
+            ["file->sha256"] = "reads and hashes the file",
             ["http_response->json"] = "parses the body",
             ["response->check"] = "throws unless the status is 2xx",
             ["document->pages"] = "lays the document out to count its pages",
@@ -159,8 +162,10 @@ namespace KScript.Runtime
             ["cache->clear"] = "removes every key",
             ["queue->clear"] = "removes every waiting job",
             ["storage->clear"] = "deletes every file",
+            ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",
+            ["session->clear"] = "removes every value",
             ["logger->flush"] = "writes out what is held back",
         };
 

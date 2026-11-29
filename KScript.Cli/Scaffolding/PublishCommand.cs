@@ -41,7 +41,7 @@ namespace KScript.Scaffolding
                         continue;
                 }
                 if (a.StartsWith("--syntax=", StringComparison.Ordinal)) { options[ScriptFormat.Option] = a.Substring(9); continue; }
-                if (a.StartsWith("-", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{a}'. kscript publish takes model names or queue, --syntax, --force, --dry-run, --dir and --connection.");
+                if (a.StartsWith("-", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{a}'. kscript publish takes model names, queue or sessions, --syntax, --force, --dry-run, --dir and --connection.");
                 names.Add(a);
             }
 
@@ -64,6 +64,9 @@ namespace KScript.Scaffolding
                     string tables = QueueTables.Existing(root, project);
                     cli.Line($"  {cli.Style.Bold(QueueTables.Name)} {cli.Style.Gray("(migration, KScript.Queue)")}  {QueueTables.Summary}"
                         + (tables != null ? cli.Style.Gray($" Yours: {tables}.") : string.Empty));
+                    string sessions = SessionTables.Existing(root, project);
+                    cli.Line($"  {cli.Style.Bold(SessionTables.Name)} {cli.Style.Gray("(migration, KScript.Auth)")}  {SessionTables.Summary}"
+                        + (sessions != null ? cli.Style.Gray($" Yours: {sessions}.") : string.Empty));
                     return 0;
                 }
                 if (file == null) return Fail(error, "kscript publish copies a model into a project's models folder, and there is no kscript.json here. Run it in a project, or make one with kscript make project.");
@@ -74,6 +77,12 @@ namespace KScript.Scaffolding
                     names = names.Where(n => !string.Equals(n, QueueTables.Name, StringComparison.OrdinalIgnoreCase)).ToList();
                 }
                 else if (connection != null) return Fail(error, "--connection is for kscript publish queue.");
+                if (names.Any(n => string.Equals(n, SessionTables.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var (migration, config) = SessionTables.Publish(root, options, force, dryRun);
+                    cli.Info($"{(dryRun ? "Would write" : "Wrote")} the sessions table's migration to {cli.Style.Bold(migration)}, and set http.auth.sessions to database (auto_create false) in {config}. Run kscript db migrate to make it.");
+                    names = names.Where(n => !string.Equals(n, SessionTables.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
                 var items = names.Select(Publisher.Find).Distinct().ToList();
                 foreach (Publisher.Publishable item in items)
                 {

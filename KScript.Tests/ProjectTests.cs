@@ -181,7 +181,7 @@ public class ProjectConfigTests
         Assert.Equal("src/public.kscript", library.Library.Entry);
         Assert.Equal(library.Packages, library.Library.Packages);
         Assert.Equal("connections,default,env,failed,queues,worker", Keys(props.GetProperty("queue").GetProperty("properties")));
-        Assert.Equal("api_prefix,auth,cors,groups,middleware,openapi,routes,throttle,views,write_files", Keys(props.GetProperty("http").GetProperty("properties")));
+        Assert.Equal("api_prefix,auth,cors,groups,middleware,openapi,routes,throttle,upload_limit,views,write_files", Keys(props.GetProperty("http").GetProperty("properties")));
         Assert.Equal("credentials,headers,methods,origins", Keys(props.GetProperty("http").GetProperty("properties").GetProperty("cors").GetProperty("properties")));
         Assert.Equal("icon,id,main,name,user_config,version", Keys(props.GetProperty("app").GetProperty("properties")));
         Assert.Equal("syntax", Keys(props.GetProperty("make").GetProperty("properties")));
