@@ -235,7 +235,7 @@ namespace KScript.Docs.Mcp
                 target.Append("|---|---|---|\n");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a.Kind), "</?code>", "`");
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"`{a.Type.Replace("|", "\\|")}`" : a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a.Kind), "</?code>", "`");
                     target.Append($"| `{a.Name}`{(a.Required ? " (required)" : string.Empty)}{(a.Deprecated != null ? " (deprecated)" : string.Empty)} | {value} | {Cell(Deprecated(a.Deprecated).Trim() + " " + a.Description)} |\n");
                 }
             }
@@ -295,7 +295,7 @@ namespace KScript.Docs.Mcp
                 sb.Append("\nParameters:\n");
                 foreach (ParameterInfo p in parameters)
                 {
-                    string takes = p.Values.Count > 0 ? "one of " + string.Join(" | ", p.Values)
+                    string takes = p.Values.Count > 0 ? $"one of these words: `{WordUnion.Write(p.Values).Replace("|", "\\|")}`"
                         : p.IsFlag ? $"a flag: `{p.Name}` or `not {p.Name}`"
                         : p.Type ?? "any value";
                     if (p.Fields.Count > 0 && p.Type != null) takes = TypeReference(p.Type);

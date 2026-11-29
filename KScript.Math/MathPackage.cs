@@ -99,8 +99,8 @@ namespace KScript.Mathematics
                 if (low > high) throw c.Error($"@random() needs low ({low}) to be at most high ({high}).", "Argument");
                 return (double)Rng(c).NextInt64(low, high + 1);
             }, "<let name=\"roll\" value=\"@random(1, 6)\" />");
-            p.Command("random_bytes", "count: number, format?: string", "Generates 1 to 65536 bytes with the operating system's cryptographic random generator. Returns lowercase hex by default, or unpadded base64url.",
-                KType.String, RandomBytes, "@random_bytes(16, format: 'hex')->count()");
+            p.Command("random_bytes", "count: number, format?: 'hex'|base64url", "Generates 1 to 65536 bytes with the operating system's cryptographic random generator. Returns lowercase hex by default, or unpadded base64url.",
+                KType.String, RandomBytes, "@random_bytes(16, format: hex)->count()");
             p.Command("random_seed", "seed", "Makes @random(), @pick() and @shuffle() repeat the same sequence, for tests.", KType.Null, c =>
             {
                 c.Host.Items[SeededKey] = new Random(c.Int(0));

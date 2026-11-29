@@ -61,40 +61,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The text of a quoted word (<c>'email'</c>), or null.</summary>
-        public static string QuotedWord(string text)
-        {
-            string t = text.Trim();
-            if (t.Length < 3 || t[0] is not ('\'' or '"') || t[t.Length - 1] != t[0]) return null;
-            string inner = t.Substring(1, t.Length - 2);
-            return inner.Length > 0 && inner.All(c => Lexer.IsIdentChar(c) || c == '-') ? inner : null;
-        }
+        public static string QuotedWord(string text) => KScript.Metadata.WordUnion.QuotedWord(text);
 
         /// <summary>The top-level pieces of <paramref name="text"/> between <paramref name="separator"/>s, outside brackets and quotes.</summary>
-        public static List<string> TopLevel(string text, char separator)
-        {
-            var parts = new List<string>();
-            int depth = 0, from = 0;
-            char quote = '\0';
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0')
-                {
-                    if (c == quote) quote = '\0';
-                    continue;
-                }
-                if (c is '\'' or '"') quote = c;
-                else if (c is '(' or '[' or '{') depth++;
-                else if (c is ')' or ']' or '}') depth--;
-                else if (c == separator && depth == 0)
-                {
-                    parts.Add(text.Substring(from, i - from));
-                    from = i + 1;
-                }
-            }
-            parts.Add(text.Substring(from));
-            return parts;
-        }
+        public static List<string> TopLevel(string text, char separator) => KScript.Metadata.WordUnion.TopLevel(text, separator);
 
         /// <summary>
         /// What a derived type is: an <see cref="EnumType"/> for field names and word unions, a <see cref="RefinedType"/>

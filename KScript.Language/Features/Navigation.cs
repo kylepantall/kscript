@@ -79,7 +79,7 @@ namespace KScript.Language.Features
         /// <summary>An attribute's type as a signature shows it: <c>trace|debug|info</c>, <c>text</c>, <c>any</c>, <c>bool</c>.</summary>
         private static string ShortKind(AttributeInfo a) => a.Kind switch
         {
-            AttributeKind.Enum when a.Options.Count > 0 => string.Join("|", a.Options),
+            AttributeKind.Enum when a.Type != null => a.Type,
             // A value of one type, such as a length of time: wait(duration: duration).
             AttributeKind.Expression when a.Type != null => a.Type,
             // The names of fields: hidden: Self.fields[], columns: table.fields[].

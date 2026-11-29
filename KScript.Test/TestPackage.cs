@@ -69,7 +69,7 @@ namespace KScript.Testing
                 new A("contains", K.Expression, "A list has this item, text has this text, or a map has this key."),
                 new A("not_contains", K.Expression, "A list doesn't have this item, text doesn't have this text, or a map doesn't have this key."),
                 new A("matches", K.Expression, "Text matches this regular expression, such as '^\\d+$'."),
-                new A("type", K.Enum, "Its type is this.", false, "string", "number", "bool", "list", "map", "date", "fn", "error", "null"),
+                new A("type", K.Enum, "Its type is this.") { Type = "'string'|'number'|'bool'|'list'|'map'|'date'|'fn'|error|null" },
                 new A("count", K.Expression, "A list, map or text has this many items or characters."),
                 new A("count_at_most", K.Expression, "A list, map or text has at most this many items or characters: `expect(@queries(), count_at_most: 4)`."),
                 new A("throws", K.ErrorType, "Working out the value stops with an error of this type, or one that extends it: throws=\"NotFound\"."),

@@ -46,15 +46,15 @@ namespace KScript.UI
                 : $"Goes with {string.Join(" or ", HandlerShorthands.Actions.Where(a => a.Companion == name).Select(a => a.Name + ":"))}.")).ToArray();
 
         private static readonly A Gap = new A("gap", K.Expression, "Space between items, in pixels.");
-        private static readonly A Align = new A("align", K.Enum, "How items line up across the container: start, center, end or stretch.", false, "start", "center", "end", "stretch");
+        private static readonly A Align = new A("align", K.Enum, "How items line up across the container: start, center, end or stretch.") { Type = "start|center|end|stretch" };
         private static readonly A Disabled = new A("disabled", K.Expression, "true greys it out so it can't be used.");
         private static readonly A Bind = new A("bind", K.VariableReference, "The variable it shows and changes. Declare it with <let> directly inside <KScript.Window>.", true);
         /// <summary>The binding's options on a TextBox, the same as @bind's on a page: on:, trim: and as:.</summary>
         private static readonly A[] BindOptions =
         {
-            new A("on", K.Enum, "When the typed value is stored: input (as you type, the default), change or blur (when focus leaves or Enter is pressed).", false, "input", "change", "blur"),
+            new A("on", K.Enum, "When the typed value is stored: input (as you type, the default), change or blur (when focus leaves or Enter is pressed).") { Type = "input|change|blur" },
             new A("trim", K.Bool, "true trims spaces from both ends before the value is stored."),
-            new A("as", K.Enum, "Reads the typed value as this type before it is stored, and refuses one that isn't: as: int.", false, "string", "int", "number", "bool"),
+            new A("as", K.Enum, "Reads the typed value as this type before it is stored, and refuses one that isn't: as: int.") { Type = "'string'|'int'|'number'|'bool'" },
         };
         private static readonly A OnChange = new A("on_change", K.Statements, "Runs after the person changes the value ($event.value), e.g. on_change=\"saved = false\".");
 
@@ -77,7 +77,7 @@ namespace KScript.UI
                 new A("title", K.Template, "The title bar text."),
                 new A("width", K.Expression, "Starting width in pixels (default 800)."),
                 new A("height", K.Expression, "Starting height in pixels (default 600)."),
-                new A("theme", K.Enum, "dark, light or system (the default).", false, "dark", "light", "system"),
+                new A("theme", K.Enum, "dark, light or system (the default).") { Type = "dark|light|system" },
                 new A("background", K.Template, "The window's colour."),
                 new A("padding", K.Expression, "Space around the layout, in pixels (default 16)."),
                 new A("gap", K.Expression, "Space between the window's top-level items (default 12)."),
@@ -94,10 +94,10 @@ namespace KScript.UI
 
             p.Element(new ElementInfo("Text", "Shows text. `{ }` inserts values.", ContentKind.Template, With(Box,
                 new A("size", K.Expression, "Font size in points (default 14)."),
-                new A("weight", K.Enum, "normal, bold or light.", false, "normal", "bold", "light"),
+                new A("weight", K.Enum, "normal, bold or light.") { Type = "normal|bold|light" },
                 new A("color", K.Template, "Text colour: a name or #hex."),
                 new A("wrap", K.Bool, "true wraps long text onto more lines."),
-                new A("text_align", K.Enum, "left, center or right.", false, "left", "center", "right")))
+                new A("text_align", K.Enum, "left, center or right.") { Type = "left|center|right" }))
             {
                 Context = ElementContext.Script,
                 Example = "<Text size=\"24\" weight=\"bold\">Hello, {$name}!</Text>",
@@ -105,7 +105,7 @@ namespace KScript.UI
 
             p.Element(new ElementInfo("Button", "A button. Its text is the label; on_click runs when it is pressed, or name the action straight on it: toggle=\"$open\".", ContentKind.Template, With(Box,
                 new[] { new A("on_click", K.Statements, "Runs when the button is pressed, e.g. on_click=\"count += 1\"."),
-                new A("variant", K.Enum, "primary makes it stand out.", false, "normal", "primary"),
+                new A("variant", K.Enum, "primary makes it stand out.") { Type = "normal|primary" },
                 Disabled }.Concat(Shorthands("on_click")).ToArray()))
             {
                 Context = ElementContext.Script,

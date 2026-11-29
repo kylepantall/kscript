@@ -241,7 +241,7 @@ public class ConventionEngineTests
         Assert.Contains("registers parameter 'colour' of command '@paint': names say color", Refused(p => p.Command("paint", "colour", "Paints.", KType.Any, Nothing)));
         Assert.Contains("registers value 'colour' of parameter 'mode' of command '@paint': names say color", Refused(p => p.Command("paint", "mode: colour|mono", "Paints.", KType.Any, Nothing)));
         Assert.Contains("registers argument 'colour' on 'paint': names say color", Refused(p => p.Element(Element("paint", new A("colour", K.Text, "The colour.")), null)));
-        Assert.Contains("registers option 'colour' of argument 'mode' on 'paint': names say color", Refused(p => p.Element(Element("paint", new A("mode", K.Enum, "The mode.", false, "colour", "mono")), null)));
+        Assert.Contains("registers option 'colour' of argument 'mode' on 'paint': names say color", Refused(p => p.Element(Element("paint", new A("mode", K.Enum, "The mode.") { Type = "colour|mono" }), null)));
         Assert.Contains("registers field 'pen.colour': names say color", Refused(p => p.Field("pen", "colour", KType.String, "The pen's colour.")));
         Assert.Contains("registers variable 'colours': names say color", Refused(p => p.Variable("colours", KType.List, "The colours.", (i, m) => null)));
         Assert.Contains("registers echo format 'colour': names say color", Refused(p => p.EchoFormat("colour", (text, i) => text)));
