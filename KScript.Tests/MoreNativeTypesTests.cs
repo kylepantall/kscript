@@ -245,7 +245,11 @@ public class MoreNativeTypesTests
 
     private sealed class SkuType : NativeType
     {
-        public override string Name => "sku";
+        private readonly string name;
+
+        public SkuType(string name = "sku") => this.name = name;
+
+        public override string Name => name;
         public override string Description => "A stock code: three letters, - and four digits.";
         public override string Example => "ABC-1234";
         public override RawText RawText => RawText.Word;
@@ -281,6 +285,12 @@ public class MoreNativeTypesTests
 
         protected override void Register(PackageBuilder p) => p.NativeType(new SkuType());
     }
+
+    [Theory]
+    [InlineData("stock_colour", "names say color")]
+    [InlineData("StockCode", "names are snake_case (stock_code)")]
+    public void A_native_types_name_is_checked_when_it_registers(string name, string problem) =>
+        Assert.Contains(problem, Assert.Throws<ConventionException>(() => NativeTypeRegistry.Register(new SkuType(name))).Message);
 
     [Fact]
     public void APackageCanAddANativeType()

@@ -66,10 +66,10 @@ namespace KScript.Language.Analysis
                 {
                     // Self.fields is the type of the declaration the function is in.
                     int at = p.Type != null && KScript.Runtime.DerivedTypes.IsDerivedName(p.Type) ? fn.DeclarationSpan.Start : int.MaxValue;
-                    Symbol type = p.Type != null && !KType.Declarable.Contains(p.Type) && p.Type != "number" && p.Type != "date" && p.Type != "any"
+                    Symbol type = p.Type != null && !KType.Declarable.Contains(p.Type) && p.Type != KType.Any
                         ? scope?.Lookup(p.Type, at) : null;
                     string raw = type?.EnumValues == null ? RawTextKindOf(p.Type, scope, at) : null;
-                    string itemType = p.Type != null && p.Type.EndsWith("[]", StringComparison.Ordinal) ? p.Type.Substring(0, p.Type.Length - 2).Trim() : null;
+                    string itemType = TypeText.ItemOf(p.Type);
                     Symbol item = itemType != null && !KType.Declarable.Contains(itemType) ? scope?.Lookup(itemType, at) : null;
                     return new ParameterSlot(p.Name, !p.HasDefault && !p.InGroup, false, p.Type == KType.Bool, type?.EnumValues, type?.EnumValues != null ? type.Noun ?? type.Name : item?.EnumValues != null ? item.Noun ?? item.Name : null,
                         item?.EnumValues, raw, p.Type, ScriptParameter: true, Group: p.Group, GroupOptional: p.GroupOptional);
@@ -571,9 +571,7 @@ namespace KScript.Language.Analysis
 
         private void ClaimRawListItems(ArgumentNode argument, string type, ExpressionRegion region, Scope scope, int offset)
         {
-            string list = type?.TrimEnd('?');
-            if (list?.EndsWith("[]", StringComparison.Ordinal) != true || !pendingBareItems.ContainsKey(argument)) return;
-            string itemType = list[..^2].TrimEnd();
+            if (TypeText.ItemOf(type) is not string itemType || !pendingBareItems.ContainsKey(argument)) return;
             if (RawTextKindOf(itemType, scope, offset) == null) return;
             foreach (IdentifierNode item in pendingBareItems[argument])
             {

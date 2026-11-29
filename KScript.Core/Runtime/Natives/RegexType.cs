@@ -10,6 +10,10 @@ namespace KScript.Runtime
     {
         public override string Name => KType.Regex;
 
+        public override bool IgnoresCase => true;
+
+        public override bool HasLiteralForm => true;
+
         public override string Description => "A regular expression with flags i, m, s and x, written /.../ in code.";
 
         public override string Example => "/^[a-z]+$/i";

@@ -1241,7 +1241,7 @@ namespace KScript.Language.Features
         /// </summary>
         private IEnumerable<CallableInfo> BuiltInMethods(TypeShape receiver)
         {
-            var methods = Catalog.MethodsFor(TypeInference.TypedListReceiver(receiver) ?? receiver.Type);
+            var methods = Catalog.MethodsFor(TypeInference.TypedListReceiver(receiver) ?? receiver.Type, receiver.Facts);
             return receiver.Kind == null ? methods
                 : Catalog.MethodsFor(receiver.Kind).Where(m => m.ReceiverType == receiver.Kind)
                     .Concat(methods).DistinctBy(m => m.Name, StringComparer.OrdinalIgnoreCase);

@@ -10,6 +10,8 @@ namespace KScript.Runtime
     {
         public override string Name => "slash_path";
 
+        public override bool HasLiteralForm => true;
+
         public override string Description => "Names joined by /, such as /docs/getting-started or /My Apps/Notes: a page, menu or category path rather than a file. It always starts with /, so home is /home. Spaces around each name, empty parts, . and a trailing / are dropped, and .. goes up one.";
 
         public override string Example => "/docs/getting-started";

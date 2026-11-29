@@ -98,7 +98,11 @@ namespace KScript.Language.Analysis
                     return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
 
                 case LiteralNode lit:
-                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind));
+                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind))
+                    {
+                        // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
+                        NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
+                    };
 
                 case ListNode list:
                 {
@@ -680,7 +684,7 @@ namespace KScript.Language.Analysis
             }
 
             string type = ReceiverType(name, receiver);
-            List<CallableInfo> methods = catalog.GetMethods(name, type).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type)).ToList();
+            List<CallableInfo> methods = catalog.GetMethods(name, type, receiver.Facts).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             if (receiver == TypeShape.ExplicitAny)
             {
                 methods.RemoveAll(m => m.ReceiverType != KType.Any);

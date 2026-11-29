@@ -17,7 +17,7 @@ namespace KScript.Syntax.Markup
         {
             new Option("on", "When the value is sent: input (as you type, the default for text), change, blur (when focus leaves) or action (with the next action).", new[] { "input", "change", "blur", "action" }),
             new Option("debounce", "Sends the value once typing has stopped for this long: debounce: 300ms.", null),
-            new Option("as", "Reads the value as this type before it reaches the field, and refuses one that isn't: as: int.", new[] { "string", "int", "number", "bool" }),
+            new Option("as", "Reads the value as this type before it reaches the field, and refuses one that isn't: as: int.", KScript.Metadata.BasicTypes.Names(t => t.Bindable).ToArray()),
             new Option("trim", "Trims spaces from both ends on the way in: trim: true.", null),
         };
 

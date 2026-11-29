@@ -174,9 +174,19 @@ namespace KScript.Language.Tests
             List<CompletionItem> items = Complete("<let name=\"x\" value=\"'hi'\" />\n<echo>{ $x->‸ }</echo>").OrderBy(i => i.SortText).ToList();
             int upper = items.FindIndex(i => i.Label == "upper");
             int type = items.FindIndex(i => i.Label == "type");
-            int round = items.FindIndex(i => i.Label == "round");
-            Assert.True(upper < type && type < round, string.Join(", ", items.Select(i => i.Label)));
+            Assert.True(upper >= 0 && upper < type, string.Join(", ", items.Select(i => i.Label)));
             Assert.Equal("->upper(): string", items[upper].Detail);
+            // 'hi' isn't a number, so it has no number methods, as at run time.
+            Assert.DoesNotContain(items, i => i.Label == "round");
+        }
+
+        [Fact]
+        public void TextThatMayHoldANumberHasTheNumberMethodsLast()
+        {
+            List<CompletionItem> items = Complete("<let name=\"x\" value=\"'42'\" />\n<echo>{ $x->‸ }</echo>").OrderBy(i => i.SortText).ToList();
+            int upper = items.FindIndex(i => i.Label == "upper");
+            int round = items.FindIndex(i => i.Label == "round");
+            Assert.True(upper >= 0 && upper < round, string.Join(", ", items.Select(i => i.Label)));
         }
 
         [Fact]

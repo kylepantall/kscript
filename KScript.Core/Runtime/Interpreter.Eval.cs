@@ -1446,21 +1446,21 @@ namespace KScript.Runtime
         {
             method = null;
             if (module == null) return false;
-            string type = Values.TypeOf(target);
-            if (target is ErrorValue && module.Methods.TryGetValue("error:" + name, out method)) return true;
-            // A package's records (a model's) have its methods as well as maps'.
-            if (target is Record record && record.Type.RecordKind != null && module.Methods.TryGetValue(record.Type.RecordKind + ":" + name, out method)) return true;
-            // A list of one native type has that type's list methods too: $versions->latest().
-            if (target is List<object> items && ListFilters.ElementTypeOf(items) is NativeType elementType
-                && module.Methods.TryGetValue(elementType.Name + "[]:" + name, out method)) return true;
-            if (module.Methods.TryGetValue(type + ":" + name, out method)) return true;
-            // A record is a map with known fields, so the map methods bind its arguments the same way: ->pick([title]).
-            if (target is Record && module.Methods.TryGetValue(KType.Map + ":" + name, out method)) return true;
-            if (target is string s && Values.TryNumber(s, out _) && module.Methods.TryGetValue("number:" + name, out method)) return true;
-            // An email, handle, uuid or regex is text too, so the string methods that make sense for it work on it.
-            if (target is ISemanticText semantic && KType.AcceptsMethod(KType.String, name, semantic.TypeName) && module.Methods.TryGetValue("string:" + name, out method)) return true;
-            return module.Methods.TryGetValue("any:" + name, out method);
+            foreach (string receiver in MethodReceivers.CandidatesFor(Values.TypeOf(target), name, ReceiverFactsOf(target)))
+                if (module.Methods.TryGetValue(receiver + ":" + name, out method)) return true;
+            return false;
         }
+
+        /// <summary>What decides where a value's methods are looked up besides its type: see <see cref="MethodReceivers"/>.</summary>
+        internal static ReceiverFacts ReceiverFactsOf(object target) => new ReceiverFacts
+        {
+            IsError = target is ErrorValue,
+            // A package's records (a model's) have its methods as well as maps'.
+            RecordKind = target is Record record ? record.Type.RecordKind : null,
+            // A list of one native type has that type's list methods too: $versions->latest().
+            ListItem = target is List<object> items ? ListFilters.ElementTypeOf(items)?.Name : null,
+            MayBeNumber = target is string s && Values.TryNumber(s, out _),
+        };
 
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {

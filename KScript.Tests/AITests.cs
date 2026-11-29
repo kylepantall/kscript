@@ -261,7 +261,8 @@ public class AITests
         Assert.Equal("{\"type\":\"array\"}", tool.Properties["l"].GetRawText());
         Assert.Equal("{\"type\":\"object\"}", tool.Properties["m"].GetRawText());
         Assert.Equal("{}", tool.Properties["a"].GetRawText());
-        Assert.Contains("YYYY-MM-DD", tool.Properties["d"].GetRawText());
+        // A tool parameter's schema is the one OpenAPI and structured output give the type.
+        Assert.Equal("{\"type\":\"string\",\"format\":\"date-time\"}", tool.Properties["d"].GetRawText());
     }
 
     [Fact]

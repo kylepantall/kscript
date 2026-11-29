@@ -13,6 +13,8 @@ namespace KScript.Runtime
 
         public override string Name => "url";
 
+        public override bool HasLiteralForm => true;
+
         public override string Description => "An absolute http, https, ftp, ws or wss URL. The scheme and host are lowercased.";
 
         public override string Example => "https://example.com/docs?page=2";

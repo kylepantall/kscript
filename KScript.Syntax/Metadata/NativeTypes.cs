@@ -47,6 +47,15 @@ namespace KScript.Metadata
         /// </summary>
         public string RawKind { get; init; } = "word";
 
+        /// <summary>The name ignores case (Email is email), as the first native types always have. Newer ones don't.</summary>
+        public bool IgnoresCase { get; init; }
+
+        /// <summary>
+        /// Values have a literal form of their own (an email, a URL, a UUID, a regex, a slash path, a duration, a
+        /// port number, an @handle, a password), so a pattern type built on it doesn't read bare words.
+        /// </summary>
+        public bool HasLiteralForm { get; init; }
+
         /// <summary>Its values print masked (a card number, a password), so they never show up in logs or JSON.</summary>
         public bool Secret { get; init; }
 
@@ -134,6 +143,13 @@ namespace KScript.Metadata
         }
 
         public static bool IsNative(string name) => Get(name) != null;
+
+        /// <summary>The native type a name means by the type's case rule: Email is email (which ignores case), Color isn't color.</summary>
+        public static NativeTypeInfo Find(string name)
+        {
+            if (Get(name) is NativeTypeInfo exact) return exact;
+            return name == null ? null : All.FirstOrDefault(t => t.IgnoresCase && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>Every native type, the language's own first.</summary>
         public static IReadOnlyList<NativeTypeInfo> All

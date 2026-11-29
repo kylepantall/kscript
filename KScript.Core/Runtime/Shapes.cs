@@ -1393,6 +1393,10 @@ namespace KScript.Runtime
             return SchemaOf(t, scope, module, null, defs, refBase, named: true);
         }
 
+        /// <summary>A parameter's type, as written in <paramref name="fn"/>, as JSON Schema: its types are the ones the function can see.</summary>
+        public static Dictionary<string, object> SchemaFor(string type, UserFunction fn, Dictionary<string, object> defs, string refBase) =>
+            SchemaFor(type, fn.Closure, fn.Module, defs, refBase);
+
         /// <summary>The named type (a &lt;type&gt; or &lt;enum&gt;) a type refers to, or null: <c>Person</c> for <c>Person[]?</c>.</summary>
         public static object ResolveNamed(string type, Scope scope, Module module)
         {
@@ -1449,22 +1453,19 @@ namespace KScript.Runtime
             }
             switch (t.Name)
             {
-                case "string": return new Dictionary<string, object> { ["type"] = "string" };
-                case "int": return new Dictionary<string, object> { ["type"] = "integer" };
-                case "float":
-                case "number": return new Dictionary<string, object> { ["type"] = "number" };
-                case "bool": return new Dictionary<string, object> { ["type"] = "boolean" };
-                case "date": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "date-time" };
                 case "email": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "email" };
                 case "handle": return new Dictionary<string, object> { ["type"] = "string", ["pattern"] = "^@[A-Za-z0-9_][A-Za-z0-9_.-]{0,29}$" };
                 case "password": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "password", ["writeOnly"] = true };
                 case "uuid": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "uuid" };
                 case "regex": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "regex" };
-                case "list": return new Dictionary<string, object> { ["type"] = "array" };
-                case "map": return new Dictionary<string, object> { ["type"] = "object" };
-                case "any":
-                case "fn": return new Dictionary<string, object>();
                 case "port": return new Dictionary<string, object> { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 65535 };
+            }
+            if (KScript.Metadata.BasicTypes.Get(t.Name) is { Declarable: true } basic)
+            {
+                var schema = new Dictionary<string, object>();
+                if (basic.JsonType != null) schema["type"] = basic.JsonType;
+                if (basic.JsonFormat != null) schema["format"] = basic.JsonFormat;
+                return schema;
             }
             if (KScript.Metadata.NativeTypes.Get(t.Name) is KScript.Metadata.NativeTypeInfo native)
             {

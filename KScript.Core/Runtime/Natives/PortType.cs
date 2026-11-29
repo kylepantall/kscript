@@ -11,6 +11,8 @@ namespace KScript.Runtime
     {
         public override string Name => "port";
 
+        public override bool HasLiteralForm => true;
+
         public override string Description => "A network port, a whole number from 1 to 65535.";
 
         public override string Example => "8080";

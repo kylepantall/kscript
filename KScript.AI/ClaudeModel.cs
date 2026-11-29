@@ -242,6 +242,11 @@ namespace KScript.AI
                         w.WriteStartArray("required");
                         foreach (string r in tool.Required) w.WriteStringValue(r);
                         w.WriteEndArray();
+                        if (tool.Defs is JsonElement defs)
+                        {
+                            w.WritePropertyName("$defs");
+                            defs.WriteTo(w);
+                        }
                         w.WriteEndObject();
                         w.WriteEndObject();
                     }

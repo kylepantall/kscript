@@ -17,24 +17,18 @@ namespace KScript.Docs
             KType.File, KType.Config, KType.Logger, KType.Response, KType.Chat, KType.HttpResponse,
         };
 
-        private static readonly Dictionary<string, string> TypeDescriptions = new Dictionary<string, string>
-        {
-            [KType.String] = "Text. A string that holds a number can use number methods too.",
-            [KType.Number] = "Whole and decimal numbers.",
-            [KType.Bool] = "true and false.",
-            [KType.List] = "Lists such as `[1, 2, 3]`. Methods that change a list return a new one.",
-            [KType.Map] = "Maps such as `{ name: 'Joan', age: 82 }`.",
-            [KType.Date] = "Dates and times, from `@now()`, `'2026-11-19'->to_date()` or `->to_date()`.",
-            [KType.Fn] = "Functions: lambdas `fn(x) => $x * 2` and `<fn>` functions.",
-            [KType.Any] = "Methods every value has.",
-            [KType.Type] = "A `<type>` declared by a script, such as `Repo`.",
-            [KType.File] = "File values, from `@file()`, `@files()` and `@folders()`.",
-            [KType.Config] = "`$config`: settings from config files, `.env` files and the environment.",
-            [KType.Logger] = "`$log`: structured logging.",
-            [KType.Response] = "HTTP responses returned by `@api($url)` in KScript.Net.",
-            [KType.Chat] = "Conversations with a language model, from `@chat()`.",
-            [KType.HttpResponse] = "Responses made by controllers and middleware: `@response()`, `@view()`, `@redirect()`.",
-        };
+        /// <summary>What each receiver's methods page says first: the basic types' from <see cref="BasicTypes"/>, then the packages' own values.</summary>
+        private static readonly Dictionary<string, string> TypeDescriptions = BasicTypes.All.Where(t => t.MethodsSummary != null).ToDictionary(t => t.Name, t => t.MethodsSummary)
+            .Concat(new Dictionary<string, string>
+            {
+                [KType.Type] = "A `<type>` declared by a script, such as `Repo`.",
+                [KType.File] = "File values, from `@file()`, `@files()` and `@folders()`.",
+                [KType.Config] = "`$config`: settings from config files, `.env` files and the environment.",
+                [KType.Logger] = "`$log`: structured logging.",
+                [KType.Response] = "HTTP responses returned by `@api($url)` in KScript.Net.",
+                [KType.Chat] = "Conversations with a language model, from `@chat()`.",
+                [KType.HttpResponse] = "Responses made by controllers and middleware: `@response()`, `@view()`, `@redirect()`.",
+            }).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         private static readonly string[] BuiltInNames = PackageRegistry.BuiltIn.Select(b => b.Name).ToArray();
 

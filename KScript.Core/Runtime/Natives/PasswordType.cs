@@ -13,6 +13,10 @@ namespace KScript.Runtime
 
         public override string Name => KType.Password;
 
+        public override bool IgnoresCase => true;
+
+        public override bool HasLiteralForm => true;
+
         public override string Description => "A secret. It prints as ********, can't be compared with ==, and is hashed to be stored.";
 
         public override string Example => "'correct horse battery staple'";

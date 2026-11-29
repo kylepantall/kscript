@@ -69,67 +69,101 @@ namespace KScript.Metadata
         /// <summary>An error type: <c>NotFound</c> from <c>error NotFound { id: int }</c>, or a built-in such as Validation.</summary>
         public const string ErrorType = "error_type";
 
-        /// <summary>The basic built-in type names, before the native ones.</summary>
-        public static readonly IReadOnlyList<string> BasicNames = new[] { "string", "int", "float", "number", "bool", "list", "map", "fn", "date", "email", "password", "handle", "uuid", "regex", "markdown", "latex", "formatted_file", "document" };
+        /// <summary>The basic built-in types a field, parameter or variable can be declared as, any aside (see <see cref="BasicTypes"/>).</summary>
+        public static IReadOnlyList<string> BasicNames { get; } = BasicTypes.Names(t => t.Declarable && t.Name != Any).ToArray();
 
         /// <summary>
-        /// True for a built-in type name. The basic types and the first native ones (email, handle, ...) ignore case; the
-        /// newer native types don't, so a script's own Color or Duration type is never taken for color or duration.
+        /// True for a built-in type name, by each type's case rule: the plain types and the first native ones (email,
+        /// handle, ...) ignore case; the newer types don't, so a script's own Color or Document type is never taken for
+        /// color or document.
         /// </summary>
         public static bool IsBuiltInName(string name) =>
-            name != null && (name.Equals("any", StringComparison.OrdinalIgnoreCase) || BasicNames.Contains(name, StringComparer.OrdinalIgnoreCase) || NativeTypes.IsNative(name));
+            name != null && (BasicTypes.Get(name)?.Declarable == true || NativeTypes.Find(name) != null);
 
         /// <summary>The types a parameter or variable can declare: the basic ones, then every native type.</summary>
-        public static IReadOnlyList<string> Declarable => new[] { "string", "int", "float", "bool", "list", "map", "fn", Markdown, Latex, FormattedFile, Document }.Concat(NativeTypes.Names).ToList();
+        public static IReadOnlyList<string> Declarable => BasicNames.Concat(NativeTypes.Names).ToList();
 
         /// <summary>True for text with a meaning of its own (email, url, country, ...), which keeps some string methods.</summary>
         public static bool IsNativeText(string type) => NativeTypes.Get(type) is NativeTypeInfo info && info.StringMethods.Count > 0;
 
-        /// <summary>True if a method declared for <paramref name="receiver"/> can be called on a value of type <paramref name="actual"/>.</summary>
-        public static bool Accepts(string receiver, string actual)
-        {
-            if (receiver == Any || actual == Any || receiver == actual)
-            {
-                return true;
-            }
-
-            // Values are typed on use: a string that holds a number can use number methods. Text with a meaning of its own
-            // (an email, a handle, a uuid, a regex) is still text, so it keeps some string methods (see StringMethodsOf).
-            // A number, bool, date or file isn't text and has no string methods, as at run time: use ->to_string() first.
-            if (receiver == String && IsNativeText(actual))
-            {
-                return true;
-            }
-            if (receiver == Number && actual == String)
-            {
-                return true;
-            }
-            return false;
-        }
-
         /// <summary>
         /// True if <c>value-&gt;name()</c>, a method declared for <paramref name="receiver"/>, can be called on a value of
-        /// type <paramref name="actual"/>. Like <see cref="Accepts"/>, except that text with a meaning of its own (an
-        /// email, a handle, a uuid, a regex) only keeps the string methods that make sense for it: a uuid has no
-        /// <c>-&gt;to_date()</c>. Use <c>-&gt;to_string()</c> first for the rest.
+        /// type <paramref name="actual"/>: <paramref name="receiver"/> is one of <see cref="MethodReceivers.CandidatesFor"/>.
+        /// Text with a meaning of its own (an email, a handle, a uuid, a regex) only keeps the string methods that make
+        /// sense for it: a uuid has no <c>-&gt;to_date()</c>. Use <c>-&gt;to_string()</c> first for the rest.
         /// </summary>
-        public static bool AcceptsMethod(string receiver, string name, string actual)
-        {
-            if (!Accepts(receiver, actual))
-            {
-                return false;
-            }
-            if (receiver == String && StringMethodsOf.TryGetValue(actual, out HashSet<string> kept))
-            {
-                return name != null && kept.Contains(name);
-            }
-            return true;
-        }
+        public static bool AcceptsMethod(string receiver, string name, string actual, ReceiverFacts facts = null) =>
+            actual == null || actual == Any || MethodReceivers.CandidatesFor(actual, name, facts).Contains(receiver);
 
         /// <summary>The string methods each kind of text with a meaning of its own keeps (see <see cref="NativeTypes"/>).</summary>
         public static IReadOnlyDictionary<string, HashSet<string>> StringMethodsOf =>
             NativeTypes.All.Where(t => t.StringMethods.Count > 0).ToDictionary(t => t.Name, t => t.StringMethods);
 
         private static HashSet<string> Methods(params string[] names) => new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// What is known about a value beyond its type name, which decides where its methods are looked up: the record kind
+    /// of a package's record (a model's), the native type all a list's items share, and whether text may hold a number.
+    /// </summary>
+    public sealed class ReceiverFacts
+    {
+        /// <summary>Nothing known beyond the type: text may hold a number, as the editor can't tell.</summary>
+        public static readonly ReceiverFacts Unknown = new ReceiverFacts();
+
+        /// <summary>The kind of a package's record, such as record for a model's (KScript.Data), or null.</summary>
+        public string RecordKind { get; init; }
+
+        /// <summary>The native type every item of a list is (semver for [1.0.0, 2.1.0]), or null.</summary>
+        public string ListItem { get; init; }
+
+        /// <summary>Text may hold a number, so number methods apply. False for text known not to be one ('abc').</summary>
+        public bool MayBeNumber { get; init; } = true;
+
+        /// <summary>The value is an error (a caught error or an error type's value).</summary>
+        public bool IsError { get; init; }
+    }
+
+    /// <summary>
+    /// Where a method is looked up for a value, in order: the runtime takes the first receiver that has the method, and
+    /// the editor ranks methods by the same order, so the two can't disagree on which <c>-&gt;name()</c> a value has.
+    /// </summary>
+    public static class MethodReceivers
+    {
+        /// <summary>
+        /// The receiver keys (<c>error</c>, a record kind, <c>semver[]</c>, the type, <c>map</c>, <c>number</c>,
+        /// <c>string</c>, <c>any</c>) a value of <paramref name="typeName"/> looks <paramref name="methodName"/> up
+        /// under, first to last. <c>X[]</c> is a list whose items are X. With no method name, text with a meaning of its
+        /// own lists <c>string</c> as if it kept every string method.
+        /// </summary>
+        public static IEnumerable<string> CandidatesFor(string typeName, string methodName = null, ReceiverFacts facts = null)
+        {
+            facts ??= ReceiverFacts.Unknown;
+            string type = typeName;
+            string item = facts.ListItem;
+            if (typeName != null && Syntax.Text.TypeText.ItemOf(typeName) is string written)
+            {
+                type = KType.List;
+                item ??= written;
+            }
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            IEnumerable<string> Keys()
+            {
+                if (facts.IsError) yield return KType.Error;
+                if (facts.RecordKind != null) yield return facts.RecordKind;
+                if (type == KType.List && item != null && NativeTypes.IsNative(item)) yield return item + "[]";
+                if (type != null) yield return type;
+                // A record is a map with known fields, so it has the map methods too: ->pick([title]).
+                if (facts.RecordKind != null || type == KType.Record) yield return KType.Map;
+                // Values are typed on use: text that holds a number has the number methods.
+                if (type == KType.String && facts.MayBeNumber) yield return KType.Number;
+                // An email, handle, uuid or regex is text too, so the string methods that make sense for it work on it.
+                if (type != null && NativeTypes.Get(type) is NativeTypeInfo native && native.StringMethods.Count > 0
+                    && (methodName == null || native.StringMethods.Contains(methodName))) yield return KType.String;
+                yield return KType.Any;
+            }
+            foreach (string key in Keys())
+                if (seen.Add(key)) yield return key;
+        }
     }
 }

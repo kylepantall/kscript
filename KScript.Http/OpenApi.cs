@@ -243,18 +243,22 @@ namespace KScript.Http
             return true;
         }
 
-        /// <summary>A path parameter's schema from its where rule: int is an integer, uuid a uuid, a regex a pattern.</summary>
+        /// <summary>
+        /// A path parameter's schema from its where rule. A named rule that is a type (int, number, uuid, slug) has that
+        /// type's schema, as a parameter declared with it does; alpha, alnum and a regex are a pattern.
+        /// </summary>
         private static Dictionary<string, object> RuleSchema(string rule)
         {
-            switch (rule?.ToLowerInvariant())
+            if (rule == null) return new Dictionary<string, object> { ["type"] = "string" };
+            string pattern = "^(?:" + (RoutePattern.NamedConstraints.TryGetValue(rule, out string named) ? named : rule) + ")$";
+            if (named != null && KScript.Metadata.KType.IsBuiltInName(rule.ToLowerInvariant())
+                && Shapes.SchemaFor(rule.ToLowerInvariant(), null, null, new Dictionary<string, object>(), Refs) is { Count: > 0 } typed)
             {
-                case null: return new Dictionary<string, object> { ["type"] = "string" };
-                case "int": return new Dictionary<string, object> { ["type"] = "integer" };
-                case "number": return new Dictionary<string, object> { ["type"] = "number" };
-                case "uuid": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "uuid" };
+                // Text with no format of its own (a slug) keeps the rule's pattern too.
+                if (Equals(typed.GetValueOrDefault("type"), "string") && !typed.ContainsKey("format")) typed["pattern"] = pattern;
+                return typed;
             }
-            string pattern = RoutePattern.NamedConstraints.TryGetValue(rule, out string named) ? named : rule;
-            return new Dictionary<string, object> { ["type"] = "string", ["pattern"] = "^(?:" + pattern + ")$" };
+            return new Dictionary<string, object> { ["type"] = "string", ["pattern"] = pattern };
         }
 
         private static IEnumerable<int> StatusesIn(Route route, UserFunction fn)

@@ -52,14 +52,10 @@ namespace KScript.Runtime
     {
         /// <summary>The built-in types an extend block can name. Packages' own types (file, response, ...) work too.</summary>
         public static IEnumerable<string> BuiltInTypes =>
-            new[] { "string", "number", "bool", "list", "map", "fn", "date" }.Concat(KScript.Metadata.NativeTypes.Names);
+            KScript.Metadata.BasicTypes.All.Select(t => t.ExtendsAs).Where(r => r != null).Distinct().Concat(KScript.Metadata.NativeTypes.Names);
 
         /// <summary>The receiver an extend block's type means: int and float are numbers.</summary>
-        public static string Receiver(string type) => type switch
-        {
-            "int" or "float" => KType.Number,
-            _ => type,
-        };
+        public static string Receiver(string type) => KScript.Metadata.BasicTypes.Get(type)?.ExtendsAs ?? type;
 
         /// <summary>Runs an &lt;extend&gt;: checks it and registers its methods on the module.</summary>
         public static void Declare(ElementRun run)

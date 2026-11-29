@@ -65,6 +65,9 @@ namespace KScript.AI
 
         public List<string> Required { get; init; } = new List<string>();
 
+        /// <summary>The named types (records and enums) the parameters' schemas refer to as #/$defs/Name, or null.</summary>
+        public JsonElement? Defs { get; init; }
+
         internal ICallable Function { get; init; }
     }
 

@@ -103,29 +103,38 @@ namespace KScript.Language.Catalog
         public RetiredInfo GetRetiredCommand(string name) => name != null && retiredCommands.TryGetValue(name, out RetiredInfo r) ? r : null;
 
         /// <summary>Methods with this name, best match for the receiver type first.</summary>
-        public IEnumerable<CallableInfo> GetMethods(string name, string receiverType = KType.Any) =>
+        public IEnumerable<CallableInfo> GetMethods(string name, string receiverType = KType.Any, ReceiverFacts facts = null) =>
             methods.Where(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))
-                   .OrderBy(m => MethodRank(m, receiverType));
+                   .OrderBy(m => MethodRank(m, receiverType, facts));
 
         /// <summary>Every type some method is for, such as date, list or response.</summary>
         public IEnumerable<string> MethodReceivers => methods.Select(m => m.ReceiverType).Distinct(StringComparer.Ordinal);
 
         /// <summary>Applicable methods, once per name. A native list (such as semver[]) also has every list method.</summary>
-        public IEnumerable<CallableInfo> MethodsFor(string receiverType) =>
-            methods.Select(m => (Method: m, Rank: MethodRank(m, receiverType)))
+        public IEnumerable<CallableInfo> MethodsFor(string receiverType, ReceiverFacts facts = null) =>
+            methods.Select(m => (Method: m, Rank: MethodRank(m, receiverType, facts)))
                    .Where(match => match.Rank < NoMatch)
                    .GroupBy(match => match.Method.Name, StringComparer.OrdinalIgnoreCase)
                    .Select(group => group.MinBy(match => match.Rank).Method);
 
-        private const int NoMatch = 3;
+        private const int NoMatch = int.MaxValue;
 
-        // Follow runtime dispatch: the receiver itself, an applicable list/string/number method, then any.
-        private static int MethodRank(CallableInfo method, string receiverType)
+        /// <summary>
+        /// Where the method's receiver comes in the order the runtime looks methods up for a value of this type
+        /// (<see cref="KScript.Metadata.MethodReceivers.CandidatesFor"/>), or <see cref="NoMatch"/>. A value of no known type
+        /// may have any method: its exact receiver's first, then any value's, then the rest.
+        /// </summary>
+        private static int MethodRank(CallableInfo method, string receiverType, ReceiverFacts facts)
         {
-            if (method.ReceiverType == receiverType) return 0;
-            if (method.ReceiverType == KType.List && receiverType?.EndsWith("[]", StringComparison.Ordinal) == true) return 1;
-            if (!KType.AcceptsMethod(method.ReceiverType, method.Name, receiverType)) return NoMatch;
-            return method.ReceiverType == KType.Any ? 2 : 1;
+            if (receiverType == null || receiverType == KType.Any)
+                return method.ReceiverType == KType.Any ? 0 : 1;
+            int rank = 0;
+            foreach (string receiver in KScript.Metadata.MethodReceivers.CandidatesFor(receiverType, method.Name, facts))
+            {
+                if (receiver == method.ReceiverType) return rank;
+                rank++;
+            }
+            return NoMatch;
         }
 
         /// <summary>Variables that exist without being declared, such as <c>$args</c> or <c>$request</c> in pages.</summary>

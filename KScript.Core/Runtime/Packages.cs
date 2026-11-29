@@ -290,7 +290,6 @@ namespace KScript.Runtime
             /// </summary>
             public void NativeType(NativeType type)
             {
-                Conventions.Enforce(Conventions.Name(package.Name, "type", type.Name));
                 type.Package ??= package.Name;
                 NativeTypeRegistry.Register(type);
                 type.Members(this);

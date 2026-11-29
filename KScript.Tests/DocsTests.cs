@@ -257,7 +257,7 @@ public sealed class DocsTests
             if (NativeTypeRegistry.Get(type)?.GetType().Assembly == typeof(DocsTests).Assembly)
                 continue;
             Assert.Contains($"id=\"type-{Html.Slug(type)}\"", types);
-            Assert.True(KScript.Metadata.NativeTypes.Get(type) != null || DocsSite.BasicTypeDescriptions.ContainsKey(type), $"Say what a {type} holds in DocsSite.BasicTypeDescriptions.");
+            Assert.True(KScript.Metadata.NativeTypes.Get(type) != null || !string.IsNullOrEmpty(KScript.Metadata.BasicTypes.Get(type)?.Description), $"Say what a {type} holds in BasicTypes.");
         }
 
         string errors = Site.Value.Find("/reference/errors").Body;

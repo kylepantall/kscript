@@ -57,6 +57,8 @@ namespace KScript.Runtime
         /// <summary>Adds a native type: its name, what the editor knows and its operators. Its members register with its package.</summary>
         public static void Register(NativeType type)
         {
+            // Every native type, the language's own as well as a package's, is named by the same rules: snake_case, and color.
+            Conventions.Enforce(Conventions.Name(type.Package ?? "KScript.Core", "type", type.Name));
             NativeTypeInfo info = type.Info;
             lock (Gate)
             {

@@ -19,6 +19,8 @@ namespace KScript.Runtime
 
         public override string Name => "duration";
 
+        public override bool HasLiteralForm => true;
+
         public override string Description => "A length of time: 1h30m, 90s, 2d or ISO 8601 such as PT1H30M. Kept in its short form.";
 
         public override string Example => "1h30m";

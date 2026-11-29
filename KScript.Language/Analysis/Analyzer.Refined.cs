@@ -17,9 +17,6 @@ namespace KScript.Language.Analysis
         /// <summary>The built-in types, the semantic ones included: a &lt;type&gt; can't take these names.</summary>
         private static IEnumerable<string> SemanticTypeNames => KScript.Metadata.NativeTypes.Names;
 
-        /// <summary>The first native types, whose names ignore case (Handle is handle), as they always have.</summary>
-        private static readonly string[] FirstNativeTypes = { "email", "password", "handle", "uuid", "regex" };
-
         /// <summary>Text types: a refinement of one reads raw words. port is a number, so it isn't one.</summary>
         private static bool IsTextRoot(string root) => root == "string" || (KScript.Metadata.NativeTypes.IsNative(root) && root != "port");
 
@@ -98,11 +95,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ReferenceImportedType(string text, TextSpan span)
         {
-            string name = TypeInference.WithoutTypeArguments(text ?? string.Empty).Trim().TrimEnd('?').TrimEnd();
-            while (name.EndsWith("[]", StringComparison.Ordinal))
-            {
-                name = name.Substring(0, name.Length - 2).TrimEnd();
-            }
+            string name = TypeText.Bare(TypeInference.WithoutTypeArguments(text ?? string.Empty));
             Symbol symbol = result.Symbols.FirstOrDefault(s => s.SourcePath != null && s.Kind == SymbolKind.Constant && s.Name == name);
             if (symbol != null)
             {
@@ -236,8 +229,7 @@ namespace KScript.Language.Analysis
         private bool IsModelElement(MarkupElement e) =>
             IsKScriptElementName(e, "model") && catalog.GetElement("model")?.Package == "KScript.Data";
 
-        private static bool IsBuiltInTypeName(string name) =>
-            BuiltInTypes.Contains(name, StringComparer.OrdinalIgnoreCase) || FirstNativeTypes.Contains(name, StringComparer.OrdinalIgnoreCase) || KScript.Metadata.NativeTypes.IsNative(name);
+        private static bool IsBuiltInTypeName(string name) => KType.IsBuiltInName(name);
 
         /// <summary>The built-in type a name means, in its own case: Handle is handle, but Color is a script's own type.</summary>
         private static string BuiltInTypeName(string name) => KScript.Metadata.NativeTypes.IsNative(name) ? name : name.ToLowerInvariant();
@@ -254,7 +246,7 @@ namespace KScript.Language.Analysis
                 return null;
             }
             string name = TypeInference.WithoutTypeArguments(bases[0]);
-            if (name.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(name))
             {
                 return "list";
             }
@@ -294,14 +286,10 @@ namespace KScript.Language.Analysis
             {
                 return null;
             }
-            string t = type.Trim();
-            if (t.EndsWith("?", StringComparison.Ordinal))
-            {
-                t = t.Substring(0, t.Length - 1).TrimEnd();
-            }
+            string t = TypeText.WithoutOptional(type);
             bool hasArgs = t.Contains('(');
             t = TypeInference.WithoutTypeArguments(t);
-            if (t.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(t))
             {
                 return null;
             }
@@ -366,9 +354,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckRawListItems(DecodedText value, string type, Scope scope, int offset)
         {
-            string t = type.Trim();
-            if (!t.EndsWith("[]", StringComparison.Ordinal) || t[..^2].TrimEnd().EndsWith("[]", StringComparison.Ordinal)
-                || RawTextKindOf(t[..^2], scope, offset) is not string itemKind || Interpreter.RawListItems(value.Value) is not List<string> items)
+            string itemType = type.TrimEnd().EndsWith('?') ? null : TypeText.ItemOf(type);
+            if (itemType == null || TypeText.IsList(itemType)
+                || RawTextKindOf(itemType, scope, offset) is not string itemKind || Interpreter.RawListItems(value.Value) is not List<string> items)
             {
                 return false;
             }
@@ -399,7 +387,7 @@ namespace KScript.Language.Analysis
             }
             foreach ((string text, TextSpan span) in raw)
             {
-                CheckLiteralFits(text, t[..^2], span, scope, offset, raw: true);
+                CheckLiteralFits(text, itemType, span, scope, offset, raw: true);
             }
             foreach (DecodedText item in evaluated)
             {
@@ -431,9 +419,9 @@ namespace KScript.Language.Analysis
 
         private string LiteralProblem(object literal, string type, Scope scope, int offset)
         {
-            string t = type.Trim().TrimEnd('?').TrimEnd();
+            string t = TypeText.WithoutOptional(type);
             string name = TypeInference.WithoutTypeArguments(t);
-            if (name.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(name))
             {
                 return null;
             }

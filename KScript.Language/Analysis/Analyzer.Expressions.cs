@@ -841,7 +841,7 @@ namespace KScript.Language.Analysis
             }
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
-            List<CallableInfo> candidates = catalog.GetMethods(name, type).ToList();
+            List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
             if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {
                 return;
@@ -866,9 +866,7 @@ namespace KScript.Language.Analysis
 
             // A declared type is held to: an int parameter has no string methods.
             // Text with a meaning of its own (an email, a uuid) keeps only the string methods that make sense for it.
-            List<CallableInfo> applicable = candidates.Where(m => receiver.Declared
-                ? m.ReceiverType == KType.Any || m.ReceiverType == type || (m.ReceiverType == KType.String && IsSemanticText(type) && KType.AcceptsMethod(m.ReceiverType, m.Name, type))
-                : KType.AcceptsMethod(m.ReceiverType, m.Name, type)).ToList();
+            List<CallableInfo> applicable = candidates.Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             usedPackages.UnionWith(applicable.Select(m => m.Package).Where(p => p != null));
             if (IsSemanticText(receiver.Type) && candidates.FirstOrDefault(m => m.ReceiverType == KType.String) is CallableInfo text)
             {

@@ -629,7 +629,7 @@ namespace KScript.Language.Features
                     SortText = "000" + f.Name,
                 }));
             }
-            IEnumerable<string> typeNames = new[] { KType.Number, KType.String, "int", "float", KType.Bool, KType.Date, KType.List, KType.Map, KType.Null, KType.Error }
+            IEnumerable<string> typeNames = BasicTypes.Names(t => t.Testable)
                 .Concat(NativeTypes.Names).Distinct(StringComparer.Ordinal);
             items.AddRange(typeNames.Select(t => new CompletionItem
             {

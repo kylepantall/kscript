@@ -12,7 +12,8 @@ namespace KScript.Language.Analysis
     /// </summary>
     public sealed partial class Analyzer
     {
-        private static readonly string[] BuiltInTypes = { "string", "int", "float", "number", "bool", "list", "map", "fn", "date", "any" };
+        /// <summary>The plain built-in types, listed first where a message suggests type names.</summary>
+        private static IEnumerable<string> BuiltInTypes => BasicTypes.Names(t => t.Plain);
 
         /// <summary>
         /// Declares every &lt;type&gt; in the root scope before the walk (the runtime hoists them, and types refer to each
@@ -270,9 +271,9 @@ namespace KScript.Language.Analysis
         {
             foreach ((string name, string type, bool optional) in ModelFieldTypes(e))
             {
-                string bare = TypeInference.WithoutTypeArguments(type).TrimEnd('?').TrimEnd();
-                bool list = bare.EndsWith("[]", StringComparison.Ordinal);
-                MarkupElement target = TypeElementNamed(list ? bare.Substring(0, bare.Length - 2).TrimEnd() : bare);
+                string bare = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(type));
+                bool list = TypeText.IsList(bare);
+                MarkupElement target = TypeElementNamed(TypeText.ItemOf(bare) ?? bare);
                 if (target == null || !IsModelElement(target) || IsModelMixin(target))
                 {
                     continue;
@@ -282,7 +283,7 @@ namespace KScript.Language.Analysis
                 {
                     string self = e.GetAttributeValue("name")?.Trim();
                     var backs = ModelFieldTypes(target).Where(f => !(target == e && f.Name == name)
-                        && TypeInference.WithoutTypeArguments(f.Type).TrimEnd('?').TrimEnd() == self).ToList();
+                        && TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(f.Type)) == self).ToList();
                     belongsTo = !(backs.Count == 1 && optional && !backs[0].Optional);
                 }
                 yield return (name, target, list, belongsTo);
@@ -656,9 +657,9 @@ namespace KScript.Language.Analysis
             foreach (string n in names)
             {
                 CheckMoneyRates(n, span);
-                string baseType = TypeInference.WithoutTypeArguments(n).TrimEnd('?');
-                string bare = baseType.Replace("[]", string.Empty);
-                bool list = bare != baseType;
+                string baseType = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(n));
+                bool list = TypeText.IsList(baseType);
+                string bare = list ? TypeText.Bare(baseType) : baseType;
                 if ((list || IsBuiltInTypeName(bare) || IsEnumName(bare)) && names.Count > 1)
                 {
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"A type built on {baseType} refines it, so {baseType} must be the only type in with [...].");

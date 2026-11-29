@@ -11,6 +11,10 @@ namespace KScript.Runtime
     {
         public override string Name => KType.Uuid;
 
+        public override bool IgnoresCase => true;
+
+        public override bool HasLiteralForm => true;
+
         public override string Description => "A UUID, versions 1 to 8 and the nil and max UUIDs, lowercased to 8-4-4-4-12.";
 
         public override string Example => "3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f";
