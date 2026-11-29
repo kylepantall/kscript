@@ -76,7 +76,7 @@ A route can send a document without saving it first. `->bytes(as: pdf)` renders 
 import KScript.Http
 import KScript.Document
 
-fn invoice(id) {
+fn invoice(id: int) {
   Document(title: "Invoice { $id }", into: doc) {
     Paragraph "Thank you for your order."
   }

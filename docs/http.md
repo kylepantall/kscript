@@ -246,7 +246,7 @@ A form posted as `multipart/form-data` puts its text fields in `form` and its fi
 import KScript.Http
 import KScript.Storage
 
-fn store(files) {
+fn store(files: map) {
   avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
   if !$avatar.type->starts_with('image/') {
     return @redirect_back('/profile')
