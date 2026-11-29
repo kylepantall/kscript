@@ -376,7 +376,16 @@ A value that doesn't fit is reported the way any typed argument is, listing ever
 The 'id' argument of @find() doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
 ```
 
-Built-in options are typed the same way. A model's `hidden:` and `guarded:` take `Self.fields[]`, `key:` takes `Self.fields`, `unique:` and `index:` take `(Self.fields|Self.fields[])[]` (a name or a group of names), and a migration's `Index(columns:)` takes the fields of its table. A model field written `status: draft|live` is stored as a database enum column.
+Built-in options are typed the same way, and hover, signature help and the reference show each one's type:
+
+- A model's `hidden:` and `guarded:` take `Self.fields[]`, and `key:` takes `Self.fields`. `unique:` and `index:` take `(Self.fields|Self.fields[])[]`, which is a name or a group of names.
+- A job's `unique_by:` takes `Self.fields[]`.
+- `ModelUpdate`'s `fields:` takes `model.fields[]`, the fields of the model its `model:` names.
+- A migration's `Index(columns:)` takes the fields of its table.
+- Methods name the receiver's fields the same way: `$post->is_dirty(title)` takes `Self.fields`, `->pick([title, views])` and `->omit([body])` on a record take `Self.fields[]`, and `$posts->pluck(title)` or `->pluck([title, views])` on a list of records takes `Self.fields|Self.fields[]`. A name the receiver doesn't have is an error with a suggestion.
+- Options with a few fixed words are word unions: `Document(template: plain|paper|report|letter|invoice)`, `->sort_by(fn, order?: asc|desc)`, and `Resource(only:)`, which takes `(index|store|show|update|destroy)[]`. A word that is also a type's name is quoted in the type, as in `echo`'s `format: text|'json'|'markdown'`, but you still write it bare: `format: json`.
+
+A model field written `status: draft|live` is stored as a database enum column.
 
 In a one-of group, a `|` before the colon separates the names and a `|` after it is a union: `id|slug: int|uuid` takes `id:` or `slug:`, either an int or a uuid. In a group whose members have different types, a `|` followed by `name:` starts the next member: `(as: draft|live | template: Template)`.
 
@@ -767,7 +776,7 @@ $log->info('Saved', { id: $id, size: $bytes })
 
 db = $log->named('db')->with({ host: $config.database.host })
 $db->debug('Connected') // category db, with a host field
-if $log->is_enabled('debug') {
+if $log->is_enabled(debug) {
   $log->debug($everything->to_json())
 }
 
@@ -850,7 +859,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | Package | What it adds |
 | --- | --- |
 | `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options)`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
-| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: 'hex')` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev`, `$pi` `$e` |
+| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev`, `$pi` `$e` |
 | `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.size` `.modified`… and methods such as `->read_text()`. |
 | `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:` and `as:`. The response has `.status`, `.is_ok`, `.text`, `->json()` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
 | `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->markdown()` |
@@ -871,13 +880,13 @@ Using something from a package that isn't imported stops with `input is part of 
 
 ### Cryptographically secure random bytes
 
-`@random_bytes(count, format: 'hex')` reads entropy from the operating system. Give it a whole byte count from 1 to 65536. Lowercase hex uses two characters per byte. The `base64url` format uses URL-safe characters and omits padding. Both formats are independent of `@random_seed()`.
+`@random_bytes(count, format: hex)` reads entropy from the operating system. Give it a whole byte count from 1 to 65536. Lowercase hex uses two characters per byte. The `base64url` format uses URL-safe characters and omits padding. Both formats are independent of `@random_seed()`.
 
 ```kscript
 import KScript.Math
 
 key = @random_bytes(16)                        // 32 hex characters
-url_token = @random_bytes(16, format: 'base64url') // 22 characters
+url_token = @random_bytes(16, format: base64url) // 22 characters
 ```
 
 ### Names of statements and arguments
