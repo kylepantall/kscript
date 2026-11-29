@@ -1,61 +1,102 @@
 --- make
 description: A controller in controllers/: functions that answer routes
 category: Routes and APIs
-usage: <name> [--resource] [--actions index,export]
+usage: <name> [--resource] [--model Post] [--actions index,export]
 --resource: Write index, show, store, update and destroy, for Resource(path: /people, to: people)
+--model: Fill the resource actions in with a model's records (Post->paginate, ->find_or_fail, ->create, ->update and ->delete); implies --resource
 --actions: The functions to write, comma separated (default index)
 example: kscript make controller people --resource
 example: kscript make controller reports --actions index,export
 example: kscript make controller admin/users --resource
+example: kscript make controller posts --model Post
 defaults: actions=index
 to: {{ paths.controllers }}/{{ dir }}{{ kebab }}{{ ext }}
-hint: Give it a route: kscript make route {{ path }}{{#if resource}} --resource{{/if}}
+hint: Give it a route: {{#if model}}Resource(path: /{{ url }}, to: {{ snake }}, model: {{ model }}) asks {{ model }}'s policy before each action{{else}}kscript make route {{ path }}{{#if resource}} --resource{{/if}}{{/if}}
 ---
 {{#unless append}}
 // The {{ title }} controller: each function answers a route. A map or list it
 // returns is sent as JSON, and text as HTML. Parameters are filled in by name:
 // path parameters such as {id}, json, query, form, input, headers and request.
 // @response, @view and @abort come from import KScript.Http.
+{{#if model}}
+import KScript.Http
+import KScript.Data
+import "{{ up }}{{ paths.models }}/{{ model | kebab }}{{ ext }}"
+{{else}}
 {{#if actions has store}}
 import KScript.Http
+{{/if}}
 {{/if}}
 
 {{/unless}}
 {{#each actions}}
 {{#if item is index}}
+{{#if model}}
+/// GET /{{ url }}: a page of them, 20 at a time: ?page=2 for the next.
+fn index(query: map) => {{ model }}->paginate(20, $query.page)
+{{else}}
 /// GET /{{ url }}: the list.
 fn index() {
   // TODO: Load the list, e.g. from a model: return Post->all()
   return []
 }
+{{/if}}
 
 {{/if}}
 {{#if item is show}}
+{{#if model}}
+/// GET /{{ url }}/:id: one of them. An id with no record answers 404.
+fn show(id: int) => {{ model }}->find_or_fail($id)
+{{else}}
 /// GET /{{ url }}/:{{ params ?? id }}: one of them.
 fn show({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}) {
   // TODO: Find the one asked for, and answer 404 when there is none:
   // @abort(404)
   return { {{#each params}}{{ item }}: ${{ item }}{{#unless last}}, {{/unless}}{{else}}id: $id{{/each}} }
 }
+{{/if}}
 
 {{/if}}
 {{#if item is store}}
+{{#if model}}
+/// POST /{{ url }}: adds one from the JSON body. The model checks each field,
+/// and its guarded fields aren't set.
+fn store(json: map) => @response({{ model }}->create($json), status: 201)
+{{else}}
 /// POST /{{ url }}: adds one from the JSON body.
 fn store(json: map) {
   // TODO: Save $json, then return what was saved.
   return @response($json, status: 201)
 }
+{{/if}}
 
 {{/if}}
 {{#if item is update}}
+{{#if model}}
+/// PUT or PATCH /{{ url }}/:id: changes one with the JSON body.
+fn update(id: int, json: map) {
+  {{ model | snake }} = {{ model }}->find_or_fail($id)
+  ${{ model | snake }}->update($json)
+  return ${{ model | snake }}
+}
+{{else}}
 /// PUT or PATCH /{{ url }}/:{{ params ?? id }}: changes one.
 fn update({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}, json: map) {
   // TODO: Change the saved one with $json, then return it.
   return { {{#each params}}{{ item }}: ${{ item }}, {{else}}id: $id, {{/each}}changes: $json }
 }
+{{/if}}
 
 {{/if}}
 {{#if item is destroy}}
+{{#if model}}
+/// DELETE /{{ url }}/:id: removes one. Returning nothing answers 204 No
+/// Content.
+fn destroy(id: int) {
+  {{ model }}->find_or_fail($id)->delete()
+  return null
+}
+{{else}}
 /// DELETE /{{ url }}/:{{ params ?? id }}: removes one. Returning nothing
 /// answers 204 No Content.
 fn destroy({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}) {
@@ -63,6 +104,7 @@ fn destroy({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}
   log "Removed {{#each params}}{${{ item }}}{{#unless last}} {{/unless}}{{else}}{$id}{{/each}}"
   return null
 }
+{{/if}}
 
 {{/if}}
 {{#unless item in index, show, store, update, destroy}}

@@ -637,19 +637,69 @@ test(name: 'guests see only their own notes') {
 ```kscript
 import KScript.Http
 import KScript.Auth
+import KScript.Mail
 
 fn send_reset(form: map, request: map) {
   token = @reset_token($form.email)
   if $token != null {
     link = 'https://' + $request.headers.host + @route('password.reset', token: $token)
-    log "Password reset link for {$form.email}: {$link}"
+    @send_mail(to: $form.email, subject: 'Reset your password', view: 'mail/reset-password', data: { link: $link })
   }
   $session->flash('status', 'If that email has an account, a link is on its way.')
   return @redirect(/forgot-password)
 }
 ```
 
-The controller `kscript make auth` writes logs the link. Swap the `log` line for your mail provider to email it.
+The controller `kscript make auth` writes sends the link with [`@send_mail`](mail.md), using the `views/mail/reset-password.html` view it writes too. Until `config.mail` names a mail server, the message is written to the server's log, so you can follow the link while you build.
+
+## Email verification
+
+Many apps want to know that people own the address they signed up with. KScript.Auth checks it with a signed link: you email the link, and following it marks the user as verified.
+
+`@verification_token(user, expires?)` makes a token for the link. It is signed with the app's secret (`KSCRIPT_SECRET`, like [`@signed_url`](http.md#signed-urls)), names the user and their current email, and works for an hour unless `expires` says otherwise. Nothing is stored, so there is nothing to clean up, and changing the email makes old links stop working.
+
+```kscript
+import KScript.Http
+import KScript.Auth
+import KScript.Mail
+
+fn send_verification(user: map, request: map) {
+  link = 'https://' + $request.headers.host + @route('verification.verify', token: @verification_token($user, expires: 24h))
+  @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
+}
+```
+
+`@verify_email(token)` finishes it. It sets the user's `email_verified_at` to now and returns the user, or returns `null` when the token is wrong, has run out, or was made for an email the user no longer has:
+
+```kscript
+import KScript.Http
+import KScript.Auth
+
+fn verify(token: string) {
+  user = @verify_email($token)
+  if $user == null {
+    return @view('auth/verify-email', data: { error: 'That link has expired. Ask for a new one.' }, status: 422)
+  }
+  return @redirect(/account)
+}
+```
+
+The `verified` middleware lets only verified users through. A guest is treated as the `auth` middleware treats one. A signed-in user who hasn't verified is sent to the route named `verification.notice` when there is one, and gets a 403 otherwise (API requests always get the 403):
+
+```kscript
+import KScript.Http
+import KScript.Auth
+
+Routes {
+  Group(middleware: [auth, verified]) {
+    Get(path: /billing, view: 'billing')
+  }
+}
+```
+
+`kscript make auth` sets all of this up: sign-up emails the link, `/email/verify/{token}` (named `verification.verify`) checks it, `/email/verify` (named `verification.notice`) asks people to look for the email, and posting to `/email/verification-notification` sends it again.
+
+Users have an `email_verified_at` field, `null` until they verify. The `User` model KScript.Auth ships has it as `email_verified_at?: date`. If you published `User` before it had the field, add that line to your copy and run `kscript db diff` to write the migration.
 
 ## API tokens
 

@@ -256,6 +256,8 @@ namespace KScript.Queueing
             if (context.Project != null) options.DefaultPackages.AddRange(context.Project.Packages);
             var interpreter = new Interpreter(host, options: options);
 
+            if (PackageJobs.IsPackageJob(job)) return AttemptPackageJob(interpreter, job, timeout, clock);
+
             JobType type;
             JobValue value;
             var jobContext = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -333,6 +335,34 @@ namespace KScript.Queueing
                 return new AttemptResult { Outcome = JobOutcome.Retrying, Error = error, RetryAt = QueueRuntime.Clock().AddSeconds(job.Options.BackoffAfter(job.Attempts)), Elapsed = clock.Elapsed };
             }
             return Final(interpreter, type, value, jobContext, error, clock);
+        }
+
+        /// <summary>One attempt at a job a package does (<see cref="PackageJobs"/>), with the same retries as a script's job.</summary>
+        private static AttemptResult AttemptPackageJob(Interpreter interpreter, QueuedJob job, CancellationTokenSource timeout, Stopwatch clock)
+        {
+            KScriptException error;
+            try
+            {
+                PackageJobs.Run(interpreter, job);
+                interpreter.Host.FlushLogs();
+                return new AttemptResult { Outcome = JobOutcome.Done, Elapsed = clock.Elapsed };
+            }
+            catch (Exception ex) when (timeout.IsCancellationRequested && ex is KScriptException or OperationCanceledException)
+            {
+                error = new KScriptException($"{job.Job} ran for more than {Durations.Describe(job.Timeout)}, its timeout.", "JobTimeout", ex);
+            }
+            catch (KScriptException ex)
+            {
+                error = ex;
+            }
+            catch (Exception ex)
+            {
+                error = Stopped(job, ex);
+            }
+            interpreter.Host.FlushLogs();
+            if (ShouldRetry(job, error, QueueRuntime.Clock()))
+                return new AttemptResult { Outcome = JobOutcome.Retrying, Error = error, RetryAt = QueueRuntime.Clock().AddSeconds(job.Options.BackoffAfter(job.Attempts)), Elapsed = clock.Elapsed };
+            return new AttemptResult { Outcome = JobOutcome.Failed, Error = error, Elapsed = clock.Elapsed };
         }
 
         /// <summary>The job has failed for good: its <c>fn failed(err)</c> runs, with a JobFailed error whose cause is the last error.</summary>

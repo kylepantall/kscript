@@ -186,7 +186,7 @@ public class ProjectConfigTests
         Assert.Equal("icon,id,main,name,user_config,version", Keys(props.GetProperty("app").GetProperty("properties")));
         Assert.Equal("syntax", Keys(props.GetProperty("make").GetProperty("properties")));
         // The config section holds the app's own settings: the schema only describes the ones packages read.
-        Assert.Equal("app,cache,database,i18n,logging,money", Keys(props.GetProperty("config").GetProperty("properties")));
+        Assert.Equal("app,cache,database,i18n,logging,mail,money", Keys(props.GetProperty("config").GetProperty("properties")));
         Assert.False(props.GetProperty("config").TryGetProperty("additionalProperties", out _));
         Assert.Equal("docker,docs,docs_port,host,port,root", Keys(props.GetProperty("serve").GetProperty("properties")));
         Assert.Equal("exclude,include,rules,warnings_as_errors", Keys(props.GetProperty("lint").GetProperty("properties")));

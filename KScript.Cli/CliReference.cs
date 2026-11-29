@@ -245,7 +245,7 @@ namespace KScript
                 },
                 Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. A project without app.main but with pages compiles to a program that serves the site." },
             new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list",
-                "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, page, component, stylesheet, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
+                "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, mail, page, component, stylesheet, model, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
                 new[]
                 {
                     O("--list", "Every type of file kscript make can make, with its options and examples. kscript make <type> --help shows one."),
@@ -256,8 +256,10 @@ namespace KScript
                     O("--dry-run", "Show what would be made, and make nothing."),
                     O("--force", "Replace a file that is already there."),
                     O("--key value", "Values for the template, such as --resource or --fields \"name: string\"."),
+                    O("--model Name", "kscript make controller: fill the resource actions in with the model's records (Post->paginate, ->find_or_fail, ->create, ->update, ->delete)."),
+                    O("--policy, --migration, --controller, --seeder, --all", "kscript make model: also make its policy, the migration for its table (with kscript db diff), a resource controller for it, a seeder, or all of them with --component."),
                 },
-                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with Docker files."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions.")), "projects") { Group = "build" },
+                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with Docker files."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions."), ("kscript make model Post --fields \"title: string\" --all", "Makes the Post model with its policy, migration, controller, seeder and component."), ("kscript make mail welcome --vars name", "Makes views/mail/welcome.html, an email's view for @send_mail.")), "projects") { Group = "build" },
             new CliCommand("publish", "kscript publish [model...|queue|sessions] [--syntax kscript|xml] [--force] [--dry-run] [--dir <folder>] [--connection <name>]",
                 "Copy a model a package ships, such as User, Guest or Ownable, into your models folder to change it, or write the migration for the database queue's tables or the database sessions table.",
                 new[]

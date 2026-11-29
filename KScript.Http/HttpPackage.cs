@@ -22,7 +22,7 @@ namespace KScript.Http
         public const string ContextKey = "KScript.Http.Request";
 
         /// <summary>The middleware that ship with KScript.Http.</summary>
-        public static readonly string[] BuiltInMiddleware = { "log", "cors", "auth", "guest", "csrf", "signed", "throttle", "etag", "cache_control", "cache_response" };
+        public static readonly string[] BuiltInMiddleware = { "log", "cors", "auth", "guest", "csrf", "signed", "verified", "throttle", "etag", "cache_control", "cache_response" };
 
         /// <summary>The method elements: &lt;Get&gt;, &lt;Post&gt;... and the HTTP method each answers.</summary>
         public static readonly (string Element, string Method)[] MethodElements =

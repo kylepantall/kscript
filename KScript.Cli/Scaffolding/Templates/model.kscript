@@ -1,14 +1,20 @@
 --- make
 description: A model in models/: a type whose records are kept in a database table, with a query builder (User->where(...))
 category: Scripts and data
-usage: <Name> [--fields "name: string, email: email"] [--timestamps] [--soft-deletes] [--component]
+usage: <Name> [--fields "name: string, email: email"] [--timestamps] [--soft-deletes] [--component] [--policy] [--migration] [--controller] [--seeder] [--all]
 --fields: The fields, comma separated, as name: type, with ? for optional and = for a default. Default: name: string
 --timestamps: Extend Timestamps: created_at and updated_at, set when records are saved
 --soft-deletes: Extend SoftDeletes: mark records deleted instead of removing them, so they can be restored
 --component: Also create a component that takes a row of this model as record
+--policy: Also create its policy in policies/, which @can and @authorize ask
+--migration: Also write the migration that makes its table, with kscript db diff
+--controller: Also create a resource controller filled in with the model (kscript make controller --model)
+--seeder: Also create a seeder in database/seeders that makes some of its records
+--all: All of --component, --policy, --migration, --controller and --seeder
 example: kscript make model User --fields "name: string, email: email, password: password" --timestamps
 example: kscript make model BlogPost --fields "title: string, body: string, published: bool = false" --soft-deletes
 example: kscript make model Note --fields "title: string, body: string" --component
+example: kscript make model Post --fields "title: string, body: string" --timestamps --all
 checks: fields=fields
 to: {{ paths.models }}/{{ dir }}{{ kebab }}{{ ext }}
 hint: Import it with import "{{ paths.models }}/{{ dir }}{{ kebab }}{{ ext }}", make its table with $db->create_table({{ pascal }}), then query it: {{ pascal }}->where(...)->get()

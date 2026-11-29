@@ -16,6 +16,8 @@ namespace KScript.Http
     /// API_TOKEN environment variable (http.auth.token_env). <c>auth:session</c> and <c>auth:token</c> take only one
     /// kind; <c>auth:OTHER_VARIABLE</c> takes only the shared token in that variable.</item>
     /// <item><c>guest</c>: only for people who aren't signed in, such as the sign-in page.</item>
+    /// <item><c>verified</c>: needs someone signed in whose email is verified (@verify_email). Others go to the route
+    /// named verification.notice, or get a 403.</item>
     /// <item><c>signed</c>: the URL must carry a signature from @signed_url() that hasn't run out, or the answer is 403.</item>
     /// <item><c>csrf</c>: forms must send back the session's CSRF token (web routes in files that import KScript.Auth get it).</item>
     /// <item><c>throttle</c>: allows 60 requests a minute per address and route (http.throttle, or <c>throttle:30</c>); <c>throttle:user</c> counts per signed-in user.</item>
@@ -33,6 +35,7 @@ namespace KScript.Http
                 "guest" => Guest(ctx, request, next),
                 "csrf" => Csrf(ctx, next),
                 "signed" => Signed(ctx, request, next),
+                "verified" => Verified(ctx, request, next),
                 "throttle" => Throttle(middleware.Argument, ctx, request, next),
                 "etag" => HttpCaching.Etag(middleware.Argument, request, next),
                 "cache_control" => HttpCaching.SetCacheControl(middleware.Argument, request, next),
@@ -161,6 +164,19 @@ namespace KScript.Http
             if (ctx.Auth.User == null) return next();
             if (WantsJson(ctx, request)) return ctx.ErrorResponse(403, "You're already signed in.");
             return HttpPackage.Redirect(ctx.Settings.Auth.Home, 302);
+        }
+
+        /// <summary>The route a person whose email isn't verified is sent to, when the app has one (kscript make auth adds it).</summary>
+        internal const string VerificationNotice = "verification.notice";
+
+        private static HttpResponse Verified(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        {
+            object user = ctx.Auth.User;
+            if (user == null) return Auth(null, ctx, request, next);
+            if (AuthPackage.IsVerified(user)) return next();
+            if (!WantsJson(ctx, request) && ctx.Table.Has(VerificationNotice))
+                return HttpPackage.Redirect(ctx.Table.Url(VerificationNotice, new Dictionary<string, object>()), 302);
+            return ctx.ErrorResponse(403, "Your email address isn't verified yet.");
         }
 
         private static HttpResponse Signed(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next) =>

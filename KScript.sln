@@ -53,6 +53,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KScript.Data", "KScript.Dat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KScript.Queue", "KScript.Queue\KScript.Queue.csproj", "{F81C87DC-1F8C-42A0-8CB0-2A318AA986FB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KScript.Mail", "KScript.Mail\KScript.Mail.csproj", "{50447B7E-D9A8-4E43-BCED-6B69801AA7C5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -166,5 +168,9 @@ Global
 		{F81C87DC-1F8C-42A0-8CB0-2A318AA986FB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F81C87DC-1F8C-42A0-8CB0-2A318AA986FB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F81C87DC-1F8C-42A0-8CB0-2A318AA986FB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{50447B7E-D9A8-4E43-BCED-6B69801AA7C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{50447B7E-D9A8-4E43-BCED-6B69801AA7C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{50447B7E-D9A8-4E43-BCED-6B69801AA7C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{50447B7E-D9A8-4E43-BCED-6B69801AA7C5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

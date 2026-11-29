@@ -355,6 +355,9 @@ namespace KScript.Http
             return new RouteMatch { Allowed = allowed, PathRoute = pathRoute, Parameters = pathParams };
         }
 
+        /// <summary>True when a route has this name.</summary>
+        public bool Has(string name) => name != null && named.ContainsKey(name);
+
         public string Url(string name, IReadOnlyDictionary<string, object> values)
         {
             if (!named.TryGetValue(name, out Route route))

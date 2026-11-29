@@ -72,6 +72,9 @@ namespace KScript.Metadata
         /// <summary>KScript.Queue: what runs around a job's handle, from @without_overlapping() or @rate_limited().</summary>
         public const string JobMiddleware = "job_middleware";
 
+        /// <summary>KScript.Mail: the fake mailer @fake_mail() gives a test, which keeps what was sent.</summary>
+        public const string FakeMail = "fake_mail";
+
         /// <summary>KScript.Web: a page rendered in a test by @visit('/'), to click through.</summary>
         public const string PageVisit = "page_visit";
 

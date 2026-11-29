@@ -14,6 +14,8 @@ model User(
   name: string
   /// The address they sign in with.
   email: email
+  /// When they proved the address is theirs (@verify_email), or null.
+  email_verified_at?: date
   /// Their password, kept as a hash.
   password: password
 }

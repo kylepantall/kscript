@@ -89,7 +89,7 @@
       "description": "Packages every script in the project uses without an <import>. KScript.Core is always imported.",
       "items": {
         "type": "string",
-        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Queue", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
+        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Queue", "KScript.Mail", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
       },
       "uniqueItems": true
     },
@@ -402,6 +402,26 @@
           }
         },
         "cache": { "type": "object", "description": "KScript.Cache settings, such as \"store\": \"memory\" and \"ttl\": \"5m\"." },
+        "mail": {
+          "type": "object",
+          "description": "KScript.Mail: how @send_mail sends (see docs/mail.md).",
+          "properties": {
+            "driver": { "enum": ["smtp", "log", "fake"], "default": "log", "description": "smtp sends through a mail server, log writes each message to the log, and fake keeps them in memory." },
+            "host": { "type": "string", "default": "localhost", "description": "The SMTP server." },
+            "port": { "type": "integer", "default": 587, "description": "The SMTP port: 587 for STARTTLS, 25 or a test server's port otherwise." },
+            "username": { "type": "string", "description": "The SMTP user. Defaults to the MAIL_USERNAME environment variable." },
+            "password": { "type": "string", "description": "The SMTP password. Leave it out to read the MAIL_PASSWORD environment variable." },
+            "encryption": { "enum": ["tls", "none"], "default": "tls", "description": "tls upgrades the connection with STARTTLS; none sends in the clear, for a local test server." },
+            "from": {
+              "description": "The address mail comes from unless @send_mail names one: \"hello@example.com\", or { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.",
+              "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "address": { "type": "string" }, "name": { "type": "string" } }, "required": ["address"] }
+              ]
+            },
+            "queue": { "type": "string", "default": "default", "description": "The queue mail sent with queue goes on." }
+          }
+        },
         "logging": { "type": "object", "description": "Log level and providers, such as \"level\": \"info\"." },
         "i18n": { "type": "object", "description": "Translations: folder, default and locale, such as \"default\": \"en-GB\"." },
         "money": { "type": "object", "description": "Money settings, such as exchange_rates: { \"EUR\": { \"GBP\": 0.85 } }." }
