@@ -19,7 +19,7 @@ namespace KScript.Language.Features
             int start, int offset, List<CompletionItem> items)
         {
             string tag = element.Name.ToLowerInvariant();
-            if (!component && (PageElementNames.KScript.Contains(tag) || tag == "redirect")) return;
+            if (!component && PageElementNames.IsKScript(tag)) return;
             bool live = !component && HasLiveOwner(analysis, element, offset);
             string prefix = analysis.Source.Text[start..offset];
             MarkupAttribute current = element.Attributes.FirstOrDefault(a => a.NameSpan.Start == start);
