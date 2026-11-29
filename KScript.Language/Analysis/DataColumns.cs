@@ -29,7 +29,7 @@ namespace KScript.Language.Analysis
     {
         public static ColumnUse Use(ParameterInfo parameter) => parameter?.Type?.Replace(" ", string.Empty) switch
         {
-            "Self.fields" or "Self.fields[]" => ColumnUse.Field,
+            "Self.fields" or "Self.fields[]" or "Self.fields|Self.fields[]" => ColumnUse.Field,
             "Self.fields(relations:only)" => ColumnUse.Relation,
             SelfType.Name => parameter.Variadic ? ColumnUse.Value : ColumnUse.None,
             _ => ColumnUse.None,
@@ -84,6 +84,23 @@ namespace KScript.Language.Analysis
             : receiver.Kind == KType.Model || receiver.Type == KType.Query ? receiver.Instance
             : receiver.Kind == KType.Record ? receiver
             : null;
+
+        /// <summary>
+        /// The record whose fields a <c>Self.fields</c> parameter names, when they are known here: a model's or a
+        /// query's records, a record of a declared model or type (<c>$post->is_dirty(title)</c>), or the items of a
+        /// list of them (<c>$posts->pluck(title)</c>). Null for maps and lists whose fields aren't known.
+        /// </summary>
+        public static TypeShape FieldsOf(TypeShape receiver)
+        {
+            if (receiver == null) return null;
+            if (RecordOf(receiver) is TypeShape records) return records;
+            if (receiver.Type == KType.List) return FieldsOf(receiver.Element);
+            return receiver.Name != null && receiver.Fields.Count > 0 && (receiver.Kind == KType.Record || receiver.Instance == null) ? receiver : null;
+        }
+
+        /// <summary>True when a method's parameters name the receiver's fields, so its arguments are checked against them.</summary>
+        public static bool NamesFields(CallableInfo method) =>
+            method?.Signatures.Any(s => s.Parameters.Any(p => Use(p) != ColumnUse.None)) == true;
 
         /// <summary>The records a model, or a query on one, gives; null when that isn't known here.</summary>
         public static TypeShape RecordOf(TypeShape receiver)

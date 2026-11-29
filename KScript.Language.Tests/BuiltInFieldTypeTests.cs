@@ -56,5 +56,27 @@ namespace KScript.Language.Tests
             Assert.Contains("'shwo' isn't a valid only. Use index, store, show, update, destroy.", d.Message);
             Assert.Equal("show", Assert.Single(d.Fixes).Changes.Single().NewText);
         }
+    
+
+        private const string Post = "type Post {\n  title: string\n  views: int\n}\np = Post({ title: 'Hi', views: 3 })\n";
+
+        [Theory]
+        [InlineData("echo $p->pick([titel])", "titel")]
+        [InlineData("echo $p->omit(['veiws'])", "veiws")]
+        [InlineData("echo [$p]->pluck(veiws)", "veiws")]
+        [InlineData("echo [$p]->pluck([title, viewz])", "viewz")]
+        public void Methods_typed_Self_fields_check_the_receivers_fields(string call, string wrong)
+        {
+            Diagnostic d = Assert.Single(Analyze(Post + call).Diagnostics, d => d.Code == DiagnosticCodes.UnknownColumn);
+            Assert.Contains($"Post has no field '{wrong}'.", d.Message);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+        }
+
+        [Theory]
+        [InlineData("echo $p->pick([title, views])")]
+        [InlineData("echo [$p]->pluck(title)")]
+        [InlineData("m = { a: 1 }\necho $m->pick(['zz'])")]
+        public void Known_fields_and_plain_maps_are_fine(string call) =>
+            Assert.DoesNotContain(Analyze(Post + call).Diagnostics, d => d.Code == DiagnosticCodes.UnknownColumn || d.Severity == DiagnosticSeverity.Error);
     }
 }

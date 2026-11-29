@@ -1454,6 +1454,8 @@ namespace KScript.Runtime
             if (target is List<object> items && ListFilters.ElementTypeOf(items) is NativeType elementType
                 && module.Methods.TryGetValue(elementType.Name + "[]:" + name, out method)) return true;
             if (module.Methods.TryGetValue(type + ":" + name, out method)) return true;
+            // A record is a map with known fields, so the map methods bind its arguments the same way: ->pick([title]).
+            if (target is Record && module.Methods.TryGetValue(KType.Map + ":" + name, out method)) return true;
             if (target is string s && Values.TryNumber(s, out _) && module.Methods.TryGetValue("number:" + name, out method)) return true;
             // An email, handle, uuid or regex is text too, so the string methods that make sense for it work on it.
             if (target is ISemanticText semantic && KType.AcceptsMethod(KType.String, name, semantic.TypeName) && module.Methods.TryGetValue("string:" + name, out method)) return true;
