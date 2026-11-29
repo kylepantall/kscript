@@ -16,34 +16,20 @@ namespace KScript.Scaffolding
     {
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            var names = new List<string>();
+            CliArgs given = CliReference.Parse("publish", args);
+            string Value(string name) => given.Value(name) is string v && v != "true" ? v : null;
+            if (CliReference.OptionProblem("publish", given) is string problem) return Fail(error, problem);
             var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            bool force = false, dryRun = false;
-            string dir = null, connection = null;
-            for (int i = 0; i < args.Length; i++)
+            bool force = given.Flag("force") == true, dryRun = given.Flag("dry-run") == true;
+            string dir = Value("dir"), connection = Value("connection");
+            if (given.Has("dir") && dir == null) return Fail(error, "--dir needs a folder.");
+            if (given.Has("connection") && connection == null) return Fail(error, "--connection needs a queue connection's name.");
+            if (given.Has("syntax"))
             {
-                string a = args[i];
-                switch (a)
-                {
-                    case "--force": force = true; continue;
-                    case "--dry-run": dryRun = true; continue;
-                    case "--dir":
-                        if (i + 1 >= args.Length) return Fail(error, "--dir needs a folder.");
-                        dir = args[++i];
-                        continue;
-                    case "--connection":
-                        if (i + 1 >= args.Length) return Fail(error, "--connection needs a queue connection's name.");
-                        connection = args[++i];
-                        continue;
-                    case "--syntax":
-                        if (i + 1 >= args.Length) return Fail(error, "--syntax needs kscript or xml.");
-                        options[ScriptFormat.Option] = args[++i];
-                        continue;
-                }
-                if (a.StartsWith("--syntax=", StringComparison.Ordinal)) { options[ScriptFormat.Option] = a.Substring(9); continue; }
-                if (a.StartsWith("-", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{a}'. kscript publish takes model names, queue or sessions, --syntax, --force, --dry-run, --dir and --connection.");
-                names.Add(a);
+                if (Value("syntax") == null) return Fail(error, "--syntax needs kscript or xml.");
+                options[ScriptFormat.Option] = Value("syntax");
             }
+            List<string> names = given.Positional;
 
             string start = Path.GetFullPath(dir ?? KScript.Runtime.WorkingFolder.Current);
             string file = ProjectConfig.Find(start);
@@ -97,10 +83,6 @@ namespace KScript.Scaffolding
             }
         }
 
-        private static int Fail(TextWriter error, string message)
-        {
-            new CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => CliFail.Usage(error, message);
     }
 }

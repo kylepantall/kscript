@@ -377,11 +377,7 @@ namespace KScript.Scaffolding
         }
 
         /// <summary>An error from kscript make, after the ERROR label.</summary>
-        private static int Fail(TextWriter error, string message)
-        {
-            new CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => CliFail.Usage(error, message);
 
         /// <summary>
         /// A command line in help and next steps, coloured: kscript and its command in green, &lt;names&gt; in yellow,

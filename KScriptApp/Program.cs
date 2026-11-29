@@ -58,7 +58,7 @@ namespace KScript
             return true;
         }
 
-        void PrintUsage(TextWriter output) => CliReference.PrintUsage(output);
+        void PrintUsage(TextWriter output) => CliReference.PrintUsage(output, KScript.Updates.SelfUpdater.CurrentVersion);
 
         /// <summary>
         /// While kscript serve runs, keeps what the project makes from its code (the agent docs and the other
@@ -152,7 +152,7 @@ namespace KScript
                     default:
                         if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
                         {
-                            Error.WriteLine($"Unknown option '{args[i]}' for kscript serve. Run kscript serve --help for the options.");
+                            Error.WriteLine(CliReference.UnknownOption("serve", args[i]));
                             return ExitCodes.Usage;
                         }
                         folder = args[i];
@@ -407,7 +407,7 @@ namespace KScript
                     default:
                         if (args[i].StartsWith("-", StringComparison.Ordinal))
                         {
-                            Error.WriteLine($"Unknown option '{args[i]}' for kscript openapi. Use --output json|yaml or --out file.");
+                            Error.WriteLine(CliReference.UnknownOption("openapi", args[i]));
                             return ExitCodes.Usage;
                         }
                         folder = args[i];
@@ -462,7 +462,7 @@ namespace KScript
                 else if (!args[i].StartsWith("-", StringComparison.Ordinal)) folder ??= args[i];
                 else
                 {
-                    Error.WriteLine($"Unknown option '{args[i]}' for kscript routes. Use -v or --output text|json.");
+                    Error.WriteLine(CliReference.UnknownOption("routes", args[i]));
                     return ExitCodes.Usage;
                 }
             }
@@ -636,7 +636,7 @@ namespace KScript
                     }
                     else if (a.StartsWith("--", StringComparison.Ordinal))
                     {
-                        Error.WriteLine($"Unknown option '{a}' for kscript check. Use --warnings-as-errors, --fix, --all, --output text|json or --print-config.");
+                        Error.WriteLine(CliReference.UnknownOption("check", a));
                         return ExitCodes.Usage;
                     }
                     else paths.Add(a);

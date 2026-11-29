@@ -1,3 +1,4 @@
+using KScript.Output;
 using KScript.Language.Agents;
 using KScript.Language.Outputs;
 
@@ -11,37 +12,26 @@ namespace KScript.LanguageServer
     /// </summary>
     public static class WatchCommand
     {
-        public const string Usage = "Usage: kscript watch [folder] [--once] [--check]";
+        public static string Usage => CliReference.Usage("watch");
 
         /// <summary>Returns 0 when done (or up to date), 1 when --check finds stale files or an output fails, 2 for bad usage.</summary>
         public static int Run(IEnumerable<string> args, TextWriter output, CancellationToken stop, TimeSpan? delay = null)
         {
-            bool once = false, check = false;
-            string folder = null;
-            foreach (string arg in args)
+            CliArgs options = CliReference.Parse("watch", args);
+            if (options.Has("help"))
             {
-                switch (arg)
-                {
-                    case "--once":
-                        once = true;
-                        break;
-                    case "--check":
-                        check = true;
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine(Usage);
-                        return 0;
-                    default:
-                        if (arg.StartsWith("-", StringComparison.Ordinal) || folder != null)
-                        {
-                            output.WriteLine(Usage);
-                            return 2;
-                        }
-                        folder = arg;
-                        break;
-                }
+                output.WriteLine(Usage);
+                return 0;
             }
+            string problem = CliReference.OptionProblem("watch", options);
+            if (problem != null || options.Positional.Count > 1)
+            {
+                if (problem != null) output.WriteLine(problem);
+                output.WriteLine(Usage);
+                return 2;
+            }
+            bool once = options.Flag("once") == true, check = options.Flag("check") == true;
+            string folder = options.Positional.FirstOrDefault();
 
             folder ??= KScript.Runtime.WorkingFolder.Current;
             if (!Directory.Exists(folder))

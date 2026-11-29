@@ -1,3 +1,4 @@
+using KScript.Output;
 using KScript.Runtime;
 
 namespace KScript.Style
@@ -10,29 +11,26 @@ namespace KScript.Style
     {
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            var inputs = new List<string>();
             var vars = new Dictionary<string, object>();
-            string outDir = null;
+            // --var can be given more than once, so each is read as it comes; the rest by the reference's options.
+            var rest = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
-                switch (args[i])
+                if (args[i] != "--var")
                 {
-                    case "--out":
-                        if (i + 1 >= args.Length) return Fail(error, "--out needs a folder, e.g. --out public/css");
-                        outDir = args[++i];
-                        break;
-                    case "--var":
-                        if (i + 1 >= args.Length || !args[i + 1].Contains('=')) return Fail(error, "--var needs name=value, e.g. --var dark=true");
-                        string pair = args[++i];
-                        int eq = pair.IndexOf('=');
-                        vars[pair.Substring(0, eq)] = ConfigLoader.Scalar(pair.Substring(eq + 1));
-                        break;
-                    default:
-                        if (args[i].StartsWith("-", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{args[i]}'. Usage: kscript css [file-or-folder]... [--out folder] [--var name=value]");
-                        inputs.Add(args[i]);
-                        break;
+                    rest.Add(args[i]);
+                    continue;
                 }
+                if (i + 1 >= args.Length || !args[i + 1].Contains('=')) return Fail(error, "--var needs name=value, e.g. --var dark=true");
+                string pair = args[++i];
+                int eq = pair.IndexOf('=');
+                vars[pair.Substring(0, eq)] = ConfigLoader.Scalar(pair.Substring(eq + 1));
             }
+            CliArgs options = CliReference.Parse("css", rest);
+            if (CliReference.OptionProblem("css", options) is string problem) return Fail(error, problem);
+            if (options.Has("out") && options.Value("out") is null or "true") return Fail(error, "--out needs a folder, e.g. --out public/css");
+            string outDir = options.Value("out");
+            var inputs = options.Positional;
             if (inputs.Count == 0) inputs.Add(".");
 
             var jobs = new List<(string Source, string Target)>();
@@ -85,11 +83,7 @@ namespace KScript.Style
             return failed == 0 ? 0 : 3;
         }
 
-        private static int Fail(TextWriter error, string message)
-        {
-            new KScript.Output.CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => CliFail.Usage(error, message);
 
         private static string Target(string source, string root, string outDir)
         {

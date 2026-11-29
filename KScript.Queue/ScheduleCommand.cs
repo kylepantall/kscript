@@ -10,41 +10,27 @@ namespace KScript.Queueing
     /// </summary>
     public static class ScheduleCommand
     {
-        public const string Usage = "kscript schedule run [--task name]|work|list [--file path] [--project folder] [--env name]";
+        public static string Usage => CliReference.Usage("schedule");
 
         public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken stop, string workingDirectory = null, string environment = null, Func<KScriptHost> host = null)
         {
-            string action = args.Length > 0 && !args[0].StartsWith("-", StringComparison.Ordinal) ? args[0] : null;
-            string project = null, file = null, only = null;
-            for (int i = action == null ? 0 : 1; i < args.Length; i++)
+            CliArgs given = CliReference.Parse("schedule", args);
+            string Value(string name) => given.Value(name) is string v && v != "true" ? v : null;
+            if (given.Has("help"))
             {
-                string arg = args[i];
-                string Value() => i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[++i] : null;
-                switch (arg)
-                {
-                    case "--project":
-                        project = Value();
-                        if (project == null) return Fail(error, "--project needs a folder");
-                        break;
-                    case "--file":
-                        file = Value();
-                        if (file == null) return Fail(error, "--file needs a schedule file, e.g. --file schedule.kscript");
-                        break;
-                    case "--task":
-                        only = Value();
-                        if (only == null) return Fail(error, "--task needs a task's name, from kscript schedule list");
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: " + Usage);
-                        output.WriteLine("run: runs the tasks due this minute (or one --task now). work: runs them at the start of every minute until Ctrl+C. list: shows each task and its next run.");
-                        return 0;
-                    default:
-                        return Fail(error, $"Unknown option '{arg}'. Usage: {Usage}");
-                }
+                output.WriteLine(Usage);
+                output.WriteLine("run: runs the tasks due this minute (or one --task now). work: runs them at the start of every minute until Ctrl+C. list: shows each task and its next run.");
+                return 0;
             }
+            string problem = CliReference.OptionProblem("schedule", given) ?? given.Positional.Skip(1).Select(p => CliReference.UnknownOption("schedule", p)).FirstOrDefault();
+            if (problem != null) return Fail(error, problem);
+            string action = given.Positional.FirstOrDefault();
+            string project = Value("project"), file = Value("file"), only = Value("task");
+            if (given.Has("project") && project == null) return Fail(error, "--project needs a folder");
+            if (given.Has("file") && file == null) return Fail(error, "--file needs a schedule file, e.g. --file schedule.kscript");
+            if (given.Has("task") && only == null) return Fail(error, "--task needs a task's name, from kscript schedule list");
             if (action is not ("run" or "work" or "list"))
-                return Fail(error, (action == null ? "Say what to do." : $"'{action}' isn't a schedule command.") + " Usage: " + Usage);
+                return Fail(error, (action == null ? "Say what to do." : $"'{action}' isn't a schedule command.") + " " + Usage);
             if (only != null && action != "run") return Fail(error, "--task only goes with kscript schedule run.");
 
             string directory = Path.GetFullPath(project ?? workingDirectory ?? WorkingFolder.Current);
@@ -117,10 +103,6 @@ namespace KScript.Queueing
             scheduler?.Work(stop);
         }
 
-        private static int Fail(TextWriter error, string message)
-        {
-            new CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => CliFail.Usage(error, message);
     }
 }

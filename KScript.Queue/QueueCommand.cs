@@ -12,69 +12,54 @@ namespace KScript.Queueing
     /// </summary>
     public static class QueueCommand
     {
-        public const string WorkerUsage = "kscript worker [--connection name] [--queue a,b] [--concurrency n] [--once] [--stop-when-empty] [--max-jobs n] [--max-time 1h] [--sleep 1s] [--env name]";
-
-        public const string QueueUsage = "kscript queue status|list [queue]|failed|retry <id>|--all|delete <id>|--all|clear [queue] [--connection name] [--output text|json]";
-
         /// <summary>kscript worker. Returns 0, or 1 when a job failed with --stop-when-empty or --once, so scripts can tell.</summary>
         public static int RunWorker(string[] args, TextWriter output, TextWriter error, CancellationToken stop, string workingDirectory = null, string environment = null, Func<KScriptHost> host = null)
         {
             var options = new WorkerOptions { Host = host };
-            string project = null;
-            for (int i = 0; i < args.Length; i++)
+            CliArgs given = CliReference.Parse("worker", args);
+            // A value option given without its value reads as "true", which no value option takes.
+            string Value(string name) => given.Value(name) is string v && v != "true" ? v : null;
+            if (given.Has("help"))
             {
-                string arg = args[i];
-                string Value() => i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[++i] : null;
-                switch (arg)
-                {
-                    case "--connection":
-                    case "-c":
-                        options.Connection = Value();
-                        if (options.Connection == null) return Fail(error, "--connection needs a name, e.g. --connection file");
-                        break;
-                    case "--queue":
-                    case "-q":
-                        string queues = Value();
-                        if (queues == null) return Fail(error, "--queue needs queue names, first checked first, e.g. --queue high,default");
-                        options.Queues = queues.Split(',').Select(q => q.Trim()).Where(q => q.Length > 0).ToList();
-                        break;
-                    case "--concurrency":
-                        if (!int.TryParse(Value(), out int n) || n < 1 || n > 64) return Fail(error, "--concurrency needs a number from 1 to 64, e.g. --concurrency 4");
-                        options.Concurrency = n;
-                        break;
-                    case "--max-jobs":
-                        if (!int.TryParse(Value(), out int max) || max < 1) return Fail(error, "--max-jobs needs a number, e.g. --max-jobs 500");
-                        options.MaxJobs = max;
-                        break;
-                    case "--max-time":
-                        if (ProjectConfig.Seconds(Value()) is not double seconds) return Fail(error, "--max-time needs a time, e.g. --max-time 1h");
-                        options.MaxTime = seconds;
-                        break;
-                    case "--sleep":
-                        string sleep = Value();
-                        if (sleep == "0") options.Sleep = 0.05;
-                        else if (ProjectConfig.Seconds(sleep) is double s) options.Sleep = s;
-                        else return Fail(error, "--sleep needs a time, e.g. --sleep 1s");
-                        break;
-                    case "--once":
-                        options.Once = true;
-                        break;
-                    case "--stop-when-empty":
-                        options.StopWhenEmpty = true;
-                        break;
-                    case "--project":
-                        project = Value();
-                        if (project == null) return Fail(error, "--project needs a folder");
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: " + WorkerUsage);
-                        output.WriteLine("Runs queued jobs until Ctrl+C. Stopping lets running jobs finish. Settings: queue in kscript.json.");
-                        return 0;
-                    default:
-                        return Fail(error, $"Unknown option '{arg}'. Usage: {WorkerUsage}");
-                }
+                output.WriteLine(CliReference.Usage("worker"));
+                output.WriteLine("Runs queued jobs until Ctrl+C. Stopping lets running jobs finish. Settings: queue in kscript.json.");
+                return 0;
             }
+            string problem = CliReference.OptionProblem("worker", given) ?? given.Positional.Select(p => CliReference.UnknownOption("worker", p)).FirstOrDefault();
+            if (problem != null) return Fail(error, problem);
+            if (given.Has("connection") && (options.Connection = Value("connection")) == null) return Fail(error, "--connection needs a name, e.g. --connection file");
+            if (given.Has("queue"))
+            {
+                string queues = Value("queue");
+                if (queues == null) return Fail(error, "--queue needs queue names, first checked first, e.g. --queue high,default");
+                options.Queues = queues.Split(',').Select(q => q.Trim()).Where(q => q.Length > 0).ToList();
+            }
+            if (given.Has("concurrency"))
+            {
+                if (!int.TryParse(Value("concurrency"), out int n) || n < 1 || n > 64) return Fail(error, "--concurrency needs a number from 1 to 64, e.g. --concurrency 4");
+                options.Concurrency = n;
+            }
+            if (given.Has("max-jobs"))
+            {
+                if (!int.TryParse(Value("max-jobs"), out int max) || max < 1) return Fail(error, "--max-jobs needs a number, e.g. --max-jobs 500");
+                options.MaxJobs = max;
+            }
+            if (given.Has("max-time"))
+            {
+                if (ProjectConfig.Seconds(Value("max-time")) is not double seconds) return Fail(error, "--max-time needs a time, e.g. --max-time 1h");
+                options.MaxTime = seconds;
+            }
+            if (given.Has("sleep"))
+            {
+                string sleep = Value("sleep");
+                if (sleep == "0") options.Sleep = 0.05;
+                else if (ProjectConfig.Seconds(sleep) is double s) options.Sleep = s;
+                else return Fail(error, "--sleep needs a time, e.g. --sleep 1s");
+            }
+            options.Once = given.Flag("once") == true;
+            options.StopWhenEmpty = given.Flag("stop-when-empty") == true;
+            string project = Value("project");
+            if (given.Has("project") && project == null) return Fail(error, "--project needs a folder");
 
             QueueContext context = Context(project ?? workingDirectory ?? KScript.Runtime.WorkingFolder.Current, environment, error);
             if (context == null) return ExitCodes.Usage;
@@ -117,41 +102,21 @@ namespace KScript.Queueing
         {
             string connectionName = null;
             string project = null;
-            bool json = false;
-            bool all = false;
-            var rest = new List<string>();
-            for (int i = 0; i < args.Length; i++)
+            CliArgs given = CliReference.Parse("queue", args);
+            string Value(string name) => given.Value(name) is string v && v != "true" ? v : null;
+            if (given.Has("help"))
             {
-                switch (args[i])
-                {
-                    case "--connection":
-                    case "-c":
-                        if (i + 1 >= args.Length) return Fail(error, "--connection needs a name, e.g. --connection file");
-                        connectionName = args[++i];
-                        break;
-                    case "--project":
-                        if (i + 1 >= args.Length) return Fail(error, "--project needs a folder");
-                        project = args[++i];
-                        break;
-                    case "--output":
-                        if (i + 1 >= args.Length || args[i + 1] is not ("json" or "text")) return Fail(error, "--output needs text or json, e.g. --output json");
-                        json = args[++i] == "json";
-                        break;
-                    case "--all":
-                        all = true;
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: " + QueueUsage);
-                        return 0;
-                    default:
-                        if (CliFlags.Retired("queue", args[i]) is string renamed) return Fail(error, renamed);
-                        if (args[i].StartsWith("--", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{args[i]}'. Usage: {QueueUsage}");
-                        rest.Add(args[i]);
-                        break;
-                }
+                output.WriteLine(CliReference.Usage("queue"));
+                return 0;
             }
-            if (rest.Count == 0) return Fail(error, "Usage: " + QueueUsage);
+            if (CliReference.OptionProblem("queue", given) is string problem) return Fail(error, problem);
+            if (given.Has("connection") && (connectionName = Value("connection")) == null) return Fail(error, "--connection needs a name, e.g. --connection file");
+            if (given.Has("project") && (project = Value("project")) == null) return Fail(error, "--project needs a folder");
+            if (given.Has("output") && Value("output") is not ("json" or "text")) return Fail(error, "--output needs text or json, e.g. --output json");
+            bool json = Value("output") == "json";
+            bool all = given.Flag("all") == true;
+            List<string> rest = given.Positional;
+            if (rest.Count == 0) return Fail(error, CliReference.Usage("queue"));
 
             QueueContext context = Context(project ?? workingDirectory ?? KScript.Runtime.WorkingFolder.Current, environment, error);
             if (context == null) return ExitCodes.Usage;
@@ -265,7 +230,7 @@ namespace KScript.Queueing
                     return 0;
                 }
                 default:
-                    return Fail(error, $"Unknown queue command '{rest[0]}'. Usage: {QueueUsage}");
+                    return Fail(error, $"Unknown queue command '{rest[0]}'. {CliReference.Usage("queue")}");
             }
         }
 
@@ -314,17 +279,10 @@ namespace KScript.Queueing
             return text.Length > 80 ? text.Substring(0, 77) + "..." : text;
         }
 
-        private static int Fail(TextWriter error, Exception ex)
-        {
-            KScript.Runtime.ErrorReport.Write(error, ex);
-            return 1;
-        }
+        /// <summary>The work couldn't be finished, as the error says.</summary>
+        private static int Fail(TextWriter error, Exception ex) => CliFail.Failed(error, ex);
 
         /// <summary>A command line that can't be run as written.</summary>
-        private static int Fail(TextWriter error, string message)
-        {
-            new CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => CliFail.Usage(error, message);
     }
 }

@@ -9,6 +9,8 @@ using KScript.Pages;
 
 using Microsoft.AspNetCore.Http;
 
+using KScript.Output;
+
 namespace KScript.Docs
 {
     /// <summary>
@@ -25,58 +27,41 @@ namespace KScript.Docs
 
         public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken stop = default, Action<string> open = null)
         {
-            int? port = null;
-            bool openBrowser = true;
-            string format = null;
-            var words = new List<string>();
-            for (int i = 0; i < args.Length; i++)
+            // A search for a method (->map) is a word, not an option.
+            CliArgs options = CliReference.Parse("docs", args.Where(a => !a.StartsWith("->", StringComparison.Ordinal)));
+            if (options.Has("help"))
             {
-                switch (args[i])
-                {
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] | kscript docs --project");
-                        output.WriteLine("Opens the KScript docs in your browser: guides, the reference for every package, and examples you can run.");
-                        output.WriteLine("Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one.");
-                        output.WriteLine("kscript docs --project writes .kscript/docs/project.md, the docs of this project's own code, and keeps it up to date from then on.");
-                        return 0;
-                    case "--port":
-                    case "-p":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], out int p) || p < 1 || p > 65535)
-                        {
-                            error.WriteLine("--port needs a number, e.g. --port 4180");
-                            return ExitCodes.Usage;
-                        }
-                        port = p;
-                        break;
-                    case CliFlags.Syntax:
-                        format = i + 1 < args.Length ? NormalizeFormat(args[++i]) : null;
-                        if (format == null)
-                        {
-                            error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
-                            return ExitCodes.Usage;
-                        }
-                        break;
-                    case "--no-open":
-                        openBrowser = false;
-                        break;
-                    case "--project":
-                        return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
-                    default:
-                        if (CliFlags.Retired("docs", args[i]) is string renamed)
-                        {
-                            error.WriteLine(renamed);
-                            return ExitCodes.Usage;
-                        }
-                        if (args[i].StartsWith("-", StringComparison.Ordinal) && !args[i].StartsWith("->", StringComparison.Ordinal))
-                        {
-                            error.WriteLine($"Unknown option '{args[i]}'. Run kscript docs --help for usage.");
-                            return ExitCodes.Usage;
-                        }
-                        words.Add(args[i]);
-                        break;
-                }
+                output.WriteLine(CliReference.Usage("docs"));
+                output.WriteLine("Opens the KScript docs in your browser: guides, the reference for every package, and examples you can run.");
+                output.WriteLine("Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one.");
+                output.WriteLine("kscript docs --project writes .kscript/docs/project.md, the docs of this project's own code, and keeps it up to date from then on.");
+                return 0;
             }
+            if (CliReference.OptionProblem("docs", options) is string problem)
+            {
+                error.WriteLine(problem);
+                return ExitCodes.Usage;
+            }
+            int? port = null;
+            if (options.Has("port"))
+            {
+                if (!int.TryParse(options.Value("port"), out int p) || p < 1 || p > 65535)
+                {
+                    error.WriteLine("--port needs a number, e.g. --port 4180");
+                    return ExitCodes.Usage;
+                }
+                port = p;
+            }
+            string format = null;
+            if (options.Has("syntax") && (format = NormalizeFormat(options.Value("syntax"))) == null)
+            {
+                error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
+                return ExitCodes.Usage;
+            }
+            if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
+            bool openBrowser = options.Flag("open") != false;
+            // The words in the order given, methods (->map) among them.
+            var words = args.Where(a => a.StartsWith("->", StringComparison.Ordinal) || options.Positional.Contains(a)).ToList();
 
             int chosen = port ?? FreePort(DefaultPort);
             if (port != null && !IsFree(chosen))

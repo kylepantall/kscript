@@ -99,6 +99,15 @@ A handler that accepts looser forms on purpose sets `Info.KeepsArgumentsAsGiven 
 
 The basic types (`string`, `int`, `list`, `date`, `markdown`, ...) are rows of one table, `BasicTypes` (KScript.Syntax/Metadata). Each row gives a type's description, case rule, whether `extend`, `is_a` and `@bind` take it, and its JSON Schema. The editor, the runtime and the docs all read that table. The order in which a value's methods are looked up (its record kind, `semver[]`, its own type, `map` for a record, `number` for text that holds one, `string` for an email, then `any`) is `MethodReceivers.CandidatesFor`. The interpreter dispatches by it and the editor ranks completions by it.
 
+When the editor checks something only one package's element or command does, the package says what the thing is as it registers it, and the analyzer reads that, never the package's name. An element declares its `Role` (`ElementRole.Model`, `Job`, `Policy`, `Route`...) and a command or method its `Info.Role` (`CallableRole.Sql`, `Table`, `Records`, `Ability`, `RouteUrl`...):
+
+```csharp
+p.Element(new ElementInfo("job", "...", ContentKind.Statements, ...) { Role = ElementRole.Job }, RunJob);
+p.Command("sql", "text, as?, connection?", "...", KType.Any, RunSql).Info.Role = CallableRole.Sql;
+```
+
+`CatalogContractTests` fails when a role is declared by nothing that ships. Word tables that the parser, the analyzer and the runtime all need live once in KScript.Syntax: `Lexicon.ModelSettings` (a model's settings, their form and whether a mixin passes them on; KScript.Data checks them against `<model>`'s attributes as it registers), `ForeignHabits` (`print`, `function`, `@len()` and what KScript calls them, so the runtime gives the editor's hint) and, in KScript.Web, `PageElementNames.Control` (KScript's page elements, with how the template treats each).
+
 To retire something, deprecate it first, so scripts keep working while they move off it:
 
 ```csharp
@@ -120,6 +129,18 @@ The first text says why and the second is what to use instead, as written in a s
 The guides in `docs/` and the README are written by hand, so a test keeps them honest: `DocsTests.Every_example_in_the_guides_and_readme_matches_the_code` checks every `kscript` and `xml` example with the analyzer. It fails if an example uses an element, attribute, command, method or parameter that no longer exists, passes the wrong number of arguments, or uses something deprecated.
 
 The docs tests require every playground example to convert to both formats and run each one. The tests parse JSON fences and check the syntax of KScript and XML fences, including examples that contain a fenced string. To test an intentionally broken example in the error guide, label its fence `kscript wrong KS1001` (using the code it should report). Add a case to `DocsTests.Runnable_reference_examples_produce_the_expected_output` when an example demonstrates a specific result readers should be able to verify.
+
+## Changing a command-line option
+
+Every `kscript` command and its options are written once, in `CliReference` (KScript.Core/Output). `kscript --help`, `kscript help <command>`, the docs site and each command's own usage line read it, so they can't disagree. An option is written as help shows it: `--port, -p N` is `--port`, also `-p`, and takes a value; `--check` is a flag; `--no-reload` is read as `reload: false`. A command reads its arguments with that entry:
+
+```csharp
+CliArgs options = CliReference.Parse("css", args);
+if (CliReference.OptionProblem("css", options) is string problem) return CliFail.Usage(error, problem);
+string outDir = options.Value("out");
+```
+
+`OptionProblem` gives one wording for an option the command doesn't have, and for a flag in `CliFlags.RetiredFlags` it says what the flag was renamed to. `CliFail` stops a command the same way everywhere: `CliFail.Usage` for a command line or kscript.json that can't be used (exit code 2) and `CliFail.Failed` for work that couldn't be finished (exit code 1). To add an option, add it to the command's entry in `CliReference` and read it from `CliArgs`.
 
 ## The rules the engine enforces
 

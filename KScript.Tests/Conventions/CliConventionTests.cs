@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using KScript.Output;
 using KScript.Projects;
 using KScript.Syntax.Markup;
 
@@ -72,6 +73,25 @@ public sealed class CliConventionTests : IDisposable
         {
             foreach (Match m in Regex.Matches(o.Name, @"(?<![\w-])--[A-Za-z][\w-]*")) yield return ("(every command)", m.Value);
         }
+    }
+
+    [Fact]
+    public void Commands_read_their_options_from_the_reference()
+    {
+        // Each option a command lists is read the way help shows it: a value after --port, -p for --port, --no-reload as reload: false.
+        Assert.All(CliReference.Commands.SelectMany(c => c.Options).Where(o => o.Name.StartsWith('-')), o => Assert.NotEmpty(o.Flags));
+        CliArgs serve = CliReference.Parse("serve", new[] { "site", "-p", "3000", "--no-reload", "--host", "0.0.0.0" });
+        Assert.Equal(new[] { "site" }, serve.Positional);
+        Assert.Equal("3000", serve.Value("port"));
+        Assert.Equal("0.0.0.0", serve.Value("host"));
+        Assert.False(serve.Flag("reload"));
+        Assert.Null(CliReference.OptionProblem("serve", serve));
+
+        Assert.Equal("Unknown option '--nope' for kscript css. Run kscript css --help for the options.",
+            CliReference.OptionProblem("css", CliReference.Parse("css", new[] { "--nope" })));
+        Assert.Equal("kscript convert: --to was renamed. Use --syntax kscript|xml.", CliReference.OptionProblem("convert", CliReference.Parse("convert", new[] { "--to", "xml" })));
+        Assert.StartsWith("Usage: kscript test ", CliReference.Usage("test"));
+        Assert.Equal(CliReference.Get("test").Usage, KScript.Testing.TestCommand.Usage);
     }
 
     [Fact]

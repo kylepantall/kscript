@@ -1,3 +1,4 @@
+using KScript.Output;
 using System.Text;
 
 using KScript.Language.Formatting;
@@ -17,31 +18,19 @@ namespace KScript.LanguageServer
         /// <summary>Returns 0 when every file is (or now is) formatted, 1 when --check found unformatted files or a file could not be formatted, 2 for bad usage.</summary>
         public static int Run(IEnumerable<string> args, TextWriter output)
         {
-            bool check = false;
-            List<string> given = new List<string>();
-            foreach (string arg in args)
+            CliArgs options = CliReference.Parse("fmt", args);
+            if (options.Has("help"))
             {
-                switch (arg)
-                {
-                    case "--check":
-                        check = true;
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: kscript fmt [file-or-folder]... [--check]");
-                        output.WriteLine("  Tidies .kscript and .ks.xml scripts and kscript serve .html pages. With no path, formats the current project.");
-                        output.WriteLine("  --check   Change nothing; list the files that aren't formatted and exit 1 if there are any (for CI).");
-                        return 0;
-                    default:
-                        if (arg.StartsWith("--", StringComparison.Ordinal))
-                        {
-                            output.WriteLine($"Unknown option {arg}. Usage: kscript fmt [file-or-folder]... [--check]");
-                            return 2;
-                        }
-                        given.Add(arg);
-                        break;
-                }
+                CliReference.PrintCommand(output, CliReference.Get("fmt"));
+                return 0;
             }
+            if (CliReference.OptionProblem("fmt", options) is string problem)
+            {
+                output.WriteLine(problem);
+                return 2;
+            }
+            bool check = options.Flag("check") == true;
+            List<string> given = options.Positional;
 
             var configs = new Dictionary<string, ProjectConfig>(StringComparer.Ordinal);
             var files = new List<string>();

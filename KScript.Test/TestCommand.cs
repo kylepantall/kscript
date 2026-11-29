@@ -16,7 +16,11 @@ namespace KScript.Testing
     /// </summary>
     public static class TestCommand
     {
-        public const string Usage = "kscript test [file-or-folder]... [--all | --failed | --changed [base]] [--watch] [--filter <text>] [--timeout <seconds>] [--junit <file>]";
+        /// <summary>
+        /// How to call it, from the command reference. The options are read here rather than by
+        /// <see cref="CliReference.Parse"/>: --changed's base is optional, and the next word is one only when it isn't a path.
+        /// </summary>
+        public static string Usage => CliReference.Get("test").Usage;
 
         public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken cancellation = default, bool? color = null, string workingDirectory = null)
         {
@@ -116,7 +120,7 @@ namespace KScript.Testing
                         output.WriteLine("--changed runs the tests git's uncommitted changes (or the changes since a base, such as --changed master) can affect; --watch runs again as you save, only the tests a change can affect.");
                         return 0;
                     default:
-                        if (arg.StartsWith("--", StringComparison.Ordinal)) return Fail(error, $"Unknown option '{arg}'. Usage: {Usage}");
+                        if (arg.StartsWith("--", StringComparison.Ordinal)) return Fail(error, CliFlags.Retired("test", arg) ?? CliReference.UnknownOption("test", arg));
                         paths.Add(arg);
                         break;
                 }
@@ -412,18 +416,11 @@ namespace KScript.Testing
         }
 
         /// <summary>A kscript.json that can't be used.</summary>
-        private static int Fail(TextWriter error, Exception ex)
-        {
-            KScript.Runtime.ErrorReport.Write(error, ex);
-            return ExitCodes.Usage;
-        }
+        /// <summary>A kscript.json that can't be used: a settings error, not a test that failed.</summary>
+        private static int Fail(TextWriter error, Exception ex) => KScript.Output.CliFail.Usage(error, ex);
 
         /// <summary>A command line that can't be run as written.</summary>
-        private static int Fail(TextWriter error, string message)
-        {
-            new KScript.Output.CliOutput(error).Error(message);
-            return ExitCodes.Usage;
-        }
+        private static int Fail(TextWriter error, string message) => KScript.Output.CliFail.Usage(error, message);
 
         /// <summary>Writes the results as JUnit XML, which most CI systems (GitHub Actions, GitLab, Jenkins, Azure) can show.</summary>
         public static void WriteJUnit(string path, IReadOnlyList<TestFileResult> results, TimeSpan total)
