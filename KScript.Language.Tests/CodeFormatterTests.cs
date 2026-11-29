@@ -34,6 +34,18 @@ namespace KScript.Language.Tests
                 CodeParser.Parse(source.Replace("{8}", "{ 8 }")), out _));
         }
 
+        [Fact]
+        public void ALineEndingInARegexAfterAValueWordEndsTheStatement()
+        {
+            // The lexer, parser and formatter share one rule for where a regex starts: after or, return and the rest.
+            string formatted = Fmt("fn pick(y: any) {\n  x = $y or /re/\n  return /re/\n}\nz = 1\n");
+            Assert.Contains("  x = $y or /re/\n  return /re/\n", formatted);
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or"));
+            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or /re/"));
+            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("return /re/"));
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = 8 /"));
+        }
+
         private static void AssertSame(string before, string after)
         {
             MarkupDocument original = CodeParser.Parse(before.TrimStart('﻿'));
