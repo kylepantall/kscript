@@ -523,7 +523,8 @@ public sealed class MigrationTests : DataFixture
         Bad(Teams + "AddIndex(table: 'teams', columns: [name])\nAddIndex(table: 'teams', columns: [name])", "has that index already");
         Bad(Teams + "DropIndex(table: 'teams', columns: [name], unique)", "has no unique index on (name) to drop");
         Bad("Field(name: 'a', type: int)", "Field");
-        Bad("CreateTable(name: 'x') {\n  CreateTable(name: 'y') {\n  }\n}", "can't be inside another");
+        Bad("CreateTable(name: 'x') {\n  CreateTable(name: 'y') {\n  }\n}", "CreateTable holds only its steps: Field, Index, Key.");
+        Bad("CreateTable(name: 'x') {\n  Field(name: 'a', type: int)\n  Run {\n  }\n}", "CreateTable holds only its steps");
         Bad(Teams + "AddField(table: 'teams', name: 'a', type: nope)", "type: nope isn't one of: string, int");
         Bad(Teams + "AddField(table: 'teams', name: 'a', type: enum)", "An enum column needs its values");
         Bad(Teams + "AddField(table: 'teams', name: 'a', type: string, max: 0)", "max should be a number");
@@ -643,8 +644,29 @@ public sealed class MigrationTests : DataFixture
               @db('notes')->insert({ body: 'too early' })
             }
             """);
+        // The file is checked before it runs: code beside the steps is an error that points to Run.
+        Assert.Contains("Migration holds only its steps: CreateTable, ", Failed("migrate"));
+        Assert.Contains("Put other code in a Run { } step.", Failed("status"));
+        FileOf("database/migrations/2026_01_01_000000_early.kscript", """
+            import KScript.Data
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'body', type: string)
+                note = 'a comment'
+              }
+            }
+            """);
+        Assert.Contains("CreateTable holds only its steps: Field, Index, Key.", Failed("migrate"));
+        // A step's own values are read with the file too, so they can't use the database either.
+        FileOf("database/migrations/2026_01_01_000000_early.kscript", """
+            import KScript.Data
+
+            Migration {
+              AddField(table: 'notes', name: 'n', type: int, default: @db('notes')->count())
+            }
+            """);
         Assert.Contains("inside Run { }", Failed("migrate"));
-        Assert.Contains("inside Run { }", Failed("status"));
         FileOf("database/migrations/2026_01_01_000000_early.kscript", """
             import KScript.Data
 

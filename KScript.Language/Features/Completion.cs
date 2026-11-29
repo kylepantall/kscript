@@ -39,7 +39,7 @@ namespace KScript.Language.Features
         /// </summary>
         public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null)
         {
-            if (InCodeComment(analysis, offset)) return new List<CompletionItem>();
+            if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
 
             // Typing the function's opening brace should leave Enter free to start its first statement.
             if (trigger == "{" && analysis.Markup.Syntax == SourceSyntax.Code && offset > 0 && analysis.Source.Text[offset - 1] == '{'
@@ -339,6 +339,10 @@ namespace KScript.Language.Features
 
         private bool FitsHere(ElementInfo e, MarkupElement parent, MarkupElement previous)
         {
+            if (!ContentRules.Fits(StepsHolder(parent), e))
+            {
+                return false;
+            }
             if (parent?.Name == "match" && e.MustBeInside?.Contains("match") != true)
             {
                 return false;
@@ -370,6 +374,23 @@ namespace KScript.Language.Features
             }
             return true;
         }
+
+        /// <summary>
+        /// True past the start of a statement that can't go where it is, directly inside an element that holds only its
+        /// steps (<c>@db(‸)</c> written beside a migration's steps): nothing written there would run, so nothing is offered.
+        /// Typing the statement's first word still offers the steps.
+        /// </summary>
+        private bool InCodeBesideSteps(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Kind != DocumentKind.Script || analysis.MarkupAt(offset) != analysis.Markup) return false;
+            // The innermost statement the caret is in or at the end of: @d‸ is still the statement @d.
+            MarkupElement e = analysis.Markup.DescendantElements().Where(x => x.Span.Start < offset && offset <= x.Span.End).OrderBy(x => x.Span.Length).FirstOrDefault();
+            return e != null && offset > e.NameSpan.End && StepsHolder(e.Parent) is ElementInfo holder
+                && !ContentRules.Fits(holder, Catalog.GetElement(ElementInfo.BareName(e.Name)));
+        }
+
+        /// <summary>The element <paramref name="parent"/> is when only its steps go inside it (Migration, CreateTable), or null.</summary>
+        private ElementInfo StepsHolder(MarkupElement parent) => ContentRules.StepsHolder(parent, Catalog.GetElement);
 
         /// <summary>Just after the opening fence of a ``` block in a .kscript file: the languages it can name. Null elsewhere.</summary>
         private static List<CompletionItem> FenceTagCompletions(DocumentAnalysis analysis, int offset)

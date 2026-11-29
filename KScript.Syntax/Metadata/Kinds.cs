@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace KScript.Metadata
 {
@@ -118,6 +120,43 @@ namespace KScript.Metadata
         public static KScript.Syntax.Wording NoContent(string name) => new KScript.Syntax.Wording(
             $"<{name}> doesn't take any content; write it as <{name} ... />.",
             $"{name} doesn't take a body; remove the {{ }} after it.");
+
+        /// <summary>True if <paramref name="child"/> is one of the steps of <paramref name="parent"/>: it names it in MustBeInside.</summary>
+        public static bool IsStepOf(ElementInfo child, ElementInfo parent) =>
+            child?.MustBeInside != null && parent != null
+            && child.MustBeInside.Contains(ElementInfo.BareName(parent.Name), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// <paramref name="parent"/>'s element when it holds only its steps (<see cref="ElementInfo.StepsOnly"/>), so
+        /// that rule applies to what is written directly inside it; null when anything may go there.
+        /// <paramref name="lookup"/> finds an element by its bare name. The runtime, the analyzer and completion all
+        /// ask this, then <see cref="Fits"/>.
+        /// </summary>
+        public static ElementInfo StepsHolder(KScript.Syntax.Markup.MarkupElement parent, Func<string, ElementInfo> lookup) =>
+            parent != null && lookup(ElementInfo.BareName(parent.Name)) is { StepsOnly: true } holder ? holder : null;
+
+        /// <summary>
+        /// True if <paramref name="child"/> may go directly inside an element whose <see cref="StepsHolder"/> is
+        /// <paramref name="holder"/>: anything may when there is none, otherwise only one of its steps. A null child is
+        /// code that isn't an element of the catalog.
+        /// </summary>
+        public static bool Fits(ElementInfo holder, ElementInfo child) => holder == null || IsStepOf(child, holder);
+
+        /// <summary>The steps that may go directly inside <paramref name="parent"/>, in the order they were registered.</summary>
+        public static List<string> StepsOf(ElementInfo parent, IEnumerable<ElementInfo> all) =>
+            all.Where(e => IsStepOf(e, parent)).Select(e => e.Name).Distinct(StringComparer.Ordinal).ToList();
+
+        /// <summary>Something that isn't one of its steps was written directly inside a <see cref="ElementInfo.StepsOnly"/> element.</summary>
+        public static KScript.Syntax.Wording OnlySteps(ElementInfo parent, IEnumerable<ElementInfo> all)
+        {
+            List<string> steps = StepsOf(parent, all);
+            string run = parent.CodeStep;
+            return new KScript.Syntax.Wording(
+                $"<{parent.Name}> holds only its steps: {string.Join(", ", steps.Select(s => "<" + s + ">"))}."
+                    + (run != null ? $" Put other code in a <{run}> step." : string.Empty),
+                $"{parent.Name} holds only its steps: {string.Join(", ", steps)}."
+                    + (run != null ? $" Put other code in a {run} {{ }} step." : string.Empty));
+        }
     }
 
     /// <summary>Where an element can be used.</summary>
