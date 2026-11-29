@@ -113,8 +113,6 @@ namespace KScript.Metadata
         /// <summary>The string methods each kind of text with a meaning of its own keeps (see <see cref="NativeTypes"/>).</summary>
         public static IReadOnlyDictionary<string, HashSet<string>> StringMethodsOf =>
             NativeTypes.All.Where(t => t.StringMethods.Count > 0).ToDictionary(t => t.Name, t => t.StringMethods);
-
-        private static HashSet<string> Methods(params string[] names) => new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>

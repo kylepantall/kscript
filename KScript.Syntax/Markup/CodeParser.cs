@@ -15,8 +15,6 @@ namespace KScript.Syntax.Markup
     /// </summary>
     public sealed class CodeParser
     {
-        private static readonly string[] SetOperators = { "??=", "+=", "-=", "*=", "/=", "=" };
-
         /// <summary>
         /// The words <see cref="ParseStatement"/>'s switch dispatches on. Every <see cref="Lexicon.Statements"/> word must
         /// be one of them (checked when the parser is first used); the others are spellings it reports: retired

@@ -868,8 +868,6 @@ namespace KScript.Runtime
 
         #region Commands
 
-        private static readonly Random Rng = new Random();
-
         /// <summary><c>@retry(times, work, backoff?, when?)</c>: calls work until it doesn't throw, up to times calls.</summary>
         private static object Retry(CallContext c)
         {
