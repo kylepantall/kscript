@@ -84,7 +84,7 @@ namespace KScript.Runtime
                 if (run.Has("fn"))
                 {
                     string fn = run.Raw("fn").Trim().TrimStart('@', '$');
-                    options["fn"] = run.Scope.TryGet(fn, out object f) ? f : throw run.Error($"fn=\"{run.Raw("fn")}\": there is no function called {fn}. Declare it with <fn name=\"{fn}\" params=\"entry\" ...>.", "fn", "Name");
+                    options["fn"] = run.Scope.TryGet(fn, out object f) ? f : throw run.Error($"fn=\"{run.Raw("fn")}\": there is no function called {fn}. Declare it with <fn name=\"{fn}\" params=\"entry\" ...>.", "fn", ErrorTypes.Name);
                 }
                 try
                 {

@@ -15,7 +15,7 @@ namespace KScript.IO
             {
                 c.Host.CheckWrite("@write_bytes()");
                 string path = IOPackage.PathOf(c.Need(0), c);
-                if (!Base64Type.TryDecodeBytes(c.Need(1), out byte[] bytes)) throw c.Error("bytes must be a base64 value.", "Type");
+                if (!Base64Type.TryDecodeBytes(c.Need(1), out byte[] bytes)) throw c.Error("bytes must be a base64 value.", ErrorTypes.Type);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, bytes);
                 return null;

@@ -69,10 +69,10 @@ namespace KScript.Runtime
             }
             catch (FormatException)
             {
-                throw new KScriptException(Message, "Format");
+                throw new KScriptException(Message, ErrorTypes.Format);
             }
             int nonceSize = AesGcm.NonceByteSizes.MaxSize, tagSize = AesGcm.TagByteSizes.MaxSize;
-            if (all.Length < 1 + nonceSize + tagSize || all[0] != Version) throw new KScriptException(Message, "Format");
+            if (all.Length < 1 + nonceSize + tagSize || all[0] != Version) throw new KScriptException(Message, ErrorTypes.Format);
             byte[] plain = new byte[all.Length - 1 - nonceSize - tagSize];
             try
             {
@@ -81,7 +81,7 @@ namespace KScript.Runtime
             }
             catch (CryptographicException)
             {
-                throw new KScriptException(Message, "Format");
+                throw new KScriptException(Message, ErrorTypes.Format);
             }
             return Values.ParseJson(Encoding.UTF8.GetString(plain));
         }

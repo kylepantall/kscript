@@ -97,7 +97,7 @@ namespace KScript.Runtime
 
         public FencedFile Replace(string search, string replacement)
         {
-            if (search.Length == 0) throw new KScriptException("The text to replace can't be empty.", "Argument");
+            if (search.Length == 0) throw new KScriptException("The text to replace can't be empty.", ErrorTypes.Argument);
             return new FencedFile(tag, text.Replace(search, replacement, StringComparison.Ordinal));
         }
 
@@ -105,12 +105,12 @@ namespace KScript.Runtime
         {
             double offset = at ?? text.Length;
             if (!double.IsFinite(offset) || offset != Math.Truncate(offset) || offset < 0 || offset > text.Length)
-                throw new KScriptException($"The insertion offset must be a whole number from 0 through {text.Length}.", "Argument");
+                throw new KScriptException($"The insertion offset must be a whole number from 0 through {text.Length}.", ErrorTypes.Argument);
             string content = value switch
             {
                 string plain => plain,
                 FencedFile file when file.Extension == Extension => file.ToText(),
-                _ => throw new KScriptException($"Insert text or source with the same .{Extension} extension.", "Argument"),
+                _ => throw new KScriptException($"Insert text or source with the same .{Extension} extension.", ErrorTypes.Argument),
             };
             return new FencedFile(tag, text.Insert((int)offset, content));
         }
@@ -119,9 +119,9 @@ namespace KScript.Runtime
         {
             host.CheckWrite("Saving fenced source");
             if (string.IsNullOrWhiteSpace(path))
-                throw new KScriptException("Give the file a name to save it.", "Argument");
+                throw new KScriptException("Give the file a name to save it.", ErrorTypes.Argument);
             if (Path.EndsInDirectorySeparator(path))
-                throw new KScriptException("Give the file a name inside the folder.", "Argument");
+                throw new KScriptException("Give the file a name inside the folder.", ErrorTypes.Argument);
             if (Path.GetExtension(path).Length == 0) path += "." + Extension;
             string full = host.ResolvePath(path, baseDirectory);
             Directory.CreateDirectory(Path.GetDirectoryName(full));

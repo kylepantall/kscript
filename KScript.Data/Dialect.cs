@@ -262,7 +262,7 @@ namespace KScript.Data
         {
             var ex = new KScriptException(fields.Count > 0
                 ? $"{(table == null ? "A row" : ModelInfo.NameOfTable(table) is string model ? "A " + model : "A row in " + table)} already has that {string.Join(" and ", fields)}."
-                : "A row already has that value.", "UniqueViolation", e);
+                : "A row already has that value.", ErrorTypes.UniqueViolation, e);
             ex.Fields["fields"] = fields;
             ex.Fields["table"] = table;
             return ex;
@@ -270,13 +270,13 @@ namespace KScript.Data
 
         protected static KScriptException ForeignKeyViolation(Exception e, string table)
         {
-            var ex = new KScriptException("That change would break a link between tables: a row it points to doesn't exist, or other rows still point to it.", "ForeignKeyViolation", e);
+            var ex = new KScriptException("That change would break a link between tables: a row it points to doesn't exist, or other rows still point to it.", ErrorTypes.ForeignKeyViolation, e);
             ex.Fields["table"] = table;
             return ex;
         }
 
         protected static KScriptException QueryError(Exception e, string message) =>
-            new KScriptException("The database refused the query: " + message, "Query", e);
+            new KScriptException("The database refused the query: " + message, ErrorTypes.Query, e);
 
         /// <summary>
         /// The fields of the index or key a database named in an error: a unique index KScript.Data made

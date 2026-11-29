@@ -72,7 +72,7 @@ namespace KScript.Runtime
 
         /// <summary>Thrown by <c>==</c>, <c>&lt;</c> and the rest when one side is a password.</summary>
         public static KScriptException CompareError() => new KScriptException(
-            "Passwords can't be compared with operators. Use $password->verify($hash) to check one against a stored hash.", "Type");
+            "Passwords can't be compared with operators. Use $password->verify($hash) to check one against a stored hash.", ErrorTypes.Type);
 
         #region Hashing
 
@@ -89,10 +89,10 @@ namespace KScript.Runtime
                 }
                 case "bcrypt":
                     if (Encoding.UTF8.GetByteCount(secret) > 72)
-                        throw new KScriptException("bcrypt only uses the first 72 bytes of a password, so this one can't be hashed with it. Use the default, argon2id.", "Value");
+                        throw new KScriptException("bcrypt only uses the first 72 bytes of a password, so this one can't be hashed with it. Use the default, argon2id.", ErrorTypes.Value);
                     return BCrypt.Net.BCrypt.HashPassword(secret, BcryptCost);
                 default:
-                    throw new KScriptException($"'{algorithm}' isn't a password hashing algorithm. Use argon2id (the default) or bcrypt.", "Value");
+                    throw new KScriptException($"'{algorithm}' isn't a password hashing algorithm. Use argon2id (the default) or bcrypt.", ErrorTypes.Value);
             }
         }
 
@@ -113,7 +113,7 @@ namespace KScript.Runtime
                     // Falls through to the error below.
                 }
             }
-            throw new KScriptException("->verify() needs a hash made by ->hash() (it starts with $argon2id$ or $2b$), but got something else.", "Value");
+            throw new KScriptException("->verify() needs a hash made by ->hash() (it starts with $argon2id$ or $2b$), but got something else.", ErrorTypes.Value);
         }
 
         /// <summary>
@@ -126,7 +126,7 @@ namespace KScript.Runtime
             if (TryParseArgon(hash, out int memory, out int passes, out int lanes, out _, out byte[] expected))
                 return algorithm == "bcrypt" || memory < ArgonMemory || passes < ArgonPasses || lanes < ArgonLanes || expected.Length < HashBytes;
             if (IsBcrypt(hash) && int.TryParse(hash.AsSpan(4, 2), out int cost)) return algorithm != "bcrypt" || cost < BcryptCost;
-            throw new KScriptException("->needs_rehash() needs a hash made by ->hash() (it starts with $argon2id$ or $2b$), but got something else.", "Value");
+            throw new KScriptException("->needs_rehash() needs a hash made by ->hash() (it starts with $argon2id$ or $2b$), but got something else.", ErrorTypes.Value);
         }
 
         private static bool IsBcrypt(string hash) => hash.Length == 60 && (hash.StartsWith("$2a$", StringComparison.Ordinal) || hash.StartsWith("$2b$", StringComparison.Ordinal) || hash.StartsWith("$2y$", StringComparison.Ordinal));

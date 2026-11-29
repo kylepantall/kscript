@@ -53,7 +53,7 @@ namespace KScript.Data
             if (!autoCreate)
             {
                 if (!db.Tables(null).Contains(Table))
-                    throw new KScriptException($"The table {Table} isn't in the database yet. Run kscript db migrate.", "Config");
+                    throw new KScriptException($"The table {Table} isn't in the database yet. Run kscript db migrate.", ErrorTypes.Config);
                 Ready[(db, Table)] = true;
                 return;
             }

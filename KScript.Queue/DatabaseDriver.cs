@@ -137,7 +137,7 @@ namespace KScript.Queueing
                 List<string> have = db.Tables(null);
                 string missing = new[] { jobs, failed, locks }.FirstOrDefault(t => !have.Contains(t));
                 if (missing != null)
-                    throw new KScriptException($"The {Name} queue keeps its jobs in {missing}, which isn't in the database yet. Run kscript db migrate.", "Config");
+                    throw new KScriptException($"The {Name} queue keeps its jobs in {missing}, which isn't in the database yet. Run kscript db migrate.", ErrorTypes.Config);
                 Ready[(db, jobs)] = true;
                 return;
             }

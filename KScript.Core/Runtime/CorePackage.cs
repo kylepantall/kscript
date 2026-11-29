@@ -90,11 +90,11 @@ namespace KScript.Runtime
             {
                 string name = run.VariableName("name");
                 List<string> names = KScript.Metadata.NameList.Names(run.Raw("values"));
-                if (names.Count == 0) throw run.Error($"<enum name=\"{name}\"> needs its values: values=\"a, b, c\".", "values", "Syntax");
+                if (names.Count == 0) throw run.Error($"<enum name=\"{name}\"> needs its values: values=\"a, b, c\".", "values", ErrorTypes.Syntax);
                 string bad = names.FirstOrDefault(v => !Lexer.IsIdentStart(v[0]) || !v.All(Lexer.IsIdentChar));
-                if (bad != null) throw run.Error($"'{bad}' can't be an enum value: use letters, digits and _, starting with a letter.", "values", "Syntax");
+                if (bad != null) throw run.Error($"'{bad}' can't be an enum value: use letters, digits and _, starting with a letter.", "values", ErrorTypes.Syntax);
                 string twice = names.GroupBy(v => v, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1)?.Key;
-                if (twice != null) throw run.Error($"<enum name=\"{name}\"> lists '{twice}' twice.", "values", "Syntax");
+                if (twice != null) throw run.Error($"<enum name=\"{name}\"> lists '{twice}' twice.", "values", ErrorTypes.Syntax);
                 run.Scope.Declare(name, new EnumType(name, names) { Module = run.Module, DeclarationOffset = run.Element.NameSpan.Start }, isConst: true);
                 return null;
             });
@@ -160,7 +160,7 @@ namespace KScript.Runtime
                 Role = ElementRole.Field,
                 Example = "<type name=\"Repo\">\n  <field name=\"name\" type=\"string\" />\n  <field name=\"stars\" type=\"int(min: 0)\" from=\"stargazers_count\" />\n  <field name=\"topics\" type=\"string[]\" default=\"[]\" />\n</type>\n<let name=\"repo\" value=\"Repo({ name: 'kscript', stargazers_count: 42 })\" />\n<echo>{ $repo.name } has { $repo.stars } stars and { $repo.topics->count() } topics</echo>",
                 MustBeInside = new[] { "type", "error", "model", "job", "event", "construct" },
-            }, run => throw run.Error($"<field> must be directly inside <type>, <error>, <model> or <job>.", null, "Syntax"));
+            }, run => throw run.Error($"<field> must be directly inside <type>, <error>, <model> or <job>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("construct", "A type's constructor. Its fields are what a caller may pass, as `Point(x: 1)` or as a component's attributes, and every other field of the type is the value's own state. The statements run once when a value is made, with the fields as variables they can set. In a .kscript file: `construct({ x: number, y: number = 0 }) { ... }`.",
                 ContentKind.Statements,
@@ -168,7 +168,7 @@ namespace KScript.Runtime
             {
                 MustBeInside = new[] { "type" },
                 Example = "<type name=\"Point\">\n  <construct>\n    <field name=\"x\" type=\"number\" />\n    <field name=\"y\" type=\"number\" default=\"0\" />\n    <set name=\"sum\" value=\"$x + $y\" />\n  </construct>\n  <field name=\"sum\" type=\"number\" />\n</type>\n<echo>{ Point(x: 3, y: 4).sum }</echo>",
-            }, run => throw run.Error($"<construct> must be directly inside <type>.", null, "Syntax"));
+            }, run => throw run.Error($"<construct> must be directly inside <type>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("validate", "A rule a <type> checks: the test must be true. In a type made from one other type, the value is `$value`. In a type with fields, each field is a variable (`$end > $start`). Every rule that fails is reported, with its message.", ContentKind.Empty,
                 new A("test", K.Expression, "What must be true: `$value % 5 == 0`, `$end > $start`.", true),
@@ -176,7 +176,7 @@ namespace KScript.Runtime
             {
                 MustBeInside = new[] { "type", "model" },
                 Example = "<type name=\"Even\" with=\"int\">\n  <validate test=\"$value % 2 == 0\" message=\"must be even\" />\n</type>\n<echo>{ Even(4) }</echo>",
-            }, run => throw run.Error($"<validate> must be directly inside <type>.", null, "Syntax"));
+            }, run => throw run.Error($"<validate> must be directly inside <type>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("normalize", "Cleans up a value before a <type>'s rules check it, such as trimming or lower-casing. The value is `$value`; the result is converted to the type again.", ContentKind.Empty,
                 new A("value", K.Expression, "The cleaned-up value: `$value->trim()->lower()`.", true))
@@ -184,7 +184,7 @@ namespace KScript.Runtime
                 Role = ElementRole.Normalize,
                 MustBeInside = new[] { "type" },
                 Example = "<type name=\"Slug\" with=\"string\" pattern=\"^[a-z0-9-]+$\">\n  <normalize value=\"$value->trim()->lower()\" />\n</type>\n<echo>{ Slug(' Hello-World ') }</echo>",
-            }, run => throw run.Error($"<normalize> must be directly inside <type>.", null, "Syntax"));
+            }, run => throw run.Error($"<normalize> must be directly inside <type>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("set", "Changes an existing variable. Fails if the variable was never declared (a typo guard) or is const. Without `name`, the text is assignment statements.",
                 ContentKind.Expression,
@@ -232,7 +232,7 @@ namespace KScript.Runtime
                 if (!Values.Truthy(run.Eval("test")))
                 {
                     run.RunChildren();
-                    throw run.Error("The guard's failure block must leave with return, throw, break, continue or exit.", null, "Syntax");
+                    throw run.Error("The guard's failure block must leave with return, throw, break, continue or exit.", null, ErrorTypes.Syntax);
                 }
                 return null;
             });
@@ -243,7 +243,7 @@ namespace KScript.Runtime
                 MustFollow = new[] { "if", "elif" },
             }, run =>
             {
-                if (run.Chain == null) throw run.Error($"<elif> must come right after an <if> or <elif>.", null, "Syntax");
+                if (run.Chain == null) throw run.Error($"<elif> must come right after an <if> or <elif>.", null, ErrorTypes.Syntax);
                 if (run.Chain == true) return true;
                 bool ok = Values.Truthy(run.Eval("test"));
                 if (ok) run.RunChildren();
@@ -256,7 +256,7 @@ namespace KScript.Runtime
                 MustFollow = new[] { "if", "elif", "for" },
             }, run =>
             {
-                if (run.Chain == null) throw run.Error($"<else> must come right after an <if>, <elif> or <for>.", null, "Syntax");
+                if (run.Chain == null) throw run.Error($"<else> must come right after an <if>, <elif> or <for>.", null, ErrorTypes.Syntax);
                 if (run.Chain == false) run.RunChildren();
                 return null;
             });
@@ -309,13 +309,13 @@ namespace KScript.Runtime
             {
                 Example = "<let name=\"n\" value=\"12\" />\n<match $n>\n  <case is=\"1, 2\"><echo>a couple</echo></case>\n  <case when=\"$n gt 9\"><echo>lots</echo></case>\n  <default><echo>a few</echo></default>\n</match>",
                 MustBeInside = new[] { "match" },
-            }, run => throw run.Error($"<case> must be directly inside <match>.", null, "Syntax"));
+            }, run => throw run.Error($"<case> must be directly inside <match>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("default", "The branch of <match> that runs when no case matched. In a .kscript file it is the arm `_ => ...`.", ContentKind.Statements)
             {
                 Example = "<let name=\"day\" value=\"'Tuesday'\" />\n<match $day>\n  <case is=\"'Saturday', 'Sunday'\"><echo>Weekend</echo></case>\n  <default><echo>Weekday</echo></default>\n</match>",
                 MustBeInside = new[] { "match" },
-            }, run => throw run.Error($"<default> must be directly inside <match>.", null, "Syntax"));
+            }, run => throw run.Error($"<default> must be directly inside <match>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("extend", "Adds methods to a type: a built-in one such as date, string or list, a package's (file, response), or a <type>. Each <fn> inside becomes a method, with the value it is called on as $this: `extend date { fn json() => $this->to_json() }` makes `@today()->json()` work. Scripts that import the file get the methods too, and in a project every file in the extensions folder applies everywhere.",
                 ContentKind.Statements,
@@ -428,7 +428,7 @@ namespace KScript.Runtime
                 Example = "<import package=\"KScript.Terminal\" />\n<import package=\"KScript.Math\" as=\"math\" />\n<import path=\"lib/strings.ks.xml\" as=\"str\" />",
             }, run =>
             {
-                if (!run.Has("package") && !run.Has("path")) throw run.Error($"<import> needs package=\"...\" (such as KScript.Terminal) or path=\"...\" (a script file).", null, "Syntax");
+                if (!run.Has("package") && !run.Has("path")) throw run.Error($"<import> needs package=\"...\" (such as KScript.Terminal) or path=\"...\" (a script file).", null, ErrorTypes.Syntax);
                 if (run.Has("path")) run.Interpreter.ImportScript(run.Element, run.Scope, run.Module);
                 return null;
             });
@@ -468,7 +468,7 @@ namespace KScript.Runtime
             {
                 Example = "<collection name=\"order\">\n  <item key=\"id\">42</item>\n  <item key=\"lines\">\n    <item>Tea</item>\n    <item>Cake</item>\n  </item>\n</collection>\n<echo>{ $order.id }: { $order.lines }</echo>",
                 MustBeInside = new[] { "collection", "item" },
-            }, run => throw run.Error($"<item> must be inside <collection>.", null, "Syntax"), ownsContent: true);
+            }, run => throw run.Error($"<item> must be inside <collection>.", null, ErrorTypes.Syntax), ownsContent: true);
         }
 
         private static bool? Assign(ElementRun run, bool declare)
@@ -476,7 +476,7 @@ namespace KScript.Runtime
             if (!run.Has("name"))
             {
                 if (!run.HasContent)
-                    throw run.Error($"<{run.Name}> needs a name and value, e.g. <{run.Name} name=\"count\" value=\"0\" />, or a statement like <{run.Name}>count = 0</{run.Name}>.", null, "Syntax");
+                    throw run.Error($"<{run.Name}> needs a name and value, e.g. <{run.Name} name=\"count\" value=\"0\" />, or a statement like <{run.Name}>count = 0</{run.Name}>.", null, ErrorTypes.Syntax);
                 run.RunStatements(declare);
                 return null;
             }
@@ -489,7 +489,7 @@ namespace KScript.Runtime
             string op = run.Raw("op")?.Trim();
             if (op != null && op != "=")
             {
-                if (!run.Scope.TryGet(name, out object current)) throw run.Error($"${name} is not defined, so op=\"{op}\" can't update it.", "name", "Name");
+                if (!run.Scope.TryGet(name, out object current)) throw run.Error($"${name} is not defined, so op=\"{op}\" can't update it.", "name", ErrorTypes.Name);
                 value = run.Interpreter.Combine(current, op, value);
             }
 
@@ -544,7 +544,7 @@ namespace KScript.Runtime
                     KScriptPackage owner = run.Interpreter.Packages.LoadAll().FirstOrDefault(pk => pk.EchoFormats.ContainsKey(format));
                     throw run.Error(owner != null
                         ? (run.Module.IsCode ? $"echo(format: {format}) needs {owner.Name}." : $"<echo format=\"{format}\"> needs {owner.Name}.") + $" Add {run.Module.ImportHint(owner.Name)} at the top of the script."
-                        : $"Unknown echo format '{format}'.", "format", "Import");
+                        : $"Unknown echo format '{format}'.", "format", ErrorTypes.Import);
                 }
                 text = formatter(text, run.Interpreter);
             }
@@ -569,7 +569,7 @@ namespace KScript.Runtime
         private static bool? For(ElementRun run)
         {
             string[] names = run.RequiredRaw("each").Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
-            if (names.Length == 0 || names.Length > 2) throw run.Error($"each=\"...\" names the loop variable (each=\"item\"), or a key and value for a map (each=\"key, value\").", "each", "Syntax");
+            if (names.Length == 0 || names.Length > 2) throw run.Error($"each=\"...\" names the loop variable (each=\"item\"), or a key and value for a map (each=\"key, value\").", "each", ErrorTypes.Syntax);
             string indexName = run.VariableName("at", required: false);
             object source = Values.Unwrap(run.Eval("in"));
 
@@ -582,7 +582,7 @@ namespace KScript.Runtime
                 Dictionary<string, object> map => map.Select(kv => (names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)).ToList(),
                 double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)).ToList(),
                 string s => s.Select(ch => ((object)ch.ToString(), (object)null)).ToList(),
-                _ => throw run.Error($"<for> can't loop over {Values.Describe(source)}.", "in", "Type"),
+                _ => throw run.Error($"<for> can't loop over {Values.Describe(source)}.", "in", ErrorTypes.Type),
             };
 
             if (names.Length == 2 && source is not Dictionary<string, object>)
@@ -641,7 +641,7 @@ namespace KScript.Runtime
                     DecodedText whenText = c.GetAttribute("when")?.Value;
                     if (isText == null && whenText == null)
                     {
-                        throw new KScriptException($"<case> needs is=\"...\" or when=\"...\".", "Syntax") { Offset = c.Span.Start, OffsetModule = run.Module };
+                        throw new KScriptException($"<case> needs is=\"...\" or when=\"...\".", ErrorTypes.Syntax) { Offset = c.Span.Start, OffsetModule = run.Module };
                     }
                     // With both, the value must be one of `is` and `when` must hold: 1, 2 when $ready => ...
                     hit = (isText == null || run.Interpreter.EvaluateList(isText, scope, run.Module).Any(o => Values.Unwrap(o) is List<object> options ? options.Any(x => Values.LooseEquals(x, value)) : Values.LooseEquals(o, value)))
@@ -649,7 +649,7 @@ namespace KScript.Runtime
                 }
                 else
                 {
-                    throw new KScriptException($"Only <case> and <default> can go inside <match>, not <{kind}>.", "Syntax") { Offset = c.Span.Start, OffsetModule = run.Module };
+                    throw new KScriptException($"Only <case> and <default> can go inside <match>, not <{kind}>.", ErrorTypes.Syntax) { Offset = c.Span.Start, OffsetModule = run.Module };
                 }
 
                 if (hit)
@@ -674,7 +674,7 @@ namespace KScript.Runtime
                 if (member is CommandDefinition d) return new NativeFunction(d.Name, call => run.Interpreter.InvokeCommand(d, call));
             }
             string close = Values.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
-            throw run.Error(Wording.Of($"There is no function called {name}.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <fn name=\"{name}\">.")), "fn", "Name");
+            throw run.Error(Wording.Of($"There is no function called {name}.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <fn name=\"{name}\">.")), "fn", ErrorTypes.Name);
         }
 
         private static bool? Call(ElementRun run)
@@ -728,7 +728,7 @@ namespace KScript.Runtime
             if (run.Has("value"))
             {
                 if (run.Has("type") || run.Has("message") || run.HasContent)
-                    throw run.Error($"<throw value> throws the error it is given. Put its type and message there: value=\"Validation('Too short')\".", "value", "Syntax");
+                    throw run.Error($"<throw value> throws the error it is given. Put its type and message there: value=\"Validation('Too short')\".", "value", ErrorTypes.Syntax);
                 throw ThrownValue(run, run.Eval("value"));
             }
             string message = run.Has("message") ? run.Template("message") : run.Text();
@@ -738,7 +738,7 @@ namespace KScript.Runtime
             ErrorType type = ErrorTypes.Find(typeName ?? ErrorTypes.Root, run.Scope);
             if (type == null)
             {
-                if (ErrorTypes.RenamedMessage(typeName) is string renamed) throw run.Error(renamed, "type", "Retired");
+                if (ErrorTypes.RenamedMessage(typeName) is string renamed) throw run.Error(renamed, "type", ErrorTypes.Retired);
                 // An error type nobody declared still works, as a kind of Error (the editor warns about it).
                 KScriptException adhoc = run.Error(string.IsNullOrWhiteSpace(message) ? typeName : message, null, typeName);
                 if (cause != null) adhoc = WithCause(adhoc, cause, run);
@@ -750,7 +750,7 @@ namespace KScript.Runtime
             if (named.Count == 0 && !type.IsBuiltIn && type.Fields.Fields.Any(f => !f.Optional))
             {
                 // throw PersonNotFound names the type alone, as a value does: say how to give its fields.
-                throw run.Error($"{type.Name} has fields, so throw it with them: {type.Name}({string.Join(", ", type.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "type", "Argument");
+                throw run.Error($"{type.Name} has fields, so throw it with them: {type.Name}({string.Join(", ", type.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "type", ErrorTypes.Argument);
             }
             try
             {
@@ -766,7 +766,7 @@ namespace KScript.Runtime
         {
             cause = Values.Unwrap(cause);
             KScriptException inner = cause is ErrorValue e ? e.Exception : cause is Dictionary<string, object> map ? ErrorTypes.FromMap(map)
-                : throw run.Error($"cause is the error that led to this one, such as $err in a catch, not {Values.Describe(cause)}.", "cause", "Argument");
+                : throw run.Error($"cause is the error that led to this one, such as $err in a catch, not {Values.Describe(cause)}.", "cause", ErrorTypes.Argument);
             var wrapped = new KScriptException(ex.Words, ex.Type, inner) { Offset = ex.Offset, OffsetModule = ex.OffsetModule };
             foreach (var kv in ex.Fields) wrapped.Fields[kv.Key] = kv.Value;
             return wrapped;
@@ -777,11 +777,11 @@ namespace KScript.Runtime
         {
             ErrorValue e => e.Exception,
             ErrorType t => t.IsBuiltIn || t.Fields.Fields.All(f => f.Optional) ? Located(run, t.Create(run.Interpreter, Array.Empty<object>(), new Dictionary<string, object>()))
-                : throw run.Error($"{t.Name} has fields, so throw it with them: {t.Name}({string.Join(", ", t.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "value", "Argument"),
+                : throw run.Error($"{t.Name} has fields, so throw it with them: {t.Name}({string.Join(", ", t.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "value", ErrorTypes.Argument),
             Dictionary<string, object> map when map.ContainsKey("message") => Located(run, ErrorTypes.FromMap(map)),
             string text => run.Error(text),
             _ => throw run.Error(new Wording($"<throw value> needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}.",
-                    $"throw needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}."), "value", "Type"),
+                    $"throw needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}."), "value", ErrorTypes.Type),
         };
 
         private static KScriptException Located(ElementRun run, KScriptException ex)
@@ -797,7 +797,7 @@ namespace KScript.Runtime
             foreach (string name in ErrorNames(types))
             {
                 if (ErrorTypes.RenamedMessage(name) is string message && ErrorTypes.Find(name, run.Scope) == null)
-                    throw Interpreter.Located(new KScriptException(message, "Retired"), run.Module, element.Span.Start);
+                    throw Interpreter.Located(new KScriptException(message, ErrorTypes.Retired), run.Module, element.Span.Start);
             }
         }
 
@@ -807,19 +807,19 @@ namespace KScript.Runtime
         private static ErrorType DeclareError(ElementRun run)
         {
             string name = run.VariableName("name");
-            if (!char.IsUpper(name[0])) throw run.Error($"Error type names start with a capital letter, so catch can tell them from variables: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", "Syntax");
-            if (ErrorTypes.BuiltIn.ContainsKey(name)) throw run.Error($"{name} is a built-in error type. Give yours another name, and extend it: <error name=\"My{name}\" extends=\"{name}\">.", "name", "Syntax");
+            if (!char.IsUpper(name[0])) throw run.Error($"Error type names start with a capital letter, so catch can tell them from variables: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", ErrorTypes.Syntax);
+            if (ErrorTypes.BuiltIn.ContainsKey(name)) throw run.Error($"{name} is a built-in error type. Give yours another name, and extend it: <error name=\"My{name}\" extends=\"{name}\">.", "name", ErrorTypes.Syntax);
             int? status = null;
             if (run.Raw("status") is string statusText)
             {
                 if (!int.TryParse(statusText.Trim(), out int code) || code < 100 || code > 599)
-                    throw run.Error($"status=\"{statusText}\" isn't an HTTP status. Use a number from 100 to 599, such as 404.", "status", "Syntax");
+                    throw run.Error($"status=\"{statusText}\" isn't an HTTP status. Use a number from 100 to 599, such as 404.", "status", ErrorTypes.Syntax);
                 status = code;
             }
             var fields = new RecordType(name, run.Raw("description"), ExtraKeys.Error, run.Scope, run.Module);
             Shapes.AddFields(run, fields);
             string reserved = fields.Fields.Select(f => f.Name).FirstOrDefault(f => f is "type" or "message" or "cause" or "status" or "line" or "column" or "file");
-            if (reserved != null) throw run.Error($"'{reserved}' is part of every error, so <error name=\"{name}\"> can't have a field with that name.", "fields", "Syntax");
+            if (reserved != null) throw run.Error($"'{reserved}' is part of every error, so <error name=\"{name}\"> can't have a field with that name.", "fields", ErrorTypes.Syntax);
             string parent = run.Raw("extends")?.Trim();
             if (parent != null && parent.Length == 0) parent = null;
             var type = new ErrorType(name, parent ?? ErrorTypes.Root, status, run.Raw("description"), run.Element.GetAttribute("message")?.Value, fields, run.Scope, run.Module) { DeclarationOffset = run.Element.NameSpan.Start };
@@ -838,7 +838,7 @@ namespace KScript.Runtime
             List<MarkupElement> children = parent.ChildElements.ToList();
             foreach (MarkupElement c in children)
             {
-                if (c.Name != "item") throw new KScriptException($"Only <item> can go inside <{parent.Name}>, not <{c.Name}>.", "Syntax") { Offset = c.Span.Start, OffsetModule = run.Module };
+                if (c.Name != "item") throw new KScriptException($"Only <item> can go inside <{parent.Name}>, not <{c.Name}>.", ErrorTypes.Syntax) { Offset = c.Span.Start, OffsetModule = run.Module };
             }
             bool keyed = children.Any(c => c.GetAttribute("key") != null);
             if (keyed)
@@ -846,7 +846,7 @@ namespace KScript.Runtime
                 var map = new Dictionary<string, object>();
                 foreach (MarkupElement c in children)
                 {
-                    string key = c.GetAttributeValue("key") ?? throw new KScriptException($"Every <item> in a map needs a key, or none of them should have one (for a list).", "Syntax") { Offset = c.Span.Start, OffsetModule = run.Module };
+                    string key = c.GetAttributeValue("key") ?? throw new KScriptException($"Every <item> in a map needs a key, or none of them should have one (for a list).", ErrorTypes.Syntax) { Offset = c.Span.Start, OffsetModule = run.Module };
                     map[key] = ItemValue(run, c);
                 }
                 return map;
@@ -874,10 +874,10 @@ namespace KScript.Runtime
         private static object Retry(CallContext c)
         {
             double times = c.Num(0);
-            if (times < 1 || times != Math.Floor(times) || times > 1000) throw c.Error("@retry() needs times: a whole number from 1 to 1000.", "Argument");
+            if (times < 1 || times != Math.Floor(times) || times > 1000) throw c.Error("@retry() needs times: a whole number from 1 to 1000.", ErrorTypes.Argument);
             ICallable work = c.Fn(1);
             double wait = c.Arg(2, "backoff") is object backoff ? Duration.Seconds(backoff, "backoff") : 0;
-            ICallable when = c.Arg(3, "when") is object test ? test as ICallable ?? throw c.Error("when: takes a function of the error: when: fn(err) => $err.type == 'Timeout'.", "Argument") : null;
+            ICallable when = c.Arg(3, "when") is object test ? test as ICallable ?? throw c.Error("when: takes a function of the error: when: fn(err) => $err.type == 'Timeout'.", ErrorTypes.Argument) : null;
             for (int attempt = 1; ; attempt++)
             {
                 try
@@ -905,12 +905,12 @@ namespace KScript.Runtime
                 double start = c.Count > 1 ? c.Num(0) : 0;
                 double end = c.Count > 1 ? c.Num(1) : c.Num(0);
                 double step = c.Num(2, end >= start ? 1 : -1);
-                if (step == 0) throw c.Error("@range() can't have a step of 0.", "Argument");
+                if (step == 0) throw c.Error("@range() can't have a step of 0.", ErrorTypes.Argument);
                 var list = new List<object>();
                 for (double x = start; step > 0 ? x < end : x > end; x += step)
                 {
                     list.Add(x);
-                    if (list.Count > 10_000_000) throw c.Error("The range is too large.", "Limit");
+                    if (list.Count > 10_000_000) throw c.Error("The range is too large.", ErrorTypes.Limit);
                 }
                 return list;
             });

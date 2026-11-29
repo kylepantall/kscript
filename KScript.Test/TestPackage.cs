@@ -133,9 +133,9 @@ namespace KScript.Testing
         {
             TestSession session = TestSession.Of(run.Host);
             if (session == null)
-                throw run.Error($"<{run.Name}> only works in a test file run by kscript test. Run: kscript test {(run.Module.Path != null ? Path.GetFileName(run.Module.Path) : "your-file.test.kscript")}", null, "Syntax");
+                throw run.Error($"<{run.Name}> only works in a test file run by kscript test. Run: kscript test {(run.Module.Path != null ? Path.GetFileName(run.Module.Path) : "your-file.test.kscript")}", null, ErrorTypes.Syntax);
             if (session.Running != null)
-                throw run.Error($"<{run.Name}> can't be inside a test. Put it at the top of the file or in a <describe>.", null, "Syntax");
+                throw run.Error($"<{run.Name}> can't be inside a test. Put it at the top of the file or in a <describe>.", null, ErrorTypes.Syntax);
             return session;
         }
 
@@ -255,10 +255,10 @@ namespace KScript.Testing
             if (given.Length != 1)
                 throw run.Error(given.Length == 0
                     ? Wording.Of($"<expect> needs one check, such as equals=\"5\". Checks: {string.Join(", ", Matchers)}.")
-                    : Wording.Of($"<expect> takes one check, but has {string.Join(" and ", given)}. Write one <expect> for each."), given.Length > 1 ? given[1] : null, "Syntax");
+                    : Wording.Of($"<expect> takes one check, but has {string.Join(" and ", given)}. Write one <expect> for each."), given.Length > 1 ? given[1] : null, ErrorTypes.Syntax);
             string matcher = given[0];
             if (run.Has("within") && matcher != "close_to")
-                throw run.Error($"within=\"...\" goes with close_to=\"...\": <expect value=\"$x\" close_to=\"0.3\" within=\"0.01\" />.", "within", "Syntax");
+                throw run.Error($"within=\"...\" goes with close_to=\"...\": <expect value=\"$x\" close_to=\"0.3\" within=\"0.01\" />.", "within", ErrorTypes.Syntax);
             if (matcher == "throws") return ExpectThrows(run);
             object actual = run.Eval("value");
             string subject = run.Raw("value").Trim();
@@ -304,7 +304,7 @@ namespace KScript.Testing
                     }
                     catch (ArgumentException ex)
                     {
-                        throw run.Error($"matches=\"...\" isn't a valid regular expression: {ex.Message}", "matches", "Syntax");
+                        throw run.Error($"matches=\"...\" isn't a valid regular expression: {ex.Message}", "matches", ErrorTypes.Syntax);
                     }
                     if (actual is not string s || !regex.IsMatch(s)) throw Failure(run, $"Expected {subject} to match /{pattern}/, {got}.", "value");
                     break;
@@ -328,7 +328,7 @@ namespace KScript.Testing
                 case "has":
                 {
                     if (Values.Unwrap(run.Eval("has")) is not Dictionary<string, object> wanted)
-                        throw run.Error($"has=\"...\" takes a map of the keys and values to look for, such as has=\"{{ status: 'paid' }}\".", "has", "Syntax");
+                        throw run.Error($"has=\"...\" takes a map of the keys and values to look for, such as has=\"{{ status: 'paid' }}\".", "has", ErrorTypes.Syntax);
                     object value = Values.Unwrap(actual);
                     if (value is List<object> items)
                     {
@@ -494,11 +494,11 @@ namespace KScript.Testing
             string full = Path.GetFullPath(Path.Combine(c.Module?.Directory ?? c.Host.WorkingDirectory, path));
             var options = c.Has(1) && c.Arg(1) is Dictionary<string, object> map ? map : new Dictionary<string, object>();
             if (c.Has(1) && c.Arg(1) is not Dictionary<string, object>)
-                throw new KScriptException($"@run_script() takes its options as a map, such as {{ args: ['a'], input: 'yes' }}, but got {Values.Describe(c.Arg(1))}.", "Argument");
+                throw new KScriptException($"@run_script() takes its options as a map, such as {{ args: ['a'], input: 'yes' }}, but got {Values.Describe(c.Arg(1))}.", ErrorTypes.Argument);
             foreach (string key in options.Keys)
             {
                 if (key != "args" && key != "input")
-                    throw new KScriptException($"@run_script() has no option '{key}'. Options: args, input.", "Argument");
+                    throw new KScriptException($"@run_script() has no option '{key}'. Options: args, input.", ErrorTypes.Argument);
             }
 
             var output = new StringWriter();

@@ -84,7 +84,7 @@ namespace KScript.Data
         public static KScriptException NotFound(ModelInfo model, string table, object id)
         {
             string what = model?.Name ?? $"row in {table}";
-            var ex = new KScriptException(id != null ? $"There is no {what} with {model?.Key ?? "id"} {Values.ToStr(id)}." : $"No {what} matches.", "ModelNotFound");
+            var ex = new KScriptException(id != null ? $"There is no {what} with {model?.Key ?? "id"} {Values.ToStr(id)}." : $"No {what} matches.", ErrorTypes.ModelNotFound);
             ex.Fields["model"] = model?.Name ?? table;
             ex.Fields["id"] = id;
             return ex;
@@ -124,16 +124,16 @@ namespace KScript.Data
             {
                 object mine = current.Relation == ModelInfo.OwnerUser ? givenUser : givenGuest, other = current.Relation == ModelInfo.OwnerUser ? givenGuest : givenUser;
                 if (other != null || (mine != null && !SameKey(mine, current.Key)))
-                    throw new KScriptException($"A {model.Name} gets its owner from who is making it, so it can't be made for someone else. Leave {user.Name} and {guest.Name} out.", "Forbidden");
+                    throw new KScriptException($"A {model.Name} gets its owner from who is making it, so it can't be made for someone else. Leave {user.Name} and {guest.Name} out.", ErrorTypes.Forbidden);
                 owner = current;
             }
             else if (givenUser != null && givenGuest != null)
-                throw new KScriptException($"A {model.Name} belongs to a user or a guest, not both. Give {user.Name}: or {guest.Name}:.", "Argument");
+                throw new KScriptException($"A {model.Name} belongs to a user or a guest, not both. Give {user.Name}: or {guest.Name}:.", ErrorTypes.Argument);
             else if (givenUser != null || givenGuest != null)
                 owner = new Owner(givenUser != null ? ModelInfo.OwnerUser : ModelInfo.OwnerGuest, givenUser ?? givenGuest);
             else
                 throw new KScriptException(
-                    $"A new {model.Name} needs an owner, and there is no one signed in and no guest here. Outside a request, name one: {model.Name}->create({user.Name}: $user, ...).", "Unauthorized");
+                    $"A new {model.Name} needs an owner, and there is no one signed in and no guest here. Outside a request, name one: {model.Name}->create({user.Name}: $user, ...).", ErrorTypes.Unauthorized);
             foreach (Relation r in new[] { user, guest })
             {
                 fill.Remove(r.Name);
@@ -179,7 +179,7 @@ namespace KScript.Data
 
         /// <summary>The error for changing whose a record of an owned model is, once it has been made.</summary>
         internal static KScriptException OwnerIsFixed(ModelInfo model) =>
-            new KScriptException($"Whose a {model.Name} is ({ModelInfo.OwnerUser} or {ModelInfo.OwnerGuest}) is set when the record is made and can't be changed.", "Forbidden");
+            new KScriptException($"Whose a {model.Name} is ({ModelInfo.OwnerUser} or {ModelInfo.OwnerGuest}) is set when the record is made and can't be changed.", ErrorTypes.Forbidden);
 
         /// <summary><c>User->create({...})</c>: checks the values against the model, saves them and returns the record.</summary>
         public static Record Create(CallContext call, ModelInfo model, Dictionary<string, object> values, bool fillable = true)
@@ -198,7 +198,7 @@ namespace KScript.Data
             {
                 if (fill.GetValueOrDefault(r.Name) is not Record target) continue;
                 if (target.Type.Name != r.Target.Name)
-                    throw new KScriptException($"{model.Name}.{r.Name} needs a {r.Target.Name}, but got a {target.Type.Name}.", "Type");
+                    throw new KScriptException($"{model.Name}.{r.Name} needs a {r.Target.Name}, but got a {target.Type.Name}.", ErrorTypes.Type);
                 fill[r.ForeignKey] = ModelInfo.KeyOfTarget(r, target);
                 fill.Remove(r.Name);
             }
@@ -223,7 +223,7 @@ namespace KScript.Data
                 }
                 if (value is Record or List<object> { Count: > 0 })
                     throw new KScriptException($"{r.Where} {r.Describe()}, so it isn't saved with the {model.Name}. Save the {model.Name}, then add to it with ->{r.Name}()->create(...)"
-                        + (r.Kind == RelationKind.ManyToMany ? $" or ->{r.Name}()->attach(...)." : "."), "Type");
+                        + (r.Kind == RelationKind.ManyToMany ? $" or ->{r.Name}()->attach(...)." : "."), ErrorTypes.Type);
                 record.Remove(r.Name);
             }
         }
@@ -243,7 +243,7 @@ namespace KScript.Data
             foreach (Relation r in model.Relations.Values.Where(r => r.Kind == RelationKind.BelongsTo && !r.Optional))
             {
                 if (record.GetValueOrDefault(r.ForeignKey) == null)
-                    throw new KScriptException($"A {model.Name} needs its {r.Name} (a {r.Target.Name}): give {r.Name}: ${ModelInfo.Snake(r.Target.Name)} or {r.ForeignKey}, or make it optional with {r.Name}?: {r.Target.Name}.", "Shape");
+                    throw new KScriptException($"A {model.Name} needs its {r.Name} (a {r.Target.Name}): give {r.Name}: ${ModelInfo.Snake(r.Target.Name)} or {r.ForeignKey}, or make it optional with {r.Name}?: {r.Target.Name}.", ErrorTypes.Shape);
             }
             DateTime now = Rows.Clock();
             if (model.Timestamps)
@@ -399,7 +399,7 @@ namespace KScript.Data
         private static Query ThisRow(CallContext call, ModelInfo model, Record record)
         {
             RecordState state = State(record);
-            if (state?.Exists != true) throw new KScriptException($"This {model.Name} hasn't been saved, so it isn't in the database yet. Call ->save() first.", "Value");
+            if (state?.Exists != true) throw new KScriptException($"This {model.Name} hasn't been saved, so it isn't in the database yet. Call ->save() first.", ErrorTypes.Value);
             Database db = Database.For(call, model);
             return new Query(db, model.Table, model).WithTrashed("with").ById(state.Original.GetValueOrDefault(model.Key) ?? record[model.Key]);
         }
@@ -435,7 +435,7 @@ namespace KScript.Data
         public static Record Restore(CallContext call, Record record)
         {
             ModelInfo model = ModelInfo.Of(record);
-            if (!model.SoftDeletes) throw new KScriptException($"->restore() is for models that extend SoftDeletes, and {model.Name} doesn't.", "Argument");
+            if (!model.SoftDeletes) throw new KScriptException($"->restore() is for models that extend SoftDeletes, and {model.Name} doesn't.", ErrorTypes.Argument);
             ThisRow(call, model, record);
             record[ModelInfo.DeletedAt] = null;
             return Save(call, record);
@@ -466,7 +466,7 @@ namespace KScript.Data
         public static Record Touch(CallContext call, Record record)
         {
             ModelInfo model = ModelInfo.Of(record);
-            if (!model.Timestamps) throw new KScriptException($"->touch() sets updated_at, and {model.Name} doesn't extend Timestamps.", "Argument");
+            if (!model.Timestamps) throw new KScriptException($"->touch() sets updated_at, and {model.Name} doesn't extend Timestamps.", ErrorTypes.Argument);
             ThisRow(call, model, record);
             record[ModelInfo.UpdatedAt] = Rows.Clock();
             return Save(call, record);

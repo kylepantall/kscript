@@ -131,12 +131,12 @@ namespace KScript.Web
             PageContext page = LiveAction(call);
             string name = call.Str(0);
             if (name.Length is < 1 or > 80)
-                throw new KScriptException("An event name needs 1–80 characters.", "Argument");
+                throw new KScriptException("An event name needs 1–80 characters.", ErrorTypes.Argument);
             if (page.LiveEffects.Count == 16)
-                throw new KScriptException("A live action can emit up to 16 events.", "Limit");
+                throw new KScriptException("A live action can emit up to 16 events.", ErrorTypes.Limit);
 
             string data = Values.ToJson(call.Arg(1));
-            if (data.Length > 4096) throw new KScriptException("A live event payload can contain up to 4,096 characters.", "Limit");
+            if (data.Length > 4096) throw new KScriptException("A live event payload can contain up to 4,096 characters.", ErrorTypes.Limit);
             page.LiveEffects.Add(new Dictionary<string, object>
             {
                 ["name"] = name,
@@ -152,7 +152,7 @@ namespace KScript.Web
             string path = call.Str(0);
             if (!path.StartsWith("/", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal) ||
                 path.Contains('\\') || path.Any(char.IsControl))
-                throw new KScriptException("A live redirect needs a path on this site, such as /account.", "Argument");
+                throw new KScriptException("A live redirect needs a path on this site, such as /account.", ErrorTypes.Argument);
             page.LiveRedirect = path;
             return null;
         }
@@ -163,10 +163,10 @@ namespace KScript.Web
             string name = call.Str(0);
             if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.Length > 255 ||
                 name.Contains('/') || name.Contains('\\') || name.Any(char.IsControl))
-                throw new KScriptException("A live download needs a filename without directory separators.", "Argument");
+                throw new KScriptException("A live download needs a filename without directory separators.", ErrorTypes.Argument);
             string bytes = call.Str(1);
             if (bytes.Length > 12 * 1024 * 1024)
-                throw new KScriptException("A live download can contain up to 12 MiB of base64 text.", "Limit");
+                throw new KScriptException("A live download can contain up to 12 MiB of base64 text.", ErrorTypes.Limit);
             page.LiveDownload = new Dictionary<string, object> { ["name"] = name, ["bytes"] = bytes };
             return null;
         }
@@ -176,23 +176,23 @@ namespace KScript.Web
             PageContext page = LiveAction(call);
             string target = call.Str(0);
             if (page.LiveStreamTargets?.Contains(target) != true)
-                throw new KScriptException("The stream needs a visible live-stream target in this component.", "Argument");
+                throw new KScriptException("The stream needs a visible live-stream target in this component.", ErrorTypes.Argument);
             string mode = call.Str(2, "append");
             if (mode is not ("append" or "replace"))
-                throw new KScriptException("A live stream mode must be append or replace.", "Argument");
+                throw new KScriptException("A live stream mode must be append or replace.", ErrorTypes.Argument);
             LiveActionStream.Emit(page.Request, target, call.Str(1), mode, call.Bool(3));
             return null;
         }
 
         private static void VisitMethod(PackageBuilder p, string name, string parameters, string description, string returns) =>
             p.Method(KType.PageVisit, name, parameters, description, returns, (target, call) =>
-                target is PageVisit visit && visit.TryCallMethod(call, name, out object result) ? result : throw call.Error($"->{name}() doesn't work on {Values.Describe(target)}.", "Type"));
+                target is PageVisit visit && visit.TryCallMethod(call, name, out object result) ? result : throw call.Error($"->{name}() doesn't work on {Values.Describe(target)}.", ErrorTypes.Type));
 
         private static PageContext LiveAction(CallContext call) =>
             call.Host.Items.TryGetValue(PageRuntime.ContextKey, out object host) && host is PageContext { InLiveAction: true } page
-                ? page : throw new KScriptException($"{call.Display} needs to run in a live component action.", "Context");
+                ? page : throw new KScriptException($"{call.Display} needs to run in a live component action.", ErrorTypes.Context);
 
         private static void Page(PackageBuilder p, ElementInfo info) =>
-            p.Element(info, run => throw run.Error($"<{info.Name}> only works in pages served by kscript serve.", null, "Context"));
+            p.Element(info, run => throw run.Error($"<{info.Name}> only works in pages served by kscript serve.", null, ErrorTypes.Context));
     }
 }

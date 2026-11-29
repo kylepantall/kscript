@@ -12,7 +12,7 @@ namespace KScript.Queueing
         internal static void NeedsImport(CallContext call, string what)
         {
             if (call.Module == null || call.Module.Packages.Any(p => p.Name == "KScript.Queue")) return;
-            throw new KScriptException($"{what} on a job is part of {"KScript.Queue"}. Add {call.Module.ImportHint("KScript.Queue")} at the top of the script.", "Import");
+            throw new KScriptException($"{what} on a job is part of {"KScript.Queue"}. Add {call.Module.ImportHint("KScript.Queue")} at the top of the script.", ErrorTypes.Import);
         }
 
         /// <summary>
@@ -24,7 +24,7 @@ namespace KScript.Queueing
 
         public static object Dispatch(Interpreter interpreter, Module module, IReadOnlyList<JobValue> jobs, DispatchOptions options)
         {
-            if (jobs.Count == 0) throw new KScriptException("@chain() needs at least one job.", "Argument");
+            if (jobs.Count == 0) throw new KScriptException("@chain() needs at least one job.", ErrorTypes.Argument);
             // In a transaction, the job waits for the commit (and is dropped by a rollback) unless not after_commit.
             bool later = options.AfterCommit && KScript.Data.Database.InAnyTransaction(interpreter);
             if (interpreter.Host.Items.TryGetValue(QueueRuntime.FakeKey, out object f) && f is FakeQueue fake)
@@ -100,7 +100,7 @@ namespace KScript.Queueing
         public static QueuedJob Build(QueueContext context, JobValue job, string queue, string connection, DateTime now)
         {
             if (job.Type.File == null)
-                throw new KScriptException($"{job.Type.Name} isn't declared in a file, so a worker couldn't load it. Declare jobs in a script file, such as jobs/{job.Type.Name}.kscript.", "Context");
+                throw new KScriptException($"{job.Type.Name} isn't declared in a file, so a worker couldn't load it. Declare jobs in a script file, such as jobs/{job.Type.Name}.kscript.", ErrorTypes.Context);
             JobOptions o = job.Type.Options;
             return new QueuedJob
             {

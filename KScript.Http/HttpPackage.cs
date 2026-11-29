@@ -107,7 +107,7 @@ namespace KScript.Http
                 foreach (string m in methods)
                 {
                     if (!HttpMethods.Contains(m.ToLowerInvariant()))
-                        throw run.Error($"'{m}' isn't an HTTP method. Use {string.Join(", ", HttpMethods)}.", "methods", "Http");
+                        throw run.Error($"'{m}' isn't an HTTP method. Use {string.Join(", ", HttpMethods)}.", "methods", ErrorTypes.Http);
                 }
                 return AddRoute(run, methods);
             });
@@ -278,7 +278,7 @@ namespace KScript.Http
         };
 
         internal static RequestContext Context(ElementRun run) =>
-            RequestContext.Current(run.Host) ?? throw run.Error($"<{run.Element.Name}> only works in route files served by kscript serve (or listed by kscript routes).", null, "Context");
+            RequestContext.Current(run.Host) ?? throw run.Error($"<{run.Element.Name}> only works in route files served by kscript serve (or listed by kscript routes).", null, ErrorTypes.Context);
 
         private static bool? RunRoutes(ElementRun run)
         {
@@ -305,9 +305,9 @@ namespace KScript.Http
             bool inline = run.Element.ChildElements.Any() || run.Element.Children.OfType<MarkupText>().Any(t => !t.IsWhitespace);
             int answers = (to != null ? 1 : 0) + (view != null ? 1 : 0) + (redirect != null ? 1 : 0) + (inline ? 1 : 0);
             if (answers == 0)
-                throw run.Error($"<{run.Element.Name}> needs something to answer with: to=\"controller.action\", view=\"page.html\", redirect=\"/somewhere\", or statements inside it.", null, "Http");
+                throw run.Error($"<{run.Element.Name}> needs something to answer with: to=\"controller.action\", view=\"page.html\", redirect=\"/somewhere\", or statements inside it.", null, ErrorTypes.Http);
             if (answers > 1)
-                throw run.Error($"<{run.Element.Name}> has more than one answer. Use only one of to, view, redirect or statements inside it.", null, "Http");
+                throw run.Error($"<{run.Element.Name}> has more than one answer. Use only one of to, view, redirect or statements inside it.", null, ErrorTypes.Http);
 
             RoutePattern pattern;
             try
@@ -316,7 +316,7 @@ namespace KScript.Http
             }
             catch (KScriptException ex)
             {
-                throw run.Error(ex.Words, "path", "Http");
+                throw run.Error(ex.Words, "path", ErrorTypes.Http);
             }
 
             var middleware = ctx.MiddlewareFor(run).ToList();
@@ -325,11 +325,11 @@ namespace KScript.Http
             AddCaching(run, middleware);
             string can = run.Raw("can")?.Trim();
             if (can != null && to == null)
-                throw run.Error($"can: {can} needs a controller that takes the model, such as to: @posts.update with fn update(post: Post). In a view, use @inject(can: {can}) or @authorize().", "can", "Http");
+                throw run.Error($"can: {can} needs a controller that takes the model, such as to: @posts.update with fn update(post: Post). In a view, use @inject(can: {can}) or @authorize().", "can", ErrorTypes.Http);
             string name = run.Raw("name")?.Trim();
             object data = run.Has("data") ? Values.Unwrap(run.Eval("data")) : null;
             if (run.Has("data") && data is not Record { Type.Kind: null })
-                throw run.Error("Route data must be a value of a declared record, such as NavigationData(order: 10).", "data", "Type");
+                throw run.Error("Route data must be a value of a declared record, such as NavigationData(order: 10).", "data", ErrorTypes.Type);
             ctx.Add(run, new Route
             {
                 Methods = methods,
@@ -377,7 +377,7 @@ namespace KScript.Http
                 }
                 catch (KScriptException ex)
                 {
-                    throw run.Error(ex.Words, "cache", "Http");
+                    throw run.Error(ex.Words, "cache", ErrorTypes.Http);
                 }
             }
             if (run.Flag("etag")) middleware.Add(new MiddlewareRef("etag", null, null));
@@ -400,16 +400,16 @@ namespace KScript.Http
             RequestContext ctx = Context(run);
             string to = run.RequiredRaw("to").Trim();
             if (!run.Module.TryGetAlias(to, out ImportNamespace controller) || controller.Module == null)
-                throw run.Error($"<Resource to=\"{to}\"> names a controller script imported with as=\"{to}\": <import path=\"controllers/{to}.ks.xml\" as=\"{to}\" />.", "to", "Http");
+                throw run.Error($"<Resource to=\"{to}\"> names a controller script imported with as=\"{to}\": <import path=\"controllers/{to}.ks.xml\" as=\"{to}\" />.", "to", ErrorTypes.Http);
             HashSet<string> only = Names(run.Raw("only")), except = Names(run.Raw("except"));
             foreach (string action in only.Concat(except).Where(a => !ResourceActions.Any(r => r.Action == a)))
-                throw run.Error($"'{action}' isn't a resource action. Actions: {string.Join(", ", ResourceActions.Select(r => r.Action))}.", only.Contains(action) ? "only" : "except", "Http");
+                throw run.Error($"'{action}' isn't a resource action. Actions: {string.Join(", ", ResourceActions.Select(r => r.Action))}.", only.Contains(action) ? "only" : "except", ErrorTypes.Http);
 
             string param = run.Raw("param")?.Trim() ?? "id";
             string modelName = run.Raw("model")?.Trim();
             RecordType model = null;
             if (modelName != null && (!run.Scope.TryGet(modelName, out object declared) || (model = declared as RecordType)?.Tag is not IRecordKind))
-                throw run.Error($"There is no model called {modelName} here. Import the file that declares it.", "model", "Http");
+                throw run.Error($"There is no model called {modelName} here. Import the file that declares it.", "model", ErrorTypes.Http);
             string prefix = (run.Raw("name")?.Trim() ?? to) + ".";
             var middleware = ctx.MiddlewareFor(run).ToList();
             AddCsrf(run, ctx, middleware);
@@ -421,7 +421,7 @@ namespace KScript.Http
                 if (except.Contains(action)) continue;
                 if (!controller.TryGet(action, out object fn) || fn is not ICallable callable)
                 {
-                    if (only.Contains(action)) throw run.Error($"{controller.Display} has no {action} function for <Resource only=\"...{action}\">.", "only", "Http");
+                    if (only.Contains(action)) throw run.Error($"{controller.Display} has no {action} function for <Resource only=\"...{action}\">.", "only", ErrorTypes.Http);
                     continue;
                 }
                 ctx.Add(run, new Route
@@ -468,16 +468,16 @@ namespace KScript.Http
                 if (!run.Module.TryGetAlias(alias, out ImportNamespace ns))
                 {
                     string close = Values.Closest(alias, run.Module.AliasNames);
-                    throw run.Error(Wording.Of($"Nothing is imported as '{alias}'. Import the controller with <import path=\"controllers/{alias}{ScriptFiles.Code}\" as=\"{alias}\" />.") + (close != null ? $" Did you mean {close}?" : string.Empty), attribute, "Http");
+                    throw run.Error(Wording.Of($"Nothing is imported as '{alias}'. Import the controller with <import path=\"controllers/{alias}{ScriptFiles.Code}\" as=\"{alias}\" />.") + (close != null ? $" Did you mean {close}?" : string.Empty), attribute, ErrorTypes.Http);
                 }
                 if (ns.TryGet(member, out object found))
                 {
                     if (found is ICallable fn) return Check(fn);
                     if (found is CommandDefinition cmd) return Check(Command(run.Interpreter, cmd), cmd.Info.Signatures);
-                    throw run.Error($"{ns.Display}'s '{member}' is {Values.Describe(found)}, not a function.", attribute, "Http");
+                    throw run.Error($"{ns.Display}'s '{member}' is {Values.Describe(found)}, not a function.", attribute, ErrorTypes.Http);
                 }
                 string suggestion = Values.Closest(member, ns.Names);
-                throw run.Error($"{ns.Display} has no function '{member}'." + (suggestion != null ? $" Did you mean {alias}.{suggestion}?" : $" It exports: {string.Join(", ", ns.Names)}."), attribute, "Http");
+                throw run.Error($"{ns.Display} has no function '{member}'." + (suggestion != null ? $" Did you mean {alias}.{suggestion}?" : $" It exports: {string.Join(", ", ns.Names)}."), attribute, ErrorTypes.Http);
             }
 
             if (run.Scope.TryGet(name, out object value) && value is ICallable callable) return Check(callable);
@@ -485,7 +485,7 @@ namespace KScript.Http
                 return Check(Command(run.Interpreter, command), command.Info.Signatures);
             string near = Values.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && f is ICallable));
             throw run.Error(Wording.Of($"No function named '{name}'. Declare it with <fn name=\"{name}\"> or import a controller (<import path=\"...\" as=\"people\" /> then people.{name}).")
-                + (near != null ? $" Did you mean {near}?" : string.Empty), attribute, "Http");
+                + (near != null ? $" Did you mean {near}?" : string.Empty), attribute, ErrorTypes.Http);
 
             ICallable Check(ICallable fn, IReadOnlyList<Signature> signatures = null)
             {
@@ -493,7 +493,7 @@ namespace KScript.Http
                 if (fn is UserFunction user)
                     signatures = new[] { user.PositionalSignature };
                 if (signatures != null && !signatures.Any(s => s.AcceptsPositionalCall(contract)))
-                    throw run.Error($"Middleware '{name}' must accept {contract.FunctionLabel}.", attribute, "Http");
+                    throw run.Error($"Middleware '{name}' must accept {contract.FunctionLabel}.", attribute, ErrorTypes.Http);
                 return fn;
             }
         }
@@ -530,7 +530,7 @@ namespace KScript.Http
 
         private static object View(CallContext c)
         {
-            RequestContext ctx = RequestContext.Current(c.Host) ?? throw c.Error("@view() works while kscript serve handles a request.", "Http");
+            RequestContext ctx = RequestContext.Current(c.Host) ?? throw c.Error("@view() works while kscript serve handles a request.", ErrorTypes.Http);
             var data = new Dictionary<string, object>(StringComparer.Ordinal);
             if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map)
             {

@@ -68,13 +68,13 @@ namespace KScript.Net
                     }
                     catch (KScriptException ex)
                     {
-                        throw new KScriptException($"The response from {Url} isn't JSON ({ex.Message}).", "Format");
+                        throw new KScriptException($"The response from {Url} isn't JSON ({ex.Message}).", ErrorTypes.Format);
                     }
                     object type = call.Arg(0, "as");
                     result = type == null ? data : Shapes.MapAs(call.Interpreter, data, type, $"The response from {Url}", call.Scope, call.Module);
                     return true;
                 case "check":
-                    if (!Ok) throw new KScriptException($"{Url} answered {Status} {Reason}.", "Network") { Fields = { ["status"] = (double)Status } };
+                    if (!Ok) throw new KScriptException($"{Url} answered {Status} {Reason}.", ErrorTypes.Network) { Fields = { ["status"] = (double)Status } };
                     result = this;
                     return true;
                 default:
@@ -220,18 +220,18 @@ namespace KScript.Net
                 c.Host.CheckWrite("@download()");
                 if (File.Exists(to) && c.Has(2, "overwrite") && !Values.Truthy(c.Arg(2, "overwrite"))) return to;
                 if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                    throw c.Error($"'{url}' isn't an http:// or https:// address.", "Argument");
+                    throw c.Error($"'{url}' isn't an http:// or https:// address.", ErrorTypes.Argument);
                 if (c.Host.Items.GetValueOrDefault(HttpStubKey) is ICallable stub)
                 {
                     ResponseValue reply = StubResponse(c, stub, uri, "GET", new Dictionary<string, object>());
-                    if (!reply.Ok) throw c.Error($"{url} answered {reply.Status} {reply.Reason}.", "Network");
+                    if (!reply.Ok) throw c.Error($"{url} answered {reply.Status} {reply.Reason}.", ErrorTypes.Network);
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
                     File.WriteAllBytes(to, reply.BinaryBody);
                     return to;
                 }
                 using HttpResponseMessage response = Client.Value.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, c.Interpreter.Options.Cancellation).GetAwaiter().GetResult();
                 if (!response.IsSuccessStatusCode)
-                    throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", "Network");
+                    throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Network);
                 string dir = Path.GetDirectoryName(to);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 using (Stream body = response.Content.ReadAsStream())
@@ -274,7 +274,7 @@ namespace KScript.Net
         private static string WithQuery(CallContext c, string url, Dictionary<string, object> options)
         {
             if (options.GetValueOrDefault("query") is not object given || given == null) return url;
-            if (Values.Unwrap(given) is not Dictionary<string, object> query) throw c.Error("query: must be a map, such as { page: 2 }.", "Type");
+            if (Values.Unwrap(given) is not Dictionary<string, object> query) throw c.Error("query: must be a map, such as { page: 2 }.", ErrorTypes.Type);
             string text = QueryString(query);
             if (text.Length == 0) return url;
             int hash = url.IndexOf('#');
@@ -287,7 +287,7 @@ namespace KScript.Net
         private static string BodyEncoding(CallContext c, Dictionary<string, object> options)
         {
             string encoding = options.GetValueOrDefault("encoding") is object e && e != null ? Values.ToStr(e).Trim().ToLowerInvariant() : "json";
-            if (encoding is not ("json" or "form" or "multipart")) throw c.Error($"encoding: must be json, form or multipart, not '{encoding}'.", "Argument");
+            if (encoding is not ("json" or "form" or "multipart")) throw c.Error($"encoding: must be json, form or multipart, not '{encoding}'.", ErrorTypes.Argument);
             return encoding;
         }
 
@@ -298,7 +298,7 @@ namespace KScript.Net
         private static HttpContent FormBody(CallContext c, object body, string encoding)
         {
             if (Values.Unwrap(body) is not Dictionary<string, object> map)
-                throw c.Error($"encoding: {encoding} sends a map of fields, such as post: {{ grant_type: 'client_credentials' }}.", "Type");
+                throw c.Error($"encoding: {encoding} sends a map of fields, such as post: {{ grant_type: 'client_credentials' }}.", ErrorTypes.Type);
             if (encoding == "form")
                 return new FormUrlEncodedContent(Pairs(map).Select(kv => new KeyValuePair<string, string>(kv.Key, Values.ToStr(kv.Value))).ToList());
             var multipart = new MultipartFormDataContent();
@@ -330,12 +330,12 @@ namespace KScript.Net
             var options = c.Arg(1) == null ? new Dictionary<string, object>(StringComparer.Ordinal) : new Dictionary<string, object>(c.Map(1), StringComparer.Ordinal);
             // The method and body are named arguments now: @api($url, post: $note), not options: { method: 'POST', body: $note }.
             if (options.ContainsKey("method") || options.ContainsKey("body"))
-                throw c.Error("@api() takes the method and body as one argument: post: $body, put: $body, patch: $body or delete: true, not options: { method:, body: }.", "Argument");
+                throw c.Error("@api() takes the method and body as one argument: post: $body, put: $body, patch: $body or delete: true, not options: { method:, body: }.", ErrorTypes.Argument);
             object Named(string name) => c.Arg(2 + Array.IndexOf(ApiShorthands, name), name);
             bool Given(string name) => c.Has(2 + Array.IndexOf(ApiShorthands, name), name);
             void Set(string option, object value, string shorthand)
             {
-                if (options.ContainsKey(option)) throw c.Error($"@api() was given {option} twice: in options and as {shorthand}:. Give it once.", "Argument");
+                if (options.ContainsKey(option)) throw c.Error($"@api() was given {option} twice: in options and as {shorthand}:. Give it once.", ErrorTypes.Argument);
                 options[option] = value;
             }
             // post: null and delete: false send nothing, so a helper can pass its own arguments straight on.
@@ -352,7 +352,7 @@ namespace KScript.Net
             {
                 var headers = options.GetValueOrDefault("headers") is Dictionary<string, object> given ? new Dictionary<string, object>(given, StringComparer.Ordinal) : new Dictionary<string, object>(StringComparer.Ordinal);
                 if (headers.Keys.Any(k => k.Equals("Authorization", StringComparison.OrdinalIgnoreCase)))
-                    throw c.Error("@api() was given an Authorization header and bearer:. Give it once.", "Argument");
+                    throw c.Error("@api() was given an Authorization header and bearer:. Give it once.", ErrorTypes.Argument);
                 headers["Authorization"] = "Bearer " + Values.ToStr(Named("bearer"));
                 options["headers"] = headers;
             }
@@ -362,7 +362,7 @@ namespace KScript.Net
             if (Given("query")) Set("query", Named("query"), "query");
             ResponseValue response = Api(c, c.Str(0), options);
             if (!Given("as")) return response;
-            if (!response.Ok) throw new KScriptException($"{response.Url} answered {response.Status} {response.Reason}.", "Network") { Fields = { ["status"] = (double)response.Status } };
+            if (!response.Ok) throw new KScriptException($"{response.Url} answered {response.Status} {response.Reason}.", ErrorTypes.Network) { Fields = { ["status"] = (double)response.Status } };
             object data;
             try
             {
@@ -370,7 +370,7 @@ namespace KScript.Net
             }
             catch (KScriptException ex)
             {
-                throw new KScriptException($"The response from {response.Url} isn't JSON ({ex.Message}).", "Format");
+                throw new KScriptException($"The response from {response.Url} isn't JSON ({ex.Message}).", ErrorTypes.Format);
             }
             return Shapes.MapAs(c.Interpreter, data, Named("as"), $"The response from {response.Url}", c.Scope, c.Module);
         }
@@ -380,20 +380,20 @@ namespace KScript.Net
             url = WithQuery(c, url, options);
             if (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)) return Local(c, url, options);
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                throw c.Error($"@api() needs an http:// or https:// address, or a path on this app such as '/api/notes', but got '{url}'.", "Argument");
+                throw c.Error($"@api() needs an http:// or https:// address, or a path on this app such as '/api/notes', but got '{url}'.", ErrorTypes.Argument);
 
             string method = options.TryGetValue("method", out object m) && m != null ? Values.ToStr(m).ToUpperInvariant() : "GET";
-            if (!IsToken(method)) throw c.Error($"method '{method}' isn't an HTTP method. Use GET, POST, PUT, PATCH or DELETE.", "Argument");
+            if (!IsToken(method)) throw c.Error($"method '{method}' isn't an HTTP method. Use GET, POST, PUT, PATCH or DELETE.", ErrorTypes.Argument);
             double retries = options.GetValueOrDefault("retries") is object count ? Values.ToNumber(count, "retries") : 0;
             if (retries < 0 || retries > 10 || retries != Math.Truncate(retries))
-                throw c.Error("retries must be a whole number from 0 to 10.", "Argument");
+                throw c.Error("retries must be a whole number from 0 to 10.", ErrorTypes.Argument);
             if (retries > 0 && method is not ("GET" or "HEAD" or "OPTIONS"))
-                throw c.Error("Automatic retries require GET, HEAD, or OPTIONS.", "Argument");
+                throw c.Error("Automatic retries require GET, HEAD, or OPTIONS.", ErrorTypes.Argument);
             double seconds = options.TryGetValue("timeout", out object t) && t != null ? Duration.Seconds(t, "timeout") : 100;
             double delay = options.GetValueOrDefault("retry_delay") is object wait ? Duration.Seconds(wait, "retry_delay") : 0.1;
             if (delay < 0 || seconds <= 0 || !double.IsFinite(seconds) || !double.IsFinite(delay))
-                throw c.Error("timeout must be positive and retry_delay must be nonnegative.", "Argument");
-            if (seconds > MaxWait || delay > MaxWait) throw c.Error("timeout and retry_delay can be at most 24 days.", "Argument");
+                throw c.Error("timeout must be positive and retry_delay must be nonnegative.", ErrorTypes.Argument);
+            if (seconds > MaxWait || delay > MaxWait) throw c.Error("timeout and retry_delay can be at most 24 days.", ErrorTypes.Argument);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Interpreter.Options.Cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
             try
@@ -412,7 +412,7 @@ namespace KScript.Net
             }
             catch (OperationCanceledException) when (!c.Interpreter.Options.Cancellation.IsCancellationRequested)
             {
-                throw new KScriptException($"{url} didn't answer within {seconds} seconds.", "Timeout");
+                throw new KScriptException($"{url} didn't answer within {seconds} seconds.", ErrorTypes.Timeout);
             }
         }
 
@@ -461,7 +461,7 @@ namespace KScript.Net
                     defaultType = json ? "application/json" : "text/plain; charset=utf-8";
                 }
                 if (!MediaTypeHeaderValue.TryParse(contentType ?? defaultType, out MediaTypeHeaderValue type))
-                    throw c.Error($"Content-Type '{contentType}' isn't a content type. Write one such as application/json.", "Argument");
+                    throw c.Error($"Content-Type '{contentType}' isn't a content type. Write one such as application/json.", ErrorTypes.Argument);
                 request.Content.Headers.ContentType = type;
             }
             return SendRequest(c, uri, request, stop);
@@ -480,7 +480,7 @@ namespace KScript.Net
             }
             catch (HttpRequestException ex)
             {
-                throw new KScriptException($"Couldn't reach {uri}: {ex.Message}", "Network");
+                throw new KScriptException($"Couldn't reach {uri}: {ex.Message}", ErrorTypes.Network);
             }
         }
 
@@ -499,18 +499,18 @@ namespace KScript.Net
             string body = string.Empty;
             string encoding = BodyEncoding(c, options);
             if (options.TryGetValue("body", out object b) && b != null && encoding == "multipart")
-                throw c.Error("Multipart bodies are sent to outbound addresses. Call your own routes with encoding: form or json.", "Argument");
+                throw c.Error("Multipart bodies are sent to outbound addresses. Call your own routes with encoding: form or json.", ErrorTypes.Argument);
             if (options.TryGetValue("body", out object form) && form != null && encoding == "form")
             {
                 if (Values.Unwrap(form) is not Dictionary<string, object> fields)
-                    throw c.Error("encoding: form sends a map of fields, such as post: { name: 'Ann' }.", "Type");
+                    throw c.Error("encoding: form sends a map of fields, such as post: { name: 'Ann' }.", ErrorTypes.Type);
                 body = QueryString(fields);
                 headers.TryAdd("content-type", "application/x-www-form-urlencoded");
             }
             else if (options.TryGetValue("body", out b) && b != null)
             {
                 if (Base64Type.TryDecodeBytes(b, out _))
-                    throw c.Error("Binary request bodies are supported for outbound HTTP requests.", "Argument");
+                    throw c.Error("Binary request bodies are supported for outbound HTTP requests.", ErrorTypes.Argument);
                 bool json = Values.Unwrap(b) is Dictionary<string, object> or List<object>;
                 body = json ? Values.ToJson(b) : Values.ToStr(b);
                 headers.TryAdd("content-type", json ? "application/json" : "text/plain; charset=utf-8");
@@ -540,7 +540,7 @@ namespace KScript.Net
             };
             LocalResponse response = LocalRequests.Send(c.Host, c.Module?.Directory ?? c.Host.WorkingDirectory, request);
             if (response == null)
-                throw c.Error($"@api('{url}') asks this app for a path, but this script isn't in a project with routes. Give a full http:// address instead.", "Network");
+                throw c.Error($"@api('{url}') asks this app for a path, but this script isn't in a project with routes. Give a full http:// address instead.", ErrorTypes.Network);
             return new ResponseValue(url, response.Status, response.Reason, response.Body,
                 new Dictionary<string, object>(response.Headers, StringComparer.OrdinalIgnoreCase), response.BodyBytes);
         }
@@ -563,14 +563,14 @@ namespace KScript.Net
             this.client = client;
             string address = c.Need("url");
             if (!Uri.TryCreate(address, UriKind.Absolute, out url) || (url.Scheme != "http" && url.Scheme != "https"))
-                throw new KScriptException($"{c.Where}: url should be an http or https address, but is '{address}'.", "Config");
+                throw new KScriptException($"{c.Where}: url should be an http or https address, but is '{address}'.", ErrorTypes.Config);
             if (c.Get("headers") is object h)
             {
-                if (h is not Dictionary<string, object> map) throw new KScriptException($"{c.Where}: headers should be a map, such as {{ Authorization: 'Bearer ...' }}.", "Config");
+                if (h is not Dictionary<string, object> map) throw new KScriptException($"{c.Where}: headers should be a map, such as {{ Authorization: 'Bearer ...' }}.", ErrorTypes.Config);
                 foreach (var kv in map) headers[kv.Key] = Values.ToStr(kv.Value);
             }
             double size = c.Get("batch") is object b ? Values.ToNumber(b, $"{c.Where} batch") : 20;
-            if (size < 1) throw new KScriptException($"{c.Where}: batch should be 1 or more.", "Config");
+            if (size < 1) throw new KScriptException($"{c.Where}: batch should be 1 or more.", ErrorTypes.Config);
             batch = (int)size;
         }
 
@@ -598,7 +598,7 @@ namespace KScript.Net
             foreach (var kv in headers) request.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             using HttpResponseMessage response = client.Send(request, cancel.Token);
-            if (!response.IsSuccessStatusCode) throw new KScriptException($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", "Http");
+            if (!response.IsSuccessStatusCode) throw new KScriptException($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Http);
         }
     }
 }

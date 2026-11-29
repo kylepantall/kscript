@@ -40,7 +40,7 @@ namespace KScript.Data
             RecordType owner = record.Type.MethodOwner(hook, method);
             Scope scope = CatchClauses.BindReceiver(owner.Closure, record, recordFields: true);
             UserFunction fn = call.Interpreter.DeclareFunction(method, scope, owner.Module, record.Type.Catches, record);
-            if (fn.Parameters.Count > 0) throw new KScriptException(TakesNothing(hook), "Syntax");
+            if (fn.Parameters.Count > 0) throw new KScriptException(TakesNothing(hook), ErrorTypes.Syntax);
             call.Interpreter.Call(fn, Array.Empty<object>(), null, call.Scope, call.Module);
         }
     }

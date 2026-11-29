@@ -39,7 +39,7 @@ namespace KScript.Queueing
         public static RecordType Declare(ElementRun run)
         {
             string name = run.VariableName("name");
-            if (!char.IsUpper(name[0])) throw run.Error($"Event names start with a capital letter, like types: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", "Syntax");
+            if (!char.IsUpper(name[0])) throw run.Error($"Event names start with a capital letter, like types: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", ErrorTypes.Syntax);
             var type = new RecordType(name, run.Raw("description"), ExtraKeys.Error, run.Scope, run.Module);
             Shapes.AddFields(run, type, rulesAndMethods: true);
             EventTypes.AddOrUpdate(type, true);
@@ -81,7 +81,7 @@ namespace KScript.Queueing
             foreach (FieldDefinition field in job.Fields.Fields)
             {
                 if (type.Field(field.Name) == null && !field.Optional && !field.Computed)
-                    throw run.Error(JobFieldMissing(job.Name, type.Name, field.Name), "listens_to", "Syntax");
+                    throw run.Error(JobFieldMissing(job.Name, type.Name, field.Name), "listens_to", ErrorTypes.Syntax);
             }
             Listeners listeners = For(run.Interpreter, type.Name);
             listeners.Jobs.RemoveAll(j => j.Name == job.Name && j.File == job.File);
@@ -94,9 +94,9 @@ namespace KScript.Queueing
         private static RecordType EventNamed(ElementRun run, string name, string attribute = "for")
         {
             if (string.IsNullOrEmpty(name) || !run.Scope.TryGet(name, out object value) || value is not RecordType type)
-                throw run.Error($"There's no event called {name}. Declare it with event {name} {{ }} (in events/), and import it here.", attribute, "Name");
+                throw run.Error($"There's no event called {name}. Declare it with event {name} {{ }} (in events/), and import it here.", attribute, ErrorTypes.Name);
             if (!IsEvent(type))
-                throw run.Error($"{name} isn't an event. Declare it with event {name} {{ }} instead of type.", attribute, "Type");
+                throw run.Error($"{name} isn't an event. Declare it with event {name} {{ }} instead of type.", attribute, ErrorTypes.Type);
             return type;
         }
 
@@ -108,7 +108,7 @@ namespace KScript.Queueing
         }
 
         private static KScriptException Located(MarkupElement e, string message) =>
-            new KScriptException(message, "Syntax") { Offset = e.NameSpan.Start };
+            new KScriptException(message, ErrorTypes.Syntax) { Offset = e.NameSpan.Start };
 
         /// <summary>
         /// <c>@dispatch_event(OrderPlaced(order_id: 7))</c>: runs each listener function with the event, in the order
@@ -118,7 +118,7 @@ namespace KScript.Queueing
         {
             object value = Values.Unwrap(call.Arg(0, "event"));
             if (value is not Record record || !IsEvent(record.Type))
-                throw call.Error($"@dispatch_event() takes an event, such as @dispatch_event(OrderPlaced(order_id: 7)), not {Values.Describe(value)}. Declare one with event OrderPlaced {{ order_id: int }}.", "Type");
+                throw call.Error($"@dispatch_event() takes an event, such as @dispatch_event(OrderPlaced(order_id: 7)), not {Values.Describe(value)}. Declare one with event OrderPlaced {{ order_id: int }}.", ErrorTypes.Type);
             LoadProject(call);
             Registry registry = Registries.GetOrCreateValue(call.Interpreter);
             if (!registry.ByEvent.TryGetValue(record.Type.Name, out Listeners listeners)) return 0d;

@@ -28,7 +28,7 @@ namespace KScript.Auth
         {
             value = null;
             if (name != "token") return false;
-            value = (Auth ?? throw new KScriptException("$session.token works while kscript serve handles a request.", "Context")).CsrfToken;
+            value = (Auth ?? throw new KScriptException("$session.token works while kscript serve handles a request.", ErrorTypes.Context)).CsrfToken;
             return true;
         }
 
@@ -40,7 +40,7 @@ namespace KScript.Auth
 
         internal object Invoke(CallContext c, string name)
         {
-            AuthRequest auth = Auth ?? throw c.Error($"$session{c.Display} works while kscript serve handles a request.", "Context");
+            AuthRequest auth = Auth ?? throw c.Error($"$session{c.Display} works while kscript serve handles a request.", ErrorTypes.Context);
             switch (name)
             {
                 case "get": return auth.Has(Key(c)) ? auth.Get(Key(c)) : c.Arg(1);
@@ -59,14 +59,14 @@ namespace KScript.Auth
                 case "clear": return (double)auth.Clear();
                 case "all": return auth.All();
                 case "regenerate": auth.Regenerate(); return null;
-                default: throw c.Error($"$session has no method ->{name}().", "Name");
+                default: throw c.Error($"$session has no method ->{name}().", ErrorTypes.Name);
             }
         }
 
         private static string Key(CallContext c)
         {
             string key = c.Str(0);
-            if (string.IsNullOrEmpty(key) || key.StartsWith('_')) throw c.Error($"'{key}' can't be a session key. Use a name such as 'cart' (names starting with _ are kept for KScript.Auth).", "Argument");
+            if (string.IsNullOrEmpty(key) || key.StartsWith('_')) throw c.Error($"'{key}' can't be a session key. Use a name such as 'cart' (names starting with _ are kept for KScript.Auth).", ErrorTypes.Argument);
             return key;
         }
 
@@ -105,7 +105,7 @@ namespace KScript.Auth
 
         /// <summary>The request's sign-in state, or an error when there is no request.</summary>
         internal static AuthRequest Need(CallContext c) =>
-            AuthRequest.Current(c.Host) ?? throw c.Error($"{c.Display} works while kscript serve handles a request (in a route's controller, middleware or a page).", "Context");
+            AuthRequest.Current(c.Host) ?? throw c.Error($"{c.Display} works while kscript serve handles a request (in a route's controller, middleware or a page).", ErrorTypes.Context);
 
         /// <summary>The app's sign-in state for a call: the request's app, else the one for the script's folder.</summary>
         /// <summary>A script KScript.Auth ships, from its embedded resources.</summary>
@@ -384,12 +384,12 @@ namespace KScript.Auth
             AuthApp app = App(c);
             string userId = UserStore.IdOf(c.Arg(0, "user"), "@verification_token()");
             Dictionary<string, object> record = new UserStore(app).Record(userId)
-                ?? throw c.Error($"There is no user with the id '{userId}'. Verification tokens are for the app's users (@register()).", "NotFound");
+                ?? throw c.Error($"There is no user with the id '{userId}'. Verification tokens are for the app's users (@register()).", ErrorTypes.NotFound);
             double seconds = 60 * 60;
             if (c.Has(1, "expires") && c.Arg(1, "expires") != null)
             {
                 seconds = Duration.Seconds(c.Arg(1, "expires"), "expires");
-                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 1h or 7d.", "Argument");
+                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 1h or 7d.", ErrorTypes.Argument);
             }
             long expires = (long)Math.Ceiling(AuthApp.Now() + seconds);
             string payload = userId + "." + expires.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -447,7 +447,7 @@ namespace KScript.Auth
             AuthApp app = App(c);
             string userId = UserStore.IdOf(c.Arg(0, "user"), "@api_token()");
             if (new UserStore(app).Record(userId) == null)
-                throw c.Error($"There is no user with the id '{userId}'. API tokens are for the app's users (@register()).", "NotFound");
+                throw c.Error($"There is no user with the id '{userId}'. API tokens are for the app's users (@register()).", ErrorTypes.NotFound);
             string token = "ks_" + AuthApp.NewSecret();
             var record = new Dictionary<string, object>
             {
@@ -460,7 +460,7 @@ namespace KScript.Auth
             if (c.Has(2, "expires") && c.Arg(2, "expires") != null)
             {
                 double seconds = Duration.Seconds(c.Arg(2, "expires"), "expires");
-                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 12h or 30d.", "Argument");
+                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 12h or 30d.", ErrorTypes.Argument);
                 record["expires"] = AuthApp.Now() + seconds;
                 record["expires_at"] = AuthApp.Clock().AddSeconds(seconds).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
             }

@@ -135,7 +135,7 @@ namespace KScript.Style
         {
             null => null,
             Dictionary<string, object> map => map,
-            _ => throw new KScriptException($"{where} should be a map, such as {{ brand: '#3355ff' }}, but got {Values.Describe(value)}.", "Argument"),
+            _ => throw new KScriptException($"{where} should be a map, such as {{ brand: '#3355ff' }}, but got {Values.Describe(value)}.", ErrorTypes.Argument),
         };
 
         private static void Flatten(Dictionary<string, object> map, string prefix, List<string> lines)
@@ -162,7 +162,7 @@ namespace KScript.Style
                     foreach (var point in mine) points[point.Key] = point.Value;
                 }
                 if (!points.TryGetValue(name, out object px))
-                    throw new KScriptException($"There is no breakpoint '{name}'. Breakpoints: {string.Join(", ", points.Keys)}. Set your own with <let name=\"breakpoints\" value=\"{{ md: 800 }}\" />.", "Argument");
+                    throw new KScriptException($"There is no breakpoint '{name}'. Breakpoints: {string.Join(", ", points.Keys)}. Set your own with <let name=\"breakpoints\" value=\"{{ md: 800 }}\" />.", ErrorTypes.Argument);
                 return Values.ToNumber(px, $"$breakpoints.{name}");
             }
             return Values.ToNumber(value is string s ? s.Replace("px", string.Empty) : value, $"@{c.Name}()");
@@ -171,7 +171,7 @@ namespace KScript.Style
         private static double Base(CallContext c)
         {
             double size = c.Has(1) ? c.Num(1) : 16;
-            if (!(size > 0) || double.IsInfinity(size)) throw c.Error($"{c.Display} needs a base above 0, not {Values.FormatNumber(size)}.", "Argument");
+            if (!(size > 0) || double.IsInfinity(size)) throw c.Error($"{c.Display} needs a base above 0, not {Values.FormatNumber(size)}.", ErrorTypes.Argument);
             return size;
         }
 
@@ -183,7 +183,7 @@ namespace KScript.Style
         {
             double min = c.Num(0), max = c.Num(1);
             double from = c.Has(2) ? Width(c, 2) : 640, to = c.Has(3) ? Width(c, 3) : 1280;
-            if (to <= from) throw new KScriptException("@fluid() needs the second screen width to be larger than the first.", "Argument");
+            if (to <= from) throw new KScriptException("@fluid() needs the second screen width to be larger than the first.", ErrorTypes.Argument);
             double slope = (max - min) / (to - from);
             double intercept = min - slope * from;
             string lo = Num(Math.Min(min, max) / 16) + "rem", hi = Num(Math.Max(min, max) / 16) + "rem";

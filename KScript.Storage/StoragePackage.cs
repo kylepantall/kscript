@@ -48,10 +48,10 @@ namespace KScript.Storage
         /// <summary>The full path of a name inside the folder. Throws when the name would leave it.</summary>
         public string Resolve(string name)
         {
-            if (string.IsNullOrWhiteSpace(name)) throw new KScriptException("The file name is empty. Give a name inside the folder, such as 'settings.json'.", "Argument");
+            if (string.IsNullOrWhiteSpace(name)) throw new KScriptException("The file name is empty. Give a name inside the folder, such as 'settings.json'.", ErrorTypes.Argument);
             string relative = name.Trim().Replace('\\', '/');
             if (System.IO.Path.IsPathRooted(relative) || relative.Split('/').Contains(".."))
-                throw new KScriptException($"'{name}' isn't inside the app's {Kind} folder. Use a name such as 'settings.json' or 'notes/today.txt'.", "Permission");
+                throw new KScriptException($"'{name}' isn't inside the app's {Kind} folder. Use a name such as 'settings.json' or 'notes/today.txt'.", ErrorTypes.Permission);
             return System.IO.Path.GetFullPath(System.IO.Path.Combine(Path, relative));
         }
 
@@ -132,7 +132,7 @@ namespace KScript.Storage
         private object WriteBytes(CallContext call)
         {
             call.Host.CheckWrite("->write_bytes()");
-            if (!Base64Type.TryDecodeBytes(call.Need(1), out byte[] bytes)) throw call.Error("bytes must be a base64 value, such as an upload's .bytes or @read_bytes(path).", "Type");
+            if (!Base64Type.TryDecodeBytes(call.Need(1), out byte[] bytes)) throw call.Error("bytes must be a base64 value, such as an upload's .bytes or @read_bytes(path).", ErrorTypes.Type);
             string path = Resolve(call.Str(0));
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
             string temp = path + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -154,13 +154,13 @@ namespace KScript.Storage
             call.Host.CheckWrite($"->{call.Name}()");
             string from = Resolve(call.Str(0)), to = Resolve(call.Str(1));
             bool isFolder = Directory.Exists(from);
-            if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no '{call.Str(0)}' in the app's {Kind} folder.", "FileNotFound");
+            if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no '{call.Str(0)}' in the app's {Kind} folder.", ErrorTypes.FileNotFound);
             if (string.Equals(from, to, StringComparison.Ordinal)) return null;
             if (isFolder && to.StartsWith(from.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                throw new KScriptException($"'{call.Str(0)}' can't be {(move ? "moved" : "copied")} into itself.", "Argument");
+                throw new KScriptException($"'{call.Str(0)}' can't be {(move ? "moved" : "copied")} into itself.", ErrorTypes.Argument);
             bool overwrite = call.Bool(2);
             if (!overwrite && (File.Exists(to) || Directory.Exists(to)))
-                throw new KScriptException($"'{call.Str(1)}' is already in the app's {Kind} folder. Add overwrite to replace it.", "IO");
+                throw new KScriptException($"'{call.Str(1)}' is already in the app's {Kind} folder. Add overwrite to replace it.", ErrorTypes.IO);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to));
             if (!isFolder)
             {
@@ -204,7 +204,7 @@ namespace KScript.Storage
             string pattern = regex == null && call.Has(0) && call.Arg(0) != null ? call.Str(0) : "*";
             string[] parts = pattern.Replace('\\', '/').Split('/');
             if (System.IO.Path.IsPathRooted(pattern) || pattern.StartsWith('/') || pattern.StartsWith('\\') || parts.Contains(".."))
-                throw new KScriptException($"'{pattern}' isn't inside the app's {Kind} folder. Use a pattern such as '*.json' or 'notes/*.txt'.", "Permission");
+                throw new KScriptException($"'{pattern}' isn't inside the app's {Kind} folder. Use a pattern such as '*.json' or 'notes/*.txt'.", ErrorTypes.Permission);
             // A pattern may name a folder first (notes/*.txt); one that isn't there has no files.
             if (parts.Length > 1 && !Directory.Exists(System.IO.Path.Combine(Path, string.Join('/', parts[..^1])))) return new List<object>();
             var option = call.Bool(1) ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;

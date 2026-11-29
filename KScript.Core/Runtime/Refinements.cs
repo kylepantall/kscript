@@ -100,11 +100,11 @@ namespace KScript.Runtime
                 if (name is "one_of" or "not")
                 {
                     value = PlainItems(attr.ValueText)
-                        ?? throw run.Error($"{name}=\"{attr.ValueText.Trim()}\" must list plain values, such as {name}=\"a, b\" or {name}=\"['a', 'b']\".", name, "Syntax");
+                        ?? throw run.Error($"{name}=\"{attr.ValueText.Trim()}\" must list plain values, such as {name}=\"a, b\" or {name}=\"['a', 'b']\".", name, ErrorTypes.Syntax);
                 }
                 options.Add(new KeyValuePair<string, object>(name, value));
             }
-            return FromOptions(options, out string error) ?? throw run.Error(error, "pattern", "Syntax");
+            return FromOptions(options, out string error) ?? throw run.Error(error, "pattern", ErrorTypes.Syntax);
         }
 
         private string Compile()
@@ -140,16 +140,16 @@ namespace KScript.Runtime
             switch (e.Name)
             {
                 case "validate":
-                    DecodedText test = e.GetAttribute("test")?.Value ?? throw run.Error($"<validate> needs a test: test=\"$value > 0\".", null, "Syntax");
+                    DecodedText test = e.GetAttribute("test")?.Value ?? throw run.Error($"<validate> needs a test: test=\"$value > 0\".", null, ErrorTypes.Syntax);
                     Validators.Add(new Validator(test, e.GetAttributeValue("message")));
                     return true;
                 case "normalize":
-                    if (!allowNormalize) throw run.Error($"<normalize> only goes in a type made with with=\"...\" from one other type, such as <type name=\"Slug\" with=\"string\">.", null, "Syntax");
-                    if (Normalize != null) throw run.Error($"A type can only have one <normalize>.", null, "Syntax");
-                    Normalize = e.GetAttribute("value")?.Value ?? throw run.Error($"<normalize> needs a value: value=\"$value->lower()\".", null, "Syntax");
+                    if (!allowNormalize) throw run.Error($"<normalize> only goes in a type made with with=\"...\" from one other type, such as <type name=\"Slug\" with=\"string\">.", null, ErrorTypes.Syntax);
+                    if (Normalize != null) throw run.Error($"A type can only have one <normalize>.", null, ErrorTypes.Syntax);
+                    Normalize = e.GetAttribute("value")?.Value ?? throw run.Error($"<normalize> needs a value: value=\"$value->lower()\".", null, ErrorTypes.Syntax);
                     if (run.Interpreter.GetParse(run.Module, Normalize, Interpreter.ParseMode.Expression).Root is LambdaNode lambda
                         && lambda.Parameters.Count != 1)
-                        throw Interpreter.Located(new KScriptException(CodeArguments.NormalizerArity, "Syntax"), run.Module, Normalize.ToSource(lambda.Span.Start));
+                        throw Interpreter.Located(new KScriptException(CodeArguments.NormalizerArity, ErrorTypes.Syntax), run.Module, Normalize.ToSource(lambda.Span.Start));
                     return true;
                 default:
                     return false;
@@ -166,7 +166,7 @@ namespace KScript.Runtime
             foreach (string rule in DatabaseRules)
             {
                 if (!Options.TryGetValue(rule, out object target) || target == null || value == null) continue;
-                if (DatabaseCheck == null) throw new KScriptException($"{rule}: asks the database, which needs import KScript.Data.", "Import");
+                if (DatabaseCheck == null) throw new KScriptException($"{rule}: asks the database, which needs import KScript.Data.", ErrorTypes.Import);
                 if (DatabaseCheck(interpreter, closure, module, rule, Values.ToStr(target), value) is string problem) yield return problem;
             }
             foreach (Validator v in Validators)
@@ -465,7 +465,7 @@ namespace KScript.Runtime
             switch (name)
             {
                 case "from":
-                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($value).", "Retired");
+                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($value).", ErrorTypes.Retired);
                 case "check":
                     result = Shapes.Problems(call.Interpreter, call.Arg(0), TypeRef.Of(this), Closure, Module);
                     return true;

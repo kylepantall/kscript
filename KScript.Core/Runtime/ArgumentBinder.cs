@@ -116,7 +116,7 @@ namespace KScript.Runtime
                     {
                         if (GroupProblem(call, signature, args, skipped) is string problem)
                         {
-                            first ??= new KScriptException(problem, "Argument");
+                            first ??= new KScriptException(problem, ErrorTypes.Argument);
                             continue;
                         }
                         var bound = new CallContext(call.Interpreter, call.Name, args, rest, call.Scope, call.Module, call.IsMethod, skipped)
@@ -145,7 +145,7 @@ namespace KScript.Runtime
                 if (parameter.FunctionSignature is Signature contract && (value != null || !parameter.Optional))
                 {
                     if (value is not ICallable handler)
-                        throw call.Error($"'{parameter.Name}' needs a function that accepts {contract.FunctionLabel}.", "Type");
+                        throw call.Error($"'{parameter.Name}' needs a function that accepts {contract.FunctionLabel}.", ErrorTypes.Type);
                     Signature supplied = handler switch
                     {
                         UserFunction user => user.PositionalSignature,
@@ -153,7 +153,7 @@ namespace KScript.Runtime
                         _ => null,
                     };
                     if (supplied != null && !supplied.AcceptsPositionalCall(contract))
-                        throw call.Error($"'{parameter.Name}' must accept {contract.FunctionLabel}.", "Type");
+                        throw call.Error($"'{parameter.Name}' must accept {contract.FunctionLabel}.", ErrorTypes.Type);
                 }
             }
             object[] raw = null;
@@ -291,7 +291,7 @@ namespace KScript.Runtime
         }
 
         private static KScriptException NamedOnlyError(CallContext call, Slot slot) =>
-            new KScriptException($"{call.Display} takes '{slot.Name}' by name, as one of a group: write {slot.Name}: and the value.", "Argument");
+            new KScriptException($"{call.Display} takes '{slot.Name}' by name, as one of a group: write {slot.Name}: and the value.", ErrorTypes.Argument);
 
         private static bool TryResolve(CallContext call, List<Slot> slots, bool lenient, out object[] args, out HashSet<int> skipped,
             out Dictionary<string, object> rest, out KScriptException error, bool keepBare = false, bool infer = true)
@@ -371,7 +371,7 @@ namespace KScript.Runtime
                     if (value == null)
                     {
                         problem = slot?.IsEnumList == true
-                            ? new KScriptException($"'{word.Name}' isn't {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", "Argument")
+                            ? new KScriptException($"'{word.Name}' isn't {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", ErrorTypes.Argument)
                             : NotAValue(call, word, null);
                         return null;
                     }
@@ -400,7 +400,7 @@ namespace KScript.Runtime
                 {
                     if (EnumValue(slot, text) is not string canonical)
                     {
-                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", "Argument");
+                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", ErrorTypes.Argument);
                         return false;
                     }
                     bound[i] = canonical;
@@ -434,7 +434,7 @@ namespace KScript.Runtime
                 case BindingProblemKind.NotAValue:
                     return NotAValue(call, (BareWord)values[problem.Argument], slot, slots);
                 case BindingProblemKind.TooMany:
-                    return new KScriptException($"{call.Display} takes {Count(slots.Count)} but was given {problem.Count}.", "Argument");
+                    return new KScriptException($"{call.Display} takes {Count(slots.Count)} but was given {problem.Count}.", ErrorTypes.Argument);
                 case BindingProblemKind.NamedOnly:
                     return NamedOnlyError(call, slot);
                 case BindingProblemKind.UnknownName:
@@ -442,11 +442,11 @@ namespace KScript.Runtime
                 case BindingProblemKind.GivenTwice:
                     return new KScriptException(problem.FirstInPlace
                         ? $"{call.Display} was given '{problem.Name}' twice: as argument {problem.Slot + 1} and {(problem.AsFlag ? "as a flag" : "by name")}."
-                        : $"{call.Display} was given '{problem.Name}' twice.", "Argument");
+                        : $"{call.Display} was given '{problem.Name}' twice.", ErrorTypes.Argument);
                 case BindingProblemKind.NoSlotLeft:
-                    return new KScriptException($"{call.Display} takes {Count(slots.Count)}, and has no parameter left for {Values.Describe(values[problem.Argument])}.", "Argument");
+                    return new KScriptException($"{call.Display} takes {Count(slots.Count)}, and has no parameter left for {Values.Describe(values[problem.Argument])}.", ErrorTypes.Argument);
                 default:
-                    return new KScriptException($"{call.Display} needs a value for '{slot?.Name}'.", "Argument");
+                    return new KScriptException($"{call.Display} needs a value for '{slot?.Name}'.", ErrorTypes.Argument);
             }
         }
 
@@ -478,7 +478,7 @@ namespace KScript.Runtime
             else
             {
                 string close = slots == null ? null : Values.Closest(bare.Name, slots.Where(s => !s.Variadic).Select(s => s.Name));
-                if (close != null) return new KScriptException($"{call.Display} has no flag '{bare.Name}'. Did you mean {close}?", "Name");
+                if (close != null) return new KScriptException($"{call.Display} has no flag '{bare.Name}'. Did you mean {close}?", ErrorTypes.Name);
                 message = $"Unknown name '{bare.Name}' in {call.Display}. Variables start with $ (${bare.Name}), text needs quotes ('{bare.Name}')"
                     + (slots != null && slots.Count > 0 ? $", and a bare word must be one of its parameters ({string.Join(", ", slots.Where(s => !s.Variadic).Select(s => s.Name))}) used as a flag." : ".");
             }
@@ -490,7 +490,7 @@ namespace KScript.Runtime
             List<string> names = parameters.ToList();
             string close = Values.Closest(name, names);
             string list = names.Count == 0 ? $"{call.Display} takes no named arguments." : $"Its parameters are: {string.Join(", ", names)}.";
-            return new KScriptException($"{call.Display} has no parameter named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, "Argument");
+            return new KScriptException($"{call.Display} has no parameter named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Argument);
         }
     }
 }

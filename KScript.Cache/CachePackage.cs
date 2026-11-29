@@ -176,7 +176,7 @@ namespace KScript.Caching
         private object Lock(CallContext call)
         {
             string key = "lock:" + Key(call);
-            DateTime? expires = Expires(call.Need(1)) ?? throw call.Error("A lock needs a ttl, such as ttl: 30s, so it can't be held forever.", "Argument");
+            DateTime? expires = Expires(call.Need(1)) ?? throw call.Error("A lock needs a ttl, such as ttl: 30s, so it can't be held forever.", ErrorTypes.Argument);
             double ttl = (expires.Value - Clock()).TotalSeconds;
             ICallable work = call.Fn(2);
             double? wait = call.Has(3) && call.Arg(3) != null ? Duration.Seconds(call.Arg(3), "wait") : null;
@@ -201,7 +201,7 @@ namespace KScript.Caching
         private static string Key(CallContext call)
         {
             string key = call.Str(0);
-            if (string.IsNullOrEmpty(key)) throw call.Error("A cache key can't be empty.", "Argument");
+            if (string.IsNullOrEmpty(key)) throw call.Error("A cache key can't be empty.", ErrorTypes.Argument);
             return key;
         }
 
@@ -542,10 +542,10 @@ namespace KScript.Caching
         public static double? Seconds(object ttl)
         {
             if (ttl == null) return null;
-            if (ttl is double n && (double.IsNaN(n) || double.IsInfinity(n))) throw new KScriptException($"A time limit must be more than 0 seconds, not {Values.ToStr(ttl)}.", "Argument");
+            if (ttl is double n && (double.IsNaN(n) || double.IsInfinity(n))) throw new KScriptException($"A time limit must be more than 0 seconds, not {Values.ToStr(ttl)}.", ErrorTypes.Argument);
             double seconds = Duration.Seconds(ttl, "A time limit (ttl)");
-            if (seconds <= 0) throw new KScriptException($"A time limit must be more than 0 seconds, not {Values.ToStr(ttl)}.", "Argument");
-            if (seconds > LongestLimit) throw new KScriptException($"A time limit can be at most 100 years, not {Values.ToStr(ttl)}. Leave it out to keep a value until it is removed.", "Argument");
+            if (seconds <= 0) throw new KScriptException($"A time limit must be more than 0 seconds, not {Values.ToStr(ttl)}.", ErrorTypes.Argument);
+            if (seconds > LongestLimit) throw new KScriptException($"A time limit can be at most 100 years, not {Values.ToStr(ttl)}. Leave it out to keep a value until it is removed.", ErrorTypes.Argument);
             return seconds;
         }
 
@@ -560,7 +560,7 @@ namespace KScript.Caching
             }
             catch (KScriptException)
             {
-                throw c.Error($"'{name}' can't be used as a cache name. Give a name such as 'weather'.", "Argument");
+                throw c.Error($"'{name}' can't be used as a cache name. Give a name such as 'weather'.", ErrorTypes.Argument);
             }
         }
 
@@ -602,13 +602,13 @@ namespace KScript.Caching
                 KType.RateLimit, c =>
                 {
                     double limit = c.Num(1);
-                    if (limit < 1 || limit != Math.Truncate(limit)) throw c.Error("limit: is a whole number of attempts, 1 or more.", "Argument");
-                    double per = Seconds(c.Need(2)) ?? throw c.Error("per: is how long the attempts are counted for, such as 1m or 1h.", "Argument");
+                    if (limit < 1 || limit != Math.Truncate(limit)) throw c.Error("limit: is a whole number of attempts, 1 or more.", ErrorTypes.Argument);
+                    double per = Seconds(c.Need(2)) ?? throw c.Error("per: is how long the attempts are counted for, such as 1m or 1h.", ErrorTypes.Argument);
                     CacheStore store = c.Has(3) && c.Arg(3) != null
-                        ? c.Arg(3) as CacheStore ?? throw c.Error("store: is a cache, such as @cache(file).", "Type")
+                        ? c.Arg(3) as CacheStore ?? throw c.Error("store: is a cache, such as @cache(file).", ErrorTypes.Type)
                         : MemoryCacheStore.Named(StoragePackage.AppName(c, 99) + "/default");
                     string key = c.Str(0);
-                    if (string.IsNullOrEmpty(key)) throw c.Error("A rate limit needs a key, such as 'reset:' + $email.", "Argument");
+                    if (string.IsNullOrEmpty(key)) throw c.Error("A rate limit needs a key, such as 'reset:' + $email.", ErrorTypes.Argument);
                     return new RateLimitValue(store, key, limit, per);
                 },
                 "<let name=\"limit\" value=\"@rate_limit('reset:ann@example.com', limit: 5, per: 1h)\" />\n<echo>{ $limit->attempt(fn() => 'sent') } { $limit->remaining() } left</echo>");

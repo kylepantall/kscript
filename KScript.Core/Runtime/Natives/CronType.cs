@@ -121,7 +121,7 @@ namespace KScript.Runtime
                 if (!sets[0].Contains(t.Minute)) { t = t.AddMinutes(1); continue; }
                 return t;
             }
-            throw new KScriptException($"The cron schedule '{cron.Text}' never runs.", "Value");
+            throw new KScriptException($"The cron schedule '{cron.Text}' never runs.", ErrorTypes.Value);
         }
 
         private static HashSet<int>[] Sets(NativeText cron) => ((List<object>)cron.Part("sets")).Cast<HashSet<int>>().ToArray();

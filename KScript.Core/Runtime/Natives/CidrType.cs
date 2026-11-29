@@ -97,7 +97,7 @@ namespace KScript.Runtime
         private static NativeText Make(NativeType type, string text)
         {
             (object value, string reason) = type.Parse(text);
-            return value is NativeText v ? v : throw new KScriptException($"'{text}' isn't {type.Info.WithArticle}: {reason}.", "Value");
+            return value is NativeText v ? v : throw new KScriptException($"'{text}' isn't {type.Info.WithArticle}: {reason}.", ErrorTypes.Value);
         }
 
         /// <summary>True if <paramref name="ip"/> is in the block.</summary>
@@ -134,7 +134,7 @@ namespace KScript.Runtime
         {
             int hostBits = Bits(cidr) - Prefix(cidr);
             if (hostBits > 16)
-                throw new KScriptException($"{cidr} holds {Math.Pow(2, hostBits).ToString("0", CultureInfo.InvariantCulture)} addresses, and a for loop walks a block of at most {MaxWalk}. Use its .network and .last, or loop over a smaller block.", "Limit");
+                throw new KScriptException($"{cidr} holds {Math.Pow(2, hostBits).ToString("0", CultureInfo.InvariantCulture)} addresses, and a for loop walks a block of at most {MaxWalk}. Use its .network and .last, or loop over a smaller block.", ErrorTypes.Limit);
             IPAddress network = Network(cidr);
             BigInteger first = IpType.Number(network);
             return WalkFrom(first, 1 << hostBits, network.AddressFamily);

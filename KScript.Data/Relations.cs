@@ -108,10 +108,10 @@ namespace KScript.Data
             {
                 string close = Values.Closest(scope, target.Type.OwnMethods.Keys);
                 throw new KScriptException($"{where} uses the scope '{scope}', but {target.Name} has no scope by that name." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                    + $" A scope is a fn whose first parameter is query: fn {scope}(query) => $query->where(...).", "Type");
+                    + $" A scope is a fn whose first parameter is query: fn {scope}(query) => $query->where(...).", ErrorTypes.Type);
             }
             if (onDelete != null && onDelete is not ("cascade" or "restrict" or "set null"))
-                throw new KScriptException($"{where}: on_delete is cascade, restrict or set_null, not '{Option("on_delete")}'.", "Type");
+                throw new KScriptException($"{where}: on_delete is cascade, restrict or set_null, not '{Option("on_delete")}'.", ErrorTypes.Type);
 
             // The other model's fields that are one record of this model: the other side of a has-one or has-many.
             List<FieldDefinition> backs = target.Type.Fields
@@ -124,7 +124,7 @@ namespace KScript.Data
             }
 
             if (onDelete != null && (list || by != null))
-                throw new KScriptException($"{where}: on_delete is for a field that is one record, such as author: User(on_delete: cascade).", "Type");
+                throw new KScriptException($"{where}: on_delete is for a field that is one record, such as author: User(on_delete: cascade).", ErrorTypes.Type);
 
             if (by != null)
             {
@@ -133,7 +133,7 @@ namespace KScript.Data
                 {
                     string close = Values.Closest(by, backs.Select(b => b.Name));
                     throw new KScriptException($"{where} is by {by}, but {target.Name} has no field {by} that is one {owner.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + $" Add {by}: {owner.Name} to {target.Name}.", "Type");
+                        + $" Add {by}: {owner.Name} to {target.Name}.", ErrorTypes.Type);
                 }
                 return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = list ? RelationKind.HasMany : RelationKind.HasOne, ForeignKey = ForeignKeyName(by, owner), Scope = scope };
             }
@@ -149,7 +149,7 @@ namespace KScript.Data
                         return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasOne, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
                     if (required == backRequired)
                         throw new KScriptException($"{where} and {target.Name}.{backs[0].Name} point at each other, so it isn't clear which table holds the link. "
-                            + $"Make the side that has one optional, such as {field.Name}?: {target.Name}, or name the other side's field: {field.Name}?: {target.Name}(by: {backs[0].Name}).", "Type");
+                            + $"Make the side that has one optional, such as {field.Name}?: {target.Name}, or name the other side's field: {field.Name}?: {target.Name}(by: {backs[0].Name}).", ErrorTypes.Type);
                 }
                 return new Relation
                 {
@@ -168,7 +168,7 @@ namespace KScript.Data
                 return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasMany, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
             if (backs.Count > 1)
                 throw new KScriptException($"{where} is a list of {target.Name}, and {target.Name} has {backs.Count} fields that are a {owner.Name} ({Values.OrList(backs.Select(b => b.Name).ToList())}). "
-                    + $"Say which one links them: {field.Name}: {target.Name}[](by: {backs[0].Name}).", "Type");
+                    + $"Say which one links them: {field.Name}: {target.Name}[](by: {backs[0].Name}).", ErrorTypes.Type);
 
             // Nothing on the other side is one of these, so a pivot table links them.
             string ownerColumn = ModelInfo.Snake(owner.Name) + "_" + owner.Key;
@@ -176,7 +176,7 @@ namespace KScript.Data
             string table = pivot ?? (owner == target
                 ? ModelInfo.Snake(owner.Name) + "_" + field.Name
                 : string.Join("_", new[] { ModelInfo.Snake(owner.Name), ModelInfo.Snake(target.Name) }.OrderBy(n => n, StringComparer.Ordinal)));
-            if (!ModelInfo.IsName(table)) throw new KScriptException($"{where}: '{table}' can't be a table name: use letters, digits and _.", "Type");
+            if (!ModelInfo.IsName(table)) throw new KScriptException($"{where}: '{table}' can't be a table name: use letters, digits and _.", ErrorTypes.Type);
             return new Relation
             {
                 Name = field.Name,
@@ -199,10 +199,10 @@ namespace KScript.Data
             if (first == null)
             {
                 string close = Values.Closest(ThroughName, Owner.Relations.Keys);
-                throw new KScriptException($"{Where} is through {ThroughName}, but {Owner.Name} has no relation by that name." + (close != null ? $" Did you mean {close}?" : string.Empty), "Type");
+                throw new KScriptException($"{Where} is through {ThroughName}, but {Owner.Name} has no relation by that name." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Type);
             }
             if (first.Kind is not (RelationKind.HasMany or RelationKind.HasOne))
-                throw new KScriptException($"{Where} is through {ThroughName}, which {first.Describe()}: through works with a has-one or has-many relation, such as posts: Post[].", "Type");
+                throw new KScriptException($"{Where} is through {ThroughName}, which {first.Describe()}: through works with a has-one or has-many relation, such as posts: Post[].", ErrorTypes.Type);
             return first;
         }
 
@@ -213,7 +213,7 @@ namespace KScript.Data
             Relation second = options.FirstOrDefault(r => r.Name == Name) ?? (options.Count == 1 ? options[0] : null);
             if (second == null)
                 throw new KScriptException($"{Where} is through {ThroughName}, so {middle.Name} needs a field that lists {Target.Name} records, such as {Name}: {Target.Name}[]"
-                    + (options.Count > 1 ? $". It has more than one ({Values.OrList(options.Select(o => o.Name).ToList())}): give this field the same name as one." : "."), "Type");
+                    + (options.Count > 1 ? $". It has more than one ({Values.OrList(options.Select(o => o.Name).ToList())}): give this field the same name as one." : "."), ErrorTypes.Type);
             return second;
         }
 
@@ -299,7 +299,7 @@ namespace KScript.Data
             Query Related(SqlExpr condition)
             {
                 Query q = Base(call);
-                if (constrain != null) q = call.Call(constrain, q) as Query ?? throw new KScriptException($"The function given to ->with({Name}: ...) must return the query.", "Type");
+                if (constrain != null) q = call.Call(constrain, q) as Query ?? throw new KScriptException($"The function given to ->with({Name}: ...) must return the query.", ErrorTypes.Type);
                 return q.And(condition);
             }
             List<Record> Read(SqlExpr condition) => keys.Count == 0 ? new List<Record>() : Related(condition).Get(call).Cast<Record>().ToList();
@@ -484,10 +484,10 @@ namespace KScript.Data
                         foreach (object item in list) Add(item);
                         return;
                     case Record r when r.Type.Tag == Target:
-                        keys.Add(r.GetValueOrDefault(Target.Key) ?? throw new KScriptException($"->{method}() was given a {Target.Name} that hasn't been saved. Save it first, so it has a {Target.Key}.", "Value"));
+                        keys.Add(r.GetValueOrDefault(Target.Key) ?? throw new KScriptException($"->{method}() was given a {Target.Name} that hasn't been saved. Save it first, so it has a {Target.Key}.", ErrorTypes.Value));
                         return;
                     case Record r:
-                        throw new KScriptException($"{Where} links {Target.Name} records, so ->{method}() can't take a {r.Type.Name}.", "Type");
+                        throw new KScriptException($"{Where} links {Target.Name} records, so ->{method}() can't take a {r.Type.Name}.", ErrorTypes.Type);
                     default:
                         keys.Add(Records.Convert(call, Target, Target.Key, v));
                         return;
@@ -505,13 +505,13 @@ namespace KScript.Data
         }
 
         private object SavedKey(Record owner, string method) =>
-            owner.GetValueOrDefault(Owner.Key) ?? throw new KScriptException($"This {Owner.Name} hasn't been saved, so ->{Name}()->{method}() has nothing to link to. Save it first.", "Value");
+            owner.GetValueOrDefault(Owner.Key) ?? throw new KScriptException($"This {Owner.Name} hasn't been saved, so ->{Name}()->{method}() has nothing to link to. Save it first.", ErrorTypes.Value);
 
         private void NeedPivot(string method)
         {
             if (Kind != RelationKind.ManyToMany)
                 throw new KScriptException($"->{method}() links records through a pivot table, and {Where} {Describe()}."
-                    + (Kind is RelationKind.HasMany or RelationKind.HasOne ? $" Set the {Target.Name}'s field instead, or use ->{Name}()->create(...)." : string.Empty), "Type");
+                    + (Kind is RelationKind.HasMany or RelationKind.HasOne ? $" Set the {Target.Name}'s field instead, or use ->{Name}()->create(...)." : string.Empty), ErrorTypes.Type);
         }
 
         /// <summary><c>->attach(ids)</c>: links the records, leaving links already there as they are. Returns how many were added.</summary>
@@ -587,7 +587,7 @@ namespace KScript.Data
             if (r != null) return r;
             string close = Values.Closest(name, Relations.Keys);
             throw new KScriptException($"{Name} has no relation '{name}'{where}." + (close != null ? $" Did you mean {close}?"
-                : Relations.Count > 0 ? $" Its relations are: {string.Join(", ", Relations.Keys)}." : $" A relation is a field whose type is a model, such as author: User."), "Name");
+                : Relations.Count > 0 ? $" Its relations are: {string.Join(", ", Relations.Keys)}." : $" A relation is a field whose type is a model, such as author: User."), ErrorTypes.Name);
         }
 
         #region Scopes
@@ -609,7 +609,7 @@ namespace KScript.Data
             var all = new List<object> { query };
             all.AddRange(args);
             return call.Interpreter.Call(fn, all, named, call.Scope, call.Module) as Query
-                ?? throw new KScriptException($"The scope {Name}->{name}() must return the query it is given: fn {name}(query) => $query->where(...).", "Type");
+                ?? throw new KScriptException($"The scope {Name}->{name}() must return the query it is given: fn {name}(query) => $query->where(...).", ErrorTypes.Type);
         }
 
         #endregion
@@ -637,7 +637,7 @@ namespace KScript.Data
             result = null;
             if (!Relations.TryGetValue(name, out Relation r)) return false;
             if (call.Args.Count > 0 || call.Named.Count > 0)
-                throw new KScriptException($"->{name}() is the {name} relation as a query, so it takes no arguments: ${ModelInfo.Snake(Name)}->{name}()->where(...).", "Argument");
+                throw new KScriptException($"->{name}() is the {name} relation as a query, so it takes no arguments: ${ModelInfo.Snake(Name)}->{name}()->where(...).", ErrorTypes.Argument);
             result = r.For(call, record);
             return true;
         }
@@ -712,7 +712,7 @@ namespace KScript.Data
                 {
                     record.Remove(name);
                     throw new KScriptException($"{r.Where} {r.Describe()}, so it can't be set on the record. Add to it with ${ModelInfo.Snake(Name)}->{name}()->create(...)"
-                        + (r.Kind == RelationKind.ManyToMany ? $", or link records with ->{name}()->attach(...)." : "."), "Type");
+                        + (r.Kind == RelationKind.ManyToMany ? $", or link records with ->{name}()->attach(...)." : "."), ErrorTypes.Type);
                 }
                 record[r.ForeignKey] = value is Record target ? KeyOfTarget(r, target) : null;
                 return;
@@ -728,7 +728,7 @@ namespace KScript.Data
         /// <summary>The key of a record given for a belongs-to relation. It must have been saved, so it has one.</summary>
         internal static object KeyOfTarget(Relation r, Record target) =>
             target.GetValueOrDefault(r.Target.Key)
-            ?? throw new KScriptException($"{r.Where} was given a {r.Target.Name} that hasn't been saved, so it has no {r.Target.Key} yet. Save it first: ${ModelInfo.Snake(r.Target.Name)}->save().", "Value");
+            ?? throw new KScriptException($"{r.Where} was given a {r.Target.Name} that hasn't been saved, so it has no {r.Target.Key} yet. Save it first: ${ModelInfo.Snake(r.Target.Name)}->save().", ErrorTypes.Value);
 
         #endregion
     }

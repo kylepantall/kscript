@@ -19,7 +19,7 @@ namespace KScript.Runtime
                     Translator tr = TranslatorFor(c.Interpreter, c.Module);
                     object values = Values.Unwrap(c.Arg(1, "values"));
                     if (values != null && values is not Dictionary<string, object>)
-                        throw new KScriptException($"@t() values should be a map, such as {{ name: $user.name, count: 3 }}, but got {Values.Describe(values)}.", "Argument");
+                        throw new KScriptException($"@t() values should be a map, such as {{ name: $user.name, count: 3 }}, but got {Values.Describe(values)}.", ErrorTypes.Argument);
                     return tr.Translate(c.Str(0), values as Dictionary<string, object>, c.Arg(2, "locale") is object l ? Values.ToStr(l) : null);
                 }, "<let name=\"items\" value=\"[1, 2, 3]\" />\n<echo>{ @t('cart.items', { count: $items->count() }) }</echo>");
             p.Command("has_t", "key, locale?", "True when a key has a translation in the current locale (or its fallbacks).", KType.Bool,
@@ -56,7 +56,7 @@ namespace KScript.Runtime
                     IEnumerable<string> wishes = from is List<object> list ? list.Select(Values.ToStr) : Translator.AcceptLanguage(Values.ToStr(from));
                     tr.Locale = tr.Best(wishes) ?? tr.Default;
                 }
-                else throw run.Error($"<locale> needs set=\"fr\" or from=\"...\".", null, "Syntax");
+                else throw run.Error($"<locale> needs set=\"fr\" or from=\"...\".", null, ErrorTypes.Syntax);
                 return null;
             });
 

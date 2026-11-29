@@ -12,7 +12,7 @@ namespace KScript.Projects
     {
         public ProjectConfigException(string message) : base(message) { }
 
-        public KScript.Runtime.KScriptException ToKScriptError() => new KScript.Runtime.KScriptException(Message, "Config", this);
+        public KScript.Runtime.KScriptException ToKScriptError() => new KScript.Runtime.KScriptException(Message, KScript.Runtime.ErrorTypes.Config, this);
     }
 
     /// <summary>The <c>serve</c> section: what <c>kscript serve</c> uses when no options are given.</summary>

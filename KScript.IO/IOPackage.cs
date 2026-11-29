@@ -98,7 +98,7 @@ namespace KScript.IO
 
         private object Sha256()
         {
-            if (!File.Exists(Path)) throw new KScriptException($"There is no file at '{Path}'.", "FileNotFound");
+            if (!File.Exists(Path)) throw new KScriptException($"There is no file at '{Path}'.", ErrorTypes.FileNotFound);
             using var stream = File.OpenRead(Path);
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
         }
@@ -342,7 +342,7 @@ namespace KScript.IO
         private static object List(CallContext c, Func<string, string, SearchOption, IEnumerable<string>> enumerate)
         {
             string folder = PathOf(c.Need(0), c);
-            if (!Directory.Exists(folder)) throw new KScriptException($"There is no folder at '{folder}'.", "FileNotFound");
+            if (!Directory.Exists(folder)) throw new KScriptException($"There is no folder at '{folder}'.", ErrorTypes.FileNotFound);
             string pattern = c.Has(1) && c.Arg(1) != null ? c.Str(1) : "*";
             var option = c.Bool(2) ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
             return enumerate(folder, pattern, option).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).Select(x => (object)new FileValue(x)).ToList();
@@ -354,13 +354,13 @@ namespace KScript.IO
         {
             c.Host.CheckWrite(c.Name.EndsWith("_to", StringComparison.Ordinal) ? $"->{c.Name}()" : $"@{c.Name}()");
             bool isFolder = Directory.Exists(from);
-            if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no file or folder at '{from}'.", "FileNotFound");
+            if (!isFolder && !File.Exists(from)) throw new KScriptException($"There is no file or folder at '{from}'.", ErrorTypes.FileNotFound);
             if (Directory.Exists(to)) to = System.IO.Path.Combine(to, System.IO.Path.GetFileName(from.TrimEnd(System.IO.Path.DirectorySeparatorChar)));
             if (string.Equals(from, to, StringComparison.Ordinal)) return new FileValue(to);
             if (isFolder && to.StartsWith(from.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                throw new KScriptException($"'{from}' can't be {(move ? "moved" : "copied")} into itself ('{to}'). Choose a folder outside it.", "Argument");
+                throw new KScriptException($"'{from}' can't be {(move ? "moved" : "copied")} into itself ('{to}'). Choose a folder outside it.", ErrorTypes.Argument);
             if (!overwrite && (File.Exists(to) || Directory.Exists(to)))
-                throw new KScriptException($"'{to}' already exists. Add overwrite: true to replace it.", "IO");
+                throw new KScriptException($"'{to}' already exists. Add overwrite: true to replace it.", ErrorTypes.IO);
             EnsureFolder(to);
 
             if (!isFolder)

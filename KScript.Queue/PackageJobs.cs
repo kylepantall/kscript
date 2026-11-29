@@ -62,7 +62,7 @@ namespace KScript.Queueing
             {
                 // A package registers its jobs when it is loaded.
                 KScriptPackage loaded = interpreter.Packages.Get(package)
-                    ?? throw new KScriptException($"{job.Job} needs {package}, which isn't installed.", "Import");
+                    ?? throw new KScriptException($"{job.Job} needs {package}, which isn't installed.", ErrorTypes.Import);
                 _ = loaded.Commands;
             }
             Find(package, job.Job)(interpreter, job.Fields);
@@ -70,6 +70,6 @@ namespace KScript.Queueing
 
         private static Action<Interpreter, Dictionary<string, object>> Find(string package, string job) =>
             Handlers.TryGetValue(package + "/" + job, out var work) ? work
-                : throw new KScriptException($"{package} has no job called {job}.", "Name");
+                : throw new KScriptException($"{package} has no job called {job}.", ErrorTypes.Name);
     }
 }

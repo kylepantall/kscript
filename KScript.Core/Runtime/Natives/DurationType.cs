@@ -73,10 +73,10 @@ namespace KScript.Runtime
             m.Method("before", "time?: date", "The time this long before a date, or before now.", KType.Date, (t, c) => (c.Arg(0) is DateTime d ? d : DateTime.Now).AddSeconds(-Seconds(t)),
                 Let + "<echo>{ $x->before('2026-11-21T09:00:00'->to_date()) }</echo>");
             m.Method("plus", "other: duration", "The two lengths added: 1h + 30m is 1h30m.", "duration", (t, c) =>
-                Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", "Type"))),
+                Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
                 Let + "<echo>{ $x->plus(45m) }</echo>");
             m.Method("minus", "other: duration", "The second length taken from this one: 1h30m minus 45m is 45m.", "duration", (t, c) =>
-                Of(Seconds(t) - Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"minus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", "Type"))),
+                Of(Seconds(t) - Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"minus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
                 Let + "<echo>{ $x->minus(45m) }</echo>");
         }
 
@@ -148,13 +148,13 @@ namespace KScript.Runtime
             return sb.ToString();
         }
 
-        private static double Divisor(double d) => d == 0 ? throw new KScriptException("Division by zero.", "Math") : d;
+        private static double Divisor(double d) => d == 0 ? throw new KScriptException("Division by zero.", ErrorTypes.Math) : d;
 
         private static IEnumerable<object> DateRange(object start, object end, object step)
         {
             DateTime from = (DateTime)start, to = (DateTime)end;
             double seconds = step == null ? (to >= from ? 86400 : -86400) : Seconds(step);
-            if (seconds == 0) throw new KScriptException("A range can't have a step of 0s.", "Argument");
+            if (seconds == 0) throw new KScriptException("A range can't have a step of 0s.", ErrorTypes.Argument);
             for (DateTime at = from; seconds > 0 ? at < to : at > to; at = at.AddSeconds(seconds)) yield return at;
         }
     }

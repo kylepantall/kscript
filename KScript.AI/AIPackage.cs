@@ -160,7 +160,7 @@ namespace KScript.AI
                 foreach (string fn in NameList.Names(run.Raw("tools")).Select(t => t.TrimStart('@', '$')).Where(t => t.Length > 0))
                 {
                     if (!run.Scope.TryGet(fn, out object value))
-                        throw run.Error($"tools=\"{run.Raw("tools")}\": there is no function called {fn}. Declare it with <fn name=\"{fn}\" ...>.", "tools", "Name");
+                        throw run.Error($"tools=\"{run.Raw("tools")}\": there is no function called {fn}. Declare it with <fn name=\"{fn}\" ...>.", "tools", ErrorTypes.Name);
                     tools.Add(Schemas.Tool(value, run.Module.ArgumentHint("llm", "tools")));
                 }
                 var request = new AiRequest
@@ -197,7 +197,7 @@ namespace KScript.AI
                 MaxTokens = MaxTokens(c.Arg(5, "max_tokens")),
             };
             string prompt = Values.ToStr(c.Need(0));
-            if (prompt.Trim().Length == 0) throw new KScriptException("@llm() needs a prompt.", "Argument");
+            if (prompt.Trim().Length == 0) throw new KScriptException("@llm() needs a prompt.", ErrorTypes.Argument);
             request.Messages.Add(new AiMessage("user", new[] { AiBlock.FromText(prompt) }));
             return Conversation.Ask(ModelFor(c.Host), request, c.Interpreter, c.Scope, c.Module);
         }
@@ -210,7 +210,7 @@ namespace KScript.AI
         {
             bool unnamed = c.Site != null ? c.Site.Argument(firstOption) != null : c.Arg(firstOption) is Dictionary<string, object>;
             if (unnamed || c.Arg(firstOption) is Dictionary<string, object>)
-                throw new KScriptException($"{c.Display} takes its options by name: {example}.", "Argument");
+                throw new KScriptException($"{c.Display} takes its options by name: {example}.", ErrorTypes.Argument);
         }
 
         private static List<AiTool> Tools(object value, string where) => value switch
@@ -224,7 +224,7 @@ namespace KScript.AI
         {
             if (value == null) return 16000;
             int n = (int)Values.ToNumber(value, "max_tokens");
-            if (n < 1 || n > 64000) throw new KScriptException($"max_tokens must be between 1 and 64,000, not {n}.", "Argument");
+            if (n < 1 || n > 64000) throw new KScriptException($"max_tokens must be between 1 and 64,000, not {n}.", ErrorTypes.Argument);
             return n;
         }
     }

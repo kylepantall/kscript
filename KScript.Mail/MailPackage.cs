@@ -36,7 +36,7 @@ namespace KScript.Mail
 
             foreach (var m in FakeMailer.Methods)
                 p.Method(KType.FakeMail, m.Name, m.Params, m.Description, m.Returns, (target, call) =>
-                    target is FakeMailer fake && fake.TryCallMethod(call, m.Name, out object result) ? result : throw call.Error($"->{m.Name}() doesn't work on {Values.Describe(target)}.", "Type"));
+                    target is FakeMailer fake && fake.TryCallMethod(call, m.Name, out object result) ? result : throw call.Error($"->{m.Name}() doesn't work on {Values.Describe(target)}.", ErrorTypes.Type));
 
             p.Command("fake_mail", "", "For tests: from now on in this run, mail is kept instead of sent, queued or not. `$mail->has_sent('joan@example.com')` checks it and `$mail->sent()` lists it.",
                 KType.FakeMail, c => FakeMailer.Start(c.Host),
@@ -82,12 +82,12 @@ namespace KScript.Mail
                 ReplyTo = Addresses.Of(c.Arg(8, "reply_to"), "reply_to").FirstOrDefault(),
                 From = Addresses.Of(c.Arg(9, "from"), "from").FirstOrDefault() ?? settings.From,
             };
-            if (message.To.Count == 0) throw c.Error("@send_mail() needs someone to send to: to: 'joan@example.com', a user, or a list of them.", "Argument");
-            if (string.IsNullOrWhiteSpace(message.Subject)) throw c.Error("@send_mail() needs a subject.", "Argument");
-            if (message.From == null) throw c.Error("@send_mail() needs a from: address, or config.mail.from in kscript.json, such as \"from\": { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.", "Config");
+            if (message.To.Count == 0) throw c.Error("@send_mail() needs someone to send to: to: 'joan@example.com', a user, or a list of them.", ErrorTypes.Argument);
+            if (string.IsNullOrWhiteSpace(message.Subject)) throw c.Error("@send_mail() needs a subject.", ErrorTypes.Argument);
+            if (message.From == null) throw c.Error("@send_mail() needs a from: address, or config.mail.from in kscript.json, such as \"from\": { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.", ErrorTypes.Config);
 
             object html = c.Arg(2, "html"), text = c.Arg(3, "text"), view = c.Arg(4, "view");
-            if (html == null && text == null && view == null) throw c.Error("@send_mail() needs a body: html:, text: or view:.", "Argument");
+            if (html == null && text == null && view == null) throw c.Error("@send_mail() needs a body: html:, text: or view:.", ErrorTypes.Argument);
             if (view != null)
             {
                 message.View = Values.ToStr(view);
@@ -112,10 +112,10 @@ namespace KScript.Mail
                     {
                         string s => s,
                         IKObject obj when obj.TryGetMember("path", out object p) && p != null => Values.ToStr(p),
-                        _ => throw c.Error($"attachments: are file paths, not {Values.Describe(file)}.", "Argument"),
+                        _ => throw c.Error($"attachments: are file paths, not {Values.Describe(file)}.", ErrorTypes.Argument),
                     };
                     path = Path.GetFullPath(Path.Combine(directory ?? ".", path));
-                    if (!File.Exists(path)) throw c.Error($"attachments: there is no file at {path}.", "FileNotFound");
+                    if (!File.Exists(path)) throw c.Error($"attachments: there is no file at {path}.", ErrorTypes.FileNotFound);
                     message.Attachments.Add(path);
                 }
             }
@@ -129,14 +129,14 @@ namespace KScript.Mail
         {
             name = (name ?? string.Empty).Replace('\\', '/').Trim().TrimStart('/');
             if (name.Length == 0 || name.Split('/').Any(s => s == ".."))
-                throw c.Error($"'{name}' isn't a view name. Views are paths in the views folder, such as mail/welcome.", "Argument");
+                throw c.Error($"'{name}' isn't a view name. Views are paths in the views folder, such as mail/welcome.", ErrorTypes.Argument);
             ProjectConfig project = ProjectConfig.FindAndLoad(directory ?? ".");
             string root = project?.SiteRoot ?? directory ?? ".";
             string views = (project?.Http.Views ?? "views").Trim().Trim('/', '\\');
             IEnumerable<string> names = ViewExtensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase)) ? new[] { name } : ViewExtensions.Select(e => name + e);
             List<string> candidates = (views.Length > 0 ? names.Select(n => views + "/" + n) : Enumerable.Empty<string>()).Concat(names).ToList();
             string file = candidates.FirstOrDefault(f => File.Exists(Path.Combine(root, f)))
-                ?? throw c.Error($"There is no mail view '{name}'. Looked for {string.Join(", ", candidates)}. Make one with kscript make mail.", "FileNotFound");
+                ?? throw c.Error($"There is no mail view '{name}'. Looked for {string.Join(", ", candidates)}. Make one with kscript make mail.", ErrorTypes.FileNotFound);
             PageResult result = PageRenderer.RenderFile(new PageContext(root), file, null, data);
             return result.Body;
         }

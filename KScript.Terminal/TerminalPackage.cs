@@ -67,7 +67,7 @@ namespace KScript.Terminal
             }, run =>
             {
                 double total = Values.ToNumber(run.Eval("total"), run.Module.ArgumentHint("progress", "total"));
-                if (total < 0 || double.IsNaN(total)) throw run.Error($"<progress> needs a total of 0 or more, not {Values.FormatNumber(total)}.", "total", "Argument");
+                if (total < 0 || double.IsNaN(total)) throw run.Error($"<progress> needs a total of 0 or more, not {Values.FormatNumber(total)}.", "total", ErrorTypes.Argument);
                 run.Scope.Declare(run.VariableName("into"), new ProgressBar(run.Host, run.HasContent ? run.Text().Trim() : "Working", total));
                 return null;
             });
@@ -121,7 +121,7 @@ namespace KScript.Terminal
             });
 
             p.Command("color", "text, color", "Text in a colour: red, green, yellow, blue, magenta, cyan, white, gray (or a bright_ one). Plain text when the output isn't a terminal.", KType.String,
-                c => Ansi.Style(c.Host, c.Str(0), Ansi.Colour(c.Str(1)) ?? throw c.Error($"Unknown colour '{c.Str(1)}'. Use one of: {string.Join(", ", Ansi.ColourNames)}.", "Argument")),
+                c => Ansi.Style(c.Host, c.Str(0), Ansi.Colour(c.Str(1)) ?? throw c.Error($"Unknown colour '{c.Str(1)}'. Use one of: {string.Join(", ", Ansi.ColourNames)}.", ErrorTypes.Argument)),
                 "<echo>{ @color('Done', 'green') }</echo>");
             p.Command("bold", "text", "Bold text.", KType.String, c => Ansi.Style(c.Host, c.Str(0), "1"));
             p.Command("dim", "text", "Dimmed text.", KType.String, c => Ansi.Style(c.Host, c.Str(0), "2"));
@@ -211,7 +211,7 @@ namespace KScript.Terminal
             }, run =>
             {
                 object items = run.Eval("items");
-                if (items is not List<object> list) throw run.Error($"items needs a list, but got {Values.Describe(items)}.", "items", "Type");
+                if (items is not List<object> list) throw run.Error($"items needs a list, but got {Values.Describe(items)}.", "items", ErrorTypes.Type);
                 Write(run, o => o.Bullets(list.Select(Values.ToStr)));
                 return null;
             });
@@ -249,7 +249,7 @@ namespace KScript.Terminal
             }, run =>
             {
                 TableArguments table = TableArguments.Read(run.Eval("rows"), run.Has("columns") ? run.Eval("columns") : null, run.Has("align") ? run.Eval("align") : null,
-                    run.Flag("header", true), (message, argument) => run.Error(message, argument, "Argument"));
+                    run.Flag("header", true), (message, argument) => run.Error(message, argument, ErrorTypes.Argument));
                 List<CliAlign> align = Enumerable.Range(0, table.ColumnCount)
                     .Select(i => table.AlignOf(i) switch { "right" => CliAlign.Right, "center" => CliAlign.Center, _ => CliAlign.Left }).ToList();
                 Write(run, o => o.Table(table.Headings, table.Cells.Select(row => (IReadOnlyList<string>)row.Select(v => v == null ? string.Empty : Values.ToStr(v)).ToList()), align));
@@ -324,7 +324,7 @@ namespace KScript.Terminal
                 object value;
                 if (answer == null || answer.Length == 0 && hasDefault)
                 {
-                    if (!hasDefault) throw run.Error($"<input into=\"{name}\"> reached the end of the input with no answer. Give it a default=\"...\".", null, "Input");
+                    if (!hasDefault) throw run.Error($"<input into=\"{name}\"> reached the end of the input with no answer. Give it a default=\"...\".", null, ErrorTypes.Input);
                     run.Scope.Declare(name, run.Eval("default"));
                     return null;
                 }
@@ -337,7 +337,7 @@ namespace KScript.Terminal
                         run.Scope.Declare(name, value);
                         return null;
                     }
-                    if (attempt >= 100) throw run.Error($"No valid {type} after 100 tries.", null, "Input");
+                    if (attempt >= 100) throw run.Error($"No valid {type} after 100 tries.", null, ErrorTypes.Input);
                     run.Host.WriteLine(run.Template("error") ?? $"That isn't {(type == SemanticTypes.Email ? "an" : "a")} {type}: {reason}. Try again.");
                     continue;
                 }
@@ -363,7 +363,7 @@ namespace KScript.Terminal
             for (int attempt = 0; attempt < 100; attempt++)
             {
                 run.Host.Write(prompt);
-                string answer = Read(run, false) ?? throw run.Error($"<picker into=\"{name}\"> reached the end of the input with no answer.", null, "Input");
+                string answer = Read(run, false) ?? throw run.Error($"<picker into=\"{name}\"> reached the end of the input with no answer.", null, ErrorTypes.Input);
                 string path = answer.Trim().Trim('"');
                 if (path.StartsWith("~", StringComparison.Ordinal)) path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path.Substring(1);
                 if (path.Length > 0) path = Path.GetFullPath(Path.Combine(run.Host.WorkingDirectory, path));
@@ -374,7 +374,7 @@ namespace KScript.Terminal
                 }
                 run.Host.WriteLine(run.Template("error") ?? $"There is no {(file ? "file" : "folder")} at '{answer.Trim()}'. Try again.");
             }
-            throw run.Error("No valid path after 100 tries.", null, "Input");
+            throw run.Error("No valid path after 100 tries.", null, ErrorTypes.Input);
         }
 
         private static bool? Menu(ElementRun run)
@@ -386,9 +386,9 @@ namespace KScript.Terminal
             {
                 List<object> list => list.Select(x => (x is Dictionary<string, object> m && m.TryGetValue("label", out object l) ? Values.ToStr(l) : Values.ToStr(x), x)).ToList(),
                 Dictionary<string, object> map => map.Select(kv => (kv.Key, kv.Value)).ToList(),
-                _ => throw run.Error($"options needs a list or a map, but got {Values.Describe(options)}.", "options", "Type"),
+                _ => throw run.Error($"options needs a list or a map, but got {Values.Describe(options)}.", "options", ErrorTypes.Type),
             };
-            if (choices.Count == 0) throw run.Error("The menu has no options.", "options", "Argument");
+            if (choices.Count == 0) throw run.Error("The menu has no options.", "options", ErrorTypes.Argument);
 
             string title = run.HasContent ? run.Text() : null;
             for (int attempt = 0; attempt < 100; attempt++)
@@ -396,7 +396,7 @@ namespace KScript.Terminal
                 if (title != null) run.Host.WriteLine(title);
                 for (int i = 0; i < choices.Count; i++) run.Host.WriteLine($"  {i + 1}. {choices[i].Label}");
                 run.Host.Write(multiple ? "Choose any, such as 1, 3 > " : "> ");
-                string answer = Read(run, false) ?? throw run.Error($"<menu into=\"{name}\"> reached the end of the input with no answer.", null, "Input");
+                string answer = Read(run, false) ?? throw run.Error($"<menu into=\"{name}\"> reached the end of the input with no answer.", null, ErrorTypes.Input);
                 answer = answer.Trim();
                 if (multiple)
                 {
@@ -421,7 +421,7 @@ namespace KScript.Terminal
                 }
                 run.Host.WriteLine($"Please choose a number from 1 to {choices.Count}.");
             }
-            throw run.Error("No valid choice after 100 tries.", null, "Input");
+            throw run.Error("No valid choice after 100 tries.", null, ErrorTypes.Input);
         }
 
         /// <summary>The positions an answer to a multiple menu picks ("1, 3", "1 3" or labels), in the menu's order, or null when one isn't a choice. An empty answer picks none.</summary>
@@ -449,7 +449,7 @@ namespace KScript.Terminal
                 string answer = Read(run, false);
                 if (answer == null)
                 {
-                    if (fallback == null) throw run.Error($"<confirm into=\"{name}\"> reached the end of the input with no answer.", null, "Input");
+                    if (fallback == null) throw run.Error($"<confirm into=\"{name}\"> reached the end of the input with no answer.", null, ErrorTypes.Input);
                     run.Scope.Declare(name, fallback.Value);
                     return null;
                 }
@@ -465,7 +465,7 @@ namespace KScript.Terminal
                 }
                 run.Host.WriteLine("Please answer y or n.");
             }
-            throw run.Error("No valid answer after 100 tries.", null, "Input");
+            throw run.Error("No valid answer after 100 tries.", null, ErrorTypes.Input);
         }
     }
 

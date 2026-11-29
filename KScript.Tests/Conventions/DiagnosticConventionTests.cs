@@ -88,7 +88,7 @@ public sealed class DiagnosticConventionTests
 
     // ---- error types ----
 
-    /// <summary>The calls that raise an error with a type: the type is a string argument that is one capitalised word.</summary>
+    /// <summary>The calls that raise an error with a type, where a type written as text is one capitalised word.</summary>
     private static readonly Regex Raises = new Regex(@"new KScriptException\(|\bFail\(|\.Error\(|\bError\(", RegexOptions.Compiled);
 
     /// <summary>The error type strings the source raises, with where: <c>new KScriptException(message, "Type")</c> and the helpers around it.</summary>
@@ -151,16 +151,18 @@ public sealed class DiagnosticConventionTests
     }
 
     [Fact]
-    public void Every_error_type_the_runtime_raises_is_declared()
+    public void The_runtime_raises_built_in_error_types_by_their_constants()
     {
-        var raised = RaisedTypes();
-        Assert.True(raised.Count >= 30, $"Only {raised.Count} raised error types were found: the scan is broken.");
-        foreach (string known in new[] { "Math", "Index", "Syntax", "Name", "Query", "Connection", "Reference", "UI" }) Assert.Contains(known, raised.Keys);
+        // ErrorTypes.NotFound and the rest are the built-in types, so the compiler checks every type the runtime
+        // raises by name: one that isn't declared in ErrorTypes.cs doesn't build.
+        var constants = typeof(ErrorTypes).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue());
+        Assert.Equal(ErrorTypes.BuiltIn.Values.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal), constants.Values.OrderBy(n => n, StringComparer.Ordinal));
+        Assert.All(constants.Where(c => c.Key != nameof(ErrorTypes.Root)), c => Assert.Equal(c.Key, c.Value));
 
-        var undeclared = raised.Where(r => !ErrorTypes.BuiltIn.TryGetValue(r.Key, out ErrorType b) || b.Name != r.Key)
-            .Select(r => $"{r.Key} ({r.Value[0]})").OrderBy(r => r, StringComparer.Ordinal).ToList();
-        Assert.True(undeclared.Count == 0,
-            "Raised but not declared in ErrorTypes.cs, so catch can't name it and the editor calls it unknown (KS5011): " + string.Join(", ", undeclared));
+        // A type written as text is one the compiler can't check.
+        var written = RaisedTypes().Select(r => $"{r.Key} ({r.Value[0]})").OrderBy(r => r, StringComparer.Ordinal).ToList();
+        Assert.True(written.Count == 0, "Raise a built-in error type as ErrorTypes.Name, not as text: " + string.Join(", ", written));
     }
 
     [Fact]

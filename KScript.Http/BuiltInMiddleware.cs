@@ -40,7 +40,7 @@ namespace KScript.Http
                 "etag" => HttpCaching.Etag(middleware.Argument, request, next),
                 "cache_control" => HttpCaching.SetCacheControl(middleware.Argument, request, next),
                 "cache_response" => HttpCaching.CacheResponse(middleware.Argument, ctx, request, next),
-                _ => throw new KScriptException($"There is no built-in middleware '{middleware.Name}'.", "Http"),
+                _ => throw new KScriptException($"There is no built-in middleware '{middleware.Name}'.", ErrorTypes.Http),
             };
 
         internal static string Header(Dictionary<string, object> request, string name) =>
@@ -199,7 +199,7 @@ namespace KScript.Http
             {
                 if (part == "user") perUser = true;
                 else if (!int.TryParse(part, out limit) || limit <= 0)
-                    throw new KScriptException($"throttle:{argument}: give a whole number of requests (throttle:30), user to count per signed-in user (throttle:user), or both (throttle:30:user).", "Http");
+                    throw new KScriptException($"throttle:{argument}: give a whole number of requests (throttle:30), user to count per signed-in user (throttle:user), or both (throttle:30:user).", ErrorTypes.Http);
             }
             // throttle:user counts a signed-in user's requests wherever they come from; visitors are counted by address.
             string who = perUser && UserId(ctx) is string id ? "user " + id : Values.ToStr(request["ip"]);

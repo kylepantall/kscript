@@ -160,7 +160,7 @@ namespace KScript.Runtime
                 {
                     if (!bareBool)
                     {
-                        throw Fail(variable, new EvalContext(module, text), HandlerShorthands.BareBoolMessage("$" + variable.Name), "Syntax");
+                        throw Fail(variable, new EvalContext(module, text), HandlerShorthands.BareBoolMessage("$" + variable.Name), ErrorTypes.Syntax);
                     }
                     scope.Assign(variable.Name, !flag);
                     return;
@@ -199,7 +199,7 @@ namespace KScript.Runtime
                 return true;
             }
             throw Fail(variable, new EvalContext(module, text),
-                $"A handler that is one value calls a function, and ${variable.Name} is {Values.Describe(value)}. Write statements instead, such as {variable.Name} = ….", "Type");
+                $"A handler that is one value calls a function, and ${variable.Name} is {Values.Describe(value)}. Write statements instead, such as {variable.Name} = ….", ErrorTypes.Type);
         }
 
         /// <summary>The values of the enum a component field is declared as (size: Size), or null.</summary>
@@ -261,17 +261,17 @@ namespace KScript.Runtime
             HandlerShorthands.Reading reading = HandlerShorthands.Read(text.Value);
             if (reading.Parse.Errors.FirstOrDefault() is { } syntax)
             {
-                throw new KScriptException(syntax.Message, "Syntax") { Offset = text.ToSource(syntax.Span.Start), OffsetModule = module };
+                throw new KScriptException(syntax.Message, ErrorTypes.Syntax) { Offset = text.ToSource(syntax.Span.Start), OffsetModule = module };
             }
             if (reading.Problems.Count > 0)
             {
-                throw new KScriptException(reading.Problems[0].Message, "Syntax") { Offset = text.ToSource(reading.Problems[0].Span.Start), OffsetModule = module };
+                throw new KScriptException(reading.Problems[0].Message, ErrorTypes.Syntax) { Offset = text.ToSource(reading.Problems[0].Span.Start), OffsetModule = module };
             }
             var ctx = new EvalContext(module, text);
             if (!page && reading.Modifiers.Count > 0)
             {
                 ArgumentNode modifier = reading.Modifiers[0].Argument;
-                throw Fail(modifier, ctx, HandlerShorthands.WindowModifierMessage(modifier.Name), "Syntax");
+                throw Fail(modifier, ctx, HandlerShorthands.WindowModifierMessage(modifier.Name), ErrorTypes.Syntax);
             }
             // key: enter runs only for that key. The browser checks it too; this keeps a page honest without one.
             if (reading.ModifierArgument("key") is ArgumentNode key
@@ -285,10 +285,10 @@ namespace KScript.Runtime
                 {
                     foreach (ExprNode field in step.Value.Value is ListNode fields ? fields.Items : new List<ExprNode> { step.Value.Value })
                     {
-                        string name = FieldName(field) ?? throw Fail(field, ctx, "reset: takes a field, such as reset: $draft, or a list of them: reset: [$title, $done].", "Syntax");
+                        string name = FieldName(field) ?? throw Fail(field, ctx, "reset: takes a field, such as reset: $draft, or a list of them: reset: [$title, $done].", ErrorTypes.Syntax);
                         if (!DefaultOf(scope, name, out object start))
                         {
-                            throw Fail(field, ctx, $"reset: puts a field back to the value it starts with, and ${name} has none here. Use set: ${name}, to: … instead.", "Name");
+                            throw Fail(field, ctx, $"reset: puts a field back to the value it starts with, and ${name} has none here. Use set: ${name}, to: … instead.", ErrorTypes.Name);
                         }
                         Assign(field, start, scope, ctx);
                     }
@@ -298,10 +298,10 @@ namespace KScript.Runtime
                 {
                     object current = Evaluate(step.Value.Value, scope, ctx);
                     List<object> values = step.Companion != null
-                        ? Evaluate(step.Companion.Value, scope, ctx) as List<object> ?? throw Fail(step.Companion.Value, ctx, "through: takes a list of the values to go through: through: ['list', 'grid'].", "Type")
+                        ? Evaluate(step.Companion.Value, scope, ctx) as List<object> ?? throw Fail(step.Companion.Value, ctx, "through: takes a list of the values to go through: through: ['list', 'grid'].", ErrorTypes.Type)
                         : EnumValuesOf(step.Value.Value, scope) is IReadOnlyList<string> names ? names.Cast<object>().ToList()
-                        : throw Fail(step.Value.Value, ctx, $"cycle: goes through an enum's values, and {text.Value.Substring(step.Value.Value.Span.Start, step.Value.Value.Span.Length)} is {Values.Describe(current)}. Give the values with through: [...].", "Type");
-                    if (values.Count == 0) throw Fail(step.Companion.Value, ctx, "through: needs at least one value.", "Value");
+                        : throw Fail(step.Value.Value, ctx, $"cycle: goes through an enum's values, and {text.Value.Substring(step.Value.Value.Span.Start, step.Value.Value.Span.Length)} is {Values.Describe(current)}. Give the values with through: [...].", ErrorTypes.Type);
+                    if (values.Count == 0) throw Fail(step.Companion.Value, ctx, "through: needs at least one value.", ErrorTypes.Value);
                     int at = values.FindIndex(v => Values.LooseEquals(v, current));
                     Assign(step.Value.Value, values[(at + 1) % values.Count], scope, ctx);
                     continue;
@@ -314,7 +314,7 @@ namespace KScript.Runtime
                     {
                         if (!CallHandlerValue(called, text, scope, module, args))
                         {
-                            throw Fail(called, ctx, $"call: needs a function or one of the component's methods, and ${called.Name} is not defined.", "Name");
+                            throw Fail(called, ctx, $"call: needs a function or one of the component's methods, and ${called.Name} is not defined.", ErrorTypes.Name);
                         }
                     }
                     else if (Evaluate(step.Value.Value, scope, ctx) is ICallable function)
@@ -323,7 +323,7 @@ namespace KScript.Runtime
                     }
                     else
                     {
-                        throw Fail(step.Value.Value, ctx, "call: needs a function or one of the component's methods.", "Type");
+                        throw Fail(step.Value.Value, ctx, "call: needs a function or one of the component's methods.", ErrorTypes.Type);
                     }
                     continue;
                 }
@@ -340,7 +340,7 @@ namespace KScript.Runtime
                     if (!fits)
                     {
                         string field = text.Value.Substring(step.Field.Span.Start, step.Field.Span.Length);
-                        throw Fail(step.Field, ctx, HandlerShorthands.FieldTypeMessage(step.Action, field, Values.Describe(current)), "Type");
+                        throw Fail(step.Field, ctx, HandlerShorthands.FieldTypeMessage(step.Action, field, Values.Describe(current)), ErrorTypes.Type);
                     }
                 }
                 if (step.Action.Name == HandlerShorthands.Decrement && MinOf(step.Field, scope) is double floor)
@@ -474,12 +474,12 @@ namespace KScript.Runtime
                     {
                         // $Repo for the declared type Repo: a type is named bare. (t = Repo; $t is a variable, read with $.)
                         if (value is IDeclaredType declared && declared.Name == v.Name && v.Span.Length > 1 && ctx.Module?.IsCode == true)
-                            throw Fail(node, ctx, KScript.Syntax.Markup.OldSpellings.TypeIsBare(v.Name), "Syntax");
+                            throw Fail(node, ctx, KScript.Syntax.Markup.OldSpellings.TypeIsBare(v.Name), ErrorTypes.Syntax);
                         return value;
                     }
                     // A package's variable ($config, $session) in a page or other document that isn't run as a script.
                     if (ctx.Module != null && ctx.Module.Variables.TryGetValue(v.Name, out VariableDefinition packageVariable)) return packageVariable.Value(this, ctx.Module);
-                    throw Fail(node, ctx, UndefinedMessage(v.Name, scope), "Name");
+                    throw Fail(node, ctx, UndefinedMessage(v.Name, scope), ErrorTypes.Name);
 
                 case IdentifierNode id:
                     if (ctx.Module != null && ctx.Module.Aliases.TryGetValue(id.Name, out ImportNamespace ns)) return ns;
@@ -496,7 +496,7 @@ namespace KScript.Runtime
                         return errorType;
                     }
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
-                    throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", "Name");
+                    throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
                     return list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
@@ -514,7 +514,7 @@ namespace KScript.Runtime
                     if (target == null)
                     {
                         if (member.NullSafe) return null;
-                        throw Fail(member, ctx, $"Can't read .{member.Name} of null{Where(member.Target, ctx)}. Use ?. if it may be missing: {SourceOf(member.Target, ctx)}?.{member.Name}", "Null");
+                        throw Fail(member, ctx, $"Can't read .{member.Name} of null{Where(member.Target, ctx)}. Use ?. if it may be missing: {SourceOf(member.Target, ctx)}?.{member.Name}", ErrorTypes.Null);
                     }
                     GuardPrivate(target, member.Name, method: false, scope, member, ctx);
                     return GetMember(target, member.Name, member, ctx);
@@ -557,7 +557,7 @@ namespace KScript.Runtime
                 {
                     CastSite site = castSites.GetValue(cast, static node => new CastSite(node));
                     TypeRef type = site.Target ?? TypeRef.Parse(cast.TypeName)
-                        ?? throw Fail(cast, ctx, $"'{cast.TypeName}' isn't a valid cast type.", "Type");
+                        ?? throw Fail(cast, ctx, $"'{cast.TypeName}' isn't a valid cast type.", ErrorTypes.Type);
                     object input = cast.Value is IdentifierNode word && CanBeLiteral(word.Name, scope, ctx.Module)
                         && Shapes.RawTextKind(type, scope, ctx.Module) != null
                         ? word.Name : Evaluate(cast.Value, scope, ctx);
@@ -634,10 +634,10 @@ namespace KScript.Runtime
                 }
 
                 case AssignmentNode assignment:
-                    throw Fail(assignment, ctx, $"Assignment isn't allowed here. Use == (or ===) to compare; assign with <let>, <set> or <do>.", "Syntax");
+                    throw Fail(assignment, ctx, $"Assignment isn't allowed here. Use == (or ===) to compare; assign with <let>, <set> or <do>.", ErrorTypes.Syntax);
 
                 case ErrorNode:
-                    throw Fail(node, ctx, "This expression has a syntax error.", "Syntax");
+                    throw Fail(node, ctx, "This expression has a syntax error.", ErrorTypes.Syntax);
             }
             throw Fail(node, ctx, $"Can't evaluate {node.GetType().Name}.");
         }
@@ -693,7 +693,7 @@ namespace KScript.Runtime
             if (word == null) return null;
             if (InferredLiteral(word, scope, ctx.Module) is PatternLiteral literal) return () => literal.Convert(this);
             IdentifierNode first = node.DescendantsAndSelf().OfType<IdentifierNode>().FirstOrDefault();
-            return first == null ? null : () => throw Fail(first, ctx, $"Unknown name '{first.Name}'. Variables start with $ (${first.Name}) and commands with @ (@{first.Name}(...)).", "Name");
+            return first == null ? null : () => throw Fail(first, ctx, $"Unknown name '{first.Name}'. Variables start with $ (${first.Name}) and commands with @ (@{first.Name}(...)).", ErrorTypes.Name);
         }
 
         internal static PatternLiteral InferredLiteral(string word, Scope scope, Module module) =>
@@ -710,7 +710,7 @@ namespace KScript.Runtime
                 if (a.Name != null)
                 {
                     named ??= new Dictionary<string, object>(StringComparer.Ordinal);
-                    if (!named.TryAdd(a.Name, value)) throw Fail(a.Value, ctx, $"'{a.Name}' is given twice.", "Argument");
+                    if (!named.TryAdd(a.Name, value)) throw Fail(a.Value, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
                 }
                 else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
                 else args.Add(value);
@@ -803,12 +803,12 @@ namespace KScript.Runtime
             double start = Values.ToNumber(from, "The start of a range");
             double end = Values.ToNumber(to, "The end of a range");
             double step = by != null ? Values.ToNumber(by, "The step of a range") : (end >= start ? 1 : -1);
-            if (step == 0) throw Fail(range, ctx, "A range can't have a step of 0.", "Argument");
+            if (step == 0) throw Fail(range, ctx, "A range can't have a step of 0.", ErrorTypes.Argument);
             var list = new List<object>();
             // Each number is worked out from the start, so a step such as 0.1 doesn't drift past the end.
             double span = (end - start) / step;
             double count = Math.Ceiling(span - Math.Abs(span) * 1e-12);
-            if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", "Limit");
+            if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
             for (int i = 0; i < count; i++) list.Add(start + i * step);
             return list;
         }
@@ -830,7 +830,7 @@ namespace KScript.Runtime
                 {
                     string written = ctx.Origin != null && bin.Span.Start >= 0 && bin.Span.End <= ctx.Origin.Value.Length
                         ? ctx.Origin.Value.Substring(bin.Span.Start, bin.Span.Length) : "It";
-                    throw Fail(bin, ctx, $"{written} isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '{written}'.", "Syntax");
+                    throw Fail(bin, ctx, $"{written} isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '{written}'.", ErrorTypes.Syntax);
                 }
             }
 
@@ -860,7 +860,7 @@ namespace KScript.Runtime
         {
             if (target is not Record record || record.Type.PrivateOwner(name, method) is not RecordType owner) return;
             if (scope.TryGet("this", out object self) && self is Record inside && inside.Type.IsA(owner)) return;
-            throw Fail(node, ctx, TypeBody.PrivateMessage(name, owner.Name), "Context");
+            throw Fail(node, ctx, TypeBody.PrivateMessage(name, owner.Name), ErrorTypes.Context);
         }
 
         private object EvaluateOrNull(ExprNode node, Scope scope, EvalContext ctx)
@@ -909,8 +909,8 @@ namespace KScript.Runtime
 
         private object HandleCompare(BinaryNode bin, object other, CommandCallNode word, EvalContext ctx)
         {
-            if (Values.Unwrap(other) is not HandleName) throw Fail(word, ctx, $"Unknown command @{word.Name}(). An @name without a function is a handle only next to a handle, such as $user.handle == @{word.Name}.", "Name");
-            object handle = SemanticTypes.TryConvert(SemanticTypes.Handle, "@" + word.Name, out object h, out string reason) ? h : throw Fail(word, ctx, reason, "Type");
+            if (Values.Unwrap(other) is not HandleName) throw Fail(word, ctx, $"Unknown command @{word.Name}(). An @name without a function is a handle only next to a handle, such as $user.handle == @{word.Name}.", ErrorTypes.Name);
+            object handle = SemanticTypes.TryConvert(SemanticTypes.Handle, "@" + word.Name, out object h, out string reason) ? h : throw Fail(word, ctx, reason, ErrorTypes.Type);
             return Binary(bin.Operator, other, handle, bin, ctx);
         }
 
@@ -930,7 +930,7 @@ namespace KScript.Runtime
                 {
                     throw Fail(node, ctx, ex.Words, ex.Type);
                 }
-                if (NativeTypeRegistry.BinaryProblem(op, a, b) is string problem) throw Fail(node, ctx, problem, "Type");
+                if (NativeTypeRegistry.BinaryProblem(op, a, b) is string problem) throw Fail(node, ctx, problem, ErrorTypes.Type);
             }
             switch (op)
             {
@@ -949,7 +949,7 @@ namespace KScript.Runtime
                         Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, map or text on the right, but got {Values.Describe(b)}{where}.", "Type"),
+                        _ => throw Fail(node, ctx, $"'in' needs a list, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
                     };
                 case "+":
                     if (a is double x && b is double y) return x + y;
@@ -970,26 +970,26 @@ namespace KScript.Runtime
                 case "*":
                     if (a is string rs && b is double times)
                     {
-                        if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", "Limit");
+                        if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
                         return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
                     }
                     return Values.ToNumber(a, $"'*'{where}") * Values.ToNumber(b, $"'*'{where}");
                 case "/":
                 {
                     double divisor = Values.ToNumber(b, $"'/'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", "Math");
+                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
                     return Values.ToNumber(a, $"'/'{where}") / divisor;
                 }
                 case "%":
                 {
                     double divisor = Values.ToNumber(b, $"'%'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", "Math");
+                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
                     return Values.ToNumber(a, $"'%'{where}") % divisor;
                 }
                 case "**":
                     return Math.Pow(Values.ToNumber(a, $"'**'{where}"), Values.ToNumber(b, $"'**'{where}"));
             }
-            throw Fail(node, ctx, $"Unknown operator '{op}'.", "Syntax");
+            throw Fail(node, ctx, $"Unknown operator '{op}'.", ErrorTypes.Syntax);
         }
 
         #endregion
@@ -997,7 +997,7 @@ namespace KScript.Runtime
         #region Members and indexes
 
         internal object GetMember(object target, string name, Module module) =>
-            target == null ? throw new KScriptException($"Can't read .{name} of null.", "Null")
+            target == null ? throw new KScriptException($"Can't read .{name} of null.", ErrorTypes.Null)
                 : GetMember(target, name, null, new EvalContext(module, null));
 
         private object GetMember(object target, string name, ExprNode node, EvalContext ctx)
@@ -1019,7 +1019,7 @@ namespace KScript.Runtime
                     return map.TryGetValue(name, out object v) ? v : null;
                 case List<object> or string when name is "count" or "length":
                     // A list or text has no fields: the number of items or characters is the method, as for a map.
-                    throw Fail(node, ctx, $".{name} isn't a field of {Values.Describe(target)}. The number of {(target is string ? "characters" : "items")} is ->count().", "Name");
+                    throw Fail(node, ctx, $".{name} isn't a field of {Values.Describe(target)}. The number of {(target is string ? "characters" : "items")} is ->count().", ErrorTypes.Name);
                 case ImportNamespace ns:
                     if (ns.TryGet(name, out object member))
                     {
@@ -1030,7 +1030,7 @@ namespace KScript.Runtime
                             _ => member,
                         };
                     }
-                    throw Fail(node, ctx, $"{ns.Display} has no '{name}'." + Suggest(name, ns.Names), "Name");
+                    throw Fail(node, ctx, $"{ns.Display} has no '{name}'." + Suggest(name, ns.Names), ErrorTypes.Name);
                 case IKObject obj:
                     if (obj.TryGetMember(name, out object field)) return field;
                     break;
@@ -1038,8 +1038,8 @@ namespace KScript.Runtime
             // A field a package gives the type: $response.status, $date.year.
             if (TryFindField(target, name, ctx.Module, out ValueFieldDefinition definition)) return definition.Handler(target, this);
             if (TryFindMethod(target, name, ctx.Module, out MethodDefinition asMethod) && asMethod.Receiver != "any")
-                throw Fail(node, ctx, $"{name} is a method of {Values.Describe(target)}, not a field. Call it with ->{name}().", "Name");
-            throw Fail(node, ctx, $"{Values.Describe(target)} has no field '{name}'." + (target is string || target is double ? $" To call a method, write ->{name}()." : string.Empty), "Name");
+                throw Fail(node, ctx, $"{name} is a method of {Values.Describe(target)}, not a field. Call it with ->{name}().", ErrorTypes.Name);
+            throw Fail(node, ctx, $"{Values.Describe(target)} has no field '{name}'." + (target is string || target is double ? $" To call a method, write ->{name}()." : string.Empty), ErrorTypes.Name);
         }
 
         private object GetIndex(object target, object key, ExprNode node, EvalContext ctx)
@@ -1049,7 +1049,7 @@ namespace KScript.Runtime
             switch (target)
             {
                 case null:
-                    throw Fail(node, ctx, $"Can't index into null{Where(node, ctx)}.", "Null");
+                    throw Fail(node, ctx, $"Can't index into null{Where(node, ctx)}.", ErrorTypes.Null);
                 case List<object> list:
                 {
                     int i = Values.ToInt(key, "A list index");
@@ -1073,7 +1073,7 @@ namespace KScript.Runtime
                 case IKObject when key is string name && TryFindField(target, name, ctx.Module, out ValueFieldDefinition definition):
                     return definition.Handler(target, this);
             }
-            throw Fail(node, ctx, $"Can't index into {Values.Describe(target)}.", "Type");
+            throw Fail(node, ctx, $"Can't index into {Values.Describe(target)}.", ErrorTypes.Type);
         }
 
         #endregion
@@ -1090,7 +1090,7 @@ namespace KScript.Runtime
                 string name = node.Name;
                 if (node.Operator != "=")
                 {
-                    if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", "Name");
+                    if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
                     scope.Assign(name, value);
                     return;
@@ -1100,7 +1100,7 @@ namespace KScript.Runtime
                 return;
             }
 
-            if (scope.IsConst(node.Name)) throw Fail(target, ctx, $"${node.Name} is const, so it can't be changed.", "Const");
+            if (scope.IsConst(node.Name)) throw Fail(target, ctx, $"${node.Name} is const, so it can't be changed.", ErrorTypes.Const);
 
             switch (target)
             {
@@ -1108,7 +1108,7 @@ namespace KScript.Runtime
                 {
                     object container = Values.Unwrap(Evaluate(AssignedThrough(member.Target), scope, ctx));
                     if (container is not Dictionary<string, object> map)
-                        throw Fail(member, ctx, $"Only map fields can be set, but {ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", "Type");
+                        throw Fail(member, ctx, $"Only map fields can be set, but {ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
                     GuardPrivate(map, member.Name, method: false, scope, member, ctx);
                     if (node.Operator != "=") value = Combine(map.TryGetValue(member.Name, out object cur) ? cur : null, node.Operator, value, node, ctx);
                     SetKey(map, member.Name, value, member, ctx);
@@ -1133,16 +1133,16 @@ namespace KScript.Runtime
                             int i = Values.ToInt(key, "A list index");
                             if (i < 0) i += list.Count;
                             if (i == list.Count && node.Operator == "=") { list.Add(value); return; }
-                            if (i < 0 || i >= list.Count) throw Fail(index, ctx, $"Index {Values.ToStr(key)} is outside the list (it has {list.Count} items).", "Index");
+                            if (i < 0 || i >= list.Count) throw Fail(index, ctx, $"Index {Values.ToStr(key)} is outside the list (it has {list.Count} items).", ErrorTypes.Index);
                             if (node.Operator != "=") value = Combine(list[i], node.Operator, value, node, ctx);
                             list[i] = value;
                             return;
                         }
                     }
-                    throw Fail(index, ctx, $"Only list items and map keys can be set, but {ReadSourceOf(index.Target, ctx)} is {Values.Describe(container)}.", "Type");
+                    throw Fail(index, ctx, $"Only list items and map keys can be set, but {ReadSourceOf(index.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
                 }
             }
-            throw Fail(target, ctx, "Only a variable, a map field or a list item can be assigned to.", "Syntax");
+            throw Fail(target, ctx, "Only a variable, a map field or a list item can be assigned to.", ErrorTypes.Syntax);
         }
 
         /// <summary>How an assignment's target is read, for a message: <c>s.a = 1</c> sets a field of <c>$s</c>.</summary>
@@ -1198,7 +1198,7 @@ namespace KScript.Runtime
                 case "/=": return Binary("/", current, value, node, ctx);
                 case "=": return value;
             }
-            throw Fail(node, ctx, $"Unknown assignment operator '{op}'.", "Syntax");
+            throw Fail(node, ctx, $"Unknown assignment operator '{op}'.", ErrorTypes.Syntax);
         }
 
         /// <summary>Combines a value with an operator, as op="+=" on &lt;set&gt; does.</summary>
@@ -1225,36 +1225,36 @@ namespace KScript.Runtime
                 if (module == null || !module.Aliases.TryGetValue(alias, out ImportNamespace ns))
                 {
                     string close = module == null ? null : Values.Closest(alias, module.Aliases.Keys);
-                    throw Fail(node, ctx, Wording.Of($"@{name}: nothing is imported as '{alias}'.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Import it with <import package=\"...\" as=\"{alias}\" /> or <import path=\"...\" as=\"{alias}\" />.")), "Name");
+                    throw Fail(node, ctx, Wording.Of($"@{name}: nothing is imported as '{alias}'.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Import it with <import package=\"...\" as=\"{alias}\" /> or <import path=\"...\" as=\"{alias}\" />.")), ErrorTypes.Name);
                 }
                 if (ns.TryGet(member, out object found))
                 {
                     if (found is VariableDefinition v) return v.Value(this, module);
                     return found;
                 }
-                throw Fail(node, ctx, $"{ns.Display} has no command '{member}'." + Suggest(member, ns.Names), "Name");
+                throw Fail(node, ctx, $"{ns.Display} has no command '{member}'." + Suggest(member, ns.Names), ErrorTypes.Name);
             }
 
             if (scope.TryGet(name, out object stored, includeMethods: true) && Values.Unwrap(stored) is ICallable) return stored;
             if (module != null && module.Commands.TryGetValue(name, out CommandDefinition command)) return command;
 
             if (Retired.Commands.TryGetValue(name, out var retired))
-                throw Fail(node, ctx, $"@{name}() was removed in KScript 2. {Wording.Prose(retired.Replacement)}", "Retired");
+                throw Fail(node, ctx, $"@{name}() was removed in KScript 2. {Wording.Prose(retired.Replacement)}", ErrorTypes.Retired);
 
             string importedAs = module?.Aliases.FirstOrDefault(pair => pair.Value.Package?.Commands.ContainsKey(name) == true).Key;
             if (importedAs != null)
-                throw Fail(node, ctx, $"Call @{importedAs}.{name}() through its package alias, or add {ImportHint(module, module.Aliases[importedAs].Package.Name)}.", "Import");
+                throw Fail(node, ctx, $"Call @{importedAs}.{name}() through its package alias, or add {ImportHint(module, module.Aliases[importedAs].Package.Name)}.", ErrorTypes.Import);
 
             KScriptPackage owner = Packages.FindCommand(name, module?.Packages).FirstOrDefault();
             if (owner != null)
-                throw Fail(node, ctx, $"@{name}() is part of {owner.Name}. Add {ImportHint(module, owner.Name)} at the top of the script.", "Import");
+                throw Fail(node, ctx, $"@{name}() is part of {owner.Name}. Add {ImportHint(module, owner.Name)} at the top of the script.", ErrorTypes.Import);
 
             // A habit from another language (@len($list)) gets the hint the editor gives.
             if (ForeignHabits.UnknownCommand(name) is string foreign)
-                throw Fail(node, ctx, foreign, "Name");
+                throw Fail(node, ctx, foreign, ErrorTypes.Name);
 
             IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.Names().Where(n => scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
-            throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), "Name");
+            throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), ErrorTypes.Name);
         }
 
         private object CallCommand(string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
@@ -1272,7 +1272,7 @@ namespace KScript.Runtime
                 case ICallable fn:
                     return Call(fn, args, named, scope, ctx.Module);
             }
-            throw Fail(node, ctx, $"{name} is {Values.Describe(target)}, not a function.", "Type");
+            throw Fail(node, ctx, $"{name} is {Values.Describe(target)}, not a function.", ErrorTypes.Type);
         }
 
         internal object InvokeCommand(CommandDefinition command, CallContext call)
@@ -1288,9 +1288,9 @@ namespace KScript.Runtime
         {
             int count = call.Args.Count - call.Skipped.Count + call.Named.Count;
             if (count < info.MinArgs)
-                throw new KScriptException($"{call.Display} needs {(info.MinArgs == info.MaxArgs ? string.Empty : "at least ")}{info.MinArgs} argument{(info.MinArgs == 1 ? string.Empty : "s")}: {info.Labels.First()}.", "Argument");
+                throw new KScriptException($"{call.Display} needs {(info.MinArgs == info.MaxArgs ? string.Empty : "at least ")}{info.MinArgs} argument{(info.MinArgs == 1 ? string.Empty : "s")}: {info.Labels.First()}.", ErrorTypes.Argument);
             if (call.Args.Count > info.MaxArgs)
-                throw new KScriptException($"{call.Display} takes at most {info.MaxArgs} argument{(info.MaxArgs == 1 ? string.Empty : "s")}: {info.Labels.First()}.", "Argument");
+                throw new KScriptException($"{call.Display} takes at most {info.MaxArgs} argument{(info.MaxArgs == 1 ? string.Empty : "s")}: {info.Labels.First()}.", ErrorTypes.Argument);
         }
 
         private object EvaluateCall(CallNode call, object pipedValue, Scope scope, EvalContext ctx)
@@ -1324,7 +1324,7 @@ namespace KScript.Runtime
                         }
                     }
                     if (!piped && id.Name == SemanticTypes.Uuid)
-                        throw Fail(call, ctx, "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.", "Argument");
+                        throw Fail(call, ctx, "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.", ErrorTypes.Argument);
                     object receiver = pipedValue;
                     if (piped && pipedValue is RefinedValue refined)
                     {
@@ -1379,14 +1379,14 @@ namespace KScript.Runtime
                         args[0] = ConstructorValue(args[0], TypeRef.Of(record), record.Closure, record.Module);
                     return record.Construct(this, args, named);
                 case RefinedType refined:
-                    if (args.Count != 1 || named.Count > 0) throw new KScriptException($"{refined.Name}() takes one value to check: {refined.Name}($value).", "Argument");
+                    if (args.Count != 1 || named.Count > 0) throw new KScriptException($"{refined.Name}() takes one value to check: {refined.Name}($value).", ErrorTypes.Argument);
                     TypeRef target = TypeRef.Of(refined);
                     return Shapes.Convert(this, ConstructorValue(args[0], target, refined.Closure, refined.Module), target, "The value", refined.Closure, refined.Module);
                 case EnumType e:
-                    if (args.Count != 1 || named.Count > 0) throw new KScriptException($"{e.Name}() takes one value to check: {e.Name}($value).", "Argument");
+                    if (args.Count != 1 || named.Count > 0) throw new KScriptException($"{e.Name}() takes one value to check: {e.Name}($value).", ErrorTypes.Argument);
                     return e.Check(args[0] is BareWord { IsIdentifier: true } word ? word.Name : args[0], "The value");
                 default:
-                    throw new KScriptException($"{Values.Describe(type)} can't be called.", "Type");
+                    throw new KScriptException($"{Values.Describe(type)} can't be called.", ErrorTypes.Type);
             }
 
             object ConstructorValue(object value, TypeRef expected, Scope closure, Module module)
@@ -1424,7 +1424,7 @@ namespace KScript.Runtime
                 case CallNode call:
                     return EvaluateCall(call, left, scope, ctx);
                 case MethodCallNode:
-                    throw Fail(pipe.Right, ctx, "After |> write the method name without ->: $list |> filter(fn(x) => ...).", "Syntax");
+                    throw Fail(pipe.Right, ctx, "After |> write the method name without ->: $list |> filter(fn(x) => ...).", ErrorTypes.Syntax);
             }
             object right = Evaluate(pipe.Right, scope, ctx);
             return CallResolved(right, SourceOf(pipe.Right, ctx), new List<object> { left }, null, scope, ctx, pipe.Right);
@@ -1482,7 +1482,7 @@ namespace KScript.Runtime
             string type = LiteralKinds.TypeName(lit.Kind);
             string text = lit.Template != null ? FillIn(lit.Template, scope, ctx) : lit.Value;
             if (SemanticTypes.TryConvert(type, text, out object value, out string reason)) return value;
-            throw Fail(lit, ctx, $"{text} isn't {KScript.Metadata.NativeTypes.Get(type).WithArticle}: {reason}.", "Syntax");
+            throw Fail(lit, ctx, $"{text} isn't {KScript.Metadata.NativeTypes.Get(type).WithArticle}: {reason}.", ErrorTypes.Syntax);
         }
 
         /// <summary>Calls <c>value->name(args)</c>.</summary>
@@ -1522,7 +1522,7 @@ namespace KScript.Runtime
             bool defined = TryFindMethod(target, name, ctx.Module, out MethodDefinition method);
             // A renamed method says so before its arguments are looked at: User->avg(age) is told about ->average(), not about age.
             if (!defined && target != null && RetiredMembers.Method(Values.TypeOf(target), name) is KScript.Metadata.RetiredInfo retiredMethod)
-                throw Fail(node, ctx, $"->{name}() is no longer part of KScript. {retiredMethod.Replacement}", "Name");
+                throw Fail(node, ctx, $"->{name}() is no longer part of KScript. {retiredMethod.Replacement}", ErrorTypes.Name);
             if (defined && target is IKObject && method.Receiver != "any") return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
             // A NativeText has no methods of its own, so an any-method (->is_a(semver)) binds its bare words as declared.
             if (defined && target is NativeText) return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
@@ -1536,21 +1536,21 @@ namespace KScript.Runtime
             }
 
             if (TryFindField(target, name, ctx.Module, out _))
-                throw Fail(node, ctx, $"{name} is a field of {Values.Describe(target)}, not a method. Read it with a dot and no brackets: .{name}", "Name");
+                throw Fail(node, ctx, $"{name} is a field of {Values.Describe(target)}, not a method. Read it with a dot and no brackets: .{name}", ErrorTypes.Name);
 
             if (target == null)
-                throw Fail(node, ctx, $"Can't call ->{name}() on null. Use ?? to give a default, such as ($value ?? '')->{name}().", "Null");
+                throw Fail(node, ctx, $"Can't call ->{name}() on null. Use ?? to give a default, such as ($value ?? '')->{name}().", ErrorTypes.Null);
 
             if (target is Record typed && !(ctx.Module?.Methods.Values.Any(m => m.Name == name && m.Receiver == "map") ?? false))
             {
                 string fields = typed.Type.OwnMethods.Count > 0 ? Suggest(name, typed.Type.OwnMethods.Keys).Replace("Did you mean ", "Did you mean ->").Replace("?", "()?") : string.Empty;
-                throw Fail(node, ctx, $"A {typed.Type.Name} has no method ->{name}().{fields} Methods are added with fn inside the type.", "Name");
+                throw Fail(node, ctx, $"A {typed.Type.Name} has no method ->{name}().{fields} Methods are added with fn inside the type.", ErrorTypes.Name);
             }
 
             string type = Values.TypeOf(target);
             KScriptPackage owner = Packages.FindMethod(name, ctx.Module?.Packages).FirstOrDefault(p => p.Methods.Any(m => m.Name == name && (m.Receiver == type || m.Receiver == "any")));
             if (owner != null)
-                throw Fail(node, ctx, $"->{name}() on a {type} is part of {owner.Name}. Add {ImportHint(ctx.Module, owner.Name)} at the top of the script.", "Import");
+                throw Fail(node, ctx, $"->{name}() on a {type} is part of {owner.Name}. Add {ImportHint(ctx.Module, owner.Name)} at the top of the script.", ErrorTypes.Import);
 
             IEnumerable<string> known = ctx.Module?.Methods.Values.Where(m => m.Receiver == type || m.Receiver == "any").Select(m => m.Name) ?? Enumerable.Empty<string>();
             string noun = type switch { "list" => "Lists", "map" => "Maps", "string" => "Text values", "number" => "Numbers", "date" => "Dates", "bool" => "Bools", "fn" => "Functions", _ => $"Values of type {type}" };
@@ -1561,7 +1561,7 @@ namespace KScript.Runtime
                 // ->json() reads JSON text; a date or number is written as JSON with ->to_json().
                 : string.Equals(name, "json", StringComparison.OrdinalIgnoreCase) ? " To write it as JSON text, use ->to_json()."
                 : $" Use ->to_string()->{name}() to work on its text.";
-            throw Fail(node, ctx, $"{noun} have no method ->{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean ->").Replace("?", "()?") + hint, "Name");
+            throw Fail(node, ctx, $"{noun} have no method ->{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean ->").Replace("?", "()?") + hint, ErrorTypes.Name);
         }
 
         internal UserFunction BindRefinedMethod(object target, RefinedType owner, MarkupElement method, RefinedType normalizing = null)

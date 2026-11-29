@@ -55,7 +55,7 @@ namespace KScript.Documents
             {
                 string text => FencedFile.Source(text, format == "latex"),
                 FencedFile file when file.TypeName is KType.Markdown or KType.Latex && (format == null || format == file.TypeName) => file,
-                _ => throw new KScriptException("Use a Markdown or LaTeX fence, or a string with the source format.", "Argument"),
+                _ => throw new KScriptException("Use a Markdown or LaTeX fence, or a string with the source format.", ErrorTypes.Argument),
             };
             return new DocumentValue(source, call.Module?.Directory ?? call.Host.WorkingDirectory);
         }
@@ -149,10 +149,10 @@ namespace KScript.Documents
         }
 
         private FencedFile RequireSource() => source
-            ?? throw new KScriptException("This operation needs source text supplied through @document().", "Argument");
+            ?? throw new KScriptException("This operation needs source text supplied through @document().", ErrorTypes.Argument);
 
         private Document RequireStructured() => Document
-            ?? throw new KScriptException("This document has no content to render.", "Argument");
+            ?? throw new KScriptException("This document has no content to render.", ErrorTypes.Argument);
 
         internal int Words()
         {
@@ -172,7 +172,7 @@ namespace KScript.Documents
             "pdf" => PdfWriter.Write(RequireStructured()),
             "docx" => DocxWriter.Write(RequireStructured()),
             "html" => System.Text.Encoding.UTF8.GetBytes(HtmlWriter.Write(RequireStructured())),
-            _ => throw new KScriptException($"A document's bytes can be pdf, docx or html, not '{format}'.", "Argument"),
+            _ => throw new KScriptException($"A document's bytes can be pdf, docx or html, not '{format}'.", ErrorTypes.Argument),
         };
 
         /// <summary>The formats save understands, by extension.</summary>
@@ -182,7 +182,7 @@ namespace KScript.Documents
         internal void Save(KScriptHost host, string path, string baseDirectory, string format = null)
         {
             if (string.IsNullOrWhiteSpace(path) || Path.EndsInDirectorySeparator(path))
-                throw new KScriptException("Give the document a filename.", "Argument");
+                throw new KScriptException("Give the document a filename.", ErrorTypes.Argument);
             string ext = format switch
             {
                 "pdf" => ".pdf",
@@ -194,7 +194,7 @@ namespace KScript.Documents
             };
             if (Path.GetExtension(path).Length == 0 && format != null) path += ext;
             if (!Extensions.Contains(ext))
-                throw new KScriptException($"Can't save a document as '{path}': use .pdf, .docx, .tex, .md or .html.", "Argument");
+                throw new KScriptException($"Can't save a document as '{path}': use .pdf, .docx, .tex, .md or .html.", ErrorTypes.Argument);
             if ((ext == ".tex" && source?.TypeName == KType.Latex) || (ext is ".md" or ".markdown" && source?.TypeName == KType.Markdown))
             {
                 source.Save(host, path, baseDirectory);

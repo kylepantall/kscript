@@ -53,7 +53,7 @@ namespace KScript.Queueing
             if (Settings.Connections.TryGetValue(name, out QueueSettings.Connection c)) return c;
             string close = Values.Closest(name, Settings.Connections.Keys);
             throw new KScriptException($"There is no queue connection '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                + $" Connections: {string.Join(", ", Settings.Connections.Keys)}. Add one under queue.connections in kscript.json.", "Config");
+                + $" Connections: {string.Join(", ", Settings.Connections.Keys)}. Add one under queue.connections in kscript.json.", ErrorTypes.Config);
         }
 
         /// <summary>The driver for a connection; null for sync, which runs jobs as they are dispatched.</summary>

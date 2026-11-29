@@ -35,7 +35,7 @@ namespace KScript.Documents.Text
 
         public static List<Block> Parse(string text) => new Reader((text ?? string.Empty).Replace("\r\n", "\n")).Blocks(null, inList: false);
 
-        private static KScriptException Error(string message) => new KScriptException(message, "Syntax");
+        private static KScriptException Error(string message) => new KScriptException(message, ErrorTypes.Syntax);
 
         private static KScriptException Unknown(string what) => Error(UnknownMessage(what));
 

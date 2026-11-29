@@ -23,7 +23,7 @@ namespace KScript.Runtime
             object v = Values.Unwrap(value);
             if (v is DateTime d) return d;
             if (v is string s && TryRead(s, out DateTime parsed)) return parsed;
-            throw new KScriptException($"{what} needs a date, such as {example}, but got {Values.Describe(v)}.", "Argument");
+            throw new KScriptException($"{what} needs a date, such as {example}, but got {Values.Describe(v)}.", ErrorTypes.Argument);
         }
 
         /// <summary>A date value, or written text, as UTC: when to run something the caller wrote in local time.</summary>

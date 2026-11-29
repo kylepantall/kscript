@@ -15,7 +15,7 @@ namespace KScript.Runtime
         {
             if (TrySeconds(value, out double seconds)) return seconds;
             throw new KScriptException(
-                $"{what} should be a length of time such as 30s, 5m or 1h30m (a plain number is seconds), not {(value is string s ? "'" + s + "'" : Values.Describe(value))}.", "Argument");
+                $"{what} should be a length of time such as 30s, 5m or 1h30m (a plain number is seconds), not {(value is string s ? "'" + s + "'" : Values.Describe(value))}.", ErrorTypes.Argument);
         }
 
         /// <summary>Like <see cref="Seconds"/>, but null stays null (no limit).</summary>

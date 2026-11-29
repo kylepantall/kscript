@@ -65,7 +65,7 @@ namespace KScript.Mail
                     result = Matching(call).Any();
                     return true;
                 case "count":
-                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments. To count the mail to one address, use ->count_of('joan@example.com').", "Argument");
+                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments. To count the mail to one address, use ->count_of('joan@example.com').", ErrorTypes.Argument);
                     lock (messages) result = (double)messages.Count;
                     return true;
                 case "count_of":
@@ -141,7 +141,7 @@ namespace KScript.Mail
                     Add(Values.Unwrap(email), field, found);
                     return;
                 default:
-                    throw new KScriptException($"{field}: needs an email address, a user with an email, or a list of them, not {Values.Describe(value)}.", "Argument");
+                    throw new KScriptException($"{field}: needs an email address, a user with an email, or a list of them, not {Values.Describe(value)}.", ErrorTypes.Argument);
             }
         }
 

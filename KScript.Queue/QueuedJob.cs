@@ -136,7 +136,7 @@ namespace KScript.Queueing
         public string ToJson() => Values.ToJson(ToMap());
 
         public static QueuedJob FromJson(string json) =>
-            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", "Json");
+            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", ErrorTypes.Json);
 
         public static QueuedJob FromMap(Dictionary<string, object> map)
         {

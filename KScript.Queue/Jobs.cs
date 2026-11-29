@@ -97,7 +97,7 @@ namespace KScript.Queueing
         public object Call(CallContext call)
         {
             if (call.Args.Count > 0)
-                throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}).", "Argument");
+                throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}).", ErrorTypes.Argument);
             var data = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> pair in call.Named) data[pair.Key] = pair.Value;
             return Make(call.Interpreter, data);
@@ -151,7 +151,7 @@ namespace KScript.Queueing
                     {
                         JobMiddleware built => built.Around(interpreter, job, context, () => Next(i + 1)),
                         ICallable fn => interpreter.Call(fn, new List<object> { new NativeFunction("next", _ => Next(i + 1)) }),
-                        object other => throw new KScriptException($"{Name}'s fn middleware() gives {Values.Describe(other)}. It should give a list of middleware, such as [@without_overlapping()], or functions that take next.", "Type"),
+                        object other => throw new KScriptException($"{Name}'s fn middleware() gives {Values.Describe(other)}. It should give a list of middleware, such as [@without_overlapping()], or functions that take next.", ErrorTypes.Type),
                     };
                 }
                 return Next(0);
@@ -317,12 +317,12 @@ namespace KScript.Queueing
             foreach (KeyValuePair<string, object> pair in call.Named)
             {
                 if (!Names.Contains(pair.Key))
-                    throw new KScriptException($"->dispatch() has no option '{pair.Key}'. It takes {string.Join(", ", Names.Select(n => n + ":"))}.", "Argument");
+                    throw new KScriptException($"->dispatch() has no option '{pair.Key}'. It takes {string.Join(", ", Names.Select(n => n + ":"))}.", ErrorTypes.Argument);
             }
             object delay = call.Arg(first, "delay");
             object at = call.Arg(first + 1, "at");
             if (delay != null && at != null)
-                throw new KScriptException(BothTimes, "Argument");
+                throw new KScriptException(BothTimes, ErrorTypes.Argument);
             if (delay != null) options.Delay = Durations.Seconds(delay, "delay");
             // The binder has made at a date, after_commit a bool, and refused an empty queue or connection (at?: date, queue?: string(min: 1)).
             if (at != null && Dates.TryReadUtc(at, out DateTime utc)) options.At = utc;
@@ -339,7 +339,7 @@ namespace KScript.Queueing
             foreach (KeyValuePair<string, object> pair in call.Named)
             {
                 if (!names.Contains(pair.Key))
-                    throw new KScriptException($"A batch's ->dispatch() has no option '{pair.Key}'. It takes {string.Join(", ", names.Select(n => n + ":"))}.", "Argument");
+                    throw new KScriptException($"A batch's ->dispatch() has no option '{pair.Key}'. It takes {string.Join(", ", names.Select(n => n + ":"))}.", ErrorTypes.Argument);
             }
             var options = new DispatchOptions();
             if (call.Arg(0, "queue") is object q) options.Queue = Values.ToStr(q).Trim();

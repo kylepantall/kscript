@@ -30,7 +30,7 @@ namespace KScript.AI
                     reply = fn;
                     break;
                 default:
-                    throw call.Error($"@fake_llm() needs replies: a list of answers, or a function such as fn(prompt) => 'Yes', but got {Values.Describe(replies)}.", "Argument");
+                    throw call.Error($"@fake_llm() needs replies: a list of answers, or a function such as fn(prompt) => 'Yes', but got {Values.Describe(replies)}.", ErrorTypes.Argument);
             }
             interpreter = call.Interpreter;
             scope = call.Scope;
@@ -48,7 +48,7 @@ namespace KScript.AI
             object answer;
             if (reply != null) answer = interpreter.Call(reply, new List<object> { prompt }, null, scope, module);
             else if (next < replies.Count) answer = replies[next++];
-            else throw new KScriptException($"@fake_llm() was given {replies.Count} {(replies.Count == 1 ? "reply" : "replies")}, but the script asked a model {prompts.Count} times. The last prompt was: {prompt}", "AI");
+            else throw new KScriptException($"@fake_llm() was given {replies.Count} {(replies.Count == 1 ? "reply" : "replies")}, but the script asked a model {prompts.Count} times. The last prompt was: {prompt}", ErrorTypes.AI);
             string text = Values.Unwrap(answer) is Dictionary<string, object> or List<object> ? Values.ToJson(answer) : Values.ToStr(answer);
             return new AiReply { Blocks = new List<AiBlock> { AiBlock.FromText(text) }, StopReason = "end_turn" };
         }
@@ -67,7 +67,7 @@ namespace KScript.AI
                     result = prompts.ToList();
                     return true;
                 case "count":
-                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments.", "Argument");
+                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments.", ErrorTypes.Argument);
                     result = (double)prompts.Count;
                     return true;
             }

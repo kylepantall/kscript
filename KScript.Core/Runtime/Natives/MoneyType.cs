@@ -96,16 +96,16 @@ namespace KScript.Runtime
             {
                 double n = c.Num(0);
                 if (n < 1 || n != Math.Floor(n) || n > 10_000)
-                    throw new KScriptException($"->split() needs a whole number of parts from 1 to 10000, not {Values.ToStr(c.Arg(0))}.", "Argument");
+                    throw new KScriptException($"->split() needs a whole number of parts from 1 to 10000, not {Values.ToStr(c.Arg(0))}.", ErrorTypes.Argument);
                 return Allocate(t, Enumerable.Repeat(1m, (int)n).ToList());
             }, Let + "<echo>{ $x->split(3) }</echo>");
             m.Method("allocate", "ratios: list", "The amount shared by these ratios, in parts that add up to it exactly: GBP 10.00 by [1, 1, 2] is GBP 2.50, GBP 2.50 and GBP 5.00.", "money[]", (t, c) =>
             {
                 if (c.Arg(0) is not List<object> list || list.Count == 0)
-                    throw new KScriptException($"->allocate() needs a list of ratios, such as [1, 1, 2], not {Values.Describe(c.Arg(0))}.", "Argument");
+                    throw new KScriptException($"->allocate() needs a list of ratios, such as [1, 1, 2], not {Values.Describe(c.Arg(0))}.", ErrorTypes.Argument);
                 var ratios = list.Select(r => Values.Unwrap(r) is double d && d >= 0 && double.IsFinite(d) ? Factor(d)
-                    : throw new KScriptException($"->allocate() needs ratios that are numbers of 0 or more, not {Values.Describe(r)}.", "Argument")).ToList();
-                if (ratios.Sum() == 0) throw new KScriptException("->allocate() needs at least one ratio above 0.", "Argument");
+                    : throw new KScriptException($"->allocate() needs ratios that are numbers of 0 or more, not {Values.Describe(r)}.", ErrorTypes.Argument)).ToList();
+                if (ratios.Sum() == 0) throw new KScriptException("->allocate() needs at least one ratio above 0.", ErrorTypes.Argument);
                 return Allocate(t, ratios);
             }, Let + "<echo>{ $x->allocate([1, 1, 2]) }</echo>");
         }
@@ -187,7 +187,7 @@ namespace KScript.Runtime
         internal static NativeText WithRates(NativeText money, object rates)
         {
             string problem = ReadRates(rates, out var snapshot);
-            if (problem != null) throw new KScriptException(problem, "Type");
+            if (problem != null) throw new KScriptException(problem, ErrorTypes.Type);
             var parts = new Dictionary<string, object>(money.Parts) { ["rates"] = new ReadOnlyDictionary<string, decimal>(snapshot) };
             return new NativeText("money", money.Text, parts);
         }
@@ -220,13 +220,13 @@ namespace KScript.Runtime
         }
 
         internal static decimal RequireRate(object value) => TryRate(value, out decimal rate) ? rate
-            : throw new KScriptException("An exchange rate must be a positive finite number in decimal range.", "Argument");
+            : throw new KScriptException("An exchange rate must be a positive finite number in decimal range.", ErrorTypes.Argument);
 
         private NativeText AddWithRate(NativeText left, CallContext call)
         {
             object input = call.Arg(0, "other");
             if (Coerce(input) is not NativeText other)
-                throw new KScriptException($"->add() needs a money amount for other, but got {Values.Describe(input)}.", "Type");
+                throw new KScriptException($"->add() needs a money amount for other, but got {Values.Describe(input)}.", ErrorTypes.Type);
             decimal? rate = call.Has(1, "rate") ? RequireRate(call.Arg(1, "rate")) : null;
             return Add(left, other, call.Host, call.Module?.Directory, rate);
         }
@@ -237,7 +237,7 @@ namespace KScript.Runtime
             if (Code(right) != Code(left))
                 rate = exchangeRate ?? IncomingRate((NativeText)left, (NativeText)right, host, directory);
             else if (exchangeRate.HasValue && exchangeRate.Value != 1)
-                throw new KScriptException($"The rate for ->add() must be 1 when both amounts are in {Code(left)}.", "Argument");
+                throw new KScriptException($"The rate for ->add() must be 1 when both amounts are in {Code(left)}.", ErrorTypes.Argument);
             int digits = Digits(left);
             BigInteger units = MinorUnits(Amount(left), 1m, digits) + MinorUnits(Amount(right), rate, digits);
             return Of(FromMinorUnits(units, digits), left);
@@ -281,7 +281,7 @@ namespace KScript.Runtime
         }
 
         private static KScriptException SumOutOfRange() =>
-            new KScriptException("The result of adding these amounts is too large to represent exactly in money arithmetic.", "Math");
+            new KScriptException("The result of adding these amounts is too large to represent exactly in money arithmetic.", ErrorTypes.Math);
 
         private static decimal IncomingRate(NativeText left, NativeText right, KScriptHost host, string directory)
         {
@@ -289,7 +289,7 @@ namespace KScript.Runtime
             if (left.Part("rates") is IReadOnlyDictionary<string, decimal> rates && rates.TryGetValue(from, out decimal rate))
                 return rate;
             if (MoneyExchangeRates.TryGet(host, directory, from, to, out rate)) return rate;
-            throw new KScriptException($"Can't add {left.Text} and {right.Text}: they are in different currencies. Pass a rate to ->add() or register {from} to {to} with @set_exchange_rate().", "Type");
+            throw new KScriptException($"Can't add {left.Text} and {right.Text}: they are in different currencies. Pass a rate to ->add() or register {from} to {to} with @set_exchange_rate().", ErrorTypes.Type);
         }
 
         /// <summary>The amount in a money value, as a decimal.</summary>
@@ -304,16 +304,16 @@ namespace KScript.Runtime
         private static object Same(object a, object b, string verb)
         {
             if (Code(a) == Code(b)) return b;
-            throw new KScriptException($"Can't {verb} {((NativeText)a).Text} and {((NativeText)b).Text}: they are in different currencies. Convert one to the other's currency first.", "Type");
+            throw new KScriptException($"Can't {verb} {((NativeText)a).Text} and {((NativeText)b).Text}: they are in different currencies. Convert one to the other's currency first.", ErrorTypes.Type);
         }
 
         private static decimal Factor(double n)
         {
-            if (!double.IsFinite(n) || Math.Abs(n) > 1e15) throw new KScriptException($"{Values.ToStr(n)} is too large to use with money.", "Math");
+            if (!double.IsFinite(n) || Math.Abs(n) > 1e15) throw new KScriptException($"{Values.ToStr(n)} is too large to use with money.", ErrorTypes.Math);
             return (decimal)n;
         }
 
-        private static decimal Divisor(decimal d) => d == 0 ? throw new KScriptException("Division by zero.", "Math") : d;
+        private static decimal Divisor(decimal d) => d == 0 ? throw new KScriptException("Division by zero.", ErrorTypes.Math) : d;
 
         /// <summary>
         /// The amount shared by <paramref name="ratios"/> in whole smallest units, so the parts add up to it exactly:

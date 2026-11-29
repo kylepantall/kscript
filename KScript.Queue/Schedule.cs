@@ -52,7 +52,7 @@ namespace KScript.Queueing
                 if (run.Host.Items.TryGetValue(TasksKey, out object found) && found is List<ScheduledTask> tasks)
                 {
                     if (tasks.Any(t => t.Name == task.Name))
-                        throw run.Error($"Two tasks are called {task.Name}. Give one a name: Task(name: '{task.Name}-2', ...).", "name", "Syntax");
+                        throw run.Error($"Two tasks are called {task.Name}. Give one a name: Task(name: '{task.Name}-2', ...).", "name", ErrorTypes.Syntax);
                     tasks.Add(task);
                 }
                 return null;
@@ -63,21 +63,21 @@ namespace KScript.Queueing
         {
             var task = new ScheduledTask { Run = run };
             if (run.Has("cron") == run.Has("every"))
-                throw run.Error("A task needs one of cron ('0 3 * * *') or every (5m), to say when it runs.", run.Has("cron") ? "every" : null, "Syntax");
+                throw run.Error("A task needs one of cron ('0 3 * * *') or every (5m), to say when it runs.", run.Has("cron") ? "every" : null, ErrorTypes.Syntax);
             if (run.Has("job") == run.Has("run"))
-                throw run.Error("A task needs one of job (a job to dispatch, such as PruneSessions()) or run (a function to call, such as @tidy).", run.Has("job") ? "run" : null, "Syntax");
+                throw run.Error("A task needs one of job (a job to dispatch, such as PruneSessions()) or run (a function to call, such as @tidy).", run.Has("job") ? "run" : null, ErrorTypes.Syntax);
 
             if (run.Raw("cron") is string cron)
             {
                 var (value, reason) = new CronType().Parse(Durations.Unquote(cron).Trim());
-                task.Cron = value as NativeText ?? throw run.Error(reason ?? $"'{cron}' isn't a cron schedule.", "cron", "Syntax");
+                task.Cron = value as NativeText ?? throw run.Error(reason ?? $"'{cron}' isn't a cron schedule.", "cron", ErrorTypes.Syntax);
                 task.When = task.Cron.Text;
             }
             else
             {
                 double seconds = run.Seconds("every") ?? 0;
                 if (seconds < 60 || seconds % 60 != 0)
-                    throw run.Error($"every should be a whole number of minutes, such as 1m, 15m or 1h, not {Durations.Describe(seconds)}.", "every", "Syntax");
+                    throw run.Error($"every should be a whole number of minutes, such as 1m, 15m or 1h, not {Durations.Describe(seconds)}.", "every", ErrorTypes.Syntax);
                 task.EveryMinutes = (long)(seconds / 60);
                 task.When = "every " + Durations.Describe(seconds);
             }
@@ -103,12 +103,12 @@ namespace KScript.Queueing
             {
                 string alias = name[..dot], member = name[(dot + 1)..];
                 if (!run.Module.TryGetAlias(alias, out ImportNamespace ns))
-                    throw run.Error($"Nothing is imported as '{alias}'. Import the script first: import \"tasks/{alias}.kscript\" as {alias}.", "run", "Name");
+                    throw run.Error($"Nothing is imported as '{alias}'. Import the script first: import \"tasks/{alias}.kscript\" as {alias}.", "run", ErrorTypes.Name);
                 if (ns.TryGet(member, out object found) && found is ICallable fn) return fn;
-                throw run.Error($"{ns.Display} has no function '{member}'.", "run", "Name");
+                throw run.Error($"{ns.Display} has no function '{member}'.", "run", ErrorTypes.Name);
             }
             if (run.Scope.TryGet(name, out object value) && value is ICallable callable) return callable;
-            throw run.Error($"There's no function called {name}. Declare it above the schedule (fn {name}() {{ ... }}) or import it.", "run", "Name");
+            throw run.Error($"There's no function called {name}. Declare it above the schedule (fn {name}() {{ ... }}) or import it.", "run", ErrorTypes.Name);
         }
     }
 
@@ -204,7 +204,7 @@ namespace KScript.Queueing
             host.Items[ScheduleElements.TasksKey] = tasks;
             Module module = interpreter.Load(file);
             if (module.MainElementName != "Schedule")
-                throw new KScriptException($"{Path.GetFileName(file)} should be a schedule: Schedule {{ Task(every: 5m, job: ...) }}, after import KScript.Queue.", "Syntax");
+                throw new KScriptException($"{Path.GetFileName(file)} should be a schedule: Schedule {{ Task(every: 5m, job: ...) }}, after import KScript.Queue.", ErrorTypes.Syntax);
             interpreter.Run(module);
             return (tasks, interpreter);
         }
@@ -217,7 +217,7 @@ namespace KScript.Queueing
             var cli = new CliOutput(output);
             List<ScheduledTask> due = tasks.Where(t => only != null ? t.Name == only : t.IsDue(now)).ToList();
             if (only != null && due.Count == 0)
-                throw new KScriptException($"The schedule has no task called {only}. Its tasks: {string.Join(", ", tasks.Select(t => t.Name))}.", "Name");
+                throw new KScriptException($"The schedule has no task called {only}. Its tasks: {string.Join(", ", tasks.Select(t => t.Name))}.", ErrorTypes.Name);
             foreach (ScheduledTask task in due)
             {
                 var clock = Stopwatch.StartNew();
@@ -252,7 +252,7 @@ namespace KScript.Queueing
         private (TaskOutcome, string) Dispatch(Interpreter interpreter, ScheduledTask task)
         {
             object value = task.Run.Eval("job");
-            if (value is not JobValue job) throw new KScriptException($"The task {task.Name}'s job should be a job, such as PruneSessions(), not {Values.Describe(value)}.", "Type");
+            if (value is not JobValue job) throw new KScriptException($"The task {task.Name}'s job should be a job, such as PruneSessions(), not {Values.Describe(value)}.", ErrorTypes.Type);
             var options = new DispatchOptions { Queue = task.Queue, Connection = task.Connection };
             string connection = task.Connection ?? job.Type.Options.Connection;
             QueueContext queues = QueueContext.For(interpreter, task.Run.Module);

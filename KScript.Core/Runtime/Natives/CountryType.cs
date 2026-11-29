@@ -56,7 +56,7 @@ namespace KScript.Runtime
         internal static NativeText Of(string code)
         {
             (object value, string reason) = Read(code ?? string.Empty);
-            return (NativeText)value ?? throw new KScriptException($"'{code}' isn't a country: {reason}.", "Value");
+            return (NativeText)value ?? throw new KScriptException($"'{code}' isn't a country: {reason}.", ErrorTypes.Value);
         }
 
         private static (object Value, string Reason) Read(string s)

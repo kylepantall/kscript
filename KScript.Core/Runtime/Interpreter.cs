@@ -42,7 +42,7 @@ namespace KScript.Runtime
         public Module Load(string path)
         {
             string full = System.IO.Path.GetFullPath(path);
-            if (!File.Exists(full)) throw new KScriptException($"There is no script at {path}.", "FileNotFound") { File = full };
+            if (!File.Exists(full)) throw new KScriptException($"There is no script at {path}.", ErrorTypes.FileNotFound) { File = full };
             string text = File.ReadAllText(full);
             if (Options.Scripts?.Get(full, text) is Dependencies.ScriptCache.Entry parsed) return LoadParsed(parsed.Source, parsed.Document, full, parsed);
             Module module = LoadText(text, full);
@@ -73,13 +73,13 @@ namespace KScript.Runtime
             try
             {
                 Diagnostic syntax = document.Diagnostics.FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
-                if (syntax != null) throw Located(new KScriptException(syntax.Message, "Syntax"), module, syntax.Span.Start);
+                if (syntax != null) throw Located(new KScriptException(syntax.Message, ErrorTypes.Syntax), module, syntax.Span.Start);
 
                 List<MarkupElement> roots = document.RootElements.ToList();
                 if (roots.Count == 0)
-                    throw Located(new KScriptException($"The script is empty. A script starts with <kscript> and ends with </kscript>.", "Syntax"), module, 0);
+                    throw Located(new KScriptException($"The script is empty. A script starts with <kscript> and ends with </kscript>.", ErrorTypes.Syntax), module, 0);
                 if (roots.Count > 1)
-                    throw Located(new KScriptException($"A script has one root element, but this one has <{roots[0].Name}> and then <{roots[1].Name}>. Put everything inside <kscript>.", "Syntax"), module, roots[1].Span.Start);
+                    throw Located(new KScriptException($"A script has one root element, but this one has <{roots[0].Name}> and then <{roots[1].Name}>. Put everything inside <kscript>.", ErrorTypes.Syntax), module, roots[1].Span.Start);
 
                 MarkupElement root = roots[0];
                 module.Root = root;
@@ -94,7 +94,7 @@ namespace KScript.Runtime
                 }
                 else if (root.Name != "kscript")
                 {
-                    throw Located(new KScriptException($"A script starts with <kscript>, not <{root.Name}>.", "Syntax"), module, root.Span.Start);
+                    throw Located(new KScriptException($"A script starts with <kscript>, not <{root.Name}>.", ErrorTypes.Syntax), module, root.Span.Start);
                 }
 
                 ResolveImports(module);
@@ -120,7 +120,7 @@ namespace KScript.Runtime
                 module.packages.Add(package);
                 foreach (string required in package.Requires)
                 {
-                    KScriptPackage dependency = Packages.Get(required) ?? throw new KScriptException($"{package.Name} needs {required}, which isn't installed.", "Import");
+                    KScriptPackage dependency = Packages.Get(required) ?? throw new KScriptException($"{package.Name} needs {required}, which isn't installed.", ErrorTypes.Import);
                     AddPackage(module, dependency, null);
                 }
                 foreach (var e in package.Elements) module.Elements[e.Key] = e.Value;
@@ -157,7 +157,7 @@ namespace KScript.Runtime
                 KScriptPackage owner = Packages.LoadAll().FirstOrDefault(p => p.Elements.ContainsKey(bare));
                 if (owner == null)
                 {
-                    throw Located(new KScriptException(Wording.Of($"No KScript package has an element called <{bare}>, so <{e.Name}> can't be used.") + SuggestElement(bare, Packages.LoadAll().SelectMany(p => p.Elements.Keys)), "Import"), module, e.NameSpan.Start);
+                    throw Located(new KScriptException(Wording.Of($"No KScript package has an element called <{bare}>, so <{e.Name}> can't be used.") + SuggestElement(bare, Packages.LoadAll().SelectMany(p => p.Elements.Keys)), ErrorTypes.Import), module, e.NameSpan.Start);
                 }
                 Add(owner, null);
             }
@@ -168,7 +168,7 @@ namespace KScript.Runtime
                 string alias = import.GetAttributeValue("as");
                 if (alias != null && (alias.Length == 0 || !Lexer.IsIdentStart(alias[0]) || !alias.All(Lexer.IsIdentChar)))
                 {
-                    throw Located(new KScriptException($"as=\"{alias}\" isn't a name. Use letters, digits and _, such as as=\"math\".", "Import"), module, import.GetAttribute("as").Span.Start);
+                    throw Located(new KScriptException($"as=\"{alias}\" isn't a name. Use letters, digits and _, such as as=\"math\".", ErrorTypes.Import), module, import.GetAttribute("as").Span.Start);
                 }
                 if (packageName != null)
                 {
@@ -188,7 +188,7 @@ namespace KScript.Runtime
                 string message = module.Document.Syntax == SourceSyntax.Code
                     ? "import goes at the top level of the file, not inside a block, before anything that uses it."
                     : "<import> must be a direct child of <kscript>, before anything that uses it.";
-                throw Located(new KScriptException(message, "Import"), module, misplaced.Span.Start);
+                throw Located(new KScriptException(message, ErrorTypes.Import), module, misplaced.Span.Start);
             }
         }
 
@@ -229,7 +229,7 @@ namespace KScript.Runtime
             string full = System.IO.Path.GetFullPath(path);
             if (!modulesByPath.TryGetValue(full, out Module imported))
             {
-                if (!File.Exists(full)) throw new KScriptException($"There is no script at {path}.", "FileNotFound") { File = full };
+                if (!File.Exists(full)) throw new KScriptException($"There is no script at {path}.", ErrorTypes.FileNotFound) { File = full };
                 imported = Load(full);
             }
             RunModule(imported);
@@ -245,7 +245,7 @@ namespace KScript.Runtime
         private static void CheckAlias(string alias)
         {
             if (alias != null && (alias.Length == 0 || !Lexer.IsIdentStart(alias[0]) || !alias.All(Lexer.IsIdentChar)))
-                throw new KScriptException($"as=\"{alias}\" isn't a name. Use letters, digits and _, such as as=\"math\".", "Import");
+                throw new KScriptException($"as=\"{alias}\" isn't a name. Use letters, digits and _, such as as=\"math\".", ErrorTypes.Import);
         }
 
         private KScriptPackage GetPackage(string name, Module module, MarkupElement import)
@@ -255,11 +255,11 @@ namespace KScript.Runtime
             int at = import?.GetAttribute("package")?.Value?.SourceSpan.Start ?? 0;
             if (Packages.IsKnown(name))
             {
-                throw Located(new KScriptException($"{PackageRegistry.Normalise(name)} isn't installed in this copy of kscript.", "Import"), module, at);
+                throw Located(new KScriptException($"{PackageRegistry.Normalise(name)} isn't installed in this copy of kscript.", ErrorTypes.Import), module, at);
             }
             string close = Values.Closest(PackageRegistry.Normalise(name), Packages.Names);
             throw Located(new KScriptException($"There is no package called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                + $" Packages: {string.Join(", ", Packages.Names.Where(n => n != "KScript.Core"))}.", "Import"), module, at);
+                + $" Packages: {string.Join(", ", Packages.Names.Where(n => n != "KScript.Core"))}.", ErrorTypes.Import), module, at);
         }
 
         private Module LoadImport(string src, Module from, MarkupElement import)
@@ -267,12 +267,12 @@ namespace KScript.Runtime
             string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(from.Directory, src));
             int at = import.GetAttribute("path").Value?.SourceSpan.Start ?? import.Span.Start;
             if (loading.Contains(full))
-                throw Located(new KScriptException($"{src} imports this script back (directly or through other scripts). Imports can't go round in a circle.", "Import"), from, at);
+                throw Located(new KScriptException($"{src} imports this script back (directly or through other scripts). Imports can't go round in a circle.", ErrorTypes.Import), from, at);
             if (modulesByPath.TryGetValue(full, out Module cached)) return cached;
             if (!File.Exists(full))
-                throw Located(new KScriptException($"There is no script at {src} (looked for {full}).", "FileNotFound"), from, at);
+                throw Located(new KScriptException($"There is no script at {src} (looked for {full}).", ErrorTypes.FileNotFound), from, at);
             if (!full.EndsWith(".kscript", StringComparison.OrdinalIgnoreCase) && !full.EndsWith(".ks.xml", StringComparison.OrdinalIgnoreCase))
-                throw Located(new KScriptException($"{src} isn't a script, so it can't be imported. A script is a .kscript or .ks.xml file.", "Import"), from, at);
+                throw Located(new KScriptException($"{src} isn't a script, so it can't be imported. A script is a .kscript or .ks.xml file.", ErrorTypes.Import), from, at);
             return Load(full);
         }
 
@@ -299,19 +299,19 @@ namespace KScript.Runtime
             }
 
             if (Retired.RenamedElement(name) is RetiredInfo renamed)
-                throw Located(new KScriptException(Wording.Prose(renamed.Message(module.ElementHint(name))), "Retired"), module, e.NameSpan.Start);
+                throw Located(new KScriptException(Wording.Prose(renamed.Message(module.ElementHint(name))), ErrorTypes.Retired), module, e.NameSpan.Start);
             if (Retired.Elements.TryGetValue(name, out RetiredInfo retired))
-                throw Located(new KScriptException(Wording.Prose(retired.Message($"<{name}>")), "Retired"), module, e.NameSpan.Start);
+                throw Located(new KScriptException(Wording.Prose(retired.Message($"<{name}>")), ErrorTypes.Retired), module, e.NameSpan.Start);
 
             KScriptPackage owner = Packages.FindElement(name, module.Packages).FirstOrDefault();
             if (owner != null)
-                throw Located(new KScriptException($"{module.ElementHint(name)} is part of {owner.Name}. Add {module.ImportHint(owner.Name)} at the top of the script.", "Import"), module, e.NameSpan.Start);
+                throw Located(new KScriptException($"{module.ElementHint(name)} is part of {owner.Name}. Add {module.ImportHint(owner.Name)} at the top of the script.", ErrorTypes.Import), module, e.NameSpan.Start);
 
             // NoteCard(note: $note): a component drawn as an element. Whether the name is one is known when it runs.
             if (ComponentElements.MayBeComponent(module, name))
                 return module.Resolved[e] = componentElement ??= new ElementDefinition(ComponentElements.Info, ComponentElements.Run, Packages.Get("KScript.Core"));
 
-            throw Located(new KScriptException(UnknownElement(module, name), "Syntax"), module, e.NameSpan.Start);
+            throw Located(new KScriptException(UnknownElement(module, name), ErrorTypes.Syntax), module, e.NameSpan.Start);
         }
 
         private ElementDefinition componentElement;
@@ -327,8 +327,8 @@ namespace KScript.Runtime
                 foreach (MarkupAttribute a in e.Attributes)
                 {
                     if (Retired.Attributes.TryGetValue(a.Name, out RetiredInfo r))
-                        throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), "Retired"), module, a.NameSpan.Start);
-                    throw Located(new KScriptException($"<kscript> has no attributes, but this one has {a.Name}=\"...\".", "Syntax"), module, a.NameSpan.Start);
+                        throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), ErrorTypes.Retired), module, a.NameSpan.Start);
+                    throw Located(new KScriptException($"<kscript> has no attributes, but this one has {a.Name}=\"...\".", ErrorTypes.Syntax), module, a.NameSpan.Start);
                 }
                 CheckStatements(module, e);
                 return;
@@ -338,7 +338,7 @@ namespace KScript.Runtime
             ElementInfo info = def.Info;
 
             if ((info.Context & ElementContext.Script) == 0 && def.Handler == null)
-                throw Located(new KScriptException($"<{info.Name}> only works in web pages served by kscript serve, not in scripts.", "Syntax"), module, e.NameSpan.Start);
+                throw Located(new KScriptException($"<{info.Name}> only works in web pages served by kscript serve, not in scripts.", ErrorTypes.Syntax), module, e.NameSpan.Start);
 
             NormaliseArguments(module, e, info);
             CheckAttributes(module, e, info);
@@ -348,7 +348,7 @@ namespace KScript.Runtime
                 : e.Ancestors().Any(a => info.MustBeInside.Contains(BareName(a.Name))
                     || (info.Name == "return" && a.Name == "catch" && a.Parent?.Name is "type" or "model")
                     || (info.MustBeInside.Contains("fn") && module.Elements.TryGetValue(BareName(a.Name), out ElementDefinition outer) && outer.Info.IsFunctionBody))))
-                throw Located(new KScriptException($"<{info.Name}> must be inside {Values.OrList(info.MustBeInside.Select(n => module.ElementHint(n)).ToList())}.", "Syntax"), module, e.NameSpan.Start);
+                throw Located(new KScriptException($"<{info.Name}> must be inside {Values.OrList(info.MustBeInside.Select(n => module.ElementHint(n)).ToList())}.", ErrorTypes.Syntax), module, e.NameSpan.Start);
 
             if (def.OwnsContent) return;
 
@@ -369,13 +369,13 @@ namespace KScript.Runtime
 
                 case ContentKind.Empty:
                     if (e.ChildElements.Any() || (content != null && content.Value.Trim().Length > 0))
-                        throw Located(new KScriptException(ContentRules.NoContent(info.Name), "Syntax"), module, e.ContentSpan.Start);
+                        throw Located(new KScriptException(ContentRules.NoContent(info.Name), ErrorTypes.Syntax), module, e.ContentSpan.Start);
                     break;
 
                 default:
                     MarkupElement inner = e.ChildElements.FirstOrDefault();
                     if (inner != null)
-                        throw Located(new KScriptException($"<{info.Name}> can only hold text, not <{inner.Name}>.", "Syntax"), module, inner.Span.Start);
+                        throw Located(new KScriptException($"<{info.Name}> can only hold text, not <{inner.Name}>.", ErrorTypes.Syntax), module, inner.Span.Start);
                     if (content == null) break;
                     if (info.Content == ContentKind.Template)
                     {
@@ -404,7 +404,7 @@ namespace KScript.Runtime
             CodeArguments.Normalise(e, info);
             foreach (MarkupAttribute a in e.Attributes)
             {
-                if (a.FormError != null) throw Located(new KScriptException(a.FormError, "Syntax"), module, a.Span.Start);
+                if (a.FormError != null) throw Located(new KScriptException(a.FormError, ErrorTypes.Syntax), module, a.Span.Start);
             }
         }
 
@@ -419,13 +419,13 @@ namespace KScript.Runtime
                 {
                     CheckElement(module, child);
                     if (!ContentRules.Fits(holder, module.Elements.TryGetValue(BareName(child.Name), out ElementDefinition step) ? step.Info : null))
-                        throw Located(new KScriptException(ContentRules.OnlySteps(holder, module.Elements.Values.Select(d => d.Info)), "Syntax"), module, child.Span.Start);
+                        throw Located(new KScriptException(ContentRules.OnlySteps(holder, module.Elements.Values.Select(d => d.Info)), ErrorTypes.Syntax), module, child.Span.Start);
                 }
                 else if (node is MarkupText text && !text.IsWhitespace)
                 {
                     string shown = text.Value.Trim();
                     if (shown.Length > 40) shown = shown.Substring(0, 40) + "…";
-                    throw Located(new KScriptException($"Text can't go directly inside <{parent.Name}>: '{shown}'. To print it, put it in <echo>.", "Syntax"), module, text.Content.SourceSpan.Start);
+                    throw Located(new KScriptException($"Text can't go directly inside <{parent.Name}>: '{shown}'. To print it, put it in <echo>.", ErrorTypes.Syntax), module, text.Content.SourceSpan.Start);
                 }
             }
         }
@@ -433,26 +433,26 @@ namespace KScript.Runtime
         private void CheckAttributes(Module module, MarkupElement e, ElementInfo info)
         {
             if (module.IsCode && BareName(info.Name) == "model" && OldSpellings.ModelOptionLines(e, module.Source.Text, info.GetAttribute) is { Lines.Count: > 0 } lines)
-                throw Located(new KScriptException(OldSpellings.ModelOptionsInBrackets(e.GetAttributeValue("name")?.Trim(), lines.Options), "Syntax"), module, lines.Lines[0].NameSpan.Start);
+                throw Located(new KScriptException(OldSpellings.ModelOptionsInBrackets(e.GetAttributeValue("name")?.Trim(), lines.Options), ErrorTypes.Syntax), module, lines.Lines[0].NameSpan.Start);
 
             if (module.IsCode && OldSpellings.InParameters(e).FirstOrDefault() is OldSpelling parameter)
-                throw Located(new KScriptException(parameter.Message, "Syntax"), module, parameter.Span.Start);
+                throw Located(new KScriptException(parameter.Message, ErrorTypes.Syntax), module, parameter.Span.Start);
 
             foreach (MarkupAttribute a in e.Attributes)
             {
                 AttributeInfo spec = info.GetAttribute(a.Name);
                 if (module.IsCode && spec != null && OldSpellings.InArgument(e, a, spec, module.Source.Text).FirstOrDefault() is OldSpelling old)
-                    throw Located(new KScriptException(old.Message, "Syntax"), module, old.Span.Start);
+                    throw Located(new KScriptException(old.Message, ErrorTypes.Syntax), module, old.Span.Start);
                 if (spec == null)
                 {
                     if (Retired.RenamedAttribute(info, a.Name) is RetiredInfo renamed)
-                        throw Located(new KScriptException(Wording.Prose(renamed.Message($"{module.ElementHint(info.Name)}: '{a.Name}'")), "Retired"), module, a.NameSpan.Start);
+                        throw Located(new KScriptException(Wording.Prose(renamed.Message($"{module.ElementHint(info.Name)}: '{a.Name}'")), ErrorTypes.Retired), module, a.NameSpan.Start);
                     if (info.AllowsExtraAttributes || a.Name.StartsWith("on-", StringComparison.Ordinal) && info.Content == ContentKind.Markup) continue;
                     if (Retired.Attributes.TryGetValue(a.Name, out RetiredInfo r))
-                        throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), "Retired"), module, a.NameSpan.Start);
+                        throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), ErrorTypes.Retired), module, a.NameSpan.Start);
                     string close = Values.Closest(a.Name, info.Attributes.Select(x => x.Name));
                     Wording list = info.Attributes.Count == 0 ? Wording.Of($"<{info.Name}> has no attributes.") : Wording.Of($"Its attributes are: {string.Join(", ", info.Attributes.Select(x => x.Name))}.");
-                    throw Located(new KScriptException(Wording.Of($"<{info.Name}> has no attribute '{a.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, "Syntax"), module, a.NameSpan.Start);
+                    throw Located(new KScriptException(Wording.Of($"<{info.Name}> has no attribute '{a.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Syntax), module, a.NameSpan.Start);
                 }
 
                 if (a.Value == null) continue;
@@ -471,11 +471,11 @@ namespace KScript.Runtime
                         break;
                     case AttributeKind.Enum:
                         if (spec.Options.Count > 0 && !spec.Options.Contains(a.Value.Value.Trim()) && !a.Value.Value.Contains('{'))
-                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" isn't one of: {string.Join(", ", spec.Options)}.", "Syntax"), module, a.Value.SourceSpan.Start);
+                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" isn't one of: {string.Join(", ", spec.Options)}.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
                         break;
                     case AttributeKind.Bool:
                         if (Values.ParseBool(a.Value.Value) == null && !a.Value.Value.Contains('{'))
-                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" should be true or false.", "Syntax"), module, a.Value.SourceSpan.Start);
+                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" should be true or false.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
                         break;
                 }
             }
@@ -484,7 +484,7 @@ namespace KScript.Runtime
             {
                 if (e.GetAttribute(required.Name) != null) continue;
                 if (required.SatisfiedByContent && ContentOf(module, e) is DecodedText t && t.Value.Trim().Length > 0) continue;
-                throw Located(new KScriptException(Wording.Of($"<{info.Name}> needs a {required.Name} attribute: {Wording.Prose(required.Description)}") + (info.Example != null ? Wording.Of($" For example: {Wording.Snippet(info.Example.Split('\n')[0])}") : null), "Syntax"), module, e.NameSpan.Start);
+                throw Located(new KScriptException(Wording.Of($"<{info.Name}> needs a {required.Name} attribute: {Wording.Prose(required.Description)}") + (info.Example != null ? Wording.Of($" For example: {Wording.Snippet(info.Example.Split('\n')[0])}") : null), ErrorTypes.Syntax), module, e.NameSpan.Start);
             }
         }
 
@@ -516,7 +516,7 @@ namespace KScript.Runtime
             if (!result.Success)
             {
                 SyntaxError error = result.Errors[0];
-                throw Located(new KScriptException(error.Words, "Syntax"), module, text.ToSource(error.Span.Start));
+                throw Located(new KScriptException(error.Words, ErrorTypes.Syntax), module, text.ToSource(error.Span.Start));
             }
             return result;
         }
@@ -533,7 +533,7 @@ namespace KScript.Runtime
             {
                 if (!module.OldSpellingCache.TryGetValue(text, out found)) return;
             }
-            throw Located(new KScriptException(found.Message, "Syntax"), module, text.ToSource(found.Span.Start));
+            throw Located(new KScriptException(found.Message, ErrorTypes.Syntax), module, text.ToSource(found.Span.Start));
         }
 
         internal Template GetTemplate(Module module, DecodedText text, bool bareReferences, bool check = false, TextLiterals literals = TextLiterals.None, bool quoted = false)
@@ -550,12 +550,12 @@ namespace KScript.Runtime
                 }
             }
             if (module.IsCode && quoted && OldSpellings.InQuotedTemplate(template, text.Value).FirstOrDefault() is OldSpelling bare)
-                throw Located(new KScriptException(bare.Message, "Syntax"), module, text.ToSource(bare.Span.Start));
+                throw Located(new KScriptException(bare.Message, ErrorTypes.Syntax), module, text.ToSource(bare.Span.Start));
             RefuseOldSpelling(module, text);
             SyntaxError error = template.Errors.FirstOrDefault();
             if (error != null)
             {
-                throw Located(new KScriptException(error.Words, "Syntax"), module, text.ToSource(error.Span.Start));
+                throw Located(new KScriptException(error.Words, ErrorTypes.Syntax), module, text.ToSource(error.Span.Start));
             }
             return template;
         }
@@ -622,18 +622,18 @@ namespace KScript.Runtime
             KScriptException k => k,
             // Sorting wraps a comparison's error ("Passwords can't be compared ..."): the error itself is the one to show.
             InvalidOperationException { InnerException: KScriptException inner } => inner,
-            FileNotFoundException f => new KScriptException(f.FileName is { Length: > 0 } file ? $"There is no file at '{file}'." : f.Message, "FileNotFound", f),
-            DirectoryNotFoundException d => new KScriptException(MissingFolderPath.Match(d.Message) is { Success: true } part ? $"There is no file at '{part.Groups[1].Value}': a folder in that path doesn't exist." : d.Message, "FileNotFound", d),
-            UnauthorizedAccessException u => new KScriptException(u.Message, "Access", u),
-            IOException io => new KScriptException(io.Message, "IO", io),
-            HttpRequestException h => new KScriptException(h.Message, "Network", h),
-            TaskCanceledException t => new KScriptException("The request timed out.", "Timeout", t),
-            FormatException fe => new KScriptException(fe.Message, "Format", fe),
-            OverflowException o => new KScriptException(o.Message, "Type", o),
-            ArgumentException a => new KScriptException(a.Message, "Argument", a),
-            InvalidOperationException i => new KScriptException(i.Message, "Error", i),
-            PlatformNotSupportedException p => new KScriptException(p.Message, "Platform", p),
-            NotSupportedException n => new KScriptException(n.Message, "Platform", n),
+            FileNotFoundException f => new KScriptException(f.FileName is { Length: > 0 } file ? $"There is no file at '{file}'." : f.Message, ErrorTypes.FileNotFound, f),
+            DirectoryNotFoundException d => new KScriptException(MissingFolderPath.Match(d.Message) is { Success: true } part ? $"There is no file at '{part.Groups[1].Value}': a folder in that path doesn't exist." : d.Message, ErrorTypes.FileNotFound, d),
+            UnauthorizedAccessException u => new KScriptException(u.Message, ErrorTypes.Access, u),
+            IOException io => new KScriptException(io.Message, ErrorTypes.IO, io),
+            HttpRequestException h => new KScriptException(h.Message, ErrorTypes.Network, h),
+            TaskCanceledException t => new KScriptException("The request timed out.", ErrorTypes.Timeout, t),
+            FormatException fe => new KScriptException(fe.Message, ErrorTypes.Format, fe),
+            OverflowException o => new KScriptException(o.Message, ErrorTypes.Type, o),
+            ArgumentException a => new KScriptException(a.Message, ErrorTypes.Argument, a),
+            InvalidOperationException i => new KScriptException(i.Message, ErrorTypes.Root, i),
+            PlatformNotSupportedException p => new KScriptException(p.Message, ErrorTypes.Platform, p),
+            NotSupportedException n => new KScriptException(n.Message, ErrorTypes.Platform, n),
             _ => null,
         };
 
@@ -732,7 +732,7 @@ namespace KScript.Runtime
         internal static KScriptException OutsideLoop(ControlSignal signal, Module module)
         {
             string word = signal is BreakSignal ? "break" : "continue";
-            return Located(new KScriptException($"<{word}/> must be inside a loop (<for> or <while>).", "Syntax"), signal.Module ?? module, signal.Offset);
+            return Located(new KScriptException($"<{word}/> must be inside a loop (<for> or <while>).", ErrorTypes.Syntax), signal.Module ?? module, signal.Offset);
         }
 
         /// <summary>Loads and runs a script file.</summary>
@@ -869,7 +869,7 @@ namespace KScript.Runtime
                 {
                     string close = Values.Closest(name, imported.Exports.Keys);
                     throw new KScriptException(Wording.Of($"{imported.DisplayName} doesn't export '{name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + Wording.Of($" Scripts export their top-level <fn> functions, <const> values, <enum>s, <type>s, <error>s, <model>s and <job>s."), "Import");
+                        + Wording.Of($" Scripts export their top-level <fn> functions, <const> values, <enum>s, <type>s, <error>s, <model>s and <job>s."), ErrorTypes.Import);
                 }
                 // The same script imported twice (import "a" and import x from "a") gives the same things once.
                 if (scope.TryGet(name, out object existing) && ReferenceEquals(existing, value)) continue;
@@ -908,7 +908,7 @@ namespace KScript.Runtime
                     {
                         string name = DeclareFunction(fn, scope, module).Name;
                         if (!(functions ??= new HashSet<string>(StringComparer.Ordinal)).Add(name))
-                            throw new KScriptException($"A function named '{name}' is already declared.", "Syntax");
+                            throw new KScriptException($"A function named '{name}' is already declared.", ErrorTypes.Syntax);
                     }
                     catch (KScriptException ex)
                     {
@@ -961,7 +961,7 @@ namespace KScript.Runtime
             Step();
             ElementDefinition def = ResolveElement(module, e);
             if (def.Handler == null)
-                throw Located(new KScriptException($"<{def.Name}> only works in web pages served by kscript serve.", "Syntax"), module, e.Span.Start);
+                throw Located(new KScriptException($"<{def.Name}> only works in web pages served by kscript serve.", ErrorTypes.Syntax), module, e.Span.Start);
             NormaliseArguments(module, e, def.Info);
             try
             {
@@ -977,7 +977,7 @@ namespace KScript.Runtime
             }
             catch (OperationCanceledException) when (Options.Cancellation.IsCancellationRequested)
             {
-                throw Located(new KScriptException("The script was stopped.", "Cancelled"), module, e.Span.Start);
+                throw Located(new KScriptException("The script was stopped.", ErrorTypes.Cancelled), module, e.Span.Start);
             }
             catch (Exception ex) when (Wrap(ex) is KScriptException wrapped)
             {
@@ -989,9 +989,9 @@ namespace KScript.Runtime
             IReadOnlyList<TypeCatch> typeCatches = null, object receiver = null)
         {
             string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');
-            if (string.IsNullOrEmpty(name)) throw new KScriptException($"<fn> needs a name, such as <fn name=\"greet\" params=\"who\">.", "Syntax");
+            if (string.IsNullOrEmpty(name)) throw new KScriptException($"<fn> needs a name, such as <fn name=\"greet\" params=\"who\">.", ErrorTypes.Syntax);
             List<Parameter> parameters = Parameter.ParseList(e.GetAttributeValue("params"), out string error);
-            if (error != null) throw new KScriptException(error, "Syntax") { Offset = e.GetAttribute("params")?.Value?.SourceSpan.Start };
+            if (error != null) throw new KScriptException(error, ErrorTypes.Syntax) { Offset = e.GetAttribute("params")?.Value?.SourceSpan.Start };
 
             ExprNode value = null;
             EvalContext valueContext = default;
@@ -1049,12 +1049,12 @@ namespace KScript.Runtime
         {
             long n = Interlocked.Increment(ref steps);
             if (Options.MaxSteps is long max && n > max)
-                throw new KScriptException($"The script took more than {max:N0} steps. Is there an endless loop?", "Limit");
+                throw new KScriptException($"The script took more than {max:N0} steps. Is there an endless loop?", ErrorTypes.Limit);
             if ((n & 1023) == 0)
             {
                 Options.Cancellation.ThrowIfCancellationRequested();
                 if (Options.Timeout is TimeSpan limit && DateTime.UtcNow - started > limit)
-                    throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", "Limit");
+                    throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", ErrorTypes.Limit);
             }
         }
 
@@ -1063,7 +1063,7 @@ namespace KScript.Runtime
         {
             int depth = callDepth.Value + 1;
             if (depth > Options.MaxCallDepth || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-                throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", "Limit");
+                throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", ErrorTypes.Limit);
             callDepth.Value = depth;
             try
             {

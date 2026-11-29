@@ -50,13 +50,13 @@ namespace KScript.Http
                     if (name.EndsWith("?", StringComparison.Ordinal)) { seg.Optional = true; name = name[..^1]; }
                     else if (name.EndsWith("*", StringComparison.Ordinal)) { seg.CatchAll = true; name = name[..^1]; }
                     if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c == '_'))
-                        throw new KScriptException($"'{part}' in the route {Path} isn't a parameter. Write {{name}}, {{name?}} or {{name*}}.", "Http");
+                        throw new KScriptException($"'{part}' in the route {Path} isn't a parameter. Write {{name}}, {{name?}} or {{name*}}.", ErrorTypes.Http);
                     if (seg.CatchAll && i != parts.Length - 1)
-                        throw new KScriptException($"{{{name}*}} takes the rest of the path, so it must come last in {Path}.", "Http");
+                        throw new KScriptException($"{{{name}*}} takes the rest of the path, so it must come last in {Path}.", ErrorTypes.Http);
                     if (seg.Optional && parts.Skip(i + 1).Any(p => !p.EndsWith("?}", StringComparison.Ordinal)))
-                        throw new KScriptException($"Only the last parts of {Path} can be optional.", "Http");
+                        throw new KScriptException($"Only the last parts of {Path} can be optional.", ErrorTypes.Http);
                     if (Parameters.Contains(name))
-                        throw new KScriptException($"{{{name}}} is used twice in {Path}.", "Http");
+                        throw new KScriptException($"{{{name}}} is used twice in {Path}.", ErrorTypes.Http);
                     seg.Param = name;
                     seg.Constraint = constraints.TryGetValue(name, out Regex r) ? r : null;
                     Parameters.Add(name);
@@ -65,12 +65,12 @@ namespace KScript.Http
                 else
                 {
                     if (part.Contains('{') || part.Contains('}'))
-                        throw new KScriptException($"'{part}' in the route {Path}: a parameter is a whole part of the path, such as /people/{{id}}.", "Http");
+                        throw new KScriptException($"'{part}' in the route {Path}: a parameter is a whole part of the path, such as /people/{{id}}.", ErrorTypes.Http);
                     segments.Add(new Segment { Literal = part });
                 }
             }
             foreach (string name in constraints.Keys.Where(k => !Parameters.Contains(k)))
-                throw new KScriptException($"where names '{name}', but {Path} has no {{{name}}}.", "Http");
+                throw new KScriptException($"where names '{name}', but {Path} has no {{{name}}}.", ErrorTypes.Http);
         }
 
         public string Path { get; }
@@ -124,9 +124,9 @@ namespace KScript.Http
                 string name = colon < 0 ? string.Empty : entry[..colon].Trim();
                 string rule = colon < 0 ? string.Empty : entry[(colon + 1)..].Trim().Trim('\'', '"');
                 if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c == '_') || rule.Length == 0)
-                    throw new KScriptException($"Invalid route constraint '{entry.Trim()}'. Write name: rule pairs such as where: {{ id: int }}.", "Http");
+                    throw new KScriptException($"Invalid route constraint '{entry.Trim()}'. Write name: rule pairs such as where: {{ id: int }}.", ErrorTypes.Http);
                 if (rules.ContainsKey(name))
-                    throw new KScriptException($"where has more than one rule for '{name}'.", "Http");
+                    throw new KScriptException($"where has more than one rule for '{name}'.", ErrorTypes.Http);
                 string pattern = NamedConstraints.TryGetValue(rule, out string named) ? named : rule;
                 rules[name] = rule;
                 try
@@ -135,7 +135,7 @@ namespace KScript.Http
                 }
                 catch (ArgumentException ex)
                 {
-                    throw new KScriptException($"where: '{rule}' for {name} isn't a valid pattern ({ex.Message}). Use number, int, alpha, alnum, slug, uuid or a regular expression.", "Http");
+                    throw new KScriptException($"where: '{rule}' for {name} isn't a valid pattern ({ex.Message}). Use number, int, alpha, alnum, slug, uuid or a regular expression.", ErrorTypes.Http);
                 }
             }
             return result;
@@ -214,7 +214,7 @@ namespace KScript.Http
                 if (values == null || !values.TryGetValue(seg.Param, out object v) || v == null)
                 {
                     if (seg.Optional || seg.CatchAll) continue;
-                    throw new KScriptException($"The route {Path} needs a value for {seg.Param}.", "Argument");
+                    throw new KScriptException($"The route {Path} needs a value for {seg.Param}.", ErrorTypes.Argument);
                 }
                 string text = Values.ToStr(v);
                 sb.Append('/').Append(seg.CatchAll ? string.Join("/", text.Split('/').Select(Uri.EscapeDataString)) : Uri.EscapeDataString(text));
@@ -328,7 +328,7 @@ namespace KScript.Http
             if (route.Name != null)
             {
                 if (named.TryGetValue(route.Name, out Route other))
-                    throw new KScriptException($"Two routes are named {route.Name}: {other} and {route}. Route names must be unique.", "Http");
+                    throw new KScriptException($"Two routes are named {route.Name}: {other} and {route}. Route names must be unique.", ErrorTypes.Http);
                 named[route.Name] = route;
             }
             routes.Add(route);
@@ -363,7 +363,7 @@ namespace KScript.Http
             if (!named.TryGetValue(name, out Route route))
             {
                 string close = Values.Closest(name, named.Keys);
-                throw new KScriptException($"There is no route named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty), "Argument");
+                throw new KScriptException($"There is no route named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Argument);
             }
             return route.Pattern.Url(values);
         }

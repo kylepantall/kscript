@@ -39,7 +39,7 @@ namespace KScript.Markdown
                 string line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
                 int colon = line.IndexOf(':');
-                if (colon <= 0) throw new KScriptException($"Front matter lines must look like 'key: value', but got: {line}", "Format");
+                if (colon <= 0) throw new KScriptException($"Front matter lines must look like 'key: value', but got: {line}", ErrorTypes.Format);
                 meta[line.Substring(0, colon).Trim()] = ParseScalar(line.Substring(colon + 1).Trim());
             }
             return (meta, body);

@@ -49,7 +49,7 @@ namespace KScript.Caching
         private KScriptException TooMany()
         {
             double wait = Wait();
-            var error = new KScriptException($"Too many attempts. Try again in {Duration.Of(wait)}.", "TooManyRequests");
+            var error = new KScriptException($"Too many attempts. Try again in {Duration.Of(wait)}.", ErrorTypes.TooManyRequests);
             error.Fields["retry_after"] = wait;
             return error;
         }

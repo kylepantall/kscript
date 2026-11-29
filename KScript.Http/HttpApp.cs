@@ -169,7 +169,7 @@ namespace KScript.Http
         internal string FindView(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name.Replace('\\', '/').Split('/').Any(s => s == ".."))
-                throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", "Argument");
+                throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", ErrorTypes.Argument);
             return ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
         }
 
@@ -251,7 +251,7 @@ namespace KScript.Http
                 Module module = interpreter.Load(file.Path);
                 if (module.MainElementName != "Routes")
                 {
-                    throw new KScriptException($"{Path.GetFileName(file.Path)} is a route file, so it holds Routes {{ }} after import KScript.Http (or <KScript.Routes> in an XML file), not {(module.MainElement ?? module.Root).Name}.", "Http")
+                    throw new KScriptException($"{Path.GetFileName(file.Path)} is a route file, so it holds Routes {{ }} after import KScript.Http (or <KScript.Routes> in an XML file), not {(module.MainElement ?? module.Root).Name}.", ErrorTypes.Http)
                     { File = file.Path, Line = 1 };
                 }
                 ctx.File = file;
@@ -564,7 +564,7 @@ namespace KScript.Http
                 var next = new NativeFunction("next", call => Next(call.Count > 0 ? call.Arg(0) as Dictionary<string, object> : null));
                 object result = interpreter.Call(middleware.Function, new object[] { request, next });
                 if (result == null)
-                    throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", "Http");
+                    throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", ErrorTypes.Http);
                 return HttpResponse.From(result);
             }
             catch (HttpAbortSignal abort)
@@ -653,7 +653,7 @@ namespace KScript.Http
                 {
                     throw new KScriptException(records.Count == 0
                         ? $"can: {route.Can} needs a model in the route {route.Pattern}: type a path parameter of the controller, such as fn {route.Can}(post: Post)."
-                        : $"can: {route.Can} can't tell which record to ask about: the route {route.Pattern} holds {string.Join(" and ", ctx.Bound.Keys)}. Call @authorize({route.Can}, ...) in the controller for the one you mean.", "Http");
+                        : $"can: {route.Can} can't tell which record to ask about: the route {route.Pattern} holds {string.Join(" and ", ctx.Bound.Keys)}. Call @authorize({route.Can}, ...) in the controller for the one you mean.", ErrorTypes.Http);
                 }
                 target = records[0];
             }

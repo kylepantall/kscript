@@ -145,12 +145,12 @@ namespace KScript.Data.Migrations
             TableSpec t = Table(name);
             if (t != null) return t;
             string close = Values.Closest(name, tables.Select(x => x.Name));
-            throw new KScriptException($"Can't {doing}: the migrations before this one don't make a table called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), "Migration");
+            throw new KScriptException($"Can't {doing}: the migrations before this one don't make a table called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Migration);
         }
 
         public void Add(TableSpec table)
         {
-            if (Table(table.Name) != null) throw new KScriptException($"Can't create the table {table.Name}: an earlier migration made it already.", "Migration");
+            if (Table(table.Name) != null) throw new KScriptException($"Can't create the table {table.Name}: an earlier migration made it already.", ErrorTypes.Migration);
             tables.Add(table);
         }
 

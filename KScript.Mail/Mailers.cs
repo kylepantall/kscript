@@ -38,13 +38,13 @@ namespace KScript.Mail
             if (Text(mail, "driver") is string driver)
             {
                 driver = driver.Trim().ToLowerInvariant();
-                if (!Drivers.Contains(driver)) throw new KScriptException($"config.mail.driver is '{driver}'. Use {string.Join(", ", Drivers)}.", "Config");
+                if (!Drivers.Contains(driver)) throw new KScriptException($"config.mail.driver is '{driver}'. Use {string.Join(", ", Drivers)}.", ErrorTypes.Config);
                 settings.Driver = driver;
             }
             settings.Host = Text(mail, "host") ?? settings.Host;
             if (Get(mail, "port") is object port)
             {
-                if (!int.TryParse(Values.ToStr(port), out int n) || n < 1 || n > 65535) throw new KScriptException($"config.mail.port should be a port number, such as 587, not {Values.ToStr(port)}.", "Config");
+                if (!int.TryParse(Values.ToStr(port), out int n) || n < 1 || n > 65535) throw new KScriptException($"config.mail.port should be a port number, such as 587, not {Values.ToStr(port)}.", ErrorTypes.Config);
                 settings.Port = n;
             }
             settings.Username = Text(mail, "username") ?? settings.Username;
@@ -52,7 +52,7 @@ namespace KScript.Mail
             if (Text(mail, "encryption") is string encryption)
             {
                 encryption = encryption.Trim().ToLowerInvariant();
-                if (encryption is not ("tls" or "none")) throw new KScriptException($"config.mail.encryption is '{encryption}'. Use tls or none.", "Config");
+                if (encryption is not ("tls" or "none")) throw new KScriptException($"config.mail.encryption is '{encryption}'. Use tls or none.", ErrorTypes.Config);
                 settings.Encryption = encryption;
             }
             settings.From = Get(mail, "from") switch
@@ -127,7 +127,7 @@ namespace KScript.Mail
             }
             foreach (string file in message.Attachments)
             {
-                if (!File.Exists(file)) throw new KScriptException($"There is no file to attach at {file}.", "FileNotFound");
+                if (!File.Exists(file)) throw new KScriptException($"There is no file to attach at {file}.", ErrorTypes.FileNotFound);
                 mail.Attachments.Add(new Attachment(file));
             }
 
@@ -139,11 +139,11 @@ namespace KScript.Mail
             }
             catch (SmtpException ex)
             {
-                throw new KScriptException($"The mail server at {settings.Host}:{settings.Port} didn't take the message: {ex.Message}", "Network", ex);
+                throw new KScriptException($"The mail server at {settings.Host}:{settings.Port} didn't take the message: {ex.Message}", ErrorTypes.Network, ex);
             }
             catch (InvalidOperationException ex)
             {
-                throw new KScriptException($"The mail couldn't be sent: {ex.Message}", "Network", ex);
+                throw new KScriptException($"The mail couldn't be sent: {ex.Message}", ErrorTypes.Network, ex);
             }
         }
 
@@ -155,7 +155,7 @@ namespace KScript.Mail
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException)
             {
-                throw new KScriptException($"{field}: '{text}' isn't an email address.", "Validation");
+                throw new KScriptException($"{field}: '{text}' isn't an email address.", ErrorTypes.Validation);
             }
         }
     }

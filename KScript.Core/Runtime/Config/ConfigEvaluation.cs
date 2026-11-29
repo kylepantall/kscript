@@ -32,18 +32,18 @@ internal static class ConfigEvaluation
         if (interpreter.Run(module) != 0 || !module.Exports.TryGetValue("configure", out object exported)
             || exported is not UserFunction function || function.Parameters.Count != 1)
         {
-            throw new KScriptException("A configuration script must define configure(environment) and return a map.", "Config") { File = path };
+            throw new KScriptException("A configuration script must define configure(environment) and return a map.", ErrorTypes.Config) { File = path };
         }
 
         try
         {
             var call = new CallContext(interpreter, function.Name, new object[] { environment ?? "development" }, module: module);
             return Values.Unwrap(function.Call(call)) as Dictionary<string, object>
-                ?? throw new KScriptException("configure(environment) must return a map of settings.", "Config") { File = path };
+                ?? throw new KScriptException("configure(environment) must return a map of settings.", ErrorTypes.Config) { File = path };
         }
         catch (ExitSignal)
         {
-            throw new KScriptException("configure(environment) must return a map of settings.", "Config") { File = path };
+            throw new KScriptException("configure(environment) must return a map of settings.", ErrorTypes.Config) { File = path };
         }
     }
 }

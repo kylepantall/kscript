@@ -34,7 +34,7 @@ namespace KScript.Runtime
 
         private static string Hmac(CallContext c, string text, string algorithm)
         {
-            if (c.Arg(0) == null) throw c.Error("->hmac() needs a key, such as $config.webhooks.secret.", "Argument");
+            if (c.Arg(0) == null) throw c.Error("->hmac() needs a key, such as $config.webhooks.secret.", ErrorTypes.Argument);
             byte[] key = Encoding.UTF8.GetBytes(Values.ToStr(c.Arg(0)));
             byte[] data = Encoding.UTF8.GetBytes(text);
             return Convert.ToHexString(algorithm switch
@@ -42,7 +42,7 @@ namespace KScript.Runtime
                 "sha1" => HMACSHA1.HashData(key, data),
                 "sha512" => HMACSHA512.HashData(key, data),
                 "sha256" => HMACSHA256.HashData(key, data),
-                _ => throw c.Error($"->hmac() algorithm must be sha256, sha1 or sha512, not '{algorithm}'.", "Argument"),
+                _ => throw c.Error($"->hmac() algorithm must be sha256, sha1 or sha512, not '{algorithm}'.", ErrorTypes.Argument),
             }).ToLowerInvariant();
         }
 
@@ -118,7 +118,7 @@ namespace KScript.Runtime
             p.Method(s, "wrap", "width: number", "The text with line breaks between words so no line is longer than width (unless one word is). Works well with @terminal_width().", s, (t, c) =>
             {
                 int width = c.Int(0);
-                if (width < 1) throw c.Error($"->wrap() needs a width of at least 1, not {width}.", "Argument");
+                if (width < 1) throw c.Error($"->wrap() needs a width of at least 1, not {width}.", ErrorTypes.Argument);
                 return Wrap(S(t), width);
             });
             p.Method(s, "mask", "char?: string, keep_end?: number", "The text with each character replaced by char (* by default), apart from the last keep_end characters: ->mask('*', keep_end: 4) shows only the last four.", s, (t, c) => Mask(c, S(t)));

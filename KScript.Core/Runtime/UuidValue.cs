@@ -65,7 +65,7 @@ namespace KScript.Runtime
                     for (int i = 0; i < 6; i++) bytes[i] = (byte)(ms >> (8 * (5 - i)));
                     break;
                 default:
-                    throw new KScriptException($"@uuid() makes version 4 (random), 7 (time-ordered) or 8 (custom) UUIDs, not version {version}.", "Value");
+                    throw new KScriptException($"@uuid() makes version 4 (random), 7 (time-ordered) or 8 (custom) UUIDs, not version {version}.", ErrorTypes.Value);
             }
             bytes[6] = (byte)((bytes[6] & 0x0F) | (version << 4));
             bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);

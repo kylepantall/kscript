@@ -217,9 +217,9 @@ namespace KScript.Runtime
             string type = Element.GetAttributeValue("returns")?.Trim();
             if (type == null) return value;
             if (type == ComponentScript.Contract)
-                return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", "Type");
+                return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", ErrorTypes.Type);
             if (type == ComponentScript.StyleContract)
-                return value is ComponentStyle ? value : throw new KScriptException($"{Name} must return a CSS or KScript CSS fence (css or ks.css).", "Type");
+                return value is ComponentStyle ? value : throw new KScriptException($"{Name} must return a CSS or KScript CSS fence (css or ks.css).", ErrorTypes.Type);
             return Shapes.Convert(Module.Interpreter, value, type, $"The result of {Name}()", Closure, Module);
         }
 
@@ -287,7 +287,7 @@ namespace KScript.Runtime
                 if (boundGiven.Contains(k) && !(Parameters[order[k]].InGroup && bound[k] == null)) given.Add(order[k]);
             }
             if (Parameter.GroupProblem($"@{Name}()", Parameters, p => given.Contains(IndexOf(p))) is string problem)
-                throw new KScriptException(problem, "Argument");
+                throw new KScriptException(problem, ErrorTypes.Argument);
             for (int i = 0; i < Parameters.Count; i++)
             {
                 Parameter p = Parameters[i];
@@ -301,8 +301,8 @@ namespace KScript.Runtime
                 if (given.Contains(i)) value = args[i];
                 else if (p.HasDefault && p.Type != null && RawDefault(p) is string raw) value = raw;
                 else if (p.Default != null) value = interpreter.Evaluate(p.Default, scope, new EvalContext(Module, null));
-                else if (p.DefaultText != null) throw new KScriptException($"The default of '{p.Name}' in @{Name}() isn't a value or a {p.Type}: {p.DefaultText}.", "Syntax");
-                else throw new KScriptException($"@{Name}() needs a value for '{p.Name}'.", "Argument");
+                else if (p.DefaultText != null) throw new KScriptException($"The default of '{p.Name}' in @{Name}() isn't a value or a {p.Type}: {p.DefaultText}.", ErrorTypes.Syntax);
+                else throw new KScriptException($"@{Name}() needs a value for '{p.Name}'.", ErrorTypes.Argument);
                 if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
                 else if (p.Type != null) value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
                 scope.Declare(p.Name, value);
@@ -424,7 +424,7 @@ namespace KScript.Runtime
         {
             double number = Math.Truncate(Num(i));
             if (double.IsNaN(number) || number < int.MinValue || number > int.MaxValue)
-                throw Error($"Argument {i + 1} of {Display} is too large: it must be a whole number between {int.MinValue} and {int.MaxValue}, but got {Values.FormatNumber(number)}.", "Argument");
+                throw Error($"Argument {i + 1} of {Display} is too large: it must be a whole number between {int.MinValue} and {int.MaxValue}, but got {Values.FormatNumber(number)}.", ErrorTypes.Argument);
             return (int)number;
         }
 
@@ -440,9 +440,9 @@ namespace KScript.Runtime
 
         public object Need(int i)
         {
-            if (i >= Args.Count) throw Error($"{Display} needs at least {i + 1} argument{(i == 0 ? string.Empty : "s")}.", "Argument");
+            if (i >= Args.Count) throw Error($"{Display} needs at least {i + 1} argument{(i == 0 ? string.Empty : "s")}.", ErrorTypes.Argument);
             if (Skipped.Contains(i))
-                throw Error($"{Display} needs a value for {(ParameterNames != null && i < ParameterNames.Count ? $"'{ParameterNames[i]}'" : $"argument {i + 1}")}.", "Argument");
+                throw Error($"{Display} needs a value for {(ParameterNames != null && i < ParameterNames.Count ? $"'{ParameterNames[i]}'" : $"argument {i + 1}")}.", ErrorTypes.Argument);
             return Args[i];
         }
 

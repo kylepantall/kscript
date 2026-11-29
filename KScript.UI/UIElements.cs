@@ -32,7 +32,7 @@ namespace KScript.UI
         internal static bool? Node(ElementRun run, string type, bool text)
         {
             UINode parent = UISession.CurrentParent
-                ?? throw run.Error($"<{run.Element.Name}> only works inside <KScript.Window>.", null, "Syntax");
+                ?? throw run.Error($"<{run.Element.Name}> only works inside <KScript.Window>.", null, ErrorTypes.Syntax);
             var node = new UINode(type, run.Element);
             ReadProps(run, node, run.Scope);
             parent.Children.Add(node);
@@ -90,15 +90,15 @@ namespace KScript.UI
                         // TextBox(bind: $name, trim: true, on: blur): the element's own on:, trim: and as: are the
                         // binding's options, read by the same reader as @bind($name, trim: true) on a page.
                         if (attr.ValueText.Contains(','))
-                            throw run.Error($"In a window the binding's options are the element's own: {run.Element.Name}(bind: ${attr.ValueText.Split(',')[0].Trim().TrimStart('$')}, trim: true).", "bind", "Syntax");
+                            throw run.Error($"In a window the binding's options are the element's own: {run.Element.Name}(bind: ${attr.ValueText.Split(',')[0].Trim().TrimStart('$')}, trim: true).", "bind", ErrorTypes.Syntax);
                         var options = BindDirective.Options.Select(o => run.Element.GetAttribute(o.Name)).Where(o => o?.Value != null && info.GetAttribute(o.Name) != null).ToList();
                         string written = "$" + attr.ValueText.Trim().TrimStart('$') + string.Concat(options.Select(o => ", " + o.Name + ": " + o.ValueText.Trim()));
                         BindDirective.Reading binding = BindDirective.Read(written);
                         if (binding.Problems.Count > 0)
-                            throw run.Error(binding.Problems[0].Message.Replace("@bind", run.Element.Name), "bind", "Syntax");
+                            throw run.Error(binding.Problems[0].Message.Replace("@bind", run.Element.Name), "bind", ErrorTypes.Syntax);
                         string name = binding.Path;
                         if (!scope.TryGet(name, out object value))
-                            throw run.Error($"bind=\"{name}\": ${name} isn't declared. Add <let name=\"{name}\" value=\"…\" /> directly inside <KScript.Window>.", "bind", "Name");
+                            throw run.Error($"bind=\"{name}\": ${name} isn't declared. Add <let name=\"{name}\" value=\"…\" /> directly inside <KScript.Window>.", "bind", ErrorTypes.Name);
                         node.Bind = name;
                         node.Binding = binding;
                         node.BindScope = scope;
@@ -120,7 +120,7 @@ namespace KScript.UI
             if (shorthand.Length > 0)
             {
                 if (node.Handlers.ContainsKey("on_click"))
-                    throw run.Error("Use on_click or shorthands such as toggle: $open here, not both.", "on_click", "Syntax");
+                    throw run.Error("Use on_click or shorthands such as toggle: $open here, not both.", "on_click", ErrorTypes.Syntax);
                 map.Add(map[^1] + 1);
                 node.Handlers["on_click"] = new UIHandler(new DecodedText(shorthand.ToString(), map.ToArray()), scope, run.Module);
             }

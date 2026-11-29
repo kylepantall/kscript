@@ -56,7 +56,7 @@ namespace KScript.Auth
         /// <summary>Keys are made by KScript.Auth (ids and hashes), never by a request, but are checked all the same.</summary>
         protected static string Check(string key)
         {
-            if (key == null || !SafeKey.IsMatch(key)) throw new KScriptException($"'{key}' isn't a record key.", "Argument");
+            if (key == null || !SafeKey.IsMatch(key)) throw new KScriptException($"'{key}' isn't a record key.", ErrorTypes.Argument);
             return key;
         }
     }
@@ -395,7 +395,7 @@ namespace KScript.Auth
                 }
                 if (entry.Count < Settings.Attempts) return;
                 int wait = (int)Math.Ceiling(Settings.Lockout - age);
-                var error = new KScriptException($"Too many sign-in attempts. Try again in {wait} second{(wait == 1 ? string.Empty : "s")}.", "TooManyRequests");
+                var error = new KScriptException($"Too many sign-in attempts. Try again in {wait} second{(wait == 1 ? string.Empty : "s")}.", ErrorTypes.TooManyRequests);
                 error.Fields["retry_after"] = (double)wait;
                 throw error;
             }

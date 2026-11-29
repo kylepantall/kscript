@@ -218,7 +218,7 @@ namespace KScript.Documents.Text
                 {
                     string close = next == '(' ? "\\)" : "\\]";
                     int end = text.IndexOf(close, pos + 2, StringComparison.Ordinal);
-                    if (end < 0) throw new KScript.Runtime.KScriptException($"\\{next} starts some maths that isn't closed with {close}.", "Math");
+                    if (end < 0) throw new KScript.Runtime.KScriptException($"\\{next} starts some maths that isn't closed with {close}.", KScript.Runtime.ErrorTypes.Math);
                     string latex = text.Substring(pos + 2, end - pos - 2);
                     Flush(items);
                     items.Add(new MathInline(latex.Trim(), MathParser.Parse(latex)));

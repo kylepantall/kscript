@@ -39,7 +39,7 @@ namespace KScript.Runtime
         {
             if (Handler == null) PackageRegistry.Default.Get("KScript.Http");
             if (Handler == null)
-                throw new KScriptException("A path such as '/api/notes' is a request to this app, which needs KScript.Http, and it isn't installed. Give a full http:// address instead.", "Network");
+                throw new KScriptException("A path such as '/api/notes' is a request to this app, which needs KScript.Http, and it isn't installed. Give a full http:// address instead.", ErrorTypes.Network);
             return Nested(host, folder, request);
         }
 
@@ -58,7 +58,7 @@ namespace KScript.Runtime
         private static LocalResponse Nested(KScriptHost host, string folder, Dictionary<string, object> request)
         {
             if (depth.Value >= MaxDepth)
-                throw new KScriptException($"Requests to this app are nested more than {MaxDepth} deep. Does a route call itself with @api()?", "Network");
+                throw new KScriptException($"Requests to this app are nested more than {MaxDepth} deep. Does a route call itself with @api()?", ErrorTypes.Network);
             depth.Value++;
             try
             {

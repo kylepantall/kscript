@@ -50,11 +50,11 @@ namespace KScript.Runtime
             m.Field("example", S, "A date written this way, to show what it looks like: 07-03-2026 for dd-MM-yyyy (Saturday 7 March 2026, 14:05:09).", (t, _) =>
                 new DateTime(2026, 3, 7, 14, 5, 9, 123).ToString(Pattern(t), CultureInfo.InvariantCulture), Let + "<echo>{ $x.example }</echo>");
             m.Method("format", "date: date", "The date written this way: 07-03-2026.", S, (t, c) =>
-                c.Arg(0) is DateTime when ? when.ToString(Pattern(t), CultureInfo.InvariantCulture) : throw new KScriptException($"->format() needs a date, but got {Values.Describe(c.Arg(0))}.", "Type"),
+                c.Arg(0) is DateTime when ? when.ToString(Pattern(t), CultureInfo.InvariantCulture) : throw new KScriptException($"->format() needs a date, but got {Values.Describe(c.Arg(0))}.", ErrorTypes.Type),
                 FormatExample);
             m.Method("parse", "text: string", "Reads text written this way as a date: dd-MM-yyyy reads '07-03-2026'.", KType.Date, (t, c) =>
                 DateTime.TryParseExact(c.Str(0).Trim(), Pattern(t), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime read)
-                    ? read : throw new KScriptException($"'{c.Str(0)}' isn't a date written {((NativeText)t).Text}, such as {new DateTime(2026, 3, 7, 14, 5, 9).ToString(Pattern(t), CultureInfo.InvariantCulture)}.", "Format"),
+                    ? read : throw new KScriptException($"'{c.Str(0)}' isn't a date written {((NativeText)t).Text}, such as {new DateTime(2026, 3, 7, 14, 5, 9).ToString(Pattern(t), CultureInfo.InvariantCulture)}.", ErrorTypes.Format),
                 ParseExample);
         }
 

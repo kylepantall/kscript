@@ -64,7 +64,7 @@ namespace KScript.Runtime
             m.Method("now", "", "The time now in this zone.", KType.Date, (t, c) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone(t)),
                 Let + "<echo>{ $x->now()->type() }</echo>");
             m.Method("convert", "time: date", "The same moment as the local time in this zone.", KType.Date, (t, c) =>
-                TimeZoneInfo.ConvertTime(c.Arg(0) is DateTime d ? d : throw new KScriptException("convert needs a date.", "Type"), Zone(t)),
+                TimeZoneInfo.ConvertTime(c.Arg(0) is DateTime d ? d : throw new KScriptException("convert needs a date.", ErrorTypes.Type), Zone(t)),
                 Let + "<echo>{ $x->convert('2026-07-01T12:00:00Z'->to_date()) }</echo>");
             m.Method("is_dst", "at?: date", "True when summer time is in effect, now or at a date.", B, (t, c) => Zone(t).IsDaylightSavingTime(c.Arg(0) is DateTime d ? d : DateTime.UtcNow),
                 Let + "<echo>{ $x->is_dst('2026-01-15'->to_date()) }</echo>");

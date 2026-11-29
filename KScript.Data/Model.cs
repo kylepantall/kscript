@@ -162,7 +162,7 @@ namespace KScript.Data
         public Relation OwnerRelation(string name)
         {
             if (Relation(name) is { Kind: RelationKind.BelongsTo } r) return r;
-            throw new KScriptException($"{Name} is owned, so it needs a {name} field that is a model, such as {name}?: {(name == OwnerUser ? "User" : "Guest")}. Ownable gives it one: put it back in your copy.", "Type");
+            throw new KScriptException($"{Name} is owned, so it needs a {name} field that is a model, such as {name}?: {(name == OwnerUser ? "User" : "Guest")}. Ownable gives it one: put it back in your copy.", ErrorTypes.Type);
         }
 
         /// <summary>Every owned model the interpreter has declared.</summary>
@@ -328,7 +328,7 @@ namespace KScript.Data
             Column c = Column(name);
             if (c != null) return c;
             string close = Values.Closest(name, Columns.Select(x => x.Name));
-            throw new KScriptException($"{Name} has no column '{name}'{where}." + (close != null ? $" Did you mean {close}?" : $" Its columns are: {string.Join(", ", Columns.Select(x => x.Name))}."), "Name");
+            throw new KScriptException($"{Name} has no column '{name}'{where}." + (close != null ? $" Did you mean {close}?" : $" Its columns are: {string.Join(", ", Columns.Select(x => x.Name))}."), ErrorTypes.Name);
         }
 
         private Column ColumnFor(FieldDefinition f, Relation references)
@@ -375,7 +375,7 @@ namespace KScript.Data
             if (kind == ColumnKind.Email) length ??= 254;
             bool auto = key && kind == ColumnKind.Integer && !f.HasDefault;
             if (key && kind is not (ColumnKind.Integer or ColumnKind.Text or ColumnKind.Uuid or ColumnKind.Handle or ColumnKind.Email or ColumnKind.Enum))
-                throw new KScriptException($"{Name}.{f.Name} is the model's key, so it must be an int, string, uuid, handle, email or enum, not {f.Type}.", "Type");
+                throw new KScriptException($"{Name}.{f.Name} is the model's key, so it must be an int, string, uuid, handle, email or enum, not {f.Type}.", ErrorTypes.Type);
             if (references != null)
             {
                 // A belongs-to column holds the other model's key, so it is stored the same way; it is null only when the relation is optional.
@@ -405,7 +405,7 @@ namespace KScript.Data
         public static RecordType Declare(ElementRun run)
         {
             if (!ModelComposition.TryReadBases(run.Raw("with"), out var bases, out string problem))
-                throw run.Error(problem, "with", "Syntax");
+                throw run.Error(problem, "with", ErrorTypes.Syntax);
 
             // timestamps and soft_deletes are the Timestamps and SoftDeletes mixins now. Only KScript.Data's own
             // scripts, which declare those mixins, may still write them as options.
@@ -414,8 +414,8 @@ namespace KScript.Data
                 string modelName = run.Raw("name")?.Trim();
                 foreach (string option in ModelMixins.ForOption.Keys)
                 {
-                    if (run.Has(option)) throw run.Error(ModelMixins.Message(option, modelName), option, "Syntax");
-                    if (bases.Any(b => b.Options.ContainsKey(option))) throw run.Error(ModelMixins.Message(option, modelName), "with", "Syntax");
+                    if (run.Has(option)) throw run.Error(ModelMixins.Message(option, modelName), option, ErrorTypes.Syntax);
+                    if (bases.Any(b => b.Options.ContainsKey(option))) throw run.Error(ModelMixins.Message(option, modelName), "with", ErrorTypes.Syntax);
                 }
             }
 
@@ -423,13 +423,13 @@ namespace KScript.Data
             foreach (var entry in bases)
             {
                 if (!run.Scope.TryGet(entry.Name, out object value) || value is not RecordType parent)
-                    throw run.Error($"Unknown model or record type '{entry.Name}'. Declare or import it before this model.", "with", "Type");
+                    throw run.Error($"Unknown model or record type '{entry.Name}'. Declare or import it before this model.", "with", ErrorTypes.Type);
                 parents.Add((DefinitionOf(parent), entry));
             }
 
             bool mixin = Flag(run, "mixin");
             if (mixin && (run.Has("table") || run.Has("connection") || run.Has("auto_create")))
-                throw run.Error("A model mixin cannot set table, connection or auto_create.", "mixin", "Syntax");
+                throw run.Error("A model mixin cannot set table, connection or auto_create.", "mixin", ErrorTypes.Syntax);
             var options = ModelComposition.Merge(parents.Select(p => (p.Model?.Options, p.Entry)), run.Element);
             var type = (RecordType)Shapes.Declare(run, bases.Select(b => b.Name).ToList(),
                 (parent, field) => DefinitionOf(parent) is not ModelInfo parentModel || parentModel.DeclaredFields.Contains(field.Name),
@@ -442,7 +442,7 @@ namespace KScript.Data
             {
                 if (f.Type.Args == null || !f.Type.Args.Keys.Any(k => RelationOptions.Contains(k))) continue;
                 string unknown = f.Type.Args.Keys.FirstOrDefault(k => !RelationOptions.Contains(k));
-                if (unknown != null) throw run.Error($"{type.Name}.{f.Name}: '{unknown}' isn't an option of a relation. Its options are {Values.OrList(RelationOptions)}.", null, "Syntax");
+                if (unknown != null) throw run.Error($"{type.Name}.{f.Name}: '{unknown}' isn't an option of a relation. Its options are {Values.OrList(RelationOptions)}.", null, ErrorTypes.Syntax);
                 string plain = f.Type.ArgBase + string.Concat(Enumerable.Repeat("[]", f.Type.ListDepth)) + (f.Type.Optional ? "?" : string.Empty);
                 type.SetField(f.WithType(TypeRef.Parse(plain), f.Optional));
                 relationArgs[f.Name] = f.Type.Args;
@@ -471,7 +471,7 @@ namespace KScript.Data
             foreach (var entry in relationArgs) model.RelationArgs[entry.Key] = entry.Value;
             type.Tag = mixin ? new Mixin(model) : model;
             if (mixin) return type;
-            if (!IsName(model.Table)) throw run.Error($"'{model.Table}' can't be a table name: use letters, digits and _.", "table", "Syntax");
+            if (!IsName(model.Table)) throw run.Error($"'{model.Table}' can't be a table name: use letters, digits and _.", "table", ErrorTypes.Syntax);
 
             foreach (List<string> group in Groups(run, "unique", options)) model.Unique.Add(group);
             foreach (List<string> group in Groups(run, "index", options)) model.Index.Add(group);
@@ -481,7 +481,7 @@ namespace KScript.Data
             // The key comes first. Without one, a model has id: an int the database numbers.
             if (type.Field(model.Key) == null)
             {
-                if (options.ContainsKey("key")) throw run.Error($"{type.Name} has no field '{model.Key}' to be its key.", "key", "Syntax");
+                if (options.ContainsKey("key")) throw run.Error($"{type.Name} has no field '{model.Key}' to be its key.", "key", ErrorTypes.Syntax);
                 type.InsertField(0, Field("id", "int", "The record's number, given by the database when it is saved."));
             }
             if (model.Timestamps)
@@ -496,7 +496,7 @@ namespace KScript.Data
                 if (type.Field(f) == null)
                 {
                     string close = Values.Closest(f, type.Fields.Select(x => x.Name));
-                    throw run.Error($"{type.Name} has no field '{f}'." + (close != null ? $" Did you mean {close}?" : string.Empty), null, "Syntax");
+                    throw run.Error($"{type.Name} has no field '{f}'." + (close != null ? $" Did you mean {close}?" : string.Empty), null, ErrorTypes.Syntax);
                 }
             }
 
@@ -504,7 +504,7 @@ namespace KScript.Data
             foreach ((string hook, _) in ModelHooks.All)
             {
                 if (type.OwnMethods.TryGetValue(hook, out MarkupElement fn) && fn.GetAttributeValue("params") is string p && p.Trim().Length > 0)
-                    throw new KScriptException(ModelHooks.TakesNothing(hook), "Syntax") { Offset = fn.NameSpan.Start };
+                    throw new KScriptException(ModelHooks.TakesNothing(hook), ErrorTypes.Syntax) { Offset = fn.NameSpan.Start };
             }
             type.Kind = "model";
             type.RecordKind = "record";
@@ -525,7 +525,7 @@ namespace KScript.Data
 
         private static void AddOwn(RecordType type, string name, string description, ElementRun run)
         {
-            if (type.Field(name) != null) throw run.Error($"{type.Name} declares {name} itself, but the model's settings add it: leave the field out.", null, "Syntax");
+            if (type.Field(name) != null) throw run.Error($"{type.Name} declares {name} itself, but the model's settings add it: leave the field out.", null, ErrorTypes.Syntax);
             type.SetField(Field(name, "date", description));
         }
 
@@ -536,7 +536,7 @@ namespace KScript.Data
         {
             string raw = (options == null ? run.Raw(name) : options.GetValueOrDefault(name))?.Trim();
             if (raw == null) return false;
-            return Values.ParseBool(raw) ?? throw run.Error($"{name} is true or false, not '{raw}'.", name, "Syntax");
+            return Values.ParseBool(raw) ?? throw run.Error($"{name} is true or false, not '{raw}'.", name, ErrorTypes.Syntax);
         }
 
         /// <summary>The names of a list setting: <c>[a, b]</c> or <c>a, b</c>.</summary>
@@ -544,7 +544,7 @@ namespace KScript.Data
         {
             foreach (List<string> group in Groups(run, name, options))
             {
-                if (group.Count > 1) throw run.Error($"{name} lists field names: [{string.Join(", ", group)}] can't be one.", name, "Syntax");
+                if (group.Count > 1) throw run.Error($"{name} lists field names: [{string.Join(", ", group)}] can't be one.", name, ErrorTypes.Syntax);
                 yield return group[0];
             }
         }
@@ -568,7 +568,7 @@ namespace KScript.Data
                 if (part.Length == 0) return;
                 var names = part.TrimStart('[').TrimEnd(']').Split(',').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
                 string bad = names.FirstOrDefault(n => !IsName(n));
-                if (bad != null) throw run.Error($"'{bad}' isn't a field name in {name}.", name, "Syntax");
+                if (bad != null) throw run.Error($"'{bad}' isn't a field name in {name}.", name, ErrorTypes.Syntax);
                 groups.Add(names);
             }
             foreach (char c in raw)

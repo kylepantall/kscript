@@ -178,7 +178,7 @@ namespace KScript.Runtime
         private NativeText Make(string text)
         {
             (object value, string reason) = Parse(text);
-            return value as NativeText ?? throw new KScriptException($"'{text}' isn't {Info.WithArticle}: {reason}.", "Value");
+            return value as NativeText ?? throw new KScriptException($"'{text}' isn't {Info.WithArticle}: {reason}.", ErrorTypes.Value);
         }
     }
 }

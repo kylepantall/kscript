@@ -65,7 +65,7 @@ namespace KScript.Runtime
                 Join(t, Values.ToStr(c.Arg(0))), "<let name=\"x\" type=\"slash_path\" value=\"'/My Apps/Notes/Today'\" />\n<echo>{ $x->join('../Tomorrow') }</echo>");
             m.Method("is_within", "other: slash_path", "True when it is the other path or under it: /docs/guides/start is within /docs. Names are compared exactly, case included.", B, (t, c) =>
             {
-                List<string> mine = Segments(t), theirs = Segments(Coerce(c.Arg(0)) ?? throw new KScriptException($"is_within needs a slash_path, such as /docs, not {Values.Describe(c.Arg(0))}.", "Type"));
+                List<string> mine = Segments(t), theirs = Segments(Coerce(c.Arg(0)) ?? throw new KScriptException($"is_within needs a slash_path, such as /docs, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type));
                 return theirs.Count <= mine.Count && theirs.SequenceEqual(mine.Take(theirs.Count), StringComparer.Ordinal);
             }, "<let name=\"x\" type=\"slash_path\" value=\"'/My Apps/Notes/Today'\" />\n<echo>{ $x->is_within('/My Apps') }</echo>");
         }
@@ -75,7 +75,7 @@ namespace KScript.Runtime
         private object Join(object path, string more)
         {
             (object joined, string why) = Parse(((NativeText)path).Text + "/" + more);
-            return joined ?? throw new KScriptException($"{((NativeText)path).Text} + '{more}' isn't a slash_path: {why}.", "Value");
+            return joined ?? throw new KScriptException($"{((NativeText)path).Text} + '{more}' isn't a slash_path: {why}.", ErrorTypes.Value);
         }
 
         /// <summary>

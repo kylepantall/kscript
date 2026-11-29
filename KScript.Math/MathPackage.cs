@@ -28,7 +28,7 @@ namespace KScript.Mathematics
         {
             double value = c.Num(index);
             if (double.IsNaN(value) || M.Abs(value) > LargestWhole)
-                throw c.Error($"{c.Display} works with whole numbers up to {Values.FormatNumber(LargestWhole)}, but got {Values.FormatNumber(value)}.", "Argument");
+                throw c.Error($"{c.Display} works with whole numbers up to {Values.FormatNumber(LargestWhole)}, but got {Values.FormatNumber(value)}.", ErrorTypes.Argument);
             return (long)value;
         }
 
@@ -71,7 +71,7 @@ namespace KScript.Mathematics
             p.Command("clamp", "number, min, max", "The number kept between min and max.", KType.Number, c =>
             {
                 double min = c.Num(1), max = c.Num(2);
-                if (min > max) throw c.Error($"@clamp() needs min ({min}) to be at most max ({max}).", "Argument");
+                if (min > max) throw c.Error($"@clamp() needs min ({min}) to be at most max ({max}).", ErrorTypes.Argument);
                 return M.Clamp(c.Num(0), min, max);
             });
             p.Command("gcd", "a, b", "The greatest common divisor of two whole numbers.", KType.Number, c => (double)Gcd(Whole(c, 0), Whole(c, 1)));
@@ -80,13 +80,13 @@ namespace KScript.Mathematics
                 long a = Whole(c, 0), b = Whole(c, 1);
                 if (a == 0 || b == 0) return 0d;
                 double multiple = M.Abs((double)(a / Gcd(a, b)) * b);
-                if (multiple > LargestWhole) throw c.Error($"The least common multiple of {a} and {b} is too large to hold exactly.", "Math");
+                if (multiple > LargestWhole) throw c.Error($"The least common multiple of {a} and {b} is too large to hold exactly.", ErrorTypes.Math);
                 return multiple;
             });
             p.Command("factorial", "n", "n! for a whole number from 0 to 170.", KType.Number, c =>
             {
                 int n = c.Int(0);
-                if (n < 0 || n > 170) throw c.Error($"@factorial() needs a whole number from 0 to 170, but got {n}.", "Argument");
+                if (n < 0 || n > 170) throw c.Error($"@factorial() needs a whole number from 0 to 170, but got {n}.", ErrorTypes.Argument);
                 double result = 1;
                 for (int i = 2; i <= n; i++) result *= i;
                 return result;
@@ -96,7 +96,7 @@ namespace KScript.Mathematics
             {
                 if (!c.Has(0)) return Rng(c).NextDouble();
                 long low = c.Has(1) ? Whole(c, 0) : 0, high = c.Has(1) ? Whole(c, 1) : Whole(c, 0);
-                if (low > high) throw c.Error($"@random() needs low ({low}) to be at most high ({high}).", "Argument");
+                if (low > high) throw c.Error($"@random() needs low ({low}) to be at most high ({high}).", ErrorTypes.Argument);
                 return (double)Rng(c).NextInt64(low, high + 1);
             }, "<let name=\"roll\" value=\"@random(1, 6)\" />");
             p.Command("random_bytes", "count: number, format?: 'hex'|base64url", "Generates 1 to 65536 bytes with the operating system's cryptographic random generator. Returns lowercase hex by default, or unpadded base64url.",
@@ -109,7 +109,7 @@ namespace KScript.Mathematics
             p.Command("pick", "list", "A random item from a list.", KType.Any, c =>
             {
                 List<object> list = c.List(0);
-                if (list.Count == 0) throw c.Error("@pick() needs a list with at least one item.", "Argument");
+                if (list.Count == 0) throw c.Error("@pick() needs a list with at least one item.", ErrorTypes.Argument);
                 return list[Rng(c).Next(list.Count)];
             });
             p.Command("shuffle", "list", "A copy of a list in random order.", KType.List, c =>
@@ -133,7 +133,7 @@ namespace KScript.Mathematics
             p.Command("percentile", "values: list, p: number", "The value below which p percent of the numbers fall, from 0 to 100, between neighbours when it falls between two: @percentile($times, 95).", KType.Number, c =>
             {
                 double percent = c.Num(1);
-                if (percent < 0 || percent > 100) throw c.Error($"@percentile() needs p from 0 to 100, not {Values.FormatNumber(percent)}.", "Argument");
+                if (percent < 0 || percent > 100) throw c.Error($"@percentile() needs p from 0 to 100, not {Values.FormatNumber(percent)}.", ErrorTypes.Argument);
                 List<double> numbers = NonEmpty(c, c.List(0));
                 numbers.Sort();
                 double rank = percent / 100 * (numbers.Count - 1);
@@ -199,10 +199,10 @@ namespace KScript.Mathematics
         {
             double count = c.Num(0);
             if (count < 1 || count > 65536 || count != M.Truncate(count))
-                throw c.Error("@random_bytes() needs a whole byte count from 1 to 65536.", "Argument");
+                throw c.Error("@random_bytes() needs a whole byte count from 1 to 65536.", ErrorTypes.Argument);
             string format = c.Str(1, "hex");
             if (format is not ("hex" or "base64url"))
-                throw c.Error("@random_bytes() format must be 'hex' or 'base64url'.", "Argument");
+                throw c.Error("@random_bytes() format must be 'hex' or 'base64url'.", ErrorTypes.Argument);
 
             byte[] bytes = RandomNumberGenerator.GetBytes((int)count);
             return format == "hex" ? Convert.ToHexString(bytes).ToLowerInvariant()
@@ -226,7 +226,7 @@ namespace KScript.Mathematics
         private static List<double> NonEmpty(CallContext c, List<object> list = null)
         {
             List<double> numbers = Numbers(c, list);
-            if (numbers.Count == 0) throw c.Error($"{c.Display} needs at least one number.", "Argument");
+            if (numbers.Count == 0) throw c.Error($"{c.Display} needs at least one number.", ErrorTypes.Argument);
             return numbers;
         }
 
@@ -258,7 +258,7 @@ namespace KScript.Mathematics
             "mi" => 1609.344,
             "pt" => 0.0254 / 72,
             "px" => 0.0254 / 96,
-            _ => throw c.Error($"'{unit}' isn't a length unit. Use mm, cm, m, km, in, ft, yd, mi, pt or px.", "Value"),
+            _ => throw c.Error($"'{unit}' isn't a length unit. Use mm, cm, m, km, in, ft, yd, mi, pt or px.", ErrorTypes.Value),
         };
     }
 }

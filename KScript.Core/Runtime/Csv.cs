@@ -23,7 +23,7 @@ namespace KScript.Runtime
             {
                 string[] names = header && !parser.EndOfData ? parser.ReadFields() : null;
                 if (names != null && (names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
-                    throw call.Error("CSV headers must be nonempty and unique.", "Format");
+                    throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Format);
                 while (!parser.EndOfData)
                 {
                     long line = parser.LineNumber;
@@ -34,13 +34,13 @@ namespace KScript.Runtime
                         continue;
                     }
                     if (fields.Length != names.Length)
-                        throw call.Error($"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.", "Format");
+                        throw call.Error($"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.", ErrorTypes.Format);
                     rows.Add(names.Zip(fields).ToDictionary(field => field.First, field => (object)field.Second, StringComparer.Ordinal));
                 }
             }
             catch (MalformedLineException ex)
             {
-                throw call.Error($"Malformed CSV near line {ex.LineNumber}.", "Format");
+                throw call.Error($"Malformed CSV near line {ex.LineNumber}.", ErrorTypes.Format);
             }
             return rows;
         }
@@ -54,7 +54,7 @@ namespace KScript.Runtime
             string[] names = headers?.ToArray();
             if (names == null && rows.FirstOrDefault() is Dictionary<string, object> first) names = first.Keys.ToArray();
             if (names != null && (names.Length == 0 || names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
-                throw call.Error("CSV headers must be nonempty and unique.", "Argument");
+                throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Argument);
             var text = new StringBuilder();
             if (names != null) Append(names);
             foreach (object row in rows)
@@ -68,7 +68,7 @@ namespace KScript.Runtime
                         Append(fields.Select(Values.ToStr));
                         break;
                     default:
-                        throw call.Error("Each CSV row must match the header or be a list of cells.", "Argument");
+                        throw call.Error("Each CSV row must match the header or be a list of cells.", ErrorTypes.Argument);
                 }
             }
             return text.ToString();

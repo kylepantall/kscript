@@ -54,7 +54,7 @@ namespace KScript.Runtime
             if (conflicts == null) return first;
             conflicts.Sort(StringComparer.Ordinal);
             throw new KScriptException($"'{word}' matches more than one literal type: {string.Join(", ", conflicts)}. "
-                + $"Choose a type explicitly, for example '{word}' as {conflicts[0]}.", "Type");
+                + $"Choose a type explicitly, for example '{word}' as {conflicts[0]}.", ErrorTypes.Type);
         }
     }
 }

@@ -33,7 +33,7 @@ namespace KScript.Runtime
             if (parameter.IsNonEmptyText)
             {
                 if (Values.Unwrap(value) is string text && !string.IsNullOrWhiteSpace(text)) return value;
-                throw new KScriptException($"{call.Display} needs '{parameter.Name}' as nonempty text{(parameter.Example != null ? ", such as " + parameter.Example : string.Empty)}, but got {Values.Describe(value)}.", "Argument");
+                throw new KScriptException($"{call.Display} needs '{parameter.Name}' as nonempty text{(parameter.Example != null ? ", such as " + parameter.Example : string.Empty)}, but got {Values.Describe(value)}.", ErrorTypes.Argument);
             }
             if (value == null) return null;
             return Values.ConvertTo(value, TypeOf(parameter), $"'{parameter.Name}' of {call.Display}");

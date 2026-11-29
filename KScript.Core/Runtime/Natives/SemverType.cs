@@ -65,7 +65,7 @@ namespace KScript.Runtime
             m.Method("satisfies", "range: string", "True when the version is in the range: ^1.2.0, ~1.2, >=1.0.0 <2.0.0, 1.x, or several joined with ||.", B, (t, c) =>
             {
                 bool ok = Satisfies((NativeText)t, c.Str(0), out string problem);
-                if (problem != null) throw new KScriptException(problem + ".", "Value");
+                if (problem != null) throw new KScriptException(problem + ".", ErrorTypes.Value);
                 return ok;
             }, Let + "<echo>{ $x->satisfies('^1.2.0') }</echo>");
             m.Method("bump", "part: string", "The next version: bump('major'), bump('minor') or bump('patch'). The prerelease is dropped.", "semver", (t, c) =>
@@ -76,7 +76,7 @@ namespace KScript.Runtime
                     "major" => $"{major + 1}.0.0",
                     "minor" => $"{major}.{minor + 1}.0",
                     "patch" => ((string)Part(t, "prerelease")).Length > 0 ? $"{major}.{minor}.{patch}" : $"{major}.{minor}.{patch + 1}",
-                    string other => throw new KScriptException($"bump takes major, minor or patch, not '{other}'.", "Value"),
+                    string other => throw new KScriptException($"bump takes major, minor or patch, not '{other}'.", ErrorTypes.Value),
                 };
                 return Require(text);
             }, Let + "<echo>{ $x->bump('minor') }</echo>");
@@ -88,7 +88,7 @@ namespace KScript.Runtime
 
         /// <summary>The semver this text means, or an error that says why it isn't one.</summary>
         private static NativeText Require(string text) => Read(text) is (NativeText v, _) ? v
-            : throw new KScriptException($"'{text}' isn't {NativeTypes.Get("semver").WithArticle}: {Read(text).Reason}.", "Value");
+            : throw new KScriptException($"'{text}' isn't {NativeTypes.Get("semver").WithArticle}: {Read(text).Reason}.", ErrorTypes.Value);
 
         internal static (object Value, string Reason) Read(string s)
         {

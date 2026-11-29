@@ -54,10 +54,10 @@ namespace KScript.Runtime
                 return WorkingFolder.Missing(WorkingFolder.Remembered, ex);
             return Interpreter.Wrap(ex) ?? ex switch
             {
-                ControlSignal => new KScriptException(ex.Message, "Context", ex),
-                OperationCanceledException => new KScriptException("The work was stopped.", "Cancelled", ex),
-                InsufficientExecutionStackException => new KScriptException("The script went too deep (too much recursion).", "Limit", ex),
-                OutOfMemoryException => new KScriptException("kscript ran out of memory.", "Limit", ex),
+                ControlSignal => new KScriptException(ex.Message, ErrorTypes.Context, ex),
+                OperationCanceledException => new KScriptException("The work was stopped.", ErrorTypes.Cancelled, ex),
+                InsufficientExecutionStackException => new KScriptException("The script went too deep (too much recursion).", ErrorTypes.Limit, ex),
+                OutOfMemoryException => new KScriptException("kscript ran out of memory.", ErrorTypes.Limit, ex),
                 _ => new KScriptException(ex.Message, InternalType, ex),
             };
         }

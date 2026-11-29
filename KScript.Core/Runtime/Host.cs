@@ -112,7 +112,7 @@ namespace KScript.Runtime
         /// </summary>
         public string ResolvePath(string path, string baseDirectory)
         {
-            if (string.IsNullOrWhiteSpace(path)) throw new KScriptException("The path is empty.", "Argument");
+            if (string.IsNullOrWhiteSpace(path)) throw new KScriptException("The path is empty.", ErrorTypes.Argument);
             if (FileRoot == null && (path == "~" || path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal)))
                 path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path.Length > 2 ? path.Substring(2) : string.Empty);
             if (FileRoot != null) path = path.TrimStart('/', '\\');
@@ -128,13 +128,13 @@ namespace KScript.Runtime
             if (FileRoot == null) return;
             string root = FileRoot.EndsWith(Path.DirectorySeparatorChar) ? FileRoot : FileRoot + Path.DirectorySeparatorChar;
             if (fullPath != FileRoot && !fullPath.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                throw new KScriptException($"'{written ?? fullPath}' is outside {FileRootName}.", "Permission");
+                throw new KScriptException($"'{written ?? fullPath}' is outside {FileRootName}.", ErrorTypes.Permission);
         }
 
         /// <summary>Throws if files can't be changed here.</summary>
         public void CheckWrite(string what)
         {
-            if (!CanWriteFiles) throw new KScriptException($"{what} can't change files here: files are read-only.", "Permission");
+            if (!CanWriteFiles) throw new KScriptException($"{what} can't change files here: files are read-only.", ErrorTypes.Permission);
         }
 
         /// <summary>Where <c>$config</c> reads settings from (kscript --env, kscript.json's config section). Null for the defaults.</summary>

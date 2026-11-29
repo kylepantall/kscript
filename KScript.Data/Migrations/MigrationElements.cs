@@ -236,7 +236,7 @@ namespace KScript.Data.Migrations
             }, run =>
             {
                 MigrationPlan plan = Plan(run);
-                if (plan.Down != null) throw run.Error("A migration has one Down block.", null, "Migration");
+                if (plan.Down != null) throw run.Error("A migration has one Down block.", null, ErrorTypes.Migration);
                 plan.Down = new List<Step>();
                 plan.InDown = true;
                 try
@@ -256,18 +256,18 @@ namespace KScript.Data.Migrations
             lock (run.Host.Items)
             {
                 if (run.Host.Items.TryGetValue(MigrationPlan.HostKey, out object plan) && plan is MigrationPlan p) return p;
-                if (run.Host.Items.ContainsKey(Migrator.RunningKey)) throw run.Error($"{run.Element.Name} goes beside Run {{ }}, not inside it: a Run block holds the code that runs between the steps.", null, "Migration");
+                if (run.Host.Items.ContainsKey(Migrator.RunningKey)) throw run.Error($"{run.Element.Name} goes beside Run {{ }}, not inside it: a Run block holds the code that runs between the steps.", null, ErrorTypes.Migration);
             }
-            throw run.Error("A migration runs with kscript db migrate (or db rollback), not on its own.", null, "Migration");
+            throw run.Error("A migration runs with kscript db migrate (or db rollback), not on its own.", null, ErrorTypes.Migration);
         }
 
         private static TableSpec InTable(ElementRun run) =>
-            Plan(run).Table ?? throw run.Error($"<{run.Element.Name}> goes inside a CreateTable.", null, "Migration");
+            Plan(run).Table ?? throw run.Error($"<{run.Element.Name}> goes inside a CreateTable.", null, ErrorTypes.Migration);
 
         private static List<string> Names(ElementRun run, string attribute)
         {
             List<string> names = NameList.Names(run.RequiredRaw(attribute));
-            if (names.Count == 0) throw run.Error($"{attribute} needs at least one column.", attribute, "Migration");
+            if (names.Count == 0) throw run.Error($"{attribute} needs at least one column.", attribute, ErrorTypes.Migration);
             return names;
         }
 
@@ -276,20 +276,20 @@ namespace KScript.Data.Migrations
         {
             string word = run.RequiredRaw("type").Trim();
             ColumnKind kind = ColumnSpec.KindOf(word)
-                ?? throw run.Error($"'{word}' isn't a column type. Use {string.Join(", ", TypeWords)}.", "type", "Migration");
+                ?? throw run.Error($"'{word}' isn't a column type. Use {string.Join(", ", TypeWords)}.", "type", ErrorTypes.Migration);
             List<string> words = run.Has("values") ? NameList.Names(run.Raw("values")) : null;
-            if (kind == ColumnKind.Enum && (words == null || words.Count == 0)) throw run.Error("An enum column needs its values: values: [member, admin].", "values", "Migration");
+            if (kind == ColumnKind.Enum && (words == null || words.Count == 0)) throw run.Error("An enum column needs its values: values: [member, admin].", "values", ErrorTypes.Migration);
             int? max = run.Has("max") ? (int)run.Number("max", 0) : null;
-            if (max is <= 0) throw run.Error("max should be a number of characters, more than 0.", "max", "Migration");
+            if (max is <= 0) throw run.Error("max should be a number of characters, more than 0.", "max", ErrorTypes.Migration);
             object fallback = run.Has("default") ? run.Eval("default") : null;
-            if (fallback is not (null or string or double or bool)) throw run.Error("A default is text, a number, true or false.", "default", "Migration");
+            if (fallback is not (null or string or double or bool)) throw run.Error("A default is text, a number, true or false.", "default", ErrorTypes.Migration);
             bool key = run.Flag("key");
             bool auto = run.Flag("auto");
-            if (auto && (!key || kind != ColumnKind.Integer)) throw run.Error("auto numbers the rows of an int key: type: int, key, auto.", "auto", "Migration");
+            if (auto && (!key || kind != ColumnKind.Integer)) throw run.Error("auto numbers the rows of an int key: type: int, key, auto.", "auto", ErrorTypes.Migration);
             string references = run.Raw("references")?.Trim();
             string onDelete = run.Raw("on_delete")?.Trim().Replace('_', ' ');
             bool nullable = run.Flag("optional");
-            if (onDelete == "set null" && !nullable) throw run.Error("on_delete: set_null needs a column that may be empty (optional).", "on_delete", "Migration");
+            if (onDelete == "set null" && !nullable) throw run.Error("on_delete: set_null needs a column that may be empty (optional).", "on_delete", ErrorTypes.Migration);
             return new ColumnSpec
             {
                 Name = run.RequiredRaw("name").Trim(),

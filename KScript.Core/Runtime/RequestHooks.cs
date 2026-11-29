@@ -45,7 +45,7 @@ namespace KScript.Runtime
             lock (headers)
             {
                 if (headers.Committed)
-                    throw new KScriptException("This action already started streaming and cannot change a response cookie.", "Context");
+                    throw new KScriptException("This action already started streaming and cannot change a response cookie.", ErrorTypes.Context);
             }
         }
 

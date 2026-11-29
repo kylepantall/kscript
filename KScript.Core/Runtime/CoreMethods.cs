@@ -33,7 +33,7 @@ namespace KScript.Runtime
         {
             ErrorType t => t.Name,
             string s => s,
-            _ => throw c.Error($"->is() takes an error type, such as NotFound or 'NotFound', not {Values.Describe(type)}.", "Type"),
+            _ => throw c.Error($"->is() takes an error type, such as NotFound or 'NotFound', not {Values.Describe(type)}.", ErrorTypes.Type),
         };
 
         private static int Clamp(int i, int count) => Math.Clamp(i < 0 ? i + count : i, 0, count);
@@ -106,7 +106,7 @@ namespace KScript.Runtime
         {
             string l = KType.List;
             p.Method(l, "count", "", "The number of items.", KType.Number, (t, c) =>
-                c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", "Argument") : (double)L(t).Count);
+                c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", ErrorTypes.Argument) : (double)L(t).Count);
             p.Method(l, "count_of", "match", "Counts items for which a function is true, or items equal to a value using ==.", KType.Number, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is ICallable predicate ? (double)L(t).Where((x, i) => Values.Truthy(Apply(c, predicate, x, i))).Count() : (double)L(t).Count(x => Values.LooseEquals(x, c.Arg(0))));
             p.Method(l, "is_empty", "", "True when the list has no items.", KType.Bool, (t, c) => L(t).Count == 0);
@@ -280,7 +280,7 @@ namespace KScript.Runtime
             {
                 string name => name,
                 BareWord { Negated: false } word => word.Name,
-                _ => throw call.Error($"->pluck() needs a field name or list of field names, but got {Values.Describe(value)}.", "Argument"),
+                _ => throw call.Error($"->pluck() needs a field name or list of field names, but got {Values.Describe(value)}.", ErrorTypes.Argument),
             };
 
             object selector = Values.Unwrap(call.Need(0));
@@ -349,7 +349,7 @@ namespace KScript.Runtime
                 {
                     var names = record.Type.Fields.Select(f => f.Name).ToList();
                     string close = Values.Closest(key, names);
-                    throw call.Error($"{record.Type.Name} has no field '{key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), "Argument");
+                    throw call.Error($"{record.Type.Name} has no field '{key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), ErrorTypes.Argument);
                 }
             }
             return keys;
@@ -363,7 +363,7 @@ namespace KScript.Runtime
 
         private static Dictionary<string, object> DeepMerge(Dictionary<string, object> left, Dictionary<string, object> right, CallContext call, int depth)
         {
-            if (depth >= 128) throw call.Error("Maps are nested too deeply to merge.", "Argument");
+            if (depth >= 128) throw call.Error("Maps are nested too deeply to merge.", ErrorTypes.Argument);
             var result = new Dictionary<string, object>(left, left.Comparer);
             foreach (var entry in right)
             {
@@ -385,7 +385,7 @@ namespace KScript.Runtime
             p.Method(n, "clamp", "min: number, max: number", "The number limited to min..max.", n, (t, c) =>
             {
                 double min = c.Num(0), max = c.Num(1);
-                if (min > max) throw c.Error($"->clamp() needs min ({Values.FormatNumber(min)}) to be at most max ({Values.FormatNumber(max)}).", "Argument");
+                if (min > max) throw c.Error($"->clamp() needs min ({Values.FormatNumber(min)}) to be at most max ({Values.FormatNumber(max)}).", ErrorTypes.Argument);
                 return Math.Clamp(N(t), min, max);
             });
             p.Method(n, "between", "min: number, max: number", "True when min ≤ the number ≤ max.", KType.Bool, (t, c) => N(t) >= c.Num(0) && N(t) <= c.Num(1));
@@ -399,7 +399,7 @@ namespace KScript.Runtime
                 }
                 catch (FormatException)
                 {
-                    throw c.Error($"'{c.Str(0)}' isn't a number format. Use one such as N2 (1,234.50), 0.00 or P0.", "Argument");
+                    throw c.Error($"'{c.Str(0)}' isn't a number format. Use one such as N2 (1,234.50), 0.00 or P0.", ErrorTypes.Argument);
                 }
             });
             p.Method(n, "increment", "", "The number plus 1.", n, (t, c) => N(t) + 1);
@@ -430,7 +430,7 @@ namespace KScript.Runtime
             p.Method(d, "iso", "", "The date in ISO 8601 format.", KType.String, (t, c) => D(t).ToString("o", CultureInfo.InvariantCulture));
             p.Method(d, "duration_since", "other: date", "The signed time from other to this date, as a duration. Dates without an offset use local time.", "duration", (t, c) =>
             {
-                if (Values.Unwrap(c.Need(0)) is not DateTime other) throw c.Error("duration_since needs another date.", "Type");
+                if (Values.Unwrap(c.Need(0)) is not DateTime other) throw c.Error("duration_since needs another date.", ErrorTypes.Type);
                 return DurationType.Of((new DateTimeOffset(D(t)) - new DateTimeOffset(other)).TotalSeconds);
             });
             p.Method(d, "timestamp", "", "Seconds since 1970-01-01 UTC.", KType.Number, (t, c) => (double)new DateTimeOffset(D(t)).ToUnixTimeSeconds());
@@ -445,7 +445,7 @@ namespace KScript.Runtime
             p.Method(s, "trim_start", "characters?", "The text without spaces (or the given characters) at the start.", s, (t, c) => c.Has(0) ? Trim(S(t), c.Str(0), true, false) : S(t).TrimStart());
             p.Method(s, "trim_end", "characters?", "The text without spaces (or the given characters) at the end.", s, (t, c) => c.Has(0) ? Trim(S(t), c.Str(0), false, true) : S(t).TrimEnd());
             p.Method(s, "count", "", "The number of characters.", KType.Number, (t, c) =>
-                c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", "Argument") : (double)S(t).Length);
+                c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", ErrorTypes.Argument) : (double)S(t).Length);
             p.Method(s, "count_of", "match", "How many times a piece of text occurs.", KType.Number, (t, c) =>
                 (double)(c.Str(0).Length == 0 ? 0 : (S(t).Length - S(t).Replace(c.Str(0), string.Empty, StringComparison.Ordinal).Length) / c.Str(0).Length));
             p.Method(s, "is_empty", "", "True when the text has zero characters.", KType.Bool, (t, c) => S(t).Length == 0);
@@ -463,7 +463,7 @@ namespace KScript.Runtime
                 "NFD" => NormalizationForm.FormD,
                 "NFKC" => NormalizationForm.FormKC,
                 "NFKD" => NormalizationForm.FormKD,
-                _ => throw c.Error("Unicode normalization needs NFC, NFD, NFKC, or NFKD.", "Argument"),
+                _ => throw c.Error("Unicode normalization needs NFC, NFD, NFKC, or NFKD.", ErrorTypes.Argument),
             }));
             p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '). With ignore_case: true, plain text matches in any case.", s, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Replace(S(t), c.Str(1)))
@@ -476,7 +476,7 @@ namespace KScript.Runtime
             p.Method(s, "index_of", "text, ignore_case?: bool", "Where text first occurs, or -1. With ignore_case: true, upper and lower case match.", KType.Number, (t, c) => (double)S(t).IndexOf(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "last_index_of", "text, ignore_case?: bool", "Where text last occurs, or -1.", KType.Number, (t, c) => (double)S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>
-                (double)Math.Max(0, c.Int(0)) * S(t).Length > 100_000_000 ? throw c.Error($"Repeating the text {c.Int(0)} times would make it too long.", "Limit")
+                (double)Math.Max(0, c.Int(0)) * S(t).Length > 100_000_000 ? throw c.Error($"Repeating the text {c.Int(0)} times would make it too long.", ErrorTypes.Limit)
                 : string.Concat(Enumerable.Repeat(S(t), Math.Max(0, c.Int(0)))));
             p.Method(s, "reverse", "", "The text backwards.", s, (t, c) => string.Concat(Characters(S(t)).AsEnumerable().Reverse()));
             p.Method(s, "first", "", "The first character.", s, (t, c) => Characters(S(t)).FirstOrDefault() ?? string.Empty);
@@ -505,25 +505,25 @@ namespace KScript.Runtime
                 (t, c) => Shapes.MapJson(c, Csv.Read(c, new StringReader(S(t)), c.Bool(0, true)), 1));
             foreach (var f in RecordType.ValueFields)
                 p.Field(KType.Type, f.Name, f.Type, f.Description, (t, _) => ((IKObject)t).TryGetMember(f.Name, out object v)
-                    ? v : throw new KScriptException($"{((IKObject)t).ToText()} is made from another type, so it has no .{f.Name}. It has ->check() and .name.", "Name"));
+                    ? v : throw new KScriptException($"{((IKObject)t).ToText()} is made from another type, so it has no .{f.Name}. It has ->check() and .name.", ErrorTypes.Name));
             foreach (var m in RecordType.Methods)
                 p.Method(KType.Type, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((IKObject)t).TryCallMethod(c, m.Name, out object r)
-                    ? r : throw c.Error($"{((IKObject)t).ToText()} is made from another type, so it has no ->{m.Name}(). It has ->check() and .name.", "Name"));
+                    ? r : throw c.Error($"{((IKObject)t).ToText()} is made from another type, so it has no ->{m.Name}(). It has ->check() and .name.", ErrorTypes.Name));
             p.Method(s, "to_number", "default?", "The text as a number, or default when it isn't one.", KType.Number, (t, c) =>
-                Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", "Type"));
+                Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type));
             p.Method(s, "to_int", "default?", "The text as a whole number, or default when it isn't one.", KType.Number, (t, c) =>
-                Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", "Type"));
+                Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
             p.Method(s, "to_bool", "", "Text such as 'true', 'false', 'yes', 'no', '1' or '0' as a bool.", KType.Bool, (t, c) =>
-                Values.ParseBool(S(t)) ?? throw c.Error($"'{S(t)}' is not a true/false value.", "Type"));
+                Values.ParseBool(S(t)) ?? throw c.Error($"'{S(t)}' is not a true/false value.", ErrorTypes.Type));
             p.Method(s, "to_date", "format?: date_format", "Reads the text as a date: '2026-11-22'->to_date(), or with the way it is written, '22-11-2026'->to_date(dd-MM-yyyy).", KType.Date, (t, c) =>
             {
                 if (c.Has(0) && c.Arg(0) != null)
                 {
                     string format = DateFormatOf(c.Arg(0));
                     return DateTime.TryParseExact(S(t).Trim(), format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime exact)
-                        ? exact : throw c.Error($"'{S(t)}' isn't a date written {Values.ToStr(c.Arg(0))}.", "Format");
+                        ? exact : throw c.Error($"'{S(t)}' isn't a date written {Values.ToStr(c.Arg(0))}.", ErrorTypes.Format);
                 }
-                return Values.TryDate(S(t), out DateTime dt) ? dt : throw c.Error($"'{S(t)}' is not a date.", "Format");
+                return Values.TryDate(S(t), out DateTime dt) ? dt : throw c.Error($"'{S(t)}' is not a date.", ErrorTypes.Format);
             });
             p.Method(s, "to_base64", "url?: bool", "The text encoded as base64. With url: true, it is URL-safe base64 without padding.", "base64", (t, c) =>
             {

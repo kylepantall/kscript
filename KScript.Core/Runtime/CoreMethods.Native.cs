@@ -17,7 +17,7 @@ namespace KScript.Runtime
         private static object Native(string type, string text)
         {
             if (SemanticTypes.TryConvert(type, text, out object value, out string reason)) return value;
-            throw new KScriptException($"'{text}' isn't {NativeTypes.Get(type).WithArticle}: {reason}.", "Value");
+            throw new KScriptException($"'{text}' isn't {NativeTypes.Get(type).WithArticle}: {reason}.", ErrorTypes.Value);
         }
 
         /// <summary>The fields and methods every native type declares, and the list filters on any list.</summary>

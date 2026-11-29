@@ -29,7 +29,7 @@ namespace KScript.Runtime
             string name = Values.ToStr(value)?.Trim().ToLowerInvariant();
             if (name == "warning") name = "warn";
             int index = Array.IndexOf(Names, name);
-            if (index < 0) throw new KScriptException($"{where}: '{Values.ToStr(value)}' isn't a log level. Use trace, debug, info, warn, error, fatal or off.", "Argument");
+            if (index < 0) throw new KScriptException($"{where}: '{Values.ToStr(value)}' isn't a log level. Use trace, debug, info, warn, error, fatal or off.", ErrorTypes.Argument);
             return (LogLevel)index;
         }
     }
@@ -129,7 +129,7 @@ namespace KScript.Runtime
 
         public string Str(string key, string fallback = null) => Get(key) is object v ? Values.ToStr(v) : fallback;
 
-        public string Need(string key) => Str(key) ?? throw new KScriptException($"{Where} needs a {key}.", "Config");
+        public string Need(string key) => Str(key) ?? throw new KScriptException($"{Where} needs a {key}.", ErrorTypes.Config);
     }
 
     /// <summary>A kind of log provider a package adds, such as http in KScript.Net.</summary>
@@ -258,13 +258,13 @@ namespace KScript.Runtime
         {
             var map = Values.Unwrap(section) as Dictionary<string, object>;
             if (section != null && map == null)
-                throw new KScriptException($"logging should be a map, such as {{ level: 'debug' }}, but is {Values.Describe(section)}.", "Config");
+                throw new KScriptException($"logging should be a map, such as {{ level: 'debug' }}, but is {Values.Describe(section)}.", ErrorTypes.Config);
             lock (gate) configured = true;
             if (map != null && map.TryGetValue("level", out object level) && level != null) Level = LogLevels.Parse(level, "logging.level");
             if (map != null && map.TryGetValue("levels", out object levels) && levels != null)
             {
                 if (Values.Unwrap(levels) is not Dictionary<string, object> byCategory)
-                    throw new KScriptException("logging.levels should be a map of category to level, such as { db: 'debug' }.", "Config");
+                    throw new KScriptException("logging.levels should be a map of category to level, such as { db: 'debug' }.", ErrorTypes.Config);
                 foreach (var kv in byCategory) SetCategoryLevel(kv.Key, LogLevels.Parse(kv.Value, $"logging.levels.{kv.Key}"));
             }
 
@@ -272,7 +272,7 @@ namespace KScript.Runtime
             if (map != null && map.TryGetValue("providers", out object configuredProviders) && configuredProviders != null)
             {
                 list = Values.Unwrap(configuredProviders) as List<object>
-                    ?? throw new KScriptException("logging.providers should be a list, such as [{ type: 'console' }, { type: 'file', path: 'app.log' }].", "Config");
+                    ?? throw new KScriptException("logging.providers should be a list, such as [{ type: 'console' }, { type: 'file', path: 'app.log' }].", ErrorTypes.Config);
             }
             if (list == null)
             {
@@ -282,7 +282,7 @@ namespace KScript.Runtime
             for (int i = 0; i < list.Count; i++)
             {
                 if (Values.Unwrap(list[i]) is not Dictionary<string, object> options)
-                    throw new KScriptException($"logging.providers[{i}] should be a map, such as {{ type: 'file', path: 'app.log' }}.", "Config");
+                    throw new KScriptException($"logging.providers[{i}] should be a map, such as {{ type: 'file', path: 'app.log' }}.", ErrorTypes.Config);
                 Add(options, interpreter, module, $"logging.providers[{i}]");
             }
         }
@@ -292,7 +292,7 @@ namespace KScript.Runtime
         {
             var copy = new Dictionary<string, object>(options, StringComparer.OrdinalIgnoreCase);
             var context = new LogProviderContext { Options = copy, Interpreter = interpreter, Module = module, Where = where };
-            string type = context.Str("type") ?? (context.Get("fn") != null ? "fn" : throw new KScriptException($"{where} needs a type, such as console, file or memory (or fn, a function).", "Config"));
+            string type = context.Str("type") ?? (context.Get("fn") != null ? "fn" : throw new KScriptException($"{where} needs a type, such as console, file or memory (or fn, a function).", ErrorTypes.Config));
             LogLevel level = context.Get("level") is object l ? LogLevels.Parse(l, where + " level") : LogLevel.Trace;
 
             ILogProvider provider;
@@ -310,7 +310,7 @@ namespace KScript.Runtime
                 if (fromPackage == null)
                 {
                     IEnumerable<string> known = BuiltIn.Keys.Concat(module?.Packages.SelectMany(p => p.LogProviders.Keys) ?? Enumerable.Empty<string>()).Append("fn");
-                    throw new KScriptException($"{where}: there is no log provider type '{type}'. Types: {string.Join(", ", known)}. Packages add others when imported (KScript.Net adds http).", "Config");
+                    throw new KScriptException($"{where}: there is no log provider type '{type}'. Types: {string.Join(", ", known)}. Packages add others when imported (KScript.Net adds http).", ErrorTypes.Config);
                 }
                 provider = fromPackage.Create(context);
             }
@@ -393,10 +393,10 @@ namespace KScript.Runtime
             {
                 "stdout" => c.Host.Out,
                 "stderr" => c.Host.Error,
-                _ => throw new KScriptException($"{c.Where}: stream should be stdout or stderr.", "Config"),
+                _ => throw new KScriptException($"{c.Where}: stream should be stdout or stderr.", ErrorTypes.Config),
             };
             json = Format(c) == "json";
-            if (c.Get("colour") != null) throw new KScriptException($"{c.Where}: colour is spelled color.", "Config");
+            if (c.Get("colour") != null) throw new KScriptException($"{c.Where}: colour is spelled color.", ErrorTypes.Config);
             colour = c.Get("color") is object v ? Flag(v) : c.Host.IsInteractive;
             timeFormat = c.Str("time", "HH:mm:ss");
         }
@@ -407,7 +407,7 @@ namespace KScript.Runtime
         internal static string Format(LogProviderContext c)
         {
             string format = c.Str("format", "text").ToLowerInvariant();
-            if (format != "text" && format != "json") throw new KScriptException($"{c.Where}: format should be text or json.", "Config");
+            if (format != "text" && format != "json") throw new KScriptException($"{c.Where}: format should be text or json.", ErrorTypes.Config);
             return format;
         }
 
@@ -445,7 +445,7 @@ namespace KScript.Runtime
             path = c.Host.ResolvePath(c.Need("path"), c.Directory);
             json = ConsoleLogProvider.Format(c) == "json";
             string roll = c.Str("roll", "never").ToLowerInvariant();
-            if (roll != "never" && roll != "daily") throw new KScriptException($"{c.Where}: roll should be never or daily.", "Config");
+            if (roll != "never" && roll != "daily") throw new KScriptException($"{c.Where}: roll should be never or daily.", ErrorTypes.Config);
             daily = roll == "daily";
         }
 
@@ -504,9 +504,9 @@ namespace KScript.Runtime
             {
                 string clean = name.Trim().TrimStart('@', '$');
                 if (c.Module?.Globals == null || !c.Module.Globals.TryGet(clean, out fn))
-                    throw new KScriptException($"{c.Where}: there is no function called {clean}. Declare it with <fn name=\"{clean}\" params=\"entry\" ...>.", "Config");
+                    throw new KScriptException($"{c.Where}: there is no function called {clean}. Declare it with <fn name=\"{clean}\" params=\"entry\" ...>.", ErrorTypes.Config);
             }
-            function = Values.Unwrap(fn) as ICallable ?? throw new KScriptException($"{c.Where}: fn should be a function, such as fn(entry) => ..., but got {Values.Describe(fn)}.", "Config");
+            function = Values.Unwrap(fn) as ICallable ?? throw new KScriptException($"{c.Where}: fn should be a function, such as fn(entry) => ..., but got {Values.Describe(fn)}.", ErrorTypes.Config);
         }
 
         public void Write(LogEntry entry) =>

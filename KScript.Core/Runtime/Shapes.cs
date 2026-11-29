@@ -113,7 +113,7 @@ namespace KScript.Runtime
         internal RefinedType Refined(Scope scope, Module module)
         {
             if (refined != null && refinedScope == scope) return refined;
-            TypeRules rules = TypeRules.FromOptions(Args, out string error) ?? throw new KScriptException($"{this}: {error}", "Type");
+            TypeRules rules = TypeRules.FromOptions(Args, out string error) ?? throw new KScriptException($"{this}: {error}", ErrorTypes.Type);
             TypeRef baseType = ArgBase;
             if (baseType.IsBuiltIn)
             {
@@ -122,7 +122,7 @@ namespace KScript.Runtime
                 baseType = baseType.WithoutDefaults();
             }
             var type = new RefinedType(ToItemString(), baseType, rules, null, scope, module);
-            if (rules.ProblemFor(type.Root(), ToItemString()) is string problem) throw new KScriptException(problem, "Type");
+            if (rules.ProblemFor(type.Root(), ToItemString()) is string problem) throw new KScriptException(problem, ErrorTypes.Type);
             refinedScope = scope;
             return refined = type;
         }
@@ -504,7 +504,7 @@ namespace KScript.Runtime
         {
             if (args.Count > 1 || (args.Count == 1 && named.Count > 0))
             {
-                throw new KScriptException($"{Name}() takes the data to check ({Name}($data)) or its fields by name ({Name}({Example()})).", "Argument");
+                throw new KScriptException($"{Name}() takes the data to check ({Name}($data)) or its fields by name ({Name}({Example()})).", ErrorTypes.Argument);
             }
             object data = args.Count == 1 ? (ReadsText ? args[0] : Shapes.ParseIfText(args[0])) : new Dictionary<string, object>(named, StringComparer.Ordinal);
             return Shapes.MapAs(interpreter, data, this, "The data");
@@ -529,7 +529,7 @@ namespace KScript.Runtime
             switch (name)
             {
                 case "from":
-                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($data) or {Name}(field: value).", "Retired");
+                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($data) or {Name}(field: value).", ErrorTypes.Retired);
                 case "check":
                     result = Shapes.Problems(call.Interpreter, ReadsText ? call.Arg(0) : Shapes.ParseIfText(call.Arg(0)), this);
                     return true;
@@ -672,7 +672,7 @@ namespace KScript.Runtime
         internal object Get(string name)
         {
             if (TryGetValue(name, out object v)) return v;
-            throw new KScriptException($"{Type.Name} has no field '{name}'." + Suggest(name), "Name");
+            throw new KScriptException($"{Type.Name} has no field '{name}'." + Suggest(name), ErrorTypes.Name);
         }
 
         /// <summary>Sets a field, converting the value to the field's type.</summary>
@@ -682,7 +682,7 @@ namespace KScript.Runtime
             if (field == null)
             {
                 if (Type.Extra != ExtraKeys.Keep)
-                    throw new KScriptException($"{Type.Name} has no field '{name}'." + Suggest(name), "Name");
+                    throw new KScriptException($"{Type.Name} has no field '{name}'." + Suggest(name), ErrorTypes.Name);
                 this[name] = value;
                 return;
             }
@@ -696,7 +696,7 @@ namespace KScript.Runtime
             List<string> failures = Shapes.Failures(interpreter, this);
             if (failures.Count == 0) return;
             this[name] = old;
-            var error = new KScriptException($"{Type.Name}.{name} can't be set to that: the {Type.Name} {failures[0]}.", "Shape");
+            var error = new KScriptException($"{Type.Name}.{name} can't be set to that: the {Type.Name} {failures[0]}.", ErrorTypes.Shape);
             error.Fields["problems"] = failures.Select(f => (object)new Dictionary<string, object> { ["path"] = "$", ["field"] = null, ["message"] = f + "." }).ToList();
             throw error;
         }
@@ -720,7 +720,7 @@ namespace KScript.Runtime
         /// </summary>
         public static object Convert(Interpreter interpreter, object value, string type, string what, Scope scope, Module module)
         {
-            TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", "Type");
+            TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
             return Convert(interpreter, value, parsed, what, scope, module);
         }
 
@@ -732,10 +732,10 @@ namespace KScript.Runtime
         /// </summary>
         public static object ConvertRequest(Interpreter interpreter, object value, string type, string what, Scope scope, Module module)
         {
-            TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", "Type");
+            TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
             if (parsed.IsSimple && parsed.IsBuiltIn && TypeDefaults.For(module, parsed.Name) == null)
             {
-                if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", "Type");
+                if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", ErrorTypes.Type);
                 return Values.ConvertTo(value, parsed.Name, what);
             }
             var mapper = new ShapeMapper(interpreter, scope, module) { FromRequest = true };
@@ -822,7 +822,7 @@ namespace KScript.Runtime
                 };
             }
             if (!accepts)
-                throw call.Error($"'{parameter.Name}' requires a type with the {parameter.TypeConstraint} constraint.", "Type");
+                throw call.Error($"'{parameter.Name}' requires a type with the {parameter.TypeConstraint} constraint.", ErrorTypes.Type);
         }
 
         /// <summary>An <c>as:</c> argument: a &lt;type&gt; or &lt;enum&gt; value, or a type written as text.</summary>
@@ -843,9 +843,9 @@ namespace KScript.Runtime
                     resolveModule = refined.Module;
                     return TypeRef.Of(refined);
                 case string text:
-                    return TypeRef.Parse(text) ?? throw new KScriptException($"'{text}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", "Type");
+                    return TypeRef.Parse(text) ?? throw new KScriptException($"'{text}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                 default:
-                    throw new KScriptException($"as: needs a type, such as Repo or 'Repo[]', but got {Values.Describe(type)}.", "Type");
+                    throw new KScriptException($"as: needs a type, such as Repo or 'Repo[]', but got {Values.Describe(type)}.", ErrorTypes.Type);
             }
         }
 
@@ -898,7 +898,7 @@ namespace KScript.Runtime
             IEnumerable<string> known = Values.DeclarableTypes.Concat(KnownTypes(scope));
             string close = Values.Closest(type.Name, known);
             throw new KScriptException(Wording.Of($"Unknown type '{type.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
-                + Wording.Of($" Declare it with <type name=\"{type.Name}\" fields=\"...\" /> or <enum name=\"{type.Name}\" values=\"...\" />, or use one of: {string.Join(", ", Values.DeclarableTypes)}."), "Type");
+                + Wording.Of($" Declare it with <type name=\"{type.Name}\" fields=\"...\" /> or <enum name=\"{type.Name}\" values=\"...\" />, or use one of: {string.Join(", ", Values.DeclarableTypes)}."), ErrorTypes.Type);
         }
 
         private static IEnumerable<string> KnownTypes(Scope scope)
@@ -968,12 +968,12 @@ namespace KScript.Runtime
         {
             string name = run.VariableName("name");
             if (Values.IsDeclarable(name))
-                throw run.Error($"'{name}' is a built-in type, so a <type> can't use it as its name.", "name", "Syntax");
+                throw run.Error($"'{name}' is a built-in type, so a <type> can't use it as its name.", "name", ErrorTypes.Syntax);
             List<string> with = bases ?? TypeNames(run.Raw("with"));
             if (with.Count == 1 && IsRefinable(with[0], run.Scope))
             {
                 if (run.Has("extends") || run.ChildElements.Any(e => e.GetAttribute("signature") != null))
-                    throw run.Error("Method signatures and extends require a record type.", "extends", "Type");
+                    throw run.Error("Method signatures and extends require a record type.", "extends", ErrorTypes.Type);
                 return DeclareRefined(run, name, with[0]);
             }
             // A component's own types, enums, errors and models are declared first, beside it: its fields and
@@ -987,13 +987,13 @@ namespace KScript.Runtime
                 {
                     string close = Values.Closest(baseName, Values.DeclarableTypes.Concat(KnownTypes(run.Scope)));
                     throw run.Error(Wording.Of($"Unknown type '{baseName}' in with.") + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + Wording.Of($" Build on a <type> declared before this one, or on a built-in type such as string, int or email."), "with", "Type");
+                        + Wording.Of($" Build on a <type> declared before this one, or on a built-in type such as string, int or email."), "with", ErrorTypes.Type);
                 }
             }
 
             string rule = TypeRules.Attributes.FirstOrDefault(a => a != "pattern" && run.Has(a));
             if (rule != null)
-                throw run.Error($"{rule} only goes on a type made from one other type, such as <type name=\"Slug\" with=\"string\" {rule}=\"...\">, or on a field.", rule, "Syntax");
+                throw run.Error($"{rule} only goes on a type made from one other type, such as <type name=\"Slug\" with=\"string\" {rule}=\"...\">, or on a field.", rule, ErrorTypes.Syntax);
 
             string extraText = run.Raw("extra")?.Trim().ToLowerInvariant() ?? "drop";
             // The loader has already checked extra is one of drop, keep and error.
@@ -1007,7 +1007,7 @@ namespace KScript.Runtime
             if (run.Has("pattern"))
             {
                 if (!RegexValue.TryParse(PatternOf(run.Element), out RegexValue pattern, out string reason))
-                    throw run.Error($"pattern on <type name=\"{name}\"> isn't a regular expression: {reason}.", "pattern", "Syntax");
+                    throw run.Error($"pattern on <type name=\"{name}\"> isn't a regular expression: {reason}.", "pattern", ErrorTypes.Syntax);
                 type.Pattern = pattern;
             }
             if (run.Element.GetAttribute("parse")?.Value is DecodedText parse) type.Parse = parse;
@@ -1016,7 +1016,7 @@ namespace KScript.Runtime
             if (sample != null)
             {
                 string path = run.Host.ResolvePath(sample, run.Module.Directory);
-                if (!File.Exists(path)) throw run.Error($"The sample file '{sample}' doesn't exist.", "path", "FileNotFound");
+                if (!File.Exists(path)) throw run.Error($"The sample file '{sample}' doesn't exist.", "path", ErrorTypes.FileNotFound);
                 object data;
                 try
                 {
@@ -1024,7 +1024,7 @@ namespace KScript.Runtime
                 }
                 catch (KScriptException ex)
                 {
-                    throw run.Error($"The sample file '{sample}' isn't JSON: {ex.Message}", "path", "Json");
+                    throw run.Error($"The sample file '{sample}' isn't JSON: {ex.Message}", "path", ErrorTypes.Json);
                 }
                 SampleTypes.Fill(type, data, sample, run);
             }
@@ -1033,14 +1033,14 @@ namespace KScript.Runtime
 
             // A field two bases disagree on is fine once this type declares it itself.
             string conflict = conflicts.Keys.FirstOrDefault(f => !seen.Contains(f));
-            if (conflict != null) throw run.Error(conflicts[conflict], "with", "Syntax");
+            if (conflict != null) throw run.Error(conflicts[conflict], "with", ErrorTypes.Syntax);
             if (run.Raw("extends")?.Trim() is string contract)
             {
                 IEnumerable<MethodSignature> signatures = contract == ComponentScript.Contract
                     ? MethodSignature.Component
                     : run.Scope.TryGet(contract, out object target) && target is RecordType parent && parent.Signatures.Count > 0
                         ? parent.Signatures.Values
-                        : throw run.Error($"'{contract}' does not declare method signatures. Declare it before {name} or import its file.", "extends", "Type");
+                        : throw run.Error($"'{contract}' does not declare method signatures. Declare it before {name} or import its file.", "extends", ErrorTypes.Type);
                 type.IsComponent = contract == ComponentScript.Contract;
                 foreach (var signature in signatures)
                 {
@@ -1048,11 +1048,11 @@ namespace KScript.Runtime
                     if (type.IsComponent && signature == MethodSignature.Render && !type.OwnMethods.ContainsKey(signature.Name)
                         && type.OwnMethods.Keys.Any(k => k.StartsWith(ComponentScript.RenderMethod + "(", StringComparison.Ordinal))) continue;
                     if (signature.Problem(type.OwnMethods.GetValueOrDefault(signature.Name)) is string problem)
-                        throw run.Error($"{name} must {problem} to extend {contract}.", "extends", "Type");
+                        throw run.Error($"{name} must {problem} to extend {contract}.", "extends", ErrorTypes.Type);
                 }
             }
             if (!allowEmpty && type.Fields.Count == 0 && type.OwnMethods.Count == 0 && type.Signatures.Count == 0 && !run.Has("extends"))
-                throw run.Error(KScript.Syntax.Markup.CodeArguments.TypeNeedsFields(name), null, "Syntax");
+                throw run.Error(KScript.Syntax.Markup.CodeArguments.TypeNeedsFields(name), null, ErrorTypes.Syntax);
             return type;
         }
 
@@ -1072,7 +1072,7 @@ namespace KScript.Runtime
                 {
                     if (part.Trim().Length == 0) continue;
                     FieldDefinition field = ParseInlineField(part.Trim(), run);
-                    if (!seen.Add(field.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", "fields", "Syntax");
+                    if (!seen.Add(field.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", "fields", ErrorTypes.Syntax);
                     SetOwnField(type, field, run);
                 }
             }
@@ -1081,15 +1081,15 @@ namespace KScript.Runtime
             foreach (MarkupElement e in run.ChildElements)
             {
                 if (rulesAndMethods && (e.Name == "catch" || ComponentScript.IsNestedDeclaration(e) || own.TryAddChild(e, run, allowNormalize: false))) continue;
-                if (ComponentScript.NestedDeclarations.Contains(e.Name)) throw run.Error(ComponentScript.NestedOnlyInComponent(e), null, "Syntax");
+                if (ComponentScript.NestedDeclarations.Contains(e.Name)) throw run.Error(ComponentScript.NestedOnlyInComponent(e), null, ErrorTypes.Syntax);
                 if (rulesAndMethods && e.Name == CodeParser.ConstructWord)
                 {
-                    if (type.Constructors.Any(c => c.Owner == type)) throw run.Error($"{name} has two construct blocks. Keep one.", null, "Syntax");
+                    if (type.Constructors.Any(c => c.Owner == type)) throw run.Error($"{name} has two construct blocks. Keep one.", null, ErrorTypes.Syntax);
                     foreach (MarkupElement input in e.ChildElements.Where(c => c.Name == "field"))
                     {
                         FieldDefinition listed = ParseFieldElement(input, run);
-                        if (listed.Computed) throw run.Error($"construct lists what a caller may pass, so '{listed.Name}' can't be worked out with =>. Declare it below construct.", null, "Syntax");
-                        if (!seen.Add(listed.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{listed.Name}' twice.", null, "Syntax");
+                        if (listed.Computed) throw run.Error($"construct lists what a caller may pass, so '{listed.Name}' can't be worked out with =>. Declare it below construct.", null, ErrorTypes.Syntax);
+                        if (!seen.Add(listed.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{listed.Name}' twice.", null, ErrorTypes.Syntax);
                         listed.Input = true;
                         SetOwnField(type, listed, run);
                     }
@@ -1099,36 +1099,36 @@ namespace KScript.Runtime
                 if (rulesAndMethods && e.Name == "fn")
                 {
                     string method = e.GetAttributeValue("name")?.Trim().TrimStart('@');
-                    if (string.IsNullOrEmpty(method)) throw run.Error($"A method needs a name: <fn name=\"area\" value=\"$width * $height\" />.", null, "Syntax");
-                    if (type.Field(method) != null && !type.Bases.Any(b => b.Field(method) != null)) throw run.Error($"{name} has a field and a method both called '{method}'.", null, "Syntax");
+                    if (string.IsNullOrEmpty(method)) throw run.Error($"A method needs a name: <fn name=\"area\" value=\"$width * $height\" />.", null, ErrorTypes.Syntax);
+                    if (type.Field(method) != null && !type.Bases.Any(b => b.Field(method) != null)) throw run.Error($"{name} has a field and a method both called '{method}'.", null, ErrorTypes.Syntax);
                     if (ComponentScript.IsRender(e))
                     {
                         // A component has one render for each place it is drawn; its content shows which.
                         string surface = ComponentScript.SurfaceOf(e, element => run.Module.Elements.TryGetValue(element, out ElementDefinition d) ? d.Package?.Name : null)
-                            ?? throw run.Error(ComponentScript.NameTheSurface(name), null, "Syntax");
+                            ?? throw run.Error(ComponentScript.NameTheSurface(name), null, ErrorTypes.Syntax);
                         if (!seen.Add("fn " + ComponentScript.RenderKey(surface)))
-                            throw run.Error(ComponentScript.TwoRenders(name, surface), null, "Syntax");
+                            throw run.Error(ComponentScript.TwoRenders(name, surface), null, ErrorTypes.Syntax);
                         type.OwnMethods[ComponentScript.RenderKey(surface)] = e;
                         continue;
                     }
                     if (!seen.Add("fn " + method))
-                        throw run.Error($"{name} declares the method '{method}' twice.", null, "Syntax");
+                        throw run.Error($"{name} declares the method '{method}' twice.", null, ErrorTypes.Syntax);
                     if (e.GetAttribute("signature") != null)
                         type.Signatures.Add(method, MethodSignature.From(e));
                     else
                     {
                         if (e.GetAttribute("optional") != null)
-                            throw run.Error($"Only a method signature can be optional ({method}).", null, "Syntax");
+                            throw run.Error($"Only a method signature can be optional ({method}).", null, ErrorTypes.Syntax);
                         type.OwnMethods[method] = e;
                     }
                     continue;
                 }
                 if (e.Name != "field")
                 {
-                    throw run.Error(rulesAndMethods ? Wording.Of($"<type> can only hold <field>, <construct>, <validate>, <normalize> and <fn> elements, not <{e.Name}>.") : Wording.Of($"<{run.Name}> can only hold <field> elements, not <{e.Name}>."), null, "Syntax");
+                    throw run.Error(rulesAndMethods ? Wording.Of($"<type> can only hold <field>, <construct>, <validate>, <normalize> and <fn> elements, not <{e.Name}>.") : Wording.Of($"<{run.Name}> can only hold <field> elements, not <{e.Name}>."), null, ErrorTypes.Syntax);
                 }
                 FieldDefinition field = ParseFieldElement(e, run);
-                if (!seen.Add(field.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", null, "Syntax");
+                if (!seen.Add(field.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", null, ErrorTypes.Syntax);
                 SetOwnField(type, field, run);
             }
             type.Validators.AddRange(own.Validators);
@@ -1159,9 +1159,9 @@ namespace KScript.Runtime
         private static RefinedType DeclareRefined(ElementRun run, string name, string baseName)
         {
             TypeRef baseType = TypeRef.Parse(baseName);
-            if (baseType.Optional) throw run.Error($"with=\"{baseName}\": a type's base can't allow null. Write {name}? where the type is used instead.", "with", "Syntax");
+            if (baseType.Optional) throw run.Error($"with=\"{baseName}\": a type's base can't allow null. Write {name}? where the type is used instead.", "with", ErrorTypes.Syntax);
             if (run.Has("fields") || run.Has("path"))
-                throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it has rules (min, max, pattern, validate...) rather than fields.", run.Has("fields") ? "fields" : "path", "Syntax");
+                throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it has rules (min, max, pattern, validate...) rather than fields.", run.Has("fields") ? "fields" : "path", ErrorTypes.Syntax);
             if (!baseType.IsBuiltIn && baseType.Args == null && baseType.ListDepth == 0 && run.Scope.TryGet(baseType.Name, out object found) && found is RefinedType inner) baseType = TypeRef.Of(inner);
             TypeRules rules = TypeRules.Read(run.Element, run);
             Dictionary<string, MarkupElement> methods = null;
@@ -1171,17 +1171,17 @@ namespace KScript.Runtime
                 if (e.Name == "fn")
                 {
                     string method = e.GetAttributeValue("name")?.Trim().TrimStart('@');
-                    if (string.IsNullOrEmpty(method)) throw run.Error("A method needs a name.", null, "Syntax");
+                    if (string.IsNullOrEmpty(method)) throw run.Error("A method needs a name.", null, ErrorTypes.Syntax);
                     methods ??= new Dictionary<string, MarkupElement>(StringComparer.Ordinal);
                     methods[method] = e;
                     continue;
                 }
                 if (!rules.TryAddChild(e, run, allowNormalize: true))
-                    throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it can only hold <validate> and <normalize> rules or <fn> methods, not <{e.Name}>.", null, "Syntax");
+                    throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it can only hold <validate> and <normalize> rules or <fn> methods, not <{e.Name}>.", null, ErrorTypes.Syntax);
             }
             var type = new RefinedType(name, baseType, rules, run.Raw("description"), run.Scope, run.Module, methods) { DeclarationOffset = run.Element.NameSpan.Start };
             type.Catches = TypeCatch.Collect(run, type.BaseRefinement?.Catches ?? Array.Empty<TypeCatch>(), recordFields: false);
-            if (rules.ProblemFor(type.Root(), $"<type name=\"{name}\">") is string problem) throw run.Error(problem, null, "Syntax");
+            if (rules.ProblemFor(type.Root(), $"<type name=\"{name}\">") is string problem) throw run.Error(problem, null, ErrorTypes.Syntax);
             return type;
         }
 
@@ -1202,9 +1202,9 @@ namespace KScript.Runtime
                     string why = found is RefinedType || IsRefinable(baseName, run.Scope)
                         ? $"{baseName} isn't a type with fields, and a type made from one ({baseName}) can't join others. Use with=\"{baseName}\" on its own for rules on a {baseName}."
                         : $"{baseName} isn't a type declared before this one.";
-                    throw run.Error($"<type name=\"{type.Name}\" with=\"...\">: {why}", "with", "Type");
+                    throw run.Error($"<type name=\"{type.Name}\" with=\"...\">: {why}", "with", ErrorTypes.Type);
                 }
-                if (b.IsA(type) || type.Bases.Contains(b)) throw run.Error($"<type name=\"{type.Name}\"> joins {b.Name} twice.", "with", "Syntax");
+                if (b.IsA(type) || type.Bases.Contains(b)) throw run.Error($"<type name=\"{type.Name}\"> joins {b.Name} twice.", "with", ErrorTypes.Syntax);
                 type.AddBase(b);
                 foreach (var constructor in b.Constructors)
                     if (!type.Constructors.Contains(constructor)) type.Constructors.Add(constructor);
@@ -1217,7 +1217,7 @@ namespace KScript.Runtime
                         conflicts["fn " + m.Key] = $"{type.Name} gets the method '{m.Key}' from {methodOrigin[m.Key].Name} and {b.Name}. Declare fn {m.Key} in {type.Name} to choose.";
                 }
                 if (b.Pattern != null && type.Pattern != null && type.Pattern != b.Pattern)
-                    throw run.Error($"{type.Name} joins two types read from text ({patternOrigin.Name} and {b.Name}), so it can't tell which pattern to use.", "with", "Syntax");
+                    throw run.Error($"{type.Name} joins two types read from text ({patternOrigin.Name} and {b.Name}), so it can't tell which pattern to use.", "with", ErrorTypes.Syntax);
                 if (b.Pattern != null && type.Pattern == null) patternOrigin = b;
                 type.Pattern ??= b.Pattern;
                 type.Parse ??= b.Parse;
@@ -1262,7 +1262,7 @@ namespace KScript.Runtime
         {
             FieldDefinition inherited = type.Field(field.Name);
             if (inherited != null && type.Bases.Count > 0 && !Narrows(field.Type, inherited.Type, run.Scope))
-                throw run.Error($"{type.Name} declares '{field.Name}' as {field.Type}, but it joins a type where it is {inherited.Type}. Use {inherited.Type}, or a type made from it.", null, "Type");
+                throw run.Error($"{type.Name} declares '{field.Name}' as {field.Type}, but it joins a type where it is {inherited.Type}. Use {inherited.Type}, or a type made from it.", null, ErrorTypes.Type);
             type.SetField(field);
         }
 
@@ -1301,7 +1301,7 @@ namespace KScript.Runtime
             {
                 ParseResult parsed = ExpressionParser.ParseExpression(text.Substring(eq + 1));
                 if (!parsed.Success)
-                    throw run.Error($"The default of '{text.Substring(0, eq).Trim()}' isn't a valid expression: {parsed.Errors[0].Words}", "fields", "Syntax");
+                    throw run.Error($"The default of '{text.Substring(0, eq).Trim()}' isn't a valid expression: {parsed.Errors[0].Words}", "fields", ErrorTypes.Syntax);
                 defaultValue = parsed.Root;
                 text = text.Substring(0, eq).Trim();
             }
@@ -1313,7 +1313,7 @@ namespace KScript.Runtime
                 text = text.Substring(0, colon).Trim();
             }
             if (run.Module.IsCode && KScript.Syntax.Markup.OldSpellings.OptionalIsOnName(text, typeText, codeFile: true) is string onName)
-                throw run.Error(onName, "fields", "Syntax");
+                throw run.Error(onName, "fields", ErrorTypes.Syntax);
             bool optional = text.EndsWith('?');
             string name = optional ? text.Substring(0, text.Length - 1).TrimEnd() : text;
             CheckFieldName(name, run, "fields");
@@ -1326,26 +1326,26 @@ namespace KScript.Runtime
             // The loader has already checked the name is there.
             string name = e.GetAttributeValue("name").Trim();
             if (run.Module.IsCode && KScript.Syntax.Markup.OldSpellings.OptionalIsOnName(name, e.GetAttributeValue("type")?.Trim(), codeFile: true) is string onName)
-                throw run.Error(onName, null, "Syntax");
+                throw run.Error(onName, null, ErrorTypes.Syntax);
             bool optional = name.EndsWith('?');
             if (optional) name = name.Substring(0, name.Length - 1).TrimEnd();
             CheckFieldName(name, run, null);
             TypeRef type = ParseFieldType(e.GetAttributeValue("type"), name, run, null);
             string from = e.GetAttributeValue("from")?.Trim();
             List<object> path = from != null ? FieldDefinition.ParsePath(from) : new List<object> { name };
-            if (path == null) throw run.Error($"from=\"{from}\" on the field '{name}' isn't a path. Write keys joined by dots, with [0] for a list item: owner.login, items[0].name.", null, "Syntax");
+            if (path == null) throw run.Error($"from=\"{from}\" on the field '{name}' isn't a path. Write keys joined by dots, with [0] for a list item: owner.login, items[0].name.", null, ErrorTypes.Syntax);
             // The loader has already checked optional is yes or no.
             bool optionalAttribute = Values.ParseBool(e.GetAttributeValue("optional")) == true;
             DecodedText value = e.GetAttribute("value")?.Value;
             DecodedText defaultText = e.GetAttribute("default")?.Value;
             if (value != null && (from != null || defaultText != null))
-                throw run.Error($"The field '{name}' has a value, so it is worked out rather than read: it can't also have from or default.", null, "Syntax");
+                throw run.Error($"The field '{name}' has a value, so it is worked out rather than read: it can't also have from or default.", null, ErrorTypes.Syntax);
             TypeRules rules = TypeRules.Read(e, run);
             if (!rules.IsEmpty)
             {
                 // title: string(min: 1) is a string with rules of its own: a refinement with no name.
                 var refined = new RefinedType(type.WithOptional(false).ToString(), type.WithOptional(false), rules, null, run.Scope, run.Module);
-                if (rules.ProblemFor(refined.Root(), $"the field '{name}'") is string problem) throw run.Error(problem, null, "Syntax");
+                if (rules.ProblemFor(refined.Root(), $"the field '{name}'") is string problem) throw run.Error(problem, null, ErrorTypes.Syntax);
                 type = TypeRef.Of(refined, 0, type.Optional);
             }
             return new FieldDefinition(name, type, from, path, null, defaultText, value, e.GetAttributeValue("description"), optional || optionalAttribute)
@@ -1356,15 +1356,15 @@ namespace KScript.Runtime
 
         private static void CheckFieldName(string name, ElementRun run, string attribute)
         {
-            if (name.Length == 0) throw run.Error("A field needs a name, such as login or avatar_url?.", attribute, "Syntax");
+            if (name.Length == 0) throw run.Error("A field needs a name, such as login or avatar_url?.", attribute, ErrorTypes.Syntax);
             if (!Lexer.IsIdentStart(name[0]) || !name.All(Lexer.IsIdentChar))
-                throw run.Error($"'{name}' can't be a field name: use letters, digits and _, starting with a letter. To read a key like '{name}', use <field name=\"...\" from=\"{name}\" />.", attribute, "Syntax");
+                throw run.Error($"'{name}' can't be a field name: use letters, digits and _, starting with a letter. To read a key like '{name}', use <field name=\"...\" from=\"{name}\" />.", attribute, ErrorTypes.Syntax);
         }
 
         private static TypeRef ParseFieldType(string text, string field, ElementRun run, string attribute)
         {
             if (string.IsNullOrWhiteSpace(text)) return TypeRef.Any();
-            return TypeRef.Parse(text) ?? throw run.Error($"'{text}' isn't a type for the field '{field}'. Write a name such as string, int or User, with [] for a list and ? to allow null.", attribute, "Syntax");
+            return TypeRef.Parse(text) ?? throw run.Error($"'{text}' isn't a type for the field '{field}'. Write a name such as string, int or User, with [] for a list and ? to allow null.", attribute, ErrorTypes.Syntax);
         }
 
         #endregion
@@ -1582,14 +1582,14 @@ namespace KScript.Runtime
             {
                 // A value with one problem of its own (not in a field): say it on one line.
                 text.Append($"{what} doesn't fit {type}: {Problems[0].Message}");
-                var single = new KScriptException(text.ToString(), "Shape");
+                var single = new KScriptException(text.ToString(), ErrorTypes.Shape);
                 single.Fields["problems"] = Problems.Select(p => (object)p.ToValue()).ToList();
                 throw single;
             }
             text.Append($"{what} doesn't fit {type} ({Problems.Count} problem{(Problems.Count == 1 ? string.Empty : "s")}):");
             foreach (ShapeProblem p in Problems.Take(Shapes.MaxProblems)) text.Append($"\n  {p.Path}: {p.Message}");
             if (Problems.Count > Shapes.MaxProblems) text.Append($"\n  ...and {Problems.Count - Shapes.MaxProblems} more.");
-            var error = new KScriptException(text.ToString(), "Shape");
+            var error = new KScriptException(text.ToString(), ErrorTypes.Shape);
             error.Fields["problems"] = Problems.Select(p => (object)p.ToValue()).ToList();
             throw error;
         }
@@ -1982,7 +1982,7 @@ namespace KScript.Runtime
             {
                 Dictionary<string, object> m => m,
                 List<object> list when list.Count > 0 && list.All(i => i is Dictionary<string, object>) => MergeMaps(list.Cast<Dictionary<string, object>>().ToList()),
-                _ => throw run.Error($"The sample file '{file}' must hold a JSON object, or a list of objects.", "path", "Syntax"),
+                _ => throw run.Error($"The sample file '{file}' must hold a JSON object, or a list of objects.", "path", ErrorTypes.Syntax),
             };
             HashSet<string> partial = data is List<object> items ? KeysNotInAll(items.Cast<Dictionary<string, object>>().ToList()) : new HashSet<string>();
             foreach (FieldDefinition f in FieldsOf(map, partial, type.Name, type, 0)) type.SetField(f);

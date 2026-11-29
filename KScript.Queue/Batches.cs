@@ -56,7 +56,7 @@ namespace KScript.Queueing
         public string ToJson() => Values.ToJson(ToMap());
 
         public static BatchRecord FromJson(string json) =>
-            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A batch file isn't a JSON object.", "Json");
+            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A batch file isn't a JSON object.", ErrorTypes.Json);
 
         public static BatchRecord FromMap(Dictionary<string, object> map)
         {
@@ -182,7 +182,7 @@ namespace KScript.Queueing
             EnsureTables();
             if (autoCreate || batchesReady) return;
             if (!db.Tables(null).Contains(batches))
-                throw new KScriptException($"The {Name} queue keeps batches in {batches}, which isn't in the database yet. Run kscript publish queue --force, then kscript db migrate.", "Config");
+                throw new KScriptException($"The {Name} queue keeps batches in {batches}, which isn't in the database yet. Run kscript publish queue --force, then kscript db migrate.", ErrorTypes.Config);
             batchesReady = true;
         }
 
@@ -288,8 +288,8 @@ namespace KScript.Queueing
                 case "catch":
                 case "finally":
                 {
-                    if (Record != null) throw new KScriptException($"->{name}() goes before ->dispatch(): @batch(jobs)->{name}(Job())->dispatch().", "Context");
-                    JobValue job = call.Arg(0) as JobValue ?? throw new KScriptException($"->{name}() takes a job to dispatch, such as ->{name}(NotifyDone(report_id: 7)), not {Values.Describe(call.Arg(0))}.", "Type");
+                    if (Record != null) throw new KScriptException($"->{name}() goes before ->dispatch(): @batch(jobs)->{name}(Job())->dispatch().", ErrorTypes.Context);
+                    JobValue job = call.Arg(0) as JobValue ?? throw new KScriptException($"->{name}() takes a job to dispatch, such as ->{name}(NotifyDone(report_id: 7)), not {Values.Describe(call.Arg(0))}.", ErrorTypes.Type);
                     result = new BatchValue(Jobs)
                     {
                         Then = name == "then" ? job : Then,
@@ -300,7 +300,7 @@ namespace KScript.Queueing
                 }
                 case "dispatch":
                     Dispatcher.NeedsImport(call, "->dispatch()");
-                    if (Record != null) throw new KScriptException("This batch has been dispatched already.", "Context");
+                    if (Record != null) throw new KScriptException("This batch has been dispatched already.", ErrorTypes.Context);
                     result = Batches.Dispatch(call.Interpreter, call.Module, this, DispatchOptions.ForBatch(call));
                     return true;
                 default:
@@ -336,7 +336,7 @@ namespace KScript.Queueing
                 KScript.Data.Database.AfterCommit(interpreter, () => RunHere(interpreter, batch, now));
                 return new BatchValue(new BatchRecord { Total = batch.Jobs.Count, CreatedAt = now, Connection = "sync" });
             }
-            if (driver is not IBatchStore store) throw new KScriptException($"The {driver.Name} queue can't keep batches.", "Config");
+            if (driver is not IBatchStore store) throw new KScriptException($"The {driver.Name} queue can't keep batches.", ErrorTypes.Config);
 
             var saved = new BatchRecord { Id = QueuedJob.NewId(), Connection = driver.Name, Total = batch.Jobs.Count, CreatedAt = now };
             Dictionary<string, object> Callback(JobValue job)

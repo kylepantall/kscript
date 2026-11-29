@@ -62,7 +62,7 @@ namespace KScript.Queueing
                     result = Matching(call).Select(p => (object)new Dictionary<string, object>(p.Queued, StringComparer.Ordinal)).ToList();
                     return true;
                 case "count":
-                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments. To count the jobs of one type, use ->count_of(SendWelcome).", "Argument");
+                    if (call.Count > 0) throw new KScriptException("->count() takes no arguments. To count the jobs of one type, use ->count_of(SendWelcome).", ErrorTypes.Argument);
                     result = (double)pushed.Count;
                     return true;
                 case "count_of":
@@ -78,7 +78,7 @@ namespace KScript.Queueing
                         pushed.RemoveAt(0);
                         Dispatcher.RunHere(call.Interpreter, job);
                         ran++;
-                        if (ran > 10_000) throw new KScriptException("run_all() ran 10,000 jobs: the jobs keep dispatching more.", "Limit");
+                        if (ran > 10_000) throw new KScriptException("run_all() ran 10,000 jobs: the jobs keep dispatching more.", ErrorTypes.Limit);
                     }
                     result = (double)ran;
                     return true;
@@ -102,7 +102,7 @@ namespace KScript.Queueing
                 null => pushed,
                 JobType type => pushed.Where(p => p.Job.Type == type || p.Job.Type.Name == type.Name),
                 string text => pushed.Where(p => p.Job.Type.Name == text),
-                _ => throw new KScriptException($"pushed() takes a job type, such as pushed(SendWelcome), not {Values.Describe(filter)}.", "Argument"),
+                _ => throw new KScriptException($"pushed() takes a job type, such as pushed(SendWelcome), not {Values.Describe(filter)}.", ErrorTypes.Argument),
             };
         }
     }
@@ -172,7 +172,7 @@ namespace KScript.Queueing
                     call.Host.CheckWrite("Retrying a failed job");
                     bool all = call.Bool(1, false);
                     string id = call.Arg(0) is object given ? Values.ToStr(given) : null;
-                    if (all == (id != null)) throw new KScriptException("->retry() takes the id of a failed job, ->retry($id), or all, ->retry(all).", "Argument");
+                    if (all == (id != null)) throw new KScriptException("->retry() takes the id of a failed job, ->retry($id), or all, ->retry(all).", ErrorTypes.Argument);
                     result = all ? FailedHere(driver).Count(j => driver.Retry(j.Id)) > 0 : driver?.Retry(id) ?? false;
                     return true;
                 }

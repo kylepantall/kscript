@@ -116,7 +116,7 @@ namespace KScript.Data
         {
             if (value is BareWord w) return w.Name;
             if (Values.Unwrap(value) is string s && s.Trim().Length > 0) return s.Trim();
-            throw new KScriptException($"{what} needs a column name, such as name or created_at, but got {Values.Describe(value)}.", "Argument");
+            throw new KScriptException($"{what} needs a column name, such as name or created_at, but got {Values.Describe(value)}.", ErrorTypes.Argument);
         }
 
         /// <summary>The conditions of ->where(): lambdas and maps given in order, then the named arguments as equalities.</summary>
@@ -139,11 +139,11 @@ namespace KScript.Data
                     case Dictionary<string, object>:
                         break;
                     default:
-                        throw new KScriptException($"->{method}() takes conditions as a lambda, fn(u) => $u.age >= 18, or as names and values, role: admin, not {Values.Describe(a)}.", "Argument");
+                        throw new KScriptException($"->{method}() takes conditions as a lambda, fn(u) => $u.age >= 18, or as names and values, role: admin, not {Values.Describe(a)}.", ErrorTypes.Argument);
                 }
             }
             if (c.Named.Count > 0) Add(q.Equalities(c.Named, method));
-            if (all == null) throw new KScriptException($"->{method}() needs a condition: a lambda, fn(u) => $u.active, or names and values, role: admin.", "Argument");
+            if (all == null) throw new KScriptException($"->{method}() needs a condition: a lambda, fn(u) => $u.active, or names and values, role: admin.", ErrorTypes.Argument);
             return all;
         }
 
@@ -154,11 +154,11 @@ namespace KScript.Data
             foreach (object a in c.Args)
             {
                 if (a == null) continue;
-                if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->{method}() takes a map of values, or names and values (name: 'Joan'), not {Values.Describe(a)}.", "Argument");
+                if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->{method}() takes a map of values, or names and values (name: 'Joan'), not {Values.Describe(a)}.", ErrorTypes.Argument);
                 foreach (KeyValuePair<string, object> kv in map) values[kv.Key] = kv.Value;
             }
             foreach (KeyValuePair<string, object> kv in c.Named) values[kv.Key] = kv.Value;
-            if (values.Count == 0 && !allowEmpty) throw new KScriptException($"->{method}() needs values to set: a map, or names and values such as name: 'Joan'.", "Argument");
+            if (values.Count == 0 && !allowEmpty) throw new KScriptException($"->{method}() needs values to set: a map, or names and values such as name: 'Joan'.", ErrorTypes.Argument);
             return values;
         }
 
@@ -181,7 +181,7 @@ namespace KScript.Data
         private static int Count(object value, string what)
         {
             double n = Values.ToNumber(value, what);
-            if (n < 0 || n != Math.Floor(n)) throw new KScriptException($"{what} must be a whole number of 0 or more, not {Values.ToStr(value)}.", "Argument");
+            if (n < 0 || n != Math.Floor(n)) throw new KScriptException($"{what} must be a whole number of 0 or more, not {Values.ToStr(value)}.", ErrorTypes.Argument);
             return (int)n;
         }
 
@@ -198,7 +198,7 @@ namespace KScript.Data
                 {
                     ICallable fn = Values.Truthy(c.Arg(0)) ? c.Fn(1) : c.Has(2) && c.Arg(2) != null ? c.Fn(2) : null;
                     if (fn == null) return q;
-                    return c.Call(fn, q) as Query ?? throw new KScriptException("The function given to ->when() must return the query.", "Type");
+                    return c.Call(fn, q) as Query ?? throw new KScriptException("The function given to ->when() must return the query.", ErrorTypes.Type);
                 }),
             new("select", "columns...: Self.fields", "Reads only these columns: `->select(id, name)`. Records get null for the others.", KType.Query,
                 (q, c) => q.Selecting(Flatten(c.Args).Select(a => { string w = Word(a, "->select()"); q.ColumnNamed(w, " for ->select()"); return w; }).ToList()), Bare: true),
@@ -210,10 +210,10 @@ namespace KScript.Data
                     foreach (KeyValuePair<string, object> kv in c.Named)
                     {
                         string direction = Word(kv.Value, "->order_by()").ToLowerInvariant();
-                        if (direction is not ("asc" or "desc")) throw new KScriptException($"->order_by() sorts asc or desc, not '{direction}': {kv.Key}: desc.", "Argument");
+                        if (direction is not ("asc" or "desc")) throw new KScriptException($"->order_by() sorts asc or desc, not '{direction}': {kv.Key}: desc.", ErrorTypes.Argument);
                         q = q.OrderBy(q.ColumnNamed(kv.Key, " for ->order_by()"), direction == "desc");
                     }
-                    if (c.Args.Count == 0 && c.Named.Count == 0) throw new KScriptException("->order_by() needs a column: ->order_by(name), or ->order_by(created_at: desc).", "Argument");
+                    if (c.Args.Count == 0 && c.Named.Count == 0) throw new KScriptException("->order_by() needs a column: ->order_by(name), or ->order_by(created_at: desc).", ErrorTypes.Argument);
                     return q;
                 }, Bare: true),
             new("latest", "column?: Self.fields", "Sorts newest first by the supplied column. Defaults to created_at, or the primary key for a model that doesn't extend Timestamps.", KType.Query,
@@ -229,9 +229,9 @@ namespace KScript.Data
             new("group_by", "columns...: Self.fields", "Splits the rows into groups with the same values in these columns, for totals per group: `Order->group_by(status)->count()` gives { open: 3, paid: 5 }. With two columns each total is in a map in a map.", KType.GroupedQuery,
                 (q, c) =>
                 {
-                    if (q.Withs.Count > 0 || q.Counts.Count > 0) throw new KScriptException("->group_by() gives totals per group, not records, so it can't follow ->with() or ->with_count().", "Argument");
+                    if (q.Withs.Count > 0 || q.Counts.Count > 0) throw new KScriptException("->group_by() gives totals per group, not records, so it can't follow ->with() or ->with_count().", ErrorTypes.Argument);
                     List<SqlColumn> columns = Flatten(c.Args).Select(a => q.ColumnNamed(Word(a, "->group_by()"), " for ->group_by()")).ToList();
-                    if (columns.Count == 0) throw new KScriptException("->group_by() needs a column: ->group_by(status), or ->group_by(status, customer).", "Argument");
+                    if (columns.Count == 0) throw new KScriptException("->group_by() needs a column: ->group_by(status), or ->group_by(status, customer).", ErrorTypes.Argument);
                     return q.Grouping(columns);
                 }, Bare: true),
             new("skip_locked", "", "With ->lock_for_update(): skips rows another transaction has locked, instead of waiting. Good for taking jobs from a queue. On SQLite, which has no row locks, it changes nothing.", KType.Query, (q, c) => q.Locking(null, true)),
@@ -244,7 +244,7 @@ namespace KScript.Data
                 {
                     List<object> rows = (q.Limit == null ? q.Taking(2) : q).Get(c);
                     if (rows.Count == 0) throw Records.NotFound(q.Model, q.Table, null);
-                    if (rows.Count > 1) throw new KScriptException($"More than one {q.Model?.Name ?? "row in " + q.Table} matches, and ->sole() expects exactly one.", "MultipleRecordsFound");
+                    if (rows.Count > 1) throw new KScriptException($"More than one {q.Model?.Name ?? "row in " + q.Table} matches, and ->sole() expects exactly one.", ErrorTypes.MultipleRecordsFound);
                     return rows[0];
                 }),
             new("find", "id", "The record with this key, or null.", "Self?", (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).First(c) : null),
@@ -302,10 +302,10 @@ namespace KScript.Data
             foreach (object a in Flatten(c.Args)) list.Add((Word(a, $"->{method}()"), null));
             foreach (KeyValuePair<string, object> kv in c.Named)
             {
-                ICallable fn = kv.Value as ICallable ?? (kv.Value == null ? null : throw new KScriptException($"->{method}({kv.Key}: ...) takes a function that changes the relation's query: {kv.Key}: fn(q) => $q->where(...).", "Argument"));
+                ICallable fn = kv.Value as ICallable ?? (kv.Value == null ? null : throw new KScriptException($"->{method}({kv.Key}: ...) takes a function that changes the relation's query: {kv.Key}: fn(q) => $q->where(...).", ErrorTypes.Argument));
                 list.Add((kv.Key, fn));
             }
-            if (list.Count == 0) throw new KScriptException($"->{method}() needs a relation, such as ->{method}(author) or ->{method}(posts, tags).", "Argument");
+            if (list.Count == 0) throw new KScriptException($"->{method}() needs a relation, such as ->{method}(author) or ->{method}(posts, tags).", ErrorTypes.Argument);
             return list;
         }
 
@@ -313,7 +313,7 @@ namespace KScript.Data
         private static Relation RelationOf(Query q, CallContext c)
         {
             if (q.Relation != null) return q.Relation;
-            throw new KScriptException($"{c.Display} works on a relation of one record, such as $post->tags(){c.Display.Substring(0, c.Display.Length - 2)}(...), not on {(q.Model != null ? "a query of " + q.Model.Name : "the table " + q.Table)}.", "Type");
+            throw new KScriptException($"{c.Display} works on a relation of one record, such as $post->tags(){c.Display.Substring(0, c.Display.Length - 2)}(...), not on {(q.Model != null ? "a query of " + q.Model.Name : "the table " + q.Table)}.", ErrorTypes.Type);
         }
 
         private static readonly QueryMethod[] RelationMethods =
@@ -328,7 +328,7 @@ namespace KScript.Data
                         case RelationKind.HasOne:
                         case RelationKind.HasMany:
                         {
-                            object key = r.OwnerValue(q.Parent) ?? throw new KScriptException($"This {r.Owner.Name} hasn't been saved, so ->{r.Name}()->create() has nothing to link to. Save it first.", "Value");
+                            object key = r.OwnerValue(q.Parent) ?? throw new KScriptException($"This {r.Owner.Name} hasn't been saved, so ->{r.Name}()->create() has nothing to link to. Save it first.", ErrorTypes.Value);
                             values[r.ForeignKey] = key;
                             if (r.Target.ForeignKeyOf(r.ForeignKey) is Relation back) values.Remove(back.Name);
                             Record made = Records.Create(c, r.Target, values, fillable: false);
@@ -342,7 +342,7 @@ namespace KScript.Data
                             return made;
                         }
                         default:
-                            throw new KScriptException($"{r.Where} {r.Describe()}, so ->create() can't add to it. Create the {r.Target.Name} and set its fields instead.", "Type");
+                            throw new KScriptException($"{r.Where} {r.Describe()}, so ->create() can't add to it. Create the {r.Target.Name} and set its fields instead.", ErrorTypes.Type);
                     }
                 }, Bare: true),
             new("attach", "records", "Links records through a many to many relation's pivot table: `$post->tags()->attach([$a, $b])` or keys, `->attach([1, 2])`. Links already there are kept. Returns how many were added.", KType.Number,
@@ -403,7 +403,7 @@ namespace KScript.Data
                     var values = new Dictionary<string, object>(StringComparer.Ordinal);
                     foreach (object a in c.Args.Skip(1))
                     {
-                        if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->fake_many() takes a count, then a map of values or names and values, not {Values.Describe(a)}.", "Argument");
+                        if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->fake_many() takes a count, then a map of values or names and values, not {Values.Describe(a)}.", ErrorTypes.Argument);
                         foreach (KeyValuePair<string, object> kv in map) values[kv.Key] = kv.Value;
                     }
                     foreach (KeyValuePair<string, object> kv in c.Named.Where(kv => kv.Key != "count")) values[kv.Key] = kv.Value;
@@ -455,7 +455,7 @@ namespace KScript.Data
         #region Records
 
         private static Record RecordOf(object target, CallContext call) =>
-            target is Record r && r.Type.Tag is ModelInfo ? r : throw new KScriptException($"{call.Display} works on model records, not {Values.Describe(target)}.", "Type");
+            target is Record r && r.Type.Tag is ModelInfo ? r : throw new KScriptException($"{call.Display} works on model records, not {Values.Describe(target)}.", ErrorTypes.Type);
 
         private static void RegisterRecords(PackageBuilder p)
         {
@@ -559,9 +559,9 @@ namespace KScript.Data
                     else if (x == '{') depth++;
                     else if (x == '}') depth--;
                 }
-                if (depth > 0) throw new KScriptException("This @sql has a { without its }. Write {{ for a brace.", "Syntax");
+                if (depth > 0) throw new KScriptException("This @sql has a { without its }. Write {{ for a brace.", ErrorTypes.Syntax);
                 string expression = sql.Substring(i + 1, j - i - 2).Trim();
-                if (expression.Length == 0) throw new KScriptException("This @sql has an empty { }. Write {{ }} for braces.", "Syntax");
+                if (expression.Length == 0) throw new KScriptException("This @sql has an empty { }. Write {{ }} for braces.", ErrorTypes.Syntax);
                 object value = call.Interpreter.EvaluateText(DecodedText.Plain(expression, 0), call.Scope, call.Module);
                 w.Append(text.ToString());
                 text.Clear();
@@ -614,7 +614,7 @@ namespace KScript.Data
                     Database db = Database.For(c, connection);
                     if (!c.Has(0, "table") || c.Arg(0, "table") == null) return db;
                     string table = Word(c.Arg(0, "table"), "@db()");
-                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", "Argument");
+                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", ErrorTypes.Argument);
                     return new Query(db, table, null);
                 }).Info;
             db.KeepsBareWords = true;
@@ -655,7 +655,7 @@ namespace KScript.Data
                 (t, c) =>
                 {
                     string table = Word(c.Arg(0), "->table()");
-                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", "Argument");
+                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", ErrorTypes.Argument);
                     return new Query(DatabaseOf(t, c), table, null);
                 }).Info.KeepsBareWords = true;
             p.Method(KType.Database, "sql", "text, as?", "Runs SQL, like @sql, on this connection.", KType.Any,
@@ -673,7 +673,7 @@ namespace KScript.Data
             p.Method(KType.Database, "create_table", "model: model", "Makes a model's table and indexes, if the database doesn't have them yet, and the pivot tables of its many to many relations whose other table is there. Make the tables a model links to first. Good for scripts and tests; projects use migrations.", KType.Bool,
                 (t, c) =>
                 {
-                    ModelInfo model = ModelInfo.Of(c.Arg(0)) ?? throw new KScriptException($"->create_table() needs a model, such as User, but got {Values.Describe(c.Arg(0))}.", "Argument");
+                    ModelInfo model = ModelInfo.Of(c.Arg(0)) ?? throw new KScriptException($"->create_table() needs a model, such as User, but got {Values.Describe(c.Arg(0))}.", ErrorTypes.Argument);
                     Database db = DatabaseOf(t, c);
                     return db.CreateModelTable(c.Interpreter, model);
                 });
@@ -681,7 +681,7 @@ namespace KScript.Data
                 (t, c) =>
                 {
                     string table = ModelInfo.Of(c.Arg(0))?.Table ?? Word(c.Arg(0), "->drop_table()");
-                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", "Argument");
+                    if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", ErrorTypes.Argument);
                     Database db = DatabaseOf(t, c);
                     bool existed = db.Tables(c.Interpreter).Contains(table);
                     db.Execute(c.Interpreter, new SqlStatement("DROP TABLE IF EXISTS " + db.Dialect.Quote(table), Array.Empty<object>()), table);

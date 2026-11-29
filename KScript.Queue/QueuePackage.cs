@@ -85,15 +85,15 @@ namespace KScript.Queueing
             p.Command("chain", "jobs: list", "Jobs that run one after another: each starts when the one before it succeeds, and a failure stops the rest. `@chain([ImportCsv(path: $f), RebuildIndex()])->dispatch()`.",
                 KType.Chain, c =>
                 {
-                    List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @chain() isn't a job, but {Values.Describe(j)}.", "Type")).ToList();
-                    if (jobs.Count == 0) throw c.Error("@chain() needs at least one job.", "Argument");
+                    List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @chain() isn't a job, but {Values.Describe(j)}.", ErrorTypes.Type)).ToList();
+                    if (jobs.Count == 0) throw c.Error("@chain() needs at least one job.", ErrorTypes.Argument);
                     return new ChainValue(jobs);
                 });
 
             p.Command("batch", "jobs: list", "Jobs dispatched together, whose progress the queue keeps: `@batch($rows->map(fn(r) => ImportRow(id: $r.id)))->then(ImportDone())->catch(ImportFailed())->dispatch()`. then runs when every job succeeded, catch at the first failure, and finally when all have run. `->dispatch()` returns the batch; `@queue()->batch($batch.id).progress` reads how far it has got.",
                 KType.Batch, c =>
                 {
-                    List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @batch() isn't a job, but {Values.Describe(j)}.", "Type")).ToList();
+                    List<JobValue> jobs = c.List(0).Select((j, i) => j as JobValue ?? throw c.Error($"Item {i + 1} of @batch() isn't a job, but {Values.Describe(j)}.", ErrorTypes.Type)).ToList();
                     return new BatchValue(jobs);
                 });
 
@@ -108,9 +108,9 @@ namespace KScript.Queueing
                 KType.JobMiddleware, c =>
                 {
                     double limit = c.Num(1, 0);
-                    if (limit < 1 || limit != Math.Floor(limit) || limit > 10_000) throw c.Error("limit should be a whole number from 1 to 10000.", "Argument");
-                    double per = Durations.Seconds(c.Arg(2, "per") ?? throw c.Error("@rate_limited() needs per:, such as per: 1m.", "Argument"), "per");
-                    if (per <= 0) throw c.Error("per should be more than 0 seconds.", "Argument");
+                    if (limit < 1 || limit != Math.Floor(limit) || limit > 10_000) throw c.Error("limit should be a whole number from 1 to 10000.", ErrorTypes.Argument);
+                    double per = Durations.Seconds(c.Arg(2, "per") ?? throw c.Error("@rate_limited() needs per:, such as per: 1m.", ErrorTypes.Argument), "per");
+                    if (per <= 0) throw c.Error("per should be more than 0 seconds.", ErrorTypes.Argument);
                     return new JobMiddleware("rate_limited", c.Str(0)) { Limit = (int)limit, Per = per };
                 });
 
@@ -127,8 +127,8 @@ namespace KScript.Queueing
                     ? new JobFailSignal(c.Arg(0) switch
                     {
                         ErrorValue e => e.Exception,
-                        null => new KScriptException("The job failed.", "JobFailed"),
-                        object other => new KScriptException(Values.ToStr(other), "JobFailed"),
+                        null => new KScriptException("The job failed.", ErrorTypes.JobFailed),
+                        object other => new KScriptException(Values.ToStr(other), ErrorTypes.JobFailed),
                     })
                     : OutsideAJob(c)));
 
@@ -202,25 +202,25 @@ namespace KScript.Queueing
         }
 
         /// <summary>@release_job() and @fail_job() anywhere but a job's handle: an ordinary error, which a script can catch.</summary>
-        private static Exception OutsideAJob(CallContext c) => c.Error($"{c.Display} only works inside a job's handle.", "Context");
+        private static Exception OutsideAJob(CallContext c) => c.Error($"{c.Display} only works inside a job's handle.", ErrorTypes.Context);
 
         /// <summary>A method whose work is done by the value's own TryCallMethod, registered so it is documented and its arguments are bound.</summary>
         private static void Method(PackageBuilder p, string receiver, string name, string parameters, string description, string returns) =>
             p.Method(receiver, name, parameters, description, returns, (target, call) =>
-                target is IKObject obj && obj.TryCallMethod(call, name, out object result) ? result : throw call.Error($"->{name}() doesn't work on {Values.Describe(target)}.", "Type"));
+                target is IKObject obj && obj.TryCallMethod(call, name, out object result) ? result : throw call.Error($"->{name}() doesn't work on {Values.Describe(target)}.", ErrorTypes.Type));
 
         /// <summary>Builds the job type a job element declares.</summary>
         private static JobType DeclareJob(ElementRun run)
         {
             string name = run.VariableName("name");
-            if (!char.IsUpper(name[0])) throw run.Error($"Job names start with a capital letter, like types: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", "Syntax");
+            if (!char.IsUpper(name[0])) throw run.Error($"Job names start with a capital letter, like types: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", ErrorTypes.Syntax);
 
             var options = new JobOptions();
             if (run.Raw("queue") is string queue) options.Queue = NonEmpty(run, "queue", Durations.Unquote(queue));
             if (run.Raw("connection") is string connection) options.Connection = NonEmpty(run, "connection", Durations.Unquote(connection));
             if (run.Raw("tries") is string tries)
             {
-                if (!int.TryParse(Durations.Unquote(tries), out int n) || n < 1 || n > 1000) throw run.Error($"tries should be a whole number from 1 to 1000, not {tries.Trim()}.", "tries", "Syntax");
+                if (!int.TryParse(Durations.Unquote(tries), out int n) || n < 1 || n > 1000) throw run.Error($"tries should be a whole number from 1 to 1000, not {tries.Trim()}.", "tries", ErrorTypes.Syntax);
                 options.Tries = n;
             }
             if (run.Raw("backoff") is string backoff)
@@ -228,12 +228,12 @@ namespace KScript.Queueing
                 List<string> items = Durations.Items(backoff);
                 if (items.Count == 1 && items[0] == "exponential") options.Backoff = null;
                 else options.Backoff = items.Select(i => Seconds(run, "backoff", i)).ToList();
-                if (options.Backoff != null && options.Backoff.Count == 0) throw run.Error("backoff needs a time, a list of times or exponential.", "backoff", "Syntax");
+                if (options.Backoff != null && options.Backoff.Count == 0) throw run.Error("backoff needs a time, a list of times or exponential.", "backoff", ErrorTypes.Syntax);
             }
             if (run.Raw("timeout") is string timeout)
             {
                 options.Timeout = Seconds(run, "timeout", Durations.Unquote(timeout));
-                if (options.Timeout <= 0) throw run.Error("timeout should be more than 0 seconds.", "timeout", "Syntax");
+                if (options.Timeout <= 0) throw run.Error("timeout should be more than 0 seconds.", "timeout", ErrorTypes.Syntax);
             }
             if (run.Raw("retry_until") is string until) options.RetryUntil = Seconds(run, "retry_until", Durations.Unquote(until));
             if (run.Raw("unique_for") is string unique) options.UniqueFor = Seconds(run, "unique_for", Durations.Unquote(unique));
@@ -246,17 +246,17 @@ namespace KScript.Queueing
             foreach (FieldDefinition f in fields.Fields)
             {
                 if (f.Type.Name == KType.Password)
-                    throw run.Error($"The field '{f.Name}' is a password, and queued jobs are saved to disk. Pass something that finds it instead, such as the user's id.", "fields", "Syntax");
+                    throw run.Error($"The field '{f.Name}' is a password, and queued jobs are saved to disk. Pass something that finds it instead, such as the user's id.", "fields", ErrorTypes.Syntax);
             }
             foreach (string unknown in options.UniqueBy.Where(u => fields.Field(u) == null))
-                throw run.Error($"unique_by names '{unknown}', which isn't a field of {name}.", "unique_by", "Syntax");
+                throw run.Error($"unique_by names '{unknown}', which isn't a field of {name}.", "unique_by", ErrorTypes.Syntax);
 
             fields.OwnMethods.TryGetValue("handle", out MarkupElement handle);
-            if (handle == null) throw run.Error($"<job name=\"{name}\"> needs a handle function that does its work: fn handle() {{ ... }}.", null, "Syntax");
+            if (handle == null) throw run.Error($"<job name=\"{name}\"> needs a handle function that does its work: fn handle() {{ ... }}.", null, ErrorTypes.Syntax);
             fields.OwnMethods.TryGetValue("failed", out MarkupElement failed);
             fields.OwnMethods.TryGetValue("middleware", out MarkupElement middleware);
             string other = fields.OwnMethods.Keys.FirstOrDefault(k => !JobFunctions.Contains(k));
-            if (other != null) throw run.Error(NotAJobFunction(other), null, "Syntax");
+            if (other != null) throw run.Error(NotAJobFunction(other), null, ErrorTypes.Syntax);
             return new JobType(name, run.Raw("description"), fields, options, handle, failed, run.Scope, run.Module, middleware);
         }
 
@@ -267,7 +267,7 @@ namespace KScript.Queueing
         public static string NotAJobFunction(string name) => $"A job has three functions, handle, failed and middleware, not {name}. Put helpers outside the job.";
 
         private static string NonEmpty(ElementRun run, string attribute, string value) =>
-            string.IsNullOrWhiteSpace(value) ? throw run.Error($"{attribute} can't be empty.", attribute, "Syntax") : value.Trim();
+            string.IsNullOrWhiteSpace(value) ? throw run.Error($"{attribute} can't be empty.", attribute, ErrorTypes.Syntax) : value.Trim();
 
         private static double Seconds(ElementRun run, string attribute, string text)
         {
@@ -277,7 +277,7 @@ namespace KScript.Queueing
             }
             catch (KScriptException ex)
             {
-                throw run.Error(ex.Words, attribute, "Syntax");
+                throw run.Error(ex.Words, attribute, ErrorTypes.Syntax);
             }
         }
 
@@ -285,7 +285,7 @@ namespace KScript.Queueing
         {
             // Error types declared further down (or not at all) are matched by name when a job fails; the editor checks the names.
             List<string> names = Durations.Items(text);
-            if (names.Count == 0) throw run.Error($"{attribute} needs error types, such as [Timeout, Network].", attribute, "Syntax");
+            if (names.Count == 0) throw run.Error($"{attribute} needs error types, such as [Timeout, Network].", attribute, ErrorTypes.Syntax);
             return names;
         }
     }

@@ -15,19 +15,19 @@ namespace KScript.Data
             string modelName = parts[0];
             string field = parts.Length > 1 ? parts[1] : null;
             if (parts.Length > 2 || modelName.Length == 0)
-                throw new KScriptException($"{rule}: names a model and its field, such as {rule}: Post.slug, not {target}.", "Type");
+                throw new KScriptException($"{rule}: names a model and its field, such as {rule}: Post.slug, not {target}.", ErrorTypes.Type);
             object declared = null;
             bool found = scope != null && scope.TryGet(modelName, out declared);
             ModelInfo model = found ? ModelInfo.Of(declared) : null;
             if (model == null)
-                throw new KScriptException($"{rule}: names {modelName}, which isn't a model this file can see. Import the file that declares it.", "Type");
+                throw new KScriptException($"{rule}: names {modelName}, which isn't a model this file can see. Import the file that declares it.", ErrorTypes.Type);
             if (field == null)
             {
-                if (rule == "unique") throw new KScriptException($"unique: needs the field to look in, such as unique: {model.Name}.email.", "Type");
+                if (rule == "unique") throw new KScriptException($"unique: needs the field to look in, such as unique: {model.Name}.email.", ErrorTypes.Type);
                 field = model.Key;
             }
             if (model.Column(field) == null)
-                throw new KScriptException($"{rule}: names {model.Name}.{field}, but {model.Name} has no field {field}.", "Type");
+                throw new KScriptException($"{rule}: names {model.Name}.{field}, but {model.Name} has no field {field}.", ErrorTypes.Type);
 
             object plain = value switch
             {

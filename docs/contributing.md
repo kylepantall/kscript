@@ -200,7 +200,7 @@ The compiler turns that string into a `Wording` (`KScript.Syntax/Text/Wording.cs
 - `Wording.Prose(text)` rewords text that was written elsewhere, such as an attribute's description. `Wording.Snippet(xml)` converts a line of XML script. `new Wording(xml, code)` gives each form its own sentence when rewording wouldn't say it well.
 - To pass an error's message on, use `ex.Words`, not `ex.Message`.
 
-`DiagnosticConventionTests` holds the guards: it runs a list of failing scripts as `.kscript` and fails if a message shows a tag, `name="value"`, "attribute" or "element", and it scans the source for messages with XML wording that are plain strings. The same file checks that every error type the runtime raises is declared in `ErrorTypes.cs` and listed in [the language guide](language.md#errors), and that every diagnostic code is reported somewhere and documented in [errors.md](errors.md) in numeric order.
+`DiagnosticConventionTests` holds the guards: it runs a list of failing scripts as `.kscript` and fails if a message shows a tag, `name="value"`, "attribute" or "element", and it scans the source for messages with XML wording that are plain strings. Raise a built-in error type by its constant, `new KScriptException($"...", ErrorTypes.NotFound)` or `run.Error($"...", "path", ErrorTypes.Argument)`, never as text: the constants are the built-in types, so a type that isn't declared in `ErrorTypes.cs` doesn't build. The same file checks that no raise writes its type as text, that each built-in type is listed in [the language guide](language.md#errors), and that every diagnostic code is reported somewhere and documented in [errors.md](errors.md) in numeric order.
 
 ## Syntax highlighting on GitHub
 

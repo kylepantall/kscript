@@ -13,7 +13,7 @@ namespace KScript.Runtime
         private static DayOfWeek WeekStart(CallContext c, int i)
         {
             if (c.Has(i) && c.Arg(i) != null)
-                return Enum.TryParse(c.Str(i), ignoreCase: true, out DayOfWeek day) ? day : throw c.Error($"week_start must be a day of the week, such as monday, not '{c.Str(i)}'.", "Argument");
+                return Enum.TryParse(c.Str(i), ignoreCase: true, out DayOfWeek day) ? day : throw c.Error($"week_start must be a day of the week, such as monday, not '{c.Str(i)}'.", ErrorTypes.Argument);
             return Formats.Culture(TranslatorFor(c.Interpreter, c.Module).Locale).DateTimeFormat.FirstDayOfWeek;
         }
 
@@ -25,7 +25,7 @@ namespace KScript.Runtime
             "month" => new DateTime(date.Year, date.Month, 1, 0, 0, 0, date.Kind),
             "quarter" => new DateTime(date.Year, (date.Month - 1) / 3 * 3 + 1, 1, 0, 0, 0, date.Kind),
             "year" => new DateTime(date.Year, 1, 1, 0, 0, 0, date.Kind),
-            _ => throw c.Error($"{c.Display} takes day, week, month, quarter or year, not '{unit}'.", "Argument"),
+            _ => throw c.Error($"{c.Display} takes day, week, month, quarter or year, not '{unit}'.", ErrorTypes.Argument),
         };
 
         private static DateTime Next(DateTime start, string unit) => unit switch
@@ -54,7 +54,7 @@ namespace KScript.Runtime
         }
 
         private static DateTime OtherDate(CallContext c, int i) =>
-            Values.Unwrap(c.Need(i)) is DateTime other ? other : throw c.Error($"{c.Display} needs another date, such as @today(), but got {Values.Describe(c.Arg(i))}.", "Type");
+            Values.Unwrap(c.Need(i)) is DateTime other ? other : throw c.Error($"{c.Display} needs another date, such as @today(), but got {Values.Describe(c.Arg(i))}.", ErrorTypes.Type);
 
         private static void RegisterMoreDateMethods(PackageBuilder p)
         {

@@ -8,7 +8,7 @@ namespace KScript.Runtime
         internal static object Read(string text)
         {
             if (SemanticTypes.TryConvert("money", text, out object amount, out string reason)) return amount;
-            throw new KScriptException($"'{text}' isn't money: {reason}.", "Syntax");
+            throw new KScriptException($"'{text}' isn't money: {reason}.", ErrorTypes.Syntax);
         }
 
         internal static string AmountReceiverName(MemberNode member)

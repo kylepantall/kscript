@@ -85,16 +85,16 @@ namespace KScript.Runtime
 
             RecordType type;
             if (given is RecordType written) type = written;
-            else if (given is BareWord word) throw call.Error(NoModelNamed(word.Name), "Argument");
-            else if (given != null) throw call.Error(TakesModel(Values.Describe(given)), "Argument");
-            else if (input == null) throw call.Error(NeedsModel, "Argument");
+            else if (given is BareWord word) throw call.Error(NoModelNamed(word.Name), ErrorTypes.Argument);
+            else if (given != null) throw call.Error(TakesModel(Values.Describe(given)), ErrorTypes.Argument);
+            else if (input == null) throw call.Error(NeedsModel, ErrorTypes.Argument);
             else
             {
                 TypeRef declared = input.Field.Type;
                 type = declared is { IsSimple: true, IsBuiltIn: false } ? Shapes.Resolve(declared, input.Owner.Closure, input.Owner.Module) as RecordType : null;
-                if (type == null) throw call.Error(InputIsNotModel(input.Field.Name, declared.ToString()), "Type");
+                if (type == null) throw call.Error(InputIsNotModel(input.Field.Name, declared.ToString()), ErrorTypes.Type);
             }
-            if (type.Tag is not IRecordKind) throw call.Error(NotModel(type.Name), "Type");
+            if (type.Tag is not IRecordKind) throw call.Error(NotModel(type.Name), ErrorTypes.Type);
 
             var request = new InjectRequest(call, type, from ?? input?.Field.Name ?? Conventions.ToSnakeCase(type.Name), from != null);
             Source[] all;
@@ -113,7 +113,7 @@ namespace KScript.Runtime
             }
             throw call.Error(input != null
                 ? $"{input.Owner.Name} needs '{input.Field.Name}': nothing was passed, and there is no route to take a {type.Name} from."
-                : $"There is no route to take a {type.Name} from.", "Context");
+                : $"There is no route to take a {type.Name} from.", ErrorTypes.Context);
         }
 
         private static string NameOf(object value) => Values.Unwrap(value) is BareWord word ? word.Name : Values.ToStr(value);

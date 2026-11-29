@@ -74,8 +74,8 @@ namespace KScript.Runtime
             {
                 var list = L(t);
                 int size = c.Int(0), step = c.Int(1, 1);
-                if (size < 1) throw c.Error($"->window() needs a size of at least 1, not {size}.", "Argument");
-                if (step < 1) throw c.Error($"->window() needs a step of at least 1, not {step}.", "Argument");
+                if (size < 1) throw c.Error($"->window() needs a size of at least 1, not {size}.", ErrorTypes.Argument);
+                if (step < 1) throw c.Error($"->window() needs a step of at least 1, not {step}.", ErrorTypes.Argument);
                 var windows = new List<object>();
                 for (int start = 0; start + size <= list.Count; start += step) windows.Add(list.GetRange(start, size));
                 return windows;
@@ -85,7 +85,7 @@ namespace KScript.Runtime
                 var copy = L(t).ToList();
                 int i = c.Int(0);
                 if (i < 0) i += copy.Count;
-                if (i < 0 || i >= copy.Count) throw c.Error($"->replace_at() needs an index from {-copy.Count} to {copy.Count - 1}, but got {c.Int(0)}.", "Argument");
+                if (i < 0 || i >= copy.Count) throw c.Error($"->replace_at() needs an index from {-copy.Count} to {copy.Count - 1}, but got {c.Int(0)}.", ErrorTypes.Argument);
                 copy[i] = c.Arg(1);
                 return copy;
             });
