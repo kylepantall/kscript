@@ -387,14 +387,14 @@ namespace KScript.Runtime
         public static IReadOnlyList<string> DeclarableTypes =>
             BasicTypes.Concat(KScript.Metadata.NativeTypes.Names.Where(n => !BasicTypes.Contains(n))).Append("any").ToList();
 
-        private static readonly string[] BasicTypes = { "string", "int", "float", "number", "bool", "list", "map", "fn", "date", "email", "password", "handle", "uuid", "regex", "markdown", "latex", "formatted_file", "document" };
+        private static IReadOnlyList<string> BasicTypes => KScript.Metadata.KType.BasicNames;
 
         /// <summary>
         /// True for a built-in type name. The basic types and the first native ones (email, handle, ...) ignore case; the
         /// newer native types don't, so a script's own Color or Duration type is never taken for color or duration.
         /// </summary>
         public static bool IsDeclarable(string name) =>
-            name != null && (name.Equals("any", StringComparison.OrdinalIgnoreCase) || BasicTypes.Contains(name, StringComparer.OrdinalIgnoreCase) || KScript.Metadata.NativeTypes.IsNative(name));
+            KScript.Metadata.KType.IsBuiltInName(name);
 
         /// <summary>Converts a value to a declared type, or fails with a clear message.</summary>
         public static object ConvertTo(object value, string type, string what)

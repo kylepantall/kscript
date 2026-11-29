@@ -335,6 +335,7 @@ namespace KScript.Docs
             else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
             if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(TagName))}.");
             if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(TagName))}.");
+            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(TagName))}.");
             if (e.IsLoop) facts.Add(Html.Dual("A loop: <code>&lt;break /&gt;</code> and <code>&lt;continue /&gt;</code> work inside.", "A loop: <code>break</code> and <code>continue</code> work inside."));
             if (e.AllowsExtraAttributes) facts.Add(Html.Dual($"Other attributes {e.ExtraAttributesDo}.", $"Other options {e.ExtraAttributesDo}."));
             sb.Append($"<p class=\"facts{(codeHelp == null ? string.Empty : " f-xml")}\">{string.Join(" ", facts)}</p>");
@@ -346,7 +347,7 @@ namespace KScript.Docs
                 sb.Append($"<div class=\"table{formatClass}\"><table class=\"params\"><thead><tr><th>{label}</th><th>Value</th><th>Description</th></tr></thead><tbody>");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : KindName(a.Kind);
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"<code>{Html.H(a.Type)}</code>" : a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : KindName(a.Kind);
                     string attrName = a.Deprecated != null ? $"<del><code>{Html.H(a.Name)}</code></del>{DeprecatedBadge}" : $"<code>{Html.H(a.Name)}</code>";
                     sb.Append($"<tr{(a.Deprecated != null ? " class=\"deprecated\"" : "")}><td>{attrName}{(a.Required ? " <span class=\"req\">required</span>" : "")}</td><td>{value}</td><td>{DeprecationNote(a.Deprecated)}{Describe(a.Description)}</td></tr>");
                 }
@@ -440,7 +441,7 @@ namespace KScript.Docs
                 sb.Append("<div class=\"table\"><table class=\"params\"><thead><tr><th>Parameter</th><th>Takes</th></tr></thead><tbody>");
                 foreach (ParameterInfo p in parametersList)
                 {
-                    string takes = p.Values.Count > 0 ? "one of " + string.Join(" | ", p.Values.Select(v => $"<code>{Html.H(v)}</code>"))
+                    string takes = p.Values.Count > 0 ? $"one of these words: <code>{Html.H(WordUnion.Write(p.Values))}</code>"
                         : p.IsFlag ? $"a flag: <code>{Html.H(p.Name)}</code> or <code>not {Html.H(p.Name)}</code>"
                         : p.Type != null ? TypeLink(p.Type) : "any value";
                     if (p.Variadic) takes += ", any number of them";

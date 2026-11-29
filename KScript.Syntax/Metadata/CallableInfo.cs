@@ -5,8 +5,8 @@ namespace KScript.Metadata
 
     public sealed class ParameterInfo
     {
-        // A type alternative, distinct from an enum such as "home | desktop" whose values are literal words.
-        public const string ModelOrString = "model or string";
+        // A type union: a model, or the name of a table as text. Distinct from a word union such as home|desktop.
+        public const string ModelOrString = "model|string";
 
         public ParameterInfo(string name, bool optional = false, bool variadic = false, string description = null, string type = null, IReadOnlyList<string> values = null)
         {
@@ -63,7 +63,7 @@ namespace KScript.Metadata
         public bool AcceptsModel => Type is KType.Model or ModelOrString;
 
         public string Label => (Variadic ? Name + "..." : Optional ? Name + "?" : Name)
-            + (Values.Count > 0 ? ": " + string.Join(" | ", Values) : Type != null ? ": " + (FunctionSignature?.FunctionLabel ?? Type) : string.Empty);
+            + (Values.Count > 0 ? ": " + WordUnion.Write(Values) : Type != null ? ": " + (FunctionSignature?.FunctionLabel ?? Type) : string.Empty);
     }
 
     /// <summary>One way to call a command or method.</summary>
@@ -96,7 +96,7 @@ namespace KScript.Metadata
 
         /// <summary>The parameters as written, with each one-of group as one entry: <c>url, post|put?: any</c>.</summary>
         public string Label => KScript.Syntax.ParameterList.Label(Parameters, p => p.Group, p => p.GroupOptional, p => p.Name,
-            p => p.Values.Count > 0 ? string.Join(" | ", p.Values) : p.Type, p => p.Label);
+            p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type, p => p.Label);
 
         /// <summary>The members of each one-of group, in order.</summary>
         public IEnumerable<List<ParameterInfo>> Groups => Parameters.Where(p => p.InGroup).GroupBy(p => p.Group).Select(g => g.ToList());
@@ -127,9 +127,11 @@ namespace KScript.Metadata
                 {
                     string spec = p.Substring(colon + 1).Trim();
                     p = p.Substring(0, colon).Trim();
-                    if (spec.Contains('|'))
+                    // A word union (form?: NFC|NFD) lists the words the parameter allows; a union with a type in
+                    // it (table: model|string) is a type like any other.
+                    if (WordUnion.Words(spec) is IReadOnlyList<string> words)
                     {
-                        values = spec.Split('|').Select(v => v.Trim()).Where(v => v.Length > 0).ToArray();
+                        values = words.ToArray();
                         type = KType.String;
                     }
                     else

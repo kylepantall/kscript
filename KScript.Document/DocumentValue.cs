@@ -91,7 +91,7 @@ namespace KScript.Documents
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
-            ("save", "path: string, as?: pdf|docx|latex|markdown|html", "Saves the document. The filename extension selects the format unless as is given.", KType.Null),
+            ("save", "path: string, as?: pdf|docx|'latex'|'markdown'|html", "Saves the document. The filename extension selects the format unless as is given.", KType.Null),
             ("find", "text: string", "The zero-based match offset in the document's source, or -1.", KType.Number),
             ("replace", "search: string, replacement: string", "Returns a document made from the source with every literal match replaced.", KType.Document),
             ("insert", "content, at?: int", "Returns a document with same-format source or plain text added at the given offset.", KType.Document),

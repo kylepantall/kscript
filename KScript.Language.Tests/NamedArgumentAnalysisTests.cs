@@ -170,7 +170,7 @@ namespace KScript.Language.Tests
             (DocumentAnalysis a, int offset) = At(Script(IO + "<echo>{ @known_folder(na‸me: 'downloads') }</echo>"));
             HoverResult hover = Service.GetHover(a, offset);
             Assert.NotNull(hover);
-            Assert.Contains("name: home | desktop", hover.Markdown);
+            Assert.Contains("name: home|desktop", hover.Markdown);
             Assert.Equal("name", a.Source[hover.Span]);
         }
 

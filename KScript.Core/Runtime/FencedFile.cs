@@ -78,7 +78,7 @@ namespace KScript.Runtime
                 type, (value, call) => ((FencedFile)value).Insert(call.Arg(0), call.Has(1) ? call.Num(1) : null));
             if (save != null)
             {
-                p.Method(type, "save", type == KType.Markdown ? "path: string, as?: pdf|docx|latex|markdown|html" : "path: string, as?: latex",
+                p.Method(type, "save", type == KType.Markdown ? "path: string, as?: pdf|docx|'latex'|'markdown'|html" : "path: string, as?: latex",
                     type == KType.Markdown
                         ? "Writes the document to a file. The filename extension (or as:) picks the format: .md keeps the source, and .pdf, .docx, .tex or .html renders it. With no extension, .md."
                         : "Writes the LaTeX source to a file, .tex when the path has no extension. Build a PDF from it with a LaTeX engine.",

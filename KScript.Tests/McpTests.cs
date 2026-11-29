@@ -247,7 +247,7 @@ public sealed class McpTests : IDisposable
         // Every kind of content, context and rule an element can have.
         foreach (ContentKind kind in Enum.GetValues<ContentKind>())
         {
-            var e = new ElementInfo("thing", "A thing.", kind, new AttributeInfo("mode", AttributeKind.Enum, "How.", true, "a", "b"), new AttributeInfo("x", AttributeKind.Expression, "An x."))
+            var e = new ElementInfo("thing", "A thing.", kind, new AttributeInfo("mode", AttributeKind.Enum, "How.", true) { Type = "a|b" }, new AttributeInfo("x", AttributeKind.Expression, "An x."))
             {
                 Context = kind == ContentKind.Empty ? ElementContext.Page : ElementContext.Script,
                 MustBeInside = new[] { "box" },
@@ -257,7 +257,7 @@ public sealed class McpTests : IDisposable
             };
             string md = docs.Element(e, "kscript");
             Assert.Contains("planned", md);
-            Assert.Contains("| `mode` (required) | `a` \\| `b` | How. |", md);
+            Assert.Contains("| `mode` (required) | `a\\|b` | How. |", md);
             Assert.Contains("Goes inside <box>. Follows <if>. A loop", md);
         }
         Assert.DoesNotContain("only.", docs.Element(new ElementInfo("bare", "Bare.", ContentKind.Empty), "kscript"));
@@ -276,8 +276,8 @@ public sealed class McpTests : IDisposable
 
         var rich = new CallableInfo(CallableKind.Method, "go", "Goes.", new[] { Signature.Parse("where: up|down, fast?: bool, n?: number, rest..."), Signature.Parse("") }) { ReceiverType = "list", ReturnType = KType.Null };
         string richMd = docs.Callable(rich, "kscript");
-        Assert.Contains("# list->go(where: up | down, fast?: bool, n?: number, rest...)\n# list->go()\n", richMd);
-        Assert.Contains("- `where` (required): one of up | down", richMd);
+        Assert.Contains("# list->go(where: up|down, fast?: bool, n?: number, rest...)\n# list->go()\n", richMd);
+        Assert.Contains("- `where` (required): one of these words: `up\\|down`", richMd);
         Assert.Contains("- `fast` (optional): a flag: `fast` or `not fast`", richMd);
         Assert.Contains("- `n` (optional): number", richMd);
         Assert.Contains("- `rest` (any number): any value", richMd);

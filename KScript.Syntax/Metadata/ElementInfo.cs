@@ -8,14 +8,24 @@ namespace KScript.Metadata
             Kind = kind;
             Description = description;
             Required = required;
-            Options = options ?? Array.Empty<string>();
+            options ??= Array.Empty<string>();
+            if (kind == AttributeKind.Enum && options.Length > 0)
+                throw new ArgumentException($"{name}: an Enum attribute takes its words from its type, written as a word union (Type = \"{WordUnion.Write(options)}\"), not from a list of options.", nameof(options));
+            listedOptions = options;
         }
+
+        private readonly IReadOnlyList<string> listedOptions;
 
         public string Name { get; }
         public AttributeKind Kind { get; }
         public string Description { get; }
         public bool Required { get; }
-        public IReadOnlyList<string> Options { get; }
+        /// <summary>
+        /// The words the attribute allows. For an <see cref="AttributeKind.Enum"/> they are the words of its
+        /// <see cref="Type"/>, a word union (<c>serif|sans|mono</c>); other kinds list built-ins they offer, such as the
+        /// type names a <c>type</c> attribute completes.
+        /// </summary>
+        public IReadOnlyList<string> Options => Kind == AttributeKind.Enum ? WordUnion.Words(Type) ?? (IReadOnlyList<string>)Array.Empty<string>() : listedOptions;
 
         /// <summary>
         /// The type of value an expression attribute takes, when it has one: <c>duration</c> for a length of time
@@ -79,6 +89,20 @@ namespace KScript.Metadata
         public IReadOnlyList<string> MustFollow { get; init; }
 
         public IReadOnlyList<string> MustBeInside { get; init; }
+
+        /// <summary>
+        /// True if only its steps go directly inside it: the elements that name it in <see cref="MustBeInside"/>. A
+        /// Migration holds CreateTable, AddField and the other steps; a CreateTable holds Field, Index and Key. Other
+        /// statements, variables and commands are an error there (<see cref="ContentRules.OnlySteps"/>), and the
+        /// editor suggests only the steps.
+        /// </summary>
+        public bool StepsOnly { get; init; }
+
+        /// <summary>
+        /// The step of a <see cref="StepsOnly"/> element that holds ordinary code (Run in a migration), which the error
+        /// for code written beside the steps points to. Null when it has none.
+        /// </summary>
+        public string CodeStep { get; init; }
 
         /// <summary>True if <see cref="MustBeInside"/> may be any ancestor (a route inside an &lt;if&gt;), not only the parent.</summary>
         public bool InsideAnyAncestor { get; init; }

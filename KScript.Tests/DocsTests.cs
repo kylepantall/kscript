@@ -765,7 +765,7 @@ public sealed class DocsTests
         Assert.Contains("Arguments can be named", strings);
 
         string io = site.Find("/reference/io").Body;
-        Assert.Contains("one of <code>home</code>", io);
+        Assert.Contains("one of these words: <code>home|desktop|", io);
         Assert.Contains("a flag: <code>recursive</code>", io);
         Assert.Contains("&lt;import package=&quot;KScript.IO&quot; /&gt;", io);
 

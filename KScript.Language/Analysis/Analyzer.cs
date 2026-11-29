@@ -781,6 +781,7 @@ namespace KScript.Language.Analysis
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, Wording.Prose(ComponentScript.SlotOutsideRender));
             ReportDeprecatedElement(e, info);
             CheckPlacement(e, info, previous);
+            CheckStep(e, info);
             if (info.Name == "guard" && !GuardLeaves(e))
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
                     "The guard's failure block must leave with return, throw, break, continue or exit.");
@@ -1267,6 +1268,15 @@ namespace KScript.Language.Analysis
             {
                 Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{a.Name}' takes true or false, not '{value}'.");
             }
+        }
+
+        /// <summary>Only its steps go directly inside a StepsOnly element such as Migration (<see cref="ContentRules.Fits"/>).</summary>
+        private void CheckStep(MarkupElement e, ElementInfo info)
+        {
+            ElementInfo holder = ContentRules.StepsHolder(e.Parent, catalog.GetElement);
+            if (ContentRules.Fits(holder, info)) return;
+            if (info.MustBeInside?.Count > 0) return; // CheckPlacement already says where it goes.
+            Report(e.NameSpan.Length > 0 ? e.NameSpan : e.Span, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, ContentRules.OnlySteps(holder, catalog.Elements));
         }
 
         private void CheckPlacement(MarkupElement e, ElementInfo info, MarkupElement previous)

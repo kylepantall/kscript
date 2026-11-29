@@ -235,7 +235,7 @@ namespace KScript.Docs.Mcp
                 target.Append("|---|---|---|\n");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a.Kind), "</?code>", "`");
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"`{a.Type.Replace("|", "\\|")}`" : a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a.Kind), "</?code>", "`");
                     target.Append($"| `{a.Name}`{(a.Required ? " (required)" : string.Empty)}{(a.Deprecated != null ? " (deprecated)" : string.Empty)} | {value} | {Cell(Deprecated(a.Deprecated).Trim() + " " + a.Description)} |\n");
                 }
             }
@@ -265,6 +265,7 @@ namespace KScript.Docs.Mcp
             else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
             if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(x => $"<{x}>"))}.");
             if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(x => $"<{x}>"))}.");
+            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(x => $"<{x}>"))}.");
             if (e.IsLoop) facts.Add("A loop: <break /> and <continue /> work inside.");
             if (e.AllowsExtraAttributes) facts.Add($"Other attributes {e.ExtraAttributesDo}.");
             sb.Append('\n').Append(string.Join(" ", facts)).Append('\n');
@@ -294,7 +295,7 @@ namespace KScript.Docs.Mcp
                 sb.Append("\nParameters:\n");
                 foreach (ParameterInfo p in parameters)
                 {
-                    string takes = p.Values.Count > 0 ? "one of " + string.Join(" | ", p.Values)
+                    string takes = p.Values.Count > 0 ? $"one of these words: `{WordUnion.Write(p.Values).Replace("|", "\\|")}`"
                         : p.IsFlag ? $"a flag: `{p.Name}` or `not {p.Name}`"
                         : p.Type ?? "any value";
                     if (p.Fields.Count > 0 && p.Type != null) takes = TypeReference(p.Type);

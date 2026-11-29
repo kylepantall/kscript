@@ -274,6 +274,7 @@ While each test runs, kscript notes what it reaches: every function and method i
 - it failed last time (it keeps running until it passes);
 - a function, method, type or other declaration it reached changed;
 - a script it loaded changed outside its declarations (its imports, constants or top-level code), or a file read for it changed.
+- it used the test database and a migration changed (or, in a project with no migrations, a model the database is made from).
 
 Because it's what each test actually ran that counts, a test file can import half the project and a test still only depends on the code it went through.
 
@@ -301,7 +302,7 @@ kscript compares each changed file as it was at the base with the file now, decl
 
 ### Watching
 
-`kscript test --watch` runs the tests, then keeps watching the project. Each time you save, it runs only the tests that reach what you changed. Save a file no test reaches, such as a README, and nothing runs. Press Ctrl+C to stop.
+`kscript test --watch` runs the tests, then keeps watching the project. Each time you save, it runs only the tests that reach what you changed. Save a file no test reaches, such as a README, and nothing runs. At a terminal each run replaces the last one on screen, so the results you see are always the latest; when the output goes to a file or a pipe, or with `--no-ansi`, each run is added below the last. Press Ctrl+C to stop.
 
 ```sh
 kscript test --watch                      # run the affected tests each time you save

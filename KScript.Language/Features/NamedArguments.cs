@@ -35,7 +35,7 @@ namespace KScript.Language.Features
                     signatures.Add(new SignatureInfo
                     {
                         Label = $"{c.Prefix}{c.Name}({s.Label})",
-                        Highlights = GroupHighlights(s.Parameters, p => p.Group, p => p.GroupOptional, p => p.Name, p => p.Values.Count > 0 ? string.Join(" | ", p.Values) : p.Type),
+                        Highlights = GroupHighlights(s.Parameters, p => p.Group, p => p.GroupOptional, p => p.Name, p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type),
                         ParameterGroups = s.Parameters.Any(p => p.InGroup) ? s.Parameters.Select(p => p.Group).ToList() : null,
                         Documentation = c.Description,
                         Parameters = s.Parameters.Select(p => (p.Label, WithAccepts(p.Deprecated != null ? DeprecationLine(p.Deprecated, p.Name) + p.Description : p.Description, p.Values.Count > 0 ? null : p.Type))).ToList(),

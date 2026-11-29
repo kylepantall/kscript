@@ -338,7 +338,7 @@ namespace KScript.Runtime
                 AttributeInfo a = e.Attributes[i];
                 problem = ArgumentName(package, e, a) ?? ToIsADestination(package, e, a) ?? IntoIsAResult(package, e, a) ?? PositionArgument(package, e, a)
                     ?? DeclaringArgument(package, e, a) ?? FileArgument(package, e, a) ?? FunctionArgument(package, e, a) ?? LengthOfTimeArgument(package, e, a)
-                    ?? UnitArgument(package, e, a) ?? ListArgument(package, e, a) ?? RetiredArgument(package, e, a) ?? ArgumentColor(package, e, a)
+                    ?? UnitArgument(package, e, a) ?? ListArgument(package, e, a) ?? RetiredArgument(package, e, a) ?? WordsArgument(package, e, a) ?? ArgumentColor(package, e, a)
                     ?? (SaysYesOrNo(a.Description) ? TrueAndFalse(package, Show(e, a), a.Description) : null);
                 if (problem != null) return problem;
                 for (int j = 0; j < i; j++)
@@ -454,6 +454,12 @@ namespace KScript.Runtime
             }
             return null;
         }
+
+        /// <summary>An argument that takes one of a few words declares them as its type, a word union (<c>Type = "serif|sans|mono"</c>).</summary>
+        public static string WordsArgument(string package, ElementInfo e, AttributeInfo a) =>
+            a.Kind == AttributeKind.Enum && WordUnion.Words(a.Type) == null
+                ? Said(package, Show(e, a), $"its words are its type, written as a word union such as Type = \"serif|sans|mono\" (a word that names a type is quoted: text|'json'), not '{a.Type}'.")
+                : null;
 
         /// <summary>Names and options say color.</summary>
         public static string ArgumentColor(string package, ElementInfo e, AttributeInfo a)

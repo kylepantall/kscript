@@ -22,7 +22,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("$log->info(‸)", "message")]
         [InlineData("$log->info('a', ‸)", "fields?")]
-        [InlineData("$log->log(level: ‸)", "level")]
+        [InlineData("$log->log(level: ‸)", "level: trace|debug|info|warn|error|fatal")]
         [InlineData("t = 'a'\necho $t->replace(‸)", "old")]
         [InlineData("t = 'a'\necho $t->replace(new: ‸)", "new")]
         [InlineData("echo @round(3.14, ‸)", "digits?")]
