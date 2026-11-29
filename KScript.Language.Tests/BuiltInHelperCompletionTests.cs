@@ -118,9 +118,9 @@ namespace KScript.Language.Tests
             Assert.Contains("minus", Labels("x: duration = 1h\necho $x->‸"));
             Assert.Contains("timestamp", Labels("id = @uuid(v: 7)\necho $id.‸"));
             List<string> url = Labels("u: url = 'https://example.com'\necho $u->‸");
-            Assert.Contains("with_path", url);
-            Assert.Contains("with_fragment", url);
-            Assert.Contains("without_query", url);
+            Assert.Contains("with", url);
+            Assert.Contains("without", url);
+            Assert.DoesNotContain("with_query", url);
         }
 
         [Theory]

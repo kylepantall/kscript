@@ -104,7 +104,7 @@ public class MoreNativeTypesTests
     [Theory]
     [InlineData("u: url = 'https://example.com:8443/docs?page=2&q=tea#intro'\necho \"{ $u.scheme } { $u.host } { $u.port } { $u.path } { $u.query.q } { $u.fragment } { $u.origin }\"",
         "https example.com 8443 /docs tea intro https://example.com:8443")]
-    [InlineData("u: url = 'https://example.com/docs/intro'\necho \"{ $u->join('../blog') } { $u->with_query({ page: 2 }) } { $u.port }\"",
+    [InlineData("u: url = 'https://example.com/docs/intro'\necho \"{ $u->join('../blog') } { $u->with(query: { page: 2 }) } { $u.port }\"",
         "https://example.com/blog https://example.com/docs/intro?page=2 443")]
     [InlineData("d: domain = 'api.example.co.uk'\necho \"{ $d.tld } { $d.labels->count() } { $d->is_subdomain_of('example.co.uk') } { $d->is_subdomain_of('other.com') }\"", "uk 4 true false")]
     [InlineData("ip: ip = '10.1.2.3'\necho \"{ $ip.version } { $ip->in('10.0.0.0/8') } { $ip.is_private } { $ip.is_loopback }\"", "4 true true false")]

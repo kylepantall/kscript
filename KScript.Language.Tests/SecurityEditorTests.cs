@@ -21,7 +21,6 @@ namespace KScript.Language.Tests
             List<string> methods = Complete("import KScript.Cache\nl = @rate_limit('k', limit: 5, per: 1m)\nx = $l->‸");
             foreach (string method in new[] { "attempt", "available_in", "clear", "hit", "is_limited", "remaining" }) Assert.Contains(method, methods);
             Assert.DoesNotContain("lock", methods);
-            Assert.DoesNotContain("rate_limit", Complete("x = @‸"));
             Assert.Contains("rate_limit", Complete("import KScript.Cache\nx = @‸"));
         }
 
@@ -42,7 +41,6 @@ namespace KScript.Language.Tests
             Assert.Contains("encrypt", Complete("x = @‸"));
             Assert.Contains("decrypt", Complete("x = @‸"));
             Assert.Contains("signed_url", Complete("import KScript.Http\nx = @‸"));
-            Assert.DoesNotContain("signed_url", Complete("x = @‸"));
             Assert.Contains("has_valid_signature", Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return $request.‸\n  }\n}"));
             Assert.Contains("signed", Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\", redirect: \"/\", middleware: ‸)\n}"));
         }

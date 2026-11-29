@@ -99,7 +99,8 @@ These work the same way as `email` and `uuid`: a value is checked and tidied whe
 ```kscript
 site: url = https://example.com:8443/docs?page=2
 echo "{ $site.host } { $site.port } { $site.query.page }"
-echo $site->with_query({ page: 3 })
+echo $site->with(query: { page: 3 })
+echo $site->without(query, fragment)
 
 home: ip = 192.168.0.12
 echo "{ $home.is_private } { $home in '192.168.0.0/16' }"
@@ -124,7 +125,7 @@ echo "{ $pay } { $pay.brand }"
 
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
-| `url` | An absolute `http`, `https`, `ftp`, `ws` or `wss` URL. | The scheme and host are lowercased. | `.scheme`, `.host`, `.port`, `.path`, `.query`, `.fragment`, `.origin`, `->with_query(values)`, `->without_query(keys...)`, `->with_path(path)`, `->with_fragment(text)`, `->join(path)` |
+| `url` | An absolute `http`, `https`, `ftp`, `ws` or `wss` URL. | The scheme and host are lowercased. | `.scheme`, `.host`, `.port`, `.path`, `.query`, `.fragment`, `.origin`, `->with(path, query, fragment)`, `->without(query, fragment)`, `->join(path)` |
 | `domain` | A domain name such as `api.example.co.uk`. International names work. | Lowercased, without a trailing dot. | `.tld`, `.labels`, `->is_subdomain_of(domain)`, `->ascii()` |
 | `ip` | An IPv4 or IPv6 address. | Written the standard way: `2001:db8::1`. | `.version`, `->in(cidr)`, `.is_private`, `.is_loopback` |
 | `cidr` | A block of addresses, such as `10.0.0.0/8`. | Host bits are cleared: `10.1.2.3/8` is `10.0.0.0/8`. | `->contains(ip)`, `.network`, `.prefix`, `.size` |

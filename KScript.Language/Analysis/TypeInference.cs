@@ -690,6 +690,13 @@ namespace KScript.Language.Analysis
                 methods.RemoveAll(m => m.ReceiverType != KType.Any);
                 if (methods.Count == 0) return TypeShape.ExplicitAny;
             }
+            // A value of no known type whose method several types have, giving different things (a url's ->with() and a
+            // query's): its result isn't known either, rather than the first type's.
+            if ((type == null || type == KType.Any) && methods.All(m => m.ReceiverType != KType.Any)
+                && methods.Select(m => m.ReturnType).Distinct(StringComparer.Ordinal).Skip(1).Any())
+            {
+                return TypeShape.Unknown;
+            }
             CallableInfo method = methods.FirstOrDefault(m => args.Count >= m.MinArgs && args.Count <= m.MaxArgs) ?? methods.FirstOrDefault();
             if (args.Count > 0 && MappedShape(method, args, 0, null, region) is TypeShape mapped)
             {

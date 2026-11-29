@@ -188,7 +188,7 @@ namespace KScript.Syntax.Grammar
             },
             new Statement("listener", Declaration)
             {
-                Snippet = "listener for ${1:OrderPlaced} {\n\tfn ${2:send_receipt}(event: ${1:OrderPlaced}) {\n\t\t$0\n\t}\n}",
+                DeclaresType = true, Snippet = "listener for ${1:OrderPlaced} {\n\tfn ${2:send_receipt}(event: ${1:OrderPlaced}) {\n\t\t$0\n\t}\n}",
                 Help = "Listens for an event (KScript.Queue). Write `listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }`.",
             },
             new Statement("policy", Declaration)

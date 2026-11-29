@@ -217,6 +217,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a storage folder | `->path(name)` | `->path_of(name)`; `.path` is the folder itself |
 | a color | `->contrast(other)` | `->contrast_ratio(other)` |
 | a query, a model | `->avg(column)` | `->average(column)` |
+| a url | `->with_query(values)` | `->with(query: values)`; `->without(query, fragment)` drops whole parts |
 | json | `->parse()` | `->json()` |
 
 ## The command line

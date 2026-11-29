@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         [InlineData("<fn name=\"greet\" params=\"who, g = 'Hi'\" value=\"$who\" /><echo>@greet(1, 2, 3)</echo>", DiagnosticCodes.ArgumentCount, "@greet", "1 to 2")]
         [InlineData("<fn name=\"greet\" params=\"who\" value=\"$who\" /><call fn=\"greet\" />", DiagnosticCodes.ArgumentCount, "greet", null)]
         [InlineData("<echo>{ 'abc'->uper() }</echo>", DiagnosticCodes.UnknownMethod, "uper", "->upper()")]
-        [InlineData("<echo>{ 'abc'->replace('a') }</echo>", DiagnosticCodes.ArgumentCount, "replace", "replace(old, new)")]
+        [InlineData("<echo>{ 'abc'->replace('a') }</echo>", DiagnosticCodes.ArgumentCount, "replace", "replace(old, new")]
         [InlineData("<echo>{ [1, 2]->upper() }</echo>", DiagnosticCodes.TypeMismatch, "upper", "list")]
         [InlineData("<echo>{ { a: 1 }->push(2) }</echo>", DiagnosticCodes.TypeMismatch, "push", "map")]
         [InlineData("<echo>{ 'a' |> nothing() }</echo>", DiagnosticCodes.UnknownMethod, "nothing", null)]

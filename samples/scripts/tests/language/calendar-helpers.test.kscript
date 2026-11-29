@@ -101,24 +101,28 @@ describe(name: 'Calendar helpers') {
   test(name: 'urls change their path, fragment and query') {
     page: url = 'https://example.com/docs?page=2&q=tea#intro'
     expect(
-      $page->with_path('/blog')->to_string(),
+      $page->with(path: '/blog')->to_string(),
       same: 'https://example.com/blog?page=2&q=tea#intro'
     )
     expect(
-      $page->with_fragment('top')->to_string(),
+      $page->with(fragment: 'top')->to_string(),
       same: 'https://example.com/docs?page=2&q=tea#top'
     )
     expect(
-      $page->with_fragment()->to_string(),
+      $page->without(fragment)->to_string(),
       same: 'https://example.com/docs?page=2&q=tea'
     )
     expect(
-      $page->without_query('page')->to_string(),
+      $page->without(query: ['page'])->to_string(),
       same: 'https://example.com/docs?q=tea#intro'
     )
     expect(
-      $page->without_query()->to_string(),
+      $page->without(query)->to_string(),
       same: 'https://example.com/docs#intro'
+    )
+    expect(
+      $page->with(query: { page: 3, q: null })->to_string(),
+      same: 'https://example.com/docs?page=3#intro'
     )
   }
 

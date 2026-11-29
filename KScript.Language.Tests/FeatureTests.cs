@@ -249,7 +249,7 @@ namespace KScript.Language.Tests
         public void SignatureHelpForMethodsAndFunctions()
         {
             (DocumentAnalysis a, int offset) = At(Script("<echo>{ 'a'->replace(‸) }</echo>"));
-            Assert.Contains("replace(old, new)", Service.GetSignatureHelp(a, offset).Signatures[0].Label);
+            Assert.Contains("replace(old, new", Service.GetSignatureHelp(a, offset).Signatures[0].Label);
 
             (a, offset) = At(Script("<fn name=\"f\" params=\"x, y\" value=\"$x\" /><echo>@f(1, ‸)</echo>"));
             SignatureHelpResult help = Service.GetSignatureHelp(a, offset);

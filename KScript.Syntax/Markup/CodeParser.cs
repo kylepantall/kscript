@@ -25,7 +25,7 @@ namespace KScript.Syntax.Markup
         internal static readonly IReadOnlySet<string> DispatchedWords = new HashSet<string>(StringComparer.Ordinal)
         {
             "import", "const", "let", "set", "var", "echo", "if", "guard", "while", "for", "match", "fn", "function", "def", "func",
-            "override", "extend", "type", "model", "enum", "error", "job", "policy", "try", "return", "exit", "wait", "throw",
+            "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "try", "return", "exit", "wait", "throw",
             "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default",
         };
 
