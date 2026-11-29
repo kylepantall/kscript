@@ -91,6 +91,12 @@ namespace KScript.Language.Analysis
         // Model options are checked before relation foreign keys and count fields are added.
         internal Dictionary<MarkupElement, FieldInfo[]> ModelFieldsAtDeclaration { get; } = new();
 
+        /// <summary>The record each row of a table is (<c>columns: rows.item.fields[]</c>), by element, when its rows' fields are known.</summary>
+        internal Dictionary<MarkupElement, TypeShape> RowRecords { get; } = new();
+
+        /// <summary>The fields of the users model (http.auth.users), once a call that sets them has looked them up.</summary>
+        internal TypeShape UsersRecord { get; set; }
+
         /// <summary>The instance shape made by each declared type and model.</summary>
         internal Dictionary<MarkupElement, TypeShape> DeclaredTypes { get; } = new();
 

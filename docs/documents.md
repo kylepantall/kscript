@@ -226,7 +226,7 @@ Document(title: "People", to: "people.pdf") {
 }
 ```
 
-`columns:` is a map from heading to key (or a list of keys, which are also the headings). Without it the first map's keys are the columns. Numbers line up on the right unless `align:` says otherwise.
+`columns:` is a map from heading to key (or a list of keys, which are also the headings). Without it the first map's keys are the columns. When the rows' fields are known, such as a list of maps written in the script or the records of a model, the editor completes the keys and `kscript check` reports one the rows don't have. Numbers line up on the right unless `align:` says otherwise.
 
 Or write the rows with `Tr`, cells separated by `|`:
 

@@ -695,8 +695,10 @@ namespace KScript.Language.Formatting
                     "fn" => declaration.GetAttribute("returns"),
                     _ => null,
                 };
+                if (declaration.GetAttribute("params")?.Value is DecodedText parameters) SpaceUnions(parameters.SourceSpan, groups: true);
                 if (annotation?.Value is not DecodedText value) continue;
                 TextSpan span = value.SourceSpan;
+                SpaceUnions(span, groups: false);
                 for (int end = span.Start; end < span.End; end++)
                 {
                     if (!Lexer.IsIdentChar(text[end]) && text[end] != ']') continue;
@@ -712,6 +714,45 @@ namespace KScript.Language.Formatting
                 if (open >= limit || text[open] != '(' || !Editable(s, open)) return -1;
                 if (open > nameEnd) edits.Replace(nameEnd, open - nameEnd, string.Empty);
                 return open;
+            }
+
+            // A union's | is written tight (int|uuid), and so is the | between a group's names (id|slug: int).
+            // In a parameter list, a | after a member's type and before the next member's name: separates the
+            // members of a one-of group, with a space either side: (as: draft|live | template: Template).
+            void SpaceUnions(TextSpan span, bool groups)
+            {
+                bool typed = false, inDefault = false;
+                for (int i = span.Start; i < span.End && i < text.Length; i++)
+                {
+                    if (!Editable(s, i)) continue;
+                    char c = text[i];
+                    if (c is ',' or '(') { typed = false; inDefault = false; continue; }
+                    if (c == ')') { inDefault = false; continue; }
+                    if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':') { typed = true; continue; }
+                    if (c == '=' && Peek(text, i + 1) is not ('>' or '=') && Peek(text, i - 1) is not ('!' or '<' or '>' or '=')) { inDefault = true; continue; }
+                    if (c != '|' || inDefault || Peek(text, i + 1) is '>' or '|' || Peek(text, i - 1) == '|') continue;
+                    bool member = groups && typed && StartsMember(i + 1);
+                    if (member) typed = false;
+                    string side = member ? " " : string.Empty;
+                    int before = i;
+                    while (before > span.Start && text[before - 1] is ' ' or '\t') before--;
+                    if (before > 0 && text[before - 1] != '\n' && text.AsSpan(before, i - before).ToString() != side) edits.Replace(before, i - before, side);
+                    int after = i + 1;
+                    while (after < span.End && text[after] is ' ' or '\t') after++;
+                    if (after < text.Length && text[after] is not ('\n' or '\r') && text.AsSpan(i + 1, after - i - 1).ToString() != side) edits.Replace(i + 1, after - i - 1, side);
+                }
+            }
+
+            // The text after a | is a member's name and its colon, template: or to?:, as ParameterList reads it.
+            bool StartsMember(int at)
+            {
+                int k = SkipSpaces(text, at);
+                if (!Lexer.IsIdentStart(Peek(text, k))) return false;
+                while (Lexer.IsIdentChar(Peek(text, k))) k++;
+                k = SkipSpaces(text, k);
+                if (Peek(text, k) == '?') k++;
+                k = SkipSpaces(text, k);
+                return Peek(text, k) == ':' && Peek(text, k + 1) != ':';
             }
 
             int statementStart = 0;

@@ -172,12 +172,12 @@ A package written in C# adds them with `p.AgentNotes(("list->push", new AgentNot
   "problems": [
     {
       "file": "main.kscript",
-      "line": 2, "column": 8, "endLine": 2, "endColumn": 15,
+      "line": 2, "column": 8, "end_line": 2, "end_column": 15,
       "severity": "warning",
       "code": "KS6005",
       "message": "slugify is imported but never used.",
       "fixes": [
-        { "title": "Remove the import", "edits": [ { "line": 2, "column": 1, "endLine": 2, "endColumn": 43, "newText": "" } ] }
+        { "title": "Remove the import", "edits": [ { "line": 2, "column": 1, "end_line": 2, "end_column": 43, "new_text": "" } ] }
       ]
     }
   ]

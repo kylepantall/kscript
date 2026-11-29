@@ -118,6 +118,7 @@ namespace KScript.Language.Analysis
 
             WalkChildren(result.Markup.Children, root, markupMode: Kind != DocumentKind.Script);
             WalkTestBodies();
+            CheckRowColumns();
         }
 
         private static bool IsPartialPath(string path)

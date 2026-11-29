@@ -18,7 +18,10 @@ namespace KScript.Language.Features
         {
             if (!cursor.InAttributeValue || cursor.Attribute?.Value is not DecodedText value || cursor.TagElement == null) return null;
             ElementInfo info = Catalog.GetElement(cursor.TagElement.Name) ?? Catalog.GetElement(ElementInfo.BareName(cursor.TagElement.Name));
-            if (info?.GetAttribute(cursor.Attribute.Name) is not AttributeInfo attribute || FieldNameType.Of(attribute) is not { IsSelf: false }) return null;
+            if (info?.GetAttribute(cursor.Attribute.Name) is not AttributeInfo attribute || FieldNameType.Of(attribute) is not { IsSelf: false } names) return null;
+            // columns: rows.item.fields[]: the fields of the rows, when they are known; otherwise the usual completions.
+            TypeShape rows = null;
+            if (names.ItemsOf != null && !analysis.RowRecords.TryGetValue(cursor.TagElement, out rows)) return null;
 
             string text = value.Value;
             int local = value.FromSource(cursor.Offset);
@@ -29,10 +32,12 @@ namespace KScript.Language.Features
             // In quotes ('no‸') the name goes inside them; a bare value of a quoted attribute gets its quotes.
             int at = value.ToSource(start);
             bool quoted = (start > 0 && text[start - 1] is '\'' or '"') || (at > 0 && analysis.Source.Text[at - 1] is '\'' or '"');
-            bool quote = !attribute.IsNameList && !quoted && analysis.Markup.Syntax == SourceSyntax.Code;
+            bool quote = !attribute.IsNameList && !quoted && (rows != null || analysis.Markup.Syntax == SourceSyntax.Code);
             TextSpan replace = TextSpan.FromBounds(value.ToSource(start), value.ToSource(end));
 
-            List<TableColumn> columns = ColumnNames.For(cursor.TagElement, attribute, analysis.Path, disk: true, out _, out _);
+            List<TableColumn> columns = rows != null
+                ? rows.Fields.Values.Select(f => new TableColumn(f.Name, f.DeclaredType ?? f.Shape?.Display(), null)).ToList()
+                : ColumnNames.For(cursor.TagElement, attribute, analysis.Path, disk: true, out _, out _);
             if (columns == null) return new List<CompletionItem>();
 
             // A name already in the list isn't offered again.

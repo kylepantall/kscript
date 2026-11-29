@@ -543,6 +543,7 @@ namespace KScript.Language.Analysis
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.PlannedFeature, $"@{writtenName}() is planned but not built yet, so it can't run.");
             ReportDeprecatedCall(command, $"@{writtenName}", nameSpan, count >= 0 ? arguments : null, piped, region);
             if (command.KeepsBareWords) KeepBareWords(arguments);
+            if (TakesUserFields(command)) CheckUserFields(command, arguments, region);
             if (DataTables.IsDb(command)) CheckDbTable(arguments, region);
             if (command.Package == "KScript.Data" && command.Name == "sql")
             {
@@ -899,6 +900,10 @@ namespace KScript.Language.Analysis
             if ((applicable.FirstOrDefault(m => m.Package == "KScript.Data") ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
             {
                 CheckColumns(data, receiver, args, region);
+            }
+            if (applicable.FirstOrDefault(TakesUserFields) is CallableInfo users)
+            {
+                CheckUserFields(users, args, region);
             }
             if (ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {

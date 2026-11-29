@@ -67,7 +67,7 @@ async function checkFile(runCli, file, expectedCount) {
     assert.equal(path.resolve(p.file), file);
     return {
       code: p.code, message: p.message, severity: { error: 1, warning: 2, info: 3, hint: 4 }[p.severity],
-      range: { start: { line: p.line - 1, character: p.column - 1 }, end: { line: p.endLine - 1, character: p.endColumn - 1 } },
+      range: { start: { line: p.line - 1, character: p.column - 1 }, end: { line: p.end_line - 1, character: p.end_column - 1 } },
     };
   });
 }

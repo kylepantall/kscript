@@ -143,7 +143,7 @@ namespace KScript.LanguageServer
                     {
                         report?.Problems.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
                         {
-                            ["file"] = config.FilePath, ["line"] = 1, ["column"] = 1, ["endLine"] = 1, ["endColumn"] = 1,
+                            ["file"] = config.FilePath, ["line"] = 1, ["column"] = 1, ["end_line"] = 1, ["end_column"] = 1,
                             ["severity"] = "error", ["code"] = "", ["message"] = problem, ["fixes"] = new System.Text.Json.Nodes.JsonArray(),
                         });
                     }
@@ -234,8 +234,8 @@ namespace KScript.LanguageServer
                 LinePosition end = source.GetPosition(span.End);
                 into["line"] = start.Line + 1;
                 into["column"] = start.Character + 1;
-                into["endLine"] = end.Line + 1;
-                into["endColumn"] = end.Character + 1;
+                into["end_line"] = end.Line + 1;
+                into["end_column"] = end.Character + 1;
                 return into;
             }
 
@@ -245,7 +245,7 @@ namespace KScript.LanguageServer
                 var edits = new System.Text.Json.Nodes.JsonArray();
                 foreach (TextChange change in fix.Changes)
                 {
-                    edits.Add((System.Text.Json.Nodes.JsonNode)Range(change.Span, new System.Text.Json.Nodes.JsonObject()).Also(e => e["newText"] = change.NewText));
+                    edits.Add((System.Text.Json.Nodes.JsonNode)Range(change.Span, new System.Text.Json.Nodes.JsonObject()).Also(e => e["new_text"] = change.NewText));
                 }
                 var json = new System.Text.Json.Nodes.JsonObject { ["title"] = fix.Title, ["edits"] = edits };
                 if (fix.Files.Count > 0) json["files"] = FileChangesJson(fix.Files);

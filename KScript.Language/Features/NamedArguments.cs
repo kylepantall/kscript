@@ -298,6 +298,7 @@ namespace KScript.Language.Features
             var items = new List<CompletionItem>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             items.AddRange(ColumnCompletions(analysis, region, node, named, replace));
+            items.AddRange(UserFieldCompletions(analysis, signatures, named, replace));
 
             // Bare values of the enum parameter this argument lands on: @known_folder(‸) offers downloads, home...
             foreach (SignatureInfo signature in signatures.Where(sig => sig.Details != null))
@@ -408,6 +409,35 @@ namespace KScript.Language.Features
                     Detail = field.Shape?.ToString(),
                     Documentation = (field.Description != null ? field.Description + "\n\n" : string.Empty) + $"A {(DataColumns.IsRelation(field) ? "relation" : "field")} of {record.Name}.",
                     InsertText = asNamed ? field.Name + ": " : field.Name,
+                    FilterText = field.Name,
+                    ReplaceSpan = replace,
+                    SortText = "000" + field.Name,
+                });
+            }
+            return items;
+        }
+
+        /// <summary>
+        /// The users model's fields in a call that sets them (<c>fields...: User</c>): <c>@register($email, $password, ‸)</c>
+        /// and <c>@users()->update($id, ‸)</c> offer <c>name:</c>.
+        /// </summary>
+        private static List<CompletionItem> UserFieldCompletions(DocumentAnalysis analysis, List<SignatureInfo> signatures, HashSet<string> named, TextSpan replace)
+        {
+            var items = new List<CompletionItem>();
+            bool sets = signatures.Any(s => s.ParameterTypes != null && Enumerable.Range(0, s.ParameterTypes.Count)
+                .Any(i => s.ParameterTypes[i]?.Trim() == DataColumns.UserFields && s.Parameters[i].Label.Contains("...", StringComparison.Ordinal)));
+            if (!sets || analysis.UsersRecord is not TypeShape record) return items;
+            var own = signatures.SelectMany(s => s.Parameters.Select(p => ParameterName(p.Label))).ToHashSet(StringComparer.Ordinal);
+            foreach (FieldInfo field in Analysis.Analyzer.SettableUserFields(record))
+            {
+                if (named.Contains(field.Name) || own.Contains(field.Name)) continue;
+                items.Add(new CompletionItem
+                {
+                    Label = field.Name + ":",
+                    Kind = CompletionKind.Field,
+                    Detail = field.DeclaredType ?? field.Shape?.ToString(),
+                    Documentation = (field.Description != null ? field.Description + "\n\n" : string.Empty) + $"A field of {record.Name}, the users model.",
+                    InsertText = field.Name + ": ",
                     FilterText = field.Name,
                     ReplaceSpan = replace,
                     SortText = "000" + field.Name,

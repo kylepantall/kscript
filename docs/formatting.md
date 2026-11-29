@@ -29,6 +29,7 @@ The formatter changes layout and separators, and keeps what the file does.
 - Each statement goes on its own line: a one-line block such as `for i in 1..3 { echo $i }` is opened up, and statements joined with `;` are split.
 - `else`, `elif`, `catch` and `finally` go on the line of the `}` before them: `} else {`.
 - Spacing inside a line: a space is added where one is missing after a comma or a colon (`add(1, 2)`, `{ a: 1 }`), around a statement's `=` and a `=>`, before a block's `{` and before a `//` comment at the end of a line. Spaces you wrote are kept, so `total   = 1` and a comment lined up with the ones around it stay as they are, and so does the inside of a parameter list or an expression (`b: int=2`, `$a+$b`).
+- In a type, `|` is written without spaces: `int|uuid`, `status: draft|live`, `id|slug: int`. In a parameter list, the `|` that starts the next member of a one-of group (a `|` followed by `name:`) has a space on each side: `(as: draft|live | template: Template)`.
 - A line that runs past `print_width` (80 columns unless you [set it](#settings)) is wrapped, as described in [Long lines](#long-lines).
 - Model options go one per line when the header is long or already split. A trailing comma also requests this layout for a short header. Each option gets a comma, including the last one, so adding an option changes one line.
 - Trailing spaces are removed, runs of blank lines shrink to `max_blank_lines` (and go entirely at the start and end of a block), and the file ends with exactly one newline.

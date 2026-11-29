@@ -1012,7 +1012,7 @@ public sealed class DocsTests
         Assert.Equal(200, status);
         Assert.Equal("42\n", json.GetProperty("output").GetString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("error").ValueKind);
-        Assert.Equal(0, json.GetProperty("exitCode").GetInt32());
+        Assert.Equal(0, json.GetProperty("exit_code").GetInt32());
 
         var (s2, j2) = Api(Request("POST", "/api/convert", "{\"code\":\"<echo>hi</echo>\",\"to\":\"kscript\"}"));
         Assert.Equal(200, s2);
