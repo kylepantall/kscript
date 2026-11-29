@@ -64,9 +64,12 @@ namespace KScript.Data.Migrations
                 }
             }
             var tables = schema.Tables.ToDictionary(t => t.Name, Columns, StringComparer.Ordinal);
+            var modelTables = new Dictionary<string, string>(StringComparer.Ordinal);
             try
             {
-                foreach (TableSpec table in Schema.FromModels(migrator.Models()).Tables.Where(t => !tables.ContainsKey(t.Name)))
+                List<ModelInfo> declared = migrator.Models();
+                foreach (ModelInfo model in declared) modelTables[model.Name] = model.Table;
+                foreach (TableSpec table in Schema.FromModels(declared).Tables.Where(t => !tables.ContainsKey(t.Name)))
                     tables[table.Name] = Columns(table);
             }
             catch (KScriptException)
@@ -74,7 +77,7 @@ namespace KScript.Data.Migrations
                 // Models that can't run add nothing.
                 complete = false;
             }
-            var known = new KnownTables(tables, complete);
+            var known = new KnownTables(tables, complete) { ModelTables = modelTables };
             Cache[key] = (stamp, known);
             return known;
         }
@@ -92,5 +95,9 @@ namespace KScript.Data.Migrations
     /// The tables and their columns, by table name. <see cref="Complete"/> is false when a migration or a model couldn't
     /// run, so a table or column may be missing.
     /// </summary>
-    public sealed record KnownTables(IReadOnlyDictionary<string, IReadOnlyList<KnownColumn>> Tables, bool Complete);
+    public sealed record KnownTables(IReadOnlyDictionary<string, IReadOnlyList<KnownColumn>> Tables, bool Complete)
+    {
+        /// <summary>The table each of the project's models keeps its records in, by model name (Post is posts).</summary>
+        public IReadOnlyDictionary<string, string> ModelTables { get; init; } = new Dictionary<string, string>();
+    }
 }

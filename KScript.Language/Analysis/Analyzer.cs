@@ -1264,6 +1264,19 @@ namespace KScript.Language.Analysis
                     $"'{value}' isn't a valid {a.Name}. Use one of: {string.Join(", ", a.Options)}.",
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(TrimmedSpan(attr.Value), suggestion)) } : null);
             }
+            else if (a.ListWords is IReadOnlyList<string> words)
+            {
+                // only: (index|show|...)[]: each name is one of the words.
+                foreach ((string name, int start) in NameList.Split(attr.ValueText))
+                {
+                    if (words.Contains(name, StringComparer.Ordinal)) continue;
+                    TextSpan span = attr.Value.ToSource(new TextSpan(start, name.Length));
+                    string close = Suggestions.Closest(name, words);
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                        $"'{name}' isn't a valid {a.Name}. Use {string.Join(", ", words)}.",
+                        close != null ? new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) } : null);
+                }
+            }
             else if (a.Kind == AttributeKind.Bool && KScript.Runtime.Values.ParseBool(value) == null)
             {
                 Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{a.Name}' takes true or false, not '{value}'.");

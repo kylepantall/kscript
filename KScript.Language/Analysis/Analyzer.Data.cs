@@ -153,6 +153,15 @@ namespace KScript.Language.Analysis
                             CheckColumnName(modelName, name, TrimmedSpan(inherited.Value), "field", known, DiagnosticSeverity.Error);
                 }
             }
+            CheckSelfFieldOptions(model, element, modelName);
+        }
+
+        /// <summary>
+        /// Each field named in an option typed <c>Self.fields</c> (a model's <c>hidden:</c>, a job's <c>unique_by:</c>)
+        /// must be one of the fields declared there, and is linked to it for hover, definition and colour.
+        /// </summary>
+        private void CheckSelfFieldOptions(MarkupElement model, ElementInfo element, string modelName)
+        {
             foreach (MarkupAttribute option in model.Attributes)
             {
                 FieldNameType kind = FieldNameType.Of(element.GetAttribute(option.Name));

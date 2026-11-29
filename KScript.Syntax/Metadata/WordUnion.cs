@@ -34,6 +34,14 @@ namespace KScript.Metadata
             return words;
         }
 
+        /// <summary>The words a list of them may hold, <c>(index|show|store)[]</c>, or null for any other type.</summary>
+        public static IReadOnlyList<string> ListWords(string type)
+        {
+            string t = type?.Trim();
+            if (t == null || !t.StartsWith('(') || !t.EndsWith(")[]", StringComparison.Ordinal)) return null;
+            return Words(t.Substring(1, t.Length - 4));
+        }
+
         /// <summary>The words written as a union, with any word that names a built-in type quoted: <c>text|'json'|'markdown'</c>.</summary>
         public static string Write(IEnumerable<string> words) =>
             string.Join("|", words.Select(w => KType.IsBuiltInName(w) || !IsWord(w) ? "'" + w + "'" : w));

@@ -676,6 +676,13 @@ namespace KScript.Language.Features
                     return cursor.Region != null ? null : ExpressionStartCompletions(analysis, cursor.Offset, replace, a.Kind == AttributeKind.Template);
 
                 default:
+                    if (a.ListWords is IReadOnlyList<string> words)
+                    {
+                        // only: [index, ‸]: the words the list may hold that it doesn't have yet.
+                        HashSet<string> listed = NameList.Split(value.Value).Select(n => n.Name).ToHashSet(StringComparer.Ordinal);
+                        string partial = before.Substring(wordStart);
+                        return words.Where(w => !listed.Contains(w) || w == partial).Select(w => new CompletionItem { Label = w, Kind = CompletionKind.Value, Detail = a.Name, ReplaceSpan = replace }).ToList();
+                    }
                     return new List<CompletionItem>();
             }
         }

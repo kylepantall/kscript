@@ -78,14 +78,17 @@ namespace KScript.Language.Features
         /// <summary>Complete a model option at the caret, in the header or on a legacy setting line in the body.</summary>
         private List<CompletionItem> ModelOptionCompletionsAt(DocumentAnalysis analysis, int offset)
         {
-            if (analysis.Markup.Syntax != SourceSyntax.Code || analysis.Markup.FindElementAt(offset) is not { Name: "model" } model
+            if (analysis.Markup.Syntax != SourceSyntax.Code || analysis.Markup.FindElementAt(offset) is not { Name: "model" or "job" } model
                 || model.GetAttribute("name")?.Span.End is not int nameEnd || offset <= nameEnd)
             {
                 return null;
             }
             string text = analysis.Source.Text;
+            // A job's options in its brackets: only the field lists (unique_by:) complete here.
+            bool job = model.Name == "job";
             if (offset > model.StartTagSpan.End)
             {
+                if (job) return null;
                 int lineStart = text.LastIndexOf('\n', offset - 1) + 1;
                 Match setting = BodySettingLine.Match(text[lineStart..offset]);
                 if (!setting.Success || !CodeParser.ModelSettings.Contains(setting.Groups[1].Value)
@@ -107,6 +110,7 @@ namespace KScript.Language.Features
                     return ModelSettingValueCompletions(analysis, model, option.Name, start + 1, offset);
                 }
             }
+            if (job) return null;
             int word = WordStart(text, offset);
             int before = word;
             while (before > open && char.IsWhiteSpace(text[before - 1])) before--;
@@ -242,7 +246,8 @@ namespace KScript.Language.Features
             int wordEnd = offset;
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
-            AttributeInfo option = Catalog.GetElement("model")?.GetAttribute(setting);
+            AttributeInfo option = Catalog.GetElement(model.Name)?.GetAttribute(setting);
+            if (model.Name == "job" && FieldNameType.Of(option) is not { IsSelf: true }) return null;
             if (option?.Kind == AttributeKind.Bool)
             {
                 return wordStart == start ? new[] { "true", "false" }.Select(v => new CompletionItem

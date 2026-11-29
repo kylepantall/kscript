@@ -800,5 +800,30 @@ namespace KScript.Language.Tests
                 Directory.Delete(root, recursive: true);
             }
         }
+    
+
+        [Fact]
+        public void ModelUpdateFieldsAreTheModelsFields()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-model-update-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                Directory.CreateDirectory(Path.Combine(root, "routes"));
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"profiles\" }");
+                File.WriteAllText(Path.Combine(root, "models", "profile.kscript"), "import KScript.Data\n\nmodel Profile {\n  user_id: int\n  bio: string\n}\n");
+                string path = Path.Combine(root, "routes", "web.kscript");
+                const string Text = "import KScript.Http\n\nRoutes {\n  ModelUpdate(name: edit_profile, model: Profile, owner: user_id, fields: [‸])\n}\n";
+                File.WriteAllText(path, Text.Replace("‸", "bio", StringComparison.Ordinal));
+                Assert.Contains("bio", Columns(Text, path));
+                var analysis = Analyzer.Analyze(Text.Replace("‸", "boi", StringComparison.Ordinal), path);
+                Assert.Contains(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnknownColumn && d.Message.Contains("Did you mean bio?", StringComparison.Ordinal));
+                Assert.DoesNotContain(Analyzer.Analyze(Text.Replace("‸", "bio", StringComparison.Ordinal), path).Diagnostics, d => d.Code == DiagnosticCodes.UnknownColumn);
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }

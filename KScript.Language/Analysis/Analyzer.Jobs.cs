@@ -51,6 +51,9 @@ namespace KScript.Language.Analysis
                 }
                 TypeShape instance = new TypeShape(KType.Job) { Name = name };
                 FillFields(e, instance);
+                // unique_by: Self.fields[] names these fields.
+                result.ModelFieldsAtDeclaration[e] = instance.Fields.Values.ToArray();
+                if (catalog.GetElement("job") is ElementInfo jobInfo) CheckSelfFieldOptions(e, jobInfo, name);
                 instance.Fields["job"] = new FieldInfo("job", new TypeShape(KType.String), null, "The job type's name.");
                 instance.Fields["fields"] = new FieldInfo("fields", new TypeShape(KType.Map), null, "The job's fields, as a map.");
                 var declared = new DeclaredJob

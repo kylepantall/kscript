@@ -25,7 +25,11 @@ namespace KScript.Metadata
         /// <see cref="Type"/>, a word union (<c>serif|sans|mono</c>); other kinds list built-ins they offer, such as the
         /// type names a <c>type</c> attribute completes.
         /// </summary>
-        public IReadOnlyList<string> Options => Kind == AttributeKind.Enum ? WordUnion.Words(Type) ?? (IReadOnlyList<string>)Array.Empty<string>() : listedOptions;
+        public IReadOnlyList<string> Options => Kind == AttributeKind.Enum ? WordUnion.Words(Type) ?? (IReadOnlyList<string>)Array.Empty<string>()
+            : NameList && WordUnion.ListWords(Type) is IReadOnlyList<string> words ? words : listedOptions;
+
+        /// <summary>The words each name in a list may be, when its type is a list of a word union: <c>only: (index|show)[]</c>.</summary>
+        public IReadOnlyList<string> ListWords => NameList ? WordUnion.ListWords(Type) : null;
 
         /// <summary>
         /// The type of value an expression attribute takes, when it has one: <c>duration</c> for a length of time
