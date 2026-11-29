@@ -448,6 +448,75 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void MigrationsHoldOnlyTheirSteps()
+        {
+            // Code beside the steps is an error that points to Run; it would run every time the file is read.
+            DocumentAnalysis a = Code("import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    Field(name: 'id', type: int, key, auto)\n  }\n\n  @db('notes')->update(id: 1)\n}\n");
+            Diagnostic d = Assert.Single(a.Diagnostics, d => d.Code == DiagnosticCodes.MisplacedElement);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+            Assert.StartsWith("Migration holds only its steps: CreateTable, ", d.Message, StringComparison.Ordinal);
+            Assert.EndsWith(" Put other code in a Run { } step.", d.Message, StringComparison.Ordinal);
+            Assert.Equal(7, a.Source.GetPosition(d.Span.Start).Line);
+
+            Assert.Contains(Code("import KScript.Data\n\nMigration {\n  x = 1\n  Down {\n    echo $x\n  }\n}\n").Diagnostics,
+                d => d.Code == DiagnosticCodes.MisplacedElement && d.Message.StartsWith("Migration holds only", StringComparison.Ordinal));
+            Assert.Contains(Code("import KScript.Data\n\nMigration {\n  Down {\n    echo 1\n  }\n}\n").Diagnostics,
+                d => d.Code == DiagnosticCodes.MisplacedElement && d.Message.StartsWith("Down holds only", StringComparison.Ordinal));
+            Diagnostic table = Assert.Single(Code("import KScript.Data\n\nMigration {\n  CreateTable(name: 't') {\n    echo 1\n  }\n}\n").Diagnostics,
+                d => d.Code == DiagnosticCodes.MisplacedElement);
+            Assert.Equal("CreateTable holds only its steps: Field, Index, Key.", table.Message);
+
+            // A step's names are written as they are, so a loop can't write steps either.
+            Assert.Contains(Code("import KScript.Data\n\nMigration {\n  for name in ['drafts', 'trash'] {\n    echo $name\n  }\n}\n").Diagnostics,
+                d => d.Code == DiagnosticCodes.MisplacedElement && d.Message.StartsWith("Migration holds only", StringComparison.Ordinal));
+
+            DocumentAnalysis xml = TestHelpers.WithoutUnused(Analyzer.Analyze(
+                "<kscript><import package=\"KScript.Data\" /><Migration><do>@db('posts')->update(views: 0)</do></Migration></kscript>",
+                Path.Combine(Folder, "m.ks.xml"), EmptyFileSystem.Instance));
+            Assert.Contains(xml.Diagnostics, d => d.Code == DiagnosticCodes.MisplacedElement
+                && d.Message.StartsWith("<Migration> holds only its steps: <CreateTable>, ", StringComparison.Ordinal) && d.Message.EndsWith("Put other code in a <Run> step.", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void CompletionInAMigrationOffersOnlyWhatFitsTheCaret()
+        {
+            const string Head = "import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    Field(name: 'id', type: int, key, auto)\n  }\n  ";
+
+            // Directly inside Migration: its steps, and nothing else.
+            List<string> steps = Labels(Head + "c‸\n}\n");
+            Assert.Contains("ChangeField", steps);
+            Assert.Contains("CreateTable", steps);
+            Assert.DoesNotContain("const", steps);
+            Assert.DoesNotContain("collection", steps);
+            Assert.DoesNotContain("config", steps);
+            Assert.DoesNotContain(steps, l => l.StartsWith('@'));
+            Assert.DoesNotContain(Labels(Head + "@d‸\n}\n"), l => l.TrimStart('@') == "db");
+            List<string> blank = Labels(Head + "‸\n}\n");
+            Assert.Contains("Run", blank);
+            Assert.Contains("Down", blank);
+            Assert.DoesNotContain("Field", blank);
+            Assert.DoesNotContain("echo", blank);
+            Assert.DoesNotContain(blank, l => l.StartsWith('@') || l.StartsWith('$'));
+
+            // Inside CreateTable: its columns, indexes and key.
+            List<string> columns = Labels("import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    ‸\n  }\n}\n");
+            Assert.Equal(new[] { "Field", "Index", "Key" }, columns.OrderBy(l => l, StringComparer.Ordinal));
+
+            // Inside Run: ordinary code and @db, but no steps.
+            List<string> code = Labels("import KScript.Data\n\nMigration {\n  Run {\n    ‸\n  }\n}\n");
+            Assert.Contains("echo", code);
+            Assert.Contains("const", code);
+            Assert.Contains(code, l => l.TrimStart('@') == "db");
+            Assert.DoesNotContain("CreateTable", code);
+
+            // XML: the same steps, as elements.
+            List<string> xml = Labels("<kscript><import package=\"KScript.Data\" /><Migration>\n  <‸\n</Migration></kscript>", "m.ks.xml");
+            Assert.Contains("CreateTable", xml);
+            Assert.DoesNotContain("echo", xml);
+            Assert.DoesNotContain("const", xml);
+        }
+
+        [Fact]
         public void TheErrorTypesAreKnown()
         {
             DocumentAnalysis a = Code(Users + """
@@ -480,11 +549,11 @@ namespace KScript.Language.Tests
 
             """;
 
-        private static List<string> Labels(string textWithCaret)
+        private static List<string> Labels(string textWithCaret, string file = "app.kscript")
         {
             int offset = textWithCaret.IndexOf('‸', StringComparison.Ordinal);
             string text = textWithCaret.Remove(offset, 1);
-            return Service.GetCompletions(Service.Analyze(text, Path.Combine(Folder, "app.kscript")), offset).Select(i => i.Label).ToList();
+            return Service.GetCompletions(Service.Analyze(text, Path.Combine(Folder, file)), offset).Select(i => i.Label).ToList();
         }
 
         [Fact]

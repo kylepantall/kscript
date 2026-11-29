@@ -90,6 +90,20 @@ namespace KScript.Metadata
 
         public IReadOnlyList<string> MustBeInside { get; init; }
 
+        /// <summary>
+        /// True if only its steps go directly inside it: the elements that name it in <see cref="MustBeInside"/>. A
+        /// Migration holds CreateTable, AddField and the other steps; a CreateTable holds Field, Index and Key. Other
+        /// statements, variables and commands are an error there (<see cref="ContentRules.OnlySteps"/>), and the
+        /// editor suggests only the steps.
+        /// </summary>
+        public bool StepsOnly { get; init; }
+
+        /// <summary>
+        /// The step of a <see cref="StepsOnly"/> element that holds ordinary code (Run in a migration), which the error
+        /// for code written beside the steps points to. Null when it has none.
+        /// </summary>
+        public string CodeStep { get; init; }
+
         /// <summary>True if <see cref="MustBeInside"/> may be any ancestor (a route inside an &lt;if&gt;), not only the parent.</summary>
         public bool InsideAnyAncestor { get; init; }
 

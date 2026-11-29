@@ -542,6 +542,7 @@ namespace KScript.Language.Analysis
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.PlannedFeature, $"@{writtenName}() is planned but not built yet, so it can't run.");
             ReportDeprecatedCall(command, $"@{writtenName}", nameSpan, count >= 0 ? arguments : null, piped, region);
             if (command.KeepsBareWords) KeepBareWords(arguments);
+            if (DataTables.IsDb(command)) CheckDbTable(arguments, region);
             if (command.Package == "KScript.Data" && command.Name == "sql")
             {
                 CheckSqlTextIsNotFilledIn(arguments, region);

@@ -291,12 +291,76 @@ public sealed class TestSelectionTests : IDisposable
             TestCommand.WatchQuietMilliseconds = 300;
         }
         Assert.Equal(0, await watching);
+    }
 
-        static async Task Until(Func<bool> done)
+    [Fact]
+    public async Task Watch_redraws_each_run_in_place_at_a_terminal_and_appends_otherwise()
+    {
+        Test();
+        TestCommand.WatchQuietMilliseconds = 50;
+        try
         {
-            for (int i = 0; i < 400 && !done(); i++) await Task.Delay(50);
-            Assert.True(done());
+            foreach (bool colour in new[] { true, false })
+            {
+                var output = new StringWriter { NewLine = "\n" };
+                var shared = TextWriter.Synchronized(output);
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                Task<int> watching = Task.Run(() => TestCommand.Run(new[] { "--watch" }, shared, shared, stop.Token, colour, site.Root));
+                await Until(() => output.ToString().Contains("Watching for changes"));
+                Assert.Equal(-1, output.ToString().IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal));
+                Edit("services/billing.kscript", colour ? "* 2" : "* 2 + 0", colour ? "* 2 + 0" : "* 2");
+                await Until(() => output.ToString().Split("Watching for changes").Length == 3);
+                stop.Cancel();
+                Assert.Equal(0, await watching);
+
+                // At a terminal the screen is cleared before each later run, so the summary shows once; otherwise runs pile up.
+                string text = output.ToString();
+                int clear = text.IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal);
+                Assert.Equal(colour, clear >= 0);
+                if (colour) Assert.True(clear < text.IndexOf("Changed: services/billing.kscript", StringComparison.Ordinal));
+                Assert.Equal(2, text.Split("Duration:").Length - 1);
+            }
         }
+        finally
+        {
+            TestCommand.WatchQuietMilliseconds = 300;
+        }
+    }
+
+    [Fact]
+    public void Every_test_that_uses_the_test_database_reruns_when_a_migration_changes()
+    {
+        using var data = new TempSite(
+            ("kscript.json", "{ \"name\": \"shop\" }"),
+            ("models/product.kscript", "import KScript.Data\n\n/// Something sold.\nmodel Product {\n  name: string\n}\n"),
+            ("database/migrations/2026_11_22_000000_create_products.kscript",
+                "import KScript.Data\n\nMigration {\n  CreateTable(name: 'products') {\n    Field(name: 'id', type: int, key, auto)\n    Field(name: 'name', type: string)\n  }\n}\n"),
+            ("tests/product.test.kscript",
+                "import KScript.Data\nimport \"../models/product.kscript\"\n\n"
+                + "test(name: \"saves\") {\n  Product->create(name: 'Tea')\n  expect(Product->count(), equals: 1)\n}\n\n"
+                + "test(name: \"starts empty\") {\n  expect(Product->count(), equals: 0)\n}\n"),
+            ("tests/math.test.kscript", "test(name: \"adds\") {\n  expect(1 + 1, equals: 2)\n}\n"));
+        (int Code, string Out) Run()
+        {
+            var o = new StringWriter { NewLine = "\n" };
+            int code = TestCommand.Run(Array.Empty<string>(), o, o, default, false, data.Root);
+            return (code, o.ToString());
+        }
+
+        var first = Run();
+        Assert.True(first.Code == 0, first.Out);
+        Assert.Equal(3, Ran(first.Out).Count);
+        Assert.Empty(Ran(Run().Out));
+
+        string migration = Path.Combine(data.Root, "database", "migrations", "2026_11_22_000000_create_products.kscript");
+        File.WriteAllText(migration, File.ReadAllText(migration).Replace("type: string)", "type: string, max: 50)"));
+        Assert.Equal(new[] { "saves", "starts empty" }, Ran(Run().Out));
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (int i = 0; i < 400 && !done(); i++) await Task.Delay(50);
+        Assert.True(done());
     }
 
     [Fact]

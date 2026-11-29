@@ -42,6 +42,35 @@ namespace KScript.Language.Analysis
                 $"This argument needs {expected}, but its type is {shape.Display()}.");
         }
 
+        /// <summary>
+        /// <c>@db('posts')</c>: a blank table name is an error, as at run time. A name no migration or model makes is
+        /// a warning (with the closest one) when every table the project's saved files make is known, since a
+        /// database can hold tables made some other way.
+        /// </summary>
+        private void CheckDbTable(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region)
+        {
+            if (DataTables.TableArgument(arguments) is not ArgumentNode argument) return;
+            TextSpan span = region.Source.ToSource(argument.Value.Span);
+            if (argument.Value is LiteralNode { Kind: LiteralKind.String, Template: null } text && string.IsNullOrWhiteSpace(text.Value))
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, "A table name cannot be blank. Write the table's name: @db('posts').");
+                return;
+            }
+            string table = DataTables.TableName(argument);
+            if (table == null || !result.ReadsDisk) return;
+            var known = DataTables.Known(result, span.Start, out bool complete);
+            if (!complete || known.Count == 0 || known.ContainsKey(table)) return;
+            string[] names = known.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            string close = Suggestions.Closest(table, names);
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownColumn,
+                $"No migration or model makes a table '{table}'." + (close != null ? $" Did you mean {close}?" : $" The tables are: {string.Join(", ", names)}."),
+                close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(Inner(span, argument.Value, table), close)) });
+        }
+
+        /// <summary>The span of the name itself inside a quoted argument.</summary>
+        private static TextSpan Inner(TextSpan span, ExprNode value, string name) =>
+            value is LiteralNode ? new TextSpan(span.Start + 1, name.Length) : span;
+
         private static bool IsModelMixin(MarkupElement model) => IsYes(model.GetAttributeValue("mixin"));
 
         private readonly Dictionary<MarkupElement, IReadOnlyDictionary<string, string>> effectiveModelOptions = new();
@@ -227,8 +256,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void CheckTableColumns(MarkupElement e, MarkupAttribute attribute, AttributeInfo info)
         {
-            bool disk = files is not EmptyFileSystem && result.Path != null;
-            List<TableColumn> columns = ColumnNames.For(e, info, result.Path, disk, out string table, out bool complete);
+            List<TableColumn> columns = ColumnNames.For(e, info, result.Path, result.ReadsDisk, out string table, out bool complete);
             if (columns == null) return;
             string[] known = columns.Select(c => c.Name).Distinct(StringComparer.Ordinal).ToArray();
             foreach ((string name, TextSpan span) in ColumnNames.Names(attribute, info))
