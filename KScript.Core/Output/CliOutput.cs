@@ -132,6 +132,23 @@ namespace KScript.Output
             return 80;
         }
 
+        /// <summary>
+        /// True when output can be redrawn in place (a terminal with ANSI on), so a watching command clears the
+        /// screen for each run instead of adding to the scrollback. False for pipes, CI logs and --no-ansi.
+        /// </summary>
+        public bool Redraws => Style.Enabled;
+
+        /// <summary>The escapes that clear the screen and its scrollback and put the cursor at the top left.</summary>
+        public const string ClearScreenCode = "\u001b[2J\u001b[3J\u001b[H";
+
+        /// <summary>Clears the screen when output <see cref="Redraws"/>; returns false (and writes nothing) otherwise.</summary>
+        public bool ClearScreen()
+        {
+            if (!Redraws) return false;
+            Writer.Write(ClearScreenCode);
+            return true;
+        }
+
         #region Lines
 
         public void Line(string text = "") => Writer.WriteLine(text ?? string.Empty);

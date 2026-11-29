@@ -710,6 +710,7 @@ namespace KScript.Data
         #region Test databases
 
         private const string TestKey = "KScript.Data.TestDatabase";
+        private const string TestBuiltFromKey = "KScript.Data.TestDatabase.BuiltFrom";
 
         /// <summary>
         /// The main database of a test file under kscript test: with test.database memory (the default), a new SQLite
@@ -720,7 +721,12 @@ namespace KScript.Data
         {
             lock (host.Items)
             {
-                if (host.Items.TryGetValue(TestKey, out object made)) return made as Database;
+                if (host.Items.TryGetValue(TestKey, out object made))
+                {
+                    // Every test that uses the database depends on what made it, not only the one that made it.
+                    if (host.Items.TryGetValue(TestBuiltFromKey, out object from)) KScript.Runtime.Dependencies.DependencyTrace.Current?.AddAll(from as KScript.Runtime.Dependencies.DependencySet);
+                    return made as Database;
+                }
                 ProjectConfig project = ProjectConfig.FindAndLoad(folder);
                 if (project?.Test.Database == "config")
                 {
@@ -729,6 +735,11 @@ namespace KScript.Data
                 }
                 Database db = InMemory(host, "memory, for " + Path.GetFileName(host.TestFile));
                 host.Items[TestKey] = db;
+                // What the database was made from (the migrations, or the models), so kscript test reruns the tests
+                // that use it when one of those changes.
+                var outer = KScript.Runtime.Dependencies.DependencyTrace.Current;
+                var builtFrom = new KScript.Runtime.Dependencies.DependencySet();
+                KScript.Runtime.Dependencies.DependencyTrace.Current = builtFrom;
                 try
                 {
                     new Migrations.Migrator(project?.Directory ?? folder, host, project).Build();
@@ -738,6 +749,12 @@ namespace KScript.Data
                     host.Items.Remove(TestKey);
                     throw;
                 }
+                finally
+                {
+                    KScript.Runtime.Dependencies.DependencyTrace.Current = outer;
+                    outer?.AddAll(builtFrom);
+                }
+                host.Items[TestBuiltFromKey] = builtFrom;
                 return db;
             }
         }
