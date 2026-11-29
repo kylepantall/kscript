@@ -324,7 +324,7 @@ public class TypedJsonTests
     [InlineData("<type name=\"T\"><field name=\"a\" optional=\"maybe\" /></type>", "optional=\"maybe\" should be true or false.")]
     [InlineData("<type name=\"T\"><field name=\"a\" value=\"1\" from=\"b\" /></type>", "it can't also have from or default")]
     [InlineData("<type name=\"T\"><field name=\"a\" value=\"1\" default=\"2\" /></type>", "it can't also have from or default")]
-    [InlineData("<field name=\"a\" />", "<field> must be inside <type>, <error>, <model>, <job> or <construct>.")]
+    [InlineData("<field name=\"a\" />", "<field> must be inside <type>, <error>, <model>, <job>, <event> or <construct>.")]
     [InlineData("<type name=\"T\"><if test=\"yes\"><field name=\"a\" /></if></type>", "<type> can only hold <field>, <construct>, <validate>, <normalize> and <fn> elements, not <if>.")]
     public void DeclarationMistakesAreExplained(string body, string expected)
     {

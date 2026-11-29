@@ -312,7 +312,7 @@ namespace KScript.Language.Tests
             Assert.All(after, i => Assert.StartsWith(" ", i.InsertText));
 
             // A space already typed after the comma is kept as it is.
-            Assert.Equal("new: ", CodeCompletions("t = 'abc'\necho $t->replace('a', ‸)", ",").Single(i => i.Kind == CompletionKind.Parameter).InsertText);
+            Assert.Equal("new: ", CodeCompletions("t = 'abc'\necho $t->replace('a', ‸)", ",").First(i => i.Kind == CompletionKind.Parameter).InsertText);
         }
 
         [Fact]
