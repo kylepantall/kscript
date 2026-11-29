@@ -31,6 +31,8 @@ namespace KScript.Metadata
         public const string LoopbackJsonConnection = "loopback_json_connection";
         public const string LoopbackJsonStream = "loopback_json_stream";
         public const string Chat = "chat";
+        public const string FakeLlm = "fake_llm";
+        public const string ProgressBar = "progress_bar";
         public const string Config = "config";
         public const string Logger = "logger";
         public const string Element = "element";

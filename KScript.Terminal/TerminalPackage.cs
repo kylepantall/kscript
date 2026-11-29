@@ -48,12 +48,34 @@ namespace KScript.Terminal
             p.Element(new ElementInfo("menu", "Shows a numbered list and stores the chosen item. The element text is the title.", ContentKind.Template,
                 new A("into", K.DeclareVariable, "The variable that receives the chosen item.", true),
                 new A("options", K.Expression, "The choices: a list, or a map (the key is shown, the value is stored).", true),
-                new A("at", K.DeclareVariable, "A variable for the chosen position, from 0."))
+                new A("at", K.DeclareVariable, "A variable for the chosen position, from 0 (a list of positions with multiple)."),
+                new A("multiple", K.Bool, "true lets the answer pick several, such as 1, 3: the variable is then a list of the chosen items, in the menu's order."))
             {
                 Context = ElementContext.Script,
                 HtmlWins = true,
-                Example = "<menu into=\"choice\" options=\"['Settings', 'Exit']\">What next?</menu>",
+                Example = "<menu into=\"choice\" options=\"['Settings', 'Exit']\">What next?</menu>\n<menu into=\"toppings\" options=\"['Cheese', 'Ham', 'Olives']\" multiple=\"true\">Toppings?</menu>",
             }, Menu);
+
+            p.Element(new ElementInfo("progress", "Shows a progress bar for work done in steps, and stores it: $bar->advance() moves it on. The element text is its label. At a terminal it is redrawn in place; piped output gets one line when it is done.", ContentKind.Template,
+                new A("into", K.DeclareVariable, "The variable that receives the bar.", true),
+                new A("total", K.Expression, "How many steps there are, such as $files->count().", true))
+            {
+                Context = ElementContext.Script,
+                HtmlWins = true,
+                DeclaresType = KType.ProgressBar,
+                Example = "<let name=\"files\" value=\"['a.csv', 'b.csv', 'c.csv']\" />\n<progress into=\"bar\" total=\"$files->count()\">Importing</progress>\n<for each=\"file\" in=\"$files\">\n  <do>$bar->advance()</do>\n</for>",
+            }, run =>
+            {
+                double total = Values.ToNumber(run.Eval("total"), run.Module.ArgumentHint("progress", "total"));
+                if (total < 0 || double.IsNaN(total)) throw run.Error($"<progress> needs a total of 0 or more, not {Values.FormatNumber(total)}.", "total", "Argument");
+                run.Scope.Declare(run.VariableName("into"), new ProgressBar(run.Host, run.HasContent ? run.Text().Trim() : "Working", total));
+                return null;
+            });
+            p.Method(KType.ProgressBar, "advance", "by?: number", "Moves the bar on by a number of steps (1 by default) and returns it. Reaching the total finishes the bar.", KType.ProgressBar,
+                (t, c) => ((ProgressBar)t).TryCallMethod(c, "advance", out object r) ? r : null);
+            p.Field(KType.ProgressBar, "current", KType.Number, "How many steps are done.");
+            p.Field(KType.ProgressBar, "total", KType.Number, "How many steps there are.");
+            p.Field(KType.ProgressBar, "label", KType.String, "The bar's label.");
 
             p.Element(new ElementInfo("confirm", "Asks a yes/no question and stores true or false.", ContentKind.Template,
                 new A("into", K.DeclareVariable, "The variable that receives the answer.", true),
@@ -252,6 +274,7 @@ namespace KScript.Terminal
         /// <summary>Usage examples, shown in hover and run by kscript docs.</summary>
         private static void RegisterExamples(PackageBuilder p)
         {
+            p.Examples(("progress_bar->advance", "<progress into=\"bar\" total=\"10\">Copying</progress>\n<do>$bar->advance(4)</do>\n<do>$bar->advance(6)</do>"));
             p.Examples(
                 ("@bold", "@bold('Important')"),
                 ("@dim", "@dim('(optional)')"),
@@ -357,6 +380,7 @@ namespace KScript.Terminal
         private static bool? Menu(ElementRun run)
         {
             string name = run.VariableName("into");
+            bool multiple = run.Flag("multiple", false);
             object options = run.Eval("options");
             List<(string Label, object Value)> choices = options switch
             {
@@ -371,9 +395,21 @@ namespace KScript.Terminal
             {
                 if (title != null) run.Host.WriteLine(title);
                 for (int i = 0; i < choices.Count; i++) run.Host.WriteLine($"  {i + 1}. {choices[i].Label}");
-                run.Host.Write("> ");
+                run.Host.Write(multiple ? "Choose any, such as 1, 3 > " : "> ");
                 string answer = Read(run, false) ?? throw run.Error($"<menu into=\"{name}\"> reached the end of the input with no answer.", null, "Input");
                 answer = answer.Trim();
+                if (multiple)
+                {
+                    List<int> picked = Picks(answer, choices.Select(c => c.Label).ToList());
+                    if (picked != null)
+                    {
+                        run.Scope.Declare(name, picked.Select(i => choices[i].Value).ToList());
+                        if (run.Has("at")) run.Scope.Declare(run.VariableName("at"), picked.Select(i => (object)(double)i).ToList());
+                        return null;
+                    }
+                    run.Host.WriteLine($"Please choose numbers from 1 to {choices.Count}, such as 1, 3.");
+                    continue;
+                }
                 int index = -1;
                 if (int.TryParse(answer, out int n) && n >= 1 && n <= choices.Count) index = n - 1;
                 else index = choices.FindIndex(c => string.Equals(c.Label, answer, StringComparison.OrdinalIgnoreCase));
@@ -386,6 +422,19 @@ namespace KScript.Terminal
                 run.Host.WriteLine($"Please choose a number from 1 to {choices.Count}.");
             }
             throw run.Error("No valid choice after 100 tries.", null, "Input");
+        }
+
+        /// <summary>The positions an answer to a multiple menu picks ("1, 3", "1 3" or labels), in the menu's order, or null when one isn't a choice. An empty answer picks none.</summary>
+        private static List<int> Picks(string answer, List<string> labels)
+        {
+            var picked = new SortedSet<int>();
+            foreach (string part in answer.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int index = int.TryParse(part, out int n) && n >= 1 && n <= labels.Count ? n - 1 : labels.FindIndex(l => string.Equals(l, part, StringComparison.OrdinalIgnoreCase));
+                if (index < 0) return null;
+                picked.Add(index);
+            }
+            return picked.ToList();
         }
 
         private static bool? Confirm(ElementRun run)
