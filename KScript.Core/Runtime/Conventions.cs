@@ -481,7 +481,8 @@ namespace KScript.Runtime
         {
             string problem = CallableName(package, c) ?? (SaysColour(c.Name) ? Color(package, Show(c), c.Name) : null) ?? RetiredCallable(package, c) ?? Count(package, c) ?? AnswersTrueOrFalse(package, c)
                 ?? QuestionGivesTrueOrFalse(package, c) ?? KeyedVerb(package, c) ?? Flush(package, c) ?? SecondName(package, c)
-                ?? (SaysYesOrNo(c.Description) ? TrueAndFalse(package, Show(c), c.Description) : null) ?? StartsWithTrue(package, c);
+                ?? (SaysYesOrNo(c.Description) ? TrueAndFalse(package, Show(c), c.Description) : null) ?? StartsWithTrue(package, c)
+                ?? (SelfType.Problem(c) is string self ? Said(package, Show(c), self) : null);
             if (problem != null) return problem;
             foreach (Signature s in c.Signatures)
             {

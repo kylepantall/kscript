@@ -380,19 +380,23 @@ namespace KScript.Language.Features
         private List<CompletionItem> ColumnCompletions(DocumentAnalysis analysis, ExpressionRegion region, ExprNode node, HashSet<string> named, TextSpan replace)
         {
             var items = new List<CompletionItem>();
-            if (node is not MethodCallNode m || DataColumns.RecordOf(InferAt(analysis, region, m.Target)) is not TypeShape record)
+            if (node is not MethodCallNode m || InferAt(analysis, region, m.Target) is not TypeShape receiver || DataColumns.RecordOf(receiver) is not TypeShape record)
             {
                 return items;
             }
-            bool bare = DataColumns.Bare.Contains(m.Name) || DataColumns.Relations.Contains(m.Name);
-            bool asNamed = DataColumns.Named.Contains(m.Name) && !bare;
+            string type = new TypeInference(Catalog, analysis).ReceiverType(m.Name, receiver);
+            CallableInfo method = Catalog.GetMethods(m.Name, type).FirstOrDefault(c => c.Package == "KScript.Data");
+            var uses = (method?.Signatures.FirstOrDefault()?.Parameters ?? Array.Empty<ParameterInfo>()).Select(DataColumns.Use).ToList();
+            bool relations = uses.Contains(ColumnUse.Relation);
+            bool bare = relations || uses.Contains(ColumnUse.Field);
+            bool asNamed = uses.Contains(ColumnUse.Value) && !bare;
             if (!bare && !asNamed)
             {
                 return items;
             }
             foreach (FieldInfo field in record.Fields.Values)
             {
-                if (named.Contains(field.Name) || DataColumns.Relations.Contains(m.Name) != DataColumns.IsRelation(field))
+                if (named.Contains(field.Name) || relations != DataColumns.IsRelation(field))
                 {
                     continue;
                 }
