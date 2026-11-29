@@ -53,7 +53,7 @@ const fixtures = [
     fixedOutput: 'c',
     runtimeError: { entry: 'import-cycle/a.kscript', message: /Import: a\.kscript imports this script back/ },
     diagnostics: [{ code: 'KS3011', severity: 1, anchor: 'a.kscript', message: /imports this script back/ }],
-    fix: (text) => text.replace('import "a.kscript"\n\n', ''),
+    fix: (text) => text.replace(/import "a\.kscript"\r?\n\r?\n/, ''),
   },
 ];
 
