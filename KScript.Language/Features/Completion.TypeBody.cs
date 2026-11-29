@@ -72,6 +72,22 @@ namespace KScript.Language.Features
             List<CompletionItem> items = new List<CompletionItem>();
             items.Add(BodyRuleItem("validate", replace, "1"));
             items.Add(BodyFnItem(replace));
+            // The lifecycle hooks the model doesn't have yet, each ready to fill in.
+            var declared = model.ChildElements.Where(c => c.Name == "fn").Select(c => c.GetAttributeValue("name")?.Trim()).ToHashSet(StringComparer.Ordinal);
+            foreach ((string hook, string description) in KScript.Data.ModelHooks.All.Where(h => !declared.Contains(h.Name)))
+            {
+                items.Add(new CompletionItem
+                {
+                    Label = "fn " + hook,
+                    Kind = CompletionKind.Function,
+                    Detail = "model hook",
+                    Documentation = description,
+                    InsertText = "fn " + hook + "() {\n\t$0\n}",
+                    IsSnippet = true,
+                    ReplaceSpan = replace,
+                    FilterText = hook,
+                });
+            }
             return items;
         }
 

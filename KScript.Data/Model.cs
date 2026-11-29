@@ -504,6 +504,11 @@ namespace KScript.Data
             }
 
             foreach (FieldDefinition f in type.Fields.Where(f => !f.Optional && !f.Computed)) model.Required.Add(f.Name);
+            foreach ((string hook, _) in ModelHooks.All)
+            {
+                if (type.OwnMethods.TryGetValue(hook, out MarkupElement fn) && fn.GetAttributeValue("params") is string p && p.Trim().Length > 0)
+                    throw new KScriptException(ModelHooks.TakesNothing(hook), "Syntax") { Offset = fn.NameSpan.Start };
+            }
             type.Kind = "model";
             type.RecordKind = "record";
             model.Interpreter = run.Interpreter;

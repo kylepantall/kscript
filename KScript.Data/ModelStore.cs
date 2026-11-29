@@ -114,9 +114,7 @@ namespace KScript.Data
             foreach (var kv in hashes) check[kv.Key] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
             var record = (Record)Shapes.MapAs(interpreter, check, model.Type, $"The {model.Name}");
             foreach (var kv in hashes) record[kv.Key] = kv.Value;
-            Records.Link(model, record);
-            Records.Insert(call, model, record);
-            return record;
+            return Records.Save(call, record);
         });
 
         /// <summary>Sets fields of a record (null clears one) and saves the ones that changed.</summary>

@@ -61,7 +61,10 @@ namespace KScript.Data
 
         public Record Parent { get; private init; }
 
-        public string TypeName => KType.Query;
+        /// <summary>The columns of <c>->group_by()</c>: the query's totals are worked out for each group of rows with the same values.</summary>
+        public IReadOnlyList<SqlColumn> GroupBy { get; private init; } = Array.Empty<SqlColumn>();
+
+        public string TypeName => GroupBy.Count > 0 ? KType.GroupedQuery : KType.Query;
 
         public string ToText() => "query on " + Table + ": " + SelectStatement().Text;
 
@@ -114,6 +117,11 @@ namespace KScript.Data
         public Query Locking(string mode, bool skip) => this with { LockMode = mode ?? LockMode ?? "update", SkipLocked = skip || SkipLocked };
 
         public Query Of(Relation relation, Record parent) => this with { Relation = relation, Parent = parent };
+
+        public Query Grouping(IReadOnlyList<SqlColumn> columns) => this with { GroupBy = GroupBy.Concat(columns).ToList() };
+
+        /// <summary><c>->in_random_order()</c>: the rows in a new order each time.</summary>
+        public Query Shuffled() => OrderBy(new SqlRaw(Database.Dialect.Random), false);
 
         public Query Loading(string path, ICallable constrain)
         {
@@ -293,6 +301,73 @@ namespace KScript.Data
             if (raw == null) return null;
             if (function == "AVG") return Convert.ToDouble(raw, CultureInfo.InvariantCulture);
             // ->min() and ->max() are a value of the column: a number, a date, text.
+            return Rows.FromDb(raw, c.Column, call.Interpreter);
+        }
+
+        /// <summary>
+        /// A total for each group of <c>->group_by()</c>: <c>{ open: 3, paid: 5 }</c>, keyed by each group's value (an
+        /// empty value is ''), and a map in a map for each further column. COUNT has no column.
+        /// </summary>
+        public Dictionary<string, object> Grouped(CallContext call, string function, string column)
+        {
+            Dialect d = Database.Dialect;
+            SqlColumn c = column == null ? null : ColumnNamed(column, $" for ->{Method(function)}()");
+            SqlExpr aggregate = c == null ? new SqlCall("COUNT") : new SqlCall(function, c);
+            var keys = new SqlWriter(d);
+            for (int i = 0; i < GroupBy.Count; i++)
+            {
+                if (i > 0) keys.Append(", ");
+                keys.Name(GroupBy[i].Name);
+            }
+            string groups = keys.Build().Text;
+            SqlStatement statement;
+            if (Limit != null || Offset != null || Distinct)
+            {
+                SqlStatement inner = (this with { Counts = Array.Empty<(string, ICallable)>(), GroupBy = Array.Empty<SqlColumn>() }).SelectStatement();
+                string head = new SqlWriter(d).Expr(aggregate).Build().Text;
+                statement = new SqlStatement($"SELECT {groups}, {head} AS v FROM ({inner.Text}) AS q GROUP BY {groups} ORDER BY {groups}", inner.Parameters);
+            }
+            else
+            {
+                var w = new SqlWriter(d).Append("SELECT ").Append(groups).Append(", ").Expr(aggregate).Append(" AS v FROM ").Name(Table);
+                WriteWhere(w);
+                w.Append(" GROUP BY ").Append(groups).Append(" ORDER BY ").Append(groups);
+                statement = w.Build();
+            }
+            var result = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (Dictionary<string, object> row in Database.Rows(call.Interpreter, statement, Table))
+            {
+                Dictionary<string, object> at = result;
+                for (int i = 0; i < GroupBy.Count; i++)
+                {
+                    object raw = row[GroupBy[i].Name];
+                    object value = raw is null or DBNull ? null : GroupBy[i].Column != null ? Rows.FromDb(raw, GroupBy[i].Column, call.Interpreter) : Rows.Plain(raw);
+                    string key = value == null ? string.Empty : Values.ToStr(value);
+                    if (i == GroupBy.Count - 1)
+                    {
+                        at[key] = Total(call, function, c, row["v"]);
+                        break;
+                    }
+                    if (at.GetValueOrDefault(key) is not Dictionary<string, object> inner)
+                    {
+                        inner = new Dictionary<string, object>(StringComparer.Ordinal);
+                        at[key] = inner;
+                    }
+                    at = inner;
+                }
+            }
+            return result;
+        }
+
+        private static string Method(string function) => function switch { "AVG" => "average", _ => function.ToLowerInvariant() };
+
+        /// <summary>One group's total as the whole query's would be: a number for COUNT, SUM and AVG, the column's value for MIN and MAX.</summary>
+        private static object Total(CallContext call, string function, SqlColumn c, object raw)
+        {
+            if (raw is DBNull) raw = null;
+            if (function is "COUNT" or "SUM") return raw == null ? 0.0 : Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+            if (raw == null) return null;
+            if (function == "AVG") return Convert.ToDouble(raw, CultureInfo.InvariantCulture);
             return Rows.FromDb(raw, c.Column, call.Interpreter);
         }
 

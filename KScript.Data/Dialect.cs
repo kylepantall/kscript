@@ -70,6 +70,9 @@ namespace KScript.Data
         public virtual string Lock(string mode, bool skipLocked) =>
             (mode == "share" ? " FOR SHARE" : " FOR UPDATE") + (skipLocked ? " SKIP LOCKED" : string.Empty);
 
+        /// <summary>A random number per row, for ORDER BY: <c>->in_random_order()</c>.</summary>
+        public virtual string Random => "RANDOM()";
+
         /// <summary>A function's name in this database: LENGTH counts characters everywhere.</summary>
         public virtual string Function(string name) => name;
 

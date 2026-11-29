@@ -212,11 +212,28 @@ namespace KScript.Data
             new("with_trashed", "", "For models that extend SoftDeletes: keeps the deleted records, which queries leave out by default.", KType.Query, (q, c) => q.WithTrashed("with")),
             new("only_trashed", "", "For models that extend SoftDeletes: reads only the deleted records.", KType.Query, (q, c) => q.WithTrashed("only")),
             new("lock_for_update", "", "Locks the rows read until the transaction ends, so nobody else changes them first. Use it inside a transaction. On SQLite, which locks the whole database for a transaction's writes instead, it changes nothing.", KType.Query, (q, c) => q.Locking("update", false)),
+            new("in_random_order", "", "Reads the rows in a random order, a new one each time: `Quote->in_random_order()->first()`.", KType.Query, (q, c) => q.Shuffled()),
+            new("group_by", "columns...: Self.fields", "Splits the rows into groups with the same values in these columns, for totals per group: `Order->group_by(status)->count()` gives { open: 3, paid: 5 }. With two columns each total is in a map in a map.", KType.GroupedQuery,
+                (q, c) =>
+                {
+                    if (q.Withs.Count > 0 || q.Counts.Count > 0) throw new KScriptException("->group_by() gives totals per group, not records, so it can't follow ->with() or ->with_count().", "Argument");
+                    List<SqlColumn> columns = Flatten(c.Args).Select(a => q.ColumnNamed(Word(a, "->group_by()"), " for ->group_by()")).ToList();
+                    if (columns.Count == 0) throw new KScriptException("->group_by() needs a column: ->group_by(status), or ->group_by(status, customer).", "Argument");
+                    return q.Grouping(columns);
+                }, Bare: true),
             new("skip_locked", "", "With ->lock_for_update(): skips rows another transaction has locked, instead of waiting. Good for taking jobs from a queue. On SQLite, which has no row locks, it changes nothing.", KType.Query, (q, c) => q.Locking(null, true)),
 
             new("get", "", "Runs the query: a list of records (maps, for a table with no model).", "Self[]", (q, c) => q.Get(c)),
             new("first", "", "The first row, or null when none match.", "Self?", (q, c) => q.First(c)),
             new("first_or_fail", "", "The first row, or a ModelNotFound error (a 404 in a route) when none match.", "Self", (q, c) => q.FirstOrFail(c)),
+            new("sole", "", "The one row that matches: a ModelNotFound error (a 404 in a route) when none do, and a MultipleRecordsFound error when more than one does.", "Self",
+                (q, c) =>
+                {
+                    List<object> rows = (q.Limit == null ? q.Taking(2) : q).Get(c);
+                    if (rows.Count == 0) throw Records.NotFound(q.Model, q.Table, null);
+                    if (rows.Count > 1) throw new KScriptException($"More than one {q.Model?.Name ?? "row in " + q.Table} matches, and ->sole() expects exactly one.", "MultipleRecordsFound");
+                    return rows[0];
+                }),
             new("find", "id", "The record with this key, or null.", "Self?", (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).First(c) : null),
             new("find_or_fail", "id", "The record with this key, or a ModelNotFound error (a 404 in a route).", "Self", (q, c) => KeyFor(q, c.Arg(0), out object id) ? q.ById(id).FirstOrFail(c, c.Arg(0)) : throw Records.NotFound(q.Model, q.Table, c.Arg(0))),
             new("exists", "", "True when any row matches.", KType.Bool, (q, c) => q.Exists(c)),
@@ -341,9 +358,27 @@ namespace KScript.Data
                 {
                     Dictionary<string, object> match = c.Map(0);
                     if (match.Count > 0 && q.And(q.Equalities(match, "first_or_create")).First(c) is object found) return found;
-                    var values = new Dictionary<string, object>(match, StringComparer.Ordinal);
-                    if (c.Has(1) && c.Arg(1) != null) foreach (KeyValuePair<string, object> kv in c.Map(1)) values[kv.Key] = kv.Value;
-                    return Records.Create(c, q.Model, values);
+                    return Records.Create(c, q.Model, Merged(match, c.Has(1) && c.Arg(1) != null ? c.Map(1) : null));
+                }),
+            new("first_or_new", "match: map, values?: map", "The first record that matches, or a new one made from both maps that isn't saved yet: call ->save() to keep it.", "Self",
+                (q, c) =>
+                {
+                    Dictionary<string, object> match = c.Map(0);
+                    if (match.Count > 0 && q.And(q.Equalities(match, "first_or_new")).First(c) is object found) return found;
+                    return Records.Prepare(c, q.Model, Merged(match, c.Has(1) && c.Arg(1) != null ? c.Map(1) : null));
+                }),
+            new("update_or_create", "match: map, values?: map", "Updates the first record that matches with the values, or makes one from both maps. Returns the record: `Product->update_or_create({ sku: $item.sku }, { price: $item.price })`.", "Self",
+                (q, c) =>
+                {
+                    Dictionary<string, object> match = c.Map(0);
+                    Dictionary<string, object> values = c.Has(1) && c.Arg(1) != null ? c.Map(1) : new Dictionary<string, object>(StringComparer.Ordinal);
+                    Database db = q.Database;
+                    return db.InTransaction(c.Interpreter, () =>
+                    {
+                        if (match.Count > 0 && q.And(q.Equalities(match, "update_or_create")).First(c) is Record found)
+                            return values.Count == 0 ? found : Records.Update(c, found, values);
+                        return Records.Create(c, q.Model, Merged(match, values));
+                    });
                 }),
             new("query", "", "A query on the model with no conditions yet, to build on.", KType.Query, (q, c) => q),
             new("fake", "values...: Self", "Saves a record with made-up values for the fields that need one, and these values: `User->fake(role: 'admin')`. Optional fields and fields with defaults are left to the model, and a required relation gets a fake record too. For tests and seeders.", "Self",
@@ -363,8 +398,30 @@ namespace KScript.Data
                 }, Bare: true),
         };
 
+        /// <summary>The values of a record made from a match and more values: both maps, the values winning.</summary>
+        private static Dictionary<string, object> Merged(Dictionary<string, object> match, Dictionary<string, object> values)
+        {
+            var all = new Dictionary<string, object>(match, StringComparer.Ordinal);
+            if (values != null) foreach (KeyValuePair<string, object> kv in values) all[kv.Key] = kv.Value;
+            return all;
+        }
+
+        /// <summary>The totals of a query split by ->group_by(): maps keyed by each group's value.</summary>
+        private static readonly QueryMethod[] GroupedMethods =
+        {
+            new("count", "", "How many rows each group has: `Order->group_by(status)->count()` gives { open: 3, paid: 5 }.", KType.Map, (q, c) => q.Grouped(c, "COUNT", null)),
+            new("sum", "column: Self.fields", "The total of a column in each group (0 for a group with only empty values).", KType.Map, (q, c) => q.Grouped(c, "SUM", Word(c.Arg(0), "->sum()")), Bare: true),
+            new("average", "column: Self.fields", "The average of a column in each group.", KType.Map, (q, c) => q.Grouped(c, "AVG", Word(c.Arg(0), "->average()")), Bare: true),
+            new("min", "column: Self.fields", "The smallest value of a column in each group.", KType.Map, (q, c) => q.Grouped(c, "MIN", Word(c.Arg(0), "->min()")), Bare: true),
+            new("max", "column: Self.fields", "The largest value of a column in each group.", KType.Map, (q, c) => q.Grouped(c, "MAX", Word(c.Arg(0), "->max()")), Bare: true),
+        };
+
         private static void RegisterQueries(PackageBuilder p)
         {
+            foreach (QueryMethod m in GroupedMethods)
+            {
+                p.Method(KType.GroupedQuery, m.Name, m.Params, m.Description, m.Returns, (t, c) => m.Run((Query)t, c)).Info.KeepsBareWords = m.Bare;
+            }
             foreach (QueryMethod m in QueryMethods)
             {
                 p.Method(KType.Query, m.Name, m.Params, m.Description, m.Returns, (t, c) => m.Run(QueryOf(t, c), c)).Info.KeepsBareWords = m.Bare;
@@ -423,6 +480,14 @@ namespace KScript.Data
                 }).Info.KeepsBareWords = true;
             p.Method(KType.Record, "is", "other", "True when the other record is the same row: a record of the same model with the same key, or that key itself. `$post.author->is(@user())`.", KType.Bool,
                 (t, c) => Records.IsSame(RecordOf(t, c), c.Arg(0)));
+            p.Method(KType.Record, "increment", "field: Self.fields, by?: number", "Adds to a number field in the database in one statement, so two requests at once both count, and sets the record's field to the new value (1 by default): `$post->increment(views)`. Returns the record.", KType.Record,
+                (t, c) => Records.Increment(c, RecordOf(t, c), Word(c.Arg(0), "->increment()"), c.Num(1, 1), "increment")).Info.KeepsBareWords = true;
+            p.Method(KType.Record, "decrement", "field: Self.fields, by?: number", "Takes away from a number field in the database in one statement and sets the record's field to the new value (1 by default). Returns the record.", KType.Record,
+                (t, c) => Records.Increment(c, RecordOf(t, c), Word(c.Arg(0), "->decrement()"), -c.Num(1, 1), "decrement")).Info.KeepsBareWords = true;
+            p.Method(KType.Record, "touch", "", "Sets updated_at to now and saves, for a model that extends Timestamps: a parent whose list changed shows it was updated. Returns the record.", KType.Record,
+                (t, c) => Records.Touch(c, RecordOf(t, c)));
+            p.Method(KType.Record, "replicate", "except?: Self.fields[]", "A copy of the record that isn't saved yet, without its key and timestamps (and the fields named in except): `$post->replicate(except: [slug])`. Call ->save() to keep it.", KType.Record,
+                (t, c) => Records.Replicate(c, RecordOf(t, c), c.Arg(0, "except") is object except ? Flatten(new[] { except }).Select(e => Word(e, "->replicate()")).ToList() : new List<string>())).Info.KeepsBareWords = true;
             p.Method(KType.Record, "is_saved", "", "True when the record is in the database: it was read from it or has been saved.", KType.Bool,
                 (t, c) => Records.State(RecordOf(t, c))?.Exists == true);
 

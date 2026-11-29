@@ -52,6 +52,9 @@ namespace KScript.Metadata
         public const string Model = "model";
         public const string Record = "record";
         public const string Query = "query";
+
+        /// <summary>A query split into groups by <c>->group_by(status)</c>: its totals are maps keyed by each group's value.</summary>
+        public const string GroupedQuery = "grouped_query";
         public const string Database = "database";
         public const string PasswordHash = "password_hash";
 
