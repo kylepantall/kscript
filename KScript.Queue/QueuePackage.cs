@@ -29,7 +29,7 @@ namespace KScript.Queueing
                 new A("timeout", K.Expression, "The longest one attempt may run, such as 30s or 5m. Past it the attempt stops with a JobTimeout error. Defaults to 60s.") { Type = Duration.TypeName },
                 new A("retry_until", K.Expression, "How long after it was dispatched it may still be retried, such as 1h.") { Type = Duration.TypeName },
                 new A("unique_for", K.Expression, "While a job with the same fields is waiting or running, another dispatch of it is dropped, for this long at most, such as 10m.") { Type = Duration.TypeName },
-                new A("unique_by", K.Text, "The fields that make two dispatches the same for unique_for: [user_id]. Defaults to all of them."),
+                new A("unique_by", K.Text, "The fields that make two dispatches the same for unique_for: [user_id]. Defaults to all of them.") { NameList = true, Type = "Self.fields[]" },
                 new A("retry_on", K.ErrorType, "Only errors of these types are retried: [Timeout, Network]. Others fail the job at once."),
                 new A("fail_on", K.ErrorType, "Errors of these types fail the job at once, without more tries: [Validation, NotFound]."),
                 new A("fields", K.Fields, "The fields on one line, like fn params: `user_id: int, email: email`. Bigger jobs list them one per line."),

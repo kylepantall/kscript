@@ -19,6 +19,7 @@ namespace KScript.Language.Analysis
     /// names the Fields of the CreateTable around it; <c>AddIndex(table: 'posts', columns: [...])</c> and
     /// <c>DropField(table: 'posts', name: ...)</c> name the columns posts has by then: what the project's earlier
     /// migrations make (or its models, for a table no migration makes yet), then each step above it in this file.
+    /// When the other attribute names a model (<c>ModelUpdate(model: Profile, fields: [...])</c>), its table is used.
     /// </summary>
     internal static class ColumnNames
     {
@@ -47,6 +48,12 @@ namespace KScript.Language.Analysis
                 complete = known.Complete;
                 foreach (var t in known.Tables)
                     tables[t.Key] = t.Value.Select(c => new TableColumn(c.Name, c.Type, null)).ToList();
+            }
+            // A model's name (ModelUpdate(model: Profile, fields: [...]), fields: model.fields[]) stands for its table.
+            if (char.IsUpper(table[0]))
+            {
+                if (!disk || path == null || !File.Exists(path) || !KnownColumns.Before(path).ModelTables.TryGetValue(table, out string modelTable)) return null;
+                table = modelTable;
             }
             var partial = new HashSet<string>(StringComparer.Ordinal);
             if (Ancestor(element, "Migration") is MarkupElement migration) Replay(migration, element, tables, partial);

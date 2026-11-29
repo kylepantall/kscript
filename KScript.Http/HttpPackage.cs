@@ -132,8 +132,8 @@ namespace KScript.Http
             p.Element(new ElementInfo("Resource", "The usual routes of a JSON resource, answered by the functions a controller script exports: index (GET path), store (POST path), show (GET path/{id}), update (PUT and PATCH path/{id}) and destroy (DELETE path/{id}). Functions the controller doesn't have get no route.", ContentKind.Empty,
                 new A("path", K.Text, "The resource's path, such as /people.", true) { Literal = true, Type = "slash_path" },
                 new A("to", K.Text, "The controller: the name a script is imported as (<import path=\"...\" as=\"people\" />).", true) { IsName = true },
-                new A("only", K.Text, "Only these actions: [index, show].") { NameList = true },
-                new A("except", K.Text, "All actions but these: [destroy].") { NameList = true },
+                new A("only", K.Text, "Only these actions: [index, show].") { NameList = true, Type = ResourceActionList },
+                new A("except", K.Text, "All actions but these: [destroy].") { NameList = true, Type = ResourceActionList },
                 new A("name", K.Text, "The route name prefix (people gives people.index, people.show...). The default is the controller's name."),
                 new A("param", K.Text, "The name of the path parameter, id by default."),
                 new A("model", K.Text, "The model the resource is about. Each action then asks the model's policy first: show asks read, store asks create, update asks update and destroy asks delete. index isn't asked, since it has no one record.") { IsName = true },
@@ -148,8 +148,8 @@ namespace KScript.Http
             p.Element(new ElementInfo("ModelUpdate", "Lets a named HTML model form edit selected fields of a record owned by the signed-in user.", ContentKind.Empty,
                 new A("name", K.Text, "The binding name used by <form model-update>.", true) { IsName = true },
                 new A("model", K.Text, "The model in the project's models folder.", true) { IsName = true },
-                new A("owner", K.Text, "The column holding the authenticated user's ID.", true) { IsName = true },
-                new A("fields", K.Text, "Writable model fields, for example [title, body].", true) { NameList = true },
+                new A("owner", K.Text, "The column holding the authenticated user's ID.", true) { IsName = true, Type = "model.fields" },
+                new A("fields", K.Text, "Writable model fields, for example [title, body].", true) { NameList = true, Type = "model.fields[]" },
                 Middleware("Additional authorization or other middleware for this binding."))
             {
                 Context = ElementContext.Script,
@@ -336,6 +336,9 @@ namespace KScript.Http
             }
             if (run.Flag("etag")) middleware.Add(new MiddlewareRef("etag", null, null));
         }
+
+        /// <summary>The type of only: and except:, a list of the actions: (index|create|...)[].</summary>
+        private static string ResourceActionList => "(" + KScript.Metadata.WordUnion.Write(ResourceActions.Select(r => r.Action)) + ")[]";
 
         private static readonly (string Action, string[] Methods, bool Member)[] ResourceActions =
         {
