@@ -108,7 +108,7 @@ import KScript.Storage
 
 ### Binary files, moving and copying
 
-`->read_bytes()` and `->write_bytes()` read and write any file, an image say, as a `base64` value. `->file()` gives a file in the folder as a [file value](language.md), with `.size`, `.modified`, `.mime` and the file methods. `->move()` and `->copy()` keep a file inside the folder, and `overwrite: true` replaces what is already there:
+`->read_bytes()` and `->write_bytes()` read and write any file, an image say, as a `base64` value. `->file()` gives a file in the folder as a [file value](language.md), with `.size`, `.modified`, `.mime` and the file methods. `->move()` and `->copy()` keep a file inside the folder, and `overwrite` replaces what is already there:
 
 ```kscript
 import KScript.Storage
@@ -117,7 +117,7 @@ data = @storage(data)
 $data->write_bytes('avatars/ann.png', $upload.bytes)
 echo "{ $data->file('avatars/ann.png').size } bytes"
 $data->copy('avatars/ann.png', 'avatars/ann-original.png')
-$data->move('avatars/ann.png', 'avatars/1.png', overwrite: true)
+$data->move('avatars/ann.png', 'avatars/1.png', overwrite)
 ```
 
 This is how a route keeps an [uploaded file](http.md#uploaded-files).

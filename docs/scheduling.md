@@ -15,7 +15,7 @@ fn check_feeds() {
 
 Schedule {
   Task(every: 1h, job: PruneSessions())
-  Task(cron: '0 3 * * *', job: SendDigest(kind: 'daily'), without_overlapping: true)
+  Task(cron: '0 3 * * *', job: SendDigest(kind: 'daily'), without_overlapping)
   Task(every: 5m, run: @check_feeds, name: 'feeds')
 }
 ```
@@ -39,7 +39,7 @@ Each `Task` says **when** it runs, with `cron` or `every`, and **what** it does,
 | `job` | A [job](queues.md) to dispatch each time, such as `PruneSessions()`. It goes on the job's queue, and `kscript worker` runs it. |
 | `run` | A function the scheduler calls each time, with no arguments: `@check_feeds`, or `@reports.nightly` for a function of an imported script. |
 | `name` | The task's name in `kscript schedule list` and the scheduler's output. Defaults to the job's or the function's name. Two tasks can't share a name. |
-| `without_overlapping` | `true`: skip the task while its last run is still going. |
+| `without_overlapping` | Skip the task while its last run is still going. |
 | `queue`, `connection` | The queue and connection its job goes to, instead of the job's own. |
 | `description` | What the task is for, shown by `kscript schedule list`. |
 
@@ -62,7 +62,7 @@ A task with `run` calls its function in the scheduler itself. It suits short wor
 
 ### Preventing overlaps
 
-With `without_overlapping: true`, a task whose last run hasn't finished is skipped, and the scheduler prints `SKIP`. For a job, the last run lasts until a worker has finished the job it dispatched. The lock is the queue's [unique job](queues.md#unique-jobs) lock, so with a `file` or `database` connection it holds across processes and machines. A lock is let go after 24 hours at the most, so a crashed run can't stop a task for good.
+With `without_overlapping`, a task whose last run hasn't finished is skipped, and the scheduler prints `SKIP`. For a job, the last run lasts until a worker has finished the job it dispatched. The lock is the queue's [unique job](queues.md#unique-jobs) lock, so with a `file` or `database` connection it holds across processes and machines. A lock is let go after 24 hours at the most, so a crashed run can't stop a task for good.
 
 ## Running the scheduler
 

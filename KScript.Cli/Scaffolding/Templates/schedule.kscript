@@ -19,5 +19,5 @@ fn {{ snake }}() {
 }
 
 Schedule {
-  Task({{#if cron}}cron: '{{ cron }}'{{else}}every: {{ every ?? 1h }}{{/if}}, run: @{{ snake }}, name: '{{ kebab }}', without_overlapping: true)
+  Task({{#if cron}}cron: '{{ cron }}'{{else}}every: {{ every ?? 1h }}{{/if}}, run: @{{ snake }}, name: '{{ kebab }}', without_overlapping)
 }

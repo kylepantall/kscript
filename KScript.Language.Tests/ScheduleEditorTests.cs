@@ -28,7 +28,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_schedule_file_checks_clean()
         {
-            string text = Head + "Schedule {\n  Task(every: 5m, run: @tidy, without_overlapping: true)\n  Task(cron: '0 3 * * *', run: @tidy, name: 'nightly')\n}\n";
+            string text = Head + "Schedule {\n  Task(every: 5m, run: @tidy, without_overlapping)\n  Task(cron: '0 3 * * *', run: @tidy, name: 'nightly')\n}\n";
             Assert.Empty(Service.Analyze(text, Path.Combine(Folder, "schedule.kscript")).Diagnostics);
         }
     }

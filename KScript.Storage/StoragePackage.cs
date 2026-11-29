@@ -148,7 +148,7 @@ namespace KScript.Storage
             return null;
         }
 
-        /// <summary>Moves or copies a file (or folder) to another name in the folder; overwrite: true replaces what is there.</summary>
+        /// <summary>Moves or copies a file (or folder) to another name in the folder; overwrite replaces what is there.</summary>
         private object Transfer(CallContext call, bool move)
         {
             call.Host.CheckWrite($"->{call.Name}()");
@@ -160,7 +160,7 @@ namespace KScript.Storage
                 throw new KScriptException($"'{call.Str(0)}' can't be {(move ? "moved" : "copied")} into itself.", "Argument");
             bool overwrite = call.Bool(2);
             if (!overwrite && (File.Exists(to) || Directory.Exists(to)))
-                throw new KScriptException($"'{call.Str(1)}' is already in the app's {Kind} folder. Add overwrite: true to replace it.", "IO");
+                throw new KScriptException($"'{call.Str(1)}' is already in the app's {Kind} folder. Add overwrite to replace it.", "IO");
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to));
             if (!isFolder)
             {
@@ -250,8 +250,8 @@ namespace KScript.Storage
             ("read_bytes", "name, default?", "Every byte of a file as a base64 value, or default (null) when it isn't there yet.", "base64"),
             ("write_bytes", "name, bytes: base64", "Writes the exact bytes of a base64 value (an upload's .bytes, say) to a file, replacing it safely.", KType.Null),
             ("file", "name", "A file in the folder as a file value, with .size, .modified, .mime and the file methods.", KType.File),
-            ("move", "from, to, overwrite?: bool", "Moves (or renames) a file or folder inside the folder. overwrite: true replaces what is at to.", KType.Null),
-            ("copy", "from, to, overwrite?: bool", "Copies a file or folder inside the folder. overwrite: true replaces what is at to.", KType.Null),
+            ("move", "from, to, overwrite?: bool", "Moves (or renames) a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
+            ("copy", "from, to, overwrite?: bool", "Copies a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
             ("write", "name, text", "Writes text to a file, replacing it safely. Folders are created as needed.", KType.Null),
             ("append", "name, text", "Adds text to the end of a file.", KType.Null),
             ("write_json", "name, value", "Writes a value to a file as indented JSON, replacing it safely.", KType.Null),
@@ -325,7 +325,7 @@ namespace KScript.Storage
                 ("storage->write_bytes", "<do>@storage(data)->write_bytes('avatars/1.bin', 'hi'->to_base64())</do>"),
                 ("storage->file", "<do>@storage(data)->write('notes.txt', 'Buy milk')</do>\n<echo>{ @storage(data)->file('notes.txt').size } bytes</echo>"),
                 ("storage->move", "<do>@storage(data)->write('draft.txt', 'hi'); @storage(data)->move('draft.txt', 'final.txt')</do>\n<echo>{ @storage(data)->exists('final.txt') }</echo>"),
-                ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite: true)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"));
+                ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"));
         }
     }
 }

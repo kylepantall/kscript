@@ -105,7 +105,7 @@ public class UploadTests
 
             Routes {
               Get(path: "/theme") {
-                return @response('ok')->with_cookie('theme', 'dark mode', expires: 30d)->with_cookie('seen', '1', http_only: false, same_site: strict)
+                return @response('ok')->with_cookie('theme', 'dark mode', expires: 30d)->with_cookie('seen', '1', not http_only, same_site: strict)
               }
               Get(path: "/forget") {
                 return @response('ok')->without_cookie('theme')
@@ -148,6 +148,7 @@ public class StorageFileTests : StorageFixture
             <echo>{ $data->list(recursive: true) }</echo>
             <let name="file" value="$data->file('sub/c.bin')" />
             <echo>{ $file.name } { $file.size } { $file.mime }</echo>
+            <do>$data->copy('b.bin', 'sub/c.bin', overwrite)</do>
             """);
         Assert.Equal("hi none\nb.bin, sub/c.bin\nc.bin 2 application/octet-stream\n", output);
         Assert.Contains("already in the app's data folder", Fails("<do>@storage(data, app: 'Notes')->write('x', '1'); @storage(data, app: 'Notes')->write('y', '2'); @storage(data, app: 'Notes')->copy('x', 'y')</do>").Message);
@@ -175,7 +176,7 @@ public class StorageFileTests : StorageFixture
             <type name="Row" fields="name: string, age: int" />
             <let name="rows" value="('name,age' + @char_of(10) + '&quot;Ann, A&quot;,36')->csv(as: Row)" />
             <echo>{ $rows->first().name } { $rows->first().age + 1 }</echo>
-            <echo>{ ('a,b' + @char_of(10) + '1,2')->csv(header: false)->map(fn(r) => $r->join('-'))->join(' ') }</echo>
+            <echo>{ ('a,b' + @char_of(10) + '1,2')->csv(not header)->map(fn(r) => $r->join('-'))->join(' ') }</echo>
             <echo>{ [{ name: 'Ann', age: 36 }]->to_csv(headers: ['age'])->trim() }</echo>
             """);
         Assert.Equal("Ann, A 37\na-b 1-2\n\"age\"\r\n\"36\"\n", output);

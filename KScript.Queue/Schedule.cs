@@ -38,7 +38,7 @@ namespace KScript.Queueing
                 new A("job", K.Expression, "A job to dispatch each time: `PruneSessions()` or `SendDigest(kind: 'daily')`. It is built when the task is due and goes on its queue for `kscript worker`."),
                 new A("run", K.FunctionReference, "A function the scheduler calls each time, with no arguments: `@tidy` or `@reports.nightly`."),
                 new A("name", K.Text, "The task's name in kscript schedule list and the scheduler's output. Defaults to the job's or the function's name."),
-                new A("without_overlapping", K.Bool, "true: the task is skipped while its last run is still going (a dispatched job counts until a worker finishes it). Uses the queue's locks, so it holds across processes with a file or database connection."),
+                new A("without_overlapping", K.Bool, "The task is skipped while its last run is still going (a dispatched job counts until a worker finishes it). Uses the queue's locks, so it holds across processes with a file or database connection."),
                 new A("queue", K.Text, "The queue its job goes on, instead of the job's own."),
                 new A("connection", K.Text, "The connection its job goes to, instead of the job's own."),
                 new A("description", K.Text, "What the task is for, shown by kscript schedule list."))

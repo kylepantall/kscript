@@ -497,7 +497,7 @@ namespace KScript.Runtime
             p.Method(s, "url_decode", "", "URL-escaped text decoded.", s, (t, c) => Uri.UnescapeDataString(S(t)));
             p.Method(s, "json", "as?: type", "Parses the text as JSON. With as: a <type> (or 'Repo[]'), the data is checked and turned into records.", KType.Any, (t, c) => Shapes.MapJson(c, Values.ParseJson(S(t)), 0));
             p.Method(s, "yaml", "", "Parses the text as YAML.", KType.Any, (t, c) => Yaml.Parse(S(t)));
-            p.Method(s, "csv", "header?: bool, as?: type", "Parses the text as CSV: rows of maps by the header line, or rows of lists with header: false. With as: a type, the rows are checked and turned into records.", KType.List,
+            p.Method(s, "csv", "header?: bool, as?: type", "Parses the text as CSV: rows of maps by the header line, or rows of lists with `not header`. With as: a type, the rows are checked and turned into records.", KType.List,
                 (t, c) => Shapes.MapJson(c, Csv.Read(c, new StringReader(S(t)), c.Bool(0, true)), 1));
             foreach (var f in RecordType.ValueFields)
                 p.Field(KType.Type, f.Name, f.Type, f.Description, (t, _) => ((IKObject)t).TryGetMember(f.Name, out object v)

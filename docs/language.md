@@ -439,7 +439,7 @@ So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and
 
 A length of time is a duration: a number and a unit with no quotes, such as `500ms`, `30s`, `10m`, `2h`, `1d` or `1w`, joined for more (`1h30m`). Everything that takes a length of time takes one: `wait(500ms)`, `@api($url, options: { timeout: 30s })`, `$cache->set(key, value, ttl: 10m)`. A plain number is always seconds.
 
-The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON, and `$text->csv(header: true, as: Row)` and `$rows->to_csv(headers: ['name'])` to and from CSV, reading it as `@read_csv` does.
+The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON, and `$text->csv(as: Row)` (or `->csv(not header)` for rows of lists) and `$rows->to_csv(headers: ['name'])` to and from CSV, reading it as `@read_csv` does.
 
 ### Adding methods to a type: extend
 

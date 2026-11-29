@@ -36,9 +36,9 @@ public sealed class ScheduleTests : StorageFixture
             }
 
             Schedule {
-              Task(cron: '0 3 * * *', job: PruneSessions(), without_overlapping: true)
+              Task(cron: '0 3 * * *', job: PruneSessions(), without_overlapping)
               Task(every: 15m, run: @tidy, name: 'tidy-up')
-              Task(cron: '@hourly', run: @tidy, name: 'hourly', without_overlapping: true, description: 'Runs on the hour.')
+              Task(cron: '@hourly', run: @tidy, name: 'hourly', without_overlapping, description: 'Runs on the hour.')
             }
             """);
     }
