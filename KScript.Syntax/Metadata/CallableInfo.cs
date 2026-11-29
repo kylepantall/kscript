@@ -216,6 +216,9 @@ namespace KScript.Metadata
         /// </summary>
         public bool KeepsArgumentsAsGiven { get; set; }
 
+        /// <summary>What the command or method is to the editor (SQL, a policy question), declared where it is registered; see <see cref="CallableRole"/>.</summary>
+        public CallableRole Role { get; set; }
+
         /// <summary>True if the callable is in the KScript 2 design but no package implements it yet.</summary>
         public bool Planned => Package == null && Kind != CallableKind.Function;
 

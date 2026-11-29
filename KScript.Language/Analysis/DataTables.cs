@@ -12,8 +12,8 @@ namespace KScript.Language.Analysis
     /// </summary>
     internal static class DataTables
     {
-        /// <summary>True for KScript.Data's <c>@db()</c>.</summary>
-        public static bool IsDb(CallableInfo command) => command is { Package: "KScript.Data", Name: "db" };
+        /// <summary>True for <c>@db()</c>, a query on the table its first argument names.</summary>
+        public static bool IsDb(CallableInfo command) => command is { Role: CallableRole.Table };
 
         /// <summary>The argument that names <c>@db()</c>'s table (the first plain one, or <c>table:</c>), or null for none.</summary>
         public static ArgumentNode TableArgument(IReadOnlyList<ArgumentNode> arguments) =>

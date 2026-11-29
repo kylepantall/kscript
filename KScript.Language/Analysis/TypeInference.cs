@@ -588,7 +588,7 @@ namespace KScript.Language.Analysis
         private static TypeShape ModelResult(CallableInfo method, TypeShape receiver)
         {
             TypeShape record = DataColumns.SelfOf(receiver);
-            if (record == null || method.Package != "KScript.Data")
+            if (record == null || method.Role != CallableRole.Records)
             {
                 return null;
             }

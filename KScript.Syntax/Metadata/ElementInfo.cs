@@ -147,6 +147,12 @@ namespace KScript.Metadata
         /// <summary>The package that provides the element (KScript.Core, KScript.Terminal...), or null while it is only planned.</summary>
         public string Package { get; internal set; }
 
+        /// <summary>What the element is to the editor (a model, a job, a route), declared where it is registered; see <see cref="ElementRole"/>.</summary>
+        public ElementRole Role { get; init; }
+
+        /// <summary>True for the parts of a route file: its routes, resources, groups and middleware.</summary>
+        public bool IsRouting => Role is ElementRole.Route or ElementRole.Resource or ElementRole.Routing;
+
         public AttributeInfo GetAttribute(string name) =>
             Attributes.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
     }

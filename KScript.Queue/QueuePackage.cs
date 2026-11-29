@@ -36,6 +36,7 @@ namespace KScript.Queueing
                 new A("fields", K.Fields, "The fields on one line, like fn params: `user_id: int, email: email`. Bigger jobs list them one per line."),
                 new A("description", K.Text, "What the job does, shown on hover."))
             {
+                Role = ElementRole.Job,
                 Example = "<job name=\"SendWelcome\" queue=\"mail\" tries=\"5\" backoff=\"[10s, 1m]\">\n  <field name=\"email\" type=\"email\" />\n  <fn name=\"handle\">\n    <echo>Welcome, { $email }</echo>\n  </fn>\n</job>\n<do>SendWelcome(email: 'joan@example.com')->run()</do>",
                 Agent = new AgentNotes(prefer: "Keep jobs small and idempotent: a retry runs handle again from the start."),
             }, run =>
@@ -53,6 +54,7 @@ namespace KScript.Queueing
                 new A("fields", K.Fields, "The fields on one line, like fn params: `order_id: int, total: number`. Bigger events list them one per line."),
                 new A("description", K.Text, "What happened, shown on hover."))
             {
+                Role = ElementRole.Event,
                 Context = ElementContext.Script,
                 Example = "<event name=\"OrderPlaced\">\n  <field name=\"order_id\" type=\"int\" />\n</event>\n<echo>{ OrderPlaced(order_id: 7).order_id }</echo>",
             }, run =>
@@ -67,6 +69,7 @@ namespace KScript.Queueing
                 new A("for", K.Text, "The event it listens for.", true) { IsName = true },
                 new A("description", K.Text, "What the listener does, shown on hover."))
             {
+                Role = ElementRole.Listener,
                 Context = ElementContext.Script,
                 Example = "<event name=\"OrderPlaced\">\n  <field name=\"order_id\" type=\"int\" />\n</event>\n<listener for=\"OrderPlaced\">\n  <fn name=\"log_order\" params=\"event: OrderPlaced\">\n    <echo>Order { $event.order_id } placed</echo>\n  </fn>\n</listener>\n<do>@dispatch_event(OrderPlaced(order_id: 7))</do>",
             }, run =>

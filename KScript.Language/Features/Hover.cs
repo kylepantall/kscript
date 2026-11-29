@@ -306,7 +306,7 @@ namespace KScript.Language.Features
                 return null;
             }
             // A KScript.Data query chain: the SQL it sends.
-            string sql = call != null && method.Package == "KScript.Data" ? QuerySql.Sketch(call, n => InferAt(analysis, region, n)) : null;
+            string sql = call != null && method.Role == CallableRole.Records ? QuerySql.Sketch(call, n => InferAt(analysis, region, n)) : null;
             string extra = sql != null ? "\n\nThe SQL, roughly (? are the values):\n```sql\n" + sql + "\n```" : string.Empty;
             return new HoverResult(CallableMarkdown(method, receiver) + extra + HoverExtras(method, analysis), region.Source.ToSource(nameSpan));
         }

@@ -255,6 +255,9 @@ namespace KScript.Runtime
 
             public string Name => package.Name;
 
+            /// <summary>The methods registered so far, to give a fact they all share, such as <see cref="CallableInfo.Role"/>.</summary>
+            public IEnumerable<CallableInfo> Methods => package.methods.Select(m => m.Info);
+
             /// <summary>Adds an element. <paramref name="handler"/> may be null for elements that only describe syntax.</summary>
             public ElementDefinition Element(ElementInfo info, ElementHandler handler, bool ownsContent = false, bool hoisted = false)
             {

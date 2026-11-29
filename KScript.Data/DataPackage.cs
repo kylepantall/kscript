@@ -47,6 +47,9 @@ namespace KScript.Data
             RegisterRecords(p);
             RegisterDatabase(p);
             Migrations.MigrationElements.Register(p);
+            // Every KScript.Data method works on a model, a query, a record or a connection: the editor checks the
+            // columns it names against the model's fields and sketches the SQL a query chain sends.
+            foreach (CallableInfo method in p.Methods) method.Role = CallableRole.Records;
             RegisterExamples(p);
             foreach (string mixin in new[] { "timestamps.kscript", "soft-deletes.kscript" })
                 p.Source(mixin, Embedded(mixin));
@@ -78,6 +81,7 @@ namespace KScript.Data
             p.Element(new ElementInfo("model", "Declares a model: a <type> whose records are kept in a database table. `User->where(role: admin)->get()` reads them, `User->create({...})` adds one, and `$user->save()` writes changes. Its fields are checked by their types and rules on every save.",
                 ContentKind.Statements, attributes.ToArray())
             {
+                Role = ElementRole.Model,
                 Example = "<model name=\"User\" with=\"Timestamps\" unique=\"email\">\n  <field name=\"name\" type=\"string(max: 120)\" />\n  <field name=\"email\" type=\"email\" />\n</model>",
             }, run =>
             {
@@ -595,7 +599,7 @@ namespace KScript.Data
                 "The default database connection: $db->table('users'), $db->tables(), $db->create_table(User). With no config it is SQLite in data/app.sqlite in the project folder; database.connections in your config sets others.",
                 (i, m) => new DefaultDatabase(i.Host, m?.Directory ?? i.Host.WorkingDirectory));
 
-            p.Command("db", "table?, connection?", "A query on a table with no model (`@db('users')->where(active: 1)->get()` gives maps), or with no table the database itself. connection names one from database.connections in your config.", KType.Any,
+            CallableInfo db = p.Command("db", "table?, connection?", "A query on a table with no model (`@db('users')->where(active: 1)->get()` gives maps), or with no table the database itself. connection names one from database.connections in your config.", KType.Any,
                 c =>
                 {
                     string connection = c.Has(1, "connection") && c.Arg(1, "connection") != null ? Word(c.Arg(1, "connection"), "connection") : null;
@@ -604,14 +608,18 @@ namespace KScript.Data
                     string table = Word(c.Arg(0, "table"), "@db()");
                     if (!ModelInfo.IsName(table)) throw new KScriptException($"'{table}' isn't a table name: use letters, digits and _.", "Argument");
                     return new Query(db, table, null);
-                }).Info.KeepsBareWords = true;
+                }).Info;
+            db.KeepsBareWords = true;
+            db.Role = CallableRole.Table;
 
-            p.Command("sql", "text, as?, connection?", "Runs SQL. Each { } in it is worked out and sent as a parameter, never pasted in: `@sql(\"select * from users where email = {$email}\")`. A query gives its rows as maps (or as: a type); anything else gives how many rows it changed.", KType.Any,
+            CallableInfo sql = p.Command("sql", "text, as?, connection?", "Runs SQL. Each { } in it is worked out and sent as a parameter, never pasted in: `@sql(\"select * from users where email = {$email}\")`. A query gives its rows as maps (or as: a type); anything else gives how many rows it changed.", KType.Any,
                 c =>
                 {
                     string connection = c.Arg(2, "connection") != null ? Word(c.Arg(2, "connection"), "connection") : null;
                     return RunSql(c, Database.For(c, connection), c.Str(0), c.Arg(1, "as"));
-                }).Info.KeepsBareWords = true;
+                }).Info;
+            sql.KeepsBareWords = true;
+            sql.Role = CallableRole.Sql;
 
             p.Command("queries", "", "The SQL statements this run has sent, oldest first (the last 1000), each as { sql, bindings, database }. In a test, only the test's own: `expect(@queries(), count_at_most: 4)` catches a page that makes a query per row.", KType.List,
                 c => QueryLog.Of(c.Interpreter));

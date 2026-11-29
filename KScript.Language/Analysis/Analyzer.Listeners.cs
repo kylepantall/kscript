@@ -13,7 +13,7 @@ namespace KScript.Language.Analysis
     {
         private void CheckListeners()
         {
-            if (catalog.GetElement("listener")?.Package != "KScript.Queue") return;
+            if (catalog.GetElement("listener")?.Role != ElementRole.Listener) return;
             bool code = result.Markup.Syntax == SourceSyntax.Code;
             foreach (MarkupElement e in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "listener")))
             {

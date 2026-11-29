@@ -387,7 +387,7 @@ namespace KScript.Language.Features
             }
             string type = new TypeInference(Catalog, analysis).ReceiverType(m.Name, receiver);
             var candidates = Catalog.GetMethods(m.Name, type).ToList();
-            CallableInfo method = candidates.FirstOrDefault(c => c.Package == "KScript.Data") ?? candidates.FirstOrDefault(DataColumns.NamesFields);
+            CallableInfo method = candidates.FirstOrDefault(c => c.Role == CallableRole.Records) ?? candidates.FirstOrDefault(DataColumns.NamesFields);
             var uses = (method?.Signatures.FirstOrDefault()?.Parameters ?? Array.Empty<ParameterInfo>()).Select(DataColumns.Use).ToList();
             bool relations = uses.Contains(ColumnUse.Relation);
             bool bare = relations || uses.Contains(ColumnUse.Field);

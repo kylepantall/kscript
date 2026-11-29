@@ -69,6 +69,7 @@ namespace KScript.Http
                 new A("name", K.Text, "Put in front of every route name, such as admin."),
                 new A("api", K.Bool, "true: errors and missing routes are answered with JSON (api.* files are API files already)."))
             {
+                Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 Example = "<KScript.Routes>\n  <import path=\"controllers/people.ks.xml\" as=\"people\" />\n  <Middleware use=\"log\" />\n  <Get path=\"/\" view=\"home.html\" />\n  <Get path=\"/people/{id}\" to=\"people.show\" name=\"people.show\" />\n</KScript.Routes>",
             }, RunRoutes);
@@ -78,6 +79,7 @@ namespace KScript.Http
                 string what = method == null ? "any method" : method;
                 p.Element(new ElementInfo(element, $"A route for {what} requests to a path. It is answered by a controller (to), a view, a redirect, or the statements inside it (<return value=\"...\" />).", ContentKind.Statements, RouteAttributes())
                 {
+                    Role = ElementRole.Route,
                     Context = ElementContext.Script,
                     MustBeInside = new[] { "Routes", "Group" },
                     InsideAnyAncestor = true,
@@ -92,6 +94,7 @@ namespace KScript.Http
             routeAttrs.Insert(1, new A("methods", K.Text, "The HTTP methods: [get, post].", true) { NameList = true });
             p.Element(new ElementInfo("Route", "A route for several HTTP methods at once.", ContentKind.Statements, routeAttrs.ToArray())
             {
+                Role = ElementRole.Route,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
                     InsideAnyAncestor = true,
@@ -114,6 +117,7 @@ namespace KScript.Http
                 Middleware("Middleware for every route inside, comma separated."),
                 new A("name", K.Text, "Put in front of every route name inside, such as admin."))
             {
+                Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
                     InsideAnyAncestor = true,
@@ -136,6 +140,7 @@ namespace KScript.Http
             p.Element(new ElementInfo("Middleware", "Middleware for the routes that follow it in this file or group.", ContentKind.Empty,
                 Middleware("Built-ins or custom functions to run before the routes that follow.", name: "use", required: true))
             {
+                Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
                     InsideAnyAncestor = true,
@@ -156,6 +161,7 @@ namespace KScript.Http
                 new A("model", K.Text, "The model the resource is about. Each action then asks the model's policy first: show asks read, store asks create, update asks update and destroy asks delete. index isn't asked, since it has no one record.") { IsName = true },
                 Middleware("Middleware for these routes, comma separated."))
             {
+                Role = ElementRole.Resource,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
                     InsideAnyAncestor = true,
@@ -169,6 +175,7 @@ namespace KScript.Http
                 new A("fields", K.Text, "Writable model fields, for example [title, body].", true) { NameList = true, Type = "model.fields[]" },
                 Middleware("Additional authorization or other middleware for this binding."))
             {
+                Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
                 InsideAnyAncestor = true,
@@ -207,7 +214,7 @@ namespace KScript.Http
                     var values = new Dictionary<string, object>(c.Named, StringComparer.Ordinal);
                     if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;
                     return table.Url(name, values);
-                }, "<a href=\"{ @route('people.show', id: $p.id) }\">{ $p.name }</a>");
+                }, "<a href=\"{ @route('people.show', id: $p.id) }\">{ $p.name }</a>").Info.Role = CallableRole.RouteUrl;
 
             p.Command("signed_url", "to: string(min: 1), expires?: duration, params...",
                 "A link only this app could have made, for unsubscribe, verify and download links: a route's name with its parameters (as @route() takes them), or a path, with a signature added. expires: makes it stop working after that long, such as 7d. Check it with the signed middleware or $request.has_valid_signature; changing any part of the link breaks it.",

@@ -26,6 +26,21 @@ namespace KScript.Language.Tests
 
         public static IEnumerable<object[]> AllNativeTypes() => NativeTypes.Names.Select(name => new object[] { name });
 
+        /// <summary>
+        /// The analyzer finds models, jobs, SQL and the rest by the role a package declares at registration, never by
+        /// the package's name, so every role must be declared by something the packages register.
+        /// </summary>
+        [Fact]
+        public void EveryRoleIsDeclaredByARegisteredElementOrCallable()
+        {
+            var elements = Catalog.Elements.Select(e => e.Role).ToHashSet();
+            var callables = Catalog.Commands.Concat(Catalog.Methods).Select(c => c.Role).ToHashSet();
+            Assert.Equal(Enum.GetValues<ElementRole>().Where(r => r != ElementRole.None), Enum.GetValues<ElementRole>().Where(r => r != ElementRole.None && elements.Contains(r)));
+            Assert.Equal(Enum.GetValues<CallableRole>().Where(r => r != CallableRole.None), Enum.GetValues<CallableRole>().Where(r => r != CallableRole.None && callables.Contains(r)));
+            Assert.Equal(ElementRole.Model, Catalog.GetElement("model").Role);
+            Assert.Equal(CallableRole.Sql, Catalog.GetCommand("sql").Role);
+        }
+
         [Theory]
         [MemberData(nameof(AllCommands))]
         public void CodeCommandsHaveHoverCompletionSignatureAndRecognition(string name)

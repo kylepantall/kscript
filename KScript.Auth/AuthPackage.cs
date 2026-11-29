@@ -136,6 +136,13 @@ namespace KScript.Auth
         internal static AuthApp App(CallContext c) =>
             AuthRequest.Current(c.Host)?.App ?? AuthApp.ForFolder(c.Module?.Directory ?? c.Host.WorkingDirectory);
 
+        /// <summary>A command that asks a model's policy: its first argument is an ability, its second the record or model.</summary>
+        private static void AsksPolicy(CommandDefinition command)
+        {
+            command.Info.KeepsBareWords = true;
+            command.Info.Role = CallableRole.Ability;
+        }
+
         protected override void Register(PackageBuilder p)
         {
             foreach (var f in SessionValue.Fields)
@@ -154,6 +161,7 @@ namespace KScript.Auth
                 new A("for", K.Text, "The model, or type, the policy is for.", true) { IsName = true },
                 new A("description", K.Text, "What the policy is for, shown on hover."))
             {
+                Role = ElementRole.Policy,
                 Context = ElementContext.Script,
                 Example = "<import package=\"KScript.Data\" /><model name=\"Note\"><field name=\"owner_id\" type=\"int\" /></model>\n<policy for=\"Note\">\n  <fn name=\"read\" params=\"user, note: Note\" value=\"$user != null and $user.id == $note.owner_id\" />\n</policy>",
             }, run =>
@@ -164,18 +172,18 @@ namespace KScript.Auth
 
             Injection.Authorizer = Policies.Authorize;
 
-            p.Command("can", "ability, target", "True when the model's policy lets the user use the ability on a record: @can(update, $post). For an ability with no record yet, name the model: @can(create, Post). The user is the signed-in one, or null for a guest.",
+            AsksPolicy(p.Command("can", "ability, target", "True when the model's policy lets the user use the ability on a record: @can(update, $post). For an ability with no record yet, name the model: @can(create, Post). The user is the signed-in one, or null for a guest.",
                 KType.Bool, c => Policies.Ask(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"), out _) == Verdict.Allowed,
-                "<if test=\"@can(update, $post)\"><echo>Edit</echo></if>").Info.KeepsBareWords = true;
-            p.Command("cannot", "ability, target", "The opposite of @can: true when the policy doesn't let the user use the ability.",
+                "<if test=\"@can(update, $post)\"><echo>Edit</echo></if>"));
+            AsksPolicy(p.Command("cannot", "ability, target", "The opposite of @can: true when the policy doesn't let the user use the ability.",
                 KType.Bool, c => Policies.Ask(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"), out _) != Verdict.Allowed,
-                "<if test=\"@cannot(update, $post)\"><echo>Read only</echo></if>").Info.KeepsBareWords = true;
-            p.Command("authorize", "ability, target", "Stops unless the model's policy lets the user use the ability: a Forbidden error (403 in a route), or Unauthorized (401, or the sign-in page) for a guest the ability turns away. Returns the target, so it can be chained.",
+                "<if test=\"@cannot(update, $post)\"><echo>Read only</echo></if>"));
+            AsksPolicy(p.Command("authorize", "ability, target", "Stops unless the model's policy lets the user use the ability: a Forbidden error (403 in a route), or Unauthorized (401, or the sign-in page) for a guest the ability turns away. Returns the target, so it can be chained.",
                 KType.Any, c =>
                 {
                     Policies.Authorize(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"));
                     return c.Arg(1, "target");
-                }, "<do>@authorize(update, $post)</do>").Info.KeepsBareWords = true;
+                }, "<do>@authorize(update, $post)</do>"));
             // User and Guest go first: Ownable's relations name them. A project's own copy of each (kscript publish)
             // replaces it.
             p.Source("user.kscript", Embedded("user.kscript"), replaceable: true);

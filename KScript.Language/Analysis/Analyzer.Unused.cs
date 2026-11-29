@@ -62,7 +62,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void NoteResourceUses(MarkupElement e, ElementInfo info, Scope scope)
         {
-            if (info.Name != "Resource" || info.Package != "KScript.Http" || !(e.GetAttribute("to")?.Value is DecodedText to))
+            if (info.Role != ElementRole.Resource || !(e.GetAttribute("to")?.Value is DecodedText to))
             {
                 return;
             }

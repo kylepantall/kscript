@@ -17,10 +17,10 @@ namespace KScript.Language.Features
             int source = region.Source.ToSource(call.NameSpan.Start);
             Scope scope = analysis.ScopeAt(source);
             int dot = call.Name.IndexOf('.');
+            if (Catalog.GetCommand("route") is not { Role: CallableRole.RouteUrl } route) return null;
             if (dot < 0 ? call.Name != "route" || scope.Lookup("route", source, includeMethods: true)?.Kind == SymbolKind.Function
-                : call.Name[(dot + 1)..] != "route" || scope.Lookup(call.Name[..dot], source)?.Package != "KScript.Http")
+                : call.Name[(dot + 1)..] != "route" || scope.Lookup(call.Name[..dot], source)?.Package != route.Package)
                 return null;
-            if (Catalog.GetCommand("route") is not { Package: "KScript.Http" }) return null;
 
             SignatureInfo signature = SignaturesFor(analysis, region, call, out int piped, suggestValues: false).FirstOrDefault();
             if (signature == null || piped != 0) return null;

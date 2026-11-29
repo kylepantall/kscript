@@ -66,6 +66,7 @@ namespace KScript.Runtime
                 new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()),
                 new A("description", K.Text, "What the constant is for, shown on hover."))
             {
+                Role = ElementRole.Constant,
                 Example = "<const name=\"max_size\" value=\"10 * 1024\" />",
             }, run =>
             {
@@ -83,6 +84,7 @@ namespace KScript.Runtime
                 new A("values", K.Text, "The values, as a list: `[small, medium, large]` (in XML, `small, medium, large`).", true) { NameList = true },
                 new A("description", K.Text, "What the enum is for, shown on hover."))
             {
+                Role = ElementRole.Enum,
                 Example = "<enum name=\"Size\" values=\"small, medium, large\" />\n<fn name=\"pack\" params=\"size: Size\" value=\"'Packing ' + $size\" />\n<echo>{ @pack(large) }</echo>",
             }, run =>
             {
@@ -113,6 +115,7 @@ namespace KScript.Runtime
                 new A("not", K.Text, "Values that aren't allowed, such as reserved names: `['@admin', '@root']`."),
                 new A("description", K.Text, "What the type is, shown on hover."))
             {
+                Role = ElementRole.Type,
                 Example = "<type name=\"User\">\n  <field name=\"login\" type=\"string\" />\n  <field name=\"id\" type=\"int\" />\n</type>\n<type name=\"Repo\">\n  <field name=\"name\" type=\"string\" />\n  <field name=\"stars\" type=\"int\" from=\"stargazers_count\" />\n  <field name=\"owner\" type=\"User\" />\n</type>\n<let name=\"repo\" value=\"Repo({ name: 'kscript', stargazers_count: 12, owner: { login: 'kyle', id: 1 } })\" />\n<echo>$repo.name has $repo.stars stars</echo>",
             }, run =>
             {
@@ -130,6 +133,7 @@ namespace KScript.Runtime
                 new A("fields", K.Fields, "The fields on one line, like fn params: `id: int, kind: string = 'item'`."),
                 new A("description", K.Text, "What the error means, shown on hover."))
             {
+                Role = ElementRole.Error,
                 Example = "<error name=\"PersonNotFound\" extends=\"NotFound\" fields=\"id: int\" message=\"No person with id {$id}\" />\n<try>\n  <throw value=\"PersonNotFound(id: 42)\" />\n  <catch type=\"NotFound\" as=\"e\">\n    <echo>{ $e.message } ({ $e.status })</echo>\n  </catch>\n</try>",
             }, run =>
             {
@@ -153,6 +157,7 @@ namespace KScript.Runtime
                 new A("description", K.Text, "What the field holds, shown on hover and completion."),
                 new A(TypeBody.PrivateWord, K.Bool, "true keeps the field to the type's own methods: other code can't read, set or pass it. In a .kscript file, `private count: int`."))
             {
+                Role = ElementRole.Field,
                 Example = "<type name=\"Repo\">\n  <field name=\"name\" type=\"string\" />\n  <field name=\"stars\" type=\"int(min: 0)\" from=\"stargazers_count\" />\n  <field name=\"topics\" type=\"string[]\" default=\"[]\" />\n</type>\n<let name=\"repo\" value=\"Repo({ name: 'kscript', stargazers_count: 42 })\" />\n<echo>{ $repo.name } has { $repo.stars } stars and { $repo.topics->count() } topics</echo>",
                 MustBeInside = new[] { "type", "error", "model", "job", "event", "construct" },
             }, run => throw run.Error($"<field> must be directly inside <type>, <error>, <model> or <job>.", null, "Syntax"));
@@ -176,6 +181,7 @@ namespace KScript.Runtime
             p.Element(new ElementInfo("normalize", "Cleans up a value before a <type>'s rules check it, such as trimming or lower-casing. The value is `$value`; the result is converted to the type again.", ContentKind.Empty,
                 new A("value", K.Expression, "The cleaned-up value: `$value->trim()->lower()`.", true))
             {
+                Role = ElementRole.Normalize,
                 MustBeInside = new[] { "type" },
                 Example = "<type name=\"Slug\" with=\"string\" pattern=\"^[a-z0-9-]+$\">\n  <normalize value=\"$value->trim()->lower()\" />\n</type>\n<echo>{ Slug(' Hello-World ') }</echo>",
             }, run => throw run.Error($"<normalize> must be directly inside <type>.", null, "Syntax"));
@@ -316,6 +322,7 @@ namespace KScript.Runtime
                 new A("type", K.Text, "The type to add methods to: date, string, number, bool, list, map, fn, email, handle, uuid, regex, password, a package's type such as file or response, or a <type>'s name.", true),
                 new A("description", K.Text, "What the methods are for, shown on hover."))
             {
+                Role = ElementRole.Extend,
                 Example = "<extend type=\"date\">\n  <fn name=\"is_payday\" value=\"$this.day == 25\" />\n</extend>\n<echo>{ @today()->is_payday() }</echo>",
             }, run =>
             {
@@ -914,9 +921,11 @@ namespace KScript.Runtime
             p.Command("min", "values...", "The smallest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: true));
             p.Command("max", "values...", "The largest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: false));
             p.Command("char_of", "code: number", "The character with this character code: @char_of(65) is A.", KType.String, c => char.ConvertFromUtf32(c.Int(0)));
-            p.Command("inject", "model?, from?, can?",
+            CallableInfo inject = p.Command("inject", "model?, from?, can?",
                 "The record of a model that the route being answered holds. As the default of an input, post: Post = @inject(), it reads the model from the input's type and takes the route's {post}; from: names another route parameter. On its own it is given the model: @inject(Post). can: names an ability the model's policy must allow, @inject(can: read), and answers 403 when it doesn't. What a caller passes always wins over the default.",
-                KType.Any, Injection.Inject, "<import package=\"KScript.Data\" /><model name=\"Post\"><field name=\"title\" type=\"string\" /></model><type name=\"PostCard\"><construct><field name=\"post\" type=\"Post\" default=\"@inject()\" /></construct></type>").Info.KeepsBareWords = true;
+                KType.Any, Injection.Inject, "<import package=\"KScript.Data\" /><model name=\"Post\"><field name=\"title\" type=\"string\" /></model><type name=\"PostCard\"><construct><field name=\"post\" type=\"Post\" default=\"@inject()\" /></construct></type>").Info;
+            inject.KeepsBareWords = true;
+            inject.Role = CallableRole.Inject;
             p.Command("env", "name, default?", "An environment variable, or default when it isn't set.", KType.String, c =>
             {
                 string name = c.Str(0);

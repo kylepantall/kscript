@@ -23,7 +23,7 @@ namespace KScript.Language.Analysis
         /// <summary>The fields a job value has besides its own: .job (its type's name) and .fields.</summary>
         private static readonly string[] BaseJobMembers = { "job", "fields" };
 
-        private bool IsJobElement(MarkupElement e) => IsKScriptElementName(e, "job") && catalog.GetElement("job")?.Package == "KScript.Queue";
+        private bool IsJobElement(MarkupElement e) => IsKScriptElementName(e, "job") && catalog.GetElement("job")?.Role == ElementRole.Job;
 
         /// <summary>Declares every job before the walk, as the runtime hoists them, so a job can be dispatched above its declaration.</summary>
         private void HoistJobs(Scope root)

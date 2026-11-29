@@ -37,6 +37,7 @@ namespace KScript.Testing
                 skip, only,
                 new A("timeout", K.Expression, "Fail the test if it runs longer than this: 30s, 2m (the default is 10s, or test.timeout in kscript.json). A plain number is seconds.") { Type = Duration.TypeName })
             {
+                Role = ElementRole.Test,
                 Context = ElementContext.Script,
                 Example = "<fn name=\"add\" params=\"a, b\" value=\"$a + $b\" />\n<test name=\"adds two numbers\">\n  <expect value=\"@add(2, 3)\" equals=\"5\" />\n</test>\n<for each=\"n\" in=\"[1, 2, 3]\">\n  <test name=\"doubles {$n}\">\n    <expect value=\"@add($n, $n)\" equals=\"$n * 2\" />\n  </test>\n</for>",
             }, Test);
@@ -51,12 +52,14 @@ namespace KScript.Testing
 
             p.Element(new ElementInfo("before_each", "Runs before every test in its file or <describe>, in the test's own scope. Use it to reset shared variables with <set>.", ContentKind.Statements)
             {
+                Role = ElementRole.Test,
                 Context = ElementContext.Script,
                 Example = "<let name=\"cart\" value=\"[]\" />\n<before_each>\n  <set name=\"cart\" value=\"[]\" />\n</before_each>",
             }, run => Hook(run, before: true));
 
             p.Element(new ElementInfo("after_each", "Runs after every test in its file or <describe>, even when the test fails. Use it to tidy up files a test made.", ContentKind.Statements)
             {
+                Role = ElementRole.Test,
                 Context = ElementContext.Script,
                 Example = "<after_each>\n  <set name=\"cart\" value=\"[]\" />\n</after_each>",
             }, run => Hook(run, before: false));
@@ -87,6 +90,7 @@ namespace KScript.Testing
                 new A("contains", K.Template, "Text the error message should contain."),
                 new A("as", K.DeclareVariable, "A variable for the error (type, message, line, and the fields of <throw>), declared after the element."))
             {
+                Role = ElementRole.ExpectError,
                 Context = ElementContext.Script,
                 Example = "<expect_error type=\"Validation\" contains=\"positive\">\n  <call fn=\"set_age\" args=\"-1\" />\n</expect_error>",
             }, ExpectError);

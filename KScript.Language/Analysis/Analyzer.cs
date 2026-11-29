@@ -764,14 +764,14 @@ namespace KScript.Language.Analysis
                 return;
             }
 
-            if (info.Name == "normalize" && info.Package == "KScript.Core" && e.Parent != null
+            if (info.Role == ElementRole.Normalize && e.Parent != null
                 && result.DeclaredTypes.TryGetValue(e.Parent, out TypeShape owner) && owner.RefinementBase != null)
             {
                 scope = new Scope(scope, e.Span) { Normalizing = owner };
             }
 
             CheckAttributes(e, info);
-            if (info.Package == "KScript.Http" && info.GetAttribute("where") != null
+            if (info.IsRouting && info.GetAttribute("where") != null
                 && e.GetAttribute("where") is { Value: not null, FormError: null } where)
             {
                 CheckRouteWhere(e, where);
@@ -819,34 +819,34 @@ namespace KScript.Language.Analysis
                 case "let":
                 case "set":
                 case "state":
-                case "const" when info.Package == "KScript.Core":
+                case "const" when info.Role == ElementRole.Constant:
                     AnalyzeLetOrSet(e, info.Name != "set", scope, declareAfter);
                     return;
 
-                case "enum" when info.Package == "KScript.Core":
+                case "enum" when info.Role == ElementRole.Enum:
                     AnalyzeAttributes(e, info, scope);
                     AnalyzeEnum(e, scope);
                     return;
 
-                case "type" when info.Package == "KScript.Core":
-                case "model" when info.Package == "KScript.Data":
-                case "event" when info.Package == "KScript.Queue":
+                case "type" when info.Role == ElementRole.Type:
+                case "model" when info.Role == ElementRole.Model:
+                case "event" when info.Role == ElementRole.Event:
                     AnalyzeType(e, info, scope, inner, markupMode);
                     return;
 
-                case "error" when info.Package == "KScript.Core":
+                case "error" when info.Role == ElementRole.Error:
                     AnalyzeError(e, info, scope, inner, markupMode);
                     return;
 
-                case "extend" when info.Package == "KScript.Core":
+                case "extend" when info.Role == ElementRole.Extend:
                     AnalyzeExtend(e, scope, inner, markupMode);
                     return;
 
-                case "job" when info.Package == "KScript.Queue":
+                case "job" when info.Role == ElementRole.Job:
                     AnalyzeJob(e, info, scope, inner, markupMode);
                     return;
 
-                case "field" when info.Package == "KScript.Core":
+                case "field" when info.Role == ElementRole.Field:
                     AnalyzeField(e, info, scope);
                     return;
 
@@ -865,12 +865,12 @@ namespace KScript.Language.Analysis
                     AnalyzeStatementsContent(e, scope, declare: false);
                     return;
 
-                case "test" or "before_each" or "after_each" when info.Package == "KScript.Test" && testBodies != null && inner != scope:
+                case "test" or "before_each" or "after_each" when info.Role == ElementRole.Test && testBodies != null && inner != scope:
                     AnalyzeAttributes(e, info, scope);
                     testBodies.Add((e, inner, markupMode));
                     return;
 
-                case "expect_error" when info.Package == "KScript.Test":
+                case "expect_error" when info.Role == ElementRole.ExpectError:
                     // <expect_error as="err"> declares the caught error after the element, shaped like <catch as>.
                     AnalyzeAttributes(e, info, scope, skip: "as");
                     WalkChildren(e.Children, inner, markupMode);
@@ -911,7 +911,7 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
-                case "Get" or "Post" or "Put" or "Patch" or "Delete" or "Options" or "Any" or "Route" when info.Package == "KScript.Http" && inner != scope:
+                case "Get" or "Post" or "Put" or "Patch" or "Delete" or "Options" or "Any" or "Route" when info.Role == ElementRole.Route && inner != scope:
                     // An inline handler gets what a controller can ask for: $request, $json, $query... and the path's {parameters}.
                     AnalyzeAttributes(e, info, scope);
                     DeclareRequestVariables(e, inner);

@@ -43,9 +43,6 @@ namespace KScript.Auth
         /// <summary>The abilities a new policy starts with.</summary>
         public static readonly IReadOnlyList<string> Standard = new[] { "create", "read", "update", "delete" };
 
-        /// <summary>The commands that ask a policy: their first argument is an ability, their second the record or model.</summary>
-        public static readonly IReadOnlyList<string> Commands = new[] { "can", "cannot", "authorize" };
-
         public const string SignIn = "Sign in first.";
 
         public static string NoPolicy(string model) =>

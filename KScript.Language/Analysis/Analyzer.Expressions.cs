@@ -545,14 +545,14 @@ namespace KScript.Language.Analysis
             if (command.KeepsBareWords) KeepBareWords(arguments);
             if (TakesUserFields(command)) CheckUserFields(command, arguments, region);
             if (DataTables.IsDb(command)) CheckDbTable(arguments, region);
-            if (command.Package == "KScript.Data" && command.Name == "sql")
+            if (command.Role == CallableRole.Sql)
             {
                 CheckSqlTextIsNotFilledIn(arguments, region);
                 ReferenceSqlValues(arguments, region, scope);
             }
             if (count < 0) return;
-            if (command.Name == Injection.Command && command.Package == "KScript.Core") CheckInject(arguments, region, callSpan);
-            if (command.Package == "KScript.Auth" && KScript.Auth.PolicyRules.Commands.Contains(command.Name)) CheckAbility(arguments, region);
+            if (command.Role == CallableRole.Inject) CheckInject(arguments, region, callSpan);
+            if (command.Role == CallableRole.Ability) CheckAbility(arguments, region);
             // A piped value fills the first parameter: one declared as nonempty text is checked as it would be in its place.
             if (pipedValue != null && command.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault() is { IsNonEmptyText: true } first)
                 CheckNonEmptyText(pipedValue, new ParameterSlot(first.Name, true, false, NonEmptyText: true), region);
@@ -896,7 +896,7 @@ namespace KScript.Language.Analysis
             {
                 KeepBareWords(args);
             }
-            if ((applicable.FirstOrDefault(m => m.Package == "KScript.Data") ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
+            if ((applicable.FirstOrDefault(m => m.Role == CallableRole.Records) ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
             {
                 CheckColumns(data, receiver, args, region);
             }
