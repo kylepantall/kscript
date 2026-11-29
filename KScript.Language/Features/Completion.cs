@@ -97,6 +97,10 @@ namespace KScript.Language.Features
         {
             Cursor cursor = Locate(analysis, offset);
             string text = analysis.Source.Text;
+            if (RenderSurfaceCompletions(analysis, offset) is List<CompletionItem> surfaces)
+            {
+                return surfaces;
+            }
             if (TableColumnCompletions(analysis, cursor) is List<CompletionItem> columns)
             {
                 return columns;
@@ -288,7 +292,7 @@ namespace KScript.Language.Features
                 }
 
                 // Only offer elements that would be valid here, mirroring the analyzer's placement checks.
-                if (!FitsHere(e, parent, previous))
+                if (!FitsHere(e, parent, previous) || OtherSurface(e, parent))
                 {
                     continue;
                 }
@@ -548,6 +552,8 @@ namespace KScript.Language.Features
                         });
                 }
             }
+            if (info == null && analysis.MarkupAt(offset).Kind == DocumentKind.Script
+                && ComponentInputCompletions(analysis, e, start, offset) is List<CompletionItem> inputs) return inputs;
             if (info == null || analysis.MarkupAt(offset).Kind != DocumentKind.Script &&
                 (!info.Context.HasFlag(ElementContext.Page) || info.HtmlWins)) return items;
 
@@ -714,11 +720,12 @@ namespace KScript.Language.Features
             return items;
         }
 
-        /// <summary>Built-in type names, then the document's own types and enums.</summary>
+        /// <summary>Built-in type names, then the document's own types and enums, then the project's that it would import.</summary>
         private List<CompletionItem> TypeCompletions(DocumentAnalysis analysis, TextSpan replace) =>
             (Catalog.GetElement("field")?.GetAttribute("type")?.Options ?? Array.Empty<string>()).Select(t => (t, "0"))
                 .Concat(TypeNames(analysis).Select(t => (t, "1")))
                 .Select(t => new CompletionItem { Label = t.Item1, Kind = CompletionKind.Value, Detail = "type", ReplaceSpan = replace, SortText = t.Item2 + t.Item1 })
+                .Concat(ProjectTypeCompletions(analysis, replace))
                 .ToList();
 
         /// <summary>The &lt;type&gt;s and &lt;enum&gt;s a document declares or imports.</summary>
@@ -951,7 +958,7 @@ namespace KScript.Language.Features
             }
             if (before == '@')
             {
-                return CommandCompletions(analysis, replace, withSigil: false, suggestRouteImport: true);
+                return CommandCompletions(analysis, replace, withSigil: false);
             }
             if (before == '>' && wordStart >= 2 && text[wordStart - 2] == '-')
             {
@@ -997,6 +1004,7 @@ namespace KScript.Language.Features
             }
             items.AddRange(VariableCompletions(analysis, offset, replace, withSigil: true, preferModels: preferModels));
             items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
+            items.AddRange(ProjectTypeCompletions(analysis, replace));
             bool codeFile = analysis.Markup.Syntax == KScript.Syntax.Markup.SourceSyntax.Code;
             items.AddRange(ExpressionKeywords.Where(k => !(codeFile && ComparisonWords.Contains(k.Word))).Select(k => new CompletionItem
             {
@@ -1047,7 +1055,7 @@ namespace KScript.Language.Features
             }).ToList();
         }
 
-        private List<CompletionItem> CommandCompletions(DocumentAnalysis analysis, TextSpan replace, bool withSigil, bool suggestRouteImport = false)
+        private List<CompletionItem> CommandCompletions(DocumentAnalysis analysis, TextSpan replace, bool withSigil)
         {
             string sigil = withSigil ? "@" : string.Empty;
             List<CompletionItem> items = analysis.VisibleFunctions(replace.Start)
@@ -1090,9 +1098,8 @@ namespace KScript.Language.Features
                 TextChange import = null;
                 if (command.Package != null && !packages.Contains(command.Package))
                 {
-                    if (!suggestRouteImport || analysis.Kind != DocumentKind.Script
-                        || command is not { Package: "KScript.Http", Name: "route" }
-                        || items.Any(i => i.FilterText == command.Name))
+                    // A command from a package the script doesn't import comes with the import, so it works when picked.
+                    if (analysis.Kind != DocumentKind.Script || items.Any(i => i.FilterText == command.Name))
                         continue;
                     import = Analyzer.ImportChange(analysis, command.Package);
                     if (import == null || replace.Contains(import.Span.Start)) continue;
@@ -1338,7 +1345,7 @@ namespace KScript.Language.Features
             {
                 return null;
             }
-            List<CompletionItem> commands = CommandCompletions(analysis, replace, withSigil: false, suggestRouteImport: true);
+            List<CompletionItem> commands = CommandCompletions(analysis, replace, withSigil: false);
             if (slot is { IsField: true } field)
                 return MatchingFieldCommands(analysis, offset, field.Type, commands);
             if (slot is { Type: string type })

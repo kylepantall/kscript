@@ -90,6 +90,16 @@ namespace KScript.Documents
             p.Element(Info("Markdown", "Markdown, from its text or a file: # headings become sections, with paragraphs, lists, tables, code, quotes, images and maths (\\[ \\] in scripts, also $ $ and $$ $$ in files).", ContentKind.Template,
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <Markdown path=\"chapters/results.md\" />\n</KScript.Document>",
                 new A("path", K.Path, "A Markdown file, relative to the script.")), DocumentElements.Markdown);
+            p.Element(new ElementInfo("Latex", "LaTeX, from its text, a latex value or a .tex file, read as a document part reads it: sections, paragraphs, lists, maths, quotes, figures and the usual text commands. Its text is used as written, so braces are LaTeX's.", ContentKind.Template,
+                new A("path", K.Path, "A .tex file, relative to the script."),
+                new A("value", K.Expression, "A latex value, such as what a function that returns a latex block gives."))
+            {
+                Context = ElementContext.Script,
+                MustBeInside = Inside,
+                InsideAnyAncestor = true,
+                LiteralText = TextLiterals.All,
+                Example = "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <Latex path=\"chapters/method.tex\" />\n</KScript.Document>",
+            }, DocumentElements.Latex);
             p.Element(Info("List", "A bulleted or numbered list of Item elements. A List right after an Item is nested in it.", ContentKind.Statements,
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <List style=\"number\">\n    <Item>Measure</Item>\n    <Item>Compare</Item>\n  </List>\n</KScript.Document>",
                 new A("style", K.Enum, "bullet (the default), number, letter or roman.") { Type = "bullet|'number'|letter|roman" },
@@ -105,7 +115,7 @@ namespace KScript.Documents
                 "<KScript.Document title=\"Gliders\" to=\"gliders.pdf\">\n  <Table caption=\"Patterns\" rows=\"$patterns\" columns=\"{ Pattern: 'name', Period: 'period' }\" align=\"['left', 'right']\" />\n</KScript.Document>",
                 new A("caption", K.Template, "The caption, shown above the table as 'Table 1: ...'."), Id,
                 new A("rows", K.Expression, "The rows: a list of maps (each a row), or a list of lists (the first is the heading row)."),
-                new A("columns", K.Expression, "Which values of each map to show, in order: a list of keys ['name', 'age'], or a map from heading to key { Name: 'name' }. Defaults to the first row's keys."),
+                new A("columns", K.Expression, "Which values of each map to show, in order: a list of keys ['name', 'age'], or a map from heading to key { Name: 'name' }. Defaults to the first row's keys.") { Type = "rows.item.fields[]" },
                 new A("align", K.Expression, "left, center or right for each column, such as ['left', 'right']. Numbers line up right by default."),
                 new A("widths", K.Expression, "Relative column widths for a table across the page, such as [3, 1, 1]."),
                 new A("rules", K.Enum, "booktabs, grid or none (the document's setting is the default).") { Type = "booktabs|grid|none" },
@@ -200,6 +210,12 @@ namespace KScript.Documents
                 string name = m.Name;
                 p.Method(KType.Markdown, name, m.Params, m.Description, m.Returns, (t, c) => DocumentValue.FromFence(t, c).Invoke(c, name));
             }
+            // A LaTeX fence is read as a document part is, so it renders to PDF, Word and HTML too.
+            foreach (var m in DocumentValue.Methods.Where(m => DocumentValue.LatexOutputs.Contains(m.Name)))
+            {
+                string name = m.Name;
+                p.Method(KType.Latex, name, m.Params, m.Description, m.Returns, (t, c) => DocumentValue.FromFence(t, c).Invoke(c, name));
+            }
             p.Command("document", "text, as?: 'markdown'|'latex'",
                 "Makes a document from Markdown or LaTeX source. A fenced value supplies the format. A plain string defaults to Markdown.",
                 KType.Document, DocumentValue.FromSource, "@document('# Notes')->save('notes.pdf')");
@@ -235,7 +251,11 @@ namespace KScript.Documents
                 ("latex->find", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->find('ideas') }</echo>"),
                 ("latex->replace", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->replace('ideas', 'plans').text }</echo>"),
                 ("latex->insert", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->insert(' More soon.').text }</echo>"),
-                ("latex->save", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<do>$paper->save('paper.tex')</do>"));
+                ("latex->save", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<do>$paper->save('paper.tex')</do>"),
+                ("latex->markdown", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->markdown() }</echo>"),
+                ("latex->html", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->html() }</echo>"),
+                ("latex->pages", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->pages() } pages</echo>"),
+                ("latex->words", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->words() } words</echo>"));
         }
     }
 }

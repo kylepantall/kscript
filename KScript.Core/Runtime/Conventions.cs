@@ -118,6 +118,9 @@ namespace KScript.Runtime
         /// work every time it is called, changes something, or gives a new value made from this one. Anything else with
         /// no arguments is a plain fact, and plain facts are fields.
         /// </summary>
+        /// <summary>The fences that are documents too: their document methods (<c>->html()</c>, <c>->pages()</c>) do the document's work.</summary>
+        private static readonly string[] FenceTypes = { KType.Markdown, KType.Latex };
+
         public static readonly IReadOnlyDictionary<string, string> ZeroArgumentMethods = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // The value in another form, worked out each time (like to_text and to_json).
@@ -136,8 +139,6 @@ namespace KScript.Runtime
             ["document->html"] = "writes the document as HTML",
             ["document->latex"] = "writes the document as LaTeX",
             ["document->markdown"] = "writes the document as Markdown",
-            ["markdown->html"] = "renders the Markdown as HTML",
-            ["markdown->latex"] = "renders the Markdown as LaTeX",
             ["type->schema"] = "builds the type's JSON Schema",
             ["error->chain"] = "walks the causes into a list",
             // Work that reads a file, a database, a queue or the network.
@@ -147,8 +148,6 @@ namespace KScript.Runtime
             ["response->check"] = "throws unless the status is 2xx",
             ["document->pages"] = "lays the document out to count its pages",
             ["document->words"] = "counts the words in the text",
-            ["markdown->pages"] = "lays the Markdown out to count its pages",
-            ["markdown->words"] = "counts the words in the text",
             ["database->tables"] = "asks the database",
             ["queue->size"] = "asks the queue's driver",
             ["queue->waiting"] = "asks the queue's driver",
@@ -746,7 +745,8 @@ namespace KScript.Runtime
                     list.Add(m.Info);
                     if (fields.ContainsKey(m.Receiver + "." + m.Name))
                         Add(Said(package.Name, Show(m.Info), $"'{m.Receiver}.{m.Name}' is a field. A name is a field or a method of a type, never both."));
-                    else if (m.Info.MaxArgs == 0 && typesWithFields.Contains(m.Receiver) && !FieldsAreTheUsersOwn.Contains(m.Receiver) && !ConvertsOrAsks(m.Name) && !ZeroArgumentMethods.ContainsKey(key))
+                    else if (m.Info.MaxArgs == 0 && typesWithFields.Contains(m.Receiver) && !FieldsAreTheUsersOwn.Contains(m.Receiver) && !ConvertsOrAsks(m.Name) && !ZeroArgumentMethods.ContainsKey(key)
+                        && !(FenceTypes.Contains(m.Receiver) && ZeroArgumentMethods.ContainsKey(KType.Document + "->" + m.Name)))
                         Add(Said(package.Name, Show(m.Info), "it takes no arguments on a type that has fields, so it is a plain fact: make it a field (p.Field), or add it to Conventions.ZeroArgumentMethods with the work it does."));
                     SameMeaning(package.Name, m.Info, m.Receiver, meanings, Add);
                 }

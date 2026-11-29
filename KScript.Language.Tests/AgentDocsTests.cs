@@ -5,7 +5,9 @@ using KScript.LanguageServer;
 using KScript.Metadata;
 using KScript.Projects;
 using KScript.Runtime;
+using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Language.Tests
 {
@@ -704,7 +706,7 @@ namespace KScript.Language.Tests
             Assert.Equal(8, (int)problem["column"]);
             JsonNode edit = problem["fixes"][0]["edits"][0];
             Assert.Equal(1, (int)edit["line"]);
-            Assert.Equal("", (string)edit["newText"]);
+            Assert.Equal("", (string)edit["new_text"]);
             Assert.EndsWith("main.kscript", (string)problem["file"]);
 
             Write("bad.kscript", "echo $nope\n");
@@ -715,6 +717,36 @@ namespace KScript.Language.Tests
             output = new StringWriter();
             Assert.Equal(2, CheckCommand.Run(new[] { Path.Combine(dir, "missing.kscript") }, output, json: true));
             Assert.Contains("file not found", (string)JsonNode.Parse(output.ToString())["error"]);
+        }
+
+        /// <summary>KScript's own JSON is snake_case: every key check --output json writes, fixes and their files included.</summary>
+        [Fact]
+        public void CheckJsonKeysAreSnakeCase()
+        {
+            string file = Write("main.kscript", "import KScript.Math\necho \"hi\"\n");
+            var output = new StringWriter();
+            CheckCommand.Run(new[] { file }, output, json: true);
+            JsonNode result = JsonNode.Parse(output.ToString());
+            var keys = new List<string>();
+            void Walk(JsonNode node)
+            {
+                if (node is JsonObject o)
+                    foreach ((string key, JsonNode value) in o) { keys.Add(key); Walk(value); }
+                else if (node is JsonArray a)
+                    foreach (JsonNode item in a) Walk(item);
+            }
+            Walk(result);
+            Assert.Contains("end_line", keys);
+            Assert.Contains("new_text", keys);
+            Assert.All(keys, k => Assert.Matches("^[a-z][a-z0-9_]*$", k));
+
+            // A fix that makes another file names its keys the same way.
+            var fix = new QuickFix("Move", new TextChange(new TextSpan(0, 0), "x")) { Files = new[] { FileChange.Create(file + ".new", "x"), FileChange.Rename(file, file + ".moved") } };
+            JsonObject problem = CheckCommand.ProblemJson("main.kscript", new SourceText("x"), new Diagnostic(new TextSpan(0, 1), DiagnosticSeverity.Hint, "KS0000", "m", new[] { fix }), "hint");
+            keys.Clear();
+            Walk(problem);
+            Assert.Contains("new_path", keys);
+            Assert.All(keys, k => Assert.Matches("^[a-z][a-z0-9_]*$", k));
         }
 
         [Fact]

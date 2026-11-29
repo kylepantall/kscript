@@ -9,7 +9,7 @@ namespace KScript.Documents
     /// <summary>A built document, kept in a variable with into: so it can be saved or turned into text later.</summary>
     public sealed class DocumentValue : IKObject
     {
-        public DocumentValue(Document document) => Document = document;
+        public DocumentValue(Document document) => this.document = document;
 
         private readonly FencedFile source;
         private readonly string sourceDirectory;
@@ -20,8 +20,8 @@ namespace KScript.Documents
             sourceDirectory = directory;
             if (source.TypeName == KType.Markdown)
             {
-                Document = new Document { BaseDirectory = directory };
-                Document.Blocks.AddRange(MarkdownBlocks.Parse(source.ToText(), dollarMaths: true));
+                document = new Document { BaseDirectory = directory };
+                document.Blocks.AddRange(MarkdownBlocks.Parse(source.ToText(), dollarMaths: true));
             }
         }
 
@@ -31,6 +31,9 @@ namespace KScript.Documents
 
         /// <summary>The methods a Markdown fence shares with a document. Its own source is .text, as a LaTeX fence's is.</summary>
         internal static readonly string[] MarkdownOutputs = { "latex", "html", "pages", "words" };
+
+        /// <summary>The methods a LaTeX fence shares with a document: it is read as a document part is, into blocks.</summary>
+        internal static readonly string[] LatexOutputs = { "markdown", "html", "pages", "words" };
 
         /// <summary><c>$fence->save(path, as?)</c>: the source as it is for .md or .tex (or no extension), else rendered.</summary>
         internal static object SaveFence(object fence, CallContext call)
@@ -57,7 +60,20 @@ namespace KScript.Documents
             return new DocumentValue(source, call.Module?.Directory ?? call.Host.WorkingDirectory);
         }
 
-        public Document Document { get; }
+        private Document document;
+
+        /// <summary>
+        /// The document's blocks. A LaTeX source is read into them the first time they are needed, with the LaTeX a
+        /// document part reads, so it can still be edited and saved as .tex when it uses more than that.
+        /// </summary>
+        public Document Document => document ??= source?.TypeName == KType.Latex ? ReadLatex() : null;
+
+        private Document ReadLatex()
+        {
+            var read = new Document { BaseDirectory = sourceDirectory };
+            read.Blocks.AddRange(LatexBlocks.Parse(source.ToText()));
+            return read;
+        }
 
         public string TypeName => KType.Document;
 
@@ -69,7 +85,7 @@ namespace KScript.Documents
         {
             value = name switch
             {
-                "title" => Document?.Title ?? string.Empty,
+                "title" => document?.Title ?? string.Empty,
                 "sections" => (double)(Document?.AllBlocks().OfType<Section>().Count() ?? 0),
                 _ => null,
             };
@@ -133,7 +149,7 @@ namespace KScript.Documents
             ?? throw new KScriptException("This operation needs source text supplied through @document().", "Argument");
 
         private Document RequireStructured() => Document
-            ?? throw new KScriptException("LaTeX source can be edited or saved as LaTeX. Use a Markdown or structured document to render another format.", "Argument");
+            ?? throw new KScriptException("This document has no content to render.", "Argument");
 
         internal int Words()
         {

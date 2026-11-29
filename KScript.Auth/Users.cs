@@ -300,7 +300,7 @@ namespace KScript.Auth
             ("all", "", "Every user, oldest first.", KType.List),
             ("count", "", "How many users there are.", KType.Number),
             ("verify", "email, password", "The user with this email and password, or null. Unlike @attempt(), it doesn't sign them in or count failures.", KType.Map),
-            ("update", "id, fields...", "Changes a user's fields (null removes one) and returns the user. A new email is checked like @register()'s.", KType.Map),
+            ("update", "id, fields...: User", "Changes a user's fields (null removes one) and returns the user. A new email is checked like @register()'s.", KType.Map),
             ("set_password", "id, password", "Gives a user a new password, checked by the password type, and returns the user.", KType.Map),
             ("delete", "id", "Deletes a user, with their sessions and tokens. True if there was one.", KType.Bool),
         };

@@ -162,7 +162,7 @@ fn sign_out() {
 }
 ```
 
-- `@register(email, password, fields...)` checks the email and password with their types and your project's rules. It refuses an email someone already signed up with (case doesn't matter), keeps only an argon2id hash of the password, and keeps the other named values as the user's fields. A problem is a `Validation` error that names the field, which a route answers with 422.
+- `@register(email, password, fields...: User)` checks the email and password with their types and your project's rules. It refuses an email someone already signed up with (case doesn't matter), keeps only an argon2id hash of the password, and keeps the other named values as the user's fields. A problem is a `Validation` error that names the field, which a route answers with 422.
 - `@attempt(email, password, remember?, session?)` returns the user, or `null`. When the email has no account it takes about as long, so the timing doesn't give away who has one. A hash made with older settings is made again, with the algorithm the project's [password type](types.md#project-defaults-in-kscriptjson) names (argon2id unless it says `bcrypt`). `session: false` only checks, for an API that answers with a token.
 - `@login(user, remember?)` signs a user in. The session gets a new id, so an id seen before the sign-in can't be used. `remember: true` keeps them signed in for `http.auth.remember` (30 days) after the browser closes.
 - `@logout(everywhere?)` ends the session and removes its cookie. `everywhere: true` ends the user's sessions on every device.
@@ -496,7 +496,7 @@ Keys starting with `_` are kept by KScript.Auth, so they can't be set. The cooki
 | `->all()` | Every user, oldest first. |
 | `->count()` | How many users there are. |
 | `->verify(email, password)` | The user with this email and password, or `null`. Unlike `@attempt`, it doesn't sign them in or count failures. |
-| `->update(id, fields...)` | Changes a user's fields (`null` removes one). A new email is checked like `@register`'s. |
+| `->update(id, fields...: User)` | Changes a user's fields (`null` removes one). A new email is checked like `@register`'s. |
 | `->set_password(id, password)` | Gives a user a new password, checked by the password type. |
 | `->delete(id)` | Deletes a user with their sessions, API tokens and reset tokens. |
 
@@ -522,6 +522,8 @@ model User(unique: [email], hidden: [password]) extends Timestamps {
   posts: Post[]
 }
 ```
+
+The other named values of `@register` and `->update` are the model's fields, so the editor completes them and `kscript check` reads them against the model: a name it doesn't have (`nmae: 'Bea'`) is an error that suggests the closest one, and a value that can't be the field's type is an error too. `User` in their signatures stands for whichever model `http.auth.users` names.
 
 When you move to [migrations](data.md#migrations), take `auto_create` off and let `kscript db diff` write the table.
 

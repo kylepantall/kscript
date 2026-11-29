@@ -420,7 +420,7 @@ namespace KScript.Language.Features
             }
 
             // A function, constant or type that other files use is renamed in all of them, or the project would stop working.
-            RenameResult result = new RenameResult();
+            RenameResult result = new RenameResult { NewName = name };
             foreach (SourceLocation location in ProjectReferences(analysis, offset, includeDeclaration: true, everyName: true))
             {
                 if (location.Path == null)
@@ -430,6 +430,17 @@ namespace KScript.Language.Features
                 else if (!result.OtherFiles.Any(o => o.Path == location.Path && o.Start.Equals(location.Start)))
                 {
                     result.OtherFiles.Add(location);
+                }
+            }
+            FollowFileConventions(analysis, at.Symbol, name, result);
+            if (result.FileRenames.Count > 0)
+            {
+                // The files that import the renamed one point at its new name.
+                string self = analysis.Path == null ? null : Path.GetFullPath(analysis.Path);
+                foreach ((string path, TextChange change) in RenameFileEdits(result.FileRenames))
+                {
+                    if (path == self) result.Changes.Add(change);
+                    else result.OtherFileChanges.Add((path, change));
                 }
             }
             return result;
@@ -495,7 +506,7 @@ namespace KScript.Language.Features
         public List<(Diagnostic Diagnostic, QuickFix Fix)> GetQuickFixes(DocumentAnalysis analysis, TextSpan span) =>
             analysis.Diagnostics
                 .Where(d => d.Fixes.Count > 0 && d.Span.Start <= span.End && span.Start <= d.Span.End)
-                .SelectMany(d => d.Fixes.Select(f => (d, f)))
+                .SelectMany(d => d.Fixes.Select(f => (d, Finish(analysis, f))))
                 .ToList();
 
         /// <summary>
@@ -505,7 +516,7 @@ namespace KScript.Language.Features
         public List<QuickFix> GetCodeActions(DocumentAnalysis analysis, TextSpan span) =>
             analysis.Actions
                 .Where(a => a.Span.Start <= span.End && span.Start <= a.Span.End)
-                .Select(a => a.Fix)
+                .Select(a => Finish(analysis, a.Fix))
                 .ToList();
 
         #endregion

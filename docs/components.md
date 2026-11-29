@@ -390,6 +390,10 @@ Window(title: "Notes", width: 420, height: 320) {
 
 In XML the place is the `surface` attribute, `<fn name="render" surface="terminal">`, and a component is an element named after its type, `<NoteCard title="Milk" />`.
 
+The editor offers the components a statement can draw where you type it, each with its inputs filled in, and completes the inputs inside the brackets. It offers each surface's own elements only there: a window's in a window `render`, a document's in a document. After `fn render(` it offers `window`, `terminal` and `document`.
+
+`kscript make component NoteCard --for window` writes a component with a `fn render(window)` into `components/` beside the windows. `--for document` writes one into `documents/components/`, and `--for terminal` one into `scripts/components/`.
+
 ## Components in documents
 
 A component can be a part of a [document](documents.md): a finding, a method, a signature block. Its `render` holds document elements, or returns the part written in Markdown or LaTeX.
@@ -454,7 +458,7 @@ echo $report->markdown()
 | Blocks | `itemize`, `enumerate`, `quote`, `quotation`, `center`, `verbatim` and `figure` (with `\includegraphics`, `\caption` and `\label`) |
 | Layout | `\newpage`, `\clearpage`, `\tableofcontents`, `\hrule`, `\smallskip`, `\medskip`, `\bigskip` and `\par` |
 
-A command it doesn't read is an error that names it, so nothing is left out without a word. Write that part with document elements instead.
+A command it doesn't read is an error that names it, so nothing is left out without a word. `kscript check` and the editor report it where it is written. Write that part with document elements instead.
 
 ## Actions and browser events
 

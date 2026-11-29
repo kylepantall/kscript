@@ -425,7 +425,8 @@ namespace KScript.Language.Analysis
                 {
                     // A capitalised word reads as a type, model, enum, error or job: one that isn't declared or imported here.
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable,
-                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested : $" Text needs quotes ('{id.Name}')."), fixes);
+                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested : $" Text needs quotes ('{id.Name}')."),
+                        (NestedElsewhereFix(id.Name) ?? ImportTypeFixes(id.Name)).Concat(fixes).ToList());
                     return;
                 }
                 hint = $" Variables start with $ ($" + id.Name + "), and text needs quotes ('" + id.Name + "').";
@@ -542,6 +543,7 @@ namespace KScript.Language.Analysis
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.PlannedFeature, $"@{writtenName}() is planned but not built yet, so it can't run.");
             ReportDeprecatedCall(command, $"@{writtenName}", nameSpan, count >= 0 ? arguments : null, piped, region);
             if (command.KeepsBareWords) KeepBareWords(arguments);
+            if (TakesUserFields(command)) CheckUserFields(command, arguments, region);
             if (DataTables.IsDb(command)) CheckDbTable(arguments, region);
             if (command.Package == "KScript.Data" && command.Name == "sql")
             {
@@ -671,7 +673,8 @@ namespace KScript.Language.Analysis
                     }
                     else
                     {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.");
+                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.",
+                            NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name) : null));
                     }
                     return;
                 }
@@ -897,6 +900,10 @@ namespace KScript.Language.Analysis
             {
                 CheckColumns(data, receiver, args, region);
             }
+            if (applicable.FirstOrDefault(TakesUserFields) is CallableInfo users)
+            {
+                CheckUserFields(users, args, region);
+            }
             if (ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {
                 RequirePackage(applicable[0].Package, nameSpan, $"{arrow}{name}()");
@@ -1017,8 +1024,6 @@ namespace KScript.Language.Analysis
                 if (method.ReceiverType == KType.String) return $" Use .text{arrow}{name}() to work on its source text.";
                 if ((type == KType.Latex && name == "latex") || (type == KType.Markdown && name == "markdown"))
                     return $" It is {(type == KType.Latex ? "LaTeX" : "Markdown")} already: .text is its source.";
-                if (type == KType.Latex && method.ReceiverType is KType.Document or KType.Markdown)
-                    return " LaTeX source can be edited, and saved as .tex for a LaTeX engine, but KScript doesn't render it. Write a Markdown fence to make PDF, Word or HTML.";
                 return string.Empty;
             }
             if (method.ReceiverType != KType.String || !(IsSemanticText(type) || HasTextForm(type)))

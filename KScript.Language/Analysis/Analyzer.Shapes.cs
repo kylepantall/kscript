@@ -550,7 +550,14 @@ namespace KScript.Language.Analysis
                 DeclareImplicit(parseScope, "match", new TypeShape(KType.Map), "The pattern's match: { text, index, groups, captures }.", e);
                 AnalyzeExpressionRegion(parse.Value, RegionKind.Expression, parseScope, e, parse);
             }
-            // Nested declarations stand beside the component, so they don't see its fields.
+            // Nested declarations stand beside the component, so they don't see its fields. Each can move to its own file.
+            foreach (MarkupElement nested in e.ChildElements.Where(ComponentScript.IsNestedDeclaration))
+            {
+                if (result.Path == null || !IsCode || nested.GetAttribute("name")?.Value == null || MoveTarget(nested, result.Path) is not string target || files.FileExists(target)) continue;
+                string name = nested.GetAttributeValue("name").Trim();
+                QuickFix move = DeclarationMove.Fix($"Move {name} to {ProjectRelative(target)}", result.Path, result.Source, result.Markup, nested, target, sourceIsCurrent: true);
+                if (move != null) result.Actions.Add(new CodeAction(TrimmedSpan(nested.GetAttribute("name").Value), move));
+            }
             WalkChildren(e.Children.Where(c => c is MarkupElement m && ComponentScript.IsNestedDeclaration(m)).ToList(), inner, markupMode);
             WalkChildren(e.Children.Where(c => !(c is MarkupElement m && ComponentScript.IsNestedDeclaration(m))).ToList(), typeScope, markupMode);
             if (e.ChildElements.Any(c => c.Name == "catch"))
@@ -840,12 +847,12 @@ namespace KScript.Language.Analysis
                 IEnumerable<string> known = BuiltInTypes.Concat(SemanticTypeNames).Concat(TypeNames());
                 if (NestedElsewhere(name) is { Length: > 0 } nested)
                 {
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{name}'.{nested}");
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{name}'.{nested}", NestedElsewhereFix(name));
                     return false;
                 }
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"Unknown type '{name}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />.",
-                    SuggestFix(span, name, known, n => n));
+                    ImportTypeFixes(name).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
                 return false;
             }
             return true;

@@ -218,7 +218,7 @@ namespace KScript.Terminal
 
             p.Element(new ElementInfo("table", "Prints a list of maps (or of lists) as a table with borders, like kscript queue status. It takes the same rows, columns, align and header as a document's Table.", ContentKind.Empty,
                 new A("rows", K.Expression, "The rows: a list of maps (each a row), or a list of lists (the first is the heading row).", true),
-                new A("columns", K.Expression, "Which values of each map to show, in order: a list of keys ['name', 'age'], or a map from heading to key { Name: 'name' }. Defaults to the first row's keys."),
+                new A("columns", K.Expression, "Which values of each map to show, in order: a list of keys ['name', 'age'], or a map from heading to key { Name: 'name' }. Defaults to the first row's keys.") { Type = "rows.item.fields[]" },
                 new A("align", K.Expression, "left, center or right for each column, such as ['left', 'right']. Numbers line up right by default."),
                 new A("header", K.Bool, "false: no heading row."))
             {

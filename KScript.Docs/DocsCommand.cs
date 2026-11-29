@@ -343,7 +343,7 @@ namespace KScript.Docs
             }
 
             PlaygroundResult result = await Task.Run(() => Playground.Run(code, Field(body, "format"), Field(body, "input")));
-            return Json(200, new JsonObject { ["output"] = result.Output, ["error"] = result.Error, ["exitCode"] = result.ExitCode, ["ms"] = result.Milliseconds, ["truncated"] = result.Truncated });
+            return Json(200, new JsonObject { ["output"] = result.Output, ["error"] = result.Error, ["exit_code"] = result.ExitCode, ["ms"] = result.Milliseconds, ["truncated"] = result.Truncated });
         }
 
         private static string Field(JsonElement body, string name) =>

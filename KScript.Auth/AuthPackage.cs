@@ -211,7 +211,7 @@ namespace KScript.Auth
                 "Signs someone in with an email and password: returns the user, or null when they don't match. session: false only checks them, for an API that answers with a token instead of a cookie. After http.auth.attempts (5) failures for the same email and address in http.auth.lockout (a minute), it throws a TooManyRequests error that says how long to wait (kscript serve answers it with 429).",
                 KType.Map, Attempt,
                 "<let name=\"user\" value=\"@attempt($form.email, $form.password, remember: $form.remember)\" />");
-            p.Command("register", "email, password, fields...",
+            p.Command("register", "email, password, fields...: User",
                 "Adds a user and returns it (without signing them in). The email and password are checked by the email and password types, with your project's rules (\"types\": { \"password\": { \"min\": 12 } } in kscript.json); a problem, or an email that is taken, is a Validation error naming the field. The password is kept only as an argon2id hash. Other named values are kept as the user's fields.",
                 KType.Map, c => new UserStore(App(c)).Register(c, c.Arg(0, "email"), c.Arg(1, "password"), UserStore.Fields(c, 2)),
                 "<let name=\"user\" value=\"@register($form.email, $form.password, name: $form.name)\" />");

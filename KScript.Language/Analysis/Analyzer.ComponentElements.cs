@@ -19,16 +19,9 @@ namespace KScript.Language.Analysis
         /// Where a statement draws: inside a window or a document, in the render it is written in, or else the
         /// terminal. Null inside a function, which draws wherever it is called from.
         /// </summary>
-        private string SurfaceAt(MarkupElement e)
-        {
-            foreach (MarkupElement outer in e.Ancestors())
-            {
-                if (ComponentScript.IsRender(outer)) return ComponentScript.SurfaceOf(outer, element => catalog.GetElement(element)?.Package);
-                if (outer.Name == "fn") return null;
-                if (ComponentScript.SurfaceOfElement(catalog.GetElement(ElementInfo.BareName(outer.Name))?.Package) is string surface) return surface;
-            }
-            return ComponentScript.Terminal;
-        }
+        private string SurfaceAt(MarkupElement e) => ComponentScript.SurfaceAt(e.Parent, ElementPackageOf);
+
+        private string ElementPackageOf(string element) => catalog.GetElement(element)?.Package;
 
         /// <summary>Checks a component written as a statement: what it is passed, and the content it is given.</summary>
         private void WalkComponentElement(MarkupElement e, MarkupElement type, Scope scope, Scope inner)
@@ -39,8 +32,7 @@ namespace KScript.Language.Analysis
                 ReferenceImportedType(e.Name, e.NameSpan);
 
             string surface = SurfaceAt(e);
-            if (surface != null && !type.ChildElements.Where(ComponentScript.IsRender)
-                    .Any(render => ComponentScript.SurfaceOf(render, element => catalog.GetElement(element)?.Package) == surface))
+            if (surface != null && !ComponentScript.RenderSurfaces(type, ElementPackageOf).Contains(surface))
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, ComponentScript.NoRenderFor(e.Name, surface));
 
             var inputs = TemplateContracts.Inputs(type).ToList();

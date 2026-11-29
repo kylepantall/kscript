@@ -237,6 +237,21 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void WritesUnionsTightAndSpacesGroupMembers()
+        {
+            Assert.Equal(Lines(
+                "fn find(id|slug: int|uuid) => $id",
+                "fn send(to: email, (as: draft|live | template: Template)) => $to",
+                "fn publish(as: draft|live = 'live') => $as",
+                "model Post {",
+                "  status: draft|live",
+                "}",
+                "fn last(): int|null => null",
+                "x = 'a | b'"),
+                Fmt("fn find(id | slug: int | uuid) => $id\nfn send(to: email, (as: draft | live|template: Template)) => $to\nfn publish(as: draft | live = 'live') => $as\nmodel Post {\n  status: draft | live\n}\nfn last(): int | null => null\nx = 'a | b'\n"));
+        }
+
+        [Fact]
         public void SpacingOffKeepsLines()
         {
             string input = "x=add(1 ,2)\nm = {a:1}\n";
