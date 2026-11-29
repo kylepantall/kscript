@@ -105,15 +105,15 @@ namespace KScript.Language.Analysis
                     {
                         hasFailed = true;
                     }
-                    else if (child.GetAttribute("name")?.Value is DecodedText fnValue)
+                    else if (fnName != "middleware" && child.GetAttribute("name")?.Value is DecodedText fnValue)
                     {
-                        Report(TrimmedSpan(fnValue), DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"A job has two functions, handle and failed, not {fnName}. Put helpers outside the job.");
+                        Report(TrimmedSpan(fnValue), DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, KScript.Queueing.QueuePackage.NotAJobFunction(fnName));
                     }
                     continue;
                 }
                 if (!IsKScriptElementName(child, "field"))
                 {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<job> can only hold <field> elements and its handle and failed functions, not <{child.Name}>.");
+                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<job> can only hold <field> elements and its handle, failed and middleware functions, not <{child.Name}>.");
                     continue;
                 }
                 MarkupAttribute nameAttr = child.GetAttribute("name");
@@ -146,7 +146,7 @@ namespace KScript.Language.Analysis
                 }
                 DeclareImplicit(jobScope, "this", instance, $"The {jobName} job itself.", e);
             }
-            DeclareImplicit(jobScope, "job", JobContextShape(), "The job being run: id, name, attempt, tries, queue, connection and dispatched_at.", e);
+            DeclareImplicit(jobScope, "job", JobContextShape(), "The job being run: id, name, attempt, tries, queue, connection, dispatched_at and batch_id.", e);
             WalkChildren(e.Children, jobScope, markupMode);
         }
 
@@ -163,6 +163,7 @@ namespace KScript.Language.Analysis
                 ("queue", KType.String, "The queue it came from."),
                 ("connection", KType.String, "The connection it came from."),
                 ("dispatched_at", KType.Date, "When it was dispatched."),
+                ("batch_id", KType.String, "The batch (@batch) it belongs to, or null: @queue()->batch($job.batch_id) reads its progress."),
             })
             {
                 shape.Fields[name] = new FieldInfo(name, new TypeShape(type), null, description);

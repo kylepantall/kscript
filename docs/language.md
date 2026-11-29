@@ -732,6 +732,24 @@ If you already have a map with `type`, `message`, and other fields, throw the ma
 
 In XML, the same throw is `<throw value="Error(message: 'Could not save profile', value: $age, cause: $original)" />`. The outer XML `value` attribute holds the entire error expression. The inner `value:` argument is the extra field on that error. For a type and message alone, `<throw type="Validation" message="Invalid age" />` corresponds to `throw Validation "Invalid age"`.
 
+### Trying again
+
+Some failures go away on their own: a busy database, a network blip, an API that is rate limiting you. `@retry(times, work)` calls `work`, and calls it again each time it throws, up to `times` calls in all. It returns what `work` returns, or throws the last error. `work` is given the attempt, `1` for the first:
+
+```kscript
+fn fetch_rates(attempt: int) {
+  if $attempt < 3 {
+    throw Timeout "The rates service is busy"
+  }
+  return { eur: 0.86 }
+}
+
+rates = @retry(3, @fetch_rates, backoff: 100ms)
+echo $rates.eur
+```
+
+`backoff` waits between calls. `when` is given the error and says whether to try again, so a mistake that will never succeed fails at once: `@retry(5, @charge, when: fn(err) => $err.type == 'Timeout')`.
+
 ### Error types
 
 Declare your own error types with `error`. Fields work as in a [`type`](#typed-data), the message can use them, and `extends` says what kind of error it is:

@@ -92,6 +92,7 @@ public sealed class PublishTests
         Assert.Contains("CreateTable(name: 'work') {", migration);
         Assert.Contains("CreateTable(name: 'kscript_failed_jobs') {", migration);
         Assert.Contains("CreateTable(name: 'kscript_job_locks') {", migration);
+        Assert.Contains("CreateTable(name: 'kscript_job_batches') {", migration);
         var config = KScript.Projects.ProjectConfig.Load(Path.Combine(site.Root, "kscript.json"));
         Assert.Empty(config.Warnings);
         Assert.False(config.Queue.Connections["jobs"].AutoCreate);

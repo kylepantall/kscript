@@ -65,6 +65,12 @@ namespace KScript.Metadata
         public const string Queue = "queue";
         public const string FakeQueue = "fake_queue";
 
+        /// <summary>KScript.Queue: jobs dispatched together by @batch(), whose progress is kept by the queue.</summary>
+        public const string Batch = "batch";
+
+        /// <summary>KScript.Queue: what runs around a job's handle, from @without_overlapping() or @rate_limited().</summary>
+        public const string JobMiddleware = "job_middleware";
+
         /// <summary>KScript.Web: a page rendered in a test by @visit('/'), to click through.</summary>
         public const string PageVisit = "page_visit";
 

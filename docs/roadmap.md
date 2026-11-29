@@ -30,4 +30,4 @@ This is separate from `kscript convert`, which only switches a script between th
 
 ## More for queues
 
-[KScript.Queue](queues.md) keeps jobs in files, in a database or in memory today. When [KScript.Data](data.md) supports databases other than SQLite, the database driver will claim jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on them. After that: a Redis driver, batches of jobs that report when they all finish, and middleware that wraps a job's `handle`, such as rate limits.
+[KScript.Queue](queues.md) keeps jobs in files, in a database or in memory today. When [KScript.Data](data.md) supports databases other than SQLite, the database driver will claim jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on them. After that: a Redis driver.

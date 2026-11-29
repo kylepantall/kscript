@@ -604,7 +604,59 @@ namespace KScript.Data
                 return command.ExecuteNonQuery();
             }, guarded: false);
 
+        /// <summary>
+        /// The work each open transaction of a run keeps for after it commits, innermost last. A savepoint that is
+        /// released hands its work to the transaction around it; one that rolls back drops it.
+        /// </summary>
+        private static readonly ConditionalWeakTable<Interpreter, Stack<List<Action>>> afterCommit = new();
+
+        /// <summary>
+        /// Runs <paramref name="work"/> once the transactions open in this run have committed, on any connection, or
+        /// drops it when they roll back. With none open it runs now. Returns true when it was kept for later. The
+        /// transaction a test runs in, which is never committed, doesn't count. Queued jobs use it, so a job never
+        /// runs before the rows it needs are saved.
+        /// </summary>
+        public static bool AfterCommit(Interpreter interpreter, Action work)
+        {
+            if (interpreter != null && afterCommit.TryGetValue(interpreter, out Stack<List<Action>> open) && open.Count > 0)
+            {
+                open.Peek().Add(work);
+                return true;
+            }
+            work();
+            return false;
+        }
+
+        /// <summary>True while a transaction a script opened (not a test's own) is open in this run, on any connection.</summary>
+        public static bool InAnyTransaction(Interpreter interpreter) =>
+            interpreter != null && afterCommit.TryGetValue(interpreter, out Stack<List<Action>> open) && open.Count > 0;
+
         private T Once<T>(Interpreter interpreter, Func<T> work, IsolationLevel isolation)
+        {
+            if (interpreter == null) return OnceIn(interpreter, work, isolation);
+            Stack<List<Action>> frames = afterCommit.GetOrCreateValue(interpreter);
+            frames.Push(new List<Action>());
+            bool committed = false;
+            try
+            {
+                T result = OnceIn(interpreter, work, isolation);
+                committed = true;
+                return result;
+            }
+            catch (Exception ex) when (Commits(ex))
+            {
+                committed = true;
+                throw;
+            }
+            finally
+            {
+                List<Action> mine = frames.Pop();
+                if (committed && frames.Count > 0) frames.Peek().AddRange(mine);
+                else if (committed) foreach (Action later in mine) later();
+            }
+        }
+
+        private T OnceIn<T>(Interpreter interpreter, Func<T> work, IsolationLevel isolation)
         {
             TransactionState open = Current(interpreter) ?? BeginTest(interpreter);
             if (open != null)

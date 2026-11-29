@@ -863,6 +863,27 @@ namespace KScript.Runtime
 
         private static readonly Random Rng = new Random();
 
+        /// <summary><c>@retry(times, work, backoff?, when?)</c>: calls work until it doesn't throw, up to times calls.</summary>
+        private static object Retry(CallContext c)
+        {
+            double times = c.Num(0);
+            if (times < 1 || times != Math.Floor(times) || times > 1000) throw c.Error("@retry() needs times: a whole number from 1 to 1000.", "Argument");
+            ICallable work = c.Fn(1);
+            double wait = c.Arg(2, "backoff") is object backoff ? Duration.Seconds(backoff, "backoff") : 0;
+            ICallable when = c.Arg(3, "when") is object test ? test as ICallable ?? throw c.Error("when: takes a function of the error: when: fn(err) => $err.type == 'Timeout'.", "Argument") : null;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return c.Call(work, (double)attempt);
+                }
+                catch (KScriptException ex) when (attempt < times && (when == null || Values.Truthy(c.Call(when, ex.ToValue()))))
+                {
+                    if (wait > 0) Task.Delay(TimeSpan.FromSeconds(wait), c.Interpreter.Options.Cancellation).GetAwaiter().GetResult();
+                }
+            }
+        }
+
         private static void RegisterCommands(PackageBuilder p)
         {
             p.Command("set_exchange_rate", "from: currency, to: currency, rate: number", "Sets a rate for this run. One unit of from buys rate units of to. Overrides the project's money.exchange_rates entry for this direction.", KType.Null, c =>
@@ -888,6 +909,8 @@ namespace KScript.Runtime
             });
             p.Command("uuid", "v?: int, name?: string, namespace?: string", "A new UUID. Version 4 (the default) is random. Version 7 starts with the time, so newer ones sort later and sit together in a database index; its .timestamp gives the time back. Version 8 is custom: with a name it is a SHA-256 hash of the namespace and the name, so the same name always gives the same UUID; without one it starts with the time, so newer ones sort later.", KType.Uuid,
                 c => UuidValue.New(c.Int(0, 4), c.Arg(1) == null ? null : c.Str(1), c.Arg(2) == null ? null : c.Str(2), new DateTimeOffset(c.Host.Now)), "@uuid().version");
+            p.Command("retry", "times: number, work: fn, backoff?: duration, when?: fn", "Calls work, and calls it again when it throws, up to times calls in all; returns what it returns, or throws the last error. backoff waits between calls; when, given the error, says whether to try again: `@retry(3, fn() => @api($url), backoff: 1s, when: fn(err) => $err.type == 'Timeout')`. Work is given the attempt, 1 for the first.",
+                KType.Any, Retry, "<fn name=\"flaky\" params=\"attempt: int\">\n  <if test=\"$attempt lt 3\"><throw message=\"busy\" type=\"Timeout\" /></if>\n  <return value=\"'worked on try ' + $attempt\" />\n</fn>\n<echo>{ @retry(3, @flaky) }</echo>");
             p.Command("min", "values...", "The smallest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: true));
             p.Command("max", "values...", "The largest of the arguments (or of one list).", KType.Any, c => MinMax(c, min: false));
             p.Command("char_of", "code: number", "The character with this character code: @char_of(65) is A.", KType.String, c => char.ConvertFromUtf32(c.Int(0)));

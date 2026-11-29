@@ -234,6 +234,9 @@ namespace KScript.Projects
             /// <summary>For the database driver: the table unique jobs' locks are kept in.</summary>
             public string LocksTable { get; set; } = DefaultLocksTable;
 
+            /// <summary>For the database driver: the table batches of jobs (@batch) keep their progress in.</summary>
+            public string BatchesTable { get; set; } = DefaultBatchesTable;
+
             /// <summary>
             /// For the database driver: false when the project's migrations make the tables (kscript publish queue),
             /// so the driver doesn't make them the first time it is used.
@@ -241,7 +244,7 @@ namespace KScript.Projects
             public bool AutoCreate { get; set; } = true;
         }
 
-        public const string DefaultJobsTable = "kscript_jobs", DefaultFailedTable = "kscript_failed_jobs", DefaultLocksTable = "kscript_job_locks";
+        public const string DefaultJobsTable = "kscript_jobs", DefaultFailedTable = "kscript_failed_jobs", DefaultLocksTable = "kscript_job_locks", DefaultBatchesTable = "kscript_job_batches";
 
         public static readonly string[] Drivers = { "sync", "memory", "file", "database" };
 
@@ -1247,7 +1250,8 @@ namespace KScript.Projects
                                                 case "jobs": connection.JobsTable = table; break;
                                                 case "failed": connection.FailedTable = table; break;
                                                 case "locks": connection.LocksTable = table; break;
-                                                default: config.Warnings.Add($"unknown setting '{where}.tables.{t.Name}' (expected jobs, failed or locks)."); break;
+                                                case "batches": connection.BatchesTable = table; break;
+                                                default: config.Warnings.Add($"unknown setting '{where}.tables.{t.Name}' (expected jobs, failed, locks or batches)."); break;
                                             }
                                         }
                                         break;

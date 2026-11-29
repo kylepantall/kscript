@@ -55,8 +55,9 @@ namespace KScript.Queueing
     /// </summary>
     public sealed class JobType : IKObject, ICallable, IDeclaredType, KScript.Runtime.Dependencies.IDeclaredSource
     {
-        internal JobType(string name, string description, RecordType fields, JobOptions options, MarkupElement handle, MarkupElement failed, Scope closure, Module module)
+        internal JobType(string name, string description, RecordType fields, JobOptions options, MarkupElement handle, MarkupElement failed, Scope closure, Module module, MarkupElement middleware = null)
         {
+            Middleware = middleware;
             Name = name;
             Description = description;
             Fields = fields;
@@ -73,6 +74,9 @@ namespace KScript.Queueing
         public JobOptions Options { get; }
         internal MarkupElement Handle { get; }
         internal MarkupElement Failed { get; }
+
+        /// <summary><c>fn middleware()</c>: what runs around each attempt, such as @without_overlapping(); null for none.</summary>
+        internal MarkupElement Middleware { get; }
         internal Scope Closure { get; }
         internal Module Module { get; }
 
@@ -133,7 +137,24 @@ namespace KScript.Queueing
             handles.Value++;
             try
             {
-                return RunMethod(interpreter, Handle, "handle", job, context, Array.Empty<object>());
+                if (Middleware == null) return RunMethod(interpreter, Handle, "handle", job, context, Array.Empty<object>());
+                List<object> layers = RunMethod(interpreter, Middleware, "middleware", job, context, Array.Empty<object>()) switch
+                {
+                    null => new List<object>(),
+                    List<object> list => list,
+                    object one => new List<object> { one },
+                };
+                object Next(int i)
+                {
+                    if (i == layers.Count) return RunMethod(interpreter, Handle, "handle", job, context, Array.Empty<object>());
+                    return layers[i] switch
+                    {
+                        JobMiddleware built => built.Around(interpreter, job, context, () => Next(i + 1)),
+                        ICallable fn => interpreter.Call(fn, new List<object> { new NativeFunction("next", _ => Next(i + 1)) }),
+                        object other => throw new KScriptException($"{Name}'s fn middleware() gives {Values.Describe(other)}. It should give a list of middleware, such as [@without_overlapping()], or functions that take next.", "Type"),
+                    };
+                }
+                return Next(0);
             }
             finally
             {
@@ -274,7 +295,13 @@ namespace KScript.Queueing
         public string Queue;
         public string Connection;
 
-        public static readonly string[] Names = { "delay", "at", "queue", "connection" };
+        /// <summary>
+        /// False to queue the job at once inside a transaction. By default a job dispatched in a transaction is queued
+        /// when it commits, and dropped when it rolls back, so it never runs before the rows it needs are saved.
+        /// </summary>
+        public bool AfterCommit = true;
+
+        public static readonly string[] Names = { "delay", "at", "queue", "connection", "after_commit" };
 
         /// <summary>The error for a dispatch given both a delay and a time: (delay: duration | at: date)? is one group.</summary>
         public static readonly string BothTimes = KScript.Syntax.ParameterList.GroupProblem("->dispatch()", new[] { "delay", "at" }, optional: true, passed: 2);
@@ -303,12 +330,113 @@ namespace KScript.Queueing
             }
             if (call.Arg(first + 2, "queue") is object q) options.Queue = NonEmpty("queue", Values.ToStr(q));
             if (call.Arg(first + 3, "connection") is object c) options.Connection = NonEmpty("connection", Values.ToStr(c));
+            if (call.Arg(first + 4, "after_commit") is object afterCommit)
+                options.AfterCommit = afterCommit as bool? ?? throw new KScriptException($"after_commit: should be true or false, not {Values.Describe(afterCommit)}.", "Argument");
+            return options;
+        }
+
+        /// <summary>The options of a batch's ->dispatch(queue?, connection?, after_commit?): its jobs are queued at once.</summary>
+        public static DispatchOptions ForBatch(CallContext call)
+        {
+            string[] names = { "queue", "connection", "after_commit" };
+            foreach (KeyValuePair<string, object> pair in call.Named)
+            {
+                if (!names.Contains(pair.Key))
+                    throw new KScriptException($"A batch's ->dispatch() has no option '{pair.Key}'. It takes {string.Join(", ", names.Select(n => n + ":"))}.", "Argument");
+            }
+            var options = new DispatchOptions();
+            if (call.Arg(0, "queue") is object q) options.Queue = NonEmpty("queue", Values.ToStr(q));
+            if (call.Arg(1, "connection") is object c) options.Connection = NonEmpty("connection", Values.ToStr(c));
+            if (call.Arg(2, "after_commit") is object afterCommit)
+                options.AfterCommit = afterCommit as bool? ?? throw new KScriptException($"after_commit: should be true or false, not {Values.Describe(afterCommit)}.", "Argument");
             return options;
         }
 
         /// <summary>A queue or connection name given to dispatch: a job's own options refuse an empty one too.</summary>
         private static string NonEmpty(string option, string value) =>
             string.IsNullOrWhiteSpace(value) ? throw new KScriptException($"->dispatch() {option}: can't be empty.", "Argument") : value.Trim();
+    }
+
+    /// <summary>
+    /// A job middleware KScript.Queue ships, from <c>fn middleware()</c>: <c>@without_overlapping()</c> runs one job
+    /// with the same key at a time, and <c>@rate_limited(key, limit: 10, per: 1m)</c> lets that many start in each
+    /// period. A job that can't start now goes back on its queue for later, without using up a try.
+    /// </summary>
+    public sealed class JobMiddleware : IKObject
+    {
+        internal JobMiddleware(string kind, string key) { Kind = kind; Key = key; }
+
+        /// <summary>without_overlapping or rate_limited.</summary>
+        public string Kind { get; }
+
+        public string Key { get; }
+
+        internal int Limit { get; init; }
+        internal double Per { get; init; }
+        internal double ReleaseAfter { get; init; }
+        internal double? Expires { get; init; }
+
+        public string TypeName => KScript.Metadata.KType.JobMiddleware;
+
+        public string ToText() => Kind == "rate_limited" ? $"rate_limited('{Key}', limit: {Limit}, per: {Durations.Describe(Per)})" : $"without_overlapping('{Key}')";
+
+        public bool TryGetMember(string name, out object value)
+        {
+            value = name switch { "kind" => Kind, "key" => Key, _ => null };
+            return value != null || name == "key";
+        }
+
+        public bool TryCallMethod(CallContext call, string name, out object result)
+        {
+            result = null;
+            return false;
+        }
+
+        /// <summary>Runs <paramref name="next"/> (the rest of the middleware, then handle) when this middleware lets the job start now.</summary>
+        internal object Around(Interpreter interpreter, JobValue job, Dictionary<string, object> context, Func<object> next)
+        {
+            IQueueDriver locks = Locks(interpreter, job, context);
+            DateTime now = QueueRuntime.Clock();
+            string scope = Key ?? string.Empty;
+            if (Kind == "rate_limited")
+            {
+                // One lock per start allowed in the period, each held until the period ends: the limit's slots.
+                double period = Math.Floor((now - DateTime.UnixEpoch).TotalSeconds / Per);
+                DateTime ends = DateTime.UnixEpoch.AddSeconds((period + 1) * Per);
+                bool free = Enumerable.Range(0, Limit).Any(i => locks.Lock($"rate_limited:{scope}:{i}", ends, now));
+                if (!free) throw new JobReleaseSignal(Math.Max(0, (ends - now).TotalSeconds));
+                return next();
+            }
+            string key = $"without_overlapping:{job.Type.Name}:{scope}";
+            if (!locks.Lock(key, now.AddSeconds(Expires ?? job.Type.Options.Timeout + QueueRuntime.LeaseMargin), now)) throw new JobReleaseSignal(ReleaseAfter);
+            try
+            {
+                return next();
+            }
+            finally
+            {
+                locks.Unlock(key);
+            }
+        }
+
+        /// <summary>Where the locks are kept: the job's connection, or this process's memory for the sync connection.</summary>
+        private static IQueueDriver Locks(Interpreter interpreter, JobValue job, Dictionary<string, object> context)
+        {
+            QueueContext queue = QueueContext.For(interpreter, job.Type.Module);
+            IQueueDriver driver = null;
+            if (context.GetValueOrDefault("connection") is string name && name != "sync")
+            {
+                try
+                {
+                    driver = queue.Driver(name);
+                }
+                catch (KScriptException)
+                {
+                    driver = null;
+                }
+            }
+            return driver ?? MemoryQueueDriver.Named(queue.AppName + "/middleware", "sync");
+        }
     }
 
     /// <summary>@release_job(after:) in a handle: put the job back without using up a try.</summary>

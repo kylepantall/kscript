@@ -163,6 +163,7 @@ namespace KScript.Queueing
                     driver.Complete(job);
                     if (job.UniqueKey != null) driver.Unlock(job.UniqueKey);
                     DispatchChain(driver, job);
+                    Batches.JobFinished(driver, job, failed: false);
                     Event(job, "DONE", "1;32", took, null);
                     break;
                 case JobOutcome.Released:
@@ -183,6 +184,7 @@ namespace KScript.Queueing
                     job.FailedAt = QueueRuntime.Clock();
                     driver.Fail(job);
                     if (job.UniqueKey != null) driver.Unlock(job.UniqueKey);
+                    Batches.JobFinished(driver, job, failed: true);
                     Event(job, "FAIL", "1;31", took, $"failed: {result.Error.Type}: {result.Error.Message}");
                     break;
             }
@@ -265,6 +267,7 @@ namespace KScript.Queueing
                 ["queue"] = job.Queue,
                 ["connection"] = job.Connection,
                 ["dispatched_at"] = job.DispatchedAt,
+                ["batch_id"] = job.BatchId,
             };
             try
             {

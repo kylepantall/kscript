@@ -159,7 +159,6 @@ namespace KScript.Runtime
             ["logger->entries"] = "copies what a memory provider holds",
             // Actions.
             ["cache->clear"] = "removes every key",
-            ["queue->clear"] = "removes every waiting job",
             ["storage->clear"] = "deletes every file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",

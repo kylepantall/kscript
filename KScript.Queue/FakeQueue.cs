@@ -15,9 +15,19 @@ namespace KScript.Queueing
 
         public string ToText() => $"fake queue ({pushed.Count} pushed)";
 
-        internal object Record(IReadOnlyList<JobValue> jobs, DispatchOptions options)
+        /// <summary>A job a dispatch gives the fake queue, and what the dispatch asked for.</summary>
+        internal sealed record Entry(JobValue Job, Dictionary<string, object> Queued);
+
+        /// <summary>Keeps the jobs of a dispatch: now, or once the transaction it was made in commits.</summary>
+        internal void Add(IEnumerable<Entry> entries)
         {
-            Dictionary<string, object> first = null;
+            foreach (Entry e in entries) pushed.Add((e.Job, e.Queued));
+        }
+
+        /// <summary>What a dispatch of these jobs gives the fake queue, numbered in the order they were dispatched.</summary>
+        internal List<Entry> Entries(IReadOnlyList<JobValue> jobs, DispatchOptions options)
+        {
+            var entries = new List<Entry>();
             foreach (JobValue job in jobs)
             {
                 var queued = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -30,10 +40,9 @@ namespace KScript.Queueing
                     ["available_at"] = options.At ?? (options.Delay is double d ? QueueRuntime.Clock().AddSeconds(d) : QueueRuntime.Clock()),
                     ["delay"] = options.Delay,
                 };
-                pushed.Add((job, queued));
-                first ??= queued;
+                entries.Add(new Entry(job, queued));
             }
-            return first;
+            return entries;
         }
 
         public bool TryGetMember(string name, out object value)
@@ -120,6 +129,9 @@ namespace KScript.Queueing
 
         private IQueueDriver Driver => Context.Driver(Connection);
 
+        /// <summary>The failed jobs of this queue (none on the sync connection).</summary>
+        private List<QueuedJob> FailedHere(IQueueDriver driver) => (driver?.Failed() ?? new List<QueuedJob>()).Where(j => j.Queue == Name).ToList();
+
         public bool TryGetMember(string name, out object value)
         {
             value = name switch
@@ -146,12 +158,30 @@ namespace KScript.Queueing
                     result = (driver?.Failed() ?? new List<QueuedJob>()).Where(j => j.Queue == Name).Select(j => (object)j.ToValue()).ToList();
                     return true;
                 case "clear":
+                    if (call.Bool(0, false))
+                    {
+                        call.Host.CheckWrite("Deleting failed jobs");
+                        result = (double)FailedHere(driver).Count(j => driver.Forget(j.Id));
+                        return true;
+                    }
                     call.Host.CheckWrite("Clearing a queue");
                     result = (double)(driver?.Clear(Name) ?? 0);
                     return true;
                 case "retry":
+                {
                     call.Host.CheckWrite("Retrying a failed job");
-                    result = driver?.Retry(call.Str(0)) ?? false;
+                    bool all = call.Bool(1, false);
+                    string id = call.Arg(0) is object given ? Values.ToStr(given) : null;
+                    if (all == (id != null)) throw new KScriptException("->retry() takes the id of a failed job, ->retry($id), or all, ->retry(all).", "Argument");
+                    result = all ? FailedHere(driver).Count(j => driver.Retry(j.Id)) > 0 : driver?.Retry(id) ?? false;
+                    return true;
+                }
+                case "remove":
+                    call.Host.CheckWrite("Deleting a failed job");
+                    result = driver != null && FailedHere(driver).Any(j => j.Id == call.Str(0)) && driver.Forget(call.Str(0));
+                    return true;
+                case "batch":
+                    result = Batches.Find(driver, call.Str(0));
                     return true;
                 default:
                     result = null;
