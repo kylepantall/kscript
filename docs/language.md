@@ -441,6 +441,72 @@ A length of time is a duration: a number and a unit with no quotes, such as `500
 
 The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON.
 
+### Working with text
+
+Text has helpers for the jobs that come up again and again: changing the case of a name, cutting at a separator, tidying spaces, and signing a payload.
+
+```kscript
+echo 'Order Total'->snake_case()           // order_total
+echo 'order_total'->camel_case()           // orderTotal
+echo 'order total'->pascal_case()          // OrderTotal
+echo 'orderTotal'->kebab_case()            // order-total
+
+email = 'joan@example.com'
+echo "{ $email->before('@') } at { $email->after('@') }" // joan at example.com
+echo 'archive.tar.gz'->after_last('.')     // gz
+
+echo '  too   many    spaces '->squish()   // too many spaces
+words = 'Hello, world!'->words()       // ['Hello', 'world']
+echo '4242424242424242'->mask('*', keep_end: 4)
+```
+
+`->before()`, `->after()`, `->before_last()` and `->after_last()` give the whole text back when the separator isn't there. `->wrap(width: 60)` breaks text between words so it fits a width, such as `@terminal_width()`. `->is_numeric()` is true for text such as `'42'` or `'-3.5'`.
+
+`->contains()`, `->starts_with()`, `->ends_with()`, `->index_of()`, `->last_index_of()` and `->replace()` match case exactly. Pass `ignore_case: true` to match upper and lower case alike:
+
+```kscript
+query = 'TEA'
+echo 'Green tea'->contains($query, ignore_case: true) // true
+```
+
+To check a webhook, work out the signature with `->hmac(key)` (SHA-256 by default, or `sha1` or `sha512`) and compare it with `@secure_equals()`, which takes the same time however much of the two matches:
+
+```kscript
+body = '{"id": 1}'
+signature = $body->hmac('whsec_test')
+echo @secure_equals($signature, $body->hmac('whsec_test')) // true
+```
+
+`->md5()`, `->sha1()`, `->sha256()` and `->sha512()` give hashes in hex. `@escape_regex(text)` escapes what a user typed so a pattern built from it matches only that text.
+
+### Lists and maps
+
+Lists compare as sets with `->difference(other)`, `->intersect(other)` and `->union(other)`. Each keeps the order of the first list, gives every item once and matches items with `==`, or by what `by:` gives for each:
+
+```kscript
+left = [1, 2, 3, 4]->difference([2, 4])            // [1, 3]
+both = ['tea', 'milk']->union(['milk', 'sugar'])   // ['tea', 'milk', 'sugar']
+people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
+kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
+```
+
+`->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
+
+```kscript
+counts = ['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first()) // { a: 2, b: 1 }
+pairs = [1, 2, 3, 4]->window(2)                                       // [[1, 2], [2, 3], [3, 4]]
+fixed = ['a', 'x', 'c']->replace_at(1, 'b')                           // ['a', 'b', 'c']
+```
+
+Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort_by()` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
+
+```kscript
+stock = { apples: 3, pears: 0, plums: 2 }
+empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
+order = $stock->sort_by(fn(n) => $n, 'desc')->keys()  // ['apples', 'plums', 'pears']
+renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->camel_case()) // { firstName: 'Ada' }
+```
+
 ### Adding methods to a type: extend
 
 `extend` adds your own methods to a type, built-in or your own. Inside, each `fn` is a method, and `$this` is the value it is called on:
@@ -859,7 +925,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | Package | What it adds |
 | --- | --- |
 | `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options)`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
-| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev`, `$pi` `$e` |
+| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
 | `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.size` `.modified`… and methods such as `->read_text()`. |
 | `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:` and `as:`. The response has `.status`, `.is_ok`, `.text`, `->json()` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
 | `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->markdown()` |

@@ -92,7 +92,9 @@ namespace KScript.Runtime
                 p.Method(KType.ErrorType, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((ErrorType)t).TryCallMethod(c, m.Name, out object r) ? r : null);
 
             RegisterListMethods(p);
+            RegisterMoreListMethods(p);
             RegisterMapMethods(p);
+            RegisterMoreMapMethods(p);
             RegisterNumberMethods(p);
             RegisterDateMethods(p);
             RegisterStringMethods(p);
@@ -445,9 +447,9 @@ namespace KScript.Runtime
                 (double)(c.Str(0).Length == 0 ? 0 : (S(t).Length - S(t).Replace(c.Str(0), string.Empty, StringComparison.Ordinal).Length) / c.Str(0).Length));
             p.Method(s, "is_empty", "", "True when the text has zero characters.", KType.Bool, (t, c) => S(t).Length == 0);
             p.Method(s, "is_blank", "", "True when the text is empty or contains only whitespace.", KType.Bool, (t, c) => string.IsNullOrWhiteSpace(S(t)));
-            p.Method(s, "contains", "text", "True when the text contains this text.", KType.Bool, (t, c) => S(t).Contains(c.Str(0), StringComparison.Ordinal));
-            p.Method(s, "starts_with", "text", "True when the text starts with this text.", KType.Bool, (t, c) => S(t).StartsWith(c.Str(0), StringComparison.Ordinal));
-            p.Method(s, "ends_with", "text", "True when the text ends with this text.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), StringComparison.Ordinal));
+            p.Method(s, "contains", "text, ignore_case?: bool", "True when the text contains this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).Contains(c.Str(0), CaseOf(c, 1)));
+            p.Method(s, "starts_with", "text, ignore_case?: bool", "True when the text starts with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).StartsWith(c.Str(0), CaseOf(c, 1)));
+            p.Method(s, "ends_with", "text, ignore_case?: bool", "True when the text ends with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "strip_prefix", "text: string", "Removes one exact prefix when present.", s, (t, c) =>
                 S(t).StartsWith(c.Str(0), StringComparison.Ordinal) ? S(t)[c.Str(0).Length..] : S(t));
             p.Method(s, "strip_suffix", "text: string", "Removes one exact suffix when present.", s, (t, c) =>
@@ -460,15 +462,16 @@ namespace KScript.Runtime
                 "NFKD" => NormalizationForm.FormKD,
                 _ => throw c.Error("Unicode normalization needs NFC, NFD, NFKC, or NFKD.", "Argument"),
             }));
-            p.Method(s, "replace", "old, new", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' ').", s, (t, c) =>
+            p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '). With ignore_case: true, plain text matches in any case.", s, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Replace(S(t), c.Str(1)))
-                : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), StringComparison.Ordinal));
+                : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)));
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", KType.List, (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
                 : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Cast<object>().ToList());
             p.Method(s, "lines", "", "The lines of the text, as a list.", KType.List, (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
             p.Method(s, "chars", "", "The characters, as a list.", KType.List, (t, c) => Characters(S(t)).Cast<object>().ToList());
-            p.Method(s, "index_of", "text", "Where text first occurs, or -1.", KType.Number, (t, c) => (double)S(t).IndexOf(c.Str(0), StringComparison.Ordinal));
+            p.Method(s, "index_of", "text, ignore_case?: bool", "Where text first occurs, or -1. With ignore_case: true, upper and lower case match.", KType.Number, (t, c) => (double)S(t).IndexOf(c.Str(0), CaseOf(c, 1)));
+            p.Method(s, "last_index_of", "text, ignore_case?: bool", "Where text last occurs, or -1.", KType.Number, (t, c) => (double)S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>
                 (double)Math.Max(0, c.Int(0)) * S(t).Length > 100_000_000 ? throw c.Error($"Repeating the text {c.Int(0)} times would make it too long.", "Limit")
                 : string.Concat(Enumerable.Repeat(S(t), Math.Max(0, c.Int(0)))));
@@ -526,6 +529,7 @@ namespace KScript.Runtime
             p.Method(s, "from_base64", "", "Base64 text decoded.", s, (t, c) => Encoding.UTF8.GetString(Convert.FromBase64String(S(t))));
             p.Method(s, "md5", "", "The MD5 hash of the text, in hex.", s, (t, c) => Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(S(t)))).ToLowerInvariant());
             p.Method(s, "sha256", "", "The SHA-256 hash of the text, in hex.", s, (t, c) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(S(t)))).ToLowerInvariant());
+            RegisterTextMethods(p);
             // pattern is a regex (/^[a-z]+$/i, flags and all) or text holding one; either way a slow match stops after a second.
             p.Method(s, "matches", "pattern: regex", "True when the text matches a regular expression: ->matches(/^[a-z]+$/i).", KType.Bool, (t, c) =>
                 RegexValue.Run(RegexValue.From(c.Arg(0), "->matches()"), r => r.IsMatch(S(t))));

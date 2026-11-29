@@ -72,6 +72,7 @@ namespace KScript.Runtime
             "needs_rehash",                                    // $password->needs_rehash(hash)
             "can", "cannot",                                   // @can('edit', $post)
             "not",                                             // $flag->not(): the operator as a method, for pipes
+            "secure_equals",                                   // @secure_equals(a, b): are these two secrets the same?
         };
 
         /// <summary>The verb questions that may take no arguments: the value itself is what is asked about.</summary>
