@@ -114,7 +114,6 @@ namespace KScript.Runtime
                 if (previous != null)
                     foreach (FieldDefinition field in stored.Where(f => !f.Input && !props.ContainsKey(f.Name)))
                         record[field.Name] = previous[field.Name];
-                record.BoundFields = stored.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
                 return record;
             }
 

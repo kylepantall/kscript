@@ -681,9 +681,6 @@ namespace KScript.Runtime
 
         public RecordType Type { get; }
 
-        /// <summary>Fields exposed by reference in method scopes for a rendered component instance.</summary>
-        internal IReadOnlySet<string> BoundFields { get; set; }
-
         /// <summary>A copy of the stored data. Maps, lists, and records retain their shapes without sharing mutable containers.</summary>
         public Record Copy()
         {
@@ -697,7 +694,7 @@ namespace KScript.Runtime
                 if (value is Dictionary<string, object> map)
                 {
                     Dictionary<string, object> result = value is Record record
-                        ? new Record(record.Type) { BoundFields = record.BoundFields } : new Dictionary<string, object>(map.Comparer);
+                        ? new Record(record.Type) : new Dictionary<string, object>(map.Comparer);
                     copies[value] = result;
                     foreach (var entry in map) result[entry.Key] = Clone(entry.Value);
                     return result;

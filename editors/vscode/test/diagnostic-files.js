@@ -47,6 +47,14 @@ const fixtures = [
     fix: (text) => text.replace('= key_{$label}', '= "key_{$label}"'),
     binding: { use: '$label}', declaration: 'label: string', name: 'label' },
   },
+  {
+    // a -> b -> c -> a: each file reports the import that leads back to it, as the runtime does for its entry point.
+    file: 'import-cycle/c.kscript',
+    fixedOutput: 'c',
+    runtimeError: { entry: 'import-cycle/a.kscript', message: /Import: a\.kscript imports this script back/ },
+    diagnostics: [{ code: 'KS3011', severity: 1, anchor: 'a.kscript', message: /imports this script back/ }],
+    fix: (text) => text.replace('import "a.kscript"\n\n', ''),
+  },
 ];
 
 async function checkFile(runCli, file, expectedCount) {
@@ -111,7 +119,11 @@ module.exports = async function diagnosticFiles(connection, runCli, diagnosticsA
       const fixed = fixture.fix(text);
       assert.notEqual(fixed, text, fixture.file + ' has the intended edit');
       const cli = await checkFile(runCli, file, fixture.diagnostics.length);
-      if (fixture.fixedOutput) {
+      if (fixture.runtimeError) {
+        const entry = path.join(dir, fixturesPath, fixture.runtimeError.entry);
+        await assert.rejects(() => runCli([entry]), (error) =>
+          error.code === 3 && fixture.runtimeError.message.test(error.stderr), fixture.runtimeError.entry + ' fails at runtime');
+      } else if (fixture.fixedOutput) {
         await assert.rejects(() => runCli([file]), (error) =>
           error.code === 3 && /Shape:.*PrefixedKey/.test(error.stderr), fixture.file + ' rejects the value at runtime');
       }

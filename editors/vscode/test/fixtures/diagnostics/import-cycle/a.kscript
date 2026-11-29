@@ -1,0 +1,3 @@
+import "b.kscript"
+
+echo "a"

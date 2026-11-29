@@ -67,6 +67,24 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void ImportCyclesAreReportedOnTheImportThatLeadsBack()
+        {
+            // Running a.kscript fails with an Import error on c.kscript's import of a.kscript; each file is an entry point.
+            string a = Write("a.kscript", "import \"b.kscript\"\n\necho \"a\"\n");
+            string b = Write("b.kscript", "import \"c.kscript\"\n\necho \"b\"\n");
+            string c = Write("c.kscript", "import \"a.kscript\"\n\necho \"c\"\n");
+            (int code, string output) = Run(true, dir);
+            Assert.Equal(1, code);
+            Assert.Contains($"{c}(1,9): error KS3011: a.kscript imports this script back (directly or through other scripts). Imports can't go round in a circle.", output);
+            Assert.Contains($"{a}(1,9): error KS3011: b.kscript imports this script back", output);
+            Assert.Contains($"{b}(1,9): error KS3011: c.kscript imports this script back", output);
+            Assert.Contains("3 files checked: 3 errors, 0 warnings.", output);
+
+            File.WriteAllText(c, "echo \"c\"\n");
+            Assert.Equal(0, Run(true, dir).Code);
+        }
+
+        [Fact]
         public void ErrorsFailWithCompilerStyleLines()
         {
             string path = Write("bad.ks.xml", "<kscript>\n  <echo>$nope</echo>\n</kscript>");

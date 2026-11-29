@@ -1,0 +1,38 @@
+type Counter {
+  n: int = 0
+  label: string = 'clicks'
+  shown => "{$label}: {$n}"
+
+  fn add() {
+    n += 1
+  }
+
+  fn add_by(step: int) {
+    n = $n + $step
+    return $n
+  }
+
+  fn rename(to: any) {
+    label = $to
+  }
+}
+
+test(name: 'a method that assigns a bare field changes the record') {
+  counter = Counter()
+  $counter->add()
+  $counter->add()
+  expect($counter.n, same: 2)
+  expect($counter->add_by(3), same: 5)
+  expect($counter.n, same: 5)
+}
+
+test(name: 'a bare field write keeps the declared field type') {
+  counter = Counter()
+  expect($counter->rename(['not', 'text']), throws: Shape)
+  expect($counter.label, equals: 'clicks')
+}
+
+test(name: 'a computed field is worked out from the stored fields') {
+  counter = Counter(n: 4)
+  expect($counter.shown, equals: 'clicks: 4')
+}

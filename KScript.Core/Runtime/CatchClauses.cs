@@ -33,11 +33,12 @@ namespace KScript.Runtime
             Scope scope = closure.Child();
             if (recordFields && receiver is Record record)
             {
-                foreach (var field in record)
+                // Stored fields are bound by reference, so `n += 1` in a method changes the record (through
+                // Record.Set and its type checks), the same in a plain script as in a component.
+                foreach (var field in record.ToList())
                 {
-                    if (record.BoundFields?.Contains(field.Key) == true)
-                        scope.BindField(record, field.Key, record.Type.Module.Interpreter);
-                    else scope.Declare(field.Key, field.Value);
+                    if (record.Type.Field(field.Key) is { Computed: true }) scope.Declare(field.Key, field.Value);
+                    else scope.BindField(record, field.Key, record.Type.Module.Interpreter);
                 }
             }
             if (!recordFields) scope.Declare("value", Values.Unwrap(receiver));

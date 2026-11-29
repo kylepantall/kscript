@@ -165,6 +165,15 @@ text = @read_text('notes.txt')
 
 **An import names a package that doesn't exist.** Check the spelling: packages are named like `KScript.IO` and `KScript.Math`.
 
+## KS3011
+
+**Imports go round in a circle.** A script imports another that, directly or through others, imports it back. Running any of them fails with an `Import` error on the import that closes the circle, so `check` reports it there too. Move what both scripts need into a third script that both import.
+
+```kscript
+// a.kscript
+import "b.kscript"    // wrong when b.kscript imports a.kscript
+```
+
 ## Names
 
 ## KS4001

@@ -317,6 +317,7 @@ namespace KScript.Language.Analysis
         {
             string src = packaged?.Package ?? e.GetAttributeValue("path")?.Trim();
             string full = copy ?? packaged?.Path ?? ResolvePath(src);
+            if (packaged == null) CheckImportCycle(e, src, full);
             Dictionary<string, (FunctionParameter[] Params, ExternalLocation Location, string Description)> exported = ReadExports(full);
             Dictionary<string, (ExternalLocation Location, string Description)> constants = ReadConstantExports(full);
 

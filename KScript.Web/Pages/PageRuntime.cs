@@ -173,7 +173,6 @@ namespace KScript.Pages
                 var mapper = new ShapeMapper(Interpreter, definition.Type.Closure, definition.Type.Module);
                 Record record = mapper.MapRecord(props, definition.Type, "$", 0, field => InitialState(definition.Type, field));
                 mapper.ThrowIfAny(definition.Type.Name, TypeRef.Of(definition.Type));
-                record.BoundFields = definition.State;
                 var scope = page.Globals.Child();
                 scope.Declare("component", record);
                 if (!definition.Type.OwnMethods.ContainsKey(ComponentScript.RenderMethod))
