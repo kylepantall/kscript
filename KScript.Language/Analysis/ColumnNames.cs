@@ -61,24 +61,57 @@ namespace KScript.Language.Analysis
         /// </summary>
         public static Dictionary<string, List<TableColumn>> TablesAt(MarkupElement element, string path, bool disk, out bool complete, out HashSet<string> partial)
         {
-            complete = true;
-            var tables = new Dictionary<string, List<TableColumn>>(StringComparer.Ordinal);
+            TableState state = StateAt(element, path, disk);
+            complete = state.Complete;
+            partial = state.Partial;
+            return state.Tables;
+        }
+
+        /// <summary>
+        /// What the migrations leave at <paramref name="element"/>: each table's columns (<see cref="TablesAt"/>), the
+        /// tables a migration made (the others come from the models), and each table's indexes.
+        /// </summary>
+        internal static TableState StateAt(MarkupElement element, string path, bool disk)
+        {
+            var state = new TableState();
             if (disk && path != null && File.Exists(path))
             {
                 KnownTables known = KnownColumns.Before(path);
-                complete = known.Complete;
+                state.Complete = known.Complete;
                 foreach (var t in known.Tables)
-                    tables[t.Key] = t.Value.Select(c => new TableColumn(c.Name, c.Type, null)).ToList();
+                    state.Tables[t.Key] = t.Value.Select(c => new TableColumn(c.Name, c.Type, null)).ToList();
+                state.Migrated.UnionWith(known.Migrated);
+                foreach (var t in known.Indexes)
+                    state.Indexes[t.Key] = t.Value.Select(x => (x.Columns.ToList(), x.Unique)).ToList();
             }
-            partial = new HashSet<string>(StringComparer.Ordinal);
             if (element != null && (ElementInfo.BareName(element.Name) == "Migration" ? element : Ancestor(element, "Migration")) is MarkupElement migration)
             {
-                bool opaque = false;
-                Replay(migration, element, tables, partial, ref opaque);
+                Replay(migration, element, state);
                 // Sql and Run steps above may make or drop tables the editor can't see.
-                if (opaque) complete = false;
+                if (state.Opaque) state.Complete = false;
             }
-            return tables;
+            return state;
+        }
+
+        /// <summary>The tables as a migration has them at a step, for <see cref="StateAt"/>.</summary>
+        internal sealed class TableState
+        {
+            public Dictionary<string, List<TableColumn>> Tables { get; } = new(StringComparer.Ordinal);
+
+            /// <summary>Tables only this file's AddField steps mention, whose other columns aren't known.</summary>
+            public HashSet<string> Partial { get; } = new(StringComparer.Ordinal);
+
+            /// <summary>Tables a migration makes (an earlier one, or a step above): the rest are the models'.</summary>
+            public HashSet<string> Migrated { get; } = new(StringComparer.Ordinal);
+
+            public Dictionary<string, List<(List<string> Columns, bool Unique)>> Indexes { get; } = new(StringComparer.Ordinal);
+
+            public bool Complete { get; set; } = true;
+
+            public bool Opaque { get; set; }
+
+            public bool HasIndex(string table, IReadOnlyList<string> columns, bool unique) =>
+                Indexes.TryGetValue(table, out var list) && list.Any(i => i.Unique == unique && i.Columns.SequenceEqual(columns, StringComparer.Ordinal));
         }
 
         /// <summary>
@@ -165,8 +198,10 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>Applies the steps of a migration, in order, until the one at <paramref name="at"/> (or the block holding it).</summary>
-        private static bool Replay(MarkupElement block, MarkupElement at, Dictionary<string, List<TableColumn>> tables, HashSet<string> partial, ref bool opaque)
+        private static bool Replay(MarkupElement block, MarkupElement at, TableState state)
         {
+            var tables = state.Tables;
+            var partial = state.Partial;
             foreach (MarkupElement step in block.Children.OfType<MarkupElement>())
             {
                 string kind = ElementInfo.BareName(step.Name);
@@ -179,26 +214,34 @@ namespace KScript.Language.Analysis
                     {
                         tables[own] = FieldsOf(step);
                         partial.Remove(own);
+                        state.Migrated.Add(own);
                     }
                     // Inside a Down block, the steps above it there count after the migration's own.
-                    return kind == "Down" && holds && Replay(step, at, tables, partial, ref opaque);
+                    return kind == "Down" && holds && Replay(step, at, state);
                 }
                 switch (kind)
                 {
                     case "Sql" or "Run":
-                        opaque = true;
+                        state.Opaque = true;
                         break;
                     case "CreateTable" when Attr("name") is string name:
                         tables[name] = FieldsOf(step);
                         partial.Remove(name);
+                        state.Migrated.Add(name);
+                        state.Indexes[name] = step.Children.OfType<MarkupElement>().Where(c => ElementInfo.BareName(c.Name) == "Index")
+                            .Select(c => (NameList.Names(c.GetAttributeValue("columns") ?? string.Empty), Flag(c, "unique"))).ToList();
                         break;
                     case "DropTable" when Attr("name") is string name:
                         tables.Remove(name);
                         partial.Remove(name);
+                        state.Migrated.Remove(name);
+                        state.Indexes.Remove(name);
                         break;
                     case "RenameTable" when Attr("from") is string from && Attr("to") is string to && tables.Remove(from, out List<TableColumn> moved):
                         tables[to] = moved;
                         if (partial.Remove(from)) partial.Add(to);
+                        if (state.Migrated.Remove(from)) state.Migrated.Add(to);
+                        if (state.Indexes.Remove(from, out var carried)) state.Indexes[to] = carried;
                         break;
                     case "AddField" when Attr("table") is string name && Attr("name") is string column:
                         if (!tables.TryGetValue(name, out List<TableColumn> list))
@@ -211,14 +254,33 @@ namespace KScript.Language.Analysis
                         break;
                     case "DropField" when Attr("table") is string name && Attr("name") is string column && tables.TryGetValue(name, out List<TableColumn> dropped):
                         dropped.RemoveAll(c => c.Name == column);
+                        // Dropping a column drops its indexes.
+                        if (state.Indexes.TryGetValue(name, out var gone)) gone.RemoveAll(i => i.Columns.Contains(column));
                         break;
                     case "RenameField" when Attr("table") is string name && Attr("from") is string from && Attr("to") is string to && tables.TryGetValue(name, out List<TableColumn> renamed):
                         int i = renamed.FindIndex(c => c.Name == from);
                         if (i >= 0) renamed[i] = renamed[i] with { Name = to, Declaration = NameSpan(step, "to") };
+                        if (state.Indexes.TryGetValue(name, out var renaming))
+                            for (int n = 0; n < renaming.Count; n++)
+                                renaming[n] = (renaming[n].Columns.Select(c => c == from ? to : c).ToList(), renaming[n].Unique);
+                        break;
+                    case "AddIndex" when Attr("table") is string name:
+                        if (!state.Indexes.TryGetValue(name, out var added)) state.Indexes[name] = added = new();
+                        added.Add((NameList.Names(step.GetAttributeValue("columns") ?? string.Empty), Flag(step, "unique")));
+                        break;
+                    case "DropIndex" when Attr("table") is string name && state.Indexes.TryGetValue(name, out var indexes):
+                        List<string> columns = NameList.Names(step.GetAttributeValue("columns") ?? string.Empty);
+                        bool unique = Flag(step, "unique");
+                        int found = indexes.FindIndex(x => x.Unique == unique && x.Columns.SequenceEqual(columns, StringComparer.Ordinal));
+                        if (found >= 0) indexes.RemoveAt(found);
                         break;
                 }
             }
             return false;
         }
+
+        /// <summary>A flag argument: <c>unique</c> or <c>unique: true</c>.</summary>
+        private static bool Flag(MarkupElement step, string name) =>
+            step.GetAttribute(name) is { } a && (a.Value == null || a.ValueText.Trim() is not ("false" or "no"));
     }
 }
