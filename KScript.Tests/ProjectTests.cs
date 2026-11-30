@@ -163,7 +163,7 @@ public class ProjectConfigTests
             {
                 // One key at a time, as an empty object: a value of the wrong kind is another warning, or an error.
                 System.Text.Json.Nodes.JsonObject json = new System.Text.Json.Nodes.JsonObject { [key] = new System.Text.Json.Nodes.JsonObject() };
-                foreach (string part in section.Path.Split('.', StringSplitOptions.RemoveEmptyEntries).Reverse())
+                foreach (string part in Enumerable.Reverse(section.Path.Split('.', StringSplitOptions.RemoveEmptyEntries)))
                     json = new System.Text.Json.Nodes.JsonObject { [part] = json };
                 IEnumerable<string> warnings;
                 try
