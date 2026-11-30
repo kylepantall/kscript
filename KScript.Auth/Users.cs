@@ -127,7 +127,7 @@ namespace KScript.Auth
         /// <summary>A Validation error naming the field, so a form can show the message beside it.</summary>
         internal static KScriptException Invalid(string field, string message)
         {
-            var error = new KScriptException(message, "Validation");
+            var error = new KScriptException(message, ErrorTypes.Validation);
             error.Fields["field"] = field;
             error.Fields["problems"] = new List<object> { new Dictionary<string, object> { ["field"] = field, ["message"] = message } };
             return error;
@@ -154,9 +154,9 @@ namespace KScript.Auth
         private static void AddField(Dictionary<string, object> record, string name, object value)
         {
             if (Private.Contains(name) || name == "id" || name == "created_at" || name == "updated_at")
-                throw new KScriptException($"'{name}' is kept by KScript.Auth, so it can't be set. Change a password with @users()->set_password(id, password).", "Argument");
+                throw new KScriptException($"'{name}' is kept by KScript.Auth, so it can't be set. Change a password with @users()->set_password(id, password).", ErrorTypes.Argument);
             if (value is PasswordValue)
-                throw new KScriptException($"'{name}' is a password. Only the sign-in password is kept, and only as a hash.", "Argument");
+                throw new KScriptException($"'{name}' is a password. Only the sign-in password is kept, and only as a hash.", ErrorTypes.Argument);
             record[name] = value is ISemanticText text ? text.Text : value;
         }
 
@@ -225,7 +225,7 @@ namespace KScript.Auth
                 }
                 record["updated_at"] = AuthApp.Stamp();
                 if (!PasskeyStore.IsUserId(id)) App.Users.Put(id, record);
-                else if (!App.PasskeyStore.UpdateUser(id, record)) throw new KScriptException("The account has ended.", "NotFound");
+                else if (!App.PasskeyStore.UpdateUser(id, record)) throw new KScriptException("The account has ended.", ErrorTypes.NotFound);
                 return Show(record);
             }
         }
@@ -270,7 +270,7 @@ namespace KScript.Auth
         }
 
         private Dictionary<string, object> Need(string id) =>
-            Record(id) ?? throw new KScriptException($"There is no user with the id '{id}'.", "NotFound");
+            Record(id) ?? throw new KScriptException($"There is no user with the id '{id}'.", ErrorTypes.NotFound);
 
         private int Count() => App.Users.Count() + App.PasskeyStore.UserCount();
 
@@ -290,7 +290,7 @@ namespace KScript.Auth
             string s when s.Length > 0 => s,
             UuidValue u => u.Text,
             double d => AuthApp.Text(d),
-            _ => throw new KScriptException($"{what} needs a user: a map with an id (such as what @register() or @users()->find() return), or the id itself, but got {Values.Describe(user)}.", "Argument"),
+            _ => throw new KScriptException($"{what} needs a user: a map with an id (such as what @register() or @users()->find() return), or the id itself, but got {Values.Describe(user)}.", ErrorTypes.Argument),
         };
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
@@ -300,7 +300,7 @@ namespace KScript.Auth
             ("all", "", "Every user, oldest first.", KType.List),
             ("count", "", "How many users there are.", KType.Number),
             ("verify", "email, password", "The user with this email and password, or null. Unlike @attempt(), it doesn't sign them in or count failures.", KType.Map),
-            ("update", "id, fields...", "Changes a user's fields (null removes one) and returns the user. A new email is checked like @register()'s.", KType.Map),
+            ("update", "id, fields...: User", "Changes a user's fields (null removes one) and returns the user. A new email is checked like @register()'s.", KType.Map),
             ("set_password", "id, password", "Gives a user a new password, checked by the password type, and returns the user.", KType.Map),
             ("delete", "id", "Deletes a user, with their sessions and tokens. True if there was one.", KType.Bool),
         };

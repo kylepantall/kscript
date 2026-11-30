@@ -37,8 +37,7 @@ namespace KScript.Language.Analysis
         private bool NeverChanges(Symbol symbol) =>
             !result.References.Any(r => r.Symbol == symbol && r.IsWrite && !r.IsDeclaration);
 
-        private static bool IsNumberText(string text) =>
-            text.Trim().Length > 0 && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        private static bool IsNumberText(string text) => NumberText.IsNumber(text);
 
         /// <summary>
         /// Says what <paramref name="node"/> is when it can't be a number: text that isn't one (<c>'Joan'</c>, or a
@@ -210,11 +209,18 @@ namespace KScript.Language.Analysis
                 return;
             }
             string problem = NotANumber(a.Value, region, out Symbol holder);
-            if (problem != null)
+            if (problem == null)
             {
-                WarnUnless(holder, region.Source.ToSource(a.Value.Span), DiagnosticCodes.TypeMismatch,
-                    $"The '{slot.Name}' argument needs a number, but {problem}.");
+                return;
             }
+            // Written right here (text that isn't a number, a list, a map), it never converts: the binder refuses it at run time.
+            if (holder == null && a.Value is LiteralNode { Kind: LiteralKind.String, Template: null } or ListNode or MapNode)
+            {
+                Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"The '{slot.Name}' argument needs a number, but {problem}.");
+                return;
+            }
+            WarnUnless(holder, region.Source.ToSource(a.Value.Span), DiagnosticCodes.TypeMismatch,
+                $"The '{slot.Name}' argument needs a number, but {problem}.");
         }
 
         /// <summary>

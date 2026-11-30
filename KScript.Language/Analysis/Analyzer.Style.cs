@@ -109,8 +109,11 @@ namespace KScript.Language.Analysis
                 string folder = IsModelElement(e) ? "models" : IsKScriptElementName(e, "error") ? "errors" : "types";
                 string target = (config?.PathFor(folder) ?? folder).Trim('/', '\\') + "/" + KebabName(name) + ext;
                 string what = IsModelElement(e) ? "model" : IsKScriptElementName(e, "enum") ? "enum" : IsKScriptElementName(e, "error") ? "error type" : "type";
+                QuickFix move = DeclarationMove.Fix($"Move {name} to {target}", result.Path, result.Source, result.Markup, e,
+                    System.IO.Path.Combine(projectDir, target), sourceIsCurrent: true);
                 Report(TrimmedSpan(e.GetAttribute("name").Value), DiagnosticSeverity.Warning, DiagnosticCodes.OneTypePerFile,
-                    $"This file already declares {first}. Give each type its own file: move the {what} {name} to {target} and import it where it is used.");
+                    $"This file already declares {first}. Give each type its own file: move the {what} {name} to {target} and import it where it is used.",
+                    move == null || files.FileExists(System.IO.Path.Combine(projectDir, target)) ? null : new[] { move });
             }
         }
 

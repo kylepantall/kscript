@@ -53,11 +53,11 @@ namespace KScript.Runtime
             string folder = Environment.GetEnvironmentVariable(EnvironmentVariables.ProjectDataRoot);
             if (string.IsNullOrEmpty(folder)) return Path.GetFullPath(Path.Combine(project, path));
             if (!Path.IsPathFullyQualified(folder))
-                throw new KScriptException("KSCRIPT_PROJECT_DATA_ROOT needs an absolute folder path.", "Config");
+                throw new KScriptException("KSCRIPT_PROJECT_DATA_ROOT needs an absolute folder path.", ErrorTypes.Config);
             string absolute = Path.GetFullPath(path, folder);
             string relative = Path.GetRelativePath(folder, absolute);
             if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative))
-                throw new KScriptException($"The project data path '{path}' leaves KSCRIPT_PROJECT_DATA_ROOT.", "Config");
+                throw new KScriptException($"The project data path '{path}' leaves KSCRIPT_PROJECT_DATA_ROOT.", ErrorTypes.Config);
             return absolute;
         }
 
@@ -144,7 +144,7 @@ namespace KScript.Runtime
         public static string CleanName(string app)
         {
             string name = new string((app ?? string.Empty).Trim().Select(c => Array.IndexOf(Unsafe, c) >= 0 || char.IsControl(c) ? '-' : c).ToArray()).Trim('.', ' ');
-            if (name.Length == 0) throw new KScriptException($"'{app}' can't be used as an app name for its folders. Give a name such as 'Notes', or set app.name in kscript.json.", "Argument");
+            if (name.Length == 0) throw new KScriptException($"'{app}' can't be used as an app name for its folders. Give a name such as 'Notes', or set app.name in kscript.json.", ErrorTypes.Argument);
             return name;
         }
 
@@ -154,7 +154,7 @@ namespace KScript.Runtime
         public static string CheckKind(string kind)
         {
             string k = (kind ?? "data").Trim().ToLowerInvariant();
-            if (Array.IndexOf(Kinds, k) < 0) throw new KScriptException($"'{kind}' isn't a kind of app folder. Use one of: {string.Join(", ", Kinds)}.", "Argument");
+            if (Array.IndexOf(Kinds, k) < 0) throw new KScriptException($"'{kind}' isn't a kind of app folder. Use one of: {string.Join(", ", Kinds)}.", ErrorTypes.Argument);
             return k;
         }
 

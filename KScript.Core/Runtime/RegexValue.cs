@@ -52,7 +52,7 @@ namespace KScript.Runtime
             if (Values.Unwrap(pattern) is RegexValue regex) return regex;
             string text = Values.ToStr(pattern);
             if (TryParse(text, out regex, out string reason)) return regex;
-            throw new KScriptException($"'{text}' isn't a regular expression for {where}: {reason}.", "Value");
+            throw new KScriptException($"'{text}' isn't a regular expression for {where}: {reason}.", ErrorTypes.Value);
         }
 
         /// <summary>Runs a match; one that takes too long (catastrophic backtracking) stops with an error instead of hanging.</summary>
@@ -64,7 +64,7 @@ namespace KScript.Runtime
             }
             catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
             {
-                throw new KScriptException($"The regular expression {regex.Text} took longer than a second to match, so it was stopped. Simplify it, such as by removing nested repeats like (a+)+.", "Timeout");
+                throw new KScriptException($"The regular expression {regex.Text} took longer than a second to match, so it was stopped. Simplify it, such as by removing nested repeats like (a+)+.", ErrorTypes.Timeout);
             }
         }
 

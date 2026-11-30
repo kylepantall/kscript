@@ -1,6 +1,6 @@
 namespace KScript.Tests;
 
-/// <summary>Markdown fences have the document outputs; LaTeX fences are saved as .tex and not rendered (#187).</summary>
+/// <summary>Markdown and LaTeX fences have the document outputs, and save their own source as .md or .tex (#187).</summary>
 public sealed class FenceDocumentMethodTests : DocumentFixture
 {
     private const string Fences = """
@@ -35,12 +35,52 @@ public sealed class FenceDocumentMethodTests : DocumentFixture
     }
 
     [Fact]
-    public void A_latex_fence_saves_its_source_and_is_not_rendered()
+    public void A_latex_fence_saves_its_source_and_renders_what_a_document_part_reads()
     {
         Run(Fences + "@paper()->replace('Draft', 'Final')->save('paper')\n@paper()->save('copy.tex')");
         Assert.Equal("\\section{Final}", Read("paper.tex"));
         Assert.Equal("\\section{Draft}", Read("copy.tex"));
-        Assert.Contains("LaTeX source can be edited or saved as LaTeX", Fails(Fences + "@paper()->save('paper.pdf')").Message);
-        Assert.Contains("no method ->html()", Fails(Fences + "@paper()->html()").Message);
+        string output = Run(Fences + """
+            echo @paper()->html()->contains('Draft')
+            echo @paper()->markdown()
+            echo @paper()->words()
+            @paper()->save('paper.pdf')
+            @paper()->save('paper.docx')
+            @paper()->save('page', as: html)
+            """);
+        var lines = output.Split('\n');
+        Assert.Equal("true", lines[0]);
+        Assert.Contains("Draft", lines[1]);
+        Assert.Equal("1", lines[^2]);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(PathOf("paper.pdf")), 0, 5));
+        Assert.True(File.Exists(PathOf("paper.docx")));
+        // LaTeX a document part doesn't read is named when it is rendered, and still saves as .tex.
+        const string chapter = "fn book() => ```latex\n  \\chapter{One}\n  ```\n\n";
+        Assert.Contains("\\chapter isn't LaTeX a document part reads", Fails(chapter + "@book()->save('book.pdf')").Message);
+        Run(chapter + "@book()->save('book.tex')");
+        Assert.Equal("\\chapter{One}", Read("book.tex"));
+    }
+
+    [Fact]
+    public void A_document_reads_latex_from_its_text_a_value_or_a_file()
+    {
+        File.WriteAllText(PathOf("method.tex"), "\\subsection{From a file}\nRead \\textbf{as written}.");
+        string output = Run(Fences + """
+            Document(title: "Paper", into: doc) {
+              Latex(value: @paper())
+              Latex(path: "method.tex")
+              Latex ```latex
+                \section{Inline}
+                Some \emph{text}.
+                ```
+            }
+
+            echo $doc->markdown()
+            """);
+        Assert.Contains("Draft", output);
+        Assert.Contains("From a file", output);
+        Assert.Contains("**as written**", output);
+        Assert.Contains("Inline", output);
+        Assert.Contains("*text*", output);
     }
 }

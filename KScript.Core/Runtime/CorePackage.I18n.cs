@@ -19,7 +19,7 @@ namespace KScript.Runtime
                     Translator tr = TranslatorFor(c.Interpreter, c.Module);
                     object values = Values.Unwrap(c.Arg(1, "values"));
                     if (values != null && values is not Dictionary<string, object>)
-                        throw new KScriptException($"@t() values should be a map, such as {{ name: $user.name, count: 3 }}, but got {Values.Describe(values)}.", "Argument");
+                        throw new KScriptException($"@t() values should be a map, such as {{ name: $user.name, count: 3 }}, but got {Values.Describe(values)}.", ErrorTypes.Argument);
                     return tr.Translate(c.Str(0), values as Dictionary<string, object>, c.Arg(2, "locale") is object l ? Values.ToStr(l) : null);
                 }, "<let name=\"items\" value=\"[1, 2, 3]\" />\n<echo>{ @t('cart.items', { count: $items->count() }) }</echo>");
             p.Command("has_t", "key, locale?", "True when a key has a translation in the current locale (or its fallbacks).", KType.Bool,
@@ -56,7 +56,7 @@ namespace KScript.Runtime
                     IEnumerable<string> wishes = from is List<object> list ? list.Select(Values.ToStr) : Translator.AcceptLanguage(Values.ToStr(from));
                     tr.Locale = tr.Best(wishes) ?? tr.Default;
                 }
-                else throw run.Error($"<locale> needs set=\"fr\" or from=\"...\".", null, "Syntax");
+                else throw run.Error($"<locale> needs set=\"fr\" or from=\"...\".", null, ErrorTypes.Syntax);
                 return null;
             });
 
@@ -78,20 +78,13 @@ namespace KScript.Runtime
                 c => Formats.Percent(c.Num(0), c.Int(1, 0), LocaleArg(c, 2)));
             p.Command("format_currency", "amount, currency, locale?", "An amount of money for the locale: @format_currency(9.5, 'EUR') is €9.50 in en and 9,50 € in fr.", KType.String,
                 c => Formats.Currency(c.Num(0), c.Str(1), LocaleArg(c, 2)));
-            p.Command("format_date", "date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
-                c => Formats.Date(DateArg(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
+            p.Command("format_date", "date: date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
+                c => Formats.Date((DateTime)Values.Unwrap(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
+            RegisterHumanFormats(p);
         }
 
         private static string LocaleArg(CallContext c, int i) =>
             c.Arg(i, "locale") is object l ? Translator.Normalise(Values.ToStr(l)) : TranslatorFor(c.Interpreter, c.Module).Locale;
-
-        private static DateTime DateArg(object value)
-        {
-            value = Values.Unwrap(value);
-            if (value is DateTime d) return d;
-            if (value is string s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)) return parsed;
-            throw new KScriptException($"@format_date() needs a date, such as @now() or '2026-11-20', but got {Values.Describe(value)}.", "Argument");
-        }
 
         private static Translator TranslatorFor(Interpreter interpreter, Module module)
         {

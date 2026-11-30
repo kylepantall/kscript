@@ -1,0 +1,21 @@
+--- make
+description: An email's view in views/mail/, sent with @send_mail(..., view: 'mail/name') from KScript.Mail
+category: Routes and APIs
+usage: <name> [--vars name,link] [--subject "Subject"]
+--vars: The values the email shows, comma separated; @send_mail passes them as data
+--subject: The subject the hint sends it with (default from the name)
+example: kscript make mail welcome --vars name
+example: kscript make mail orders/shipped --vars name,order_id,link
+to: {{ paths.views }}/mail/{{ dir }}{{ kebab }}.html
+hint: Send it: import KScript.Mail, then @send_mail(to: $user, subject: '{{ subject ?? title }}', view: 'mail/{{ dir }}{{ kebab }}', data: { {{#each vars}}{{ item | var }}: ${{ item | var }}{{#unless last}}, {{/unless}}{{/each}} }). Add queue to send it from kscript worker.
+---
+<!-- {{ subject ?? title }}: the data @send_mail passes are this view's variables. -->
+<p>Hello{{#if vars has name}} { $name }{{/if}},</p>
+{{#each vars}}
+{{#unless item is name}}
+<p>{{ item | title }}: { ${{ item | var }} }</p>
+{{/unless}}
+{{else}}
+<!-- TODO: Write the message. -->
+<p>Thanks for being with us.</p>
+{{/each}}

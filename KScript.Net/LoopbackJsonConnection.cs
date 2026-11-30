@@ -24,16 +24,15 @@ namespace KScript.Net
 
         internal static void Register(KScriptPackage.PackageBuilder p)
         {
-            p.Command("with_loopback_json", "port: int, action: fn, timeout?: duration",
+            p.Command("with_loopback_json", "port: port, action: fn, timeout?: duration",
                 "Connects to a JSON Lines service on IPv4 loopback, returns action(connection), and closes it. Each transaction has one timeout (2m by default).",
                 KType.Any, c =>
                 {
                     var action = c.Fn(1);
                     int port = c.Int(0);
-                    if (port is < 1 or > 65535) throw c.Error("port must be between 1 and 65535.", "Argument");
                     double seconds = c.Arg(2) == null ? 120 : Duration.Seconds(c.Arg(2), "timeout");
                     if (!(seconds > 0 && seconds <= (uint.MaxValue - 1) / 1000d))
-                        throw c.Error("timeout must be a positive duration within the system timer range.", "Argument");
+                        throw c.Error("timeout must be a positive duration within the system timer range.", ErrorTypes.Argument);
                     using var connection = Connect(port, TimeSpan.FromSeconds(seconds), c.Interpreter.Options.Cancellation);
                     return c.Call(action, connection);
                 });
@@ -69,19 +68,19 @@ namespace KScript.Net
             {
                 connection.Dispose();
                 cancellation.ThrowIfCancellationRequested();
-                throw new KScriptException("Connecting to the local JSON service timed out.", "Timeout");
+                throw new KScriptException("Connecting to the local JSON service timed out.", ErrorTypes.Timeout);
             }
             catch (SocketException ex)
             {
                 connection.Dispose();
-                throw new KScriptException($"Couldn't connect to the local JSON service: {ex.Message}", "Network");
+                throw new KScriptException($"Couldn't connect to the local JSON service: {ex.Message}", ErrorTypes.Network);
             }
         }
 
         internal object Transaction(Func<TransactionStream, object> action, CancellationToken cancellation)
         {
             CheckOpen();
-            if (current.Value?.Active == true) throw new KScriptException("A transaction cannot start another transaction on the same connection.", "Argument");
+            if (current.Value?.Active == true) throw new KScriptException("A transaction cannot start another transaction on the same connection.", ErrorTypes.Argument);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             deadline.CancelAfter(timeout);
             try
@@ -109,8 +108,8 @@ namespace KScript.Net
             }
         }
 
-        private static KScriptException TimedOut() => new("The local JSON transaction timed out.", "Timeout");
-        private static KScriptException Disconnected(string message) => new(message, "Network") { Fields = { ["code"] = "not_connected" } };
+        private static KScriptException TimedOut() => new("The local JSON transaction timed out.", ErrorTypes.Timeout);
+        private static KScriptException Disconnected(string message) => new(message, ErrorTypes.Network) { Fields = { ["code"] = "not_connected" } };
         private void CheckOpen()
         {
             if (Volatile.Read(ref closed) != 0) throw Disconnected("The local JSON connection is closed.");
@@ -183,7 +182,7 @@ namespace KScript.Net
                     bool closed = Volatile.Read(ref owner.closed) != 0;
                     owner.Dispose();
                     if (closed) throw Disconnected("The local JSON connection is closed.");
-                    throw new KScriptException($"The local JSON transaction failed: {ex.Message}", "Network");
+                    throw new KScriptException($"The local JSON transaction failed: {ex.Message}", ErrorTypes.Network);
                 }
                 finally { lock (lifetime) operations--; }
             }

@@ -63,7 +63,7 @@ namespace KScript.Queueing
     }
 
     /// <summary>Jobs in this process's memory: for kscript serve --with-worker and tests. They are gone when it stops.</summary>
-    public sealed class MemoryQueueDriver : IQueueDriver
+    public sealed partial class MemoryQueueDriver : IQueueDriver
     {
         private static readonly ConcurrentDictionary<string, MemoryQueueDriver> Drivers = new ConcurrentDictionary<string, MemoryQueueDriver>(StringComparer.Ordinal);
 
@@ -222,7 +222,7 @@ namespace KScript.Queueing
     /// the next job is the first name in the folder. A worker takes a job by moving its file into running/, which only
     /// one worker can do, so several workers on one machine can share a queue.
     /// </summary>
-    public sealed class FileQueueDriver : IQueueDriver
+    public sealed partial class FileQueueDriver : IQueueDriver
     {
         public FileQueueDriver(string name, string folder)
         {
@@ -534,7 +534,7 @@ namespace KScript.Queueing
                     {
                         return false;
                     }
-                    if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime held) && held > now) return false;
+                    if (Dates.ReadStored(text) is DateTime held && held > now) return false;
                     File.Delete(file);
                 }
             }

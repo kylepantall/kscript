@@ -31,7 +31,7 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
-                bool type = TypeInference.IsTypeSymbol(symbol) && symbol.DeclaringElement?.Name is "type" or "model" or "enum" or "error" or "job";
+                bool type = TypeInference.IsTypeSymbol(symbol) && symbol.DeclaringElement?.Name is "type" or "model" or "enum" or "error" or "job" or "event";
                 if (type)
                 {
                     if (!PascalCase.IsMatch(symbol.Name))

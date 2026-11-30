@@ -15,7 +15,7 @@ namespace KScript.AI
         public static Dictionary<string, JsonElement> FromValue(object value, string where)
         {
             if (value is not Dictionary<string, object> map)
-                throw new KScriptException($"{where} needs a map of fields, such as {{ category: 'bug|feature', urgency: 'int 1-5' }}, but got {Values.Describe(value)}.", "Argument");
+                throw new KScriptException($"{where} needs a map of fields, such as {{ category: 'bug|feature', urgency: 'int 1-5' }}, but got {Values.Describe(value)}.", ErrorTypes.Argument);
             return ToJson(Field(map, where)).Deserialize(AiJsonContext.Default.DictionaryStringJsonElement);
         }
 
@@ -31,9 +31,9 @@ namespace KScript.AI
                 ["additionalProperties"] = false,
             },
             List<object> list when list.Count == 1 => new Dictionary<string, object> { ["type"] = "array", ["items"] = Field(list[0], where) },
-            List<object> => throw new KScriptException($"A list in {where} describes its items with one value, such as ['string'] or [{{ name: 'string' }}].", "Argument"),
+            List<object> => throw new KScriptException($"A list in {where} describes its items with one value, such as ['string'] or [{{ name: 'string' }}].", ErrorTypes.Argument),
             string text => Text(text),
-            _ => throw new KScriptException($"{where} can't use {Values.Describe(spec)} as a field. Use text such as 'string', 'int 1-5' or 'yes|no', a map, or a list.", "Argument"),
+            _ => throw new KScriptException($"{where} can't use {Values.Describe(spec)} as a field. Use text such as 'string', 'int 1-5' or 'yes|no', a map, or a list.", ErrorTypes.Argument),
         };
 
         private static readonly Regex Range = new Regex(@"^(int|integer|number|float)\s+(-?\d+(?:\.\d+)?)\s*(?:-|to|\.\.)\s*(-?\d+(?:\.\d+)?)$", RegexOptions.IgnoreCase);
@@ -69,11 +69,13 @@ namespace KScript.AI
         public static AiTool Tool(object value, string where)
         {
             if (value is not UserFunction fn)
-                throw new KScriptException($"{where}: tools are <fn> functions, such as tools=\"lookup_order\" or tools: [@lookup_order], but got {Values.Describe(value)}.", "Argument");
+                throw new KScriptException($"{where}: tools are <fn> functions, such as tools=\"lookup_order\" or tools: [@lookup_order], but got {Values.Describe(value)}.", ErrorTypes.Argument);
+            // The same JSON Schema the OpenAPI document and structured output give the type: named types go in $defs.
             var properties = new Dictionary<string, JsonElement>();
+            var defs = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (Parameter p in fn.Parameters)
             {
-                properties[p.Name] = ToJson(ParameterType(p.Type));
+                properties[p.Name] = ToJson(Shapes.SchemaFor(p.Type ?? "any", fn, defs, "#/$defs/") ?? new Dictionary<string, object>());
             }
             return new AiTool
             {
@@ -81,20 +83,9 @@ namespace KScript.AI
                 Description = string.IsNullOrWhiteSpace(fn.Description) ? $"The KScript function {fn.Name}({string.Join(", ", fn.Parameters.Select(p => p.Name))})." : fn.Description,
                 Properties = properties,
                 Required = fn.Parameters.Where(p => p.Default == null).Select(p => p.Name).ToList(),
+                Defs = defs.Count == 0 ? null : ToJson(defs),
                 Function = fn,
             };
         }
-
-        private static Dictionary<string, object> ParameterType(string type) => (type ?? "any").ToLowerInvariant() switch
-        {
-            "string" => Of("string"),
-            "int" => Of("integer"),
-            "float" or "number" => Of("number"),
-            "bool" => Of("boolean"),
-            "list" => Of("array"),
-            "map" => Of("object"),
-            "date" => new Dictionary<string, object> { ["type"] = "string", ["description"] = "A date, as YYYY-MM-DD." },
-            _ => new Dictionary<string, object>(),
-        };
     }
 }

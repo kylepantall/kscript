@@ -64,7 +64,7 @@ namespace KScript.Runtime
         public static string QuotedWord(string text) => KScript.Metadata.WordUnion.QuotedWord(text);
 
         /// <summary>The top-level pieces of <paramref name="text"/> between <paramref name="separator"/>s, outside brackets and quotes.</summary>
-        public static List<string> TopLevel(string text, char separator) => KScript.Metadata.WordUnion.TopLevel(text, separator);
+        public static List<string> TopLevel(string text, char separator) => KScript.Syntax.Text.TopLevel.Split(text, separator);
 
         /// <summary>
         /// What a derived type is: an <see cref="EnumType"/> for field names and word unions, a <see cref="RefinedType"/>
@@ -78,13 +78,13 @@ namespace KScript.Runtime
                 {
                     // Post.title(max: 80): the field's type with more rules on top of its own.
                     object field = FieldType(fieldsOf.Name.Split('.'), scope, module, fieldsOf.Name);
-                    TypeRules rules = TypeRules.FromOptions(type.Args, out string error) ?? throw new KScriptException($"{type}: {error}", "Type");
+                    TypeRules rules = TypeRules.FromOptions(type.Args, out string error) ?? throw new KScriptException($"{type}: {error}", ErrorTypes.Type);
                     TypeRef over = field is RefinedType r ? TypeRef.Of(r) : TypeRef.Parse(((EnumType)field).Name);
                     var refined = new RefinedType(type.ToString(), over, rules, null, scope, module);
-                    if (rules.ProblemFor(refined.Root(), type.ToString()) is string problem) throw new KScriptException(problem, "Type");
+                    if (rules.ProblemFor(refined.Root(), type.ToString()) is string problem) throw new KScriptException(problem, ErrorTypes.Type);
                     return refined;
                 }
-                if (IsUnion(fieldsOf.Name)) throw new KScriptException($"{type}: a union takes no arguments. Put them on its members: int(min: 1)|uuid.", "Type");
+                if (IsUnion(fieldsOf.Name)) throw new KScriptException($"{type}: a union takes no arguments. Put them on its members: int(min: 1)|uuid.", ErrorTypes.Type);
                 return FieldNames(fieldsOf.Name, scope, module, type.Args, type.ToString());
             }
             if (IsUnion(type.Name)) return Union(type.Name, scope, module);
@@ -102,11 +102,11 @@ namespace KScript.Runtime
             {
                 if (scope.TryGet("this", out object self) && Values.Unwrap(self) is Record record) return record.Type;
                 if (scope.TryGet("Self", out object declared) && declared is RecordType type) return type;
-                throw new KScriptException("Self is only inside a model or type. Name the type instead: Post.fields.", "Type");
+                throw new KScriptException("Self is only inside a model or type. Name the type instead: Post.fields.", ErrorTypes.Type);
             }
             object resolved = Shapes.Resolve(TypeRef.Parse(name), scope, module);
             return resolved as RecordType
-                ?? throw new KScriptException($"{name} has no fields: .fields and .name work on a model or a type with fields.", "Type");
+                ?? throw new KScriptException($"{name} has no fields: .fields and .name work on a model or a type with fields.", ErrorTypes.Type);
         }
 
         /// <summary>The record a path such as <c>Order.address</c> reaches, with the scope its fields' types resolve in.</summary>
@@ -122,7 +122,7 @@ namespace KScript.Runtime
                 if (segment == "item")
                 {
                     if (current == null || current.ListDepth == 0)
-                        throw new KScriptException($"{whole}: .item is one item of a list field, and {string.Join(".", path.Take(i))} isn't a list.", "Type");
+                        throw new KScriptException($"{whole}: .item is one item of a list field, and {string.Join(".", path.Take(i))} isn't a list.", ErrorTypes.Type);
                     current = current.Item;
                     continue;
                 }
@@ -131,7 +131,7 @@ namespace KScript.Runtime
                     object next = current.ListDepth == 0 && !current.IsBuiltIn ? Shapes.Resolve(current, s, m) : null;
                     if (next is RefinedType refined && refined.Base.ListDepth == 0 && !refined.Base.IsBuiltIn) next = Shapes.Resolve(refined.Base, refined.Closure, refined.Module);
                     record = next as RecordType
-                        ?? throw new KScriptException($"{whole}: {string.Join(".", path.Take(i))} is {current}, which has no fields.", "Type");
+                        ?? throw new KScriptException($"{whole}: {string.Join(".", path.Take(i))} is {current}, which has no fields.", ErrorTypes.Type);
                     current = null;
                 }
                 (record.Tag as IRecordKind)?.Ready();
@@ -146,7 +146,7 @@ namespace KScript.Runtime
                 object next = current.ListDepth == 0 && !current.IsBuiltIn ? SafeResolve(current, s, m) : null;
                 if (next is RefinedType refined && refined.Base.ListDepth == 0 && !refined.Base.IsBuiltIn) next = SafeResolve(refined.Base, refined.Closure, refined.Module);
                 record = next as RecordType
-                    ?? throw new KScriptException($"{whole}: {string.Join(".", path.Take(count))} is {current}, which has no fields.", "Type");
+                    ?? throw new KScriptException($"{whole}: {string.Join(".", path.Take(count))} is {current}, which has no fields.", ErrorTypes.Type);
             }
             return (record, current);
         }
@@ -170,7 +170,7 @@ namespace KScript.Runtime
             {
                 (RecordType _, TypeRef list) = WalkTo(path, path.Length - 1, scope, module, whole, out Scope ls, out Module lm);
                 if (list == null || list.ListDepth == 0)
-                    throw new KScriptException($"{whole}: .item is one item of a list field, and {string.Join(".", path.Take(path.Length - 1))} isn't a list.", "Type");
+                    throw new KScriptException($"{whole}: .item is one item of a list field, and {string.Join(".", path.Take(path.Length - 1))} isn't a list.", ErrorTypes.Type);
                 return new RefinedType(whole, list.Item, NoRules, null, ls, lm);
             }
             (RecordType owner, TypeRef _) = path.Length > 2 ? Walk(path, path.Length - 1, scope, module, whole) : (Head(path[0], scope, module), null);
@@ -200,7 +200,7 @@ namespace KScript.Runtime
         {
             IEnumerable<string> names = type.Fields.Select(f => f.Name);
             string close = Values.Closest(name, names);
-            return new KScriptException($"{type.Name} has no field '{name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), "Type");
+            return new KScriptException($"{type.Name} has no field '{name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), ErrorTypes.Type);
         }
 
         /// <summary>
@@ -218,7 +218,7 @@ namespace KScript.Runtime
                 foreach (string key in options.Keys)
                 {
                     if (key is not ("only" or "except" or "relations"))
-                        throw new KScriptException($"{display}: .fields takes only:, except: or relations:, not {key}:.", "Type");
+                        throw new KScriptException($"{display}: .fields takes only:, except: or relations:, not {key}:.", ErrorTypes.Type);
                 }
                 List<string> Names(string key)
                 {
@@ -233,7 +233,7 @@ namespace KScript.Runtime
                 {
                     string mode = Values.ToStr(relations);
                     if (mode is not ("true" or "True" or "false" or "False" or "only"))
-                        throw new KScriptException($"{display}: relations: is true, false or only, not {mode}.", "Type");
+                        throw new KScriptException($"{display}: relations: is true, false or only, not {mode}.", ErrorTypes.Type);
                     if (mode is "false" or "False") fields = fields.Where(f => !IsRelation(f, record)).ToList();
                     else if (mode == "only") fields = fields.Where(f => IsRelation(f, record)).ToList();
                 }

@@ -100,14 +100,14 @@ namespace KScript.Runtime
             {
                 linked = false;
                 string close = Values.Closest(parentName, ErrorTypes.Names(Closure));
-                throw new KScriptException(Wording.Of($"The error {Name} extends '{parentName}', which isn't an error type.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <error name=\"{parentName}\">.")), "Name");
+                throw new KScriptException(Wording.Of($"The error {Name} extends '{parentName}', which isn't an error type.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <error name=\"{parentName}\">.")), ErrorTypes.Name);
             }
             for (ErrorType t = found; t != null; t = t.parent)
             {
                 if (t == this)
                 {
                     linked = false;
-                    throw new KScriptException($"The error {Name} extends itself through {parentName}. Each error type extends one that doesn't lead back to it.", "Syntax");
+                    throw new KScriptException($"The error {Name} extends itself through {parentName}. Each error type extends one that doesn't lead back to it.", ErrorTypes.Syntax);
                 }
             }
             parent = found;
@@ -122,7 +122,7 @@ namespace KScript.Runtime
         {
             args ??= Array.Empty<object>();
             named ??= new Dictionary<string, object>();
-            if (args.Count > 1) throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}), and at most one message.", "Argument");
+            if (args.Count > 1) throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}), and at most one message.", ErrorTypes.Argument);
             string message = args.Count == 1 ? Values.ToStr(args[0]) : null;
             object cause = null;
             var fields = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -147,7 +147,7 @@ namespace KScript.Runtime
                     string lines = string.Concat(problems.Cast<Dictionary<string, object>>().Select(p =>
                         $"\n  {Values.ToStr(p["path"]).Replace("$.", string.Empty)}: {p["message"]}"));
                     throw new KScriptException($"{Name}() was given fields that don't fit it:{lines}"
-                        + (shape.Fields.Count > 0 ? $"\nIts fields are: {string.Join(", ", shape.Fields.Select(f => f.Name + (f.Optional ? "?" : string.Empty) + ": " + f.Type))}." : $"\n{Name} has no fields."), "Argument");
+                        + (shape.Fields.Count > 0 ? $"\nIts fields are: {string.Join(", ", shape.Fields.Select(f => f.Name + (f.Optional ? "?" : string.Empty) + ": " + f.Type))}." : $"\n{Name} has no fields."), ErrorTypes.Argument);
                 }
             }
 
@@ -157,7 +157,7 @@ namespace KScript.Runtime
                 ErrorValue e => e.Exception,
                 Dictionary<string, object> map => ErrorTypes.FromMap(map),
                 string text => new KScriptException(text),
-                _ => throw new KScriptException($"The cause of a {Name} is an error, such as $err in a catch, not {Values.Describe(cause)}.", "Argument"),
+                _ => throw new KScriptException($"The cause of a {Name} is an error, such as $err in a catch, not {Values.Describe(cause)}.", ErrorTypes.Argument),
             };
 
             message ??= MessageFor(interpreter, values);
@@ -214,7 +214,7 @@ namespace KScript.Runtime
             switch (name)
             {
                 case "new":
-                    throw new KScriptException($"->new() is gone: call the error type to make an error, {Name}(...).", "Retired");
+                    throw new KScriptException($"->new() is gone: call the error type to make an error, {Name}(...).", ErrorTypes.Retired);
                 default:
                     result = null;
                     return false;
@@ -264,6 +264,58 @@ namespace KScript.Runtime
         /// <summary>The root of every error type: <c>catch Error</c> catches everything.</summary>
         public const string Root = "Error";
 
+        // The built-in types by name, so the runtime raises them as ErrorTypes.NotFound rather than as text the
+        // compiler can't check: a name that isn't one of these doesn't build.
+        public const string Syntax = "Syntax";
+        public const string Type = "Type";
+        public const string Shape = "Shape";
+        public const string Name = "Name";
+        public const string Null = "Null";
+        public const string Argument = "Argument";
+        public const string Value = "Value";
+        public const string Const = "Const";
+        public const string Math = "Math";
+        public const string Index = "Index";
+        public const string Format = "Format";
+        public const string Json = "Json";
+        public const string Yaml = "Yaml";
+        public const string Import = "Import";
+        public const string Config = "Config";
+        public const string Input = "Input";
+        public const string Limit = "Limit";
+        public const string Context = "Context";
+        public const string Platform = "Platform";
+        public const string Cancelled = "Cancelled";
+        public const string Retired = "Retired";
+        public const string IO = "IO";
+        public const string FileNotFound = "FileNotFound";
+        public const string Permission = "Permission";
+        public const string Access = "Access";
+        public const string Network = "Network";
+        public const string Timeout = "Timeout";
+        public const string Http = "Http";
+        public const string AI = "AI";
+        public const string UI = "UI";
+        public const string Reference = "Reference";
+        public const string Internal = "Internal";
+        public const string Assertion = "Assertion";
+        public const string Validation = "Validation";
+        public const string BadRequest = "BadRequest";
+        public const string Unauthorized = "Unauthorized";
+        public const string Forbidden = "Forbidden";
+        public const string NotFound = "NotFound";
+        public const string Conflict = "Conflict";
+        public const string JobTimeout = "JobTimeout";
+        public const string JobFailed = "JobFailed";
+        public const string TooManyRequests = "TooManyRequests";
+        public const string ModelNotFound = "ModelNotFound";
+        public const string UniqueViolation = "UniqueViolation";
+        public const string ForeignKeyViolation = "ForeignKeyViolation";
+        public const string Query = "Query";
+        public const string MultipleRecordsFound = "MultipleRecordsFound";
+        public const string Connection = "Connection";
+        public const string Migration = "Migration";
+
         private static readonly Dictionary<string, ErrorType> builtIn = new Dictionary<string, ErrorType>(StringComparer.OrdinalIgnoreCase);
 
         static ErrorTypes()
@@ -275,54 +327,55 @@ namespace KScript.Runtime
             }
 
             Add(Root, null, "Any error. Every error type extends Error.");
-            Add("Syntax", Root, "A script that can't be read: bad syntax, an unknown element or a misplaced one.");
-            Add("Type", Root, "A value of the wrong type, such as text where a number is needed.");
-            Add("Shape", "Type", "Data that doesn't fit a <type>. $err.problems lists each problem with its JSON path.");
-            Add("Name", Root, "A name that doesn't exist: a variable, function, field or method.");
-            Add("Null", Root, "Using null where a value is needed.");
-            Add("Argument", Root, "A call with the wrong arguments.");
-            Add("Value", Root, "A value that isn't allowed here.");
-            Add("Const", Root, "Changing a const.");
-            Add("Math", Root, "A calculation with no answer, such as dividing by zero, or maths in a document that can't be read.");
-            Add("Index", "Value", "A position outside a list.");
-            Add("Format", Root, "Text that isn't in the expected format, such as a date.");
-            Add("Json", "Format", "Text that isn't valid JSON.");
-            Add("Yaml", "Format", "Text that isn't valid YAML.");
-            Add("Import", Root, "An import that can't be found or a package that isn't imported.");
-            Add("Config", Root, "A missing or invalid setting.");
-            Add("Input", Root, "Input that couldn't be read.");
-            Add("Limit", Root, "A limit was reached, such as too much recursion.");
-            Add("Context", Root, "Something used where it doesn't work.");
-            Add("Platform", Root, "Something this operating system can't do.");
-            Add("Cancelled", Root, "The script was stopped.");
-            Add("Retired", Root, "A KScript 1 feature that KScript 2 doesn't have.");
-            Add("IO", Root, "Reading or writing a file failed.");
-            Add("FileNotFound", "IO", "A file or folder that doesn't exist.");
-            Add("Permission", "IO", "A file outside the allowed folder, or a change to read-only files.");
-            Add("Access", "IO", "The operating system refused access to a file.");
-            Add("Network", Root, "A request that failed or got an error status. $err.status is the status, when there is one.");
-            Add("Timeout", "Network", "A request that took too long.");
-            Add("Http", Root, "A mistake in a KScript.Http app, or a request that failed.");
-            Add("AI", Root, "A call to a language model that failed.");
-            Add("UI", Root, "A desktop window that can't be opened, such as on a machine without the window library.");
-            Add("Reference", Root, "A document that refers to a section, figure or source it doesn't have, or uses an id twice.");
-            Add("Internal", Root, "A fault in KScript itself, not in the script.");
-            Add("Assertion", Root, "A failed check in a test.");
-            Add("Validation", Root, "Input that isn't valid. Answers 422 in a KScript.Http route.", 422);
-            Add("BadRequest", Root, "A request that can't be handled as sent. Answers 400.", 400);
-            Add("Unauthorized", Root, "A request that needs someone to sign in. Answers 401.", 401);
-            Add("Forbidden", Root, "A request the signed-in user isn't allowed to make. Answers 403.", 403);
-            Add("NotFound", Root, "Something that doesn't exist. Answers 404.", 404);
-            Add("Conflict", Root, "A change that clashes with the current state. Answers 409.", 409);
-            Add("JobTimeout", "Timeout", "A queued job that ran longer than its timeout.");
-            Add("JobFailed", Root, "A queued job that used up its tries. $err.cause is the last error.");
-            Add("TooManyRequests", Root, "Too many requests in a short time, such as failed sign-ins. Answers 429, with Retry-After when the error has a retry_after field.", 429);
-            Add("ModelNotFound", "NotFound", "A KScript.Data record that isn't in the database: ->find_or_fail() and ->first_or_fail(). $err.model and $err.id say which. Answers 404.", 404);
-            Add("UniqueViolation", "Conflict", "A save that would give two records the same value in a unique field. $err.fields names them. Answers 409.", 409);
-            Add("ForeignKeyViolation", "Conflict", "A save or delete that would leave a record pointing at one that isn't there. Answers 409.", 409);
-            Add("Query", Root, "A database query that failed, or a condition that can't be turned into SQL.");
-            Add("Connection", Root, "A database that can't be reached or opened. Answers 503.", 503);
-            Add("Migration", Root, "A migration that can't be read or run, or a kscript db command that can't go ahead.");
+            Add(Syntax, Root, "A script that can't be read: bad syntax, an unknown element or a misplaced one.");
+            Add(Type, Root, "A value of the wrong type, such as text where a number is needed.");
+            Add(Shape, Type, "Data that doesn't fit a <type>. $err.problems lists each problem with its JSON path.");
+            Add(Name, Root, "A name that doesn't exist: a variable, function, field or method.");
+            Add(Null, Root, "Using null where a value is needed.");
+            Add(Argument, Root, "A call with the wrong arguments.");
+            Add(Value, Root, "A value that isn't allowed here.");
+            Add(Const, Root, "Changing a const.");
+            Add(Math, Root, "A calculation with no answer, such as dividing by zero, or maths in a document that can't be read.");
+            Add(Index, Value, "A position outside a list.");
+            Add(Format, Root, "Text that isn't in the expected format, such as a date.");
+            Add(Json, Format, "Text that isn't valid JSON.");
+            Add(Yaml, Format, "Text that isn't valid YAML.");
+            Add(Import, Root, "An import that can't be found or a package that isn't imported.");
+            Add(Config, Root, "A missing or invalid setting.");
+            Add(Input, Root, "Input that couldn't be read.");
+            Add(Limit, Root, "A limit was reached, such as too much recursion.");
+            Add(Context, Root, "Something used where it doesn't work.");
+            Add(Platform, Root, "Something this operating system can't do.");
+            Add(Cancelled, Root, "The script was stopped.");
+            Add(Retired, Root, "A KScript 1 feature that KScript 2 doesn't have.");
+            Add(IO, Root, "Reading or writing a file failed.");
+            Add(FileNotFound, IO, "A file or folder that doesn't exist.");
+            Add(Permission, IO, "A file outside the allowed folder, or a change to read-only files.");
+            Add(Access, IO, "The operating system refused access to a file.");
+            Add(Network, Root, "A request that failed or got an error status. $err.status is the status, when there is one.");
+            Add(Timeout, Network, "A request that took too long.");
+            Add(Http, Root, "A mistake in a KScript.Http app, or a request that failed.");
+            Add(AI, Root, "A call to a language model that failed.");
+            Add(UI, Root, "A desktop window that can't be opened, such as on a machine without the window library.");
+            Add(Reference, Root, "A document that refers to a section, figure or source it doesn't have, or uses an id twice.");
+            Add(Internal, Root, "A fault in KScript itself, not in the script.");
+            Add(Assertion, Root, "A failed check in a test.");
+            Add(Validation, Root, "Input that isn't valid. Answers 422 in a KScript.Http route.", 422);
+            Add(BadRequest, Root, "A request that can't be handled as sent. Answers 400.", 400);
+            Add(Unauthorized, Root, "A request that needs someone to sign in. Answers 401.", 401);
+            Add(Forbidden, Root, "A request the signed-in user isn't allowed to make. Answers 403.", 403);
+            Add(NotFound, Root, "Something that doesn't exist. Answers 404.", 404);
+            Add(Conflict, Root, "A change that clashes with the current state. Answers 409.", 409);
+            Add(JobTimeout, Timeout, "A queued job that ran longer than its timeout.");
+            Add(JobFailed, Root, "A queued job that used up its tries. $err.cause is the last error.");
+            Add(TooManyRequests, Root, "Too many requests in a short time, such as failed sign-ins. Answers 429, with Retry-After when the error has a retry_after field.", 429);
+            Add(ModelNotFound, NotFound, "A KScript.Data record that isn't in the database: ->find_or_fail() and ->first_or_fail(). $err.model and $err.id say which. Answers 404.", 404);
+            Add(UniqueViolation, Conflict, "A save that would give two records the same value in a unique field. $err.fields names them. Answers 409.", 409);
+            Add(ForeignKeyViolation, Conflict, "A save or delete that would leave a record pointing at one that isn't there. Answers 409.", 409);
+            Add(Query, Root, "A database query that failed, or a condition that can't be turned into SQL.");
+            Add(MultipleRecordsFound, Query, "->sole() found more than one row, when it expects exactly one.");
+            Add(Connection, Root, "A database that can't be reached or opened. Answers 503.", 503);
+            Add(Migration, Root, "A migration that can't be read or run, or a kscript db command that can't go ahead.");
         }
 
         /// <summary>

@@ -10,6 +10,10 @@ namespace KScript.Runtime
     {
         public override string Name => KType.Email;
 
+        public override bool IgnoresCase => true;
+
+        public override bool HasLiteralForm => true;
+
         public override string Description => "An email address such as joan@example.com. Spaces are trimmed and the domain is lowercased.";
 
         public override string Example => "joan@example.com";

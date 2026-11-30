@@ -85,13 +85,13 @@ namespace KScript.Runtime
         {
             string name = ElementInfo.BareName(run.Element.Name);
             if (!run.Scope.TryGet(name, out object found) || found is not RecordType type || !type.IsComponent)
-                throw run.Error(run.Interpreter.UnknownElement(run.Module, name), null, "Syntax");
+                throw run.Error(run.Interpreter.UnknownElement(run.Module, name), null, ErrorTypes.Syntax);
 
             RenderSurface host = ActiveSurface();
             string surface = host?.Name ?? ComponentScript.Terminal;
             string key = ComponentScript.RenderKey(surface);
             if (!type.OwnMethods.TryGetValue(key, out MarkupElement render))
-                throw run.Error(ComponentScript.NoRenderFor(type.Name, surface), null, "Type");
+                throw run.Error(ComponentScript.NoRenderFor(type.Name, surface), null, ErrorTypes.Type);
 
             var props = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (MarkupAttribute attribute in run.Element.Attributes)
@@ -114,7 +114,6 @@ namespace KScript.Runtime
                 if (previous != null)
                     foreach (FieldDefinition field in stored.Where(f => !f.Input && !props.ContainsKey(f.Name)))
                         record[field.Name] = previous[field.Name];
-                record.BoundFields = stored.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
                 return record;
             }
 
@@ -140,7 +139,7 @@ namespace KScript.Runtime
         internal static bool? Slot(ElementRun run)
         {
             if (slots == null || slots.Count == 0)
-                throw run.Error(Wording.Prose(ComponentScript.SlotOutsideRender), null, "Syntax");
+                throw run.Error(Wording.Prose(ComponentScript.SlotOutsideRender), null, ErrorTypes.Syntax);
             // What the caller wrote may hold a Slot of its own, which belongs to the component the caller is in.
             ElementRun caller = slots.Pop();
             try

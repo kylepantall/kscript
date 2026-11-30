@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 
 using KScript.Language.Catalog;
+using KScript.Output;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
 
@@ -18,59 +19,32 @@ namespace KScript.Conversion
     {
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            var inputs = new List<string>();
-            string to = null;
-            string outPath = null;
-            bool toStdout = false;
-            bool force = false;
-
-            for (int i = 0; i < args.Length; i++)
+            CliArgs options = CliReference.Parse("convert", args);
+            if (options.Has("help"))
             {
-                if (CliFlags.Retired("convert", args[i]) is string renamed)
-                {
-                    error.WriteLine(renamed);
-                    return ExitCodes.Usage;
-                }
-                switch (args[i])
-                {
-                    case CliFlags.Syntax:
-                        if (i + 1 >= args.Length || args[i + 1] is not ("xml" or "kscript"))
-                        {
-                            error.WriteLine("--syntax needs kscript or xml, e.g. --syntax kscript");
-                            return ExitCodes.Usage;
-                        }
-                        to = args[++i];
-                        break;
-                    case "--out":
-                    case "-o":
-                        if (i + 1 >= args.Length)
-                        {
-                            error.WriteLine("--out needs a file name.");
-                            return ExitCodes.Usage;
-                        }
-                        outPath = args[++i];
-                        break;
-                    case "--stdout":
-                        toStdout = true;
-                        break;
-                    case "--force":
-                    case "-f":
-                        force = true;
-                        break;
-                    case "--help":
-                    case "-h":
-                        PrintUsage(output);
-                        return 0;
-                    default:
-                        if (args[i].StartsWith("-", StringComparison.Ordinal))
-                        {
-                            error.WriteLine($"Unknown option '{args[i]}'. Run kscript convert --help.");
-                            return ExitCodes.Usage;
-                        }
-                        inputs.Add(args[i]);
-                        break;
-                }
+                PrintUsage(output);
+                return 0;
             }
+            if (CliReference.OptionProblem("convert", options) is string problem)
+            {
+                error.WriteLine(problem);
+                return ExitCodes.Usage;
+            }
+            string to = options.Value("syntax");
+            if (options.Has("syntax") && to is not ("xml" or "kscript"))
+            {
+                error.WriteLine("--syntax needs kscript or xml, e.g. --syntax kscript");
+                return ExitCodes.Usage;
+            }
+            string outPath = options.Value("out");
+            if (options.Has("out") && outPath == "true")
+            {
+                error.WriteLine("--out needs a file name.");
+                return ExitCodes.Usage;
+            }
+            bool toStdout = options.Flag("stdout") == true;
+            bool force = options.Flag("force") == true;
+            List<string> inputs = options.Positional;
 
             if (inputs.Count == 0)
             {
@@ -331,7 +305,7 @@ namespace KScript.Conversion
 
         private static void PrintUsage(TextWriter writer)
         {
-            writer.WriteLine("Usage: kscript convert <file-or-folder>... [--syntax kscript|xml] [--out file] [--stdout] [--force]");
+            writer.WriteLine(CliReference.Usage("convert"));
             writer.WriteLine("  Writes the .kscript version of an XML script (x.ks.xml -> x.kscript), or the XML version of a .kscript file.");
             writer.WriteLine("  The original is left as it is. A folder converts every script in it (*.kscript and *.ks.xml, tests too).");
             writer.WriteLine("  Imports, and file names in comments and strings, that point at a converted script are changed to its new name.");

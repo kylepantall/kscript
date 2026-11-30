@@ -66,17 +66,17 @@ namespace KScript.Http
             string name = request.Name;
             var parameters = (Dictionary<string, object>)ctx.Request["params"];
             if (ctx.Bound.TryGetValue(name, out Record held) && !SameModel(held.Type, request.Type))
-                throw request.Call.Error($"The route's {{{name}}} is a {held.Type.Name}, not a {model}.", "Context");
+                throw request.Call.Error($"The route's {{{name}}} is a {held.Type.Name}, not a {model}.", ErrorTypes.Context);
             if (held == null && !parameters.ContainsKey(name))
             {
                 if (request.Named)
-                    throw request.Call.Error($"The route {ctx.Route.Pattern} has no {{{name}}} to take a {model} from.", "Context");
+                    throw request.Call.Error($"The route {ctx.Route.Pattern} has no {{{name}}} to take a {model} from.", ErrorTypes.Context);
                 var same = ctx.Bound.Where(b => SameModel(b.Value.Type, request.Type)).ToList();
                 if (same.Count != 1)
                 {
                     throw request.Call.Error(same.Count > 1
                         ? $"The route {ctx.Route.Pattern} holds more than one {model} ({string.Join(", ", same.Select(b => b.Key))}). Say which with @inject(from: {same[0].Key})."
-                        : $"The route {ctx.Route.Pattern} holds no {model}: it has no {{{name}}}, and no parameter typed {model}. Pass one, such as {model}->find($id).", "Context");
+                        : $"The route {ctx.Route.Pattern} holds no {model}: it has no {{{name}}}, and no parameter typed {model}. Pass one, such as {model}->find($id).", ErrorTypes.Context);
                 }
                 (name, held) = (same[0].Key, same[0].Value);
             }
@@ -136,7 +136,7 @@ namespace KScript.Http
 
         internal string LiveProofScope => "GET\0" + App.SiteRoot + "\0" + Values.ToStr(Request["url"]) + "\0" + Auth.CsrfToken;
 
-        public Frame Top => frames.Count > 0 ? frames[^1] : throw new KScriptException($"Routes must be inside <KScript.Routes>.", "Http");
+        public Frame Top => frames.Count > 0 ? frames[^1] : throw new KScriptException($"Routes must be inside <KScript.Routes>.", ErrorTypes.Http);
 
         public void Push(string prefix, string middleware, string namePrefix, bool? api)
         {
@@ -187,7 +187,7 @@ namespace KScript.Http
             }
             catch (KScriptException ex)
             {
-                throw run.Error(ex.Words, route.Name != null ? "name" : null, "Http");
+                throw run.Error(ex.Words, route.Name != null ? "name" : null, ErrorTypes.Http);
             }
         }
 
@@ -198,7 +198,7 @@ namespace KScript.Http
         public HttpResponse RenderView(string name, IReadOnlyDictionary<string, object> data, bool fromController = false)
         {
             string file = App.FindView(name)
-                ?? throw new KScriptException($"There is no view '{name}'. Looked for {string.Join(", ", App.ViewCandidates(name))} in the site folder.", "FileNotFound");
+                ?? throw new KScriptException($"There is no view '{name}'. Looked for {string.Join(", ", App.ViewCandidates(name))} in the site folder.", ErrorTypes.FileNotFound);
             Page.CanWriteLiveFiles = fromController && Settings.WriteFiles;
             PageResult result = PageRenderer.RenderFile(Page, file, Route == null ? null : (Request["params"] as Dictionary<string, object>), data);
             var response = new HttpResponse(result.Status, result.Body, result.ContentType) { BodyBytes = result.BodyBytes };

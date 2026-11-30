@@ -271,8 +271,23 @@ namespace KScript.Language.Tests
             Initialize();
             Open("<kscript>\n<echo>{ @ }</echo>\n</kscript>");
             JsonArray items = Request("textDocument/completion", At(1, 9))["result"]["items"].AsArray();
-            Assert.DoesNotContain(items, i => i["label"].GetValue<string>() == "read_text");
+            // A command from a package the script doesn't import comes with the import.
+            Assert.Equal("\n<import package=\"KScript.IO\" />", items.Single(i => i["label"].GetValue<string>() == "read_text")["additionalTextEdits"][0]["newText"].GetValue<string>().Replace("\n  ", "\n"));
             Assert.Null(items.Single(i => i["label"].GetValue<string>() == "now")["additionalTextEdits"]);
+        }
+
+        [Fact]
+        public void TheServerHearsAboutRenamedFilesToKeepImportsPointingAtThem()
+        {
+            JsonNode willRename = Initialize()["result"]["capabilities"]["workspace"]["fileOperations"]["willRename"];
+            Assert.Contains(willRename["filters"].AsArray(), f => f["pattern"]["glob"].GetValue<string>().Contains("kscript", StringComparison.Ordinal));
+            // Nothing imports the file, so there is nothing to change.
+            JsonObject response = Request("workspace/willRenameFiles", new JsonObject
+            {
+                ["files"] = new JsonArray(new JsonObject { ["oldUri"] = "file:///work/a.kscript", ["newUri"] = "file:///work/b.kscript" }),
+            });
+            Assert.Null(response["result"]);
+            Assert.Null(response["error"]);
         }
 
         [Fact]

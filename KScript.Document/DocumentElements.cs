@@ -56,7 +56,7 @@ namespace KScript.Documents
         }
 
         private static Builder Current(ElementRun run) =>
-            current ?? throw run.Error($"{run.Element.Name} only works inside a Document block.", null, "Syntax");
+            current ?? throw run.Error($"{run.Element.Name} only works inside a Document block.", null, ErrorTypes.Syntax);
 
         private static void Into(ElementRun run, List<Block> target, Action body)
         {
@@ -101,7 +101,7 @@ namespace KScript.Documents
 
         internal static bool? Document(ElementRun run)
         {
-            if (current != null) throw run.Error("A Document can't be inside another one.", null, "Syntax");
+            if (current != null) throw run.Error("A Document can't be inside another one.", null, ErrorTypes.Syntax);
             var doc = new Document { BaseDirectory = run.Module.Directory ?? run.Host.WorkingDirectory };
             Located(run, () => doc.Style = Templates.Get(run.Template("template", "plain")), "template");
             foreach (string option in DocumentStyle.Options)
@@ -127,7 +127,7 @@ namespace KScript.Documents
             string into = run.Has("into") ? run.VariableName("into") : null;
             string to = run.Template("to");
             if (into == null && string.IsNullOrWhiteSpace(to))
-                throw run.Error("Document needs to: (where to save it, such as to: \"paper.pdf\") or into: (a variable to keep it in).", null, "Syntax");
+                throw run.Error("Document needs to: (where to save it, such as to: \"paper.pdf\") or into: (a variable to keep it in).", null, ErrorTypes.Syntax);
 
             var builder = new Builder { Doc = doc };
             builder.Targets.Push(doc.Blocks);
@@ -158,12 +158,7 @@ namespace KScript.Documents
         internal static List<string> OutputPaths(string to) =>
             NameList.Names(to).Select(Unquote).Where(p => p.Length > 0).ToList();
 
-        private static string Unquote(string s)
-        {
-            s = s.Trim();
-            if (s.Length >= 2 && (s[0] == '"' || s[0] == '\'') && s[s.Length - 1] == s[0]) s = s.Substring(1, s.Length - 2).Trim();
-            return s;
-        }
+        private static string Unquote(string s) => KScript.Syntax.Text.Quotes.UnquoteWhole(s).Trim();
 
         private static string Blank(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
@@ -189,7 +184,7 @@ namespace KScript.Documents
         {
             Builder b = Current(run);
             if (b.SectionDepth >= MaxSectionDepth)
-                throw run.Error($"Sections go {MaxSectionDepth} levels deep at most, and this one is inside {b.SectionDepth} others. Put it next to the section it is in.", null, "Syntax");
+                throw run.Error($"Sections go {MaxSectionDepth} levels deep at most, and this one is inside {b.SectionDepth} others. Put it next to the section it is in.", null, ErrorTypes.Syntax);
             var section = new Section
             {
                 Title = Inlines(run, run.RequiredTemplate("title")),
@@ -233,7 +228,7 @@ namespace KScript.Documents
             if (run.Has("path"))
             {
                 string path = Located(run, () => run.Host.ResolvePath(run.Template("path"), run.Module.Directory), "path");
-                if (!File.Exists(path)) throw run.Error($"There is no Markdown file at {path}.", "path", "IO");
+                if (!File.Exists(path)) throw run.Error($"There is no Markdown file at {path}.", "path", ErrorTypes.IO);
                 blocks = Located(run, () => MarkdownBlocks.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path), dollarMaths: true), "path");
             }
             else
@@ -241,6 +236,35 @@ namespace KScript.Documents
                 blocks = Located(run, () => MarkdownBlocks.Parse(run.Text(), dollarMaths: false));
             }
             b.Target.AddRange(blocks);
+            return null;
+        }
+
+        internal static bool? Latex(ElementRun run)
+        {
+            Builder b = Current(run);
+            string text, attribute = null;
+            if (run.Has("path"))
+            {
+                attribute = "path";
+                string path = Located(run, () => run.Host.ResolvePath(run.Template("path"), run.Module.Directory), "path");
+                if (!File.Exists(path)) throw run.Error($"There is no LaTeX file at {path}.", "path", ErrorTypes.IO);
+                text = KScript.Runtime.Dependencies.DependencyTrace.ReadText(path);
+            }
+            else if (run.Has("value"))
+            {
+                attribute = "value";
+                text = run.Eval("value") switch
+                {
+                    FencedFile { TypeName: KType.Latex } fence => fence.ToText(),
+                    string plain => plain,
+                    _ => throw run.Error("value: takes a latex value, such as a function that returns a latex block.", "value", ErrorTypes.Type),
+                };
+            }
+            else
+            {
+                text = run.Text();
+            }
+            b.Target.AddRange(Located(run, () => LatexBlocks.Parse(text), attribute));
             return null;
         }
 
@@ -255,7 +279,7 @@ namespace KScript.Documents
                     "letter" or "alpha" => ListStyle.Letter,
                     "roman" => ListStyle.Roman,
                     "bullet" => ListStyle.Bullet,
-                    string other => throw run.Error($"style: '{other}' should be bullet, number, letter or roman.", "style", "Argument"),
+                    string other => throw run.Error($"style: '{other}' should be bullet, number, letter or roman.", "style", ErrorTypes.Argument),
                 },
                 Start = run.Has("start") ? Values.ToInt(run.Eval("start"), "List start") : 1,
             };
@@ -263,7 +287,7 @@ namespace KScript.Documents
             {
                 // A List straight inside a List belongs to the item before it.
                 ListBlock outer = b.Lists.Peek();
-                if (outer.Items.Count == 0) throw run.Error("A List inside a List goes after the Item it belongs to.", null, "Syntax");
+                if (outer.Items.Count == 0) throw run.Error("A List inside a List goes after the Item it belongs to.", null, ErrorTypes.Syntax);
                 outer.Items[^1].Blocks.Add(list);
             }
             else
@@ -311,7 +335,7 @@ namespace KScript.Documents
                     table.Widths.Add(Values.ToNumber(w, "Table widths"));
             }
             if (run.Has("rows")) FromRows(run, table);
-            else if (run.Has("align")) table.Align.AddRange(AlignWords(TableArguments.Read(new List<object>(), null, run.Eval("align"), false, (m, a) => run.Error(m, a, "Argument")).Align));
+            else if (run.Has("align")) table.Align.AddRange(AlignWords(TableArguments.Read(new List<object>(), null, run.Eval("align"), false, (m, a) => run.Error(m, a, ErrorTypes.Argument)).Align));
             b.Target.Add(table);
             Table outer = b.Table;
             b.Table = table;
@@ -330,7 +354,7 @@ namespace KScript.Documents
         private static void FromRows(ElementRun run, Table table)
         {
             TableArguments given = TableArguments.Read(run.Eval("rows"), run.Has("columns") ? run.Eval("columns") : null, run.Has("align") ? run.Eval("align") : null,
-                run.Flag("header", true), (message, argument) => run.Error(message, argument, "Argument"));
+                run.Flag("header", true), (message, argument) => run.Error(message, argument, ErrorTypes.Argument));
             if (given.Headings != null)
             {
                 var head = new TableRow { Header = true };
@@ -374,7 +398,7 @@ namespace KScript.Documents
                 object w = run.Eval("width");
                 string text = Values.ToStr(w).Trim();
                 width = text.EndsWith("%", StringComparison.Ordinal) ? Values.ToNumber(text.TrimEnd('%'), "Figure width") / 100 : Values.ToNumber(w, "Figure width");
-                if (width <= 0 || width > 1) throw run.Error($"width: {text} should be a share of the text width from 0 to 1, such as 0.6 or '60%'.", "width", "Argument");
+                if (width <= 0 || width > 1) throw run.Error($"width: {text} should be a share of the text width from 0 to 1, such as 0.6 or '60%'.", "width", ErrorTypes.Argument);
             }
             string src = run.RequiredTemplate("path");
             string full = Located(run, () => run.Host.ResolvePath(src, run.Module.Directory), "path");
@@ -429,7 +453,7 @@ namespace KScript.Documents
             if (run.Has("path"))
             {
                 string path = Located(run, () => run.Host.ResolvePath(run.Template("path"), run.Module.Directory), "path");
-                if (!File.Exists(path)) throw run.Error($"There is no BibTeX file at {path}.", "path", "IO");
+                if (!File.Exists(path)) throw run.Error($"There is no BibTeX file at {path}.", "path", ErrorTypes.IO);
                 foreach (Source s in Located(run, () => BibTex.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path)), "path")) b.Doc.Sources[s.Key] = s;
             }
             b.Target.Add(bib);
@@ -518,7 +542,7 @@ namespace KScript.Documents
             List<Block> target = b.Target;
             string currency = Blank(run.Template("currency")) ?? "GBP";
             object itemsValue = run.Eval("items");
-            if (!(itemsValue is List<object> items)) throw run.Error("items: should be a list of maps such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", "Argument");
+            if (!(itemsValue is List<object> items)) throw run.Error("items: should be a list of maps such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", ErrorTypes.Argument);
 
             target.Add(new Paragraph { Inlines = new List<Inline> { new TextInline(Blank(run.Template("title")) ?? "Invoice") }, Bold = true, Scale = 2, NoIndent = true, Align = PaperAlign.Left, Color = b.Doc.Style.Accent });
 
@@ -554,7 +578,7 @@ namespace KScript.Documents
             double subtotal = 0;
             foreach (object entry in items)
             {
-                if (!(entry is Dictionary<string, object> item)) throw run.Error("Each of items: should be a map such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", "Argument");
+                if (!(entry is Dictionary<string, object> item)) throw run.Error("Each of items: should be a map such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", ErrorTypes.Argument);
                 object Get(params string[] keys) => keys.Select(k => item.TryGetValue(k, out object v) ? v : null).FirstOrDefault(v => v != null);
                 double quantity = Get("quantity", "qty") is object q ? Values.ToNumber(q, "Invoice quantity") : 1;
                 object priceValue = Get("price", "unit_price", "rate");

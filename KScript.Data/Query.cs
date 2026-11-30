@@ -61,7 +61,10 @@ namespace KScript.Data
 
         public Record Parent { get; private init; }
 
-        public string TypeName => KType.Query;
+        /// <summary>The columns of <c>->group_by()</c>: the query's totals are worked out for each group of rows with the same values.</summary>
+        public IReadOnlyList<SqlColumn> GroupBy { get; private init; } = Array.Empty<SqlColumn>();
+
+        public string TypeName => GroupBy.Count > 0 ? KType.GroupedQuery : KType.Query;
 
         public string ToText() => "query on " + Table + ": " + SelectStatement().Text;
 
@@ -115,18 +118,23 @@ namespace KScript.Data
 
         public Query Of(Relation relation, Record parent) => this with { Relation = relation, Parent = parent };
 
+        public Query Grouping(IReadOnlyList<SqlColumn> columns) => this with { GroupBy = GroupBy.Concat(columns).ToList() };
+
+        /// <summary><c>->in_random_order()</c>: the rows in a new order each time.</summary>
+        public Query Shuffled() => OrderBy(new SqlRaw(Database.Dialect.Random), false);
+
         public Query Loading(string path, ICallable constrain)
         {
-            ModelInfo at = Model ?? throw new KScriptException($"->with() loads a model's relations, and this query is on the table {Table}, which has no model.", "Argument");
+            ModelInfo at = Model ?? throw new KScriptException($"->with() loads a model's relations, and this query is on the table {Table}, which has no model.", ErrorTypes.Argument);
             foreach (string part in path.Split('.')) at = at.NeedRelation(part.Trim(), " for ->with()").Target;
             return this with { Withs = Withs.Where(w => w.Path != path).Append((path, constrain)).ToList() };
         }
 
         public Query Counting(string name, ICallable constrain)
         {
-            Relation r = (Model ?? throw new KScriptException($"->with_count() counts a model's relations, and this query is on the table {Table}, which has no model.", "Argument"))
+            Relation r = (Model ?? throw new KScriptException($"->with_count() counts a model's relations, and this query is on the table {Table}, which has no model.", ErrorTypes.Argument))
                 .NeedRelation(name, " for ->with_count()");
-            if (!r.ToMany) throw new KScriptException($"->with_count() counts a list of records, and {r.Where} is one {r.Target.Name}.", "Argument");
+            if (!r.ToMany) throw new KScriptException($"->with_count() counts a list of records, and {r.Where} is one {r.Target.Name}.", ErrorTypes.Argument);
             return this with { Counts = Counts.Where(c => c.Name != name).Append((name, constrain)).ToList() };
         }
 
@@ -135,15 +143,15 @@ namespace KScript.Data
         {
             if (Model == null)
             {
-                if (!ModelInfo.IsName(name)) throw new KScriptException($"'{name}' isn't a column name: use letters, digits and _.", "Argument");
+                if (!ModelInfo.IsName(name)) throw new KScriptException($"'{name}' isn't a column name: use letters, digits and _.", ErrorTypes.Argument);
                 return new SqlColumn(name);
             }
             if (Model.Type.Field(name) is FieldDefinition f && f.Computed)
-                throw new KScriptException($"{Model.Name}.{name} is worked out from other fields, so the database doesn't have it{where}.", "Argument");
+                throw new KScriptException($"{Model.Name}.{name} is worked out from other fields, so the database doesn't have it{where}.", ErrorTypes.Argument);
             if (Model.Relation(name) is Relation r)
             {
                 if (r.Kind == RelationKind.BelongsTo) return new SqlColumn(r.ForeignKey, Model.Column(r.ForeignKey));
-                throw new KScriptException($"{r.Where} {r.Describe()}, so it isn't a column{where}. Use a lambda: fn(x) => $x.{name}->any().", "Argument");
+                throw new KScriptException($"{r.Where} {r.Describe()}, so it isn't a column{where}. Use a lambda: fn(x) => $x.{name}->any().", ErrorTypes.Argument);
             }
             return new SqlColumn(name, Model.Need(name, where));
         }
@@ -209,7 +217,7 @@ namespace KScript.Data
                 {
                     Relation r = Model.Relation(Counts[i].Name);
                     Query constrain = Counts[i].Constrain == null ? null
-                        : call.Call(Counts[i].Constrain, r.Base(call)) as Query ?? throw new KScriptException($"The function given to ->with_count({r.Name}: ...) must return the query.", "Type");
+                        : call.Call(Counts[i].Constrain, r.Base(call)) as Query ?? throw new KScriptException($"The function given to ->with_count({r.Name}: ...) must return the query.", ErrorTypes.Type);
                     w.Append(", ").Expr(r.Subquery(call, Table, "c" + (i + 1).ToString(CultureInfo.InvariantCulture), "COUNT(*)", constrain: constrain)).Append(" AS ").Name(r.Name + "_count");
                 }
             }
@@ -296,6 +304,73 @@ namespace KScript.Data
             return Rows.FromDb(raw, c.Column, call.Interpreter);
         }
 
+        /// <summary>
+        /// A total for each group of <c>->group_by()</c>: <c>{ open: 3, paid: 5 }</c>, keyed by each group's value (an
+        /// empty value is ''), and a map in a map for each further column. COUNT has no column.
+        /// </summary>
+        public Dictionary<string, object> Grouped(CallContext call, string function, string column)
+        {
+            Dialect d = Database.Dialect;
+            SqlColumn c = column == null ? null : ColumnNamed(column, $" for ->{Method(function)}()");
+            SqlExpr aggregate = c == null ? new SqlCall("COUNT") : new SqlCall(function, c);
+            var keys = new SqlWriter(d);
+            for (int i = 0; i < GroupBy.Count; i++)
+            {
+                if (i > 0) keys.Append(", ");
+                keys.Name(GroupBy[i].Name);
+            }
+            string groups = keys.Build().Text;
+            SqlStatement statement;
+            if (Limit != null || Offset != null || Distinct)
+            {
+                SqlStatement inner = (this with { Counts = Array.Empty<(string, ICallable)>(), GroupBy = Array.Empty<SqlColumn>() }).SelectStatement();
+                string head = new SqlWriter(d).Expr(aggregate).Build().Text;
+                statement = new SqlStatement($"SELECT {groups}, {head} AS v FROM ({inner.Text}) AS q GROUP BY {groups} ORDER BY {groups}", inner.Parameters);
+            }
+            else
+            {
+                var w = new SqlWriter(d).Append("SELECT ").Append(groups).Append(", ").Expr(aggregate).Append(" AS v FROM ").Name(Table);
+                WriteWhere(w);
+                w.Append(" GROUP BY ").Append(groups).Append(" ORDER BY ").Append(groups);
+                statement = w.Build();
+            }
+            var result = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (Dictionary<string, object> row in Database.Rows(call.Interpreter, statement, Table))
+            {
+                Dictionary<string, object> at = result;
+                for (int i = 0; i < GroupBy.Count; i++)
+                {
+                    object raw = row[GroupBy[i].Name];
+                    object value = raw is null or DBNull ? null : GroupBy[i].Column != null ? Rows.FromDb(raw, GroupBy[i].Column, call.Interpreter) : Rows.Plain(raw);
+                    string key = value == null ? string.Empty : Values.ToStr(value);
+                    if (i == GroupBy.Count - 1)
+                    {
+                        at[key] = Total(call, function, c, row["v"]);
+                        break;
+                    }
+                    if (at.GetValueOrDefault(key) is not Dictionary<string, object> inner)
+                    {
+                        inner = new Dictionary<string, object>(StringComparer.Ordinal);
+                        at[key] = inner;
+                    }
+                    at = inner;
+                }
+            }
+            return result;
+        }
+
+        private static string Method(string function) => function switch { "AVG" => "average", _ => function.ToLowerInvariant() };
+
+        /// <summary>One group's total as the whole query's would be: a number for COUNT, SUM and AVG, the column's value for MIN and MAX.</summary>
+        private static object Total(CallContext call, string function, SqlColumn c, object raw)
+        {
+            if (raw is DBNull) raw = null;
+            if (function is "COUNT" or "SUM") return raw == null ? 0.0 : Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+            if (raw == null) return null;
+            if (function == "AVG") return Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+            return Rows.FromDb(raw, c.Column, call.Interpreter);
+        }
+
         public bool Exists(CallContext call) => Database.Rows(call.Interpreter, (this with { Distinct = false }).Taking(1).SelectStatement("1"), Table).Count > 0;
 
         public List<object> Pluck(CallContext call, string column)
@@ -309,7 +384,7 @@ namespace KScript.Data
 
         public Dictionary<string, object> Paginate(CallContext call, int perPage, int page)
         {
-            if (perPage < 1) throw new KScriptException("->paginate() needs per_page of 1 or more.", "Argument");
+            if (perPage < 1) throw new KScriptException("->paginate() needs per_page of 1 or more.", ErrorTypes.Argument);
             if (page < 1) page = 1;
             double total = (this with { Limit = null, Offset = null }).Count(call);
             int last = Math.Max(1, (int)Math.Ceiling(total / perPage));
@@ -332,16 +407,16 @@ namespace KScript.Data
 
         public Dictionary<string, object> CursorPaginate(CallContext call, int perPage, object after, string key, bool descending)
         {
-            if (perPage is < 1 or > 1000) throw call.Error("per_page must be between 1 and 1000.", "Argument");
-            key ??= Model?.Key ?? throw call.Error("Specify a unique, non-null key column for cursor pagination.", "Argument");
-            if (Columns != null && !Columns.Contains(key)) throw call.Error($"Select '{key}' to use it as a cursor.", "Argument");
+            if (perPage is < 1 or > 1000) throw call.Error("per_page must be between 1 and 1000.", ErrorTypes.Argument);
+            key ??= Model?.Key ?? throw call.Error("Specify a unique, non-null key column for cursor pagination.", ErrorTypes.Argument);
+            if (Columns != null && !Columns.Contains(key)) throw call.Error($"Select '{key}' to use it as a cursor.", ErrorTypes.Argument);
             SqlColumn column = ColumnNamed(key, " for cursor pagination");
             var query = this with { Order = new[] { ((SqlExpr)column, descending) }, Offset = null, Limit = perPage + 1 };
             if (after != null)
                 query = query.And(new SqlBinary(descending ? "<" : ">", column, new SqlValue(after, column.Column)));
             List<object> items = query.Get(call);
             if (items.Any(item => item is not Dictionary<string, object> row || row.GetValueOrDefault(key) == null))
-                throw call.Error($"Cursor key '{key}' must have a value on every row.", "Argument");
+                throw call.Error($"Cursor key '{key}' must have a value on every row.", ErrorTypes.Argument);
             bool more = items.Count > perPage;
             if (more) items.RemoveAt(perPage);
             return new Dictionary<string, object>
@@ -355,7 +430,7 @@ namespace KScript.Data
         /// <summary>Reads the rows a few at a time, in key order, calling <paramref name="fn"/> with each batch. Returning false stops.</summary>
         public void Chunk(CallContext call, int size, ICallable fn)
         {
-            if (size < 1) throw new KScriptException("->chunk() needs a size of 1 or more.", "Argument");
+            if (size < 1) throw new KScriptException("->chunk() needs a size of 1 or more.", ErrorTypes.Argument);
             Query ordered = Order.Count > 0 ? this : OrderBy(Model != null ? new SqlColumn(Model.Key, Model.KeyColumn) : Database.Dialect.RowOrder, false);
             int? left = Limit;
             for (int page = 0; ; page++)
@@ -384,7 +459,7 @@ namespace KScript.Data
             if (Limit == null && Offset == null) return;
             string key = Model?.Key ?? "id";
             throw new KScriptException($"->{method}() changes every row that matches, so it can't follow ->limit() or ->offset(). "
-                + $"Read the keys first, then change those rows: ->where({key}: $query->pluck({key}))->{method}(...).", "Argument");
+                + $"Read the keys first, then change those rows: ->where({key}: $query->pluck({key}))->{method}(...).", ErrorTypes.Argument);
         }
 
         /// <summary>The method name <see cref="Adopt"/> reports in errors.</summary>
@@ -434,9 +509,9 @@ namespace KScript.Data
             NeedNoLimit(method);
             SqlColumn c = ColumnNamed(column, $" for ->{method}()");
             if (c.Column != null && c.Column.Kind is not (ColumnKind.Integer or ColumnKind.Real))
-                throw new KScriptException($"->{method}() needs a number column, but {Model.Name}.{column} is {c.Column.Field.Type}.", "Type");
+                throw new KScriptException($"->{method}() needs a number column, but {Model.Name}.{column} is {c.Column.Field.Type}.", ErrorTypes.Type);
             if (c.Column?.Kind == ColumnKind.Integer && by != Math.Floor(by))
-                throw new KScriptException($"{Model.Name}.{column} holds whole numbers, so ->{method}() can't change it by {Values.FormatNumber(Math.Abs(by))}.", "Argument");
+                throw new KScriptException($"{Model.Name}.{column} holds whole numbers, so ->{method}() can't change it by {Values.FormatNumber(Math.Abs(by))}.", ErrorTypes.Argument);
             Dialect d = Database.Dialect;
             var w = new SqlWriter(d).Append("UPDATE ").Name(Table).Append(" SET ").Name(c.Name).Append(" = ").Name(c.Name).Append(" + ").Expr(new SqlValue(by, c.Column));
             if (Model?.Timestamps == true) w.Append(", ").Name(ModelInfo.UpdatedAt).Append(" = ").Expr(new SqlValue(Rows.Clock()));
@@ -457,7 +532,7 @@ namespace KScript.Data
         /// <summary>Brings back soft-deleted rows.</summary>
         public double Restore(CallContext call)
         {
-            if (Model?.SoftDeletes != true) throw new KScriptException($"->restore() is for models that extend SoftDeletes, and {Model?.Name ?? Table} doesn't.", "Argument");
+            if (Model?.SoftDeletes != true) throw new KScriptException($"->restore() is for models that extend SoftDeletes, and {Model?.Name ?? Table} doesn't.", ErrorTypes.Argument);
             return (this with { Trashed = "only" }).Update(call, new[] { new KeyValuePair<string, object>(ModelInfo.DeletedAt, null) }, method: "restore");
         }
 
@@ -467,8 +542,8 @@ namespace KScript.Data
             List<Dictionary<string, object>> list = rows switch
             {
                 Dictionary<string, object> one => new List<Dictionary<string, object>> { one },
-                List<object> many => many.Select(r => r as Dictionary<string, object> ?? throw new KScriptException($"->insert() needs maps, one per row, but one is {Values.Describe(r)}.", "Argument")).ToList(),
-                _ => throw new KScriptException($"->insert() needs a map, or a list of maps, but got {Values.Describe(rows)}.", "Argument"),
+                List<object> many => many.Select(r => r as Dictionary<string, object> ?? throw new KScriptException($"->insert() needs maps, one per row, but one is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList(),
+                _ => throw new KScriptException($"->insert() needs a map, or a list of maps, but got {Values.Describe(rows)}.", ErrorTypes.Argument),
             };
             if (list.Count == 0) return 0;
             return Database.InTransaction(call.Interpreter, () =>
@@ -481,10 +556,10 @@ namespace KScript.Data
 
         public double Upsert(CallContext call, Dictionary<string, object> row, string key)
         {
-            key ??= Model?.Key ?? throw call.Error("upsert requires a unique conflict key.", "Argument");
+            key ??= Model?.Key ?? throw call.Error("upsert requires a unique conflict key.", ErrorTypes.Argument);
             ColumnNamed(key, " for upsert");
-            if (row.GetValueOrDefault(key) == null) throw call.Error($"upsert requires a value for '{key}'.", "Argument");
-            if (Model != null && Model.Guarded.Contains(key)) throw call.Error($"'{key}' is a guarded field.", "Argument");
+            if (row.GetValueOrDefault(key) == null) throw call.Error($"upsert requires a value for '{key}'.", ErrorTypes.Argument);
+            if (Model != null && Model.Guarded.Contains(key)) throw call.Error($"'{key}' is a guarded field.", ErrorTypes.Argument);
             var values = Model == null
                 ? row.Select(entry => (entry.Key, (SqlExpr)new SqlValue(entry.Value))).ToList()
                 : Records.InsertValues(Model, Records.Prepare(call, Model, row));
@@ -507,7 +582,7 @@ namespace KScript.Data
                     int changed = Database.Execute(call.Interpreter, new SqlStatement(insert.Text + " ON DUPLICATE KEY UPDATE " + assignments, insert.Parameters), Table);
                     var sought = new Query(Database, Table, null).And(new SqlBinary("=", new SqlColumn(key, null), values.Single(v => v.Item1 == key).Item2));
                     if (!sought.Exists(call))
-                        throw call.Error($"upsert encountered a unique conflict on a column other than '{key}'.", "UniqueViolation");
+                        throw call.Error($"upsert encountered a unique conflict on a column other than '{key}'.", ErrorTypes.UniqueViolation);
                     return changed;
                 });
             }

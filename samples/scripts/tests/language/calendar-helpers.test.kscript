@@ -1,0 +1,137 @@
+fn facts_at_noon() {
+  morning = '2026-11-19 09:00'->to_date()
+  tomorrow = '2026-11-20 09:00'->to_date()
+  return [
+    $morning.is_past,
+    $morning.is_today,
+    $tomorrow.is_future,
+    $tomorrow.is_today,
+    @format_relative($morning, locale: 'en')
+  ]
+}
+
+describe(name: 'Calendar helpers') {
+  test(name: 'start_of and end_of bound a day, week, month, quarter and year') {
+    at = '2026-11-19 14:30'->to_date()
+    expect(
+      $at->start_of(day)->format('yyyy-MM-dd HH:mm'),
+      same: '2026-11-19 00:00'
+    )
+    expect(
+      $at->start_of(week, week_start: monday)->format(),
+      same: '2026-11-16'
+    )
+    expect(
+      $at->start_of(week, week_start: sunday)->format(),
+      same: '2026-11-15'
+    )
+    expect($at->start_of(month)->format(), same: '2026-11-01')
+    expect($at->start_of(quarter)->format(), same: '2026-10-01')
+    expect($at->start_of(year)->format(), same: '2026-01-01')
+    expect(
+      $at->end_of(month)->format('yyyy-MM-dd HH:mm:ss'),
+      same: '2026-11-30 23:59:59'
+    )
+    expect($at->end_of(quarter)->format(), same: '2026-12-31')
+  }
+
+  test(name: 'calendar facts are fields') {
+    at = '2026-11-19'->to_date()
+    expect($at.quarter, same: 4)
+    expect($at.day_of_year, same: 323)
+    expect($at.week, same: 47)
+    expect('2028-02-10'->to_date().days_in_month, same: 29)
+    expect('2026-11-21'->to_date().is_weekend, same: true)
+    expect($at.is_weekend, same: false)
+  }
+
+  test(name: 'past, future and today follow the test clock') {
+    noon = '2026-11-19 12:00'->to_date()
+    expect(
+      @with_clock($noon, @facts_at_noon),
+      same: [true, true, true, false, '3 hours ago']
+    )
+  }
+
+  test(name: 'whole years and months count like birthdays') {
+    born = '1990-12-01'->to_date()
+    expect('2026-11-19'->to_date()->years_since($born), same: 35)
+    expect('2026-12-01'->to_date()->years_since($born), same: 36)
+    expect(
+      '2026-02-28'->to_date()->months_since('2026-01-31'->to_date()),
+      same: 0
+    )
+    expect(
+      '2026-03-31'->to_date()->months_since('2026-01-31'->to_date()),
+      same: 2
+    )
+    expect(
+      '2026-01-01'->to_date()->months_since('2026-03-01'->to_date()),
+      same: -2
+    )
+    expect('2028-02-29'->to_date()->add_years(1)->format(), same: '2029-02-28')
+    expect(
+      '2026-11-19 09:00'->to_date()->is_same('2026-11-19 23:00'->to_date()),
+      same: true
+    )
+    expect(
+      '2026-11-19'->to_date()->is_same('2026-11-30'->to_date(), month),
+      same: true
+    )
+    expect(
+      '2026-11-19'->to_date()->is_same('2027-11-19'->to_date(), year),
+      same: false
+    )
+  }
+
+  test(name: 'durations have days and minus') {
+    stay: duration = 1d12h
+    expect($stay.days, same: 1.5)
+    expect($stay->minus(12h), same: 1d)
+    expect(@format_duration(1h30m, 'en'), same: '1 hour 30 minutes')
+  }
+
+  test(name: 'version 7 UUIDs carry their time') {
+    id = @with_clock('2026-11-19T12:00:00Z'->to_date(), fn() => @uuid(v: 7))
+    expect($id.version, same: 7)
+    expect($id.timestamp->format('yyyy-MM-dd'), same: '2026-11-19')
+    expect(@uuid().timestamp, same: null)
+  }
+
+  test(name: 'urls change their path, fragment and query') {
+    page: url = 'https://example.com/docs?page=2&q=tea#intro'
+    expect(
+      $page->with(path: '/blog')->to_string(),
+      same: 'https://example.com/blog?page=2&q=tea#intro'
+    )
+    expect(
+      $page->with(fragment: 'top')->to_string(),
+      same: 'https://example.com/docs?page=2&q=tea#top'
+    )
+    expect(
+      $page->without(fragment)->to_string(),
+      same: 'https://example.com/docs?page=2&q=tea'
+    )
+    expect(
+      $page->without(query: ['page'])->to_string(),
+      same: 'https://example.com/docs?q=tea#intro'
+    )
+    expect(
+      $page->without(query)->to_string(),
+      same: 'https://example.com/docs#intro'
+    )
+    expect(
+      $page->with(query: { page: 3, q: null })->to_string(),
+      same: 'https://example.com/docs?page=3#intro'
+    )
+  }
+
+  test(name: 'sizes, lists and ordinals read well') {
+    expect(@format_bytes(1400000, locale: 'en'), same: '1.4 MB')
+    expect(
+      @format_list(['tea', 'coffee', 'milk'], locale: 'en'),
+      same: 'tea, coffee and milk'
+    )
+    expect(@format_ordinal(23, 'en'), same: '23rd')
+  }
+}

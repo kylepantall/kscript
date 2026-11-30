@@ -7,7 +7,9 @@ namespace KScript.Metadata
     /// The one reader of an attribute whose <see cref="AttributeInfo.Type"/> names fields of something: where the fields
     /// come from, and how many it takes. <c>Self</c> is the model the option is on; a capitalised name such as
     /// <c>CreateTable</c> is the enclosing element of that name, whose Fields are the columns; a lowercase name such as
-    /// <c>table</c> or <c>references</c> is the table another attribute of the same element names.
+    /// <c>table</c> or <c>references</c> is the table another attribute of the same element names; and a name ending in
+    /// <c>.item</c>, such as <c>rows.item</c>, is the items of the list another attribute gives, whose fields are the
+    /// names (<c>columns: rows.item.fields[]</c> on a table).
     /// </summary>
     public sealed record FieldNameType(string Source, FieldNameShape Shape)
     {
@@ -33,5 +35,8 @@ namespace KScript.Metadata
         public bool IsSelf => Source == "Self";
 
         public bool IsList => Shape != FieldNameShape.One;
+
+        /// <summary>The attribute whose items have the fields (<c>rows</c> for <c>rows.item.fields[]</c>), or null.</summary>
+        public string ItemsOf => Source.EndsWith(".item", StringComparison.Ordinal) ? Source.Substring(0, Source.Length - 5) : null;
     }
 }

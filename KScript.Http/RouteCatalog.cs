@@ -29,7 +29,7 @@ namespace KScript.Http
                     var (app, table) = Current(c);
                     RecordType dataType = c.Arg(1, "data_type") as RecordType;
                     string kind = c.Str(0, null);
-                    if (kind is not (null or "page" or "http")) throw c.Error("kind must be page or http.", "Argument");
+                    if (kind is not (null or "page" or "http")) throw c.Error("kind must be page or http.", ErrorTypes.Argument);
                     Translator translator = Translator.For(c.Host, app.SiteRoot);
                     string locale = c.Str(2, null);
                     return Entries(app, table, kind, dataType, key =>
@@ -47,7 +47,7 @@ namespace KScript.Http
             {
                 string path = c.Str(0).TrimStart('/');
                 if (path.Split('/').Any(segment => segment is "." or "..") || path.Contains('\\') || path.Any(char.IsControl))
-                    throw c.Error("An asset path must be relative to the public asset directory.", "Argument");
+                    throw c.Error("An asset path must be relative to the public asset directory.", ErrorTypes.Argument);
                 var config = ConfigValue.For(c.Host, c.Module.Directory).Values;
                 var assets = config.GetValueOrDefault("assets") as Dictionary<string, object>;
                 var manifest = assets?.GetValueOrDefault("manifest") as Dictionary<string, object>;
@@ -59,7 +59,7 @@ namespace KScript.Http
             {
                 if (!Uri.TryCreate(c.Str(1), UriKind.Absolute, out Uri origin) || origin.Scheme is not ("http" or "https")
                     || origin.AbsolutePath != "/" || origin.UserInfo.Length > 0 || origin.Query.Length > 0 || origin.Fragment.Length > 0)
-                    throw c.Error("origin must be an HTTP or HTTPS origin, such as https://example.com.", "Argument");
+                    throw c.Error("origin must be an HTTP or HTTPS origin, such as https://example.com.", ErrorTypes.Argument);
                 XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
                 var locations = new HashSet<string>(StringComparer.Ordinal);
                 foreach (object entry in c.List(0))
@@ -67,7 +67,7 @@ namespace KScript.Http
                     string path = Values.ToStr(entry);
                     if (!path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\')
                         || path.Contains('{') || path.Contains('}') || !Uri.TryCreate(origin, path, out Uri url))
-                        throw c.Error($"'{path}' must be a concrete public path starting with /.", "Argument");
+                        throw c.Error($"'{path}' must be a concrete public path starting with /.", ErrorTypes.Argument);
                     locations.Add(url.AbsoluteUri);
                 }
                 return new XElement(ns + "urlset", locations.Select(url => new XElement(ns + "url", new XElement(ns + "loc", url)))).ToString();

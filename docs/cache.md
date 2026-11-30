@@ -18,7 +18,7 @@ echo "{ $repos->count() } repos"
 
 ## Stores
 
-A store is where cached values live. KScript.Cache has two.
+A store is where cached values live. KScript.Cache has three.
 
 `$cache` keeps values in memory, for as long as kscript runs. In `kscript serve`, every request shares it, so a value one request keeps is there for the next:
 
@@ -37,6 +37,16 @@ import KScript.Cache
 weather = @cache(file)
 $weather->set('london', { high: 14, low: 6 }, ttl: 3h)
 echo $weather->get('london').high
+```
+
+`@cache(database)` keeps values in the `kscript_cache` table of the project's [database](data.md), so every server that uses the database shares them: counts, locks and rate limits then hold across all of them. The table is made the first time it is needed:
+
+```kscript
+import KScript.Cache
+
+shared = @cache(database, name: 'reports')
+$shared->increment('built')
+echo "{ $shared->get('built') } reports built"
 ```
 
 Give a store a name to keep its keys apart from other stores': `@cache(file, name: 'weather')`. Stores also belong to their app, so two apps never see each other's keys. `@cache(memory)` is the same store as `$cache`.
@@ -107,15 +117,60 @@ echo "Visit { $count } today"
 
 ### Removing values
 
-`->remove()` removes one key and returns true if it was there. `->clear()` removes every key and returns how many there were:
+`->remove()` removes one key and returns true if it was there. `->pull()` gets a value and removes it in one go. `->clear()` removes every key and returns how many there were:
 
 ```kscript
 import KScript.Cache
 
 $cache->set('draft', 'Dear Joan')
 $cache->remove('draft')
+$cache->set('code', 123456, ttl: 10m)
+code = $cache->pull('code')
 echo "Cleared { $cache->clear() } values"
 ```
+
+### Locks
+
+`->lock()` runs some work while holding a lock that no other request, worker or process using the same store can hold, and returns what the work returns. Use it so two workers don't build the same report at once. `ttl` is the longest the lock is held, in case the process stops halfway. When another holds the lock, `->lock()` returns `null` at once, or after waiting up to `wait`:
+
+```kscript
+import KScript.Cache
+
+store = @cache(file)
+report = $store->lock('report:daily', ttl: 5m, wait: 10s, work: fn() => 'built')
+if $report == null {
+  echo "Another worker is building it"
+}
+```
+
+Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process, the file store across processes on one machine, and the database store across every server that uses the database.
+
+## Rate limits
+
+`@rate_limit(key, limit:, per:)` counts attempts under a key and refuses them past the limit, in any script, not just routes. It counts in the app's memory cache, or the `store:` you give:
+
+```kscript
+import KScript.Cache
+
+limit = @rate_limit('login:ann@example.com', limit: 5, per: 1m)
+if $limit->is_limited() {
+  echo "Try again in { $limit->available_in() }"
+}
+$limit->hit()
+echo "{ $limit->remaining() } tries left"
+$limit->clear()
+```
+
+| Method | What it does |
+| --- | --- |
+| `->attempt(work)` | Counts an attempt and runs `work`, returning its value. Past the limit it throws `TooManyRequests` with `retry_after`, which a route answers with `429`. |
+| `->hit()` | Counts an attempt, such as a failed sign-in, and returns how many are left. |
+| `->is_limited()` | True when the attempts are used up for now. |
+| `->remaining()` | How many attempts are left in this window. |
+| `->available_in()` | How long until attempts are allowed again: `0s` when some are left. |
+| `->clear()` | Forgets the attempts, such as after a successful sign-in. |
+
+The window starts with the first attempt and lasts `per`. To count across several servers, give a shared store: `@rate_limit('login:' + $email, limit: 5, per: 1m, store: @cache(database))`.
 
 ### Groups
 

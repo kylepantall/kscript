@@ -406,13 +406,13 @@ public sealed class MakeGeneratorTests : IDisposable
     public void ExtensionsGoInTheExtensionsFolderAndApplyToTheProject()
     {
         string app = Project();
-        var (code, output, err) = Make(app, "extension", "date", "--methods", "json,is_weekend");
+        var (code, output, err) = Make(app, "extension", "date", "--methods", "json,is_payday");
         Assert.True(code == 0, err);
         Assert.Contains("Created extensions/date.kscript", output);
-        Assert.Contains("->json(), ->is_weekend()", output);
+        Assert.Contains("->json(), ->is_payday()", output);
         Assert.Equal(
             "/// Methods for every date in the project. $this is the date a method\n/// is called on.\n"
-            + "extend date {\n  /// What json does.\n  fn json() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n\n  /// What is_weekend does.\n  fn is_weekend() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n}\n",
+            + "extend date {\n  /// What json does.\n  fn json() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n\n  /// What is_payday does.\n  fn is_payday() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n}\n",
             Read(app, "extensions/date.kscript"));
         Assert.Equal(0, Make(app, "extension", "text/string").Code);
         Assert.Contains("extend string {\n  // TODO: Add methods, e.g. fn json() => $this->to_json()\n}", Read(app, "extensions/text/string.kscript"));

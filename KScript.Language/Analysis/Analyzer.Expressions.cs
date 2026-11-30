@@ -425,7 +425,8 @@ namespace KScript.Language.Analysis
                 {
                     // A capitalised word reads as a type, model, enum, error or job: one that isn't declared or imported here.
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable,
-                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested : $" Text needs quotes ('{id.Name}')."), fixes);
+                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested : $" Text needs quotes ('{id.Name}')."),
+                        (NestedElsewhereFix(id.Name) ?? ImportTypeFixes(id.Name)).Concat(fixes).ToList());
                     return;
                 }
                 hint = $" Variables start with $ ($" + id.Name + "), and text needs quotes ('" + id.Name + "').";
@@ -522,9 +523,9 @@ namespace KScript.Language.Analysis
                 return;
             }
 
-            if (ForeignCommandHint(c.Name) is string hint)
+            if (ForeignCommandMessage(c.Name) is string foreign)
             {
-                Report(full, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"KScript has no @{c.Name}. {hint}");
+                Report(full, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, foreign);
                 return;
             }
 
@@ -542,17 +543,19 @@ namespace KScript.Language.Analysis
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.PlannedFeature, $"@{writtenName}() is planned but not built yet, so it can't run.");
             ReportDeprecatedCall(command, $"@{writtenName}", nameSpan, count >= 0 ? arguments : null, piped, region);
             if (command.KeepsBareWords) KeepBareWords(arguments);
+            if (TakesUserFields(command)) CheckUserFields(command, arguments, region);
             if (DataTables.IsDb(command)) CheckDbTable(arguments, region);
-            if (command.Package == "KScript.Data" && command.Name == "sql")
+            if (command.Role == CallableRole.Sql)
             {
                 CheckSqlTextIsNotFilledIn(arguments, region);
                 ReferenceSqlValues(arguments, region, scope);
             }
             if (count < 0) return;
-            if (command.Name == Injection.Command && command.Package == "KScript.Core") CheckInject(arguments, region, callSpan);
-            if (command.Package == "KScript.Auth" && KScript.Auth.PolicyRules.Commands.Contains(command.Name)) CheckAbility(arguments, region);
-            if (pipedValue != null && command is { Package: "KScript.Http", Name: "route" })
-                CheckRouteName(pipedValue, region);
+            if (command.Role == CallableRole.Inject) CheckInject(arguments, region, callSpan);
+            if (command.Role == CallableRole.Ability) CheckAbility(arguments, region);
+            // A piped value fills the first parameter: one declared as nonempty text is checked as it would be in its place.
+            if (pipedValue != null && command.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault() is { IsNonEmptyText: true } first)
+                CheckNonEmptyText(pipedValue, new ParameterSlot(first.Name, true, false, NonEmptyText: true), region);
 
             if (CheckNamedArguments($"@{writtenName}()", arguments, piped, SlotsOf(new[] { command }), region, callSpan))
                 return;
@@ -670,7 +673,8 @@ namespace KScript.Language.Analysis
                     }
                     else
                     {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.");
+                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.",
+                            NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name) : null));
                     }
                     return;
                 }
@@ -841,7 +845,7 @@ namespace KScript.Language.Analysis
             }
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
-            List<CallableInfo> candidates = catalog.GetMethods(name, type).ToList();
+            List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
             if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {
                 return;
@@ -866,9 +870,7 @@ namespace KScript.Language.Analysis
 
             // A declared type is held to: an int parameter has no string methods.
             // Text with a meaning of its own (an email, a uuid) keeps only the string methods that make sense for it.
-            List<CallableInfo> applicable = candidates.Where(m => receiver.Declared
-                ? m.ReceiverType == KType.Any || m.ReceiverType == type || (m.ReceiverType == KType.String && IsSemanticText(type) && KType.AcceptsMethod(m.ReceiverType, m.Name, type))
-                : KType.AcceptsMethod(m.ReceiverType, m.Name, type)).ToList();
+            List<CallableInfo> applicable = candidates.Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             usedPackages.UnionWith(applicable.Select(m => m.Package).Where(p => p != null));
             if (IsSemanticText(receiver.Type) && candidates.FirstOrDefault(m => m.ReceiverType == KType.String) is CallableInfo text)
             {
@@ -894,9 +896,13 @@ namespace KScript.Language.Analysis
             {
                 KeepBareWords(args);
             }
-            if ((applicable.FirstOrDefault(m => m.Package == "KScript.Data") ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
+            if ((applicable.FirstOrDefault(m => m.Role == CallableRole.Records) ?? applicable.FirstOrDefault(DataColumns.NamesFields)) is CallableInfo data)
             {
                 CheckColumns(data, receiver, args, region);
+            }
+            if (applicable.FirstOrDefault(TakesUserFields) is CallableInfo users)
+            {
+                CheckUserFields(users, args, region);
             }
             if (ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {
@@ -1018,8 +1024,6 @@ namespace KScript.Language.Analysis
                 if (method.ReceiverType == KType.String) return $" Use .text{arrow}{name}() to work on its source text.";
                 if ((type == KType.Latex && name == "latex") || (type == KType.Markdown && name == "markdown"))
                     return $" It is {(type == KType.Latex ? "LaTeX" : "Markdown")} already: .text is its source.";
-                if (type == KType.Latex && method.ReceiverType is KType.Document or KType.Markdown)
-                    return " LaTeX source can be edited, and saved as .tex for a LaTeX engine, but KScript doesn't render it. Write a Markdown fence to make PDF, Word or HTML.";
                 return string.Empty;
             }
             if (method.ReceiverType != KType.String || !(IsSemanticText(type) || HasTextForm(type)))

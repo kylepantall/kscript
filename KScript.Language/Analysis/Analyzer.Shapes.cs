@@ -12,7 +12,8 @@ namespace KScript.Language.Analysis
     /// </summary>
     public sealed partial class Analyzer
     {
-        private static readonly string[] BuiltInTypes = { "string", "int", "float", "number", "bool", "list", "map", "fn", "date", "any" };
+        /// <summary>The plain built-in types, listed first where a message suggests type names.</summary>
+        private static IEnumerable<string> BuiltInTypes => BasicTypes.Names(t => t.Plain);
 
         /// <summary>
         /// Declares every &lt;type&gt; in the root scope before the walk (the runtime hoists them, and types refer to each
@@ -270,9 +271,9 @@ namespace KScript.Language.Analysis
         {
             foreach ((string name, string type, bool optional) in ModelFieldTypes(e))
             {
-                string bare = TypeInference.WithoutTypeArguments(type).TrimEnd('?').TrimEnd();
-                bool list = bare.EndsWith("[]", StringComparison.Ordinal);
-                MarkupElement target = TypeElementNamed(list ? bare.Substring(0, bare.Length - 2).TrimEnd() : bare);
+                string bare = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(type));
+                bool list = TypeText.IsList(bare);
+                MarkupElement target = TypeElementNamed(TypeText.ItemOf(bare) ?? bare);
                 if (target == null || !IsModelElement(target) || IsModelMixin(target))
                 {
                     continue;
@@ -282,7 +283,7 @@ namespace KScript.Language.Analysis
                 {
                     string self = e.GetAttributeValue("name")?.Trim();
                     var backs = ModelFieldTypes(target).Where(f => !(target == e && f.Name == name)
-                        && TypeInference.WithoutTypeArguments(f.Type).TrimEnd('?').TrimEnd() == self).ToList();
+                        && TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(f.Type)) == self).ToList();
                     belongsTo = !(backs.Count == 1 && optional && !backs[0].Optional);
                 }
                 yield return (name, target, list, belongsTo);
@@ -435,48 +436,9 @@ namespace KScript.Language.Analysis
             }
         }
 
-        /// <summary>Splits on commas outside brackets and quotes, with each part's start.</summary>
-        private static IEnumerable<(string Part, int Start)> SplitTopLevel(string text)
-        {
-            int depth = 0, start = 0;
-            char quote = '\0';
-            for (int i = 0; i <= text.Length; i++)
-            {
-                char c = i < text.Length ? text[i] : ',';
-                if (quote != '\0')
-                {
-                    if (Quotes.IsEscape(text, i, text.Length, quote))
-                    {
-                        i++;
-                    }
-                    else if (c == quote)
-                    {
-                        quote = '\0';
-                    }
-                    continue;
-                }
-                if (c == '\'' || c == '"')
-                {
-                    quote = c;
-                }
-                else if (c == '(' || c == '[' || c == '{')
-                {
-                    depth++;
-                }
-                else if (c == ')' || c == ']' || c == '}')
-                {
-                    depth--;
-                }
-                else if (c == ',' && (depth <= 0 || i == text.Length))
-                {
-                    if (text.Substring(start, i - start).Trim().Length > 0)
-                    {
-                        yield return (text.Substring(start, i - start), start);
-                    }
-                    start = i + 1;
-                }
-            }
-        }
+        /// <summary>Splits on commas outside brackets and quotes, with each part's start; blank parts are left out.</summary>
+        private static IEnumerable<(string Part, int Start)> SplitTopLevel(string text) =>
+            TopLevel.Parts(text, ',').Where(p => p.Text.Trim().Length > 0);
 
         /// <summary>Walks a &lt;type&gt;: checks its fields attribute and its children (which must be &lt;field&gt;s).</summary>
         private void AnalyzeType(MarkupElement e, ElementInfo info, Scope scope, Scope inner, bool markupMode)
@@ -563,6 +525,7 @@ namespace KScript.Language.Analysis
             }
             CheckWithNames(e);
             CheckInheritedMembers(e);
+            if (IsModelElement(e)) CheckModelHooks(e);
             CheckMethodContract(e, instance);
             // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
             Scope typeScope = new Scope(inner, e.Span);
@@ -588,7 +551,14 @@ namespace KScript.Language.Analysis
                 DeclareImplicit(parseScope, "match", new TypeShape(KType.Map), "The pattern's match: { text, index, groups, captures }.", e);
                 AnalyzeExpressionRegion(parse.Value, RegionKind.Expression, parseScope, e, parse);
             }
-            // Nested declarations stand beside the component, so they don't see its fields.
+            // Nested declarations stand beside the component, so they don't see its fields. Each can move to its own file.
+            foreach (MarkupElement nested in e.ChildElements.Where(ComponentScript.IsNestedDeclaration))
+            {
+                if (result.Path == null || !IsCode || nested.GetAttribute("name")?.Value == null || MoveTarget(nested, result.Path) is not string target || files.FileExists(target)) continue;
+                string name = nested.GetAttributeValue("name").Trim();
+                QuickFix move = DeclarationMove.Fix($"Move {name} to {ProjectRelative(target)}", result.Path, result.Source, result.Markup, nested, target, sourceIsCurrent: true);
+                if (move != null) result.Actions.Add(new CodeAction(TrimmedSpan(nested.GetAttribute("name").Value), move));
+            }
             WalkChildren(e.Children.Where(c => c is MarkupElement m && ComponentScript.IsNestedDeclaration(m)).ToList(), inner, markupMode);
             WalkChildren(e.Children.Where(c => !(c is MarkupElement m && ComponentScript.IsNestedDeclaration(m))).ToList(), typeScope, markupMode);
             if (e.ChildElements.Any(c => c.Name == "catch"))
@@ -695,9 +665,9 @@ namespace KScript.Language.Analysis
             foreach (string n in names)
             {
                 CheckMoneyRates(n, span);
-                string baseType = TypeInference.WithoutTypeArguments(n).TrimEnd('?');
-                string bare = baseType.Replace("[]", string.Empty);
-                bool list = bare != baseType;
+                string baseType = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(n));
+                bool list = TypeText.IsList(baseType);
+                string bare = list ? TypeText.Bare(baseType) : baseType;
                 if ((list || IsBuiltInTypeName(bare) || IsEnumName(bare)) && names.Count > 1)
                 {
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"A type built on {baseType} refines it, so {baseType} must be the only type in with [...].");
@@ -878,12 +848,12 @@ namespace KScript.Language.Analysis
                 IEnumerable<string> known = BuiltInTypes.Concat(SemanticTypeNames).Concat(TypeNames());
                 if (NestedElsewhere(name) is { Length: > 0 } nested)
                 {
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{name}'.{nested}");
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{name}'.{nested}", NestedElsewhereFix(name));
                     return false;
                 }
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"Unknown type '{name}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />.",
-                    SuggestFix(span, name, known, n => n));
+                    ImportTypeFixes(name).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
                 return false;
             }
             return true;

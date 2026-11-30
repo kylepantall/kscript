@@ -121,7 +121,7 @@ namespace KScript.Data
             if (value is BareWord word) value = word.Name;
             if (column == null || value == null) return ToDb(value, column, dialect);
             if (column.Kind == ColumnKind.Password && value is not PasswordHash && value is not PasswordValue)
-                throw new KScriptException($"{column.Name} holds password hashes, so it can't be compared with or set to text. Find the record, then check with ->verify().", "Type");
+                throw new KScriptException($"{column.Name} holds password hashes, so it can't be compared with or set to text. Find the record, then check with ->verify().", ErrorTypes.Type);
             object converted = column.Kind switch
             {
                 ColumnKind.Integer or ColumnKind.Real => Values.ConvertTo(value, "number", column.Name),
@@ -142,7 +142,7 @@ namespace KScript.Data
             string found = column.Words.FirstOrDefault(w => string.Equals(w, text, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
             string close = Values.Closest(text, column.Words);
-            throw new KScriptException($"'{text}' isn't a {column.Field.Type.Name} for {column.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", column.Words)}.", "Value");
+            throw new KScriptException($"'{text}' isn't a {column.Field.Type.Name} for {column.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", column.Words)}.", ErrorTypes.Value);
         }
 
         /// <summary>A stored value as the column's KScript value: a number, bool, date, email, enum word, list or map.</summary>

@@ -11,12 +11,7 @@ namespace KScript.Runtime
         /// a UUID, a regex, a slash path, a duration), handles, passwords and numbers keep their own forms.
         /// </summary>
         public static bool ReadsWords(string root) =>
-            root == "string" || (root != null && !OwnLiteralForms.Contains(root) && KScript.Metadata.NativeTypes.Get(root)?.RawKind == "word");
-
-        private static readonly HashSet<string> OwnLiteralForms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "email", "url", "uuid", "regex", "slash_path", "duration", "password", "handle", "port",
-        };
+            root == "string" || KScript.Metadata.NativeTypes.Find(root) is { RawKind: "word", HasLiteralForm: false };
 
         /// <summary>
         /// The word a run of bare words is, or null: names and numbers joined by <c>-</c>, <c>+</c>, <c>/</c> or
@@ -59,7 +54,7 @@ namespace KScript.Runtime
             if (conflicts == null) return first;
             conflicts.Sort(StringComparer.Ordinal);
             throw new KScriptException($"'{word}' matches more than one literal type: {string.Join(", ", conflicts)}. "
-                + $"Choose a type explicitly, for example '{word}' as {conflicts[0]}.", "Type");
+                + $"Choose a type explicitly, for example '{word}' as {conflicts[0]}.", ErrorTypes.Type);
         }
     }
 }

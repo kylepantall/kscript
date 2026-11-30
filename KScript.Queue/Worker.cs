@@ -93,7 +93,7 @@ namespace KScript.Queueing
         public int Run(CancellationToken stop)
         {
             IQueueDriver driver = context.Driver(options.Connection);
-            if (driver == null) throw new KScriptException("The sync connection runs jobs as they are dispatched, so there is nothing for a worker to do. Use a file, database or memory connection.", "Config");
+            if (driver == null) throw new KScriptException("The sync connection runs jobs as they are dispatched, so there is nothing for a worker to do. Use a file, database or memory connection.", ErrorTypes.Config);
             int concurrency = options.Once ? 1 : options.Concurrency > 0 ? options.Concurrency : context.Settings.WorkerConcurrency;
             double sleep = options.Sleep ?? context.Settings.WorkerSleep;
             var clock = Stopwatch.StartNew();
@@ -163,6 +163,7 @@ namespace KScript.Queueing
                     driver.Complete(job);
                     if (job.UniqueKey != null) driver.Unlock(job.UniqueKey);
                     DispatchChain(driver, job);
+                    Batches.JobFinished(driver, job, failed: false);
                     Event(job, "DONE", "1;32", took, null);
                     break;
                 case JobOutcome.Released:
@@ -183,6 +184,7 @@ namespace KScript.Queueing
                     job.FailedAt = QueueRuntime.Clock();
                     driver.Fail(job);
                     if (job.UniqueKey != null) driver.Unlock(job.UniqueKey);
+                    Batches.JobFinished(driver, job, failed: true);
                     Event(job, "FAIL", "1;31", took, $"failed: {result.Error.Type}: {result.Error.Message}");
                     break;
             }
@@ -254,6 +256,8 @@ namespace KScript.Queueing
             if (context.Project != null) options.DefaultPackages.AddRange(context.Project.Packages);
             var interpreter = new Interpreter(host, options: options);
 
+            if (PackageJobs.IsPackageJob(job)) return AttemptPackageJob(interpreter, job, timeout, clock);
+
             JobType type;
             JobValue value;
             var jobContext = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -265,16 +269,17 @@ namespace KScript.Queueing
                 ["queue"] = job.Queue,
                 ["connection"] = job.Connection,
                 ["dispatched_at"] = job.DispatchedAt,
+                ["batch_id"] = job.BatchId,
             };
             try
             {
                 string file = context.FullPath(job.File);
                 if (file == null || !File.Exists(file))
-                    return Failed(new KScriptException($"The file that declares {job.Job} ({job.File}) isn't there any more.", "FileNotFound"), clock);
+                    return Failed(new KScriptException($"The file that declares {job.Job} ({job.File}) isn't there any more.", ErrorTypes.FileNotFound), clock);
                 Module module = interpreter.Load(file);
                 interpreter.Run(module);
                 if (!module.Exports.TryGetValue(job.Job, out object exported) || exported is not JobType declared)
-                    return Failed(new KScriptException($"{job.File} doesn't declare a job called {job.Job} any more.", "Name"), clock);
+                    return Failed(new KScriptException($"{job.File} doesn't declare a job called {job.Job} any more.", ErrorTypes.Name), clock);
                 type = declared;
                 value = type.Make(interpreter, job.Fields);
             }
@@ -306,7 +311,7 @@ namespace KScript.Queueing
             }
             catch (Exception ex) when (timeout.IsCancellationRequested && ex is KScriptException or OperationCanceledException)
             {
-                error = new KScriptException($"{job.Job} ran for more than {Durations.Describe(job.Timeout)}, its timeout.", "JobTimeout", ex);
+                error = new KScriptException($"{job.Job} ran for more than {Durations.Describe(job.Timeout)}, its timeout.", ErrorTypes.JobTimeout, ex);
             }
             catch (KScriptException ex)
             {
@@ -332,10 +337,38 @@ namespace KScript.Queueing
             return Final(interpreter, type, value, jobContext, error, clock);
         }
 
+        /// <summary>One attempt at a job a package does (<see cref="PackageJobs"/>), with the same retries as a script's job.</summary>
+        private static AttemptResult AttemptPackageJob(Interpreter interpreter, QueuedJob job, CancellationTokenSource timeout, Stopwatch clock)
+        {
+            KScriptException error;
+            try
+            {
+                PackageJobs.Run(interpreter, job);
+                interpreter.Host.FlushLogs();
+                return new AttemptResult { Outcome = JobOutcome.Done, Elapsed = clock.Elapsed };
+            }
+            catch (Exception ex) when (timeout.IsCancellationRequested && ex is KScriptException or OperationCanceledException)
+            {
+                error = new KScriptException($"{job.Job} ran for more than {Durations.Describe(job.Timeout)}, its timeout.", ErrorTypes.JobTimeout, ex);
+            }
+            catch (KScriptException ex)
+            {
+                error = ex;
+            }
+            catch (Exception ex)
+            {
+                error = Stopped(job, ex);
+            }
+            interpreter.Host.FlushLogs();
+            if (ShouldRetry(job, error, QueueRuntime.Clock()))
+                return new AttemptResult { Outcome = JobOutcome.Retrying, Error = error, RetryAt = QueueRuntime.Clock().AddSeconds(job.Options.BackoffAfter(job.Attempts)), Elapsed = clock.Elapsed };
+            return new AttemptResult { Outcome = JobOutcome.Failed, Error = error, Elapsed = clock.Elapsed };
+        }
+
         /// <summary>The job has failed for good: its <c>fn failed(err)</c> runs, with a JobFailed error whose cause is the last error.</summary>
         private static AttemptResult Final(Interpreter interpreter, JobType type, JobValue value, Dictionary<string, object> jobContext, KScriptException error, Stopwatch clock)
         {
-            var failed = new KScriptException($"{type.Name} failed: {error.Message}", "JobFailed", error);
+            var failed = new KScriptException($"{type.Name} failed: {error.Message}", ErrorTypes.JobFailed, error);
             try
             {
                 type.RunFailed(interpreter, value, jobContext, failed);
@@ -351,9 +384,9 @@ namespace KScript.Queueing
         /// <summary>An attempt that ended with something other than a script error, as the error the job fails (or retries) with.</summary>
         private static KScriptException Stopped(QueuedJob job, Exception ex) => ex switch
         {
-            ExitSignal exit => new KScriptException($"{job.Job} stopped with exit code {exit.Code}.", "Cancelled"),
-            ControlSignal signal => new KScriptException(signal.Message, "Context"),
-            _ => new KScriptException($"{job.Job} stopped with an error inside kscript: {ex.Message}", "Internal", ex),
+            ExitSignal exit => new KScriptException($"{job.Job} stopped with exit code {exit.Code}.", ErrorTypes.Cancelled),
+            ControlSignal signal => new KScriptException(signal.Message, ErrorTypes.Context),
+            _ => new KScriptException($"{job.Job} stopped with an error inside kscript: {ex.Message}", ErrorTypes.Internal, ex),
         };
 
         private static AttemptResult Failed(KScriptException error, Stopwatch clock) =>

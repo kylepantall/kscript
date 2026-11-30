@@ -104,7 +104,7 @@ namespace KScript.Runtime
         {
             int size = family == AddressFamily.InterNetwork ? 4 : 16;
             if (n.Sign < 0 || n >= BigInteger.One << (size * 8))
-                throw new KScriptException($"That goes past the {(size == 4 ? "IPv4" : "IPv6")} addresses: they run from {(size == 4 ? "0.0.0.0 to 255.255.255.255" : ":: to ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")}.", "Value");
+                throw new KScriptException($"That goes past the {(size == 4 ? "IPv4" : "IPv6")} addresses: they run from {(size == 4 ? "0.0.0.0 to 255.255.255.255" : ":: to ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")}.", ErrorTypes.Value);
             byte[] bytes = n.ToByteArray(isUnsigned: true, isBigEndian: true);
             byte[] full = new byte[size];
             Array.Copy(bytes, 0, full, size - bytes.Length, bytes.Length);
@@ -123,7 +123,7 @@ namespace KScript.Runtime
         {
             double d = (double)n;
             if (double.IsNaN(d) || double.IsInfinity(d) || d != Math.Floor(d))
-                throw new KScriptException($"An address moves by a whole number, so {what} {Values.ToStr(n)} doesn't work.", "Value");
+                throw new KScriptException($"An address moves by a whole number, so {what} {Values.ToStr(n)} doesn't work.", ErrorTypes.Value);
             return new BigInteger(d);
         }
 
@@ -138,7 +138,7 @@ namespace KScript.Runtime
         {
             IPAddress a = Address(from), b = Address(to);
             if (a.AddressFamily != b.AddressFamily)
-                throw new KScriptException($"{to} and {from} aren't both IPv4 or both IPv6, so there is no distance between them.", "Value");
+                throw new KScriptException($"{to} and {from} aren't both IPv4 or both IPv6, so there is no distance between them.", ErrorTypes.Value);
             return Number(b) - Number(a);
         }
 
@@ -146,7 +146,7 @@ namespace KScript.Runtime
         {
             BigInteger span = Distance(start, end);
             BigInteger by = step == null ? (span >= 0 ? BigInteger.One : BigInteger.MinusOne) : Whole(step, "a step of");
-            if (by.IsZero) throw new KScriptException("A range can't have a step of 0.", "Argument");
+            if (by.IsZero) throw new KScriptException("A range can't have a step of 0.", ErrorTypes.Argument);
             for (BigInteger at = 0; by > 0 ? at < span : at > span; at += by) yield return Move(start, at);
         }
     }

@@ -123,8 +123,18 @@ test(name: "sends the weekly email", skip: 'the mail server is down') {
 | `type: list` | The value is a `string`, `number`, `bool`, `list`, `map`, `date`, `fn` or `null`. |
 | `count: 3` | A list or map has that many items, or text has that many characters. |
 | `count_at_most: 4` | A list or map has at most that many items, or text has at most that many characters. With `@queries()`, it checks how many queries a test sent. |
+| `close_to: 0.3` | A number is within `within:` of this (0.000000001 unless given): `expect(0.1 + 0.2, close_to: 0.3)`, `expect($average, close_to: 4.33, within: 0.01)`. Use it for money, statistics and other maths that floats can't hold exactly. |
+| `has: { status: 'paid' }` | A map has these keys with these values, and may have others. A nested map is checked the same way. For a list, every item must have them. |
 
 `message: …` on any check replaces the usual message.
+
+`has:` suits an API answer, where a test cares about a few fields:
+
+```kscript
+order = { id: 7, status: 'paid', total: 30, customer: { name: 'Ann', email: 'ann@example.com' } }
+expect($order, has: { status: 'paid', customer: { name: 'Ann' } })
+expect([{ id: 1, active: true }, { id: 2, active: true }], has: { active: true })
+```
 
 `@assert(condition, message?)` checks a condition, on a line of its own or inside an expression such as a lambda. When a comparison fails it shows the value of each side:
 
@@ -347,6 +357,29 @@ test(name: "a note is saved") {
   expect(@api(/api/notes/$added->json().id)->json().title, equals: 'Ship it')
 }
 ```
+
+## Faking a language model
+
+Code that asks Claude through `@llm`, `llm` or `$chat->ask()` can be tested without a key or the network. `@fake_llm(replies)` answers every question for the rest of the run, and keeps what was asked. Give it a list of answers, used in order, or a function that is given each prompt. A map answers a question asked with a schema:
+
+```kscript
+import KScript.AI
+
+fn triage(report: string) => @llm("Triage this report: { $report }", schema: { category: 'bug|feature|question' })
+
+test(name: "a crash report is a bug") {
+  fake = @fake_llm([{ category: 'bug' }])
+  expect(@triage('The app crashes on start'), has: { category: 'bug' })
+  expect($fake->prompts(), equals: ['Triage this report: The app crashes on start'])
+}
+
+test(name: "the reply can depend on the prompt") {
+  @fake_llm(fn(prompt) => $prompt->contains('French') ? 'Bonjour' : 'Hello')
+  expect(@llm('Say hello in French'), equals: 'Bonjour')
+}
+```
+
+`$fake->count()` says how many times the model was asked. When a list runs out, the next question fails with the prompt that had no answer.
 
 ## Testing who may do what
 

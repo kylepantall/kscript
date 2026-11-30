@@ -56,7 +56,7 @@ namespace KScript.Data
                     IEnumerable<string> known = connections?.Keys ?? Enumerable.Empty<string>();
                     string close = Values.Closest(wanted, known);
                     throw new KScriptException($"There is no database connection called '{wanted}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + $" Add it to your config under database.connections.{wanted}, with a url such as sqlite:data/{wanted}.sqlite.", "Config");
+                        + $" Add it to your config under database.connections.{wanted}, with a url such as sqlite:data/{wanted}.sqlite.", ErrorTypes.Config);
                 }
                 string env = Environment.GetEnvironmentVariable("DATABASE_URL");
                 options = new Dictionary<string, object> { ["url"] = string.IsNullOrWhiteSpace(env) ? "sqlite:" + DefaultFile : env };
@@ -96,7 +96,7 @@ namespace KScript.Data
             if (url != null)
             {
                 int colon = url.IndexOf(':');
-                if (colon <= 0) throw new KScriptException($"The url of the '{name}' database connection should start with the database, such as sqlite:data/app.sqlite or postgres://user:password@localhost/app, not '{url}'.", "Config");
+                if (colon <= 0) throw new KScriptException($"The url of the '{name}' database connection should start with the database, such as sqlite:data/app.sqlite or postgres://user:password@localhost/app, not '{url}'.", ErrorTypes.Config);
                 driver = url.Substring(0, colon).ToLowerInvariant();
                 file = url.Substring(colon + 1);
                 if (file.StartsWith("//", StringComparison.Ordinal)) file = file.Substring(2);
@@ -123,7 +123,7 @@ namespace KScript.Data
                 default:
                     string close = Values.Closest(driver, new[] { "sqlite", "postgres", "mysql", "mariadb" });
                     throw new KScriptException($"'{driver}' isn't a database KScript.Data knows." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + " Use sqlite, postgres, mysql or mariadb, with a url such as sqlite:data/app.sqlite or postgres://user:password@localhost/app.", "Config");
+                        + " Use sqlite, postgres, mysql or mariadb, with a url such as sqlite:data/app.sqlite or postgres://user:password@localhost/app.", ErrorTypes.Config);
             }
         }
 
@@ -288,7 +288,7 @@ namespace KScript.Data
                 reading = host.Items.ContainsKey(Migrations.MigrationPlan.HostKey);
             }
             if (reading)
-                throw new KScriptException("A migration uses the database inside Run { }. The rest of the file runs when kscript reads its steps, before any of them (and for db status and db diff too), so put this in a Run block where it should happen.", "Migration");
+                throw new KScriptException("A migration uses the database inside Run { }. The rest of the file runs when kscript reads its steps, before any of them (and for db status and db diff too), so put this in a Run block where it should happen.", ErrorTypes.Migration);
         }
 
         /// <summary>The database a model's records live in.</summary>
@@ -319,7 +319,7 @@ namespace KScript.Data
             {
                 if (existing.Contains(current.Table)) return;
                 if (!visiting.Add(current.Table))
-                    throw new KScriptException($"The models using '{current.Table}' reference one another. Create their tables with migrations.", "Config");
+                    throw new KScriptException($"The models using '{current.Table}' reference one another. Create their tables with migrations.", ErrorTypes.Config);
 
                 foreach (Relation relation in current.Relations.Values.Where(r => r.Kind == RelationKind.BelongsTo))
                 {
@@ -407,7 +407,7 @@ namespace KScript.Data
             catch (Exception ex) when (ex is DbException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException || ex is TimeoutException)
             {
                 string message = ex is Npgsql.PostgresException pg ? pg.MessageText : ex.Message;
-                throw new KScriptException($"Can't open the {Dialect.Name} database '{Name}' ({Settings.Where}): {message.TrimEnd('.')}.", "Connection", ex);
+                throw new KScriptException($"Can't open the {Dialect.Name} database '{Name}' ({Settings.Where}): {message.TrimEnd('.')}.", ErrorTypes.Connection, ex);
             }
         }
 
@@ -438,7 +438,7 @@ namespace KScript.Data
             catch (DbException ex)
             {
                 if (guard) Raw(connection, open.Transaction, "ROLLBACK TO SAVEPOINT kscript_test_statement");
-                throw Dialect.Translate(ex, table) ?? new KScriptException(ex.Message, "Query", ex);
+                throw Dialect.Translate(ex, table) ?? new KScriptException(ex.Message, ErrorTypes.Query, ex);
             }
             finally
             {
@@ -604,7 +604,59 @@ namespace KScript.Data
                 return command.ExecuteNonQuery();
             }, guarded: false);
 
+        /// <summary>
+        /// The work each open transaction of a run keeps for after it commits, innermost last. A savepoint that is
+        /// released hands its work to the transaction around it; one that rolls back drops it.
+        /// </summary>
+        private static readonly ConditionalWeakTable<Interpreter, Stack<List<Action>>> afterCommit = new();
+
+        /// <summary>
+        /// Runs <paramref name="work"/> once the transactions open in this run have committed, on any connection, or
+        /// drops it when they roll back. With none open it runs now. Returns true when it was kept for later. The
+        /// transaction a test runs in, which is never committed, doesn't count. Queued jobs use it, so a job never
+        /// runs before the rows it needs are saved.
+        /// </summary>
+        public static bool AfterCommit(Interpreter interpreter, Action work)
+        {
+            if (interpreter != null && afterCommit.TryGetValue(interpreter, out Stack<List<Action>> open) && open.Count > 0)
+            {
+                open.Peek().Add(work);
+                return true;
+            }
+            work();
+            return false;
+        }
+
+        /// <summary>True while a transaction a script opened (not a test's own) is open in this run, on any connection.</summary>
+        public static bool InAnyTransaction(Interpreter interpreter) =>
+            interpreter != null && afterCommit.TryGetValue(interpreter, out Stack<List<Action>> open) && open.Count > 0;
+
         private T Once<T>(Interpreter interpreter, Func<T> work, IsolationLevel isolation)
+        {
+            if (interpreter == null) return OnceIn(interpreter, work, isolation);
+            Stack<List<Action>> frames = afterCommit.GetOrCreateValue(interpreter);
+            frames.Push(new List<Action>());
+            bool committed = false;
+            try
+            {
+                T result = OnceIn(interpreter, work, isolation);
+                committed = true;
+                return result;
+            }
+            catch (Exception ex) when (Commits(ex))
+            {
+                committed = true;
+                throw;
+            }
+            finally
+            {
+                List<Action> mine = frames.Pop();
+                if (committed && frames.Count > 0) frames.Peek().AddRange(mine);
+                else if (committed) foreach (Action later in mine) later();
+            }
+        }
+
+        private T OnceIn<T>(Interpreter interpreter, Func<T> work, IsolationLevel isolation)
         {
             TransactionState open = Current(interpreter) ?? BeginTest(interpreter);
             if (open != null)

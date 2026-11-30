@@ -10,6 +10,10 @@ namespace KScript.Runtime
     {
         public override string Name => KType.Handle;
 
+        public override bool IgnoresCase => true;
+
+        public override bool HasLiteralForm => true;
+
         public override string Description => "@ followed by letters, digits, _, . or -: a username such as @joan. Lowercased.";
 
         public override string Example => "@joan";

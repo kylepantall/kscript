@@ -16,7 +16,7 @@ namespace KScript.Net
             p.Command("http_client", "base_url: string, options?: map", "Returns a callable HTTP client. Call it with a relative path and optional request options.", KType.Fn, c =>
             {
                 if (!Uri.TryCreate(c.Str(0), UriKind.Absolute, out Uri root) || root.Scheme is not ("http" or "https"))
-                    throw c.Error("base_url must be an HTTP or HTTPS URL.", "Argument");
+                    throw c.Error("base_url must be an HTTP or HTTPS URL.", ErrorTypes.Argument);
                 // A path is added to the base URL, so https://api.example.com/v1 and 'users' make .../v1/users.
                 Uri folder = root.AbsolutePath.EndsWith('/') ? root : new UriBuilder(root) { Path = root.AbsolutePath + "/", Query = string.Empty, Fragment = string.Empty }.Uri;
                 var defaults = c.Arg(1) == null ? new Dictionary<string, object>() : new Dictionary<string, object>(c.Map(1));
@@ -26,12 +26,12 @@ namespace KScript.Net
                     Uri url = root;
                     if (path.Length > 0 && (!Uri.TryCreate(folder, path, out url) || url.Scheme != root.Scheme || url.Authority != root.Authority
                         || !url.AbsolutePath.StartsWith(folder.AbsolutePath, StringComparison.Ordinal)))
-                        throw call.Error($"A client path must stay under the base URL {folder.AbsoluteUri}.", "Argument");
+                        throw call.Error($"A client path must stay under the base URL {folder.AbsoluteUri}.", ErrorTypes.Argument);
                     var options = new Dictionary<string, object>(defaults);
                     if (call.Arg(1, "options") is object supplied)
                     {
                         if (Values.Unwrap(supplied) is not Dictionary<string, object> overridesByName)
-                            throw call.Error("options must be a map.", "Type");
+                            throw call.Error("options must be a map.", ErrorTypes.Type);
                         foreach (var option in overridesByName)
                         {
                             if (option.Key == "headers" && option.Value is Dictionary<string, object> overrides
@@ -76,10 +76,10 @@ namespace KScript.Net
             });
             if (result is ResponseValue response) return response;
             if (result is not Dictionary<string, object> row)
-                throw call.Error("The HTTP stub must return a response or a map with status, body and headers.", "Type");
+                throw call.Error("The HTTP stub must return a response or a map with status, body and headers.", ErrorTypes.Type);
             object statusValue = row.GetValueOrDefault("status");
             double status = statusValue == null ? 200 : Values.ToNumber(statusValue, "stub status");
-            if (status is < 100 or > 599 || status != Math.Truncate(status)) throw call.Error("The stub status must be a valid HTTP status code.", "Argument");
+            if (status is < 100 or > 599 || status != Math.Truncate(status)) throw call.Error("The stub status must be a valid HTTP status code.", ErrorTypes.Argument);
             var headers = row.GetValueOrDefault("headers") as Dictionary<string, object> ?? new Dictionary<string, object>();
             object body = row.GetValueOrDefault("body");
             bool binary = Base64Type.TryDecodeBytes(body, out byte[] bytes);
@@ -117,14 +117,14 @@ namespace KScript.Net
                     do
                     {
                         if (at + 1 >= encoded.Length || !Uri.IsHexDigit(encoded[at]) || !Uri.IsHexDigit(encoded[at + 1]))
-                            throw call.Error("A query string contains an invalid percent escape.", "Format");
+                            throw call.Error("A query string contains an invalid percent escape.", ErrorTypes.Format);
                         bytes.Add((byte)(Uri.FromHex(encoded[at]) * 16 + Uri.FromHex(encoded[at + 1])));
                         at += 2;
                         if (at >= encoded.Length || encoded[at] != '%') break;
                         at++;
                     } while (true);
                     try { output.Append(new UTF8Encoding(false, true).GetString(bytes.ToArray())); }
-                    catch (DecoderFallbackException) { throw call.Error("A query string contains invalid UTF-8.", "Format"); }
+                    catch (DecoderFallbackException) { throw call.Error("A query string contains invalid UTF-8.", ErrorTypes.Format); }
                 }
                 return output.ToString();
             }

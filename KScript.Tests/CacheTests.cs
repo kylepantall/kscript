@@ -135,7 +135,7 @@ public sealed class CacheTests : StorageFixture
     [Theory]
     [InlineData("0", "more than 0 seconds")]
     [InlineData("-5", "more than 0 seconds")]
-    [InlineData("'soon'", "should be a length of time")]
+    [InlineData("'soon'", "'ttl' of ->set() needs a duration")]
     [InlineData("'0s'", "more than 0 seconds")]
     public void BadTimeLimitsAreExplained(string ttl, string message) =>
         Assert.Contains(message, Assert.Throws<KScriptException>(() => Run($"<do>$cache->set('x', 1, ttl: {ttl})</do>")).Message);

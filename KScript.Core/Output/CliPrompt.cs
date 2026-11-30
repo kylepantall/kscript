@@ -73,7 +73,7 @@ namespace KScript.Output
         public bool? Flag(string name)
         {
             if (!values.TryGetValue(name, out string v)) return null;
-            return !(v.Equals("false", StringComparison.OrdinalIgnoreCase) || v.Equals("no", StringComparison.OrdinalIgnoreCase) || v == "0" || v.Equals("off", StringComparison.OrdinalIgnoreCase));
+            return !KScript.Syntax.Text.FlagText.IsNo(v);
         }
 
         /// <summary>The options given that aren't in <paramref name="known"/>, to report as unknown.</summary>

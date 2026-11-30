@@ -36,14 +36,14 @@ namespace KScript.Data
             // A model a package ships (KScript.Auth's User) is used as it is until the project has its own copy.
             PackageSource shipped = file == null ? interpreter.Packages.LoadAll().SelectMany(p => p.Sources).FirstOrDefault(s => s.Replaceable && ProjectConfig.ModelFileFor(new[] { s.FileName }, name) != null) : null;
             if (file == null && shipped == null)
-                throw new KScriptException($"{what} is {name}, but there is no {name} model in {config.PathFor("models")}. Make one with kscript make model {name}, or publish one a package ships with kscript publish.", "Config");
+                throw new KScriptException($"{what} is {name}, but there is no {name} model in {config.PathFor("models")}. Make one with kscript make model {name}, or publish one a package ships with kscript publish.", ErrorTypes.Config);
             // A shipped model is declared for a script of the project that imports its package, so its records are
             // kept in the project's database.
             Module module = file != null ? interpreter.Load(file)
                 : interpreter.LoadText($"import {shipped.Package}\n", Path.Combine(config.Directory, "kscript-" + shipped.Name + ".kscript"));
             interpreter.RunModule(module);
             ModelInfo model = ModelInfo.DeclaredBy(interpreter).FirstOrDefault(m => m.Name == name)
-                ?? throw new KScriptException($"{what} is {name}, but {Path.GetFileName(file)} doesn't declare a model called {name}.", "Config");
+                ?? throw new KScriptException($"{what} is {name}, but {Path.GetFileName(file)} doesn't declare a model called {name}.", ErrorTypes.Config);
             return new ModelStore(interpreter, module, model);
         }
 
@@ -114,9 +114,7 @@ namespace KScript.Data
             foreach (var kv in hashes) check[kv.Key] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
             var record = (Record)Shapes.MapAs(interpreter, check, model.Type, $"The {model.Name}");
             foreach (var kv in hashes) record[kv.Key] = kv.Value;
-            Records.Link(model, record);
-            Records.Insert(call, model, record);
-            return record;
+            return Records.Save(call, record);
         });
 
         /// <summary>Sets fields of a record (null clears one) and saves the ones that changed.</summary>
@@ -136,14 +134,14 @@ namespace KScript.Data
         internal void CheckFormFields(string owner, IReadOnlySet<string> fields)
         {
             if (model.Column(owner)?.Kind is not (ColumnKind.Text or ColumnKind.Integer or ColumnKind.Uuid or ColumnKind.Handle))
-                throw new KScriptException($"{Name}.{owner} must be a stored user ID field for a model form.", "Config");
+                throw new KScriptException($"{Name}.{owner} must be a stored user ID field for a model form.", ErrorTypes.Config);
             foreach (string field in fields)
             {
                 Column column = model.Column(field);
                 if (column == null || column.IsKey || column.References != null || column.Kind == ColumnKind.Password ||
                     field == owner || field is ModelInfo.CreatedAt or ModelInfo.UpdatedAt or ModelInfo.DeletedAt ||
                     model.Hidden.Contains(field) || model.Guarded.Contains(field))
-                    throw new KScriptException($"{Name}.{field} cannot be exposed through a model form.", "Config");
+                    throw new KScriptException($"{Name}.{field} cannot be exposed through a model form.", ErrorTypes.Config);
             }
         }
 
@@ -152,7 +150,7 @@ namespace KScript.Data
         {
             CheckFormFields(owner, fields);
             if (input.Count == 0 || input.Keys.Any(k => !fields.Contains(k)))
-                throw new KScriptException("The form contained missing or unexpected fields.", "Validation");
+                throw new KScriptException("The form contained missing or unexpected fields.", ErrorTypes.Validation);
             if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(userId)) return false;
 
             CallContext call = Call("model form");
@@ -175,7 +173,7 @@ namespace KScript.Data
                 {
                     Records.Compute(call, record);
                     var failures = Shapes.Failures(interpreter, record);
-                    if (failures.Count != 0) throw new KScriptException($"{Name} {failures[0]}.", "Validation");
+                    if (failures.Count != 0) throw new KScriptException($"{Name} {failures[0]}.", ErrorTypes.Validation);
                 }
                 rows.Update(call, changes, converted: true);
                 return true;

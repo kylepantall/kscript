@@ -1,6 +1,7 @@
 using KScript.Runtime;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Language.Analysis
 {
@@ -223,8 +224,7 @@ namespace KScript.Language.Analysis
                 if (list.Shape?.Type != KType.List)
                     throw new DerivedTypeException($"{path}: .item is one item of a list field, and {string.Join(".", parts.Take(parts.Length - 1))} isn't a list.");
                 shape = list.Shape.Element ?? TypeShape.Unknown;
-                string declared = list.DeclaredType?.Trim();
-                if (declared != null && declared.EndsWith("[]", StringComparison.Ordinal)) field = new FieldInfo(listName, shape, list.Declaration, list.Description, declared.Substring(0, declared.Length - 2));
+                if (list.DeclaredType is string declared && TypeText.ItemOf(declared) is string item) field = new FieldInfo(listName, shape, list.Declaration, list.Description, item);
             }
             else
             {
@@ -233,7 +233,7 @@ namespace KScript.Language.Analysis
                 if (!fields.TryGetValue(last, out field)) throw NoField(owner, last, fields.Keys);
                 shape = field.Shape ?? TypeShape.Unknown;
             }
-            string fieldType = field?.DeclaredType?.Trim().TrimEnd('?');
+            string fieldType = field?.DeclaredType is string written ? TypeText.WithoutOptional(written) : null;
             if (fieldType != null && TypeInference.WithoutTypeArguments(fieldType) is string bare && !bare.EndsWith("]", StringComparison.Ordinal)
                 && result.RootScope.Lookup(bare, int.MaxValue) is Symbol { EnumValues: List<string> values })
                 return new Symbol { Name = display, Kind = SymbolKind.Constant, EnumValues = values, Shape = new TypeShape(KType.String), Description = $"The type of {path}: {fieldType}.", DeclarationSpan = field.Declaration ?? default };

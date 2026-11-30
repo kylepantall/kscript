@@ -71,6 +71,8 @@ namespace KScript.Data
             (mode == "share" ? " LOCK IN SHARE MODE" : " FOR UPDATE") + (skipLocked ? " SKIP LOCKED" : string.Empty);
 
         /// <summary>LENGTH counts bytes in MySQL; CHAR_LENGTH counts characters, as LENGTH does elsewhere.</summary>
+        public override string Random => "RAND()";
+
         public override string Function(string name) => name == "LENGTH" ? "CHAR_LENGTH" : name;
 
         /// <summary>

@@ -143,7 +143,7 @@ namespace KScript.LanguageServer
                     {
                         report?.Problems.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
                         {
-                            ["file"] = config.FilePath, ["line"] = 1, ["column"] = 1, ["endLine"] = 1, ["endColumn"] = 1,
+                            ["file"] = config.FilePath, ["line"] = 1, ["column"] = 1, ["end_line"] = 1, ["end_column"] = 1,
                             ["severity"] = "error", ["code"] = "", ["message"] = problem, ["fixes"] = new System.Text.Json.Nodes.JsonArray(),
                         });
                     }
@@ -234,8 +234,8 @@ namespace KScript.LanguageServer
                 LinePosition end = source.GetPosition(span.End);
                 into["line"] = start.Line + 1;
                 into["column"] = start.Character + 1;
-                into["endLine"] = end.Line + 1;
-                into["endColumn"] = end.Character + 1;
+                into["end_line"] = end.Line + 1;
+                into["end_column"] = end.Character + 1;
                 return into;
             }
 
@@ -245,9 +245,11 @@ namespace KScript.LanguageServer
                 var edits = new System.Text.Json.Nodes.JsonArray();
                 foreach (TextChange change in fix.Changes)
                 {
-                    edits.Add((System.Text.Json.Nodes.JsonNode)Range(change.Span, new System.Text.Json.Nodes.JsonObject()).Also(e => e["newText"] = change.NewText));
+                    edits.Add((System.Text.Json.Nodes.JsonNode)Range(change.Span, new System.Text.Json.Nodes.JsonObject()).Also(e => e["new_text"] = change.NewText));
                 }
-                fixes.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["title"] = fix.Title, ["edits"] = edits });
+                var json = new System.Text.Json.Nodes.JsonObject { ["title"] = fix.Title, ["edits"] = edits };
+                if (fix.Files.Count > 0) json["files"] = FileChangesJson(fix.Files);
+                fixes.Add((System.Text.Json.Nodes.JsonNode)json);
             }
 
             var problem = new System.Text.Json.Nodes.JsonObject { ["file"] = file };
@@ -257,6 +259,36 @@ namespace KScript.LanguageServer
             problem["message"] = d.Message;
             problem["fixes"] = fixes;
             return problem;
+        }
+
+        /// <summary>
+        /// The other files a fix makes, changes or moves, applied before its own edits: <c>{ "action": "create",
+        /// "path", "contents" }</c>, <c>{ "action": "edit", "path", "edits" }</c> or <c>{ "action": "rename", "path", "new_path" }</c>.
+        /// </summary>
+        private static System.Text.Json.Nodes.JsonArray FileChangesJson(IReadOnlyList<FileChange> files)
+        {
+            var array = new System.Text.Json.Nodes.JsonArray();
+            foreach (FileChange file in files)
+            {
+                var json = new System.Text.Json.Nodes.JsonObject { ["action"] = file.Kind.ToString().ToLowerInvariant(), ["path"] = file.Path };
+                switch (file.Kind)
+                {
+                    case FileChangeKind.Create:
+                        json["contents"] = file.Contents;
+                        break;
+                    case FileChangeKind.Rename:
+                        json["new_path"] = file.NewPath;
+                        break;
+                    default:
+                        if (!File.Exists(file.Path)) continue;
+                        var problem = ProblemJson(file.Path, new SourceText(File.ReadAllText(file.Path)),
+                            new Diagnostic(default, DiagnosticSeverity.Hint, string.Empty, string.Empty, new[] { new QuickFix(string.Empty, file.Changes.ToArray()) }), "hint");
+                        json["edits"] = problem["fixes"][0]["edits"].DeepClone();
+                        break;
+                }
+                array.Add((System.Text.Json.Nodes.JsonNode)json);
+            }
+            return array;
         }
 
         /// <summary>

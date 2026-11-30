@@ -27,6 +27,12 @@ namespace KScript.Language.Analysis
     /// </summary>
     internal static class DataColumns
     {
+        /// <summary>
+        /// The type of a variadic that sets a user's fields (<c>fields...: User</c>): the model http.auth.users names,
+        /// whatever it is called.
+        /// </summary>
+        public const string UserFields = "User";
+
         public static ColumnUse Use(ParameterInfo parameter) => parameter?.Type?.Replace(" ", string.Empty) switch
         {
             "Self.fields" or "Self.fields[]" or "Self.fields|Self.fields[]" => ColumnUse.Field,

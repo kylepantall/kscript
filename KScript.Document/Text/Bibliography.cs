@@ -28,7 +28,7 @@ namespace KScript.Documents.Text
                 }
                 char close = text[open] == '{' ? '}' : ')';
                 int end = Matching(text, open, text[open], close);
-                if (end < 0) throw new KScriptException($"The .bib entry @{type} that starts at character {at} isn't closed with {close}.", "Format");
+                if (end < 0) throw new KScriptException($"The .bib entry @{type} that starts at character {at} isn't closed with {close}.", ErrorTypes.Format);
                 pos = end + 1;
                 string body = text.Substring(open + 1, end - open - 1);
                 if (type == "string")

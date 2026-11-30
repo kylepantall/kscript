@@ -187,6 +187,20 @@ namespace KScript.Auth
             return true;
         }
 
+        /// <summary>Removes every value the script kept, leaving the session itself (its id, CSRF token and sign-in).</summary>
+        public int Clear()
+        {
+            if (Session(create: false) is not { } s) return 0;
+            var data = DataOf(s);
+            int count = data.Count;
+            if (count == 0) return 0;
+            data.Clear();
+            aging.Clear();
+            if (s[Flashed] is List<object> flashed) flashed.Clear();
+            dirty = true;
+            return count;
+        }
+
         public Dictionary<string, object> All() =>
             Session(create: false) is { } s ? new Dictionary<string, object>(DataOf(s), StringComparer.Ordinal) : new Dictionary<string, object>();
 
@@ -194,7 +208,7 @@ namespace KScript.Auth
         private static object Stored(object value)
         {
             if (Contains(value, v => v is PasswordValue))
-                throw new KScriptException("A password can't be kept in the session. Keep the fields you need without it.", "Argument");
+                throw new KScriptException("A password can't be kept in the session. Keep the fields you need without it.", ErrorTypes.Argument);
             return Values.ParseJson(Values.ToJson(value));
         }
 
@@ -327,10 +341,10 @@ namespace KScript.Auth
             RequestHooks.RequireWritableCookies(Request);
             string id = UserStore.IdOf(user, "@login()");
             if (!passkeyVerified && Users.PasskeyOnly(id))
-                throw new KScriptException("This account signs in with a verified passkey.", "Unauthorized");
+                throw new KScriptException("This account signs in with a verified passkey.", ErrorTypes.Unauthorized);
             Dictionary<string, object> record = Users.Find(id);
             Dictionary<string, object> copy = record ?? (user is Dictionary<string, object> map ? UserStore.Public(map) : null)
-                ?? throw new KScriptException($"There is no user with the id '{id}'. Give @login() a user map, such as what @register() or @users()->find() return.", "NotFound");
+                ?? throw new KScriptException($"There is no user with the id '{id}'. Give @login() a user map, such as what @register() or @users()->find() return.", ErrorTypes.NotFound);
             Regenerate();
             session[UserId] = id;
             session[UserCopy] = Stored(copy);
@@ -447,7 +461,7 @@ namespace KScript.Auth
         private void CheckPendingCookie()
         {
             if (sendCookie || clearCookie || sendGuest || clearGuest)
-                throw new KScriptException("An action that changes the session cookie cannot start streaming.", "Context");
+                throw new KScriptException("An action that changes the session cookie cannot start streaming.", ErrorTypes.Context);
         }
 
         /// <summary>Saves the session and returns the Set-Cookie header (if the cookie changed). Run once the request is answered.</summary>

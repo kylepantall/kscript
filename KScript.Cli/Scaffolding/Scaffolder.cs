@@ -143,6 +143,14 @@ namespace KScript.Scaffolding
             var (header, body) = SplitHeader(template.Source, template.FileName);
             if (header.ContainsKey("adds-to") && !request.Rendering)
                 throw new StubException($"kscript make {template.Type} adds to a file rather than making one; run it as kscript make {template.Type} {Example(template.Type)}.");
+            if (string.Equals(template.Type, "controller", StringComparison.OrdinalIgnoreCase) && template.BuiltIn && StubTemplate.IsSet(values.GetValueOrDefault("model")))
+            {
+                string model = values["model"].Trim();
+                if (model == "true" || !Syntax.Lexer.IsIdentStart(model[0]) || !model.All(Syntax.Lexer.IsIdentChar) || !char.IsUpper(model[0]))
+                    throw new StubException("--model needs the name of a model, such as Post.");
+                values["model"] = model;
+                values.TryAdd("resource", "true");
+            }
             ApplyDefaults(header, values);
             CheckOptions(header, values, request.Options, root);
 
@@ -197,27 +205,60 @@ namespace KScript.Scaffolding
             return new MakeResult { RelativePath = to, FullPath = full, Content = content, Hint = hint, Template = template, Overwrote = exists };
         }
 
-        /// <summary>Plans both files before writing a model and its component.</summary>
+        /// <summary>
+        /// The files <c>kscript make model</c> makes with it besides the model: --component, --policy, --controller
+        /// (a resource controller filled in with the model, kscript make controller --model) and --seeder. --all
+        /// means all of them and --migration; the migration is written by kscript db diff once the model is saved.
+        /// </summary>
+        public static readonly string[] ModelCompanions = { "component", "policy", "controller", "seeder" };
+
+        /// <summary>True when kscript make model was asked for a migration too (--migration or --all).</summary>
+        public static bool WantsMigration(MakeRequest request) =>
+            FindTemplate(request.Root, request.Type).Type == "model"
+            && (StubTemplate.IsSet(request.Options.GetValueOrDefault("migration")) || StubTemplate.IsSet(request.Options.GetValueOrDefault("all")));
+
+        /// <summary>Plans every file before writing a model and the files made with it, then writes them all or none.</summary>
         public static IReadOnlyList<MakeResult> MakeAll(MakeRequest request)
         {
-            if (FindTemplate(request.Root, request.Type).Type != "model"
-                || !StubTemplate.IsSet(request.Options.GetValueOrDefault("component")))
-                return new[] { Make(request) };
+            bool all = StubTemplate.IsSet(request.Options.GetValueOrDefault("all"));
+            var companions = FindTemplate(request.Root, request.Type).Type != "model" ? new List<string>()
+                : ModelCompanions.Where(c => all || StubTemplate.IsSet(request.Options.GetValueOrDefault(c))).ToList();
+            if (companions.Count == 0) return new[] { Make(request) };
 
             var model = Make(new MakeRequest
             {
                 Type = request.Type, Name = request.Name, Root = request.Root, To = request.To,
                 Options = request.Options, Force = request.Force, DryRun = true,
             });
-            var component = Make(new MakeRequest
+            string pascal = StubNames.Pascal(request.Name.Replace('\\', '/').Split('/').Last());
+            var files = new List<MakeResult> { model };
+            Dictionary<string, string> Options(params (string Key, string Value)[] extra)
             {
-                Type = "component", Name = request.Name, Root = request.Root, Force = request.Force, DryRun = true, PlannedModel = model,
-            });
-            if (string.Equals(model.FullPath, component.FullPath, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
-                throw new StubException("The model and component templates point to the same file. Set separate output paths.");
+                var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (request.Options.TryGetValue(ScriptFormat.Option, out string syntax)) options[ScriptFormat.Option] = syntax;
+                foreach (var (key, value) in extra) options[key] = value;
+                return options;
+            }
+            foreach (string companion in companions)
+            {
+                var made = companion switch
+                {
+                    "component" => Make(new MakeRequest { Type = "component", Name = request.Name, Root = request.Root, Force = request.Force, DryRun = true, PlannedModel = model }),
+                    "policy" => Make(new MakeRequest { Type = "policy", Name = pascal, Root = request.Root, Force = request.Force, DryRun = true, Options = Options() }),
+                    "controller" => Make(new MakeRequest
+                    {
+                        Type = "controller", Name = StubNames.Kebab(KScript.Data.ModelInfo.TableName(pascal)), Root = request.Root, Force = request.Force, DryRun = true,
+                        Options = Options(("model", pascal)),
+                    }),
+                    _ => Make(new MakeRequest { Type = "seeder", Name = KScript.Data.ModelInfo.TableName(pascal), Root = request.Root, Force = request.Force, DryRun = true, Options = Options(("model", pascal)) }),
+                };
+                files.Add(made);
+            }
+            var paths = files.Select(f => f.FullPath).ToList();
+            if (paths.Distinct(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase).Count() != paths.Count)
+                throw new StubException("Two of the templates point to the same file. Set separate output paths.");
             if (!request.DryRun)
             {
-                var files = new[] { model, component };
                 var previous = files.Select(file => file.Overwrote ? File.ReadAllBytes(file.FullPath) : null).ToArray();
                 int written = 0;
                 try
@@ -241,7 +282,7 @@ namespace KScript.Scaffolding
                     throw;
                 }
             }
-            return new[] { model, component };
+            return files;
         }
 
         private static void PrepareComponent(string root, ProjectConfig project, MakeRequest request, Dictionary<string, string> values)
@@ -287,14 +328,52 @@ namespace KScript.Scaffolding
             values["model_key"] = "id";
             values["component_suffix"] = "";
             values["record_input"] = Set(model) || Set(update) || request.PlannedModel != null ? "true" : "false";
+
+            // --for draws the component in a window, a document or the terminal: a statement there, kept in a
+            // components folder beside the windows, the documents or the scripts.
+            string surface = values.GetValueOrDefault("for");
+            string inject = values.GetValueOrDefault("inject");
+            if (Set(surface))
+            {
+                surface = surface.Trim().ToLowerInvariant();
+                values["for"] = surface;
+                if (Set(update) || Set(delay) || Set(values.GetValueOrDefault("live")))
+                    throw new StubException("--live, --model-update and --autosave are for pages. Leave them out with --for " + surface + ".");
+                if (Set(inject))
+                    throw new StubException($"In {ComponentScript.SurfacePhrase(surface)} there is no route to take a record from, so the caller passes it. Leave out --inject.");
+                values["surface_phrase"] = ComponentScript.SurfacePhrase(surface);
+            }
+            string folder = surface switch
+            {
+                ComponentScript.Window => values.GetValueOrDefault("paths.windows") ?? ".",
+                ComponentScript.Document => values.GetValueOrDefault("paths.documents") ?? "documents",
+                ComponentScript.Terminal => values.GetValueOrDefault("paths.scripts") ?? "scripts",
+                _ => null,
+            };
+            values["component_dir"] = folder == null ? values["paths.components"] : folder.TrimEnd('/', '\\') + "/components";
+            if (Set(inject) && !Set(model) && !Set(update))
+                throw new StubException("--inject takes the route's record, so it needs --model, e.g. --model Post --inject.");
+            if (Set(inject) && inject != "true" && !Identifier(inject))
+                throw new StubException("--inject takes an ability such as read or update, e.g. --inject update.");
+
             var props = Names(values.GetValueOrDefault("props"));
             if (props.Any(prop => prop == "true" || !Identifier(StubNames.Var(prop)))
-                || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length
-                || (Set(values["record_input"]) && props.Any(prop => StubNames.Var(prop) == "record")))
-                throw new StubException("Use distinct tag attributes with --props, e.g. title,sub-title. A model-bound component already has record.");
+                || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length)
+                throw new StubException("Use distinct inputs with --props, e.g. title,sub-title.");
             values["props"] = string.Join(",", props);
+            var inputs = props.Select(prop => StubNames.Var(prop) + ": string").ToList();
+            values["construct"] = string.Join(", ", inputs);
+            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …"));
 
-            if (!Set(model) && request.PlannedModel == null) return;
+            if (!Set(model) && request.PlannedModel == null)
+            {
+                // A ModelUpdate route that isn't found leaves the model unknown: the row is any record.
+                if (!Set(values["record_input"])) return;
+                values["record_var"] = values["record_tag"] = "record";
+                values["pass_record"] = "true";
+                values["construct"] = string.Join(", ", inputs.Prepend("record: any"));
+                return;
+            }
 
             string modelsDir = Path.Combine(root, values["paths.models"]);
             var planned = request.PlannedModel;
@@ -313,8 +392,21 @@ namespace KScript.Scaffolding
             values["model_type"] = modelName;
             if (values["pascal"] == modelName) values["component_suffix"] = ComponentScript.Contract;
             values["model_key"] = declaration.GetAttributeValue("key")?.Trim() ?? "id";
+
+            // The record is an input named after its model: construct({ post: Post }), or taken from the route
+            // with --inject: construct({ post: Post = @inject(can: read) }).
+            string recordVar = StubNames.Snake(modelName);
+            if (props.Any(prop => StubNames.Var(prop) == recordVar))
+                throw new StubException($"A {modelName} component already takes {recordVar}. Leave it out of --props.");
+            values["record_var"] = recordVar;
+            values["record_tag"] = recordVar.Replace('_', '-');
+            string ability = !Set(inject) ? null : inject == "true" ? "read" : inject;
+            values["pass_record"] = ability == null ? "true" : "false";
+            inputs.Insert(0, $"{recordVar}: {modelName}" + (ability == null ? string.Empty : $" = @inject(can: {ability})"));
+            values["construct"] = string.Join(", ", inputs);
+            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …").Prepend($"{recordVar}: ${recordVar}"));
             string componentDir = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(root,
-                request.To ?? Path.Combine(values["paths.components"], values["kebab"] + ".kscript"))))!;
+                request.To ?? Path.Combine(values["component_dir"], values["kebab"] + ".kscript"))))!;
             values["model_path"] = Path.GetRelativePath(componentDir, file).Replace('\\', '/').Replace("\"", "\\\"");
         }
 
@@ -582,6 +674,7 @@ namespace KScript.Scaffolding
             "request" => "NewPerson",
             "middleware" => "secure-headers",
             "view" => "people/show",
+            "mail" => "welcome",
             "partial" => "footer",
             "css" => "site",
             "module" => "pricing",
@@ -595,6 +688,7 @@ namespace KScript.Scaffolding
             "storage" => "people",
             "cache" => "api-cache",
             "job" => "SendReminders",
+            "schedule" => "prune-sessions",
             "window" => "settings",
             "config" => "staging",
             "env" => "base",
@@ -604,6 +698,8 @@ namespace KScript.Scaffolding
             "document" => "annual-report",
             "extension" => "date",
             "policy" => "BlogPost",
+            "event" => "OrderPlaced",
+            "listener" => "OrderPlaced",
             _ => "Example",
         };
 
@@ -622,14 +718,15 @@ namespace KScript.Scaffolding
             ["model"] = "model",
             ["error"] = "error",
             ["job"] = "job",
+            ["event"] = "event",
         };
 
         /// <summary>The command directory's sections, in order, and the built-in types in each.</summary>
         public static readonly IReadOnlyList<(string Name, string[] Types)> Categories = new[]
         {
-            ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view" }),
+            ("Routes and APIs", new[] { "route", "controller", "request", "middleware", "view", "mail" }),
             ("Pages and styles", new[] { "page", "markdown", "layout", "component", "partial", "css" }),
-            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "extension", "policy" }),
+            ("Scripts and data", new[] { "script", "module", "type", "native", "model", "migration", "seeder", "enum", "error", "const", "storage", "cache", "job", "schedule", "event", "listener", "extension", "policy" }),
             ("Desktop apps", new[] { "window" }),
             ("Documents", new[] { "document" }),
             ("Settings", new[] { "config", "env", "locale", "logger" }),

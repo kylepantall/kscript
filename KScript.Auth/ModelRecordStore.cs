@@ -23,13 +23,13 @@ namespace KScript.Auth
             Store = store;
             string what = "http.auth.users";
             if (!store.Has("email"))
-                throw new KScriptException($"{what} is {store.Name}, so {store.Name} needs an email field: email: email.", "Config");
+                throw new KScriptException($"{what} is {store.Name}, so {store.Name} needs an email field: email: email.", ErrorTypes.Config);
             Password = store.PasswordField
-                ?? throw new KScriptException($"{what} is {store.Name}, so {store.Name} needs a password field: password: password.", "Config");
+                ?? throw new KScriptException($"{what} is {store.Name}, so {store.Name} needs a password field: password: password.", ErrorTypes.Config);
             // Someone who signs up with a passkey has no email or password yet.
             string required = passkeySignup ? new[] { "email", Password }.FirstOrDefault(store.Requires) : null;
             if (required != null)
-                throw new KScriptException($"http.auth.passkey_signup is on, so people can sign up with only a passkey, and {store.Name}.{required} must be optional: {required}?: {(required == Password ? "password" : "email")}.", "Config");
+                throw new KScriptException($"http.auth.passkey_signup is on, so people can sign up with only a passkey, and {store.Name}.{required} must be optional: {required}?: {(required == Password ? "password" : "email")}.", ErrorTypes.Config);
         }
 
         public ModelStore Store { get; }
@@ -68,7 +68,7 @@ namespace KScript.Auth
                     continue;
                 }
                 if (!Store.Has(kv.Key) || kv.Key == Password)
-                    throw new KScriptException($"{Store.Name} has no field '{kv.Key}', so a user can't have one. Add it to the {Store.Name} model.", "Argument");
+                    throw new KScriptException($"{Store.Name} has no field '{kv.Key}', so a user can't have one. Add it to the {Store.Name} model.", ErrorTypes.Argument);
                 values[kv.Key] = kv.Value;
             }
             return values;
@@ -79,7 +79,7 @@ namespace KScript.Auth
         public override void Put(string key, Dictionary<string, object> record)
         {
             Record found = (made.TryGetValue(record, out Record r) ? r : null) ?? Store.Find(key)
-                ?? throw new KScriptException($"There is no {Store.Name} with the {Store.Key} '{key}'.", "NotFound");
+                ?? throw new KScriptException($"There is no {Store.Name} with the {Store.Key} '{key}'.", ErrorTypes.NotFound);
             Store.Update(found, Values(record, all: true));
             made.AddOrUpdate(record, found);
         }

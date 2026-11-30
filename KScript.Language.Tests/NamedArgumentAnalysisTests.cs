@@ -301,18 +301,18 @@ namespace KScript.Language.Tests
         {
             // Typing '(' after a method (or a command or function) opens the list with its parameters' names.
             List<CompletionItem> items = CodeCompletions("t = 'abc'\necho $t->replace(‸)", "(");
-            Assert.Equal(new[] { "old:", "new:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
+            Assert.Equal(new[] { "old:", "new:", "ignore_case:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
             Assert.Contains(items, i => i.Label == "$t");
 
             List<CompletionItem> after = CodeCompletions("t = 'abc'\necho $t->replace('a',‸)", ",");
-            CompletionItem next = Assert.Single(after, i => i.Kind == CompletionKind.Parameter);
+            CompletionItem next = after.First(i => i.Kind == CompletionKind.Parameter);
             Assert.Equal("new:", next.Label);
             Assert.Equal(" new: ", next.InsertText);
             Assert.Equal("new", next.FilterText);
             Assert.All(after, i => Assert.StartsWith(" ", i.InsertText));
 
             // A space already typed after the comma is kept as it is.
-            Assert.Equal("new: ", CodeCompletions("t = 'abc'\necho $t->replace('a', ‸)", ",").Single(i => i.Kind == CompletionKind.Parameter).InsertText);
+            Assert.Equal("new: ", CodeCompletions("t = 'abc'\necho $t->replace('a', ‸)", ",").First(i => i.Kind == CompletionKind.Parameter).InsertText);
         }
 
         [Fact]

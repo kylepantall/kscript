@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using KScript.Metadata;
+using KScript.Syntax.Grammar;
 
 namespace KScript.Syntax.Text
 {
@@ -188,11 +189,7 @@ namespace KScript.Syntax.Text
         }
 
         /// <summary>Well-known language names suggested at the fence header.</summary>
-        public static IReadOnlyList<string> Languages { get; } = new[]
-        {
-            "text", "sql", "html", "css", "js", "javascript", "json", "md", "markdown", "latex", "tex", "yaml", "yml", "xml",
-            "string", "kscript", "scss", "ks.css", "ks.scss", "ts", "typescript", "jsonc", "ps1",
-        };
+        public static IReadOnlyList<string> Languages => Lexicon.FenceLanguages;
 
         /// <summary>The type of a fence in an expression, independent of its use as markup text.</summary>
         public static string ValueType(string tag) => tag?.ToLowerInvariant() switch
@@ -299,6 +296,22 @@ namespace KScript.Syntax.Text
                 else if (text[i] == quote) return i;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// The value of <paramref name="text"/> when, trimmed, it is one quoted string and nothing else ('mail' and
+        /// "mail" are mail, with escapes decoded); otherwise the trimmed text as it is.
+        /// </summary>
+        public static string UnquoteWhole(string text) => TryUnquoteWhole(text, out string value) ? value : text?.Trim() ?? string.Empty;
+
+        /// <summary>True, with its value, when <paramref name="text"/> (trimmed) is one quoted string and nothing else.</summary>
+        public static bool TryUnquoteWhole(string text, out string value)
+        {
+            value = null;
+            string t = text?.Trim();
+            if (t == null || t.Length < 2 || t[0] is not ('\'' or '"') || Close(t, 0, t.Length) != t.Length - 1) return false;
+            value = Decode(t, 1, t.Length - 1, t[0]);
+            return true;
         }
 
         /// <summary>The value of the string between <paramref name="start"/> and <paramref name="end"/> (the quotes left out).</summary>

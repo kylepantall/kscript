@@ -68,6 +68,9 @@ namespace KScript.Pages
         public string Root { get; }
         public KScript.Runtime.ConfigValue StartupConfig { get; set; }
 
+        /// <summary>The most bytes of files one request may upload (http.upload_limit in kscript.json; 8 MiB by default).</summary>
+        public long UploadLimit { get; set; } = PageServer.DefaultUploadLimit;
+
         /// <summary>The page for addresses the site has nothing at.</summary>
         public const string NotFoundFile = "_404.html";
 
@@ -438,7 +441,7 @@ namespace KScript.Pages
                 if (!HttpMethods.IsPost(request.Method)) return new PageResult { Status = 405, Body = "POST only" };
                 // HttpServer signs every file and controller page for its original URL.
                 if (site.RenderPage != null) return new PageResult { Status = 409, Body = "Reload the page to continue." };
-                var (built, error) = await ReadPageRequestAsync(request, live: true);
+                var (built, error) = await ReadPageRequestAsync(request, live: true, site.UploadLimit);
                 if (error != null) return error;
                 return HandleLive(site, (string)built["body"], built);
             }
@@ -482,7 +485,7 @@ namespace KScript.Pages
 
                 case PageRoute.RouteKind.Page:
                 {
-                    var (built, error) = await ReadPageRequestAsync(request, live);
+                    var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit);
                     if (error != null) return error;
                     if (route.Locale != null) built[RequestFields.Locale.Name] = route.Locale;
                     PageResult rendered = site.RenderPage == null
@@ -498,7 +501,7 @@ namespace KScript.Pages
                     string notFound = Path.Combine(site.Root, PageSite.NotFoundFile);
                     if (File.Exists(notFound))
                     {
-                        var (built, error) = await ReadPageRequestAsync(request, live);
+                        var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit);
                         if (error != null) return error;
                         if (site.RenderPage == null)
                         {
@@ -559,10 +562,12 @@ namespace KScript.Pages
         }
 
         /// <summary>The <c>$request</c> map a page sees.</summary>
-        public static Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null);
+        public static Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit);
 
         public const int MaxLiveBodyBytes = 1024 * 1024;
-        private const int MaxLiveFileBytes = 8 * 1024 * 1024;
+
+        /// <summary>The most bytes of files one request may upload unless http.upload_limit says otherwise.</summary>
+        public const long DefaultUploadLimit = 8 * 1024 * 1024;
         public const string LiveFilesKey = "__kscriptLiveFiles";
 
         public static bool IsLiveRequest(HttpRequest request) => HttpMethods.IsPost(request.Method) && request.Headers.ContainsKey("X-KScript-Live");
@@ -604,11 +609,11 @@ namespace KScript.Pages
             return sb.ToString();
         }
 
-        public static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live)
+        public static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit)
         {
             try
             {
-                return await ReadRequestAsync(request, live);
+                return await ReadRequestAsync(request, live, uploadLimit);
             }
             catch (Exception ex) when (BodyProblem(ex) is int status)
             {
@@ -642,13 +647,13 @@ namespace KScript.Pages
             };
         }
 
-        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live)
+        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit)
         {
-            if (!live) return (await BuildRequestAsync(request), null);
+            if (!live) return (await BuildRequestAsync(request, null, uploadLimit), null);
             if (!System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(request.ContentType, out var type))
                 return (null, new PageResult { Status = 415 });
             if (string.Equals(type.MediaType, "multipart/form-data", StringComparison.OrdinalIgnoreCase))
-                return await ReadLiveUploadAsync(request);
+                return await ReadLiveUploadAsync(request, uploadLimit);
             if (!string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
                 return (null, new PageResult { Status = 415 });
             if (request.ContentLength > MaxLiveBodyBytes) return (null, new PageResult { Status = 413 });
@@ -663,23 +668,61 @@ namespace KScript.Pages
                 bytes.Write(buffer, 0, read);
             }
             string body = Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
-            return (await BuildRequestAsync(request, body), null);
+            return (await BuildRequestAsync(request, body, uploadLimit), null);
         }
 
-        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadLiveUploadAsync(HttpRequest request)
+        /// <summary>Caps the bytes Kestrel accepts for a multipart body: the files, the other fields and some room for the parts' headers.</summary>
+        private static long CapMultipartBody(HttpRequest request, long uploadLimit)
         {
-            const int wireLimit = MaxLiveFileBytes + MaxLiveBodyBytes + 64 * 1024;
-            if (request.ContentLength > wireLimit) return (null, new PageResult { Status = 413 });
+            long wireLimit = uploadLimit + MaxLiveBodyBytes + 64 * 1024;
             var max = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (max != null && !max.IsReadOnly && (max.MaxRequestBodySize == null || max.MaxRequestBodySize > wireLimit))
                 max.MaxRequestBodySize = wireLimit;
+            return wireLimit;
+        }
+
+        /// <summary>
+        /// A multipart body's files, by input name: a list of <c>{ name, type, size, bytes }</c> for each, where bytes
+        /// is base64. Live uploads ($event.files) and ordinary form posts ($request.files) share this shape. Null when
+        /// a file has no input name.
+        /// </summary>
+        private static async Task<Dictionary<string, object>> ReadFilesAsync(HttpRequest request, IFormCollection form)
+        {
+            var files = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (IFormFile file in form.Files)
+            {
+                if (string.IsNullOrEmpty(file.Name)) return null;
+                // A file input left empty still sends a part with no name and no bytes: it isn't an upload.
+                if (file.Length == 0 && string.IsNullOrEmpty(file.FileName)) continue;
+                var bytes = new byte[(int)file.Length];
+                using (Stream content = file.OpenReadStream())
+                    await content.ReadExactlyAsync(bytes, request.HttpContext.RequestAborted);
+                if (!files.TryGetValue(file.Name, out object entries)) files[file.Name] = entries = new List<object>();
+                ((List<object>)entries).Add(UploadEntry(Path.GetFileName(file.FileName.Replace('\\', '/')), file.ContentType, bytes));
+            }
+            return files;
+        }
+
+        /// <summary>One uploaded file as scripts see it.</summary>
+        public static Dictionary<string, object> UploadEntry(string name, string type, byte[] bytes) => new Dictionary<string, object>
+        {
+            ["name"] = name,
+            ["type"] = string.IsNullOrEmpty(type) ? "application/octet-stream" : type,
+            ["size"] = (double)bytes.Length,
+            ["bytes"] = KScript.Runtime.Base64Type.EncodeBytes(bytes),
+        };
+
+        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadLiveUploadAsync(HttpRequest request, long uploadLimit)
+        {
+            long wireLimit = CapMultipartBody(request, uploadLimit);
+            if (request.ContentLength > wireLimit) return (null, new PageResult { Status = 413 });
 
             IFormCollection form;
             try
             {
                 form = await new FormFeature(request, new FormOptions
                 {
-                    MultipartBodyLengthLimit = MaxLiveFileBytes,
+                    MultipartBodyLengthLimit = uploadLimit,
                     ValueCountLimit = 17,
                     ValueLengthLimit = MaxLiveBodyBytes,
                 }).ReadFormAsync(request.HttpContext.RequestAborted);
@@ -692,42 +735,38 @@ namespace KScript.Pages
             if (form.Count != 1 || !form.TryGetValue("state", out var parts) || parts.Count != 1 || form.Files.Count == 0)
                 return (null, new PageResult { Status = 400 });
             string body = parts[0] ?? string.Empty;
-            if (Encoding.UTF8.GetByteCount(body) > MaxLiveBodyBytes || form.Files.Sum(file => file.Length) > MaxLiveFileBytes)
+            if (Encoding.UTF8.GetByteCount(body) > MaxLiveBodyBytes || form.Files.Sum(file => file.Length) > uploadLimit)
                 return (null, new PageResult { Status = 413 });
 
-            var files = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (IFormFile file in form.Files)
-            {
-                if (string.IsNullOrEmpty(file.Name)) return (null, new PageResult { Status = 400 });
-                var bytes = new byte[(int)file.Length];
-                using (Stream content = file.OpenReadStream())
-                    await content.ReadExactlyAsync(bytes, request.HttpContext.RequestAborted);
-                if (!files.TryGetValue(file.Name, out object entries)) files[file.Name] = entries = new List<object>();
-                ((List<object>)entries).Add(new Dictionary<string, object>
-                {
-                    ["name"] = Path.GetFileName(file.FileName.Replace('\\', '/')),
-                    ["type"] = file.ContentType,
-                    ["size"] = (double)file.Length,
-                    ["bytes"] = Convert.ToBase64String(bytes),
-                });
-            }
-            var result = await BuildRequestAsync(request, body);
+            var files = await ReadFilesAsync(request, form);
+            if (files == null) return (null, new PageResult { Status = 400 });
+            var result = await BuildRequestAsync(request, body, uploadLimit);
             result[LiveFilesKey] = files;
             return (result, null);
         }
 
-        private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody)
+        private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit)
         {
             var query = request.Query.ToDictionary(q => q.Key, q => RequestValue(q.Value));
             var headers = request.Headers.ToDictionary(h => h.Key.ToLowerInvariant(), h => (object)h.Value.ToString());
             var cookies = request.Cookies.ToDictionary(c => c.Key, c => (object)c.Value);
             var form = new Dictionary<string, object>();
+            var files = new Dictionary<string, object>(StringComparer.Ordinal);
             string body = readBody ?? string.Empty;
 
             if (readBody == null && request.HasFormContentType && !IsUrlEncodedForm(request))
             {
-                var f = await request.ReadFormAsync();
+                // A multipart post: text fields go to $request.form and files to $request.files, within http.upload_limit.
+                long wireLimit = CapMultipartBody(request, uploadLimit);
+                if (request.ContentLength > wireLimit) throw new BadHttpRequestException("The request is too large.", 413);
+                var f = await new FormFeature(request, new FormOptions
+                {
+                    MultipartBodyLengthLimit = wireLimit,
+                    ValueLengthLimit = MaxLiveBodyBytes,
+                }).ReadFormAsync(request.HttpContext.RequestAborted);
                 foreach (var kv in f) form[kv.Key] = RequestValue(kv.Value);
+                if (f.Files.Sum(file => file.Length) > uploadLimit) throw new BadHttpRequestException("The request is too large.", 413);
+                files = await ReadFilesAsync(request, f) ?? throw new BadHttpRequestException("A file has no input name.", 400);
             }
             else if (readBody == null && request.HasFormContentType)
             {
@@ -751,6 +790,7 @@ namespace KScript.Pages
                 [RequestFields.Url.Name] = (request.Path.Value ?? "/") + request.QueryString.Value,
                 [RequestFields.Query.Name] = query,
                 [RequestFields.Form.Name] = form,
+                [RequestFields.Files.Name] = files,
                 [RequestFields.Headers.Name] = headers,
                 [RequestFields.Cookies.Name] = cookies,
                 [RequestFields.Body.Name] = body,

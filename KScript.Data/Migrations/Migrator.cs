@@ -106,7 +106,7 @@ namespace KScript.Data.Migrations
             foreach (string path in Scripts(MigrationsFolder))
             {
                 string name = ProjectConfig.ScriptName(path);
-                if (list.Any(f => f.Name == name)) throw new KScriptException($"Two migrations are called {name}. Rename one of them.", "Migration");
+                if (list.Any(f => f.Name == name)) throw new KScriptException($"Two migrations are called {name}. Rename one of them.", ErrorTypes.Migration);
                 list.Add(new MigrationFile { Name = name, Path = path, Plan = Read(interpreter, path) });
             }
             return files = list;
@@ -117,7 +117,7 @@ namespace KScript.Data.Migrations
             var plan = new MigrationPlan();
             Module module = interpreter.Load(path);
             if (module.MainElementName != "Migration")
-                throw new KScriptException($"{System.IO.Path.GetFileName(path)} is in the migrations folder, so it holds Migration {{ }} after import KScript.Data (or <KScript.Migration> in an XML file), not {(module.MainElement ?? module.Root).Name}.", "Migration")
+                throw new KScriptException($"{System.IO.Path.GetFileName(path)} is in the migrations folder, so it holds Migration {{ }} after import KScript.Data (or <KScript.Migration> in an XML file), not {(module.MainElement ?? module.Root).Name}.", ErrorTypes.Migration)
                 { File = path, Line = 1 };
             lock (host.Items)
             {
@@ -284,7 +284,7 @@ namespace KScript.Data.Migrations
             foreach (AppliedMigration a in undo)
             {
                 MigrationFile file = byName.GetValueOrDefault(a.Name)
-                    ?? throw new KScriptException($"The migration {a.Name} has run, but its file isn't in {Relative(MigrationsFolder)} any more, so it can't be undone. Put it back.", "Migration");
+                    ?? throw new KScriptException($"The migration {a.Name} has run, but its file isn't in {Relative(MigrationsFolder)} any more, so it can't be undone. Put it back.", ErrorTypes.Migration);
                 Schema before = Replay(order, until: file);
                 Schema after = before.Clone();
                 Apply(after, file);
@@ -312,7 +312,7 @@ namespace KScript.Data.Migrations
                 step.Apply(schema);
             }
             if (stuck.Count > 0)
-                throw new KScriptException($"{file.Name} can't be undone: nothing says how to undo {string.Join(", ", stuck)}. Add a down: to its Sql, or a Down {{ }} block with the steps that undo the migration.", "Migration")
+                throw new KScriptException($"{file.Name} can't be undone: nothing says how to undo {string.Join(", ", stuck)}. Add a down: to its Sql, or a Down {{ }} block with the steps that undo the migration.", ErrorTypes.Migration)
                 { File = file.Path };
             undo.Reverse();
             return undo.SelectMany(s => s).ToList();
@@ -362,7 +362,7 @@ namespace KScript.Data.Migrations
                     if (broken.Count > 0)
                     {
                         Dictionary<string, object> first = broken[0];
-                        throw new KScriptException($"rows of {first["table"]} point to rows of {first["parent"]} that aren't there", "ForeignKeyViolation");
+                        throw new KScriptException($"rows of {first["table"]} point to rows of {first["parent"]} that aren't there", ErrorTypes.ForeignKeyViolation);
                     }
                 }
                 record(transaction);
@@ -374,7 +374,7 @@ namespace KScript.Data.Migrations
                 string message = ex is DbException db ? (Database.Dialect.Translate(db, null)?.Message ?? db.Message) : ex.Message;
                 string where = current != null ? $" at '{current.Describe()}'" : string.Empty;
                 string kept = ddl.Transactional || done == 0 ? " Nothing it did was kept." : $" {done} of its {steps.Count} steps ran before that, and stay: {Database.Dialect.Name} can't undo changes to tables.";
-                throw new KScriptException($"The migration {file.Name} failed{where}: {message.TrimEnd('.')}.{kept}", "Migration", ex) { File = file.Path };
+                throw new KScriptException($"The migration {file.Name} failed{where}: {message.TrimEnd('.')}.{kept}", ErrorTypes.Migration, ex) { File = file.Path };
             }
             finally
             {
@@ -481,7 +481,7 @@ namespace KScript.Data.Migrations
             string found = ProjectConfig.ModelFileFor(all, name);
             if (found != null) return new List<string> { found };
             string close = Values.Closest(name, all.Select(ProjectConfig.ScriptName));
-            throw new KScriptException($"There is no seeder called {name} in {Relative(SeedersFolder)}." + (close != null ? $" Did you mean {close}?" : all.Count == 0 ? " Make one with kscript make seeder " + name + "." : string.Empty), "Migration");
+            throw new KScriptException($"There is no seeder called {name} in {Relative(SeedersFolder)}." + (close != null ? $" Did you mean {close}?" : all.Count == 0 ? " Make one with kscript make seeder " + name + "." : string.Empty), ErrorTypes.Migration);
         }
 
         #endregion
@@ -503,7 +503,7 @@ namespace KScript.Data.Migrations
             }
             catch (DbException ex)
             {
-                throw Database.Dialect.Translate(ex, null) ?? new KScriptException(ex.Message, "Query", ex);
+                throw Database.Dialect.Translate(ex, null) ?? new KScriptException(ex.Message, ErrorTypes.Query, ex);
             }
         }
 

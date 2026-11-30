@@ -65,6 +65,9 @@ namespace KScript.AI
 
         public List<string> Required { get; init; } = new List<string>();
 
+        /// <summary>The named types (records and enums) the parameters' schemas refer to as #/$defs/Name, or null.</summary>
+        public JsonElement? Defs { get; init; }
+
         internal ICallable Function { get; init; }
     }
 
@@ -118,9 +121,9 @@ namespace KScript.AI
                 switch (reply.StopReason)
                 {
                     case "refusal":
-                        throw new KScriptException("The model declined to answer" + (string.IsNullOrWhiteSpace(reply.RefusalExplanation) ? "." : $": {reply.RefusalExplanation}"), "AI");
+                        throw new KScriptException("The model declined to answer" + (string.IsNullOrWhiteSpace(reply.RefusalExplanation) ? "." : $": {reply.RefusalExplanation}"), ErrorTypes.AI);
                     case "max_tokens":
-                        throw new KScriptException($"The answer was cut off after {request.MaxTokens:N0} tokens. Ask for a shorter answer, or raise max_tokens.", "AI");
+                        throw new KScriptException($"The answer was cut off after {request.MaxTokens:N0} tokens. Ask for a shorter answer, or raise max_tokens.", ErrorTypes.AI);
                 }
 
                 request.Messages.Add(answer);
@@ -131,7 +134,7 @@ namespace KScript.AI
                 }
 
                 if (round >= MaxToolRounds)
-                    throw new KScriptException($"The model was still calling tools after {MaxToolRounds} rounds, so KScript stopped it.", "AI");
+                    throw new KScriptException($"The model was still calling tools after {MaxToolRounds} rounds, so KScript stopped it.", ErrorTypes.AI);
 
                 // Every tool call gets a result, in one message, even when a tool fails.
                 request.Messages.Add(new AiMessage("user", calls.Select(c => RunTool(request, c, interpreter, scope, module)).ToList()));
@@ -171,7 +174,7 @@ namespace KScript.AI
             }
             catch (KScriptException)
             {
-                throw new KScriptException("The model's answer wasn't the JSON the schema asked for.", "AI");
+                throw new KScriptException("The model's answer wasn't the JSON the schema asked for.", ErrorTypes.AI);
             }
         }
     }

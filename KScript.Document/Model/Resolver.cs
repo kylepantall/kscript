@@ -97,14 +97,14 @@ namespace KScript.Documents
                     {
                         case RefInline re:
                             if (!r.Labels.TryGetValue(re.Id, out string label))
-                                throw new KScriptException($"[#{re.Id}] refers to nothing: no section, table, figure or equation has id: {re.Id}.", "Reference");
+                                throw new KScriptException($"[#{re.Id}] refers to nothing: no section, table, figure or equation has id: {re.Id}.", ErrorTypes.Reference);
                             re.Text = label;
                             break;
                         case CiteInline c:
                             foreach (string key in c.Keys)
                             {
                                 if (!doc.Sources.TryGetValue(key, out Source s))
-                                    throw new KScriptException($"[@{key}] cites a source the document doesn't have. Add it to the bibliography: Bibliography(path: \"refs.bib\") or Source(id: \"{key}\", ...).", "Reference");
+                                    throw new KScriptException($"[@{key}] cites a source the document doesn't have. Add it to the bibliography: Bibliography(path: \"refs.bib\") or Source(id: \"{key}\", ...).", ErrorTypes.Reference);
                                 if (!order.Contains(s)) order.Add(s);
                             }
                             break;
@@ -174,7 +174,7 @@ namespace KScript.Documents
         private static void Label(Resolved r, Block b, string label)
         {
             if (b.Id == null) return;
-            if (r.Targets.ContainsKey(b.Id)) throw new KScriptException($"Two parts of the document have id: {b.Id}. Each id names one section, table, figure or equation.", "Reference");
+            if (r.Targets.ContainsKey(b.Id)) throw new KScriptException($"Two parts of the document have id: {b.Id}. Each id names one section, table, figure or equation.", ErrorTypes.Reference);
             r.Targets[b.Id] = b;
             r.Labels[b.Id] = label ?? b.Id;
         }

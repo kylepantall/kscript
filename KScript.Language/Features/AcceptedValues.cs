@@ -104,22 +104,23 @@ namespace KScript.Language.Features
         internal static (string Name, Dictionary<string, string> Options) SplitType(string type)
         {
             var options = new Dictionary<string, string>(StringComparer.Ordinal);
-            string t = (type ?? string.Empty).Trim().TrimEnd('?').Trim();
-            int open = t.IndexOf('(');
-            if (open < 0)
+            string t = TypeText.WithoutOptional(type);
+            if (TypeText.Read(t) is not TypeText written || written.IsGroup || written.Suffixes.FirstOrDefault(x => x != "[]") is not string args)
             {
-                return (t, options);
+                int open = t.IndexOf('(');
+                return (open < 0 ? t : t.Substring(0, open).Trim(), options);
             }
-            string inside = t.Substring(open + 1).TrimEnd(')');
-            foreach (string part in inside.Split(','))
+            // one_of: ['a,b'] is one option: the arguments split at their top level.
+            foreach (string part in TopLevel.Split(args.Substring(1, args.Length - 2), ','))
             {
                 int colon = part.IndexOf(':');
                 if (colon > 0)
                 {
-                    options[part.Substring(0, colon).Trim()] = part.Substring(colon + 1).Trim().Trim('\'', '"');
+                    options[part.Substring(0, colon).Trim()] = Quotes.UnquoteWhole(part.Substring(colon + 1));
                 }
             }
-            return (t.Substring(0, open).Trim(), options);
+            // string[](max: 5) is named string[]: what comes before its arguments.
+            return (written.Head + string.Concat(written.Suffixes.TakeWhile(x => x == "[]")), options);
         }
 
         /// <summary>The folder with the nearest kscript.json above the file, or the file's own folder.</summary>

@@ -141,6 +141,19 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void A_latex_command_a_document_part_does_not_read_is_reported_where_it_is_written()
+        {
+            const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->markdown()\n";
+            string source = Parts.Replace("\\section{Method: {$name}}", "\\chapter{Method: {$name}} \\begin{tabular}{ll} a \\end{tabular} $\\alpha$ \\ldots") + document;
+            DocumentAnalysis analysis = Check("report.kscript", source);
+            var problems = analysis.Diagnostics.Where(d => d.Code == DiagnosticCodes.InvalidAttributeValue).ToList();
+            Assert.Equal(new[] { "\\chapter", "\\begin{tabular}" }, problems.Select(d => source.Substring(d.Span.Start, d.Span.Length)));
+            Assert.Contains("\\chapter isn't LaTeX a document part reads", problems[0].Message);
+            // Maths keeps its own commands, and the commands the part reads pass.
+            Assert.Equal(string.Empty, Messages(Check("report.kscript", Parts + document)));
+        }
+
+        [Fact]
         public void Only_a_group_that_holds_one_value_is_a_value_in_latex()
         {
             var latex = DecodedText.Plain("\\textbf{$name} {  @today() } x^{2} {$a$} {$map[{a: 1}]} {$open {@", 10);

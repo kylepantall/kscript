@@ -114,7 +114,7 @@ namespace KScript.Runtime
             }
             catch (KScriptException ex) when (ex.Type == "Argument")
             {
-                throw Error(ex.Message, attribute, "Argument");
+                throw Error(ex.Message, attribute, ErrorTypes.Argument);
             }
         }
 
@@ -173,7 +173,7 @@ namespace KScript.Runtime
         private KScriptException Missing(string attribute)
         {
             AttributeInfo info = Definition.Info.GetAttribute(attribute);
-            return Error($"<{Name}> needs a {attribute} attribute{(info != null ? Wording.Of($": {Wording.Prose(info.Description)}") : ".")}", null, "Syntax");
+            return Error($"<{Name}> needs a {attribute} attribute{(info != null ? Wording.Of($": {Wording.Prose(info.Description)}") : ".")}", null, ErrorTypes.Syntax);
         }
 
         #endregion

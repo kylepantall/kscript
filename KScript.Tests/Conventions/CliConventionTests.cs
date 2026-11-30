@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using KScript.Output;
 using KScript.Projects;
 using KScript.Syntax.Markup;
 
@@ -72,6 +73,25 @@ public sealed class CliConventionTests : IDisposable
         {
             foreach (Match m in Regex.Matches(o.Name, @"(?<![\w-])--[A-Za-z][\w-]*")) yield return ("(every command)", m.Value);
         }
+    }
+
+    [Fact]
+    public void Commands_read_their_options_from_the_reference()
+    {
+        // Each option a command lists is read the way help shows it: a value after --port, -p for --port, --no-reload as reload: false.
+        Assert.All(CliReference.Commands.SelectMany(c => c.Options).Where(o => o.Name.StartsWith('-')), o => Assert.NotEmpty(o.Flags));
+        CliArgs serve = CliReference.Parse("serve", new[] { "site", "-p", "3000", "--no-reload", "--host", "0.0.0.0" });
+        Assert.Equal(new[] { "site" }, serve.Positional);
+        Assert.Equal("3000", serve.Value("port"));
+        Assert.Equal("0.0.0.0", serve.Value("host"));
+        Assert.False(serve.Flag("reload"));
+        Assert.Null(CliReference.OptionProblem("serve", serve));
+
+        Assert.Equal("Unknown option '--nope' for kscript css. Run kscript css --help for the options.",
+            CliReference.OptionProblem("css", CliReference.Parse("css", new[] { "--nope" })));
+        Assert.Equal("kscript convert: --to was renamed. Use --syntax kscript|xml.", CliReference.OptionProblem("convert", CliReference.Parse("convert", new[] { "--to", "xml" })));
+        Assert.StartsWith("Usage: kscript test ", CliReference.Usage("test"));
+        Assert.Equal(CliReference.Get("test").Usage, KScript.Testing.TestCommand.Usage);
     }
 
     [Fact]
@@ -219,12 +239,12 @@ public sealed class CliConventionTests : IDisposable
     public void Every_format_rule_and_setting_the_code_reads_is_snake_case()
     {
         Assert.All(FormatSettings.RuleNames, n => Assert.True(IsSnake(n), n));
-        Assert.All(AuthSettings.SettingNames, n => Assert.True(IsSnake(n.Substring(n.LastIndexOf('.') + 1)), n));
-        Assert.All(QueueSettings.SettingNames, n => Assert.True(IsSnake(n.Substring(n.LastIndexOf('.') + 1)), n));
+        Assert.All(SettingsSections.All.SelectMany(section => section.Keys).Where(n => !n.StartsWith('$')), n => Assert.True(IsSnake(n), n));
         Assert.All(ProjectConfig.DefaultPaths.Keys, n => Assert.True(IsSnake(n), n));
 
-        // Every key ProjectConfig switches on: `case "name":` in the file that reads kscript.json.
-        string source = File.ReadAllText(Path.Combine(RepoRoot(), "KScript.Core", "Projects", "ProjectConfig.cs"));
+        // Every key ProjectConfig switches on: `case "name":` in the files that read kscript.json.
+        string projects = Path.Combine(RepoRoot(), "KScript.Core", "Projects");
+        string source = string.Join("\n", Directory.GetFiles(projects, "ProjectConfig*.cs").Select(File.ReadAllText));
         var cases = Regex.Matches(source, @"case ""([^""]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
         Assert.True(cases.Count > 60, "ProjectConfig reads fewer settings than expected: the scan is broken.");
         Assert.All(cases, n => Assert.True(IsSnake(n), $"ProjectConfig reads \"{n}\", which is not snake_case."));

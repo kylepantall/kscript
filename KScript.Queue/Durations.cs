@@ -1,7 +1,9 @@
 using System.Globalization;
 
 using KScript.Projects;
+using KScript.Metadata;
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 namespace KScript.Queueing
 {
@@ -14,7 +16,7 @@ namespace KScript.Queueing
             // One reader for every length of time (KScript.Runtime.Duration): 30s, 1h30m, text that reads as one, or seconds.
             object given = value is string quoted ? Unquote(quoted) : value;
             double seconds = Duration.Seconds(given, what);
-            if (seconds < 0) throw new KScriptException($"{what} should be a length of time of 0 or more, such as 30s or 5m, not {Values.ToStr(value)}.", "Argument");
+            if (seconds < 0) throw new KScriptException($"{what} should be a length of time of 0 or more, such as 30s or 5m, not {Values.ToStr(value)}.", ErrorTypes.Argument);
             return seconds;
         }
 
@@ -29,20 +31,9 @@ namespace KScript.Queueing
         }
 
         /// <summary>The items of a list written as text: <c>[a, 'b']</c>, <c>a, b</c> or <c>a | b</c>.</summary>
-        public static List<string> Items(string text)
-        {
-            if (text == null) return new List<string>();
-            string t = text.Trim();
-            if (t.StartsWith('[') && t.EndsWith(']')) t = t.Substring(1, t.Length - 2);
-            return t.Split(',', '|').Select(i => Unquote(i.Trim())).Where(i => i.Length > 0).ToList();
-        }
+        public static List<string> Items(string text) => NameList.Names(text, bars: true);
 
         /// <summary>Text without the quotes around it: 'mail' and "mail" are mail.</summary>
-        public static string Unquote(string text)
-        {
-            string t = text?.Trim() ?? string.Empty;
-            if (t.Length >= 2 && ((t[0] == '\'' && t[^1] == '\'') || (t[0] == '"' && t[^1] == '"'))) return t.Substring(1, t.Length - 2);
-            return t;
-        }
+        public static string Unquote(string text) => Quotes.UnquoteWhole(text);
     }
 }

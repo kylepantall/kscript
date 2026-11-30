@@ -39,7 +39,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>Elements that continue the block before them instead of starting one.</summary>
-        private static readonly HashSet<string> ContinuationElements = new HashSet<string>(StringComparer.Ordinal) { "elif", "else", "catch", "finally" };
+        private static IReadOnlySet<string> ContinuationElements => KScript.Syntax.Grammar.Lexicon.ContinuationWords;
 
         /// <summary>
         /// Splits a script's top level into blocks, like notebook cells. When the script has top-level comments,

@@ -66,8 +66,23 @@ echo "{ $doc->pages() } pages, { $doc->words() } words"
 | `->pages()` | How many pages the PDF has. |
 | `->words()` | How many words the text has, not counting maths and code. |
 | `->markdown()`, `->latex()`, `->html()` | The document as text, to print, send or save yourself. |
+| `->bytes(as: pdf\|docx\|html)` | The rendered file as a `base64` value, without writing a file. |
 
 `$doc.title` is the title.
+
+A route can send a document without saving it first. `->bytes(as: pdf)` renders it in memory, and `@response()` sends the bytes:
+
+```kscript
+import KScript.Http
+import KScript.Document
+
+fn invoice(id: int) {
+  Document(title: "Invoice { $id }", into: doc) {
+    Paragraph "Thank you for your order."
+  }
+  return @response($doc->bytes(as: pdf), type: 'application/pdf', headers: { 'Content-Disposition': "inline; filename=invoice-{ $id }.pdf" })
+}
+```
 
 
 ## Documents from source
@@ -95,7 +110,7 @@ Both kinds of fence have `->find(text)` for the first source offset, `->replace(
 
 A Markdown fence is a document already. It has the document's `->html()`, `->latex()`, `->words()` and `->pages()`, and `->save()` renders it as PDF, Word, LaTeX or HTML by the path's extension or `as:`.
 
-KScript doesn't render LaTeX. A LaTeX fence saves as `.tex` for a LaTeX engine such as pdflatex, and asking it for another format, such as `->html()` or `->save('paper.pdf')`, is an error (KS5005 in the editor and `kscript check`).
+A LaTeX fence is a document too. It has `->html()`, `->markdown()`, `->words()` and `->pages()`, and `->save('paper.pdf')` or `->save('paper.docx')` renders it. KScript reads the LaTeX a [document part](components.md#components-in-documents) reads: sections, paragraphs, lists, maths, quotes, figures and the usual text commands. A command it doesn't read is an error that names it when the fence is rendered, and `->save('paper.tex')` keeps any LaTeX as written for a LaTeX engine such as pdflatex.
 
 ## Templates
 
@@ -170,6 +185,7 @@ Document(template: report, title: "Annual Report", author: "The team", to: "repo
 | `Code(language)` | Code, in a fixed-width font, kept exactly as written. |
 | `Contents(title, depth)` | A table of contents, with page numbers in the PDF. |
 | `Markdown(path)` | Markdown from its text or a file: [see below](#markdown). |
+| `Latex(path, value)` | LaTeX from its text, a `latex` value or a `.tex` file: [see below](#latex). |
 | `PageBreak`, `VSpace(height)`, `Rule` | A new page, a gap such as `VSpace(height: '1cm')`, and a line across the page. |
 
 ## Maths
@@ -225,7 +241,7 @@ Document(title: "People", to: "people.pdf") {
 }
 ```
 
-`columns:` is a map from heading to key (or a list of keys, which are also the headings). Without it the first map's keys are the columns. Numbers line up on the right unless `align:` says otherwise.
+`columns:` is a map from heading to key (or a list of keys, which are also the headings). Without it the first map's keys are the columns. When the rows' fields are known, such as a list of maps written in the script or the records of a model, the editor completes the keys and `kscript check` reports one the rows don't have. Numbers line up on the right unless `align:` says otherwise.
 
 Or write the rows with `Tr`, cells separated by `|`:
 
@@ -298,6 +314,30 @@ Document(title: "From Markdown", to: "notes.pdf") {
 ```
 
 In Markdown files, `$x$` and `$$ ... $$` are maths too. In text inside a script, use `\( \)` and `\[ \]`, since `$` is a variable there.
+
+## LaTeX
+
+`Latex` adds LaTeX as document content, read as a [document part](components.md#components-in-documents) reads it. Its text is used as written, so braces and backslashes are LaTeX's. It also takes a `latex` value with `value:`, or a `.tex` file with `path:`.
+
+````kscript
+import KScript.Document
+
+fn method() => ```latex
+  \subsection{Method}
+  We counted \textbf{gliders} by hand.
+  ```
+
+Document(title: "From LaTeX", to: "paper.pdf") {
+  Latex ```latex
+    \section{Results}
+    Gliders travel \emph{diagonally}, and $N(t) = N_0 e^{rt}$.
+    ```
+  Latex(value: @method())
+  Latex(path: "chapters/discussion.tex")
+}
+````
+
+A command it doesn't read is an error that names it.
 
 ## Parts as components
 

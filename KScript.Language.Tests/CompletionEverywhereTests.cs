@@ -196,8 +196,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void Package_items_are_offered_only_once_imported()
         {
-            // A command, statement or element from a package the script doesn't import isn't offered: it wouldn't work.
-            Assert.DoesNotContain(Complete("x = 1\ny = @‸", Code), i => i.Label == "read_text");
+            // A statement or element from a package the script doesn't import isn't offered: it wouldn't work. A command
+            // is, with the import that makes it work.
+            CompletionItem unimported = Assert.Single(Complete("x = 1\ny = @‸", Code), i => i.Label == "read_text");
+            Assert.Equal("import KScript.IO\n", Assert.Single(unimported.AdditionalEdits).NewText);
             CompletionItem read = Assert.Single(Complete("import KScript.IO\ny = @‸", Code), i => i.Label == "read_text");
             Assert.Null(read.AdditionalEdits);
             Assert.Contains("now", Complete("x = 1\ny = @‸", Code).Select(i => i.Label));
@@ -206,7 +208,7 @@ namespace KScript.Language.Tests
             Assert.Contains(Complete("import KScript.Terminal\n‸", Code), i => i.Label == "input");
             Assert.DoesNotContain(Complete("<kscript>\n  <echo>hi</echo>\n  <‸\n</kscript>", Xml), i => i.Label == "picker");
             Assert.Contains(Complete("<kscript>\n  <import package=\"KScript.Terminal\" />\n  <‸\n</kscript>", Xml), i => i.Label == "picker");
-            Assert.DoesNotContain(Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return @‸\n  }\n}", Code), i => i.Label == "read_text");
+            Assert.NotNull(Assert.Single(Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return @‸\n  }\n}", Code), i => i.Label == "read_text").AdditionalEdits);
 
             // Inside a function too: KScript.Document's Section and Paragraph need the import.
             List<string> inFn = Complete("fn report() {\n  ‸\n}", Code).Select(i => i.Label).ToList();

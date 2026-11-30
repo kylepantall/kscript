@@ -76,7 +76,7 @@ namespace KScript.Language.Analysis
             if (!importedPackages.Contains("KScript.Http")) return false;
             // Local functions in route files also run after matching when named as a controller or middleware.
             routeHandlerNames ??= result.Markup.DescendantElements()
-                .Where(e => catalog.GetElement(ElementInfo.BareName(e.Name))?.Package == "KScript.Http")
+                .Where(e => catalog.GetElement(ElementInfo.BareName(e.Name))?.IsRouting == true)
                 .SelectMany(e => e.Attributes.Where(a => a.Name is "to" or "middleware" or "use"))
                 .SelectMany(a => NameList.Names(a.ValueText)).Select(n => n.TrimStart('@')).ToHashSet(StringComparer.Ordinal);
             return routeHandlerNames.Contains(fn.GetAttributeValue("name"));

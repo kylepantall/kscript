@@ -162,7 +162,7 @@ fn sign_out() {
 }
 ```
 
-- `@register(email, password, fields...)` checks the email and password with their types and your project's rules. It refuses an email someone already signed up with (case doesn't matter), keeps only an argon2id hash of the password, and keeps the other named values as the user's fields. A problem is a `Validation` error that names the field, which a route answers with 422.
+- `@register(email, password, fields...: User)` checks the email and password with their types and your project's rules. It refuses an email someone already signed up with (case doesn't matter), keeps only an argon2id hash of the password, and keeps the other named values as the user's fields. A problem is a `Validation` error that names the field, which a route answers with 422.
 - `@attempt(email, password, remember?, session?)` returns the user, or `null`. When the email has no account it takes about as long, so the timing doesn't give away who has one. A hash made with older settings is made again, with the algorithm the project's [password type](types.md#project-defaults-in-kscriptjson) names (argon2id unless it says `bcrypt`). `session: false` only checks, for an API that answers with a token.
 - `@login(user, remember?)` signs a user in. The session gets a new id, so an id seen before the sign-in can't be used. `remember: true` keeps them signed in for `http.auth.remember` (30 days) after the browser closes.
 - `@logout(everywhere?)` ends the session and removes its cookie. `everywhere: true` ends the user's sessions on every device.
@@ -479,6 +479,8 @@ $session->flash('status', 'Your profile was saved.')
 | `->set(key, value)` | Keeps a value. Values are kept as JSON, and a password is refused. |
 | `->flash(key, value)` | Keeps a value for the next request only: a message to show after a redirect. |
 | `->remove(key)` | Removes a key. True if it was there. |
+| `->pull(key, default?)` | The value, which is then removed: for a one-time code or message. |
+| `->clear()` | Removes every value, keeping the session and who is signed in. Returns how many there were. |
 | `->all()` | Every value, as a map. |
 | `->regenerate()` | Gives the session a new id with the same values. `@login` does this for you. |
 | `.token` | The CSRF token, like `@csrf_token()`. |
@@ -496,7 +498,7 @@ Keys starting with `_` are kept by KScript.Auth, so they can't be set. The cooki
 | `->all()` | Every user, oldest first. |
 | `->count()` | How many users there are. |
 | `->verify(email, password)` | The user with this email and password, or `null`. Unlike `@attempt`, it doesn't sign them in or count failures. |
-| `->update(id, fields...)` | Changes a user's fields (`null` removes one). A new email is checked like `@register`'s. |
+| `->update(id, fields...: User)` | Changes a user's fields (`null` removes one). A new email is checked like `@register`'s. |
 | `->set_password(id, password)` | Gives a user a new password, checked by the password type. |
 | `->delete(id)` | Deletes a user with their sessions, API tokens and reset tokens. |
 
@@ -522,6 +524,8 @@ model User(unique: [email], hidden: [password]) extends Timestamps {
   posts: Post[]
 }
 ```
+
+The other named values of `@register` and `->update` are the model's fields, so the editor completes them and `kscript check` reads them against the model: a name it doesn't have (`nmae: 'Bea'`) is an error that suggests the closest one, and a value that can't be the field's type is an error too. `User` in their signatures stands for whichever model `http.auth.users` names.
 
 When you move to [migrations](data.md#migrations), take `auto_create` off and let `kscript db diff` write the table.
 
@@ -633,19 +637,69 @@ test(name: 'guests see only their own notes') {
 ```kscript
 import KScript.Http
 import KScript.Auth
+import KScript.Mail
 
 fn send_reset(form: map, request: map) {
   token = @reset_token($form.email)
   if $token != null {
     link = 'https://' + $request.headers.host + @route('password.reset', token: $token)
-    log "Password reset link for {$form.email}: {$link}"
+    @send_mail(to: $form.email, subject: 'Reset your password', view: 'mail/reset-password', data: { link: $link })
   }
   $session->flash('status', 'If that email has an account, a link is on its way.')
   return @redirect(/forgot-password)
 }
 ```
 
-The controller `kscript make auth` writes logs the link. Swap the `log` line for your mail provider to email it.
+The controller `kscript make auth` writes sends the link with [`@send_mail`](mail.md), using the `views/mail/reset-password.html` view it writes too. Until `config.mail` names a mail server, the message is written to the server's log, so you can follow the link while you build.
+
+## Email verification
+
+Many apps want to know that people own the address they signed up with. KScript.Auth checks it with a signed link: you email the link, and following it marks the user as verified.
+
+`@verification_token(user, expires?)` makes a token for the link. It is signed with the app's secret (`KSCRIPT_SECRET`, like [`@signed_url`](http.md#signed-urls)), names the user and their current email, and works for an hour unless `expires` says otherwise. Nothing is stored, so there is nothing to clean up, and changing the email makes old links stop working.
+
+```kscript
+import KScript.Http
+import KScript.Auth
+import KScript.Mail
+
+fn send_verification(user: map, request: map) {
+  link = 'https://' + $request.headers.host + @route('verification.verify', token: @verification_token($user, expires: 24h))
+  @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
+}
+```
+
+`@verify_email(token)` finishes it. It sets the user's `email_verified_at` to now and returns the user, or returns `null` when the token is wrong, has run out, or was made for an email the user no longer has:
+
+```kscript
+import KScript.Http
+import KScript.Auth
+
+fn verify(token: string) {
+  user = @verify_email($token)
+  if $user == null {
+    return @view('auth/verify-email', data: { error: 'That link has expired. Ask for a new one.' }, status: 422)
+  }
+  return @redirect(/account)
+}
+```
+
+The `verified` middleware lets only verified users through. A guest is treated as the `auth` middleware treats one. A signed-in user who hasn't verified is sent to the route named `verification.notice` when there is one, and gets a 403 otherwise (API requests always get the 403):
+
+```kscript
+import KScript.Http
+import KScript.Auth
+
+Routes {
+  Group(middleware: [auth, verified]) {
+    Get(path: /billing, view: 'billing')
+  }
+}
+```
+
+`kscript make auth` sets all of this up: sign-up emails the link, `/email/verify/{token}` (named `verification.verify`) checks it, `/email/verify` (named `verification.notice`) asks people to look for the email, and posting to `/email/verification-notification` sends it again.
+
+Users have an `email_verified_at` field, `null` until they verify. The `User` model KScript.Auth ships has it as `email_verified_at?: date`. If you published `User` before it had the field, add that line to your copy and run `kscript db diff` to write the migration.
 
 ## API tokens
 
@@ -691,7 +745,8 @@ Every setting has a safe default, so set only what you want to change. Times are
 | --- | --- | --- |
 | `login` | `/login` | Where `auth` sends people who aren't signed in. |
 | `home` | `/` | Where `guest` sends people who are, and `@intended()`'s default. |
-| `sessions` | `file` | `file` keeps sessions in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. |
+| `sessions` | `file` | Where sessions, API tokens, reset tokens and passkey challenges are kept. `file` keeps them in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. `database` keeps them in the project's database, so every server shares them. See [Sessions on several servers](#sessions-on-several-servers). |
+| `auto_create` | `true` | With `sessions: database`, `false` leaves making the `kscript_sessions` table to the project's migrations. |
 | `folder` | the app folders | A folder, relative to the site, for users, sessions and tokens. |
 | `users` | files | A KScript.Data model in the models folder, such as `User`, that holds the users. See [Users in a model](#users-in-a-model). |
 | `lifetime` | `2h` | How long a session lasts after the last request. |
@@ -710,5 +765,22 @@ Every setting has a safe default, so set only what you want to change. Times are
 | `guest_cookie` | `ks_guest` | The guest id cookie's name. |
 | `adopt_guest` | `false` | `true` moves a guest's rows of [Ownable](#guests-and-owners) models to their account when they sign in. |
 | `token_env` | `API_TOKEN` | The environment variable with the shared token the `auth` middleware also accepts. |
+
+### Sessions on several servers
+
+With `file` or `memory` sessions, each server keeps its own, so a visitor whose requests reach two servers behind a load balancer is signed out on one of them. `"sessions": "database"` keeps sessions, API tokens, password reset tokens and the challenges of passkey sign-ins in one table of the project's [database](data.md), `kscript_sessions`, that every server reads:
+
+```json
+{ "http": { "auth": { "sessions": "database" } } }
+```
+
+The table is made the first time it is needed. To make it with the project's migrations instead, run `kscript publish sessions`: it writes the migration, sets `sessions` to `database` and `auto_create` to `false`, and `kscript db migrate` then makes the table.
+
+```sh
+kscript publish sessions
+kscript db migrate
+```
+
+Users stay where `users` says. A passkey challenge started on one server can be finished on another, but only once.
 
 The password rules are the `password` type's, under `types` (see [Types and validation](types.md)). `@register`, `@reset_password` and `->set_password` use them, and so do typed fields such as `password: password` in a `type`.

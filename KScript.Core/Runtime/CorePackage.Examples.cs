@@ -157,6 +157,8 @@ namespace KScript.Runtime
                 ("string->url_decode", "'a%20b%2Fc'->url_decode()"),
                 ("string->json", "'{ \"name\": \"Joan\" }'->json().name"),
                 ("string->yaml", "'name: Ann'->yaml().name"),
+                ("string->csv", "('name,age' + @char_of(10) + 'Ann,36')->csv()->first().name"),
+                ("list->to_csv", "[{ name: 'Ann', age: 36 }]->to_csv()"),
                 ("string->to_number", "'3.5'->to_number() * 2"),
                 ("string->to_int", "'42'->to_int() + 1"),
                 ("string->to_bool", "'yes'->to_bool()"),
@@ -217,6 +219,8 @@ namespace KScript.Runtime
                 ("@format_percent", "@format_percent(0.256, decimals: 1)"),
                 ("@format_currency", "@format_currency(19.99, currency: 'EUR', locale: 'fr')"),
                 ("@format_date", "@format_date('2026-11-19'->to_date(), style: 'long')"));
+            RegisterTextExamples(p);
+            RegisterDateExamples(p);
         }
     }
 }

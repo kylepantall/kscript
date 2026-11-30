@@ -55,8 +55,6 @@ namespace KScript.Language.Analysis
 
         private const string DurationType = "duration";
 
-        private static readonly System.Text.RegularExpressions.Regex DurationText =
-            new System.Text.RegularExpressions.Regex(@"^(?:\d+(?:\.\d+)?(?:ms|min|w|d|h|m|s))+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         private static readonly System.Text.RegularExpressions.Regex PlainNumber =
             new System.Text.RegularExpressions.Regex(@"^\d+(?:\.\d+)?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -69,18 +67,12 @@ namespace KScript.Language.Analysis
         {
             text = text?.Trim();
             if (string.IsNullOrEmpty(text)) return null;
-            if (DurationText.IsMatch(text)) return text;
+            if (text.Length > 0 && Lexer.DurationEnd(text, 0, text.Length) == text.Length) return text;
             return PlainNumber.IsMatch(text) && text.Trim('0', '.').Length > 0 ? text + "s" : null;
         }
 
         /// <summary>Text without the quotes around it, or null when it isn't one plain quoted string.</summary>
-        private static string Unquoted(string written)
-        {
-            written = written.Trim();
-            return written.Length >= 2 && written[0] is '\'' or '"' && written[^1] == written[0] && written.IndexOf(written[0], 1) == written.Length - 1
-                ? written.Substring(1, written.Length - 2)
-                : null;
-        }
+        private static string Unquoted(string written) => Quotes.TryUnquoteWhole(written, out string value) ? value : null;
 
         private void ReportDurationUnit(TextSpan span, string name, string duration, bool attribute = false) =>
             Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.DurationUnit,

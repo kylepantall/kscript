@@ -106,7 +106,7 @@ namespace KScript.Runtime
         {
             if (string.IsNullOrEmpty(type))
                 throw new ConventionException($"Native type {owner.Name} declares {where} without a type.");
-            string bare = type.EndsWith("[]", StringComparison.Ordinal) ? type[..^2] : type;
+            string bare = KScript.Syntax.Text.TypeText.ItemOf(type) ?? type;
             if (!BasicTypes.Contains(bare) && !bare.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_'))
                 throw new ConventionException($"Native type {owner.Name} declares {where} with type '{type}': a side is {string.Join(", ", BasicTypes)} or a native type's name.");
         }

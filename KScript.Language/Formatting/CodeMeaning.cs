@@ -194,7 +194,7 @@ namespace KScript.Language.Formatting
                     i = block.End;
                     continue;
                 }
-                if (c == '/' && CodeParser.RegexCanStart(value, i)
+                if (c == '/' && Lexer.RegexCanStart(value, i)
                     && Lexer.SlashPathLiteralEnd(value, i, value.Length) < 0
                     && Lexer.RegexEnd(value, i, value.Length) is int regexEnd && regexEnd > 0)
                 {

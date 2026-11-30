@@ -61,6 +61,12 @@ namespace KScript.Queueing
 
         public DateTime? FailedAt { get; set; }
 
+        /// <summary>The batch (@batch) the job belongs to, or that it was dispatched for as a then, catch or finally job.</summary>
+        public string BatchId { get; set; }
+
+        /// <summary>True for a batch's then, catch or finally job, which doesn't count towards the batch.</summary>
+        public bool BatchCallback { get; set; }
+
         /// <summary>The options a retry needs, from the job type.</summary>
         internal JobOptions Options => new JobOptions { Tries = Tries, Backoff = Backoff, Timeout = Timeout, RetryOn = RetryOn, FailOn = FailOn };
 
@@ -122,13 +128,15 @@ namespace KScript.Queueing
                 ["last_error"] = LastError,
                 ["failed_at"] = Time(FailedAt),
             };
+            if (BatchId != null) map["batch_id"] = BatchId;
+            if (BatchCallback) map["batch_callback"] = true;
             return map;
         }
 
         public string ToJson() => Values.ToJson(ToMap());
 
         public static QueuedJob FromJson(string json) =>
-            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", "Json");
+            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", ErrorTypes.Json);
 
         public static QueuedJob FromMap(Dictionary<string, object> map)
         {
@@ -157,6 +165,8 @@ namespace KScript.Queueing
                 Chain = Get("chain") is List<object> c ? c.OfType<Dictionary<string, object>>().ToList() : new List<Dictionary<string, object>>(),
                 LastError = Get("last_error") as Dictionary<string, object>,
                 FailedAt = ParseTime(Get("failed_at")),
+                BatchId = Str("batch_id"),
+                BatchCallback = Get("batch_callback") is true,
             };
         }
 
@@ -174,14 +184,11 @@ namespace KScript.Queueing
             ["available_at"] = AvailableAt,
             ["failed_at"] = FailedAt,
             ["error"] = LastError,
+            ["batch_id"] = BatchId,
         };
 
         private static object Time(DateTime? time) => time?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
-        private static DateTime? ParseTime(object value) => value switch
-        {
-            string s when DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime parsed) => parsed,
-            _ => null,
-        };
+        private static DateTime? ParseTime(object value) => value is string s ? Dates.ReadStored(s) : null;
     }
 }

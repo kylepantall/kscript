@@ -52,14 +52,10 @@ namespace KScript.Runtime
     {
         /// <summary>The built-in types an extend block can name. Packages' own types (file, response, ...) work too.</summary>
         public static IEnumerable<string> BuiltInTypes =>
-            new[] { "string", "number", "bool", "list", "map", "fn", "date" }.Concat(KScript.Metadata.NativeTypes.Names);
+            KScript.Metadata.BasicTypes.All.Select(t => t.ExtendsAs).Where(r => r != null).Distinct().Concat(KScript.Metadata.NativeTypes.Names);
 
         /// <summary>The receiver an extend block's type means: int and float are numbers.</summary>
-        public static string Receiver(string type) => type switch
-        {
-            "int" or "float" => KType.Number,
-            _ => type,
-        };
+        public static string Receiver(string type) => KScript.Metadata.BasicTypes.Get(type)?.ExtendsAs ?? type;
 
         /// <summary>Runs an &lt;extend&gt;: checks it and registers its methods on the module.</summary>
         public static void Declare(ElementRun run)
@@ -68,13 +64,13 @@ namespace KScript.Runtime
             bool code = module.IsCode;
             if (run.Element.Parent != module.Root && !module.IsPackageRoot)
             {
-                throw run.Error(code ? "extend goes at the top level of a file, not inside a block." : "<extend> must be a direct child of <kscript>.", null, "Syntax");
+                throw run.Error(code ? "extend goes at the top level of a file, not inside a block." : "<extend> must be a direct child of <kscript>.", null, ErrorTypes.Syntax);
             }
 
             string type = run.Raw("type")?.Trim();
             if (string.IsNullOrEmpty(type))
             {
-                throw run.Error(code ? "Write the type to add methods to: extend date { }." : "<extend> needs a type, such as <extend type=\"date\">.", "type", "Syntax");
+                throw run.Error(code ? "Write the type to add methods to: extend date { }." : "<extend> needs a type, such as <extend type=\"date\">.", "type", ErrorTypes.Syntax);
             }
 
             RecordType declared = run.Scope.TryGet(type, out object value) ? value as RecordType : null;
@@ -83,13 +79,13 @@ namespace KScript.Runtime
             {
                 string close = Values.Closest(type, KnownTypes(run.Interpreter));
                 throw run.Error($"There is no type called {type} to extend." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                    + $" Extend a built-in type ({string.Join(", ", BuiltInTypes)}), a package's type such as file, or a type declared in this file or one it imports.", "type", "Name");
+                    + $" Extend a built-in type ({string.Join(", ", BuiltInTypes)}), a package's type such as file, or a type declared in this file or one it imports.", "type", ErrorTypes.Name);
             }
 
             foreach (MarkupNode node in run.Element.Children)
             {
                 if (node is MarkupText text && !text.IsWhitespace)
-                    throw run.Error(code ? $"extend {type} {{ }} holds fn methods only." : "<extend> holds <fn> elements only.", null, "Syntax");
+                    throw run.Error(code ? $"extend {type} {{ }} holds fn methods only." : "<extend> holds <fn> elements only.", null, ErrorTypes.Syntax);
                 if (node is not MarkupElement e) continue;
                 if (e.Name != "fn")
                 {
@@ -127,7 +123,7 @@ namespace KScript.Runtime
         }
 
         private static KScriptException Located(ElementRun run, MarkupElement e, string message) =>
-            new KScriptException(message, "Syntax") { Offset = e.NameSpan.Start };
+            new KScriptException(message, ErrorTypes.Syntax) { Offset = e.NameSpan.Start };
 
         private static string Article(string receiver) =>
             receiver.Length > 0 && "aeio".Contains(char.ToLowerInvariant(receiver[0])) ? "An " + receiver : "A " + receiver;

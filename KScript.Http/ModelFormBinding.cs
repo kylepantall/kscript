@@ -16,7 +16,7 @@ internal sealed record ModelFormBinding(string Model, string Owner, HashSet<stri
         var binding = new ModelFormBinding(run.VariableName("model"), run.VariableName("owner"),
             NameList.Names(run.RequiredRaw("fields")).ToHashSet(StringComparer.Ordinal));
         if (binding.Fields.Count == 0 || binding.Fields.Overlaps(new[] { "_token", "_key", "_return" }))
-            throw run.Error("List the model fields the form may edit. _token, _key and _return are reserved.", "fields", "Config");
+            throw run.Error("List the model fields the form may edit. _token, _key and _return are reserved.", "fields", ErrorTypes.Config);
 
         var middleware = ctx.MiddlewareFor(run).ToList();
         middleware.Add(new MiddlewareRef("auth", "session", null));
@@ -55,7 +55,7 @@ internal sealed record ModelFormBinding(string Model, string Owner, HashSet<stri
         if (user?.GetValueOrDefault("id") is not object id) return Error(401, "Sign in to save this form.");
         var users = ctx.Auth.App.Users as ModelRecordStore;
         if (users?.Store.Name == Model && Fields.Overlaps(new[] { "email", "password", "password_hash" }))
-            throw new KScriptException("Use KScript.Auth to change sign-in details.", "Config");
+            throw new KScriptException("Use KScript.Auth to change sign-in details.", ErrorTypes.Config);
         ModelStore store = users?.Store.Name == Model ? users.Store : ModelStore.Load(call.Host, ctx.Auth.App.Root, Model, "ModelUpdate model");
         try
         {

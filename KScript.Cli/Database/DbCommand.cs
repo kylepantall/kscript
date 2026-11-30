@@ -20,24 +20,19 @@ namespace KScript.Databases
     /// </summary>
     public static class DbCommand
     {
-        public const string Usage = "kscript db diff [name] [--syntax kscript|xml]|migrate|rollback [--steps n]|status [--output text|json]|fresh [--seed]|seed [name] [--pretend] [--force] [--project folder]";
-
-        private static readonly string[] Valued = { "steps", "project", "output", "syntax", "name" };
+        public static string Usage => CliReference.Get("db").Usage;
 
         public static int Run(string[] args, TextWriter output, TextWriter error, string workingDirectory = null, string environment = null, TextReader input = null, bool? interactive = null, bool startup = false)
         {
             var cli = new CliOutput(output);
             var err = new CliOutput(error);
-            foreach (string arg in args)
-            {
-                if (CliFlags.Retired("db", arg) is string renamed) return BadUsage(err, renamed);
-            }
-            CliArgs a = CliArgs.Parse(args, Valued);
-            if (a.Positional.Count == 0 || a.Flag("help") == true || a.Flag("h") == true)
+            CliArgs a = CliReference.Parse("db", args);
+            if (CliReference.OptionProblem("db", a) is string problem) return BadUsage(err, problem);
+            if (a.Positional.Count == 0 || a.Has("help"))
             {
                 output.WriteLine("Usage: " + Usage);
                 output.WriteLine("Migrations are in database/migrations, seeders in database/seeders. kscript db diff writes a migration from the models.");
-                return a.Positional.Count == 0 && a.Flag("help") != true && a.Flag("h") != true ? ExitCodes.Usage : ExitCodes.Ok;
+                return a.Has("help") ? ExitCodes.Ok : ExitCodes.Usage;
             }
             string action = a.Positional[0];
             string folder = Path.GetFullPath(a.Value("project") ?? workingDirectory ?? WorkingFolder.Current);

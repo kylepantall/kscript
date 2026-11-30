@@ -316,7 +316,7 @@ namespace KScript.Language.Tests
             string text = "import KScript.Http\n" + RouteComponent.Replace("EXPRESSION", $"@route({argument})");
             DocumentAnalysis analysis = Service.Analyze(text, Path.Combine(Site, RouteComponentFile));
             Diagnostic problem = Assert.Single(analysis.Errors, d => d.Code == DiagnosticCodes.TypeMismatch);
-            Assert.Contains("nonempty route name", problem.Message);
+            Assert.Contains("needs nonempty text", problem.Message);
         }
 
         [Theory]

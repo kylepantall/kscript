@@ -58,7 +58,7 @@ namespace KScript.Documents
                     s.ShowTitle = false;
                     break;
                 default:
-                    throw new KScriptException($"template: '{name}' isn't a template. Use {string.Join(", ", Names)}.", "Argument");
+                    throw new KScriptException($"template: '{name}' isn't a template. Use {string.Join(", ", Names)}.", ErrorTypes.Argument);
             }
             return s;
         }

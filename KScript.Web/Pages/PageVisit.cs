@@ -59,7 +59,7 @@ namespace KScript.Pages
         /// </summary>
         public static PageVisit Open(CallContext call, string path, Dictionary<string, object> options = null, string bearer = null)
         {
-            if (string.IsNullOrWhiteSpace(path)) throw call.Error("@visit() needs the address of a page, such as @visit('/') or @visit('/tasks').", "Argument");
+            if (string.IsNullOrWhiteSpace(path)) throw call.Error("@visit() needs the address of a page, such as @visit('/') or @visit('/tasks').", ErrorTypes.Argument);
             if (!path.StartsWith('/')) path = "/" + path;
             string start = call.Module?.Directory ?? call.Interpreter.Host.WorkingDirectory;
             Projects.ProjectConfig config = Projects.ProjectConfig.FindAndLoad(start);
@@ -77,7 +77,7 @@ namespace KScript.Pages
 
             var uri = new Uri(new Uri("http://localhost"), path);
             PageRoute route = site.Resolve(uri.AbsolutePath);
-            if (route.Kind != PageRoute.RouteKind.Page) throw call.Error($"@visit('{path}'): the site has no page at {uri.AbsolutePath}.", "NotFound");
+            if (route.Kind != PageRoute.RouteKind.Page) throw call.Error($"@visit('{path}'): the site has no page at {uri.AbsolutePath}.", ErrorTypes.NotFound);
             var request = new Dictionary<string, object>
             {
                 [RequestFields.Path.Name] = uri.AbsolutePath,
@@ -92,7 +92,7 @@ namespace KScript.Pages
             }
             catch (PageException ex)
             {
-                throw call.Error($"@visit('{path}'): the page didn't render. {ex.Message}", "Http");
+                throw call.Error($"@visit('{path}'): the page didn't render. {ex.Message}", ErrorTypes.Http);
             }
             visit.Html = result.Body;
             visit.Status = result.Status;
@@ -147,14 +147,14 @@ namespace KScript.Pages
                 string location = response.Status is >= 300 and < 400 ? response.Headers.GetValueOrDefault("Location") as string : null;
                 if (location == null || !location.StartsWith('/') || location.StartsWith("//", StringComparison.Ordinal))
                 {
-                    if (response.Status == 404) throw call.Error($"@visit('{Path}'): the site has no page at {Path} (its route answered 404).", "NotFound");
+                    if (response.Status == 404) throw call.Error($"@visit('{Path}'): the site has no page at {Path} (its route answered 404).", ErrorTypes.NotFound);
                     Html = response.Body ?? string.Empty;
                     return;
                 }
-                if (hops >= MaxRedirects) throw call.Error($"@visit('{Path}'): the page redirected more than {MaxRedirects} times.", "Http");
+                if (hops >= MaxRedirects) throw call.Error($"@visit('{Path}'): the page redirected more than {MaxRedirects} times.", ErrorTypes.Http);
                 Path = location;
                 response = Routed(call, "GET", location, null)
-                    ?? throw call.Error($"@visit(): {Path} redirected to {location}, which has no route.", "NotFound");
+                    ?? throw call.Error($"@visit(): {Path} redirected to {location}, which has no route.", ErrorTypes.NotFound);
             }
         }
 
@@ -187,7 +187,7 @@ namespace KScript.Pages
                     // press('enter', in: 'Search') or press([ctrl, s]) sends a keydown, as typing it would.
                     var keys = (call.Arg(0) is List<object> list ? list : new List<object> { call.Arg(0) }).Select(k => Values.ToStr(k).ToLowerInvariant()).ToList();
                     string key = keys.LastOrDefault(k => !KScript.Syntax.Markup.HandlerShorthands.ModifierKeys.Contains(k))
-                        ?? throw call.Error("->press() needs a key, such as press('enter') or press(['ctrl', 's']).", "Argument");
+                        ?? throw call.Error("->press() needs a key, such as press('enter') or press(['ctrl', 's']).", ErrorTypes.Argument);
                     var ev = new Dictionary<string, object>(StringComparer.Ordinal)
                     {
                         ["type"] = "keydown",
@@ -204,7 +204,7 @@ namespace KScript.Pages
                 {
                     string field = Values.ToStr(call.Arg(0)).TrimStart('$');
                     if (!Html.Contains($"data-ks-bind=\"{Values.HtmlEscape(field)}\"", StringComparison.Ordinal))
-                        throw call.Error($"->fill('{field}', ...): the page has no input bound to {field}.", "NotFound");
+                        throw call.Error($"->fill('{field}', ...): the page has no input bound to {field}.", ErrorTypes.NotFound);
                     binds[field] = call.Arg(1);
                     return true;
                 }
@@ -218,7 +218,7 @@ namespace KScript.Pages
         }
 
         private static string Label(CallContext call) =>
-            call.Arg(0) is string label && label.Trim().Length > 0 ? label.Trim() : throw call.Error($"{call.Display} needs the text of a button or link on the page, such as 'Add'.", "Argument");
+            call.Arg(0) is string label && label.Trim().Length > 0 ? label.Trim() : throw call.Error($"{call.Display} needs the text of a button or link on the page, such as 'Add'.", ErrorTypes.Argument);
 
         /// <summary>Runs the live handler of the element whose text is <paramref name="label"/> and puts its block's new HTML in the page.</summary>
         private void Fire(CallContext call, string eventName, string label, Dictionary<string, object> ev = null)
@@ -240,11 +240,11 @@ namespace KScript.Pages
             {
                 throw call.Error(label == null
                     ? (eventName == "submit" ? $"{call.Display}: the page has no form with on-{eventName}." : $"{call.Display}: nothing on the page has on-{eventName}.")
-                    : $"{call.Display}: nothing on the page with the text '{label}' has on-{eventName}.", "NotFound");
+                    : $"{call.Display}: nothing on the page with the text '{label}' has on-{eventName}.", ErrorTypes.NotFound);
             }
             (int start, string number, string args) = candidates[0];
             Match block = StartTag.Matches(Html).Where(t => t.Index < start && t.Groups[2].Value.Contains("data-ks-live=\"", StringComparison.Ordinal) && ElementEnd(t) > start)
-                .LastOrDefault() ?? throw call.Error($"{call.Display}: '{label}' isn't inside a live block, so it has nothing to run.", "Context");
+                .LastOrDefault() ?? throw call.Error($"{call.Display}: '{label}' isn't inside a live block, so it has nothing to run.", ErrorTypes.Context);
             Run(call, eventName, label, block, number, args, ev ?? new Dictionary<string, object> { ["type"] = eventName }, 0);
         }
 
@@ -287,7 +287,7 @@ namespace KScript.Pages
             }
             PageResult result = PageServer.HandleLive(site, json, new Dictionary<string, object>());
             Status = result.Status;
-            if (result.Status != 200) throw call.Error($"{call.Display} on '{label ?? eventName}' failed ({result.Status}): {result.Body}", "Http");
+            if (result.Status != 200) throw call.Error($"{call.Display} on '{label ?? eventName}' failed ({result.Status}): {result.Body}", ErrorTypes.Http);
             foreach (string key in blockBinds.Keys) binds.Remove(key);
             Html = Html[..block.Index] + result.Body + Html[blockEnd..];
             DeliverEvents(call, block.Index, source, hop);
@@ -364,7 +364,7 @@ namespace KScript.Pages
                 ["x-kscript-live"] = proof,
             };
             LocalResponse response = Routed(call, "POST", Path, json, extra)
-                ?? throw call.Error($"{call.Display}: {Path} has no route any more, so '{label ?? eventName}' has nothing to run.", "NotFound");
+                ?? throw call.Error($"{call.Display}: {Path} has no route any more, so '{label ?? eventName}' has nothing to run.", ErrorTypes.NotFound);
             Status = response.Status;
             if (response.Status is >= 200 and < 300 && response.Headers.GetValueOrDefault("X-KScript-Fragment") as string == "1")
             {
@@ -378,7 +378,7 @@ namespace KScript.Pages
                 FollowRedirects(call, response.Status is >= 300 ? response : Routed(call, "GET", Path, null) ?? response);
                 return false;
             }
-            throw call.Error($"{call.Display} on '{label ?? eventName}' failed ({response.Status}): {response.Body}", "Http");
+            throw call.Error($"{call.Display} on '{label ?? eventName}' failed ({response.Status}): {response.Body}", ErrorTypes.Http);
         }
 
         /// <summary>The text of the &lt;label&gt; an element is inside, or null.</summary>
@@ -400,7 +400,7 @@ namespace KScript.Pages
                 string classes = System.Net.WebUtility.HtmlDecode(Attribute(tag, "class") ?? string.Empty);
                 return classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(c => (object)c).ToList();
             }
-            throw call.Error($"{call.Display}: nothing on the page has the text '{label}'.", "NotFound");
+            throw call.Error($"{call.Display}: nothing on the page has the text '{label}'.", ErrorTypes.NotFound);
         }
 
         private static string Attribute(Match tag, string name) =>

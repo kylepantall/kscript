@@ -17,9 +17,6 @@ namespace KScript.Language.Analysis
         /// <summary>The built-in types, the semantic ones included: a &lt;type&gt; can't take these names.</summary>
         private static IEnumerable<string> SemanticTypeNames => KScript.Metadata.NativeTypes.Names;
 
-        /// <summary>The first native types, whose names ignore case (Handle is handle), as they always have.</summary>
-        private static readonly string[] FirstNativeTypes = { "email", "password", "handle", "uuid", "regex" };
-
         /// <summary>Text types: a refinement of one reads raw words. port is a number, so it isn't one.</summary>
         private static bool IsTextRoot(string root) => root == "string" || (KScript.Metadata.NativeTypes.IsNative(root) && root != "port");
 
@@ -93,16 +90,46 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// The fix for a name an imported component declares inside its block: move the declaration to its own file,
+        /// import that in the component, and here. Null when no imported component holds the name.
+        /// </summary>
+        private QuickFix[] NestedElsewhereFix(string name)
+        {
+            if (result.Path == null || !IsCode || importedMarkup == null) return null;
+            foreach ((string path, MarkupDocument doc) in importedMarkup)
+            {
+                MarkupElement nested = doc?.DescendantElements().FirstOrDefault(e => ComponentScript.IsNestedDeclaration(e) && e.GetAttributeValue("name")?.Trim() == name);
+                if (nested == null || files.ReadText(path) is not string text) continue;
+                string target = MoveTarget(nested, path);
+                if (target == null || files.FileExists(target)) return null;
+                TextChange import = DeclarationMove.ImportChange(result.Markup, DeclarationMove.Relative(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(result.Path)), target));
+                QuickFix fix = DeclarationMove.Fix($"Move {name} to {ProjectRelative(target)}", path, new SourceText(text), doc, nested, target, sourceIsCurrent: false, new[] { import });
+                return fix == null ? null : new[] { fix };
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Where a declaration moves to have a file of its own: types/, models/ or errors/ of the project (by
+        /// kscript.json's paths), named after it. Null outside a project.
+        /// </summary>
+        private string MoveTarget(MarkupElement declaration, string from)
+        {
+            string name = declaration.GetAttributeValue("name")?.Trim().TrimStart('$');
+            KScript.Projects.ProjectConfig config = ProjectFor(out string projectDir);
+            if (projectDir == null || string.IsNullOrEmpty(name)) return null;
+            string folder = DeclarationMove.Folder(declaration);
+            string ext = from.EndsWith(".ks.xml", StringComparison.OrdinalIgnoreCase) ? ".ks.xml" : System.IO.Path.GetExtension(from);
+            return System.IO.Path.GetFullPath(System.IO.Path.Combine(projectDir, (config?.PathFor(folder) ?? folder).Trim('/', '\\'), KebabName(name) + ext));
+        }
+
+        /// <summary>
         /// A type named where a value is declared (<c>sku: Sku</c>, <c>fn f(p: Percent)</c>) uses the import that brought it
         /// in, so the import isn't reported as unused and go to definition works on the name.
         /// </summary>
         private void ReferenceImportedType(string text, TextSpan span)
         {
-            string name = TypeInference.WithoutTypeArguments(text ?? string.Empty).Trim().TrimEnd('?').TrimEnd();
-            while (name.EndsWith("[]", StringComparison.Ordinal))
-            {
-                name = name.Substring(0, name.Length - 2).TrimEnd();
-            }
+            string name = TypeText.Bare(TypeInference.WithoutTypeArguments(text ?? string.Empty));
             Symbol symbol = result.Symbols.FirstOrDefault(s => s.SourcePath != null && s.Kind == SymbolKind.Constant && s.Name == name);
             if (symbol != null)
             {
@@ -112,8 +139,12 @@ namespace KScript.Language.Analysis
 
         /// <summary>A &lt;type&gt;, or a KScript.Data &lt;model&gt; (a type whose records are kept in a table).</summary>
         private bool IsTypeElement(MarkupElement e) =>
-            (IsKScriptElementName(e, "type") && catalog.GetElement("type")?.Package == "KScript.Core")
-            || IsModelElement(e);
+            (IsKScriptElementName(e, "type") && catalog.GetElement("type")?.Role == ElementRole.Type)
+            || IsModelElement(e)
+            || IsEventElement(e);
+
+        private bool IsEventElement(MarkupElement e) =>
+            IsKScriptElementName(e, "event") && catalog.GetElement("event")?.Role == ElementRole.Event;
 
         private sealed class LiteralVocabulary
         {
@@ -234,10 +265,9 @@ namespace KScript.Language.Analysis
                 : RefinementProblem(type.Name, word, "string", type.Shape.LiteralRules.Select(rule => (rule, (object)word)));
 
         private bool IsModelElement(MarkupElement e) =>
-            IsKScriptElementName(e, "model") && catalog.GetElement("model")?.Package == "KScript.Data";
+            IsKScriptElementName(e, "model") && catalog.GetElement("model")?.Role == ElementRole.Model;
 
-        private static bool IsBuiltInTypeName(string name) =>
-            BuiltInTypes.Contains(name, StringComparer.OrdinalIgnoreCase) || FirstNativeTypes.Contains(name, StringComparer.OrdinalIgnoreCase) || KScript.Metadata.NativeTypes.IsNative(name);
+        private static bool IsBuiltInTypeName(string name) => KType.IsBuiltInName(name);
 
         /// <summary>The built-in type a name means, in its own case: Handle is handle, but Color is a script's own type.</summary>
         private static string BuiltInTypeName(string name) => KScript.Metadata.NativeTypes.IsNative(name) ? name : name.ToLowerInvariant();
@@ -254,7 +284,7 @@ namespace KScript.Language.Analysis
                 return null;
             }
             string name = TypeInference.WithoutTypeArguments(bases[0]);
-            if (name.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(name))
             {
                 return "list";
             }
@@ -294,14 +324,10 @@ namespace KScript.Language.Analysis
             {
                 return null;
             }
-            string t = type.Trim();
-            if (t.EndsWith("?", StringComparison.Ordinal))
-            {
-                t = t.Substring(0, t.Length - 1).TrimEnd();
-            }
+            string t = TypeText.WithoutOptional(type);
             bool hasArgs = t.Contains('(');
             t = TypeInference.WithoutTypeArguments(t);
-            if (t.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(t))
             {
                 return null;
             }
@@ -366,9 +392,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckRawListItems(DecodedText value, string type, Scope scope, int offset)
         {
-            string t = type.Trim();
-            if (!t.EndsWith("[]", StringComparison.Ordinal) || t[..^2].TrimEnd().EndsWith("[]", StringComparison.Ordinal)
-                || RawTextKindOf(t[..^2], scope, offset) is not string itemKind || Interpreter.RawListItems(value.Value) is not List<string> items)
+            string itemType = type.TrimEnd().EndsWith('?') ? null : TypeText.ItemOf(type);
+            if (itemType == null || TypeText.IsList(itemType)
+                || RawTextKindOf(itemType, scope, offset) is not string itemKind || Interpreter.RawListItems(value.Value) is not List<string> items)
             {
                 return false;
             }
@@ -399,7 +425,7 @@ namespace KScript.Language.Analysis
             }
             foreach ((string text, TextSpan span) in raw)
             {
-                CheckLiteralFits(text, t[..^2], span, scope, offset, raw: true);
+                CheckLiteralFits(text, itemType, span, scope, offset, raw: true);
             }
             foreach (DecodedText item in evaluated)
             {
@@ -431,9 +457,9 @@ namespace KScript.Language.Analysis
 
         private string LiteralProblem(object literal, string type, Scope scope, int offset)
         {
-            string t = type.Trim().TrimEnd('?').TrimEnd();
+            string t = TypeText.WithoutOptional(type);
             string name = TypeInference.WithoutTypeArguments(t);
-            if (name.EndsWith("[]", StringComparison.Ordinal))
+            if (TypeText.IsList(name))
             {
                 return null;
             }

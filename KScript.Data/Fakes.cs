@@ -21,7 +21,7 @@ namespace KScript.Data
         public static Record Make(CallContext call, ModelInfo model, Dictionary<string, object> given, int depth = 0)
         {
             if (depth > MaxDepth)
-                throw new KScriptException($"Can't make a fake {model.Name}: its required relations go round in a circle. Give one of them yourself.", "Argument");
+                throw new KScriptException($"Can't make a fake {model.Name}: its required relations go round in a circle. Give one of them yourself.", ErrorTypes.Argument);
             int n = Counters.AddOrUpdate(model, 1, (_, last) => last + 1);
             var values = new Dictionary<string, object>(given, StringComparer.Ordinal);
             foreach (Relation r in model.Relations.Values.Where(r => r.Kind == RelationKind.BelongsTo && !r.Optional))

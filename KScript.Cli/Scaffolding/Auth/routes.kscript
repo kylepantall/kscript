@@ -18,7 +18,16 @@ Group(middleware: guest) {
   Post(path: /reset-password, to: @accounts.reset)
 {{/unless}}
 }
+{{#unless passkeys}}
+// The link in the verify-your-email message. Add verified to a route's
+// middleware to let only people who followed it through.
+Get(path: /email/verify/{token}, to: @accounts.verify, name: "verification.verify")
+{{/unless}}
 Group(middleware: auth) {
   Get(path: /account, view: 'auth/account', name: "account")
+{{#unless passkeys}}
+  Get(path: /email/verify, to: @accounts.show_verify_notice, name: "verification.notice")
+  Post(path: /email/verification-notification, to: @accounts.resend_verification, middleware: throttle:6)
+{{/unless}}
   Post(path: /logout, to: @accounts.sign_out, name: "logout")
 }

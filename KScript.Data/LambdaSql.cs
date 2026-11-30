@@ -46,14 +46,14 @@ namespace KScript.Data
         public static SqlExpr Compile(ICallable fn, ModelInfo model, Interpreter interpreter, string method)
         {
             if (fn is not Lambda lambda)
-                throw new KScriptException($"->{method}() needs a condition written as a lambda, such as fn(u) => $u.age >= 18, so it can run in the database. A function declared with fn name() can't be turned into SQL.", "Argument");
+                throw new KScriptException($"->{method}() needs a condition written as a lambda, such as fn(u) => $u.age >= 18, so it can run in the database. A function declared with fn name() can't be turned into SQL.", ErrorTypes.Argument);
             if (lambda.Node.Parameters.Count != 1)
-                throw new KScriptException($"The condition in ->{method}() takes one parameter, the row: fn(u) => $u.active.", "Argument");
+                throw new KScriptException($"The condition in ->{method}() takes one parameter, the row: fn(u) => $u.active.", ErrorTypes.Argument);
             return new LambdaSql(lambda, model, interpreter).Condition(lambda.Node.Body);
         }
 
         private KScriptException Cannot(ExprNode node, string why) =>
-            new KScriptException($"The condition {Text(node)} can't run in the database: {why}", "Query");
+            new KScriptException($"The condition {Text(node)} can't run in the database: {why}", ErrorTypes.Query);
 
         /// <summary>The part of the lambda as written, such as '$u.name->reverse()'.</summary>
         private string Text(ExprNode node)

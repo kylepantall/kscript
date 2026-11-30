@@ -81,11 +81,11 @@ namespace KScript.UI
             }
             catch (Exception ex) when (MissingLibrary(ex))
             {
-                throw new KScriptException(MissingLibraryMessage, "UI");
+                throw new KScriptException(MissingLibraryMessage, ErrorTypes.UI);
             }
             catch (Exception ex) when (NoDisplay(ex))
             {
-                throw new KScriptException(NoDisplayMessage, "UI");
+                throw new KScriptException(NoDisplayMessage, ErrorTypes.UI);
             }
         }
 
@@ -502,7 +502,7 @@ namespace KScript.UI
             if (string.IsNullOrWhiteSpace(colour)) return null;
             if (brushes.TryGetValue(colour, out IBrush brush)) return brush;
             if (!Color.TryParse(colour.Trim(), out Color c))
-                throw new KScriptException($"'{colour}' isn't a colour. Use a name such as teal, or #rrggbb.", "Value");
+                throw new KScriptException($"'{colour}' isn't a colour. Use a name such as teal, or #rrggbb.", ErrorTypes.Value);
             brush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(c);
             brushes[colour] = brush;
             return brush;
@@ -515,7 +515,7 @@ namespace KScript.UI
                 ? (Values.ToStr(o.TryGetValue("label", out object l) ? l : o["value"]), o["value"])
                 : (Values.ToStr(x), x)).ToList(),
             null => new List<(string, object)>(),
-            object other => throw new KScriptException($"<Select options> needs a list or a map, but got {Values.Describe(other)}.", "Type"),
+            object other => throw new KScriptException($"<Select options> needs a list or a map, but got {Values.Describe(other)}.", ErrorTypes.Type),
         };
 
         #endregion

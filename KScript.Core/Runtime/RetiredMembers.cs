@@ -44,7 +44,9 @@ namespace KScript.Runtime
             ("color", "contrast", "Use ->contrast_ratio(other).", "contrast_ratio"),
             // One word for the mean everywhere: $list->average(), @average() and a query's ->average(column).
             ("query", "avg", "Use ->average(column).", "average"),
-            ("model", "avg", "Use ->average(column).", "average"));
+            ("model", "avg", "Use ->average(column).", "average"),
+            // One method takes the options: $url->with(path:, query:, fragment:) and $url->without(query, fragment).
+            ("url", "with_query", "Use ->with(query: values).", null));
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>
         public static IEnumerable<RetiredInfo> Named(string name) =>

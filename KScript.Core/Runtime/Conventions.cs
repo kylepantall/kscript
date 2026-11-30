@@ -45,6 +45,7 @@ namespace KScript.Runtime
         public static readonly IReadOnlyDictionary<string, string> ThingsInside = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["KScript.Data"] = "Migration",
+            ["KScript.Queue"] = "Schedule",
         };
 
         /// <summary>The names an argument that declares a variable may have: what is declared (name), a result (into), a caught error or import prefix (as), loop variables (each, at).</summary>
@@ -72,6 +73,7 @@ namespace KScript.Runtime
             "needs_rehash",                                    // $password->needs_rehash(hash)
             "can", "cannot",                                   // @can('edit', $post)
             "not",                                             // $flag->not(): the operator as a method, for pipes
+            "secure_equals",                                   // @secure_equals(a, b): are these two secrets the same?
         };
 
         /// <summary>The verb questions that may take no arguments: the value itself is what is asked about.</summary>
@@ -118,6 +120,9 @@ namespace KScript.Runtime
         /// work every time it is called, changes something, or gives a new value made from this one. Anything else with
         /// no arguments is a plain fact, and plain facts are fields.
         /// </summary>
+        /// <summary>The fences that are documents too: their document methods (<c>->html()</c>, <c>->pages()</c>) do the document's work.</summary>
+        private static readonly string[] FenceTypes = { KType.Markdown, KType.Latex };
+
         public static readonly IReadOnlyDictionary<string, string> ZeroArgumentMethods = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // The value in another form, worked out each time (like to_text and to_json).
@@ -136,19 +141,17 @@ namespace KScript.Runtime
             ["document->html"] = "writes the document as HTML",
             ["document->latex"] = "writes the document as LaTeX",
             ["document->markdown"] = "writes the document as Markdown",
-            ["markdown->html"] = "renders the Markdown as HTML",
-            ["markdown->latex"] = "renders the Markdown as LaTeX",
             ["type->schema"] = "builds the type's JSON Schema",
             ["error->chain"] = "walks the causes into a list",
             // Work that reads a file, a database, a queue or the network.
             ["file->read_text"] = "reads the file",
             ["file->read_lines"] = "reads the file",
+            ["file->read_bytes"] = "reads the file",
+            ["file->sha256"] = "reads and hashes the file",
             ["http_response->json"] = "parses the body",
             ["response->check"] = "throws unless the status is 2xx",
             ["document->pages"] = "lays the document out to count its pages",
             ["document->words"] = "counts the words in the text",
-            ["markdown->pages"] = "lays the Markdown out to count its pages",
-            ["markdown->words"] = "counts the words in the text",
             ["database->tables"] = "asks the database",
             ["queue->size"] = "asks the queue's driver",
             ["queue->waiting"] = "asks the queue's driver",
@@ -158,10 +161,11 @@ namespace KScript.Runtime
             ["logger->entries"] = "copies what a memory provider holds",
             // Actions.
             ["cache->clear"] = "removes every key",
-            ["queue->clear"] = "removes every waiting job",
             ["storage->clear"] = "deletes every file",
+            ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",
+            ["session->clear"] = "removes every value",
             ["logger->flush"] = "writes out what is held back",
         };
 
@@ -746,7 +750,8 @@ namespace KScript.Runtime
                     list.Add(m.Info);
                     if (fields.ContainsKey(m.Receiver + "." + m.Name))
                         Add(Said(package.Name, Show(m.Info), $"'{m.Receiver}.{m.Name}' is a field. A name is a field or a method of a type, never both."));
-                    else if (m.Info.MaxArgs == 0 && typesWithFields.Contains(m.Receiver) && !FieldsAreTheUsersOwn.Contains(m.Receiver) && !ConvertsOrAsks(m.Name) && !ZeroArgumentMethods.ContainsKey(key))
+                    else if (m.Info.MaxArgs == 0 && typesWithFields.Contains(m.Receiver) && !FieldsAreTheUsersOwn.Contains(m.Receiver) && !ConvertsOrAsks(m.Name) && !ZeroArgumentMethods.ContainsKey(key)
+                        && !(FenceTypes.Contains(m.Receiver) && ZeroArgumentMethods.ContainsKey(KType.Document + "->" + m.Name)))
                         Add(Said(package.Name, Show(m.Info), "it takes no arguments on a type that has fields, so it is a plain fact: make it a field (p.Field), or add it to Conventions.ZeroArgumentMethods with the work it does."));
                     SameMeaning(package.Name, m.Info, m.Receiver, meanings, Add);
                 }

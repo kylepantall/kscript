@@ -14,7 +14,7 @@ namespace KScript.Runtime
             if (fragment.Diagnostics.FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error) is Diagnostic error)
             {
                 LinePosition at = module.Source.GetPosition(error.Span.Start);
-                throw new KScriptException(error.Message, "Syntax") { File = module.Path, Line = at.Line + 1, Column = at.Character + 1 };
+                throw new KScriptException(error.Message, ErrorTypes.Syntax) { File = module.Path, Line = at.Line + 1, Column = at.Character + 1 };
             }
             Html = block.Value;
             Scope = scope;

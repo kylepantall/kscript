@@ -97,7 +97,7 @@ namespace KScript.Documents
                 case "margin":
                 {
                     double[] m = value.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(Units.Length).ToArray();
-                    if (m.Length == 0) throw new KScriptException("margin is empty. Give a size such as 2.5cm, or top/right/bottom/left sizes such as '2cm 2.5cm'.", "Argument");
+                    if (m.Length == 0) throw new KScriptException("margin is empty. Give a size such as 2.5cm, or top/right/bottom/left sizes such as '2cm 2.5cm'.", ErrorTypes.Argument);
                     // CSS order: all; vertical horizontal; top horizontal bottom; top right bottom left.
                     MarginTop = m[0];
                     MarginRight = m.Length > 1 ? m[1] : m[0];
@@ -118,9 +118,9 @@ namespace KScript.Documents
                     }
                     catch (KScriptException)
                     {
-                        throw new KScriptException($"size: '{value}' isn't a text size. Use a number of points from 4 to 72, such as 11.", "Argument");
+                        throw new KScriptException($"size: '{value}' isn't a text size. Use a number of points from 4 to 72, such as 11.", ErrorTypes.Argument);
                     }
-                    if (FontSize < 4 || FontSize > 72) throw new KScriptException($"size: {value} is too {(FontSize < 4 ? "small" : "big")} for body text. Use a number of points from 4 to 72, such as 11.", "Argument");
+                    if (FontSize < 4 || FontSize > 72) throw new KScriptException($"size: {value} is too {(FontSize < 4 ? "small" : "big")} for body text. Use a number of points from 4 to 72, such as 11.", ErrorTypes.Argument);
                     break;
                 case "line_height":
                     LineHeight = Units.Number(value, name);
@@ -145,7 +145,7 @@ namespace KScript.Documents
                     {
                         "numeric" or "number" or "numbers" => CitationStyle.Numeric,
                         "author-year" or "author_year" or "authoryear" => CitationStyle.AuthorYear,
-                        _ => throw new KScriptException($"citations: '{value}' isn't a citation style. Use numeric ([1]) or author-year ((Conway, 1970)).", "Argument"),
+                        _ => throw new KScriptException($"citations: '{value}' isn't a citation style. Use numeric ([1]) or author-year ((Conway, 1970)).", ErrorTypes.Argument),
                     };
                     break;
                 case "header":
@@ -161,7 +161,7 @@ namespace KScript.Documents
                     Language = value;
                     break;
                 default:
-                    throw new KScriptException($"'{name}' isn't a document setting. Use {string.Join(", ", Options)}.", "Argument");
+                    throw new KScriptException($"'{name}' isn't a document setting. Use {string.Join(", ", Options)}.", ErrorTypes.Argument);
             }
         }
 
@@ -195,19 +195,19 @@ namespace KScript.Documents
                 }
             }
             if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || n < 0)
-                throw new KScriptException($"'{text}' isn't a length. Use a number with a unit, such as 2.5cm, 20mm, 1in or 11pt.", "Argument");
+                throw new KScriptException($"'{text}' isn't a length. Use a number with a unit, such as 2.5cm, 20mm, 1in or 11pt.", ErrorTypes.Argument);
             return n * factor;
         }
 
         public static double Number(string text, string name)
         {
             if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || n <= 0)
-                throw new KScriptException($"{name}: '{text}' isn't a positive number.", "Argument");
+                throw new KScriptException($"{name}: '{text}' isn't a positive number.", ErrorTypes.Argument);
             return n;
         }
 
         public static bool Bool(string text, string name) =>
-            Values.ParseBool(text) ?? throw new KScriptException($"{name}: '{text}' should be true or false.", "Argument");
+            Values.ParseBool(text) ?? throw new KScriptException($"{name}: '{text}' should be true or false.", ErrorTypes.Argument);
 
         public static (double Width, double Height) Paper(string name) => name.ToLowerInvariant().Replace(" ", string.Empty) switch
         {
@@ -234,7 +234,7 @@ namespace KScript.Documents
                     // Reported below with the paper names.
                 }
             }
-            throw new KScriptException($"paper: '{name}' isn't a paper size. Use a4, a3, a5, b5, letter, legal, or a size such as '15cm x 20cm'.", "Argument");
+            throw new KScriptException($"paper: '{name}' isn't a paper size. Use a4, a3, a5, b5, letter, legal, or a size such as '15cm x 20cm'.", ErrorTypes.Argument);
         }
 
         public static FontFamily Family(string name) => name.ToLowerInvariant() switch
@@ -242,7 +242,7 @@ namespace KScript.Documents
             "serif" or "times" => FontFamily.Serif,
             "sans" or "sans-serif" or "helvetica" or "arial" => FontFamily.Sans,
             "mono" or "monospace" or "courier" => FontFamily.Mono,
-            _ => throw new KScriptException($"font: '{name}' isn't a font. Use serif (Times), sans (Helvetica) or mono (Courier).", "Argument"),
+            _ => throw new KScriptException($"font: '{name}' isn't a font. Use serif (Times), sans (Helvetica) or mono (Courier).", ErrorTypes.Argument),
         };
 
         public static PaperAlign Align(string name) => name.ToLowerInvariant() switch
@@ -251,7 +251,7 @@ namespace KScript.Documents
             "center" or "centre" => PaperAlign.Center,
             "right" => PaperAlign.Right,
             "justify" or "justified" => PaperAlign.Justify,
-            _ => throw new KScriptException($"align: '{name}' should be left, center, right or justify.", "Argument"),
+            _ => throw new KScriptException($"align: '{name}' should be left, center, right or justify.", ErrorTypes.Argument),
         };
 
         public static TableRules Rules(string name) => name.ToLowerInvariant() switch
@@ -259,7 +259,7 @@ namespace KScript.Documents
             "booktabs" or "lines" => TableRules.Booktabs,
             "grid" => TableRules.Grid,
             "none" => TableRules.None,
-            _ => throw new KScriptException($"rules: '{name}' should be booktabs (lines above, below and under the header), grid or none.", "Argument"),
+            _ => throw new KScriptException($"rules: '{name}' should be booktabs (lines above, below and under the header), grid or none.", ErrorTypes.Argument),
         };
 
         private static readonly Dictionary<string, string> Named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -277,7 +277,7 @@ namespace KScript.Documents
             if (t.StartsWith("#", StringComparison.Ordinal)) t = t.Substring(1);
             if (t.Length == 3) t = string.Concat(t.Select(c => $"{c}{c}"));
             if (t.Length == 6 && t.All(Uri.IsHexDigit)) return "#" + t.ToLowerInvariant();
-            throw new KScriptException($"'{text}' isn't a colour. Use #rrggbb (such as #1f4e79) or a name: {string.Join(", ", Named.Keys)}.", "Argument");
+            throw new KScriptException($"'{text}' isn't a colour. Use #rrggbb (such as #1f4e79) or a name: {string.Join(", ", Named.Keys)}.", ErrorTypes.Argument);
         }
 
         /// <summary>A #rrggbb colour as red, green and blue from 0 to 1.</summary>

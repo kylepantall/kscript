@@ -52,6 +52,29 @@ public class AITests
     }
 
     [Fact]
+    public void A_fake_model_from_a_script_replaces_the_real_one_and_keeps_the_prompts()
+    {
+        var real = new FakeModel();
+        string output = Run(real,
+            "<let name=\"fake\" value=\"@fake_llm(['Paris', { stars: 4 }])\" />" +
+            "<echo>{ @llm('Capital of France?') }</echo>" +
+            "<llm into=\"rating\" schema=\"{ stars: 'int 1-5' }\">Rate it</llm>" +
+            "<echo>{ $rating.stars } { $fake->count() } { $fake->prompts()->join(' / ') }</echo>");
+        Assert.Equal("Paris\n4 2 Capital of France? / Rate it\n", output);
+        Assert.Empty(real.Requests);
+    }
+
+    [Fact]
+    public void A_fake_model_needs_a_list_or_a_function_and_says_when_it_runs_out()
+    {
+        var error = Assert.Throws<KScriptException>(() => Run(new FakeModel(), "<do>@fake_llm('Paris')</do>"));
+        Assert.Contains("a list of answers, or a function", error.Message);
+        error = Assert.Throws<KScriptException>(() => Run(new FakeModel(), "<do>@fake_llm([])</do><echo>{ @llm('Hello?') }</echo>"));
+        Assert.Equal("AI", error.Type);
+        Assert.Contains("The last prompt was: Hello?", error.Message);
+    }
+
+    [Fact]
     public void Llm_asks_once_and_returns_the_answer()
     {
         var model = new FakeModel().Says("  Paris  ");
@@ -261,7 +284,8 @@ public class AITests
         Assert.Equal("{\"type\":\"array\"}", tool.Properties["l"].GetRawText());
         Assert.Equal("{\"type\":\"object\"}", tool.Properties["m"].GetRawText());
         Assert.Equal("{}", tool.Properties["a"].GetRawText());
-        Assert.Contains("YYYY-MM-DD", tool.Properties["d"].GetRawText());
+        // A tool parameter's schema is the one OpenAPI and structured output give the type.
+        Assert.Equal("{\"type\":\"string\",\"format\":\"date-time\"}", tool.Properties["d"].GetRawText());
     }
 
     [Fact]

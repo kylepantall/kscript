@@ -90,7 +90,7 @@ namespace KScript.Runtime
             }
             catch (JsonException ex)
             {
-                throw new KScriptException($"Not valid JSON: {ex.Message}", "Json");
+                throw new KScriptException($"Not valid JSON: {ex.Message}", ErrorTypes.Json);
             }
         }
 
@@ -141,7 +141,7 @@ namespace KScript.Runtime
             void CheckSize(int additional)
             {
                 if (maxBytes.HasValue && w.BytesCommitted + w.BytesPending + additional > maxBytes.Value)
-                    throw new KScriptException($"The JSON value exceeds {maxBytes.Value} bytes.", "Argument");
+                    throw new KScriptException($"The JSON value exceeds {maxBytes.Value} bytes.", ErrorTypes.Argument);
             }
             if (depth > 200) throw new KScriptException("The value is nested too deeply (or contains itself) to turn into JSON.");
             value = Unwrap(value);
@@ -248,7 +248,7 @@ namespace KScript.Runtime
             {
                 case double d: number = d; return true;
                 // 'NaN' and 'Infinity' are words, not numbers.
-                case string s when s.Trim().Length > 0 && double.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed):
+                case string s when KScript.Syntax.Text.NumberText.TryRead(s, out double parsed):
                     number = parsed; return true;
                 default: number = 0; return false;
             }
@@ -257,7 +257,7 @@ namespace KScript.Runtime
         public static double ToNumber(object value, string context)
         {
             if (TryNumber(value, out double d)) return d;
-            throw new KScriptException($"{context} needs a number, but got {Describe(value)}.", "Type");
+            throw new KScriptException($"{context} needs a number, but got {Describe(value)}.", ErrorTypes.Type);
         }
 
         /// <summary>The whole-number part, kept within what an int holds (a position past either end of any list).</summary>
@@ -271,7 +271,7 @@ namespace KScript.Runtime
         public static bool TryDate(string text, out DateTime date)
         {
             date = default;
-            return !TryNumber(text, out _) && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out date);
+            return Dates.TryRead(text, out date);
         }
 
         /// <summary>Moves a date, or says so when the result is outside the years a date can hold.</summary>
@@ -283,17 +283,12 @@ namespace KScript.Runtime
             }
             catch (ArgumentOutOfRangeException)
             {
-                throw new KScriptException("That is outside the dates KScript can hold (the years 1 to 9999).", "Argument");
+                throw new KScriptException("That is outside the dates KScript can hold (the years 1 to 9999).", ErrorTypes.Argument);
             }
         }
 
         /// <summary>yes/no, true/false, on/off and 1/0, as written in attributes like <c>const="yes"</c>.</summary>
-        public static bool? ParseBool(string text) => (text ?? string.Empty).Trim().ToLowerInvariant() switch
-        {
-            "yes" or "y" or "true" or "1" or "on" => true,
-            "no" or "n" or "false" or "0" or "off" or "" => false,
-            _ => null,
-        };
+        public static bool? ParseBool(string text) => KScript.Syntax.Text.FlagText.Read(text);
 
         public static string Describe(object value) => Unwrap(value) switch
         {
@@ -369,11 +364,11 @@ namespace KScript.Runtime
             if (TryNumber(a, out double x) && TryNumber(b, out double y)) return x.CompareTo(y);
             // true < 3 is what 1 < 2 < 3 comes to: a mistake, not a comparison.
             if (allowUnordered && ((a is bool && b is double) || (a is double && b is bool)))
-                throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", "Type");
+                throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", ErrorTypes.Type);
             if (allowUnordered && ((a is double && b is string) || (a is string && b is double))) return null;
             if (a is DateTime da && b is DateTime db) return da.CompareTo(db);
             if (a == null || b == null)
-                throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", "Type");
+                throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", ErrorTypes.Type);
             return string.Compare(ToStr(a), ToStr(b), StringComparison.Ordinal);
         }
 
@@ -442,18 +437,18 @@ namespace KScript.Runtime
                 {
                     string semantic = type.Trim().ToLowerInvariant();
                     if (SemanticTypes.TryConvert(semantic, value, out object converted, out string reason)) return converted;
-                    throw new KScriptException($"{what} {SemanticTypes.Mismatch(semantic, value, reason)}.", "Type");
+                    throw new KScriptException($"{what} {SemanticTypes.Mismatch(semantic, value, reason)}.", ErrorTypes.Type);
                 }
                 default:
                     if (SemanticTypes.IsSemantic(type.Trim()))
                     {
                         string native = type.Trim();
                         if (SemanticTypes.TryConvert(native, value, out object converted, out string reason)) return converted;
-                        throw new KScriptException($"{what} {SemanticTypes.Mismatch(native, value, reason)}.", "Type");
+                        throw new KScriptException($"{what} {SemanticTypes.Mismatch(native, value, reason)}.", ErrorTypes.Type);
                     }
-                    throw new KScriptException($"Unknown type '{type}' for {what}. Use one of: {string.Join(", ", DeclarableTypes)}.", "Type");
+                    throw new KScriptException($"Unknown type '{type}' for {what}. Use one of: {string.Join(", ", DeclarableTypes)}.", ErrorTypes.Type);
             }
-            throw new KScriptException($"{what} must be {Article(type)} {type}, but got {Describe(value)}.", "Type");
+            throw new KScriptException($"{what} must be {Article(type)} {type}, but got {Describe(value)}.", ErrorTypes.Type);
         }
 
         private static string Article(string word) => "aeiou".IndexOf(char.ToLowerInvariant(word[0])) >= 0 ? "an" : "a";

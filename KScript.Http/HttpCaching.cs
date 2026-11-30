@@ -43,11 +43,11 @@ namespace KScript.Http
                 bool ok = eq > 0 ? Timed.Contains(part[..eq]) && part[(eq + 1)..].Length > 0 && part[(eq + 1)..].All(char.IsDigit) : Flags.Contains(part);
                 if (!ok)
                 {
-                    throw new KScriptException($"'{raw}' isn't a Cache-Control directive. Use a number of seconds (300), {string.Join(", ", Flags)}, or {string.Join(", ", Timed.Select(t => t + "=seconds"))}.", "Http");
+                    throw new KScriptException($"'{raw}' isn't a Cache-Control directive. Use a number of seconds (300), {string.Join(", ", Flags)}, or {string.Join(", ", Timed.Select(t => t + "=seconds"))}.", ErrorTypes.Http);
                 }
                 parts.Add(part);
             }
-            if (parts.Count == 0) throw new KScriptException("Cache-Control needs at least one directive, such as 300 or no-store.", "Http");
+            if (parts.Count == 0) throw new KScriptException("Cache-Control needs at least one directive, such as 300 or no-store.", ErrorTypes.Http);
             if (number && !parts.Any(p => p == "public" || p == "private" || p == "no-store")) parts.Insert(0, "public");
             return string.Join(", ", parts.Distinct());
         }
@@ -92,7 +92,7 @@ namespace KScript.Http
             {
                 null or "" or "strong" => false,
                 "weak" => true,
-                _ => throw new KScriptException($"etag:{argument}: use etag, etag:strong or etag:weak.", "Http"),
+                _ => throw new KScriptException($"etag:{argument}: use etag, etag:strong or etag:weak.", ErrorTypes.Http),
             };
             HttpResponse response = next();
             if (!IsRead(request) || response.Status != 200) return response;
@@ -102,7 +102,7 @@ namespace KScript.Http
 
         public static HttpResponse SetCacheControl(string argument, Dictionary<string, object> request, Func<HttpResponse> next)
         {
-            if (string.IsNullOrWhiteSpace(argument)) throw new KScriptException("cache_control needs directives, such as cache_control:300 or cache_control:private;max-age=60.", "Http");
+            if (string.IsNullOrWhiteSpace(argument)) throw new KScriptException("cache_control needs directives, such as cache_control:300 or cache_control:private;max-age=60.", ErrorTypes.Http);
             string value = CacheControl(argument);
             HttpResponse response = next();
             bool cacheable = (response.Status >= 200 && response.Status < 300) || response.Status == 304;
@@ -164,7 +164,7 @@ namespace KScript.Http
         /// </summary>
         public static object EtagCommand(CallContext c)
         {
-            RequestContext ctx = RequestContext.Current(c.Host) ?? throw c.Error("@etag() works while kscript serve handles a request.", "Http");
+            RequestContext ctx = RequestContext.Current(c.Host) ?? throw c.Error("@etag() works while kscript serve handles a request.", ErrorTypes.Http);
             string tag = TagFor(c.Arg(0, "value"), c.Has(1, "weak") && Values.Truthy(c.Arg(1, "weak")));
             ctx.ResponseHeaders["ETag"] = tag;
             if (IsRead(ctx.Request) && Matches(BuiltInMiddleware.Header(ctx.Request, "if-none-match"), tag))

@@ -4,6 +4,7 @@ using KScript.Language.Catalog;
 using KScript.Syntax.Markup;
 using KScript.Syntax;
 using KScript.Syntax.Text;
+using KScript.Syntax.Grammar;
 
 namespace KScript.Language.Features
 {
@@ -14,40 +15,14 @@ namespace KScript.Language.Features
     /// </summary>
     public sealed partial class LanguageService
     {
-        /// <summary>Snippets for statements a .kscript file writes its own way; other elements get <see cref="CodeElementSnippet"/>.</summary>
-        private static readonly Dictionary<string, string> CodeStatementSnippets = new Dictionary<string, string>
-        {
-            ["if"] = "if ${1:condition} {\n\t$0\n}",
-            ["guard"] = "guard ${1:condition} else {\n\t${2:return}\n}",
-            ["elif"] = "elif ${1:condition} {\n\t$0\n}",
-            ["else"] = "else {\n\t$0\n}",
-            ["while"] = "while ${1:condition} {\n\t$0\n}",
-            ["for"] = "for ${1:item} in ${2:\\$list} {\n\t$0\n}",
-            ["fn"] = "fn ${1:name}($2) {\n\t$0\n}",
-            ["try"] = "try {\n\t$0\n} catch err {\n\t\n}",
-            ["catch"] = "catch err {\n\t$0\n}",
-            ["finally"] = "finally {\n\t$0\n}",
-            ["match"] = "match ${1:\\$value} {\n\t$0\n}",
-            ["type"] = "type ${1:Name} {\n\t${2:field}: ${3:string}\n}",
-            ["enum"] = "enum ${1:Name} { ${2:a}, ${3:b} }",
-            ["error"] = "error ${1:Name} {\n\t$0\n}",
-            ["extend"] = "extend ${1:string} {\n\tfn ${2:name}() => $0\n}",
-            ["policy"] = "policy for ${1:Post} {\n\tfn ${2:update}(user: User, ${3:post}: ${1:Post}) => $0\n}",
-            ["echo"] = "echo $0",
-            ["return"] = "return $0",
-            ["throw"] = "throw \"$0\"",
-            ["import"] = "import $0",
-            ["const"] = "const ${1:name} = $0",
-        };
+        /// <summary>The snippet for a statement a .kscript file writes its own way (from the Lexicon); other elements get <see cref="CodeElementSnippet"/>.</summary>
+        private static string CodeStatementSnippet(string name) => Lexicon.Statement(name)?.Snippet;
 
         /// <summary>Elements a .kscript statement can't start with: they're written another way (x = 3, name: type).</summary>
         private static readonly HashSet<string> NotCodeStatements = new HashSet<string> { "kscript", "do", "let", "set", "field", "case", "default", "call" };
 
         /// <summary>Words after which an expression starts (<c>echo ‸</c>, <c>if ‸</c>, <c>$a and ‸</c>).</summary>
-        private static readonly HashSet<string> ExpressionKeywordsBefore = new HashSet<string>
-        {
-            "echo", "return", "throw", "exit", "if", "elif", "while", "in", "step", "and", "or", "not", "eq", "ne", "lt", "le", "gt", "ge", "when", "const",
-        };
+        private static readonly HashSet<string> ExpressionKeywordsBefore = Lexicon.ValueWords.Append("const").ToHashSet(StringComparer.Ordinal);
 
         private static readonly Regex ImportNamesBefore = new Regex(@"^[ \t]*import[ \t]+((?:\w+[ \t]*,[ \t]*)*)\w*$", RegexOptions.Compiled);
         private static readonly Regex ImportFromAfter = new Regex(@"^\w*(?:[ \t]*,[ \t]*\w+)*[ \t]+from[ \t]+""([^""]*)""", RegexOptions.Compiled);
@@ -263,9 +238,13 @@ namespace KScript.Language.Features
                 return items;
             }
 
-            // A statement can start with an assignment or a call on a declared type.
+            // A component draws as a statement where it has a render; other declared types start an assignment or a call.
+            List<CompletionItem> components = ComponentStatementItems(analysis, parent, offset, replace);
+            items.AddRange(components);
+            var componentNames = ScriptComponents(analysis, offset).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
             Scope scope = analysis.ScopeAt(offset);
             items.AddRange(scope.VisibleAt(offset)
+                .Where(s => !componentNames.Contains(s.Name))
                 .Where(s => s.IsTypeDeclaration ? scope.Lookup(s.Name, offset) == s
                     : s.Kind is SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.LoopVariable)
                 .GroupBy(s => s.Name).Select(g => g.First())
@@ -280,6 +259,7 @@ namespace KScript.Language.Features
                     SortText = "1" + s.Name,
                 }));
             items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
+            items.AddRange(ProjectTypeCompletions(analysis, replace));
             return items;
         }
 
@@ -302,11 +282,11 @@ namespace KScript.Language.Features
                     || previous?.Name == "catch" && previous.Parent?.Name is "try" or "fn" or "type" or "model");
                 if (!e.Context.HasFlag(ElementContext.Script) || e.Planned || NotCodeStatements.Contains(e.Name)
                     || (e.Name == "catch" ? !attachedCatch : follows != followOn || !FitsHere(e, parent, previous))
-                    || NeedsImport(analysis, e.Package))
+                    || NeedsImport(analysis, e.Package) || OtherSurface(e, parent))
                 {
                     continue;
                 }
-                string snippet = CodeStatementSnippets.TryGetValue(e.Name, out string s) ? s : CodeElementSnippet(e);
+                string snippet = CodeStatementSnippet(e.Name) ?? CodeElementSnippet(e);
                 items.Add(new CompletionItem
                 {
                     Label = e.Name,

@@ -43,9 +43,6 @@ namespace KScript.Auth
         /// <summary>The abilities a new policy starts with.</summary>
         public static readonly IReadOnlyList<string> Standard = new[] { "create", "read", "update", "delete" };
 
-        /// <summary>The commands that ask a policy: their first argument is an ability, their second the record or model.</summary>
-        public static readonly IReadOnlyList<string> Commands = new[] { "can", "cannot", "authorize" };
-
         public const string SignIn = "Sign in first.";
 
         public static string NoPolicy(string model) =>
@@ -141,7 +138,7 @@ namespace KScript.Auth
             id = Values.Unwrap(id);
             object guest = id != null ? Owners.Parse(call, Values.ToStr(id)) : null;
             if (id != null && guest == null)
-                throw new KScriptException($"@acting_as_guest() takes a guest id, which is a Guest's key, not '{Values.ToStr(id)}'.", "Argument");
+                throw new KScriptException($"@acting_as_guest() takes a guest id, which is a Guest's key, not '{Values.ToStr(id)}'.", ErrorTypes.Argument);
             string text = id != null ? Values.ToStr(Values.Unwrap(guest)) : Owners.New(call);
             // Acting as a guest ends acting as a user, without standing in for the session: a request that sends the
             // session cookie of someone who signed in runs as them, as it would in a browser.
@@ -164,15 +161,15 @@ namespace KScript.Auth
             bool code = module.IsCode;
             string name = run.Raw("for")?.Trim();
             if (string.IsNullOrEmpty(name))
-                throw run.Error(code ? "Write the model the policy is for: policy for Post { }." : "<policy> needs a model, such as <policy for=\"Post\">.", "for", "Syntax");
+                throw run.Error(code ? "Write the model the policy is for: policy for Post { }." : "<policy> needs a model, such as <policy for=\"Post\">.", "for", ErrorTypes.Syntax);
             if (run.Element.Parent != module.Root)
-                throw run.Error(code ? "A policy goes at the top level of a file, not inside a block." : "<policy> must be a direct child of <kscript>.", null, "Syntax");
+                throw run.Error(code ? "A policy goes at the top level of a file, not inside a block." : "<policy> must be a direct child of <kscript>.", null, ErrorTypes.Syntax);
             if (!run.Scope.TryGet(name, out object value) || value is not RecordType model)
-                throw run.Error(PolicyRules.NoModel(name), "for", "Name");
+                throw run.Error(PolicyRules.NoModel(name), "for", ErrorTypes.Name);
 
             Registry registry = Registries.GetOrCreateValue(run.Interpreter);
             if (registry.ByModel.TryGetValue(model, out Policy existing) && existing.Element != run.Element)
-                throw run.Error($"{name} has two policies: at {existing.Where} and here. Keep one.", "for", "Syntax");
+                throw run.Error($"{name} has two policies: at {existing.Where} and here. Keep one.", "for", ErrorTypes.Syntax);
 
             var policy = new Policy(model, module, run.Element);
             foreach (MarkupNode node in run.Element.Children)
@@ -192,7 +189,7 @@ namespace KScript.Auth
         }
 
         private static KScriptException Located(MarkupElement e, string message) =>
-            new KScriptException(message, "Syntax") { Offset = e.NameSpan.Start };
+            new KScriptException(message, ErrorTypes.Syntax) { Offset = e.NameSpan.Start };
 
         /// <summary>
         /// The policy for a model: one a script that has run declared, else the one in the project's policies
@@ -242,7 +239,7 @@ namespace KScript.Auth
         {
             string name = Values.Unwrap(value) is BareWord word ? word.Name : Values.Unwrap(value) as string;
             if (string.IsNullOrWhiteSpace(name))
-                throw call.Error($"@{call.Name}() takes an ability's name first, such as @{call.Name}(update, $post).", "Argument");
+                throw call.Error($"@{call.Name}() takes an ability's name first, such as @{call.Name}(update, $post).", ErrorTypes.Argument);
             return name.Trim();
         }
 
@@ -252,10 +249,10 @@ namespace KScript.Auth
             target = Values.Unwrap(target);
             model = target is Record record ? record.Type : target as RecordType;
             if (model == null)
-                throw call.Error($"@{call.Name}() asks about a record or a model, such as @{call.Name}({ability}, $post) or @{call.Name}(create, Post), but got {Values.Describe(target)}.", "Argument");
-            Policy policy = Find(call.Interpreter, call.Module, model) ?? throw call.Error(PolicyRules.NoPolicy(model.Name), "Name");
+                throw call.Error($"@{call.Name}() asks about a record or a model, such as @{call.Name}({ability}, $post) or @{call.Name}(create, Post), but got {Values.Describe(target)}.", ErrorTypes.Argument);
+            Policy policy = Find(call.Interpreter, call.Module, model) ?? throw call.Error(PolicyRules.NoPolicy(model.Name), ErrorTypes.Name);
             if (!policy.Abilities.TryGetValue(ability, out UserFunction fn) || ability == Before)
-                throw call.Error(PolicyRules.NoAbility(model.Name, ability, policy.Abilities.Keys), "Name");
+                throw call.Error(PolicyRules.NoAbility(model.Name, ability, policy.Abilities.Keys), ErrorTypes.Name);
 
             object user = User(call.Host);
             if (policy.Abilities.TryGetValue(Before, out UserFunction before) && Run(call, before, user, null, out bool _) is bool decided)
@@ -292,8 +289,8 @@ namespace KScript.Auth
         {
             switch (Ask(call, ability, target, out RecordType model))
             {
-                case Verdict.Guest: throw call.Error(SignIn, "Unauthorized");
-                case Verdict.Denied: throw call.Error(PolicyRules.Denied(model.Name, ability, Values.Unwrap(target) is Record), "Forbidden");
+                case Verdict.Guest: throw call.Error(SignIn, ErrorTypes.Unauthorized);
+                case Verdict.Denied: throw call.Error(PolicyRules.Denied(model.Name, ability, Values.Unwrap(target) is Record), ErrorTypes.Forbidden);
             }
         }
     }

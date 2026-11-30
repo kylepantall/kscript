@@ -84,7 +84,7 @@ namespace KScript.Runtime
             string filters = type != null && type.ListFilters.Count > 0
                 ? $" The filters for a list of {type.Name} values are {string.Join(", ", type.ListFilters.Select(f => f.Name))}."
                 : items.Count > 0 && NativeTypeRegistry.Of(items[0]) is NativeType { ListFilters.Count: > 0 } first ? $" Filters such as {string.Join(", ", first.ListFilters.Select(f => f.Name))} work when every item is {first.Info.WithArticle}." : string.Empty;
-            throw c.Error($"'{what}' isn't a type or a filter of these items.{filters}", "Argument");
+            throw c.Error($"'{what}' isn't a type or a filter of these items.{filters}", ErrorTypes.Argument);
         }
     }
 }

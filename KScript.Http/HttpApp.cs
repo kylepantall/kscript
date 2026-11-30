@@ -72,7 +72,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));
@@ -169,7 +169,7 @@ namespace KScript.Http
         internal string FindView(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name.Replace('\\', '/').Split('/').Any(s => s == ".."))
-                throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", "Argument");
+                throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", ErrorTypes.Argument);
             return ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
         }
 
@@ -251,7 +251,7 @@ namespace KScript.Http
                 Module module = interpreter.Load(file.Path);
                 if (module.MainElementName != "Routes")
                 {
-                    throw new KScriptException($"{Path.GetFileName(file.Path)} is a route file, so it holds Routes {{ }} after import KScript.Http (or <KScript.Routes> in an XML file), not {(module.MainElement ?? module.Root).Name}.", "Http")
+                    throw new KScriptException($"{Path.GetFileName(file.Path)} is a route file, so it holds Routes {{ }} after import KScript.Http (or <KScript.Routes> in an XML file), not {(module.MainElement ?? module.Root).Name}.", ErrorTypes.Http)
                     { File = file.Path, Line = 1 };
                 }
                 ctx.File = file;
@@ -302,7 +302,7 @@ namespace KScript.Http
             bool live = PageServer.IsLiveRequest(request);
             if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
 
-            var (map, error) = await PageServer.ReadPageRequestAsync(request, live);
+            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
                 return ToPage(HttpResponse.Json(new Dictionary<string, object>
@@ -351,6 +351,7 @@ namespace KScript.Http
             request["method"] = "GET";
             request["body"] = string.Empty;
             request["form"] = new Dictionary<string, object>();
+            request[RequestFields.Files.Name] = new Dictionary<string, object>();
             return null;
         }
 
@@ -379,12 +380,14 @@ namespace KScript.Http
             request.TryAdd(RequestFields.Url.Name, request[RequestFields.Path.Name]);
             request.TryAdd(RequestFields.Query.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Form.Name, new Dictionary<string, object>());
+            request.TryAdd(RequestFields.Files.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Headers.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Cookies.Name, new Dictionary<string, object>());
             request.TryAdd(RequestFields.Body.Name, string.Empty);
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
             request[RequestFields.Params.Name] = new Dictionary<string, object>();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
+            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, DateTime.UtcNow);
         }
 
         private PageResult HandleHere(Dictionary<string, object> request)
@@ -561,7 +564,7 @@ namespace KScript.Http
                 var next = new NativeFunction("next", call => Next(call.Count > 0 ? call.Arg(0) as Dictionary<string, object> : null));
                 object result = interpreter.Call(middleware.Function, new object[] { request, next });
                 if (result == null)
-                    throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", "Http");
+                    throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", ErrorTypes.Http);
                 return HttpResponse.From(result);
             }
             catch (HttpAbortSignal abort)
@@ -572,7 +575,7 @@ namespace KScript.Http
         }
 
         /// <summary>The parameter names a controller can ask for, besides the route's {parameters}.</summary>
-        public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "input", "headers", "cookies" };
+        public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
         private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, Dictionary<string, object> request)
         {
@@ -587,6 +590,7 @@ namespace KScript.Http
                 ["body"] = request["json"] ?? request["body"],
                 ["query"] = request["query"],
                 ["form"] = request["form"],
+                ["files"] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new Dictionary<string, object>(),
                 ["input"] = request[RouteRequestFields.Input.Name],
                 ["headers"] = request["headers"],
                 ["cookies"] = request["cookies"],
@@ -649,7 +653,7 @@ namespace KScript.Http
                 {
                     throw new KScriptException(records.Count == 0
                         ? $"can: {route.Can} needs a model in the route {route.Pattern}: type a path parameter of the controller, such as fn {route.Can}(post: Post)."
-                        : $"can: {route.Can} can't tell which record to ask about: the route {route.Pattern} holds {string.Join(" and ", ctx.Bound.Keys)}. Call @authorize({route.Can}, ...) in the controller for the one you mean.", "Http");
+                        : $"can: {route.Can} can't tell which record to ask about: the route {route.Pattern} holds {string.Join(" and ", ctx.Bound.Keys)}. Call @authorize({route.Can}, ...) in the controller for the one you mean.", ErrorTypes.Http);
                 }
                 target = records[0];
             }
@@ -672,6 +676,7 @@ namespace KScript.Http
                     "json" or "body" => "The request body",
                     "query" => "The query string",
                     "form" => "The form",
+                    "files" => "The uploaded files",
                     "input" => "The request's input",
                     _ => $"The request's {p.Name}",
                 };
@@ -742,8 +747,38 @@ namespace KScript.Http
         private PageResult ErrorPage(KScriptException ex) =>
             PageServer.ErrorPage(new PageException(ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), !PageSite.HideErrorDetails);
 
+        private KScript.Caching.CacheStore throttleStore;
+
+        /// <summary>
+        /// The cache store the throttle middleware counts in when http.throttle.store is file or database, so the
+        /// counts last across restarts or are shared by every server. Null for memory: the counts below.
+        /// </summary>
+        internal KScript.Caching.CacheStore ThrottleStore
+        {
+            get
+            {
+                if (Settings.ThrottleStore is not ("file" or "database")) return null;
+                lock (throttle)
+                {
+                    if (throttleStore != null) return throttleStore;
+                    string app = AppFolders.CleanName(AppFolders.AppNameFor(projectRoot, null));
+                    return throttleStore = Settings.ThrottleStore == "file"
+                        ? new KScript.Caching.FileCacheStore("throttle", Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", "throttle"))
+                        : KScript.Caching.DatabaseCacheStore.For(projectRoot, app, "throttle");
+                }
+            }
+        }
+
         internal bool Throttle(string key, int limit, double seconds, out int remaining, out double retryAfter)
         {
+            if (ThrottleStore is KScript.Caching.CacheStore store)
+            {
+                DateTime at = Clock();
+                var (count, expires) = store.Hit("throttle:" + key, at.AddSeconds(seconds));
+                remaining = (int)Math.Max(0, limit - count);
+                retryAfter = expires is DateTime ends ? Math.Max(0, (ends - at).TotalSeconds) : 0;
+                return count <= limit;
+            }
             lock (throttle)
             {
                 DateTime now = Clock();

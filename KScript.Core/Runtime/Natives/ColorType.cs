@@ -144,7 +144,7 @@ namespace KScript.Runtime
         {
             if (Coerce(arg) is NativeText color) return color;
             string text = Values.ToStr(arg);
-            throw new KScriptException($"'{text}' isn't {Info.WithArticle}: {Parse(text).Reason}.", "Value");
+            throw new KScriptException($"'{text}' isn't {Info.WithArticle}: {Parse(text).Reason}.", ErrorTypes.Value);
         }
 
         private static double Luminance(NativeText color)

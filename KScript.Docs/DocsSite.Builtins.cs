@@ -15,24 +15,8 @@ namespace KScript.Docs
     /// </summary>
     public sealed partial class DocsSite
     {
-        /// <summary>The types that aren't native types: what each holds.</summary>
-        internal static readonly IReadOnlyDictionary<string, string> BasicTypeDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["string"] = "Text. Quoted with ' (as written) or \" (with `$name` and `{ }` filled in).",
-            ["int"] = "A whole number: `42`, `-7`. A number with a fraction isn't an int.",
-            ["float"] = "A number that may have a fraction: `0.5`, `3.14`.",
-            ["number"] = "Any number, whole or not.",
-            ["bool"] = "`true` or `false`.",
-            ["list"] = "A list of values: `[1, 2, 3]`. `T[]` is a list of T, such as `string[]`.",
-            ["map"] = "Names and values: `{ name: 'Joan', age: 82 }`.",
-            ["fn"] = "A function: a lambda `fn(x) => $x * 2`, or a declared function passed as `@name`.",
-            ["date"] = "A date and time: `@now()`, `@today()`, `'2026-11-19'->to_date()`.",
-            ["markdown"] = "A Markdown document, from a text block tagged `markdown`. See [Documents](/guide/documents).",
-            ["latex"] = "A LaTeX document, from a text block tagged `latex`. See [Documents](/guide/documents).",
-            ["formatted_file"] = "Source code from a text block tagged with a file type such as `ps1`, with `.extension` and `.text`.",
-            ["document"] = "A document built with KScript.Document, ready to save as PDF, Word, HTML or Markdown.",
-            ["any"] = "Any value. The type a field or parameter has when none is given.",
-        };
+        /// <summary>What a type that isn't a native type holds, from <see cref="BasicTypes"/>.</summary>
+        internal static string BasicTypeDescription(string type) => BasicTypes.Get(type)?.Description ?? string.Empty;
 
         private void AddBuiltinPages()
         {
@@ -59,7 +43,7 @@ namespace KScript.Docs
             sb.Append("<div class=\"table\"><table><thead><tr><th>Type</th><th>What it holds</th></tr></thead><tbody>");
             foreach (string type in basic)
             {
-                string description = BasicTypeDescriptions.GetValueOrDefault(type, string.Empty);
+                string description = BasicTypeDescription(type);
                 sb.Append($"<tr id=\"type-{Html.Slug(type)}\"><td>{TypeLink(type == KType.Any ? null : type).Replace(">any<", ">any<")}</td><td>{Html.Inline(description)}</td></tr>");
                 md.Append($"| `{type}` | {description} |\n");
                 Search.Add(new SearchEntry { Title = type, Url = "/reference/types#type-" + Html.Slug(type), Section = "Types", Kind = "type", Text = Shorten(Html.Text(Html.Inline(description))) });
@@ -197,7 +181,7 @@ namespace KScript.Docs
         #region A to Z
 
         /// <summary>The declarations whose options are listed in the index on their own, such as model's unique.</summary>
-        private static readonly string[] DeclarationElements = { "model", "type", "enum", "error", "job", "fn", "const", "extend", "component", "policy" };
+        private static readonly string[] DeclarationElements = { "model", "type", "enum", "error", "job", "fn", "const", "extend", "component", "policy", "event", "listener" };
 
         /// <summary>One entry of the A to Z index.</summary>
         internal sealed record IndexEntry(string Name, string Kind, string Url, string Description);
@@ -235,7 +219,7 @@ namespace KScript.Docs
             foreach (var v in Catalog.BuiltInVariables)
                 yield return new IndexEntry("$" + v.Key, "variable", "/reference/variables#var-" + Html.Slug(v.Key), v.Value.Description);
             foreach (string type in Values.DeclarableTypes)
-                yield return new IndexEntry(type, "type", "/reference/types#type-" + Html.Slug(type), NativeTypes.Get(type)?.Description ?? BasicTypeDescriptions.GetValueOrDefault(type, string.Empty));
+                yield return new IndexEntry(type, "type", "/reference/types#type-" + Html.Slug(type), NativeTypes.Get(type)?.Description ?? BasicTypeDescription(type));
             foreach (ErrorType e in ErrorTreeOrder())
                 yield return new IndexEntry(e.Name, "error type", "/reference/errors#error-" + Html.Slug(e.Name), e.Description);
             foreach (var (path, schema) in Settings())

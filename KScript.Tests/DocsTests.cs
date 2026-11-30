@@ -44,7 +44,7 @@ public sealed class DocsTests
         var api = site.Catalog.GetCommand("api");
         var options = api.Signatures.Single().Parameters.Single(p => p.Name == "options");
         Assert.Equal(KType.Map, options.Type);
-        Assert.Equal(new[] { "headers", "timeout", "retries", "retry_delay" }, options.Fields.Select(f => f.Name));
+        Assert.Equal(new[] { "headers", "timeout", "retries", "retry_delay", "encoding", "query" }, options.Fields.Select(f => f.Name));
         string html = site.Find("/reference/net").Body;
         Assert.Contains("href=\"#cmd-api-options\"", html);
         Assert.Contains("id=\"cmd-api-options\"", html);
@@ -257,7 +257,7 @@ public sealed class DocsTests
             if (NativeTypeRegistry.Get(type)?.GetType().Assembly == typeof(DocsTests).Assembly)
                 continue;
             Assert.Contains($"id=\"type-{Html.Slug(type)}\"", types);
-            Assert.True(KScript.Metadata.NativeTypes.Get(type) != null || DocsSite.BasicTypeDescriptions.ContainsKey(type), $"Say what a {type} holds in DocsSite.BasicTypeDescriptions.");
+            Assert.True(KScript.Metadata.NativeTypes.Get(type) != null || !string.IsNullOrEmpty(KScript.Metadata.BasicTypes.Get(type)?.Description), $"Say what a {type} holds in BasicTypes.");
         }
 
         string errors = Site.Value.Find("/reference/errors").Body;
@@ -1012,7 +1012,7 @@ public sealed class DocsTests
         Assert.Equal(200, status);
         Assert.Equal("42\n", json.GetProperty("output").GetString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("error").ValueKind);
-        Assert.Equal(0, json.GetProperty("exitCode").GetInt32());
+        Assert.Equal(0, json.GetProperty("exit_code").GetInt32());
 
         var (s2, j2) = Api(Request("POST", "/api/convert", "{\"code\":\"<echo>hi</echo>\",\"to\":\"kscript\"}"));
         Assert.Equal(200, s2);

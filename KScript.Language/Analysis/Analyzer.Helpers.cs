@@ -112,7 +112,7 @@ namespace KScript.Language.Analysis
         private Symbol NewVariable(string name, TextSpan span, MarkupElement element, SymbolKind kind, TypeShape shape)
         {
             Symbol symbol = new Symbol { Name = name, Kind = kind, DeclarationSpan = span, DeclaringElement = element, Shape = shape ?? TypeShape.Unknown };
-            symbol.IsTypeDeclaration = kind == SymbolKind.Constant && element?.Name is "type" or "model" or "enum" or "error" or "job";
+            symbol.IsTypeDeclaration = kind == SymbolKind.Constant && element?.Name is "type" or "model" or "enum" or "error" or "job" or "event";
             result.Symbols.Add(symbol);
             result.References.Add(new SymbolReference(symbol, span, true, true));
             return symbol;
@@ -454,7 +454,8 @@ namespace KScript.Language.Analysis
             }
             else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
             {
-                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />.");
+                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />.",
+                    ImportTypeFixes(TypeBase(type)));
             }
 
             if (report && def != null)
@@ -524,8 +525,7 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private static bool IsYes(string value) =>
-            value != null && new[] { "yes", "y", "true", "t", "1" }.Contains(value.Trim().ToLowerInvariant());
+        private static bool IsYes(string value) => FlagText.IsYes(value);
 
         private static TextSpan TrimmedSpan(DecodedText value)
         {
@@ -588,10 +588,10 @@ namespace KScript.Language.Analysis
 
         private static string TypeBase(string type)
         {
-            string t = TypeInference.WithoutTypeArguments(type.Trim()).TrimEnd('?').TrimEnd();
-            while (t.EndsWith("[]", StringComparison.Ordinal))
+            string t = TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(type.Trim()));
+            while (TypeText.ItemOf(t) is string item)
             {
-                t = t.Substring(0, t.Length - 2).TrimEnd();
+                t = item;
             }
             return t;
         }

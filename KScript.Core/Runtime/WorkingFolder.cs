@@ -62,7 +62,7 @@ namespace KScript.Runtime
         internal static KScriptException Missing(string path, Exception inner = null) => new KScriptException(
             (string.IsNullOrEmpty(path) ? "The folder kscript was started in" : $"The folder kscript was started in ({path})")
             + " no longer exists: it was deleted, moved or replaced. Go to a folder that exists (cd) and run the command again.",
-            "FileNotFound", inner);
+            ErrorTypes.FileNotFound, inner);
 
         /// <summary>True for the exceptions .NET throws when the working folder is gone.</summary>
         internal static bool IsMissingFolder(Exception ex) => ex is FileNotFoundException || ex is DirectoryNotFoundException || ex is IOException || ex is UnauthorizedAccessException;

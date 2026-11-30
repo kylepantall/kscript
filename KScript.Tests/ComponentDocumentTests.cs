@@ -180,6 +180,26 @@ public class ComponentDocumentTests
 
     private static string Fails(string latex) => Assert.Throws<KScriptException>(() => LatexBlocks.Parse(latex)).Message;
 
+    [Theory]
+    [InlineData("\\section{One}\n\\section*{Two}\\label{two} \\textbf{b} \\emph{e} 50\\% \\& \\LaTeX{} \\ldots here\\\\[2pt]next \\( \\alpha \\) $\\beta$ % \\nope\n\\[ \\frac{1}{2} \\]")]
+    [InlineData("\\begin{itemize}\n\\item A\n\\end{itemize}\n\\begin{align*} \\sum x \\end{align*}\n\\begin{verbatim}\\raw\\end{verbatim}\n\\medskip\\newpage")]
+    public void LatexTheCheckerPassesIsReadByTheParser(string latex)
+    {
+        Assert.Empty(LatexBlocks.Problems(latex));
+        LatexBlocks.Parse(latex);
+    }
+
+    [Theory]
+    [InlineData("A \\chapter{One}", "\\chapter")]
+    [InlineData("\\begin{tabular}{ll}a\\end{tabular}", "\\begin{tabular}")]
+    [InlineData("x \\^ y", "\\^")]
+    public void LatexTheCheckerRejectsIsRejectedByTheParser(string latex, string named)
+    {
+        var problem = Assert.Single(LatexBlocks.Problems(latex));
+        Assert.Equal(named, latex.Substring(problem.Start, problem.Length));
+        Assert.Equal(Fails(latex), problem.Message);
+    }
+
     [Fact]
     public void LatexSectionsNestAndStarredOnesHaveNoNumber()
     {

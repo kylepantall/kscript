@@ -75,7 +75,7 @@ public class StdlibNameConventionTests
             problems.AddRange(p.LogProviders.Keys.Select(v => Conventions.Color(p.Name, $"log provider {v}", v)));
             problems.AddRange(p.EchoFormats.Keys.Select(v => Conventions.Color(p.Name, $"echo format {v}", v)));
         }
-        problems.AddRange(NativeTypes.Names.Select(n => Conventions.Color(null, $"type {n}", n)));
+        // Native types are checked when they register (NativeTypeRegistry.Register).
         None(problems.Where(problem => problem != null), "Names say color (as CSS and the color type do); colour is for prose only:");
     }
 

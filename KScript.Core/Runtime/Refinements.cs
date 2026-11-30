@@ -36,7 +36,20 @@ namespace KScript.Runtime
     public sealed class TypeRules
     {
         /// <summary>The rules every type can have, as attributes of &lt;type&gt; and &lt;field&gt; and as type arguments.</summary>
-        public static readonly string[] Attributes = { "min", "max", "pattern", "one_of", "not" };
+        public static IReadOnlyList<string> Attributes => KScript.Syntax.Grammar.Lexicon.TypeRuleAttributes;
+
+        /// <summary>
+        /// Rules that ask the database (KScript.Data): <c>unique: Post.slug</c> (no record has the value yet) and
+        /// <c>exists: User.id</c> (a record has it). They are type arguments of a field, such as
+        /// <c>slug: string(unique: Post.slug)</c>, so a request type answers a duplicate with 422 naming the field.
+        /// </summary>
+        public static readonly string[] DatabaseRules = { "unique", "exists" };
+
+        /// <summary>
+        /// Checks a database rule: given the rule, its target (<c>Post.slug</c>) and the value, the problem or null.
+        /// KScript.Data sets it; without it, a database rule is an error that says to import KScript.Data.
+        /// </summary>
+        public static Func<Interpreter, Scope, Module, string, string, object, string> DatabaseCheck { get; set; }
 
         /// <summary>The plain rules and options by name: numbers, text, bools and lists.</summary>
         internal Dictionary<string, object> Options { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -87,11 +100,11 @@ namespace KScript.Runtime
                 if (name is "one_of" or "not")
                 {
                     value = PlainItems(attr.ValueText)
-                        ?? throw run.Error($"{name}=\"{attr.ValueText.Trim()}\" must list plain values, such as {name}=\"a, b\" or {name}=\"['a', 'b']\".", name, "Syntax");
+                        ?? throw run.Error($"{name}=\"{attr.ValueText.Trim()}\" must list plain values, such as {name}=\"a, b\" or {name}=\"['a', 'b']\".", name, ErrorTypes.Syntax);
                 }
                 options.Add(new KeyValuePair<string, object>(name, value));
             }
-            return FromOptions(options, out string error) ?? throw run.Error(error, "pattern", "Syntax");
+            return FromOptions(options, out string error) ?? throw run.Error(error, "pattern", ErrorTypes.Syntax);
         }
 
         private string Compile()
@@ -127,16 +140,16 @@ namespace KScript.Runtime
             switch (e.Name)
             {
                 case "validate":
-                    DecodedText test = e.GetAttribute("test")?.Value ?? throw run.Error($"<validate> needs a test: test=\"$value > 0\".", null, "Syntax");
+                    DecodedText test = e.GetAttribute("test")?.Value ?? throw run.Error($"<validate> needs a test: test=\"$value > 0\".", null, ErrorTypes.Syntax);
                     Validators.Add(new Validator(test, e.GetAttributeValue("message")));
                     return true;
                 case "normalize":
-                    if (!allowNormalize) throw run.Error($"<normalize> only goes in a type made with with=\"...\" from one other type, such as <type name=\"Slug\" with=\"string\">.", null, "Syntax");
-                    if (Normalize != null) throw run.Error($"A type can only have one <normalize>.", null, "Syntax");
-                    Normalize = e.GetAttribute("value")?.Value ?? throw run.Error($"<normalize> needs a value: value=\"$value->lower()\".", null, "Syntax");
+                    if (!allowNormalize) throw run.Error($"<normalize> only goes in a type made with with=\"...\" from one other type, such as <type name=\"Slug\" with=\"string\">.", null, ErrorTypes.Syntax);
+                    if (Normalize != null) throw run.Error($"A type can only have one <normalize>.", null, ErrorTypes.Syntax);
+                    Normalize = e.GetAttribute("value")?.Value ?? throw run.Error($"<normalize> needs a value: value=\"$value->lower()\".", null, ErrorTypes.Syntax);
                     if (run.Interpreter.GetParse(run.Module, Normalize, Interpreter.ParseMode.Expression).Root is LambdaNode lambda
                         && lambda.Parameters.Count != 1)
-                        throw Interpreter.Located(new KScriptException(CodeArguments.NormalizerArity, "Syntax"), run.Module, Normalize.ToSource(lambda.Span.Start));
+                        throw Interpreter.Located(new KScriptException(CodeArguments.NormalizerArity, ErrorTypes.Syntax), run.Module, Normalize.ToSource(lambda.Span.Start));
                     return true;
                 default:
                     return false;
@@ -150,6 +163,12 @@ namespace KScript.Runtime
         internal IEnumerable<string> Check(Interpreter interpreter, object value, Scope closure, Module module, Func<object, object> convert)
         {
             foreach (string problem in CheckPlain(value, convert, interpreter)) yield return problem;
+            foreach (string rule in DatabaseRules)
+            {
+                if (!Options.TryGetValue(rule, out object target) || target == null || value == null) continue;
+                if (DatabaseCheck == null) throw new KScriptException($"{rule}: asks the database, which needs import KScript.Data.", ErrorTypes.Import);
+                if (DatabaseCheck(interpreter, closure, module, rule, Values.ToStr(target), value) is string problem) yield return problem;
+            }
             foreach (Validator v in Validators)
             {
                 Scope s = closure.Child();
@@ -253,6 +272,9 @@ namespace KScript.Runtime
                 case IdentifierNode word:
                     // A bare word is its text, as for an enum: one_of: [small, large], algorithm: bcrypt.
                     return word.Name;
+                case MemberNode { DottedName: string dotted }:
+                    // A model's field, as unique: and exists: name one: Post.slug.
+                    return dotted;
                 case UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } n }:
                     return -double.Parse(n.Value, CultureInfo.InvariantCulture);
                 case ListNode list:
@@ -311,7 +333,7 @@ namespace KScript.Runtime
             message = null;
             if (value is DateTime date)
             {
-                if (!DateTime.TryParse(limit, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime bound)) return false;
+                if (!Dates.TryRead(limit, out DateTime bound)) return false;
                 message = $"must be on or {(isMin ? "after" : "before")} {limit}";
                 return isMin ? date < bound : date > bound;
             }
@@ -331,7 +353,7 @@ namespace KScript.Runtime
             IReadOnlyList<string> options = SemanticTypes.OptionsOf(root);
             foreach (string key in Options.Keys)
             {
-                if (!Attributes.Contains(key) && !options.Contains(key))
+                if (!Attributes.Contains(key) && !DatabaseRules.Contains(key) && !options.Contains(key))
                     return $"{owner} has no rule or option '{key}'. Use {string.Join(", ", Attributes.Concat(options))}.";
             }
             foreach (string key in new[] { "min", "max" })
@@ -340,7 +362,7 @@ namespace KScript.Runtime
                 if (text == null) continue;
                 if (root == "date")
                 {
-                    if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out _)) return $"{key} on {owner} must be a date, such as 2020-01-01.";
+                    if (!Dates.TryRead(text, out _)) return $"{key} on {owner} must be a date, such as 2020-01-01.";
                     continue;
                 }
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || (!numeric && (n < 0 || n != Math.Floor(n))))
@@ -443,7 +465,7 @@ namespace KScript.Runtime
             switch (name)
             {
                 case "from":
-                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($value).", "Retired");
+                    throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($value).", ErrorTypes.Retired);
                 case "check":
                     result = Shapes.Problems(call.Interpreter, call.Arg(0), TypeRef.Of(this), Closure, Module);
                     return true;

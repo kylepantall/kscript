@@ -81,7 +81,7 @@ namespace KScript.Runtime
             lock (vars)
             {
                 if (constants != null && constants.Contains(name))
-                    throw new KScriptException($"${name} is const and can't be declared again.", "Const");
+                    throw new KScriptException($"${name} is const and can't be declared again.", ErrorTypes.Const);
                 SetValue(name, value);
                 if (isConst) (constants ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
             }
@@ -96,7 +96,7 @@ namespace KScript.Runtime
                 {
                     if (!s.vars.TryGetValue(name, out object old)) continue;
                     if (s.constants != null && s.constants.Contains(name))
-                        throw new KScriptException($"${name} is const, so it can't be changed.", "Const");
+                        throw new KScriptException($"${name} is const, so it can't be changed.", ErrorTypes.Const);
                     if (old is FieldBinding field) field.Set(value);
                     else s.SetValue(name, value);
                     return;
@@ -104,7 +104,7 @@ namespace KScript.Runtime
             }
             string close = Values.Closest(name, Names());
             throw new KScriptException(Wording.Of($"${name} is not defined, so it can't be set. Declare it first with <let name=\"{name}\" value=\"...\" />.")
-                + (close != null ? $" Did you mean ${close}?" : string.Empty), "Name");
+                + (close != null ? $" Did you mean ${close}?" : string.Empty), ErrorTypes.Name);
         }
 
         public bool IsConst(string name)

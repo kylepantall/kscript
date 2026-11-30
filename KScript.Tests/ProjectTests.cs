@@ -154,6 +154,32 @@ public class ProjectConfigTests
     }
 
     [Fact]
+    public void TheReaderTakesEverySettingItsSectionsList()
+    {
+        // A key a section lists is never "unknown": the warning's list and the reader's switch agree.
+        foreach (SettingsSection section in SettingsSections.All.Where(x => !x.Path.Contains('*') && !x.Path.Contains('[')))
+        {
+            foreach (string key in section.Keys)
+            {
+                // One key at a time, as an empty object: a value of the wrong kind is another warning, or an error.
+                System.Text.Json.Nodes.JsonObject json = new System.Text.Json.Nodes.JsonObject { [key] = new System.Text.Json.Nodes.JsonObject() };
+                foreach (string part in Enumerable.Reverse(section.Path.Split('.', StringSplitOptions.RemoveEmptyEntries)))
+                    json = new System.Text.Json.Nodes.JsonObject { [part] = json };
+                IEnumerable<string> warnings;
+                try
+                {
+                    warnings = Parse(json.ToJsonString()).Warnings;
+                }
+                catch (ProjectConfigException ex)
+                {
+                    warnings = new[] { ex.Message };
+                }
+                Assert.DoesNotContain(warnings, w => w.Contains("unknown setting", StringComparison.Ordinal));
+            }
+        }
+    }
+
+    [Fact]
     public void TheSchemaListsTheSameSettings()
     {
         string dir = AppContext.BaseDirectory;
@@ -164,8 +190,21 @@ public class ProjectConfigTests
         var props = schema.RootElement.GetProperty("properties");
         string Keys(System.Text.Json.JsonElement e) => string.Join(",", e.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal));
 
-        Assert.Equal("$schema,agents,app,config,extensions,format,http,libraries,library,lint,make,name,natives,packages,paths,queue,serve,standard,test,timezone,types", Keys(props));
-        Assert.Equal("merge", Keys(props.GetProperty("agents").GetProperty("properties")));
+        // Each section the reader knows lists the same keys in the schema, which allows no others.
+        foreach (SettingsSection section in SettingsSections.All.Where(x => x.SchemaPath != null))
+        {
+            System.Text.Json.JsonElement at = schema.RootElement;
+            foreach (string step in section.SchemaPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                at = step == "*" ? at.GetProperty("additionalProperties")
+                    : step == "[]" ? at.GetProperty("items")
+                    : step.StartsWith("oneOf", StringComparison.Ordinal) ? at.GetProperty("oneOf")[int.Parse(step.Substring(5))]
+                    : at.GetProperty("properties").GetProperty(step);
+            }
+            Assert.Equal(string.Join(",", section.Keys.OrderBy(k => k, StringComparer.Ordinal)), Keys(at.GetProperty("properties")));
+            Assert.Equal(System.Text.Json.JsonValueKind.False, at.GetProperty("additionalProperties").ValueKind);
+        }
+        Assert.Equal("unknown setting 'serve.nope' (expected root, port, host, docs, docs_port or docker).", SettingsSections.Serve.Unknown("nope"));
         var agents = Parse("""{ "agents": { "merge": ["docs/team.md", "docs/checks.md"] } }""");
         Assert.Empty(agents.Warnings);
         Assert.Equal(new[] { "docs/team.md", "docs/checks.md" }, agents.AgentMarkdown);
@@ -180,18 +219,9 @@ public class ProjectConfigTests
         Assert.Empty(library.Warnings);
         Assert.Equal("src/public.kscript", library.Library.Entry);
         Assert.Equal(library.Packages, library.Library.Packages);
-        Assert.Equal("connections,default,env,failed,queues,worker", Keys(props.GetProperty("queue").GetProperty("properties")));
-        Assert.Equal("api_prefix,auth,cors,groups,middleware,openapi,routes,throttle,views,write_files", Keys(props.GetProperty("http").GetProperty("properties")));
-        Assert.Equal("credentials,headers,methods,origins", Keys(props.GetProperty("http").GetProperty("properties").GetProperty("cors").GetProperty("properties")));
-        Assert.Equal("icon,id,main,name,user_config,version", Keys(props.GetProperty("app").GetProperty("properties")));
-        Assert.Equal("syntax", Keys(props.GetProperty("make").GetProperty("properties")));
         // The config section holds the app's own settings: the schema only describes the ones packages read.
-        Assert.Equal("app,cache,database,i18n,logging,money", Keys(props.GetProperty("config").GetProperty("properties")));
+        Assert.Equal("app,cache,database,i18n,logging,mail,money", Keys(props.GetProperty("config").GetProperty("properties")));
         Assert.False(props.GetProperty("config").TryGetProperty("additionalProperties", out _));
-        Assert.Equal("docker,docs,docs_port,host,port,root", Keys(props.GetProperty("serve").GetProperty("properties")));
-        Assert.Equal("exclude,include,rules,warnings_as_errors", Keys(props.GetProperty("lint").GetProperty("properties")));
-        Assert.Equal("database,env,exclude,include,packages,timeout", Keys(props.GetProperty("test").GetProperty("properties")));
-        Assert.Equal("enabled,end_of_line,exclude,include,indent,max_blank_lines,preserve,print_width,rules,tab_width", Keys(props.GetProperty("format").GetProperty("properties")));
 
         // Every key the schema allows is one ProjectConfig reads.
         var c = Parse("""{ "$schema": "x", "name": "n", "standard": "kscript:recommended", "serve": { "root": ".", "port": 1, "host": "h" }, "lint": { "include": [], "exclude": [], "rules": {}, "warnings_as_errors": false }, "test": { "include": [], "exclude": [], "timeout": 5, "packages": ["KScript.IO"] }, "app": { "main": "a.ks.xml", "name": "A", "id": "x.a", "version": "1", "icon": "a.png" }, "make": { "syntax": "xml" }, "format": { "enabled": true, "rules": { "indent": true, "statement_per_line": false, "tidy_tags": "on", "wrap_attributes": "off", "trim_trailing_whitespace": true, "collapse_blank_lines": true, "final_newline": true }, "indent": 4, "tab_width": 4, "print_width": 100, "max_blank_lines": 1, "end_of_line": "lf", "preserve": ["echo"], "include": [], "exclude": [] }, "config": { "environment": "e", "files": [], "prefix": "P_", "root": ".", "required": [] } }""");

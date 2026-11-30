@@ -28,7 +28,7 @@ namespace KScript.Auth
         {
             value = null;
             if (name != "token") return false;
-            value = (Auth ?? throw new KScriptException("$session.token works while kscript serve handles a request.", "Context")).CsrfToken;
+            value = (Auth ?? throw new KScriptException("$session.token works while kscript serve handles a request.", ErrorTypes.Context)).CsrfToken;
             return true;
         }
 
@@ -40,7 +40,7 @@ namespace KScript.Auth
 
         internal object Invoke(CallContext c, string name)
         {
-            AuthRequest auth = Auth ?? throw c.Error($"$session{c.Display} works while kscript serve handles a request.", "Context");
+            AuthRequest auth = Auth ?? throw c.Error($"$session{c.Display} works while kscript serve handles a request.", ErrorTypes.Context);
             switch (name)
             {
                 case "get": return auth.Has(Key(c)) ? auth.Get(Key(c)) : c.Arg(1);
@@ -48,16 +48,25 @@ namespace KScript.Auth
                 case "set": auth.Put(Key(c), c.Arg(1)); return c.Arg(1);
                 case "flash": auth.Flash(Key(c), c.Arg(1)); return c.Arg(1);
                 case "remove": return auth.Forget(Key(c));
+                case "pull":
+                {
+                    string key = Key(c);
+                    if (!auth.Has(key)) return c.Arg(1);
+                    object value = auth.Get(key);
+                    auth.Forget(key);
+                    return value;
+                }
+                case "clear": return (double)auth.Clear();
                 case "all": return auth.All();
                 case "regenerate": auth.Regenerate(); return null;
-                default: throw c.Error($"$session has no method ->{name}().", "Name");
+                default: throw c.Error($"$session has no method ->{name}().", ErrorTypes.Name);
             }
         }
 
         private static string Key(CallContext c)
         {
             string key = c.Str(0);
-            if (string.IsNullOrEmpty(key) || key.StartsWith('_')) throw c.Error($"'{key}' can't be a session key. Use a name such as 'cart' (names starting with _ are kept for KScript.Auth).", "Argument");
+            if (string.IsNullOrEmpty(key) || key.StartsWith('_')) throw c.Error($"'{key}' can't be a session key. Use a name such as 'cart' (names starting with _ are kept for KScript.Auth).", ErrorTypes.Argument);
             return key;
         }
 
@@ -68,6 +77,8 @@ namespace KScript.Auth
             ("set", "key, value", "Keeps a value in the session, for this request and the ones after it. It starts a session (and sends its cookie) if there isn't one.", KType.Any),
             ("flash", "key, value", "Keeps a value for this request and the next one only: a message to show after a redirect, or the form's input to fill it in again.", KType.Any),
             ("remove", "key", "Removes a value. True when it was there.", KType.Bool),
+            ("pull", "key, default?", "The value kept under a key, which is then removed: a one-time value such as a code. default (null) when it isn't there.", KType.Any),
+            ("clear", "", "Removes every value, keeping the session (and who is signed in). Returns how many there were.", KType.Number),
             ("all", "", "Every value in the session, as a map.", KType.Map),
             ("regenerate", "", "Gives the session a new id, keeping its values. @login() does this for you.", KType.Null),
         };
@@ -94,7 +105,7 @@ namespace KScript.Auth
 
         /// <summary>The request's sign-in state, or an error when there is no request.</summary>
         internal static AuthRequest Need(CallContext c) =>
-            AuthRequest.Current(c.Host) ?? throw c.Error($"{c.Display} works while kscript serve handles a request (in a route's controller, middleware or a page).", "Context");
+            AuthRequest.Current(c.Host) ?? throw c.Error($"{c.Display} works while kscript serve handles a request (in a route's controller, middleware or a page).", ErrorTypes.Context);
 
         /// <summary>The app's sign-in state for a call: the request's app, else the one for the script's folder.</summary>
         /// <summary>A script KScript.Auth ships, from its embedded resources.</summary>
@@ -114,7 +125,7 @@ namespace KScript.Auth
             {
                 var user = new Dictionary<string, object>(kv.Value, StringComparer.Ordinal) { ["id"] = kv.Key };
                 // The files keep dates as text; as dates, they go into a model's date columns on every database.
-                foreach (string field in new[] { "created_at", "updated_at" })
+                foreach (string field in new[] { "created_at", "updated_at", "email_verified_at" })
                 {
                     if (user.GetValueOrDefault(field) is string text && Values.TryDate(text, out DateTime date)) user[field] = date;
                 }
@@ -124,6 +135,13 @@ namespace KScript.Auth
 
         internal static AuthApp App(CallContext c) =>
             AuthRequest.Current(c.Host)?.App ?? AuthApp.ForFolder(c.Module?.Directory ?? c.Host.WorkingDirectory);
+
+        /// <summary>A command that asks a model's policy: its first argument is an ability, its second the record or model.</summary>
+        private static void AsksPolicy(CommandDefinition command)
+        {
+            command.Info.KeepsBareWords = true;
+            command.Info.Role = CallableRole.Ability;
+        }
 
         protected override void Register(PackageBuilder p)
         {
@@ -143,6 +161,7 @@ namespace KScript.Auth
                 new A("for", K.Text, "The model, or type, the policy is for.", true) { IsName = true },
                 new A("description", K.Text, "What the policy is for, shown on hover."))
             {
+                Role = ElementRole.Policy,
                 Context = ElementContext.Script,
                 Example = "<import package=\"KScript.Data\" /><model name=\"Note\"><field name=\"owner_id\" type=\"int\" /></model>\n<policy for=\"Note\">\n  <fn name=\"read\" params=\"user, note: Note\" value=\"$user != null and $user.id == $note.owner_id\" />\n</policy>",
             }, run =>
@@ -153,18 +172,18 @@ namespace KScript.Auth
 
             Injection.Authorizer = Policies.Authorize;
 
-            p.Command("can", "ability, target", "True when the model's policy lets the user use the ability on a record: @can(update, $post). For an ability with no record yet, name the model: @can(create, Post). The user is the signed-in one, or null for a guest.",
+            AsksPolicy(p.Command("can", "ability, target", "True when the model's policy lets the user use the ability on a record: @can(update, $post). For an ability with no record yet, name the model: @can(create, Post). The user is the signed-in one, or null for a guest.",
                 KType.Bool, c => Policies.Ask(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"), out _) == Verdict.Allowed,
-                "<if test=\"@can(update, $post)\"><echo>Edit</echo></if>").Info.KeepsBareWords = true;
-            p.Command("cannot", "ability, target", "The opposite of @can: true when the policy doesn't let the user use the ability.",
+                "<if test=\"@can(update, $post)\"><echo>Edit</echo></if>"));
+            AsksPolicy(p.Command("cannot", "ability, target", "The opposite of @can: true when the policy doesn't let the user use the ability.",
                 KType.Bool, c => Policies.Ask(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"), out _) != Verdict.Allowed,
-                "<if test=\"@cannot(update, $post)\"><echo>Read only</echo></if>").Info.KeepsBareWords = true;
-            p.Command("authorize", "ability, target", "Stops unless the model's policy lets the user use the ability: a Forbidden error (403 in a route), or Unauthorized (401, or the sign-in page) for a guest the ability turns away. Returns the target, so it can be chained.",
+                "<if test=\"@cannot(update, $post)\"><echo>Read only</echo></if>"));
+            AsksPolicy(p.Command("authorize", "ability, target", "Stops unless the model's policy lets the user use the ability: a Forbidden error (403 in a route), or Unauthorized (401, or the sign-in page) for a guest the ability turns away. Returns the target, so it can be chained.",
                 KType.Any, c =>
                 {
                     Policies.Authorize(c, Policies.AbilityName(c, c.Arg(0, "ability")), c.Arg(1, "target"));
                     return c.Arg(1, "target");
-                }, "<do>@authorize(update, $post)</do>").Info.KeepsBareWords = true;
+                }, "<do>@authorize(update, $post)</do>"));
             // User and Guest go first: Ownable's relations name them. A project's own copy of each (kscript publish)
             // replaces it.
             p.Source("user.kscript", Embedded("user.kscript"), replaceable: true);
@@ -211,7 +230,7 @@ namespace KScript.Auth
                 "Signs someone in with an email and password: returns the user, or null when they don't match. session: false only checks them, for an API that answers with a token instead of a cookie. After http.auth.attempts (5) failures for the same email and address in http.auth.lockout (a minute), it throws a TooManyRequests error that says how long to wait (kscript serve answers it with 429).",
                 KType.Map, Attempt,
                 "<let name=\"user\" value=\"@attempt($form.email, $form.password, remember: $form.remember)\" />");
-            p.Command("register", "email, password, fields...",
+            p.Command("register", "email, password, fields...: User",
                 "Adds a user and returns it (without signing them in). The email and password are checked by the email and password types, with your project's rules (\"types\": { \"password\": { \"min\": 12 } } in kscript.json); a problem, or an email that is taken, is a Validation error naming the field. The password is kept only as an argon2id hash. Other named values are kept as the user's fields.",
                 KType.Map, c => new UserStore(App(c)).Register(c, c.Arg(0, "email"), c.Arg(1, "password"), UserStore.Fields(c, 2)),
                 "<let name=\"user\" value=\"@register($form.email, $form.password, name: $form.name)\" />");
@@ -239,6 +258,14 @@ namespace KScript.Auth
                 "Finishes a password reset: gives the token's user the new password (checked by the password type) and ends their sessions. Returns the user, or null when the token is wrong, used or too old.",
                 KType.Map, ResetPassword,
                 "<let name=\"user\" value=\"@reset_password($form.token, $form.password)\" />");
+            p.Command("verification_token", "user, expires?: duration",
+                "A token that proves a user owns their email address, to put in the link of a verify-your-email message: @route('verification.verify', token: @verification_token($user)). It is signed with the app's secret (KSCRIPT_SECRET), names the user and their email, and works until expires (an hour by default), or until their email changes. Nothing is kept: @verify_email() checks it.",
+                KType.String, VerificationToken,
+                "<let name=\"token\" value=\"@verification_token(@user(), expires: 24h)\" />");
+            p.Command("verify_email", "token",
+                "Finishes email verification: sets the token's user's email_verified_at to now and returns the user, or null when the token is wrong, has run out, or was made for an email the user no longer has. A user who is already verified keeps the time they were first verified. The verified middleware lets only verified users through.",
+                KType.Map, VerifyEmail,
+                "<let name=\"user\" value=\"@verify_email($token)\" />");
             p.Command("api_token", "user, name?, expires?: duration",
                 "Makes an API token for a user and returns it. Show it once: only its hash is kept. Requests that send it as Authorization: Bearer <token> are signed in as the user (the auth middleware lets them through). expires is how long it works for, such as 30d; by default it lasts until it is revoked.",
                 KType.String, ApiToken,
@@ -251,13 +278,14 @@ namespace KScript.Auth
                 "<do>@revoke_token($id)</do>");
 
             // A user has the fields they registered with too (name: ...), so these are the ones every user has.
-            const string user = "{ id: string, email: email, created_at: string, updated_at: string }";
+            const string user = "{ id: string, email: email, email_verified_at: date, created_at: string, updated_at: string }";
             p.ResultShapes(
                 ("@user", user),
                 ("@attempt", user),
                 ("@register", user),
                 ("@login", user),
                 ("@reset_password", user),
+                ("@verify_email", user),
                 ("@api_tokens", "list<{ id: string, name: string, created_at: string, last_used_at: string, expires_at: string }>"));
 
             p.Examples(
@@ -267,6 +295,8 @@ namespace KScript.Auth
                 ("session->flash", "<do>$session->flash('status', 'Your profile was saved.')</do>"),
                 ("session->remove", "<do>$session->remove('cart')</do>"),
                 ("session->all", "<echo>{ $session->all() }</echo>"),
+                ("session->pull", "<let name=\"code\" value=\"$session->pull('login_code')\" />"),
+                ("session->clear", "<do>$session->clear()</do>"),
                 ("session->regenerate", "<do>$session->regenerate()</do>"),
                 ("session.token", "<echo>{ $session.token }</echo>"),
                 ("users->find", "<let name=\"user\" value=\"@users()->find($id)\" />"),
@@ -344,12 +374,80 @@ namespace KScript.Auth
             return user;
         }
 
+        private const string VerifyPurpose = "verify_email";
+
+        /// <summary>The text a verification token signs: the user, when it runs out, and their email as it is now.</summary>
+        private static string VerifySigned(string userId, long expires, string email) => userId + "|" + expires.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + (email ?? string.Empty).Trim().ToLowerInvariant();
+
+        private static object VerificationToken(CallContext c)
+        {
+            AuthApp app = App(c);
+            string userId = UserStore.IdOf(c.Arg(0, "user"), "@verification_token()");
+            Dictionary<string, object> record = new UserStore(app).Record(userId)
+                ?? throw c.Error($"There is no user with the id '{userId}'. Verification tokens are for the app's users (@register()).", ErrorTypes.NotFound);
+            double seconds = 60 * 60;
+            if (c.Has(1, "expires") && c.Arg(1, "expires") != null)
+            {
+                seconds = Duration.Seconds(c.Arg(1, "expires"), "expires");
+                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 1h or 7d.", ErrorTypes.Argument);
+            }
+            long expires = (long)Math.Ceiling(AuthApp.Now() + seconds);
+            string payload = userId + "." + expires.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string signature = AppSecret.Sign(VerifyPurpose, VerifySigned(userId, expires, AuthApp.Text(record.GetValueOrDefault("email"))));
+            return Base64Url(System.Text.Encoding.UTF8.GetBytes(payload)) + "." + signature;
+        }
+
+        private static object VerifyEmail(CallContext c)
+        {
+            string token = c.Str(0);
+            if (string.IsNullOrEmpty(token) || token.Length > 512) return null;
+            int dot = token.IndexOf('.');
+            if (dot <= 0) return null;
+            string payload;
+            try
+            {
+                payload = System.Text.Encoding.UTF8.GetString(FromBase64Url(token.Substring(0, dot)));
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+            int split = payload.LastIndexOf('.');
+            if (split <= 0 || !long.TryParse(payload.Substring(split + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long expires)) return null;
+            string userId = payload.Substring(0, split);
+            if (expires <= AuthApp.Now()) return null;
+            AuthApp app = App(c);
+            var users = new UserStore(app);
+            Dictionary<string, object> record = users.Record(userId);
+            if (record == null) return null;
+            if (!AppSecret.Verify(VerifyPurpose, VerifySigned(userId, expires, AuthApp.Text(record.GetValueOrDefault("email"))), token.Substring(dot + 1))) return null;
+            if (record.GetValueOrDefault("email_verified_at") != null) return users.Show(record);
+            object now = app.Users is ModelRecordStore ? AuthApp.Clock() : AuthApp.Stamp();
+            return users.Update(c, userId, new Dictionary<string, object>(StringComparer.Ordinal) { ["email_verified_at"] = now });
+        }
+
+        private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+        private static byte[] FromBase64Url(string text)
+        {
+            string s = text.Replace('-', '+').Replace('_', '/');
+            return Convert.FromBase64String(s + new string('=', (4 - s.Length % 4) % 4));
+        }
+
+        /// <summary>True when the user has verified their email (@verify_email): the verified middleware's check.</summary>
+        public static bool IsVerified(object user) => Values.Unwrap(user) switch
+        {
+            Dictionary<string, object> map => map.GetValueOrDefault("email_verified_at") != null,
+            IKObject obj => obj.TryGetMember("email_verified_at", out object at) && at != null,
+            _ => false,
+        };
+
         private static object ApiToken(CallContext c)
         {
             AuthApp app = App(c);
             string userId = UserStore.IdOf(c.Arg(0, "user"), "@api_token()");
             if (new UserStore(app).Record(userId) == null)
-                throw c.Error($"There is no user with the id '{userId}'. API tokens are for the app's users (@register()).", "NotFound");
+                throw c.Error($"There is no user with the id '{userId}'. API tokens are for the app's users (@register()).", ErrorTypes.NotFound);
             string token = "ks_" + AuthApp.NewSecret();
             var record = new Dictionary<string, object>
             {
@@ -362,7 +460,7 @@ namespace KScript.Auth
             if (c.Has(2, "expires") && c.Arg(2, "expires") != null)
             {
                 double seconds = Duration.Seconds(c.Arg(2, "expires"), "expires");
-                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 12h or 30d.", "Argument");
+                if (seconds <= 0) throw c.Error("expires should be more than 0 seconds, such as 12h or 30d.", ErrorTypes.Argument);
                 record["expires"] = AuthApp.Now() + seconds;
                 record["expires_at"] = AuthApp.Clock().AddSeconds(seconds).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
             }

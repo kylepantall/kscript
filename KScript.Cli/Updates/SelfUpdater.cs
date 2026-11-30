@@ -153,7 +153,7 @@ namespace KScript.Updates
                 }
                 else if (args[i] == "--help" || args[i] == "-h")
                 {
-                    output.WriteLine("Usage: kscript update [--check] [--force] [--version <tag>] [--no-ide]");
+                    output.WriteLine(CliReference.Usage("update"));
                     output.WriteLine("  --check           Only report whether a newer release exists.");
                     output.WriteLine("  --force           Reinstall even when already up to date.");
                     output.WriteLine("  --version <tag>   Install a specific release, e.g. v0.1.0.");
@@ -164,7 +164,7 @@ namespace KScript.Updates
                 else if (args[i] is not ("--check" or "--force" or "--no-ide"))
                 {
                     // A mistyped --check must never go on to install a release.
-                    error.WriteLine($"Unknown option '{args[i]}' for kscript update. Use --check, --force, --version <tag> or --no-ide.");
+                    error.WriteLine(CliReference.UnknownOption("update", args[i]));
                     return ExitCodes.Usage;
                 }
             }

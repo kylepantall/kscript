@@ -95,9 +95,7 @@ namespace KScript.Language.Analysis
 
         public static string Unquote(string text)
         {
-            string t = text?.Trim();
-            if (string.IsNullOrEmpty(t)) return null;
-            if (t.Length >= 2 && t[0] is '\'' or '"' && t[t.Length - 1] == t[0]) t = t.Substring(1, t.Length - 2);
+            string t = KScript.Syntax.Text.Quotes.UnquoteWhole(text);
             return t.Length == 0 ? null : t;
         }
 

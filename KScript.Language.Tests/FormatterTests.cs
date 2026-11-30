@@ -713,7 +713,7 @@ namespace KScript.Language.Tests
         public void Usage_and_unusual_paths()
         {
             Assert.Equal(0, Run("--help").Code);
-            Assert.Contains("Unknown option --nope", Run("--nope").Output);
+            Assert.Contains("Unknown option '--nope' for kscript fmt", Run("--nope").Output);
             Assert.Contains("file not found", Run(Path.Combine(dir, "missing.ks.xml")).Output);
             Assert.Contains("No KScript files found", Run(dir).Output);
             Assert.Contains("Scripts are .kscript or .ks.xml files; .html pages", Run(dir).Output);

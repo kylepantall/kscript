@@ -62,7 +62,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void NoteResourceUses(MarkupElement e, ElementInfo info, Scope scope)
         {
-            if (info.Name != "Resource" || info.Package != "KScript.Http" || !(e.GetAttribute("to")?.Value is DecodedText to))
+            if (info.Role != ElementRole.Resource || !(e.GetAttribute("to")?.Value is DecodedText to))
             {
                 return;
             }
@@ -229,7 +229,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 // Types and enums are used by name in params and type attributes, which aren't references.
-                if (s.EnumValues != null || s.Shape.Type == KType.Type || s.DeclaringElement.Name == "type" || s.DeclaringElement.Name == "enum" || s.DeclaringElement.Name == "error" || s.DeclaringElement.Name == "job")
+                if (s.EnumValues != null || s.Shape.Type == KType.Type || s.DeclaringElement.Name == "type" || s.DeclaringElement.Name == "enum" || s.DeclaringElement.Name == "error" || s.DeclaringElement.Name == "job" || s.DeclaringElement.Name == "event")
                 {
                     continue;
                 }
@@ -334,7 +334,7 @@ namespace KScript.Language.Analysis
             {
                 // An unused function is reported once, not once more for each of its parameters.
                 // A policy's abilities are always handed the user and the record, whichever of them one reads.
-                if (fn.GetAttribute("signature") != null || fn.Parent?.Name == "policy" || unusedFunctions.Any(f => f.DeclaringElement == fn))
+                if (fn.GetAttribute("signature") != null || fn.Parent?.Name is "policy" or "listener" || unusedFunctions.Any(f => f.DeclaringElement == fn))
                 {
                     continue;
                 }

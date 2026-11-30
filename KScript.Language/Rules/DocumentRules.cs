@@ -4,6 +4,7 @@ using KScript.Language.Analysis;
 using KScript.Language.Formatting;
 using KScript.Projects;
 using KScriptException = KScript.Runtime.KScriptException;
+using ErrorTypes = KScript.Runtime.ErrorTypes;
 using KScript.Syntax.Markup;
 using KScript.Syntax.Text;
 
@@ -93,7 +94,7 @@ namespace KScript.Language.Rules
                     null or false => null,
                     true => rule.Message ?? $"Rule {rule.Code} matched.",
                     string message => message,
-                    _ => throw new KScriptException("A lint function must return text, bool or null.", "Type"),
+                    _ => throw new KScriptException("A lint function must return text, bool or null.", ErrorTypes.Type),
                 };
             }
             bool present = element.Attributes.Any(a => a.Name.Equals(rule.Attribute,
@@ -123,7 +124,7 @@ namespace KScript.Language.Rules
             {
                 null => null,
                 string replacement when replacement.IndexOfAny(new[] { '{', '}' }) < 0 => replacement,
-                _ => throw new KScriptException("An HTML value rule must return plain text or null. Interpolation braces are reserved.", "Type"),
+                _ => throw new KScriptException("An HTML value rule must return plain text or null. Interpolation braces are reserved.", ErrorTypes.Type),
             };
         }
 
@@ -139,7 +140,7 @@ namespace KScript.Language.Rules
             "one_per_line" => true,
             "inline" => false,
             null => null,
-            _ => throw new KScriptException("A layout function must return 'one_per_line', 'inline' or null.", "Type"),
+            _ => throw new KScriptException("A layout function must return 'one_per_line', 'inline' or null.", ErrorTypes.Type),
         };
 
         internal bool WrapModel(string name) =>

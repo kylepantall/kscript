@@ -57,6 +57,8 @@ namespace KScript.Runtime
         /// <summary>Adds a native type: its name, what the editor knows and its operators. Its members register with its package.</summary>
         public static void Register(NativeType type)
         {
+            // Every native type, the language's own as well as a package's, is named by the same rules: snake_case, and color.
+            Conventions.Enforce(Conventions.Name(type.Package ?? "KScript.Core", "type", type.Name));
             NativeTypeInfo info = type.Info;
             lock (Gate)
             {
@@ -175,7 +177,7 @@ namespace KScript.Runtime
             if (type == null) return false;
             object x = As(type.Name, a), y = As(type.Name, b);
             if (x == null || y == null)
-                throw new KScriptException($"Can't compare {Values.Describe(a)} with {Values.Describe(b)} using '{Symbol(op)}': both sides need to be {type.Info.WithArticle}.", "Type");
+                throw new KScriptException($"Can't compare {Values.Describe(a)} with {Values.Describe(b)} using '{Symbol(op)}': both sides need to be {type.Info.WithArticle}.", ErrorTypes.Type);
             switch (type.Ordering.Kind)
             {
                 case "value":
@@ -185,7 +187,7 @@ namespace KScript.Runtime
                     result = string.CompareOrdinal(Values.ToStr(x), Values.ToStr(y));
                     return true;
                 default:
-                    throw new KScriptException($"{Plural(type)} have no order, so '{Symbol(op)}' can't compare them. Compare a field, or the text with ->to_string().", "Type");
+                    throw new KScriptException($"{Plural(type)} have no order, so '{Symbol(op)}' can't compare them. Compare a field, or the text with ->to_string().", ErrorTypes.Type);
             }
         }
 
@@ -197,7 +199,7 @@ namespace KScript.Runtime
             equal = false;
             NativeType type = Of(a) ?? Of(b);
             if (type?.Equality.Kind == "never")
-                throw new KScriptException($"{Plural(type)} can't be compared with ==.", "Type");
+                throw new KScriptException($"{Plural(type)} can't be compared with ==.", ErrorTypes.Type);
             if (type == null || type.Equality.Equals == null) return false;
             object x = As(type.Name, a), y = As(type.Name, b);
             equal = x != null && y != null && type.Equality.Equals(x, y);
@@ -211,7 +213,7 @@ namespace KScript.Runtime
             NativeType type = Of(value);
             if (type == null) return false;
             if (type.Iteration.Items == null)
-                throw new KScriptException($"<for> can't loop over {Values.Describe(value)}: {type.Name} values can't be walked.", "Type");
+                throw new KScriptException($"<for> can't loop over {Values.Describe(value)}: {type.Name} values can't be walked.", ErrorTypes.Type);
             items = type.Iteration.Items(Values.Unwrap(value));
             return true;
         }
@@ -238,19 +240,19 @@ namespace KScript.Runtime
                 object x = As(type, start), y = As(type, end);
                 object s = step == null ? null : As(range.Right, step);
                 if (x == null || y == null)
-                    throw new KScriptException($"A range of {type} values needs {type} values at both ends, but got {Values.Describe(start)} and {Values.Describe(end)}.", "Type");
+                    throw new KScriptException($"A range of {type} values needs {type} values at both ends, but got {Values.Describe(start)} and {Values.Describe(end)}.", ErrorTypes.Type);
                 if (step != null && s == null)
-                    throw new KScriptException($"A range of {type} values steps by {(Get(range.Right)?.Info.WithArticle ?? "a " + range.Right)}, but got {Values.Describe(step)}.", "Type");
+                    throw new KScriptException($"A range of {type} values steps by {(Get(range.Right)?.Info.WithArticle ?? "a " + range.Right)}, but got {Values.Describe(step)}.", ErrorTypes.Type);
                 items = new List<object>();
                 foreach (object item in (IEnumerable<object>)range.Run(x, y, s))
                 {
                     items.Add(item);
-                    if (items.Count > 10_000_000) throw new KScriptException("The range is too large (more than 10 million values).", "Limit");
+                    if (items.Count > 10_000_000) throw new KScriptException("The range is too large (more than 10 million values).", ErrorTypes.Limit);
                 }
                 return true;
             }
             if (Of(start) is NativeType native)
-                throw new KScriptException($"{Plural(native)} don't make ranges, so {Values.Describe(start)}..{Values.Describe(end)} doesn't work.", "Type");
+                throw new KScriptException($"{Plural(native)} don't make ranges, so {Values.Describe(start)}..{Values.Describe(end)} doesn't work.", ErrorTypes.Type);
             return false;
         }
     }

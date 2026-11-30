@@ -51,6 +51,20 @@ namespace KScript.Language.Analysis
         /// </summary>
         public bool Declared { get; init; }
 
+        /// <summary>Text known not to hold a number (<c>'abc'</c>), so it has no number methods, as at run time.</summary>
+        public bool NotNumber { get; init; }
+
+        /// <summary>
+        /// What decides where the value's methods are looked up besides its type, as the runtime sees it (see
+        /// <see cref="MethodReceivers"/>): a record's kind, and whether text may hold a number. A declared string is
+        /// held to its type, so it has no number methods.
+        /// </summary>
+        public ReceiverFacts Facts => new ReceiverFacts
+        {
+            RecordKind = Kind == KType.Record ? Kind : null,
+            MayBeNumber = !Declared && !NotNumber,
+        };
+
         /// <summary>True for records of a &lt;type&gt; without extra="keep": reading a field it doesn't list is a mistake.</summary>
         public bool Closed { get; init; }
 

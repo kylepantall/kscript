@@ -30,6 +30,7 @@ public class ScaffoldingCoverageTests
     [InlineData("storage", "people")]
     [InlineData("cache", "api-cache")]
     [InlineData("job", "SendReminders")]
+    [InlineData("schedule", "prune-sessions")]
     [InlineData("window", "settings")]
     [InlineData("config", "staging")]
     [InlineData("env", "base")]

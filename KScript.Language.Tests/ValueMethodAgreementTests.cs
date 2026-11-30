@@ -102,6 +102,35 @@ namespace KScript.Language.Tests
             Assert.Contains(Service.Analyze("echo @today()->json()", "types.kscript").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch);
         }
 
+        [Fact]
+        public void Text_known_not_to_be_a_number_has_no_number_methods()
+        {
+            // At run time 'abc'->round() has no method: only text that holds a number has the number methods.
+            Assert.DoesNotContain("round", MethodsAfter("echo 'abc'->‸", "types.kscript"));
+            Assert.Contains(Analyze("echo 'abc'->round()", "types.kscript").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch || d.Code == DiagnosticCodes.UnknownMethod);
+            AssertClean(Analyze("echo '42'->round()", "types.kscript"));
+            // A string parameter's value isn't known, so it may hold a number.
+            AssertClean(Analyze("fn half(n) => $n->round()\necho @half('4')", "types.kscript"));
+        }
+
+        [Fact]
+        public void Editor_and_runtime_rank_receivers_in_one_order()
+        {
+            foreach (string type in new[] { KType.String, KType.Number, KType.Date, KType.List, KType.Map, KType.Email, "semver[]" })
+            {
+                List<string> order = MethodReceivers.CandidatesFor(type).ToList();
+                foreach (CallableInfo method in LanguageCatalog.Default.MethodsFor(type))
+                {
+                    Assert.Contains(method.ReceiverType, order);
+                    // The method offered for a name is the one the runtime finds first.
+                    CallableInfo first = LanguageCatalog.Default.GetMethods(method.Name, type)
+                        .Where(m => MethodReceivers.CandidatesFor(type, m.Name).Contains(m.ReceiverType))
+                        .MinBy(m => order.IndexOf(m.ReceiverType));
+                    Assert.Equal(first.ReceiverType, method.ReceiverType);
+                }
+            }
+        }
+
         [Theory]
         [InlineData("echo @today()->to_json()")]
         [InlineData("echo @today()->to_string()->upper()")]

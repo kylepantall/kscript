@@ -34,6 +34,18 @@ namespace KScript.Language.Tests
                 CodeParser.Parse(source.Replace("{8}", "{ 8 }")), out _));
         }
 
+        [Fact]
+        public void ALineEndingInARegexAfterAValueWordEndsTheStatement()
+        {
+            // The lexer, parser and formatter share one rule for where a regex starts: after or, return and the rest.
+            string formatted = Fmt("fn pick(y: any) {\n  x = $y or /re/\n  return /re/\n}\nz = 1\n");
+            Assert.Contains("  x = $y or /re/\n  return /re/\n", formatted);
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or"));
+            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or /re/"));
+            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("return /re/"));
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = 8 /"));
+        }
+
         private static void AssertSame(string before, string after)
         {
             MarkupDocument original = CodeParser.Parse(before.TrimStart('﻿'));
@@ -222,6 +234,21 @@ namespace KScript.Language.Tests
                 "if $x > 1 {",
                 "  echo $x // big",
                 "}"), Fmt("x=add(1 ,2)\nm = {a:1,b:[1,2]}\nf = (t)=>$t\nif $x > 1{\n  echo $x// big\n}\n"));
+        }
+
+        [Fact]
+        public void WritesUnionsTightAndSpacesGroupMembers()
+        {
+            Assert.Equal(Lines(
+                "fn find(id|slug: int|uuid) => $id",
+                "fn send(to: email, (as: draft|live | template: Template)) => $to",
+                "fn publish(as: draft|live = 'live') => $as",
+                "model Post {",
+                "  status: draft|live",
+                "}",
+                "fn last(): int|null => null",
+                "x = 'a | b'"),
+                Fmt("fn find(id | slug: int | uuid) => $id\nfn send(to: email, (as: draft | live|template: Template)) => $to\nfn publish(as: draft | live = 'live') => $as\nmodel Post {\n  status: draft | live\n}\nfn last(): int | null => null\nx = 'a | b'\n"));
         }
 
         [Fact]

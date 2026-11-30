@@ -98,19 +98,11 @@ namespace KScript.Language.Analysis
                     return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
 
                 case LiteralNode lit:
-                    return new TypeShape(lit.Kind switch
+                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind))
                     {
-                        LiteralKind.Number => KType.Number,
-                        LiteralKind.String => StringBlock.ValueType(lit.FenceTag),
-                        LiteralKind.Bool => KType.Bool,
-                        LiteralKind.Regex => KType.Regex,
-                        LiteralKind.Email => KType.Email,
-                        LiteralKind.Uuid => KType.Uuid,
-                        LiteralKind.Url => "url",
-                        LiteralKind.SlashPath => "slash_path",
-                        LiteralKind.Duration => "duration",
-                        _ => KType.Null,
-                    });
+                        // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
+                        NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
+                    };
 
                 case ListNode list:
                 {
@@ -491,16 +483,12 @@ namespace KScript.Language.Analysis
         /// </summary>
         public TypeShape TypeNamed(string text, int offset)
         {
-            string t = WithoutTypeArguments((text ?? string.Empty).Trim());
-            if (t.EndsWith("?", StringComparison.Ordinal))
-            {
-                t = t.Substring(0, t.Length - 1).TrimEnd();
-            }
+            string t = TypeText.WithoutOptional(WithoutTypeArguments((text ?? string.Empty).Trim()));
             int depth = 0;
-            while (t.EndsWith("[]", StringComparison.Ordinal))
+            while (TypeText.ItemOf(t) is string item)
             {
                 depth++;
-                t = t.Substring(0, t.Length - 2).TrimEnd();
+                t = item;
             }
             TypeShape shape = t.ToLowerInvariant() switch
             {
@@ -600,7 +588,7 @@ namespace KScript.Language.Analysis
         private static TypeShape ModelResult(CallableInfo method, TypeShape receiver)
         {
             TypeShape record = DataColumns.SelfOf(receiver);
-            if (record == null || method.Package != "KScript.Data")
+            if (record == null || method.Role != CallableRole.Records)
             {
                 return null;
             }
@@ -696,11 +684,18 @@ namespace KScript.Language.Analysis
             }
 
             string type = ReceiverType(name, receiver);
-            List<CallableInfo> methods = catalog.GetMethods(name, type).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type)).ToList();
+            List<CallableInfo> methods = catalog.GetMethods(name, type, receiver.Facts).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             if (receiver == TypeShape.ExplicitAny)
             {
                 methods.RemoveAll(m => m.ReceiverType != KType.Any);
                 if (methods.Count == 0) return TypeShape.ExplicitAny;
+            }
+            // A value of no known type whose method several types have, giving different things (a url's ->with() and a
+            // query's): its result isn't known either, rather than the first type's.
+            if ((type == null || type == KType.Any) && methods.All(m => m.ReceiverType != KType.Any)
+                && methods.Select(m => m.ReturnType).Distinct(StringComparer.Ordinal).Skip(1).Any())
+            {
+                return TypeShape.Unknown;
             }
             CallableInfo method = methods.FirstOrDefault(m => args.Count >= m.MinArgs && args.Count <= m.MaxArgs) ?? methods.FirstOrDefault();
             if (args.Count > 0 && MappedShape(method, args, 0, null, region) is TypeShape mapped)

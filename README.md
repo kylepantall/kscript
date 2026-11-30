@@ -100,7 +100,7 @@ echo "{$repo.name} by {$repo.owner} has {$repo.stars} stars"
 
 That's a working to-do list. The state travels with the page and is signed so the browser can't change it, so the server keeps nothing between requests. `kscript serve` adds its own small runtime to the page. Layouts, component classes, Markdown pages with front matter, dynamic routes like `people/[id].html` and JSON endpoints are all built in. Values are HTML-escaped by default.
 
-Use `kscript make component NoteCard --model Note --fields title` to give an existing model a component, or `kscript make model Note --component` to create both files. The page passes a row with `<note-card record="{$note}" />`. The class declares `record: Note` and reads it as `$.record` inside its parameterless `render()`. Add `--live` to generate an interactive block.
+Use `kscript make component NoteCard --model Note --fields title` to give an existing model a component, or `kscript make model Note --component` to create both files. The page passes a row with `<note-card note="{$note}" />`. The class takes it with `construct({ note: Note })` and reads it as `$note` inside its `render()`. Add `--inject` to take the record from the route, or `--live` to generate an interactive block.
 
 ```sh
 kscript serve "Example Sites/team"    # then open http://localhost:8080/demo
@@ -132,6 +132,7 @@ import "lib/strings.kscript" // your own functions
 | `KScript.Data` | Models with relations, a query builder whose conditions are lambdas, transactions, safe raw SQL, and migrations written from the models by `kscript db diff`, on SQLite, Postgres, MySQL and MariaDB |
 | `KScript.Auth` | Accounts, passwords, passkeys, sessions, CSRF protection and API tokens. See [passkey sign-in](docs/auth.md#passkeys) and [model forms](docs/web.md#model-forms). |
 | `KScript.Queue` | Background jobs: `job`, `->dispatch()`, retries with backoff, failed jobs, chains, and `kscript worker` to run them |
+| `KScript.Mail` | Email with `@send_mail` over SMTP, to the log or to a fake, now or queued, and `@fake_mail()` for tests |
 | `KScript.Document` | Papers, reports, letters and invoices with LaTeX maths, tables, figures and citations, saved as PDF, Word, LaTeX, Markdown or HTML |
 
 If you use something without importing its package, the error and the editor both tell you which import to add. The editor can add it for you.

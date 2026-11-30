@@ -115,9 +115,11 @@ namespace KScript.Language.Analysis
             CheckScriptRoot();
             CheckOneTypePerFile();
             CheckPolicies();
+            CheckListeners();
 
             WalkChildren(result.Markup.Children, root, markupMode: Kind != DocumentKind.Script);
             WalkTestBodies();
+            CheckRowColumns();
         }
 
         private static bool IsPartialPath(string path)
@@ -232,7 +234,7 @@ namespace KScript.Language.Analysis
             Dictionary<string, Symbol> seen = new Dictionary<string, Symbol>(StringComparer.Ordinal);
             foreach (MarkupElement e in result.Markup.DescendantElements())
             {
-                if (IsKScriptElementName(e, "fn") && !(e.Parent is MarkupElement owner && (IsTypeElement(owner) || IsKScriptElementName(owner, "job") || IsKScriptElementName(owner, "extend") || IsKScriptElementName(owner, "policy"))))
+                if (IsKScriptElementName(e, "fn") && !(e.Parent is MarkupElement owner && (IsTypeElement(owner) || IsKScriptElementName(owner, "job") || IsKScriptElementName(owner, "extend") || IsKScriptElementName(owner, "policy") || IsKScriptElementName(owner, "listener"))))
                 {
                     MarkupAttribute nameAttr = e.GetAttribute("name");
                     string name = nameAttr?.ValueText?.Trim();
@@ -317,6 +319,7 @@ namespace KScript.Language.Analysis
         {
             string src = packaged?.Package ?? e.GetAttributeValue("path")?.Trim();
             string full = copy ?? packaged?.Path ?? ResolvePath(src);
+            if (packaged == null) CheckImportCycle(e, src, full);
             Dictionary<string, (FunctionParameter[] Params, ExternalLocation Location, string Description)> exported = ReadExports(full);
             Dictionary<string, (ExternalLocation Location, string Description)> constants = ReadConstantExports(full);
 
@@ -609,7 +612,7 @@ namespace KScript.Language.Analysis
             {
                 return constants;
             }
-            foreach (MarkupElement let in root.ChildElements.Where(x => (x.Name == "let" && IsYes(x.GetAttributeValue("const"))) || x.Name == "const" || x.Name == "enum" || x.Name == "type" || x.Name == "model" || x.Name == "error" || x.Name == "job"))
+            foreach (MarkupElement let in root.ChildElements.Where(x => (x.Name == "let" && IsYes(x.GetAttributeValue("const"))) || x.Name == "const" || x.Name == "enum" || x.Name == "type" || x.Name == "model" || x.Name == "error" || x.Name == "job" || x.Name == "event"))
             {
                 MarkupAttribute nameAttr = let.GetAttribute("name");
                 if (string.IsNullOrWhiteSpace(nameAttr?.ValueText))
@@ -651,7 +654,7 @@ namespace KScript.Language.Analysis
             MarkupDocument doc = MarkupParser.Parse(other, MarkupParser.KindFromPath(path), path);
             CodeArguments.Normalise(doc, catalog.GetElement);
             Dictionary<string, (FunctionParameter[], ExternalLocation, string)> exports = new Dictionary<string, (FunctionParameter[], ExternalLocation, string)>(StringComparer.Ordinal);
-            foreach (MarkupElement fn in doc.DescendantElements().Where(x => x.Name == "fn" && x.Parent?.Name is not ("extend" or "type" or "model" or "job" or "policy")))
+            foreach (MarkupElement fn in doc.DescendantElements().Where(x => x.Name == "fn" && x.Parent?.Name is not ("extend" or "type" or "model" or "job" or "policy" or "listener" or "event")))
             {
                 MarkupAttribute nameAttr = fn.GetAttribute("name");
                 if (string.IsNullOrWhiteSpace(nameAttr?.ValueText))
@@ -761,14 +764,14 @@ namespace KScript.Language.Analysis
                 return;
             }
 
-            if (info.Name == "normalize" && info.Package == "KScript.Core" && e.Parent != null
+            if (info.Role == ElementRole.Normalize && e.Parent != null
                 && result.DeclaredTypes.TryGetValue(e.Parent, out TypeShape owner) && owner.RefinementBase != null)
             {
                 scope = new Scope(scope, e.Span) { Normalizing = owner };
             }
 
             CheckAttributes(e, info);
-            if (info.Package == "KScript.Http" && info.GetAttribute("where") != null
+            if (info.IsRouting && info.GetAttribute("where") != null
                 && e.GetAttribute("where") is { Value: not null, FormError: null } where)
             {
                 CheckRouteWhere(e, where);
@@ -816,33 +819,34 @@ namespace KScript.Language.Analysis
                 case "let":
                 case "set":
                 case "state":
-                case "const" when info.Package == "KScript.Core":
+                case "const" when info.Role == ElementRole.Constant:
                     AnalyzeLetOrSet(e, info.Name != "set", scope, declareAfter);
                     return;
 
-                case "enum" when info.Package == "KScript.Core":
+                case "enum" when info.Role == ElementRole.Enum:
                     AnalyzeAttributes(e, info, scope);
                     AnalyzeEnum(e, scope);
                     return;
 
-                case "type" when info.Package == "KScript.Core":
-                case "model" when info.Package == "KScript.Data":
+                case "type" when info.Role == ElementRole.Type:
+                case "model" when info.Role == ElementRole.Model:
+                case "event" when info.Role == ElementRole.Event:
                     AnalyzeType(e, info, scope, inner, markupMode);
                     return;
 
-                case "error" when info.Package == "KScript.Core":
+                case "error" when info.Role == ElementRole.Error:
                     AnalyzeError(e, info, scope, inner, markupMode);
                     return;
 
-                case "extend" when info.Package == "KScript.Core":
+                case "extend" when info.Role == ElementRole.Extend:
                     AnalyzeExtend(e, scope, inner, markupMode);
                     return;
 
-                case "job" when info.Package == "KScript.Queue":
+                case "job" when info.Role == ElementRole.Job:
                     AnalyzeJob(e, info, scope, inner, markupMode);
                     return;
 
-                case "field" when info.Package == "KScript.Core":
+                case "field" when info.Role == ElementRole.Field:
                     AnalyzeField(e, info, scope);
                     return;
 
@@ -861,12 +865,12 @@ namespace KScript.Language.Analysis
                     AnalyzeStatementsContent(e, scope, declare: false);
                     return;
 
-                case "test" or "before_each" or "after_each" when info.Package == "KScript.Test" && testBodies != null && inner != scope:
+                case "test" or "before_each" or "after_each" when info.Role == ElementRole.Test && testBodies != null && inner != scope:
                     AnalyzeAttributes(e, info, scope);
                     testBodies.Add((e, inner, markupMode));
                     return;
 
-                case "expect_error" when info.Package == "KScript.Test":
+                case "expect_error" when info.Role == ElementRole.ExpectError:
                     // <expect_error as="err"> declares the caught error after the element, shaped like <catch as>.
                     AnalyzeAttributes(e, info, scope, skip: "as");
                     WalkChildren(e.Children, inner, markupMode);
@@ -907,7 +911,7 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
-                case "Get" or "Post" or "Put" or "Patch" or "Delete" or "Options" or "Any" or "Route" when info.Package == "KScript.Http" && inner != scope:
+                case "Get" or "Post" or "Put" or "Patch" or "Delete" or "Options" or "Any" or "Route" when info.Role == ElementRole.Route && inner != scope:
                     // An inline handler gets what a controller can ask for: $request, $json, $query... and the path's {parameters}.
                     AnalyzeAttributes(e, info, scope);
                     DeclareRequestVariables(e, inner);
@@ -1346,708 +1350,5 @@ namespace KScript.Language.Analysis
 
         #endregion
 
-        #region Specific elements
-
-        private void AnalyzeAttributes(MarkupElement e, ElementInfo info, Scope scope, string skip = null)
-        {
-            foreach (MarkupAttribute attr in e.Attributes)
-            {
-                if (attr.Value == null || attr.Name == skip)
-                {
-                    continue;
-                }
-
-                AttributeInfo a = info.GetAttribute(attr.Name);
-                if (a == null)
-                {
-                    if (info.AllowsExtraAttributes)
-                    {
-                        AnalyzeTemplate(attr.Value, scope, e, attr, allowBare: false);
-                    }
-                    continue;
-                }
-
-                AnalyzeAttribute(e, attr, a, scope);
-            }
-        }
-
-        private void AnalyzeAttribute(MarkupElement e, MarkupAttribute attr, AttributeInfo a, Scope scope)
-        {
-            CheckArgumentForm(e, attr, a);
-            // A declaration's attached doc comment is prose.
-            if (attr.Name == "description" && attr.NameSpan.IsEmpty) return;
-            if (attr.Name == "value" && e.Name is "fn" or "return")
-            {
-                var fn = e.Name == "fn" ? e : e.Ancestors().FirstOrDefault(parent => parent.Name == "fn");
-                if (ComponentScript.HtmlBlock(fn, attr.Value) is { Error: null } block)
-                {
-                    componentHtmlOwner = fn.Parent;
-                    try { AnalyzeComponentHtml(block, attr.Value, scope); }
-                    finally { componentHtmlOwner = null; }
-                    return;
-                }
-                if (ComponentScript.StyleBlock(fn, attr.Value) is { Error: null }) return;
-                if (ComponentScript.SourceBlock(fn, attr.Value) is { Error: null } part)
-                {
-                    AnalyzeComponentSource(part, attr, scope);
-                    return;
-                }
-            }
-            switch (a.Kind)
-            {
-                case AttributeKind.Expression:
-                    var expression = AnalyzeExpressionRegion(attr.Value, RegionKind.Expression, scope, e, attr);
-                    if (a.RequiresDeclaredRecord && expression.Parse?.Root is ExprNode value)
-                    {
-                        TypeShape shape = Infer(value, expression);
-                        if (value is MapNode || (shape.Type != KType.Any && (shape.Type != KType.Map || shape.Kind != null)))
-                            Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                                $"'{attr.Name}' requires a value of a declared record type.");
-                    }
-                    break;
-                case AttributeKind.ExpressionList:
-                    AnalyzeExpressionRegion(attr.Value, RegionKind.ExpressionList, scope, e, attr);
-                    break;
-                case AttributeKind.Template:
-                    AnalyzeTemplate(attr.Value, scope, e, attr, allowBare: true);
-                    break;
-                case AttributeKind.Text when attr.ValueText.Contains('{') && !a.Literal:
-                    AnalyzeTemplate(attr.Value, scope, e, attr, allowBare: false);
-                    break;
-                case AttributeKind.VariableReference:
-                    Symbol target = ReferenceVariableByName(attr.Name == "bind" ? Slice(attr.Value, BindDirective.Read(attr.Value.Value).PathSpan) : attr.Value, scope, isWrite: true, mustBeMutable: true);
-                    if (target != null && attr.Name == "bind")
-                    {
-                        // A bound control shows the value as well as changing it.
-                        boundVariables.Add(target);
-                    }
-                    break;
-                case AttributeKind.FunctionReference:
-                    ReferenceFunctionByName(attr.Value, scope);
-                    break;
-                case AttributeKind.FunctionReferences:
-                    if (e.Name != "import")
-                    {
-                        foreach ((string name, TextSpan span) in SplitNames(attr.Value))
-                        {
-                            // Middleware lists (KScript.Http) also take built-ins and groups, with an argument: throttle:30.
-                            int colon = a.Options.Count > 0 ? name.IndexOf(':') : -1;
-                            string bare = colon > 0 ? name.Substring(0, colon).TrimEnd() : name;
-                            if (a.Options.Contains(bare) || (a.Options.Count > 0 && MiddlewareGroups().Contains(bare)))
-                            {
-                                continue;
-                            }
-                            ReferenceFunction(bare, new TextSpan(span.Start, bare.Length), scope, a.FunctionSignature);
-                        }
-                    }
-                    break;
-                case AttributeKind.Path:
-                    CheckPath(attr.ValueText.Trim(), TrimmedSpan(attr.Value), e.Name);
-                    break;
-                case AttributeKind.DeclareVariable:
-                    CheckIdentifier(attr.Value);
-                    break;
-                case AttributeKind.TypeName:
-                    CheckTypeAttribute(attr);
-                    break;
-                case AttributeKind.ErrorType:
-                    CheckErrorTypeAttribute(e, attr, scope);
-                    break;
-                case AttributeKind.Statements:
-                {
-                    // Scoped to the attribute, so each handler on a tag has its own $event (#205).
-                    Scope handlerScope = new Scope(scope, attr.Span);
-                    handlerScope.Declare(EventSymbol(e, attr.Name), attr.Span.Start);
-                    AnalyzeStatements(attr.Value, e, attr, handlerScope, declare: false, requireEffect: true);
-                    break;
-                }
-            }
-        }
-
-        private void AnalyzeLetOrSet(MarkupElement e, bool isLet, Scope scope, List<Action> unused)
-        {
-            ElementInfo info = catalog.GetElement(e.Name);
-            MarkupAttribute nameAttr = e.GetAttribute("name");
-            MarkupAttribute valueAttr = e.GetAttribute("value");
-            MarkupText text = e.SingleText;
-            bool hasText = text != null && !text.IsWhitespace;
-
-            foreach (MarkupElement child in e.ChildElements)
-            {
-                Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<{e.Name}> holds a value or assignments, not elements.");
-            }
-
-            if (nameAttr == null)
-            {
-                if (valueAttr != null || e.GetAttribute("op") != null)
-                {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, $"<{e.Name}> needs a 'name' for its value.");
-                }
-                foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value" && a.Name != "op"))
-                {
-                    if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
-                    {
-                        AnalyzeAttribute(e, attr, ai, scope);
-                    }
-                }
-                if (!hasText)
-                {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
-                        isLet ? new Wording("<let> needs a name and a value: <let name=\"x\" value=\"3\" /> or <let>x = 3</let>.", "A variable needs a name and a value: x = 3.")
-                              : new Wording("<set> needs a name and a value: <set name=\"x\" value=\"3\" /> or <set>x = 3</set>.", "An assignment needs a name and a value: x = 3."));
-                    return;
-                }
-                AnalyzeStatementsContent(e, scope, declare: isLet);
-                return;
-            }
-
-            // name="..." form: the value is the attribute or the text, evaluated before the name exists.
-            TypeShape shape = TypeShape.Unknown;
-            if (valueAttr != null && hasText)
-            {
-                Report(valueAttr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttribute, $"<{e.Name}> has both a value attribute and text. Use one.");
-            }
-
-            ExpressionRegion region = null;
-            string declaredType = e.GetAttributeValue("type")?.Trim();
-            if (valueAttr?.Value != null && CheckTypedValue(valueAttr.Value, declaredType, scope, e.Span.Start))
-            {
-                // Raw text for its type: @kyle for a handle, red for an enum.
-            }
-            else if (valueAttr?.Value != null)
-            {
-                region = AnalyzeExpressionRegion(valueAttr.Value, RegionKind.Expression, scope, e, valueAttr);
-            }
-            else if (hasText && CheckTypedValue(text.Content, declaredType, scope, e.Span.Start))
-            {
-            }
-            else if (hasText)
-            {
-                region = AnalyzeExpressionRegion(text.Content, RegionKind.Expression, scope, e, null);
-            }
-            else if (isLet)
-            {
-                Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, $"<let> needs a value: a value attribute or text.");
-            }
-            else
-            {
-                Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, $"<set> needs a value: a value attribute or text.");
-            }
-
-            if (region?.Parse?.Root != null)
-            {
-                shape = Infer(region.Parse.Root, region);
-            }
-
-            foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value"))
-            {
-                if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
-                {
-                    AnalyzeAttribute(e, attr, ai, scope);
-                }
-            }
-
-            string type = e.GetAttributeValue("type")?.Trim();
-            if (type != null)
-            {
-                shape = TypeNamed(type, e.Span.Start) ?? TypeShape.Unknown;
-            }
-
-            if (nameAttr.Value == null)
-            {
-                return;
-            }
-
-            if (isLet)
-            {
-                bool isConst = e.Name == "const" || IsYes(e.GetAttributeValue("const"));
-                Symbol declared = DeclareFromAttribute(e, "name", scope, e.Span.End, isConst ? SymbolKind.Constant : SymbolKind.Variable, shape);
-                if (declared != null && region?.Parse?.Root is LambdaNode lambda)
-                {
-                    declared.Description = "fn(" + string.Join(", ", lambda.Parameters.Select(p => p.Name)) + ")";
-                }
-                if (declared != null && e.Documentation is string doc)
-                {
-                    declared.Description = declared.Description != null ? declared.Description + "\n\n" + doc : doc;
-                }
-            }
-            else
-            {
-                Symbol assigned = ReferenceVariableByName(nameAttr.Value, scope, isWrite: true, mustBeMutable: true);
-                string op = e.GetAttributeValue("op")?.Trim();
-                if (op == null || op == "=")
-                {
-                    Widen(assigned, shape);
-                }
-            }
-        }
-
-        /// <summary>&lt;enum name="Size" values="small, medium, large" /&gt;: a constant map of its values, usable as a parameter type.</summary>
-        private void AnalyzeEnum(MarkupElement e, Scope scope)
-        {
-            MarkupAttribute valuesAttr = e.GetAttribute("values");
-            var values = new List<string>();
-            if (valuesAttr?.Value != null)
-            {
-                string text = valuesAttr.Value.Value;
-                int start = 0;
-                for (int i = 0; i <= text.Length; i++)
-                {
-                    if (i < text.Length && text[i] != ',')
-                    {
-                        continue;
-                    }
-                    string part = text.Substring(start, i - start);
-                    string value = part.Trim();
-                    int at = start + (part.Length - part.TrimStart().Length);
-                    start = i + 1;
-                    if (value.Length == 0)
-                    {
-                        continue;
-                    }
-                    TextSpan span = valuesAttr.Value.ToSource(new TextSpan(at, value.Length));
-                    if (!Lexer.IsIdentStart(value[0]) || !value.All(Lexer.IsIdentChar))
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{value}' can't be an enum value: use letters, digits and _, starting with a letter.");
-                    }
-                    else if (values.Contains(value, StringComparer.OrdinalIgnoreCase))
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{value}' is listed twice.");
-                    }
-                    else
-                    {
-                        values.Add(value);
-                    }
-                }
-            }
-
-            TypeShape shape = new TypeShape(KType.Map);
-            foreach (string v in values)
-            {
-                shape.Fields[v] = new FieldInfo(v, new TypeShape(KType.String), null, $"A value of {e.GetAttributeValue("name")?.Trim()}.");
-            }
-            Symbol declared = DeclareFromAttribute(e, "name", scope, e.Span.End, SymbolKind.Constant, shape);
-            if (declared != null)
-            {
-                declared.EnumValues = values;
-                declared.Description = (e.GetAttributeValue("description") is string d ? d + "\n\n" : string.Empty) + "enum: " + string.Join(", ", values);
-            }
-        }
-
-        private void RequireLive(MarkupElement e, MarkupAttribute attr)
-        {
-            if (!inComponentHtml && !IsComponentPage && !e.Ancestors().Any(a => a.Name == "live"))
-            {
-                Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
-                    $"{attr.Name} only works inside a <live> block, e.g. <live id=\"counter\">...</live>.");
-            }
-        }
-
-        private void AnalyzeStatementsContent(MarkupElement e, Scope scope, bool declare)
-        {
-            MarkupText text = e.SingleText;
-            if (text == null || text.IsWhitespace)
-            {
-                if (e.Name == "do")
-                {
-                    Report(e.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.StatementSyntax, $"<do> is empty.");
-                }
-                return;
-            }
-            AnalyzeStatements(text.Content, e, null, scope, declare, requireEffect: e.Name == "do");
-        }
-
-        /// <summary>Assignments and calls: the content of let/set/do, and on-* handlers in pages.</summary>
-        private void AnalyzeStatements(DecodedText content, MarkupElement e, MarkupAttribute attr, Scope scope, bool declare, bool requireEffect)
-        {
-            if (string.IsNullOrWhiteSpace(content.Value))
-            {
-                return;
-            }
-            ExpressionRegion region = NewRegion(RegionKind.Statements, content, e, attr, scope, ExpressionParser.ParseStatements(content.Value));
-            ReportSyntaxErrors(region, region.Parse.Errors);
-
-            foreach (ExprNode node in region.Parse.Nodes)
-            {
-                if (node is AssignmentNode assign)
-                {
-                    if (assign.Name != null && assign.Value is LiteralNode { Template: not null })
-                    {
-                        filledTexts.Add(assign.Name);
-                    }
-                    AnalyzeExpr(assign.Value, region, scope, ExprContext.Value);
-                    TypeShape shape = Infer(assign.Value, region);
-                    AnalyzeAssignmentTarget(assign, region, scope);
-                    TextSpan nameSpan = NameSpanOf(assign, region);
-                    int after = region.Source.ToSource(assign.Span.End);
-
-                    if (assign.Name == null)
-                    {
-                        continue;
-                    }
-
-                    bool plain = assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode);
-                    // In a .kscript file, x = 3 in a <do> declares x when it isn't in scope yet.
-                    bool declareNew = !declare && plain && e.Name == "do" && attr == null && result.Markup.Syntax == SourceSyntax.Code
-                        && scope.Lookup(assign.Name, nameSpan.Start) == null;
-                    if (declare && plain || declareNew)
-                    {
-                        Symbol symbol = NewVariable(assign.Name, nameSpan, e, SymbolKind.Variable, shape);
-                        scope.Declare(symbol, after);
-                        if (assign.Value is LiteralNode { Kind: LiteralKind.String, Template: null } text)
-                        {
-                            literalTexts[symbol] = text.Value;
-                        }
-                    }
-                    else
-                    {
-                        Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
-                        if (assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode))
-                        {
-                            Widen(assigned, shape);
-                        }
-                    }
-                }
-                else
-                {
-                    if (attr != null && requireEffect && region.Parse.Nodes.Count == 1 && node is VariableNode toggled)
-                    {
-                        // A handler that is one value: on_click: $open flips a bool, on_click: $save calls a function or method.
-                        TextSpan name = VariableNameSpan(toggled, region);
-                        Symbol variable = scope.Lookup(toggled.Name, name.Start);
-                        Symbol called = scope.Lookup(toggled.Name, int.MaxValue, includeMethods: true);
-                        if (called?.Kind != SymbolKind.Function && scope.Lookup("this", name.Start)?.Shape is TypeShape self)
-                            self.Methods.TryGetValue(toggled.Name, out called);
-                        if ((variable == null || variable.Kind == SymbolKind.Function) && called?.Kind == SymbolKind.Function)
-                        {
-                            result.References.Add(new SymbolReference(called, name, false, false));
-                            ReportIfDeprecated(called, name);
-                            continue;
-                        }
-                        AnalyzeExpr(node, region, scope, ExprContext.Value);
-                        string type = Infer(node, region).Type;
-                        if (handlerShorthand == HandlerShorthands.Call)
-                        {
-                            if (variable != null && type is not (KType.Fn or KType.Any))
-                                Report(name, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                                    $"call: needs a function or one of the component's methods, and ${toggled.Name} is {type}.");
-                            continue;
-                        }
-                        if (type is KType.Bool)
-                        {
-                            ReferenceVariable(toggled.Name, name, scope, isWrite: true, mustBeMutable: true, offset: name.Start);
-                            if (!attr.IsArgument)
-                            {
-                                // A page handler's value is an action: flipping a bool is toggle: $open.
-                                TextSpan whole = region.Source.ToSource(node.Span);
-                                Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax, HandlerShorthands.BareBoolMessage("$" + toggled.Name),
-                                    new[] { new QuickFix($"Change to toggle: ${toggled.Name}", new TextChange(new TextSpan(whole.Start, 0), HandlerShorthands.Toggle + ": ")) });
-                            }
-                        }
-                        else if (variable != null && type is not (KType.Fn or KType.Any))
-                            Report(name, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
-                                $"A handler that is one value calls a function, and ${toggled.Name} is {type}. Write statements instead, such as {toggled.Name} = ….");
-                        continue;
-                    }
-                    if (requireEffect)
-                    {
-                        AnalyzeExpr(node, region, scope, ExprContext.Value);
-                    }
-                    ExprNode effect = node;
-                    while (effect is UnaryNode { Operator: "not" } negation) effect = negation.Operand;
-                    // @lib.size or @greet with no brackets names a value or a function without calling it.
-                    bool isCall = effect is CommandCallNode { ArgumentList: not null } or MethodCallNode or CallNode or PipeNode;
-                    if (!requireEffect || !isCall)
-                    {
-                        TextSpan whole = region.Source.ToSource(node.Span);
-                        Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
-                            !requireEffect ? "Expected an assignment such as x = 3."
-                            : effect is CommandCallNode reference ? NoEffectReference(reference, region, scope)
-                            : "This statement does nothing. Assign it (x = ...) or call something.",
-                            requireEffect ? NoEffectFixes(effect, whole) : null);
-                    }
-                }
-            }
-        }
-
-        /// <summary>The message for a statement that only names something: <c>@lib.size</c> reads a constant, <c>@greet</c> names a function.</summary>
-        private string NoEffectReference(CommandCallNode reference, ExpressionRegion region, Scope scope)
-        {
-            string name = reference.Name;
-            int dot = name.IndexOf('.');
-            int at = region.Source.ToSource(reference.Span.Start);
-            Symbol target = dot > 0 && scope.Lookup(name.Substring(0, dot), at) is Symbol { Kind: SymbolKind.Import } import
-                ? (import.Members.TryGetValue(name.Substring(dot + 1), out Symbol member) ? member : null)
-                : scope.Lookup(name, at, includeMethods: true);
-            return target != null && target.Kind != SymbolKind.Function
-                ? $"This statement does nothing: it reads @{name} and drops it. Assign it (x = @{name}) or remove it."
-                : $"This statement does nothing: @{name} without brackets is the function itself. Call it with @{name}() or remove it.";
-        }
-
-        /// <summary>Quick fixes for a statement with no effect: call it, when it names a function without brackets, and remove it.</summary>
-        private IReadOnlyList<QuickFix> NoEffectFixes(ExprNode effect, TextSpan whole)
-        {
-            var fixes = new List<QuickFix>();
-            if (effect is CommandCallNode { ArgumentList: null } reference && (!reference.Name.Contains('.', StringComparison.Ordinal) || IsImportedFunction(reference)))
-            {
-                fixes.Add(new QuickFix($"Call it: @{reference.Name}()", new TextChange(new TextSpan(whole.End, 0), "()")));
-            }
-            fixes.Add(new QuickFix("Remove the statement", new TextChange(StatementLine(whole), string.Empty)));
-            return fixes;
-        }
-
-        private bool IsImportedFunction(CommandCallNode reference)
-        {
-            int dot = reference.Name.IndexOf('.');
-            return result.RootScope.Lookup(reference.Name.Substring(0, dot), int.MaxValue) is Symbol { Kind: SymbolKind.Import } import
-                && ((import.Members.TryGetValue(reference.Name.Substring(dot + 1), out Symbol member) && member.Kind == SymbolKind.Function)
-                    || (import.Package != null && catalog.GetCommand(reference.Name.Substring(dot + 1)) != null));
-        }
-
-        /// <summary>The whole line a statement sits on, with its line break, when nothing else shares the line; else the statement.</summary>
-        private TextSpan StatementLine(TextSpan statement)
-        {
-            string text = source.Text;
-            int start = statement.Start;
-            while (start > 0 && text[start - 1] is ' ' or '\t') start--;
-            int end = statement.End;
-            while (end < text.Length && text[end] is ' ' or '\t') end++;
-            bool lineStart = start == 0 || text[start - 1] == '\n';
-            bool lineEnd = end == text.Length || text[end] is '\r' or '\n';
-            if (!lineStart || !lineEnd) return statement;
-            if (end < text.Length && text[end] == '\r') end++;
-            if (end < text.Length && text[end] == '\n') end++;
-            return TextSpan.FromBounds(start, end);
-        }
-
-        private void AnalyzeAssignmentTarget(AssignmentNode assign, ExpressionRegion region, Scope scope)
-        {
-            // Index and member parts of the target ($x[$i].total = ...) are ordinary expressions.
-            ExprNode t = assign.Target;
-            // $repo.stras = 3: a record takes only its type's fields, when it is set as when it is read.
-            if (t is MemberNode set)
-            {
-                TypeShape record = set.Target is IdentifierNode named
-                    ? scope.Lookup(named.Name, region.Source.ToSource(named.Span).Start)?.Shape
-                    : Infer(set.Target, region);
-                if (record != null)
-                {
-                    CheckRecordField(record, set, region);
-                    CheckPrivate(record, set.Name, method: false, region.Source.ToSource(set.NameSpan), region);
-                }
-            }
-            while (t is MemberNode || t is IndexNode)
-            {
-                if (t is IndexNode ix)
-                {
-                    AnalyzeExpr(ix.Index, region, scope, ExprContext.Value);
-                    if (ix.Index is LiteralNode { Kind: LiteralKind.String } key)
-                    {
-                        writtenFields.Add(key.Value);
-                    }
-                    t = ix.Target;
-                }
-                else
-                {
-                    writtenFields.Add(((MemberNode)t).Name);
-                    t = ((MemberNode)t).Target;
-                }
-            }
-        }
-
-        private static TextSpan NameSpanOf(AssignmentNode assign, ExpressionRegion region)
-        {
-            return region.Source.ToSource(assign.Target is VariableNode variable ? variable.NameSpan : assign.NameSpan);
-        }
-
-        private void AnalyzeFor(MarkupElement e, Scope outer, Scope body)
-        {
-            ElementInfo info = catalog.GetElement("for");
-            TypeShape itemShape = TypeShape.Unknown;
-            TypeShape collection = TypeShape.Unknown;
-
-            MarkupAttribute inAttr = e.GetAttribute("in");
-            if (inAttr?.Value != null)
-            {
-                ExpressionRegion region = AnalyzeExpressionRegion(inAttr.Value, RegionKind.Expression, outer, e, inAttr);
-                if (region.Parse.Root != null)
-                {
-                    collection = Infer(region.Parse.Root, region);
-                    itemShape = collection.Type == KType.List ? collection.Element ?? TypeShape.Unknown : TypeInference.NativeItems(collection) ?? TypeShape.Unknown;
-                    // A native type that can't be walked stops the loop when it runs, so say so first.
-                    if (KScript.Metadata.NativeTypes.Get(collection.Type) is { Iterates: null } native)
-                    {
-                        Report(region.Source.ToSource(region.Parse.Root.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
-                            $"<for> can't loop over {native.WithArticle}: {native.Name} values can't be walked.");
-                    }
-                }
-            }
-
-            MarkupAttribute each = e.GetAttribute("each");
-            if (each?.Value != null)
-            {
-                List<(string Name, TextSpan Span)> names = SplitNames(each.Value).ToList();
-                if (names.Count > 2)
-                {
-                    Report(TrimmedSpan(each.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "each takes one name, or two (key, value) for maps.");
-                }
-                for (int i = 0; i < names.Count; i++)
-                {
-                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type == KType.List ? KType.Number : KType.String) : TypeShape.Unknown) : itemShape;
-                    Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
-                    body.Declare(symbol, e.ContentSpan.Start);
-                }
-            }
-
-            DeclareFromAttribute(e, "at", body, e.ContentSpan.Start, SymbolKind.LoopVariable, new TypeShape(KType.Number));
-            if (body == outer) return;
-
-            var loop = new TypeShape(KType.Map);
-            loop.Fields["index"] = new FieldInfo("index", new TypeShape(KType.Number), null, "The zero-based index of this iteration.");
-            loop.Fields["first"] = new FieldInfo("first", new TypeShape(KType.Bool), null, "Whether this is the first iteration.");
-            // Script loops know the sequence length. PageRenderer walks the sequence as it renders.
-            if (Kind == DocumentKind.Script)
-            {
-                loop.Fields["last"] = new FieldInfo("last", new TypeShape(KType.Bool), null, "Whether this is the last iteration.");
-                loop.Fields["count"] = new FieldInfo("count", new TypeShape(KType.Number), null, "The number of items in the loop.");
-            }
-            var position = new Symbol { Name = "loop", Kind = SymbolKind.LoopVariable, Shape = loop, Description = "The current loop iteration.", DeclaringElement = e };
-            result.Symbols.Add(position);
-            body.Declare(position, e.ContentSpan.Start);
-        }
-
-        private void AnalyzeComponentHtml(StringBlock block, DecodedText value, Scope outer)
-        {
-            TextSpan span = TextSpan.FromBounds(value.ToSource(block.ContentStart), value.ToSource(block.ContentEnd));
-            var fragment = MarkupParser.ParsePageFragment(source, value, TextSpan.FromBounds(block.ContentStart, block.ContentEnd));
-            result.ComponentMarkup.Add((span, fragment));
-            result.Diagnostics.AddRange(fragment.Diagnostics);
-            var scope = new Scope(outer, span);
-            if (outer.Lookup("request", span.Start) == null)
-                scope.Declare(BuiltIn("request", RequestContextFields()), span.Start);
-            inComponentHtml = true;
-            try { WalkChildren(fragment.Children, scope, markupMode: true); }
-            finally { inComponentHtml = false; }
-        }
-
-        /// <summary>Checks the values in the Markdown or LaTeX a component's render returns for a document.</summary>
-        private void AnalyzeComponentSource(StringBlock block, MarkupAttribute attribute, Scope scope)
-        {
-            DecodedText text = ComponentScript.BlockText(block, attribute.Value);
-            if (StringBlock.ValueType(block.Tag) != KType.Latex)
-            {
-                AnalyzeTemplate(text, scope, attribute.Owner, attribute, allowBare: false, TextLiterals.Maths);
-                return;
-            }
-            foreach ((_, _, DecodedText value) in ComponentScript.LatexValues(text))
-                AnalyzeExpressionRegion(value, RegionKind.Expression, scope, attribute.Owner, attribute);
-        }
-
-        private void AnalyzeFn(MarkupElement e, Scope outer, bool markupMode)
-        {
-            ElementInfo info = catalog.GetElement("fn");
-            Scope body = new Scope(outer, e.Span);
-
-            if (e.Parent != null && result.DeclaredTypes.TryGetValue(e.Parent, out TypeShape refined) && refined.RefinementBase != null)
-                DeclareImplicit(body, "this", refined, $"The {refined.Name} this method was called on.", e);
-
-            bool routeHandler = IsRouteHandler(e);
-            if (routeHandler && outer.Lookup("request", e.Span.Start)?.Kind == SymbolKind.BuiltIn)
-                body.Declare(BuiltIn("request", KScript.Http.RouteRequestFields.Matched), e.Span.Start);
-
-            MarkupAttribute paramsAttr = e.GetAttribute("params");
-            if (paramsAttr?.Value != null)
-            {
-                List<Symbol> declared = new List<Symbol>();
-                List<FunctionParameter> parameters = ParseParameters(paramsAttr.Value, report: true);
-                foreach (FunctionParameter p in parameters)
-                {
-                    TypeShape inferred = InferredParameterShape(p, e.Span.Start);
-                    TypeShape shape = inferred ?? (routeHandler && p.Name == "request" && p.Type is null or KType.Map && !p.HasDefault
-                        ? MatchedRequestParameter(p.Type != null)
-                        : ParameterShape(p, e.Span.Start));
-                    Symbol symbol = NewVariable(p.Name, p.Span, e, SymbolKind.Parameter, shape);
-                    symbol.TypeFromCalls = inferred != null;
-                    body.Declare(symbol, e.Span.Start);
-                    declared.Add(symbol);
-                }
-                functionParameters[e] = declared;
-                CheckParameterTypes(e, parameters, declared);
-            }
-
-            foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "params" && a.Name != "name"))
-            {
-                if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
-                {
-                    AnalyzeAttribute(e, attr, ai, body);
-                }
-            }
-
-            CheckIdentifier(e.GetAttribute("name")?.Value);
-            if (e.GetAttribute("optional") is { Value: not null } optional && e.GetAttribute("signature") == null)
-                Report(optional.Value.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "Only a method signature can be optional.");
-            if (e.GetAttribute("returns") is { Value: not null } returns && returns.ValueText.Trim() is not (ComponentScript.Contract or ComponentScript.StyleContract))
-                CheckTypeText(returns.ValueText.Trim(), TrimmedSpan(returns.Value), returns.Value.SourceSpan.Start, scope: body);
-
-            bool hasBody = e.Children.Any(c => c is MarkupElement { Name: not "catch" } || (c is MarkupText t && !t.IsWhitespace));
-            if (e.GetAttribute("value") != null && hasBody)
-            {
-                Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttribute, $"<fn> has both a value and a body. Use one.");
-            }
-
-            WalkChildren(e.ChildElements.Where(c => c.Name == "catch"), body, markupMode);
-            WalkChildren(e.Children.Where(c => c is not MarkupElement { Name: "catch" }), new Scope(body, e.ContentSpan), markupMode);
-            RecordReturnShape(e);
-        }
-
-        private void CheckCallArguments(MarkupElement e)
-        {
-            string name = e.GetAttributeValue("fn")?.Trim();
-            Symbol fn = name != null ? result.RootScope.Lookup(name, int.MaxValue) : null;
-            if (fn?.Kind != SymbolKind.Function || fn.SourcePath != null && fn.Parameters.Count == 0)
-            {
-                return;
-            }
-
-            MarkupAttribute args = e.GetAttribute("args");
-            int count = 0;
-            if (args?.Value != null && !string.IsNullOrWhiteSpace(args.ValueText))
-            {
-                count = ExpressionParser.ParseExpressionList(args.ValueText).Nodes.Count;
-            }
-            CheckFunctionArgumentCount(fn, count, args != null ? TrimmedSpan(args.Value) : TrimmedSpan(e.GetAttribute("fn").Value));
-        }
-
-        private static TypeShape ErrorShape()
-        {
-            TypeShape shape = BaseErrorShape();
-            TypeShape problem = new TypeShape(KType.Map);
-            foreach (string f in new[] { "path", "field", "message" })
-            {
-                problem.Fields[f] = new FieldInfo(f, new TypeShape(KType.String), null);
-            }
-            shape.Fields["problems"] = new FieldInfo("problems", new TypeShape(KType.List) { Element = problem }, null,
-                "For a Shape error (data that doesn't fit a <type>): each problem's JSON path, field and message.");
-            return shape;
-        }
-
-        private TypeShape CollectionShape(MarkupElement e)
-        {
-            List<MarkupElement> items = e.ChildElements.Where(c => c.Name == "item").ToList();
-            bool keyed = items.Count > 0 && items.All(i => i.GetAttribute("key") != null);
-            if (keyed)
-            {
-                TypeShape map = new TypeShape(KType.Map);
-                foreach (MarkupElement item in items)
-                {
-                    MarkupAttribute key = item.GetAttribute("key");
-                    map.Fields.TryAdd(key.ValueText, new FieldInfo(key.ValueText, TypeShape.Unknown, key.Value.SourceSpan));
-                }
-                return map;
-            }
-            return new TypeShape(KType.List);
-        }
-
-        #endregion
     }
 }

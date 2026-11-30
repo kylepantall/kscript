@@ -152,6 +152,7 @@ namespace KScript.LanguageServer
                     initialized = true;
                     service.DocsCommand = p?["initializationOptions"]?["docsCommand"]?.GetValue<string>();
                     RememberFolders(p);
+                    RememberClientCapabilities(p);
                     return Initialize(p?["initializationOptions"]?["codeLens"]?.GetValue<bool>() == true);
                 case "initialized":
                 case "$/cancelRequest":
@@ -229,6 +230,7 @@ namespace KScript.LanguageServer
                 case "textDocument/codeLens": return CodeLenses(p);
                 case "workspace/symbol": return WorkspaceSymbols(p);
                 case "textDocument/codeAction": return CodeActions(p);
+                case "workspace/willRenameFiles": return WillRenameFiles(p);
                 case "textDocument/documentLink": return DocumentLinks(p);
                 case "textDocument/formatting": return Formatting(p);
             }
@@ -273,8 +275,9 @@ namespace KScript.LanguageServer
                 ["workspace"] = new JsonObject
                 {
                     ["workspaceFolders"] = new JsonObject { ["supported"] = true, ["changeNotifications"] = true },
+                    ["fileOperations"] = FileOperationFilters(),
                 },
-                ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
+                ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite", "refactor.move") },
                 ["documentLinkProvider"] = new JsonObject { ["resolveProvider"] = false },
                 ["inlayHintProvider"] = new JsonObject { ["resolveProvider"] = false },
                 ["foldingRangeProvider"] = true,
@@ -620,18 +623,7 @@ namespace KScript.LanguageServer
             {
                 throw new LspException(ErrorCodes.RequestFailed, result.Error);
             }
-            JsonObject changes = new JsonObject { [doc.Uri] = Edits(a.Source, result.Changes) };
-            string newName = result.Changes.FirstOrDefault()?.NewText;
-            foreach (IGrouping<string, SourceLocation> file in result.OtherFiles.GroupBy(o => Workspace.PathToUri(o.Path)))
-            {
-                JsonArray edits = new JsonArray();
-                foreach (SourceLocation at in file)
-                {
-                    edits.Add((JsonNode)new JsonObject { ["range"] = new JsonObject { ["start"] = Position(at.Start), ["end"] = Position(at.End) }, ["newText"] = newName });
-                }
-                changes[file.Key] = edits;
-            }
-            return new JsonObject { ["changes"] = changes };
+            return RenameEdit(doc, a, result);
         }
 
         private JsonNode FoldingRanges(JsonNode p)
@@ -934,22 +926,24 @@ namespace KScript.LanguageServer
             JsonArray actions = new JsonArray();
             foreach ((Diagnostic d, QuickFix fix) in service.GetQuickFixes(a, span))
             {
+                if (WorkspaceEdit(doc, a.Source, fix) is not JsonObject edit) continue;
                 actions.Add((JsonNode)new JsonObject
                 {
                     ["title"] = fix.Title,
                     ["kind"] = "quickfix",
                     ["isPreferred"] = d.Fixes.Count == 1,
                     ["diagnostics"] = new JsonArray(DiagnosticJson(a.Source, d)),
-                    ["edit"] = new JsonObject { ["changes"] = new JsonObject { [doc.Uri] = Edits(a.Source, fix.Changes) } },
+                    ["edit"] = edit,
                 });
             }
             foreach (QuickFix fix in service.GetCodeActions(a, span))
             {
+                if (WorkspaceEdit(doc, a.Source, fix) is not JsonObject edit) continue;
                 actions.Add((JsonNode)new JsonObject
                 {
                     ["title"] = fix.Title,
-                    ["kind"] = "refactor.rewrite",
-                    ["edit"] = new JsonObject { ["changes"] = new JsonObject { [doc.Uri] = Edits(a.Source, fix.Changes) } },
+                    ["kind"] = fix.Moves != null ? "refactor.move" : "refactor.rewrite",
+                    ["edit"] = edit,
                 });
             }
             return actions;

@@ -9,7 +9,7 @@ namespace KScript.Documents
     /// <summary>A built document, kept in a variable with into: so it can be saved or turned into text later.</summary>
     public sealed class DocumentValue : IKObject
     {
-        public DocumentValue(Document document) => Document = document;
+        public DocumentValue(Document document) => this.document = document;
 
         private readonly FencedFile source;
         private readonly string sourceDirectory;
@@ -20,8 +20,8 @@ namespace KScript.Documents
             sourceDirectory = directory;
             if (source.TypeName == KType.Markdown)
             {
-                Document = new Document { BaseDirectory = directory };
-                Document.Blocks.AddRange(MarkdownBlocks.Parse(source.ToText(), dollarMaths: true));
+                document = new Document { BaseDirectory = directory };
+                document.Blocks.AddRange(MarkdownBlocks.Parse(source.ToText(), dollarMaths: true));
             }
         }
 
@@ -31,6 +31,9 @@ namespace KScript.Documents
 
         /// <summary>The methods a Markdown fence shares with a document. Its own source is .text, as a LaTeX fence's is.</summary>
         internal static readonly string[] MarkdownOutputs = { "latex", "html", "pages", "words" };
+
+        /// <summary>The methods a LaTeX fence shares with a document: it is read as a document part is, into blocks.</summary>
+        internal static readonly string[] LatexOutputs = { "markdown", "html", "pages", "words" };
 
         /// <summary><c>$fence->save(path, as?)</c>: the source as it is for .md or .tex (or no extension), else rendered.</summary>
         internal static object SaveFence(object fence, CallContext call)
@@ -52,12 +55,25 @@ namespace KScript.Documents
             {
                 string text => FencedFile.Source(text, format == "latex"),
                 FencedFile file when file.TypeName is KType.Markdown or KType.Latex && (format == null || format == file.TypeName) => file,
-                _ => throw new KScriptException("Use a Markdown or LaTeX fence, or a string with the source format.", "Argument"),
+                _ => throw new KScriptException("Use a Markdown or LaTeX fence, or a string with the source format.", ErrorTypes.Argument),
             };
             return new DocumentValue(source, call.Module?.Directory ?? call.Host.WorkingDirectory);
         }
 
-        public Document Document { get; }
+        private Document document;
+
+        /// <summary>
+        /// The document's blocks. A LaTeX source is read into them the first time they are needed, with the LaTeX a
+        /// document part reads, so it can still be edited and saved as .tex when it uses more than that.
+        /// </summary>
+        public Document Document => document ??= source?.TypeName == KType.Latex ? ReadLatex() : null;
+
+        private Document ReadLatex()
+        {
+            var read = new Document { BaseDirectory = sourceDirectory };
+            read.Blocks.AddRange(LatexBlocks.Parse(source.ToText()));
+            return read;
+        }
 
         public string TypeName => KType.Document;
 
@@ -69,7 +85,7 @@ namespace KScript.Documents
         {
             value = name switch
             {
-                "title" => Document?.Title ?? string.Empty,
+                "title" => document?.Title ?? string.Empty,
                 "sections" => (double)(Document?.AllBlocks().OfType<Section>().Count() ?? 0),
                 _ => null,
             };
@@ -92,6 +108,7 @@ namespace KScript.Documents
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
             ("save", "path: string, as?: pdf|docx|'latex'|'markdown'|html", "Saves the document. The filename extension selects the format unless as is given.", KType.Null),
+            ("bytes", "as: pdf|docx|html", "The document rendered as pdf, docx or html, as a base64 value, ready for @response($doc->bytes(as: pdf), type: 'application/pdf') without a file.", "base64"),
             ("find", "text: string", "The zero-based match offset in the document's source, or -1.", KType.Number),
             ("replace", "search: string, replacement: string", "Returns a document made from the source with every literal match replaced.", KType.Document),
             ("insert", "content, at?: int", "Returns a document with same-format source or plain text added at the given offset.", KType.Document),
@@ -109,6 +126,8 @@ namespace KScript.Documents
                 case "save":
                     Save(call.Host, call.Str(0), call.Module?.Directory, call.Str(1, null));
                     return null;
+                case "bytes":
+                    return Base64Type.EncodeBytes(Bytes(call.Str(0)));
                 case "find":
                     return (double)RequireSource().Find(call.Str(0));
                 case "replace":
@@ -130,10 +149,10 @@ namespace KScript.Documents
         }
 
         private FencedFile RequireSource() => source
-            ?? throw new KScriptException("This operation needs source text supplied through @document().", "Argument");
+            ?? throw new KScriptException("This operation needs source text supplied through @document().", ErrorTypes.Argument);
 
         private Document RequireStructured() => Document
-            ?? throw new KScriptException("LaTeX source can be edited or saved as LaTeX. Use a Markdown or structured document to render another format.", "Argument");
+            ?? throw new KScriptException("This document has no content to render.", ErrorTypes.Argument);
 
         internal int Words()
         {
@@ -147,6 +166,15 @@ namespace KScript.Documents
 
         private static int Count(string text) => text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Any(char.IsLetterOrDigit));
 
+        /// <summary>The document's bytes as pdf, docx or html.</summary>
+        internal byte[] Bytes(string format) => format switch
+        {
+            "pdf" => PdfWriter.Write(RequireStructured()),
+            "docx" => DocxWriter.Write(RequireStructured()),
+            "html" => System.Text.Encoding.UTF8.GetBytes(HtmlWriter.Write(RequireStructured())),
+            _ => throw new KScriptException($"A document's bytes can be pdf, docx or html, not '{format}'.", ErrorTypes.Argument),
+        };
+
         /// <summary>The formats save understands, by extension.</summary>
         internal static readonly string[] Extensions = { ".pdf", ".docx", ".tex", ".md", ".markdown", ".html", ".htm" };
 
@@ -154,7 +182,7 @@ namespace KScript.Documents
         internal void Save(KScriptHost host, string path, string baseDirectory, string format = null)
         {
             if (string.IsNullOrWhiteSpace(path) || Path.EndsInDirectorySeparator(path))
-                throw new KScriptException("Give the document a filename.", "Argument");
+                throw new KScriptException("Give the document a filename.", ErrorTypes.Argument);
             string ext = format switch
             {
                 "pdf" => ".pdf",
@@ -166,7 +194,7 @@ namespace KScript.Documents
             };
             if (Path.GetExtension(path).Length == 0 && format != null) path += ext;
             if (!Extensions.Contains(ext))
-                throw new KScriptException($"Can't save a document as '{path}': use .pdf, .docx, .tex, .md or .html.", "Argument");
+                throw new KScriptException($"Can't save a document as '{path}': use .pdf, .docx, .tex, .md or .html.", ErrorTypes.Argument);
             if ((ext == ".tex" && source?.TypeName == KType.Latex) || (ext is ".md" or ".markdown" && source?.TypeName == KType.Markdown))
             {
                 source.Save(host, path, baseDirectory);

@@ -438,7 +438,11 @@ namespace KScript.Language.Tests
             // @file_users() is for a Run block that moves file users into the User model.
             const string Users = "import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_‸\n  }\n}\n";
             Assert.Contains(Labels(Users), l => l.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
-            Assert.DoesNotContain(Labels("import KScript.Data\n\necho @file_‸\n"), l => l.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
+            // Without KScript.Auth, picking it imports the package too.
+            const string Bare = "import KScript.Data\n\necho @file_‸\n";
+            CompletionItem bare = Service.GetCompletions(Service.Analyze(Bare.Replace("‸", ""), Path.Combine(Folder, "app.kscript")), Bare.IndexOf('‸'))
+                .Single(i => i.Label.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
+            Assert.Contains(bare.AdditionalEdits, e => e.NewText.Contains("import KScript.Auth", StringComparison.Ordinal));
             TestHelpers.AssertClean(Code("import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_users() {\n      @db('users')->insert({ id: $account.id, password: $account.password_hash })\n    }\n  }\n}\n"));
 
             DocumentAnalysis xml = TestHelpers.WithoutUnused(Analyzer.Analyze(

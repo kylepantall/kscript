@@ -4,6 +4,7 @@ using KScript.Language.Analysis;
 using KScript.Language.Formatting;
 using KScript.Runtime;
 using KScript.Syntax;
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Markup;
 using KScript.Syntax.Text;
 
@@ -473,4 +474,23 @@ public class SyntaxConventionTests
     }
 
     #endregion
+
+    [Fact]
+    public void The_parser_dispatches_on_every_statement_of_the_lexicon()
+    {
+        // CodeParser.DispatchedWords lists the words ParseStatement's switch reads; its type initializer checks the
+        // Lexicon against that list, and this checks the list against the switch itself.
+        string source = File.ReadAllText(Path.Combine(CliConventionTests.RepoRoot(), "KScript.Syntax", "Markup", "CodeParser.cs"));
+        int start = source.IndexOf("private void ParseStatement(MarkupElement parent)", StringComparison.Ordinal);
+        int end = source.IndexOf("ParseGenericElement(parent, start);", start, StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "ParseStatement was not found.");
+        var cases = Regex.Matches(source[start..end], @"case\s+(""[a-z]+""(?:\s+or\s+""[a-z]+"")*)")
+            .SelectMany(m => Regex.Matches(m.Groups[1].Value, @"""([a-z]+)""").Select(w => w.Groups[1].Value)).ToHashSet(StringComparer.Ordinal);
+        // Other languages' words for fn (function, def, func) come from the ForeignHabits table.
+        if (source[start..end].Contains("ForeignHabits.IsFunctionWord(", StringComparison.Ordinal))
+            cases.UnionWith(ForeignHabits.Keywords.Keys.Where(ForeignHabits.IsFunctionWord));
+        Assert.Equal(cases.OrderBy(w => w, StringComparer.Ordinal), CodeParser.DispatchedWords.OrderBy(w => w, StringComparer.Ordinal));
+        Assert.All(Lexicon.Statements, s => Assert.Contains(s.Word, cases));
+        CodeParser.Parse("echo 1");
+    }
 }

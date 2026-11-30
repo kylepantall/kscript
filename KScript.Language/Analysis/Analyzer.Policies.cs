@@ -53,7 +53,7 @@ namespace KScript.Language.Analysis
         private void CheckPolicies()
         {
             bool code = result.Markup.Syntax == SourceSyntax.Code;
-            foreach (MarkupElement e in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "policy") && catalog.GetElement("policy")?.Package == "KScript.Auth"))
+            foreach (MarkupElement e in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "policy") && catalog.GetElement("policy")?.Role == ElementRole.Policy))
             {
                 if (e.Parent is MarkupElement parent && parent != result.Markup.RootElements.FirstOrDefault())
                 {

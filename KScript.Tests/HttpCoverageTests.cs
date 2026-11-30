@@ -92,7 +92,7 @@ public class HttpCoverageTests
         var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter()));
         var error = Assert.Throws<KScriptException>(() => interpreter.RunText(
             $"<kscript><import package=\"KScript.Http\" /><do>@route({argument})</do></kscript>"));
-        Assert.Contains("nonempty route name", error.Message);
+        Assert.Contains("needs 'name' as nonempty text", error.Message);
     }
 
     [Fact]

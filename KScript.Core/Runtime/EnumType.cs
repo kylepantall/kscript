@@ -39,7 +39,7 @@ namespace KScript.Runtime
                 if (match != null) return match;
             }
             string close = value is string text ? KScript.Runtime.Values.Closest(text, Keys) : null;
-            throw new KScriptException($"{what} must be {Noun}: {string.Join(", ", Keys)}. It was {KScript.Runtime.Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty), "Type");
+            throw new KScriptException($"{what} must be {Noun}: {string.Join(", ", Keys)}. It was {KScript.Runtime.Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Type);
         }
     }
 }

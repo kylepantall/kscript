@@ -89,7 +89,7 @@
       "description": "Packages every script in the project uses without an <import>. KScript.Core is always imported.",
       "items": {
         "type": "string",
-        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Queue", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
+        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Queue", "KScript.Mail", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
       },
       "uniqueItems": true
     },
@@ -178,6 +178,7 @@
         "views": { "type": "string", "default": "views", "description": "The folder @view() looks in first. It is never served as pages." },
         "api_prefix": { "type": "string", "default": "/api", "description": "The prefix of api.* route files." },
         "write_files": { "type": "boolean", "default": true, "description": "false makes controllers read-only, like pages. Writes never leave the site folder." },
+        "upload_limit": { "type": ["integer", "string"], "default": "8MB", "description": "The most bytes of files one request may upload ($request.files and live uploads): a number of bytes, or text such as \"20MB\"." },
         "cors": {
           "type": "object",
           "additionalProperties": false,
@@ -197,7 +198,8 @@
             "token_env": { "type": "string", "default": "API_TOKEN", "description": "The environment variable holding the shared bearer token the auth middleware also accepts." },
             "login": { "type": "string", "default": "/login", "description": "Where the auth middleware sends people who aren't signed in." },
             "home": { "type": "string", "default": "/", "description": "Where the guest middleware sends people who are signed in, and @intended()'s default." },
-            "sessions": { "enum": ["file", "memory"], "default": "file", "description": "Where sessions are kept: file (the app's state folder, so they last across restarts) or memory." },
+            "sessions": { "enum": ["file", "memory", "database"], "default": "file", "description": "Where sessions, API tokens, reset tokens and passkey challenges are kept: file (the app's state folder, so they last across restarts), memory, or database (the kscript_sessions table, shared by every server)." },
+            "auto_create": { "type": "boolean", "default": true, "description": "With sessions: database, false leaves making the kscript_sessions table to the project's migrations (kscript publish sessions sets it)." },
             "folder": { "type": "string", "description": "A folder, relative to the site, for users, sessions and tokens. By default they go in the app's data and state folders." },
             "users": { "type": "string", "description": "A KScript.Data model in the models folder, such as \"User\", that holds the users. By default they are JSON files in the app's data folder." },
             "lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "2h", "description": "How long a session lasts after the last request." },
@@ -223,7 +225,8 @@
           "description": "Settings for the throttle middleware.",
           "properties": {
             "limit": { "type": "integer", "minimum": 1, "default": 60, "description": "Requests allowed per window, per address and route." },
-            "seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60, "description": "The length of the window." }
+            "seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60, "description": "The length of the window." },
+            "store": { "enum": ["memory", "file", "database"], "default": "memory", "description": "Where requests are counted: memory (this process), file (the app's cache folder) or database (shared by every server)." }
           }
         },
         "openapi": {
@@ -294,6 +297,8 @@
         "storage": { "type": "string", "default": "lib", "description": "JSON file stores (kscript make storage)." },
         "jobs": { "type": "string", "default": "jobs", "description": "Jobs (kscript make job)." },
         "policies": { "type": "string", "default": "policies", "description": "Policies, one per model, that @can and @authorize ask (kscript make policy)." },
+        "events": { "type": "string", "default": "events", "description": "Events, dispatched with @dispatch_event() (kscript make event)." },
+        "listeners": { "type": "string", "default": "listeners", "description": "Listeners, run the first time an event is dispatched (kscript make listener)." },
         "windows": { "type": "string", "default": ".", "description": "Desktop windows (kscript make window)." },
         "documents": { "type": "string", "default": "documents", "description": "Document scripts that write PDF and Word files (kscript make document)." },
         "locales": { "type": "string", "default": "locales", "description": "Translations (kscript make locale)." },
@@ -397,6 +402,26 @@
           }
         },
         "cache": { "type": "object", "description": "KScript.Cache settings, such as \"store\": \"memory\" and \"ttl\": \"5m\"." },
+        "mail": {
+          "type": "object",
+          "description": "KScript.Mail: how @send_mail sends (see docs/mail.md).",
+          "properties": {
+            "driver": { "enum": ["smtp", "log", "fake"], "default": "log", "description": "smtp sends through a mail server, log writes each message to the log, and fake keeps them in memory." },
+            "host": { "type": "string", "default": "localhost", "description": "The SMTP server." },
+            "port": { "type": "integer", "default": 587, "description": "The SMTP port: 587 for STARTTLS, 25 or a test server's port otherwise." },
+            "username": { "type": "string", "description": "The SMTP user. Defaults to the MAIL_USERNAME environment variable." },
+            "password": { "type": "string", "description": "The SMTP password. Leave it out to read the MAIL_PASSWORD environment variable." },
+            "encryption": { "enum": ["tls", "none"], "default": "tls", "description": "tls upgrades the connection with STARTTLS; none sends in the clear, for a local test server." },
+            "from": {
+              "description": "The address mail comes from unless @send_mail names one: \"hello@example.com\", or { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.",
+              "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "address": { "type": "string" }, "name": { "type": "string" } }, "required": ["address"] }
+              ]
+            },
+            "queue": { "type": "string", "default": "default", "description": "The queue mail sent with queue goes on." }
+          }
+        },
         "logging": { "type": "object", "description": "Log level and providers, such as \"level\": \"info\"." },
         "i18n": { "type": "object", "description": "Translations: folder, default and locale, such as \"default\": \"en-GB\"." },
         "money": { "type": "object", "description": "Money settings, such as exchange_rates: { \"EUR\": { \"GBP\": 0.85 } }." }
@@ -425,7 +450,20 @@
                 "description": "file: one JSON file per job (the default). database: rows in a KScript.Data database. memory: in this process only, for kscript serve --with-worker. sync: run jobs as they are dispatched."
               },
               "path": { "type": "string", "description": "file only: the folder jobs are kept in, relative to kscript.json. Default: the app's data folder." },
-              "connection": { "type": "string", "description": "database only: the database connection (under database.connections in config) the jobs tables go in. Default: the default database." }
+              "connection": { "type": "string", "description": "database only: the database connection (under database.connections in config) the jobs tables go in. Default: the default database." },
+              "url_env": { "type": "string", "description": "For a driver that connects by URL (redis, planned): the environment variable that holds the URL." },
+              "auto_create": { "type": "boolean", "default": true, "description": "database only: make the tables the first time they are needed. kscript publish queue writes their migration and sets this to false." },
+              "tables": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "database only: the names of the queue's tables.",
+                "properties": {
+                  "jobs": { "type": "string", "default": "kscript_jobs", "description": "The table jobs wait in." },
+                  "failed": { "type": "string", "default": "kscript_failed_jobs", "description": "The table failed jobs are kept in." },
+                  "locks": { "type": "string", "default": "kscript_job_locks", "description": "The table of locks for unique and overlapping jobs." },
+                  "batches": { "type": "string", "default": "kscript_job_batches", "description": "The table batches of jobs are tracked in." }
+                }
+              }
             }
           }
         },

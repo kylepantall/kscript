@@ -20,7 +20,7 @@ namespace KScript.Documents
 
         public static ImageData Load(string path)
         {
-            if (!File.Exists(path)) throw new KScriptException($"There is no image at {path}.", "IO");
+            if (!File.Exists(path)) throw new KScriptException($"There is no image at {path}.", ErrorTypes.IO);
             return FromBytes(File.ReadAllBytes(path), path);
         }
 
@@ -41,7 +41,7 @@ namespace KScript.Documents
                 ReadJpegSize(bytes, image);
                 return image;
             }
-            throw new KScriptException($"{System.IO.Path.GetFileName(path)} isn't a PNG or JPEG image. Documents can hold PNG and JPEG images.", "Format");
+            throw new KScriptException($"{System.IO.Path.GetFileName(path)} isn't a PNG or JPEG image. Documents can hold PNG and JPEG images.", ErrorTypes.Format);
         }
 
         private static int BigEndian(byte[] b, int at) => (b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3];
@@ -68,7 +68,7 @@ namespace KScript.Documents
                 }
                 i += 2 + length;
             }
-            throw new KScriptException($"{System.IO.Path.GetFileName(image.Path)} is a JPEG without a size, so it may be damaged.", "Format");
+            throw new KScriptException($"{System.IO.Path.GetFileName(image.Path)} is a JPEG without a size, so it may be damaged.", ErrorTypes.Format);
         }
 
         /// <summary>
@@ -79,9 +79,9 @@ namespace KScript.Documents
         {
             byte[] b = Bytes;
             int bitDepth = b[24], colourType = b[25], interlace = b[28];
-            if (interlace != 0) throw new KScriptException($"{System.IO.Path.GetFileName(Path)} is an interlaced PNG, which PDF output can't use. Save it again without interlacing.", "Format");
+            if (interlace != 0) throw new KScriptException($"{System.IO.Path.GetFileName(Path)} is an interlaced PNG, which PDF output can't use. Save it again without interlacing.", ErrorTypes.Format);
             if (bitDepth != 8 && !(colourType == 3 && bitDepth <= 8) && !(colourType == 0 && bitDepth <= 8))
-                throw new KScriptException($"{System.IO.Path.GetFileName(Path)} has {bitDepth}-bit colour; PDF output uses 8-bit PNGs. Save it again as 8-bit.", "Format");
+                throw new KScriptException($"{System.IO.Path.GetFileName(Path)} has {bitDepth}-bit colour; PDF output uses 8-bit PNGs. Save it again as 8-bit.", ErrorTypes.Format);
 
             var data = new MemoryStream();
             byte[] palette = null, paletteAlpha = null;

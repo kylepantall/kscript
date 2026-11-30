@@ -12,7 +12,7 @@ namespace KScript.Language.Features
         private static readonly System.Text.RegularExpressions.Regex ParameterType =
             new System.Text.RegularExpressions.Regex(@"(?<![\w$'""])\$?[A-Za-z_]\w*\s*:\s*([A-Za-z_]\w*)");
 
-        private static readonly HashSet<string> BuiltInTypeNames = new HashSet<string>(KType.Declarable.Concat(new[] { "number", "date", "any" }), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> BuiltInTypeNames = new HashSet<string>(KType.Declarable.Append(KType.Any), StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Type names, built-in and declared: params="count: int", &lt;let type="uuid(v: 4)"&gt;, field types, and the

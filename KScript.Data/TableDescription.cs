@@ -7,7 +7,7 @@ namespace KScript.Data
         internal static Dictionary<string, object> Read(Database db, CallContext call, string table)
         {
             if (!db.Tables(call.Interpreter).Contains(table))
-                throw call.Error($"There is no table named '{table}'.", "NotFound");
+                throw call.Error($"There is no table named '{table}'.", ErrorTypes.NotFound);
 
             if (db.Dialect.Name == "sqlite")
             {

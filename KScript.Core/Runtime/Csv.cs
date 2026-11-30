@@ -1,0 +1,80 @@
+using System.Text;
+
+using Microsoft.VisualBasic.FileIO;
+
+namespace KScript.Runtime
+{
+    /// <summary>
+    /// The one CSV reader and writer: @read_csv and @write_csv (KScript.IO) read and write files with it, and
+    /// <c>$text->csv()</c> and <c>$rows->to_csv()</c> work on text in memory.
+    /// </summary>
+    public static class Csv
+    {
+        /// <summary>
+        /// Rows of maps by the header line, or rows of lists without one. Quoted fields may hold commas, quotes ("")
+        /// and line breaks.
+        /// </summary>
+        public static List<object> Read(CallContext call, TextReader reader, bool header)
+        {
+            using var parser = new TextFieldParser(reader) { HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
+            parser.SetDelimiters(",");
+            var rows = new List<object>();
+            try
+            {
+                string[] names = header && !parser.EndOfData ? parser.ReadFields() : null;
+                if (names != null && (names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
+                    throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Format);
+                while (!parser.EndOfData)
+                {
+                    long line = parser.LineNumber;
+                    string[] fields = parser.ReadFields();
+                    if (names == null)
+                    {
+                        rows.Add(fields.Cast<object>().ToList());
+                        continue;
+                    }
+                    if (fields.Length != names.Length)
+                        throw call.Error($"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.", ErrorTypes.Format);
+                    rows.Add(names.Zip(fields).ToDictionary(field => field.First, field => (object)field.Second, StringComparer.Ordinal));
+                }
+            }
+            catch (MalformedLineException ex)
+            {
+                throw call.Error($"Malformed CSV near line {ex.LineNumber}.", ErrorTypes.Format);
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// CSV text for rows: maps under a header line (their first row's keys, or the headers given, which also pick
+        /// and order the columns), or lists as they are. Every field is quoted, and lines end with CRLF.
+        /// </summary>
+        public static string Write(CallContext call, List<object> rows, IReadOnlyList<string> headers)
+        {
+            string[] names = headers?.ToArray();
+            if (names == null && rows.FirstOrDefault() is Dictionary<string, object> first) names = first.Keys.ToArray();
+            if (names != null && (names.Length == 0 || names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
+                throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Argument);
+            var text = new StringBuilder();
+            if (names != null) Append(names);
+            foreach (object row in rows)
+            {
+                switch (Values.Unwrap(row))
+                {
+                    case Dictionary<string, object> map when names != null:
+                        Append(names.Select(key => Values.ToStr(map.GetValueOrDefault(key))));
+                        break;
+                    case List<object> fields when names == null || fields.Count == names.Length:
+                        Append(fields.Select(Values.ToStr));
+                        break;
+                    default:
+                        throw call.Error("Each CSV row must match the header or be a list of cells.", ErrorTypes.Argument);
+                }
+            }
+            return text.ToString();
+
+            void Append(IEnumerable<string> fields) =>
+                text.AppendJoin(',', fields.Select(field => "\"" + field.Replace("\"", "\"\"") + "\"")).Append("\r\n");
+        }
+    }
+}

@@ -63,7 +63,7 @@ namespace KScript.Language.Tests
             (string text, int offset) = WithCaret("u: url = https://example.com\necho $u->‸");
             List<string> labels = Service.GetCompletions(Service.Analyze(text, "/tmp/natives.kscript"), offset).Select(i => i.Label).ToList();
             Assert.DoesNotContain("host", labels);
-            Assert.Contains("with_query", labels);
+            Assert.Contains("with", labels);
             Assert.Contains("contains", labels);
             Assert.DoesNotContain("to_date", labels);
             Assert.DoesNotContain("version", labels);
@@ -73,7 +73,7 @@ namespace KScript.Language.Tests
             List<string> fields = Service.GetCompletions(Service.Analyze(text, "/tmp/natives.kscript"), offset).Select(i => i.Label).ToList();
             Assert.Contains("host", fields);
             Assert.Contains("query", fields);
-            Assert.DoesNotContain("with_query", fields);
+            Assert.DoesNotContain("without", fields);
         }
 
         [Fact]

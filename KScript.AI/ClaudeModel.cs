@@ -47,7 +47,7 @@ namespace KScript.AI
             if (!string.IsNullOrEmpty(token)) return new ClaudeConnection { AuthToken = token, BaseUrl = baseUrl, Source = "ANTHROPIC_AUTH_TOKEN" };
             token = (antToken ?? AntToken)();
             if (!string.IsNullOrEmpty(token)) return new ClaudeConnection { AuthToken = token, BaseUrl = baseUrl, Source = AntSource };
-            throw new KScriptException("KScript.AI needs an API key: set ANTHROPIC_API_KEY to a key from console.anthropic.com, or run `ant auth login`. Keys never go in scripts.", "AI");
+            throw new KScriptException("KScript.AI needs an API key: set ANTHROPIC_API_KEY to a key from console.anthropic.com, or run `ant auth login`. Keys never go in scripts.", ErrorTypes.AI);
         }
 
         /// <summary>The access token of the active <c>ant</c> profile, or null when ant isn't installed or isn't logged in.</summary>
@@ -128,11 +128,11 @@ namespace KScript.AI
                 }
                 catch (HttpRequestException ex)
                 {
-                    throw new KScriptException($"Couldn't reach Claude: {ex.Message}", "AI");
+                    throw new KScriptException($"Couldn't reach Claude: {ex.Message}", ErrorTypes.AI);
                 }
                 catch (TaskCanceledException) when (!cancellation.IsCancellationRequested)
                 {
-                    throw new KScriptException("Couldn't reach Claude: the request timed out.", "AI");
+                    throw new KScriptException("Couldn't reach Claude: the request timed out.", ErrorTypes.AI);
                 }
 
                 using (response)
@@ -187,9 +187,9 @@ namespace KScript.AI
             {
                 401 => new KScriptException(connection.Source == ClaudeConnection.AntSource
                     ? "Claude didn't accept the credential from `ant auth login`. Run `ant auth login` again, or set ANTHROPIC_API_KEY."
-                    : $"Claude didn't accept the key in {connection.Source}. Check it at console.anthropic.com.", "AI"),
-                429 => new KScriptException("Claude's rate limit was reached. Wait a moment and try again.", "AI"),
-                _ => new KScriptException($"Claude returned an error: {detail}", "AI"),
+                    : $"Claude didn't accept the key in {connection.Source}. Check it at console.anthropic.com.", ErrorTypes.AI),
+                429 => new KScriptException("Claude's rate limit was reached. Wait a moment and try again.", ErrorTypes.AI),
+                _ => new KScriptException($"Claude returned an error: {detail}", ErrorTypes.AI),
             };
         }
 
@@ -242,6 +242,11 @@ namespace KScript.AI
                         w.WriteStartArray("required");
                         foreach (string r in tool.Required) w.WriteStringValue(r);
                         w.WriteEndArray();
+                        if (tool.Defs is JsonElement defs)
+                        {
+                            w.WritePropertyName("$defs");
+                            defs.WriteTo(w);
+                        }
                         w.WriteEndObject();
                         w.WriteEndObject();
                     }
@@ -354,7 +359,7 @@ namespace KScript.AI
             }
             catch (JsonException)
             {
-                throw new KScriptException("Claude's answer wasn't JSON.", "AI");
+                throw new KScriptException("Claude's answer wasn't JSON.", ErrorTypes.AI);
             }
             var blocks = new List<AiBlock>();
             if (message.TryGetProperty("content", out JsonElement content) && content.ValueKind == JsonValueKind.Array)

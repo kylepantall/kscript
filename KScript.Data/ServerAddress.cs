@@ -59,7 +59,7 @@ namespace KScript.Data
             {
                 string digits = text.Substring(portColon + 1);
                 if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port < 1 || port > 65535)
-                    throw new KScriptException($"The url of the '{name}' database connection has '{digits}' as its port: use a number such as {defaultPort}.", "Config");
+                    throw new KScriptException($"The url of the '{name}' database connection has '{digits}' as its port: use a number such as {defaultPort}.", ErrorTypes.Config);
                 host = text.Substring(0, portColon);
             }
             host = host.Trim('[', ']');
@@ -89,7 +89,7 @@ namespace KScript.Data
             string Text(string key) => options.GetValueOrDefault(key) is object v && v != null && Values.ToStr(v).Trim().Length > 0 ? Values.ToStr(v).Trim() : null;
             int port = defaultPort;
             if (Text("port") is string p && (!int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port < 1 || port > 65535))
-                throw new KScriptException($"The '{name}' database connection has '{p}' as its port: use a number such as {defaultPort}.", "Config");
+                throw new KScriptException($"The '{name}' database connection has '{p}' as its port: use a number such as {defaultPort}.", ErrorTypes.Config);
             var address = new ServerAddress
             {
                 Host = Text("host") ?? "localhost",

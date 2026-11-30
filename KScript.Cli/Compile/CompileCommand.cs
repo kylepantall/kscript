@@ -124,7 +124,7 @@ namespace KScript.Compile
                         case "--runtime": runtime = Value("path/to/kscript"); break;
                         case "--to": to = Value("exe"); break;
                         default:
-                            if (a.StartsWith("-", StringComparison.Ordinal)) throw new CompileException($"Unknown option '{a}'. Run kscript compile --help for the options.");
+                            if (a.StartsWith("-", StringComparison.Ordinal)) throw new CompileException(CliReference.UnknownOption("compile", a));
                             if (source != null) throw new CompileException($"kscript compile builds one script or project at a time, but got '{source}' and '{a}'.");
                             source = a;
                             break;
@@ -186,7 +186,7 @@ namespace KScript.Compile
 
         private static void PrintUsage(TextWriter output)
         {
-            output.WriteLine("Usage: kscript compile [script or project folder] [--target name[,name]] [--out folder] [--name \"My App\"]");
+            output.WriteLine(CliReference.Usage("compile"));
             output.WriteLine();
             output.WriteLine("Builds a program that runs without kscript: a terminal script, a desktop app (a Window block), or a");
             output.WriteLine("kscript serve site. It holds the script, its imports and files, and only the packages it uses.");

@@ -105,6 +105,15 @@ namespace KScript.Runtime
         /// <summary>Its values print masked (a card number, a password), so they never show up in logs or JSON.</summary>
         public virtual bool Secret => false;
 
+        /// <summary>A bare word in a call can be a value of it. False for a type whose values are numbers (a port), where a bare word is a name.</summary>
+        public virtual bool TakesBareWords => true;
+
+        /// <summary>The name ignores case (Email is email), as the first native types always have. New types leave this false.</summary>
+        public virtual bool IgnoresCase => false;
+
+        /// <summary>Values have a literal form of their own (an email, a URL, a duration), so a pattern type built on it doesn't read bare words.</summary>
+        public virtual bool HasLiteralForm => false;
+
         /// <summary>The package that adds it, or null for the language's own types. Set when it is registered.</summary>
         public string Package { get; internal set; }
 
@@ -147,6 +156,9 @@ namespace KScript.Runtime
             Package = Package,
             RawKind = RawText switch { RawText.Handle => "handle", RawText.Slash => "slash", _ => "word" },
             Secret = Secret,
+            IgnoresCase = IgnoresCase,
+            TakesBareWords = TakesBareWords,
+            HasLiteralForm = HasLiteralForm,
             Options = Options,
             JsonFormat = JsonFormat,
             Article = Article,

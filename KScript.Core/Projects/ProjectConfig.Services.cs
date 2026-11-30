@@ -1,0 +1,399 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace KScript.Projects
+{
+    public sealed partial class ProjectConfig
+    {
+        private static void ReadQueue(JsonElement e, ProjectConfig config)
+        {
+            if (!Object(e, "queue", config)) return;
+            QueueSettings queue = config.Queue;
+            foreach (var p in e.EnumerateObject())
+            {
+                string name = "queue." + p.Name;
+                switch (p.Name)
+                {
+                    case "default":
+                        queue.Default = String(p.Value, name, config) ?? queue.Default;
+                        break;
+                    case "queues":
+                        List<string> names = p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(i => i.ValueKind == JsonValueKind.String)
+                            ? p.Value.EnumerateArray().Select(i => i.GetString().Trim()).Where(q => q.Length > 0).ToList() : null;
+                        if (names == null || names.Count == 0) config.Warnings.Add($"{name} should be a list of queue names, first checked first, e.g. [\"high\", \"default\"].");
+                        else
+                        {
+                            queue.Queues = names;
+                            queue.QueuesListed = true;
+                        }
+                        break;
+                    case "connections":
+                        if (!Object(p.Value, name, config)) break;
+                        foreach (var c in p.Value.EnumerateObject())
+                        {
+                            string where = $"{name}.{c.Name}";
+                            if (!Object(c.Value, where, config)) continue;
+                            var connection = new QueueSettings.Connection { Name = c.Name };
+                            foreach (var o in c.Value.EnumerateObject())
+                            {
+                                switch (o.Name)
+                                {
+                                    case "driver": connection.Driver = String(o.Value, where + ".driver", config)?.Trim().ToLowerInvariant(); break;
+                                    case "path": connection.Path = String(o.Value, where + ".path", config); break;
+                                    case "connection": connection.Database = String(o.Value, where + ".connection", config); break;
+                                    case "url_env": connection.UrlEnv = String(o.Value, where + ".url_env", config); break;
+                                    case "auto_create": connection.AutoCreate = Bool(o.Value, where + ".auto_create", config) ?? connection.AutoCreate; break;
+                                    case "tables":
+                                        if (!Object(o.Value, where + ".tables", config)) break;
+                                        foreach (var t in o.Value.EnumerateObject())
+                                        {
+                                            string table = String(t.Value, $"{where}.tables.{t.Name}", config)?.Trim();
+                                            if (table == null) continue;
+                                            if (!System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z_][A-Za-z0-9_]{0,62}$"))
+                                            {
+                                                config.Warnings.Add($"{where}.tables.{t.Name} should be a table name: letters, digits and _, such as \"jobs\".");
+                                                continue;
+                                            }
+                                            switch (t.Name)
+                                            {
+                                                case "jobs": connection.JobsTable = table; break;
+                                                case "failed": connection.FailedTable = table; break;
+                                                case "locks": connection.LocksTable = table; break;
+                                                case "batches": connection.BatchesTable = table; break;
+                                                default: config.Warnings.Add(SettingsSections.QueueTables.Unknown(t.Name, where + ".tables")); break;
+                                            }
+                                        }
+                                        break;
+                                    default: config.Warnings.Add(SettingsSections.QueueConnection.Unknown(o.Name, where)); break;
+                                }
+                            }
+                            if (connection.Driver == null)
+                            {
+                                config.Warnings.Add($"{where} needs a driver: {string.Join(", ", QueueSettings.Drivers)}.");
+                                continue;
+                            }
+                            if (!QueueSettings.Drivers.Contains(connection.Driver))
+                            {
+                                config.Warnings.Add(connection.Driver switch
+                                {
+                                    "redis" => $"{where}: the redis driver isn't available yet. Drivers: {string.Join(", ", QueueSettings.Drivers)}.",
+                                    "sqlite" => $"{where}: use the database driver, with \"connection\" naming a sqlite database in database.connections.",
+                                    _ => $"{where}: there is no queue driver '{connection.Driver}'. Drivers: {string.Join(", ", QueueSettings.Drivers)}.",
+                                });
+                                continue;
+                            }
+                            queue.Connections[c.Name] = connection;
+                        }
+                        break;
+                    case "failed":
+                        if (!Object(p.Value, name, config)) break;
+                        foreach (var f in p.Value.EnumerateObject())
+                        {
+                            if (f.Name == "keep") queue.FailedKeep = Duration(f.Value, name + ".keep", config) ?? queue.FailedKeep;
+                            else config.Warnings.Add(SettingsSections.QueueFailed.Unknown(f.Name, name));
+                        }
+                        break;
+                    case "worker":
+                        if (!Object(p.Value, name, config)) break;
+                        foreach (var w in p.Value.EnumerateObject())
+                        {
+                            switch (w.Name)
+                            {
+                                case "concurrency":
+                                    if (w.Value.ValueKind == JsonValueKind.Number && w.Value.TryGetInt32(out int n) && n >= 1 && n <= 64) queue.WorkerConcurrency = n;
+                                    else config.Warnings.Add($"{name}.concurrency should be a whole number from 1 to 64.");
+                                    break;
+                                case "sleep":
+                                    queue.WorkerSleep = Duration(w.Value, name + ".sleep", config) ?? queue.WorkerSleep;
+                                    break;
+                                default:
+                                    config.Warnings.Add(SettingsSections.QueueWorker.Unknown(w.Name, name));
+                                    break;
+                            }
+                        }
+                        break;
+                    case "env":
+                        if (!Object(p.Value, name, config)) break;
+                        foreach (var env in p.Value.EnumerateObject())
+                        {
+                            if (!Object(env.Value, $"{name}.{env.Name}", config)) continue;
+                            foreach (var o in env.Value.EnumerateObject())
+                            {
+                                if (o.Name == "default" && String(o.Value, $"{name}.{env.Name}.default", config) is string d) queue.DefaultByEnvironment[env.Name] = d;
+                                else if (o.Name != "default") config.Warnings.Add(SettingsSections.QueueEnvironment.Unknown(o.Name, $"{name}.{env.Name}"));
+                            }
+                        }
+                        break;
+                    default:
+                        config.Warnings.Add(SettingsSections.Queue.Unknown(p.Name));
+                        break;
+                }
+            }
+            if (!queue.Connections.ContainsKey(queue.Default))
+                config.Warnings.Add($"queue.default names the connection '{queue.Default}', which isn't in queue.connections.");
+        }
+
+        private static void ReadHttp(JsonElement e, ProjectConfig config)
+        {
+            if (!Object(e, "http", config)) return;
+            HttpSettings http = config.Http;
+            foreach (var p in e.EnumerateObject())
+            {
+                switch (p.Name)
+                {
+                    case "routes":
+                        if (p.Value.ValueKind != JsonValueKind.Array)
+                        {
+                            config.Warnings.Add("http.routes should be a list of route files, e.g. [\"routes.kscript\", { \"file\": \"api.kscript\", \"prefix\": \"/api\", \"api\": true }].");
+                            break;
+                        }
+                        http.Routes = new List<HttpSettings.RouteFile>();
+                        foreach (JsonElement item in p.Value.EnumerateArray())
+                        {
+                            if (item.ValueKind == JsonValueKind.String)
+                            {
+                                http.Routes.Add(new HttpSettings.RouteFile { File = item.GetString() });
+                                continue;
+                            }
+                            if (item.ValueKind != JsonValueKind.Object)
+                            {
+                                config.Warnings.Add("http.routes: each entry is a file name or { \"file\", \"prefix\", \"api\" }.");
+                                continue;
+                            }
+                            var route = new HttpSettings.RouteFile();
+                            foreach (var f in item.EnumerateObject())
+                            {
+                                switch (f.Name)
+                                {
+                                    case "file": route.File = String(f.Value, "http.routes[].file", config); break;
+                                    case "prefix": route.Prefix = String(f.Value, "http.routes[].prefix", config) ?? string.Empty; break;
+                                    case "api": route.Api = Bool(f.Value, "http.routes[].api", config) ?? false; break;
+                                    default: config.Warnings.Add(SettingsSections.HttpRoute.Unknown(f.Name)); break;
+                                }
+                            }
+                            if (string.IsNullOrWhiteSpace(route.File)) config.Warnings.Add("http.routes: an entry has no \"file\".");
+                            else http.Routes.Add(route);
+                        }
+                        break;
+                    case "middleware":
+                        http.Middleware = Strings(p.Value, "http.middleware", config) ?? http.Middleware;
+                        break;
+                    case "groups":
+                        if (!Object(p.Value, "http.groups", config)) break;
+                        foreach (var g in p.Value.EnumerateObject())
+                        {
+                            List<string> names = Strings(g.Value, $"http.groups.{g.Name}", config);
+                            if (names != null) http.Groups[g.Name] = names;
+                        }
+                        break;
+                    case "views":
+                        http.Views = String(p.Value, "http.views", config) ?? http.Views;
+                        config.httpViewsSet = true;
+                        break;
+                    case "api_prefix":
+                        http.ApiPrefix = String(p.Value, "http.api_prefix", config) ?? http.ApiPrefix;
+                        break;
+                    case "write_files":
+                        http.WriteFiles = Bool(p.Value, "http.write_files", config) ?? http.WriteFiles;
+                        break;
+                    case "cors":
+                        if (!Object(p.Value, "http.cors", config)) break;
+                        foreach (var c in p.Value.EnumerateObject())
+                        {
+                            switch (c.Name)
+                            {
+                                case "origins": http.CorsOrigins = Strings(c.Value, "http.cors.origins", config) ?? http.CorsOrigins; break;
+                                case "methods": http.CorsMethods = Strings(c.Value, "http.cors.methods", config) ?? http.CorsMethods; break;
+                                case "headers": http.CorsHeaders = Strings(c.Value, "http.cors.headers", config) ?? http.CorsHeaders; break;
+                                case "credentials": http.CorsCredentials = Bool(c.Value, "http.cors.credentials", config) ?? http.CorsCredentials; break;
+                                default: config.Warnings.Add(SettingsSections.HttpCors.Unknown(c.Name)); break;
+                            }
+                        }
+                        break;
+                    case "auth":
+                        if (!Object(p.Value, "http.auth", config)) break;
+                        foreach (var a in p.Value.EnumerateObject()) ReadAuth(a, http, config);
+                        CheckPasskeySettings(http.Auth, config);
+                        break;
+                    case "throttle":
+                        if (!Object(p.Value, "http.throttle", config)) break;
+                        foreach (var t in p.Value.EnumerateObject())
+                        {
+                            switch (t.Name)
+                            {
+                                case "limit":
+                                    if (t.Value.ValueKind == JsonValueKind.Number && t.Value.TryGetInt32(out int limit) && limit > 0) http.ThrottleLimit = limit;
+                                    else config.Warnings.Add("http.throttle.limit should be a whole number above 0.");
+                                    break;
+                                case "seconds":
+                                    if (t.Value.ValueKind == JsonValueKind.Number && t.Value.TryGetDouble(out double seconds) && seconds > 0) http.ThrottleSeconds = seconds;
+                                    else config.Warnings.Add("http.throttle.seconds should be a number above 0.");
+                                    break;
+                                case "store":
+                                    string store = t.Value.ValueKind == JsonValueKind.String ? t.Value.GetString() : null;
+                                    if (store is "memory" or "file" or "database") http.ThrottleStore = store;
+                                    else config.Warnings.Add("http.throttle.store should be memory, file or database.");
+                                    break;
+                                default: config.Warnings.Add(SettingsSections.HttpThrottle.Unknown(t.Name)); break;
+                            }
+                        }
+                        break;
+                    case "openapi":
+                        ReadOpenApi(p.Value, http.OpenApi, config);
+                        break;
+                    case "upload_limit":
+                        if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
+                        else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");
+                        break;
+                    default:
+                        config.Warnings.Add(SettingsSections.Http.Unknown(p.Name));
+                        break;
+                }
+            }
+        }
+
+        private static void ReadOpenApi(JsonElement e, OpenApiSettings openApi, ProjectConfig config)
+        {
+            if (e.ValueKind == JsonValueKind.True || e.ValueKind == JsonValueKind.False)
+            {
+                openApi.Enabled = e.ValueKind == JsonValueKind.True;
+                return;
+            }
+            if (!Object(e, "http.openapi", config)) return;
+            foreach (var o in e.EnumerateObject())
+            {
+                switch (o.Name)
+                {
+                    case "enabled": openApi.Enabled = Bool(o.Value, "http.openapi.enabled", config) ?? openApi.Enabled; break;
+                    case "title": openApi.Title = String(o.Value, "http.openapi.title", config) ?? openApi.Title; break;
+                    case "version": openApi.Version = String(o.Value, "http.openapi.version", config) ?? openApi.Version; break;
+                    case "description": openApi.Description = String(o.Value, "http.openapi.description", config) ?? openApi.Description; break;
+                    case "file": openApi.File = String(o.Value, "http.openapi.file", config) ?? openApi.File; break;
+                    case "routes":
+                        string routes = String(o.Value, "http.openapi.routes", config);
+                        if (routes != null && OpenApiSettings.RouteChoices.Contains(routes)) openApi.Routes = routes;
+                        else if (routes != null) config.Warnings.Add($"http.openapi.routes should be {string.Join(", ", OpenApiSettings.RouteChoices)}, not '{routes}'.");
+                        break;
+                    default:
+                        config.Warnings.Add(SettingsSections.HttpOpenApi.Unknown(o.Name));
+                        break;
+                }
+            }
+        }
+
+        private static void CheckPasskeySettings(AuthSettings auth, ProjectConfig config)
+        {
+            if (auth.PasskeyOrigin == null)
+            {
+                if (auth.PasskeyRpId != null) config.Warnings.Add("http.auth.passkey_rp_id needs http.auth.passkey_origin.");
+                return;
+            }
+            if (!Uri.TryCreate(auth.PasskeyOrigin, UriKind.Absolute, out var origin) ||
+                !(origin.Scheme == "https" || (origin.Scheme == "http" && origin.Host == "localhost")) ||
+                origin.UserInfo.Length > 0 || origin.HostNameType != UriHostNameType.Dns ||
+                origin.AbsolutePath != "/" || origin.Query.Length > 0 || origin.Fragment.Length > 0)
+            {
+                config.Warnings.Add("http.auth.passkey_origin must be an HTTPS origin such as https://accounts.example.com, or http://localhost with an optional port.");
+                auth.PasskeyOrigin = null;
+                return;
+            }
+            auth.PasskeyOrigin = origin.GetLeftPart(UriPartial.Authority);
+            if (auth.PasskeyRpId == null) return;
+            string rp = auth.PasskeyRpId.ToLowerInvariant();
+            if (Uri.CheckHostName(rp) != UriHostNameType.Dns ||
+                !(origin.Host == rp || (rp.Contains('.') && origin.Host.EndsWith("." + rp, StringComparison.Ordinal))))
+            {
+                config.Warnings.Add("http.auth.passkey_rp_id must be the origin's domain or a parent domain.");
+                auth.PasskeyOrigin = null;
+                return;
+            }
+            auth.PasskeyRpId = rp;
+        }
+
+        private static void ReadAuth(JsonProperty a, HttpSettings http, ProjectConfig config)
+        {
+            AuthSettings auth = http.Auth;
+            string name = "http.auth." + a.Name;
+            switch (a.Name)
+            {
+                case "token_env": http.AuthTokenEnv = String(a.Value, name, config) ?? http.AuthTokenEnv; break;
+                case "login": auth.Login = String(a.Value, name, config) ?? auth.Login; break;
+                case "home": auth.Home = String(a.Value, name, config) ?? auth.Home; break;
+                case "folder": auth.Folder = String(a.Value, name, config) ?? auth.Folder; break;
+                case "users": auth.Users = String(a.Value, name, config) ?? auth.Users; break;
+                case "passkey_origin": auth.PasskeyOrigin = String(a.Value, name, config); break;
+                case "passkey_signup": auth.PasskeySignup = Bool(a.Value, name, config) ?? false; break;
+                case "passkey_rp_id": auth.PasskeyRpId = String(a.Value, name, config); break;
+                case "cookie": auth.Cookie = String(a.Value, name, config) ?? auth.Cookie; break;
+                case "secure": auth.Secure = Bool(a.Value, name, config) ?? auth.Secure; break;
+                case "csrf": auth.Csrf = Bool(a.Value, name, config) ?? auth.Csrf; break;
+                case "sessions":
+                    string kind = String(a.Value, name, config);
+                    if (kind is "file" or "memory" or "database") auth.Sessions = kind;
+                    else if (kind != null) config.Warnings.Add($"{name} should be file, memory or database.");
+                    break;
+                case "auto_create": auth.AutoCreate = Bool(a.Value, name, config) ?? auth.AutoCreate; break;
+                case "same_site":
+                    string site = String(a.Value, name, config);
+                    string known = AuthSettings.SameSiteValues.FirstOrDefault(v => string.Equals(v, site, StringComparison.OrdinalIgnoreCase));
+                    if (known != null) auth.SameSite = known;
+                    else if (site != null) config.Warnings.Add($"{name} should be Lax, Strict or None.");
+                    break;
+                case "attempts":
+                    if (a.Value.ValueKind == JsonValueKind.Number && a.Value.TryGetInt32(out int attempts) && attempts > 0) auth.Attempts = attempts;
+                    else config.Warnings.Add($"{name} should be a whole number above 0.");
+                    break;
+                case "lifetime": auth.Lifetime = Duration(a.Value, name, config) ?? auth.Lifetime; break;
+                case "remember": auth.Remember = Duration(a.Value, name, config) ?? auth.Remember; break;
+                case "lockout": auth.Lockout = Duration(a.Value, name, config) ?? auth.Lockout; break;
+                case "reset_lifetime": auth.ResetLifetime = Duration(a.Value, name, config) ?? auth.ResetLifetime; break;
+                case "guest_lifetime": auth.GuestLifetime = Duration(a.Value, name, config) ?? auth.GuestLifetime; break;
+                case "guest_cookie": auth.GuestCookie = String(a.Value, name, config) ?? auth.GuestCookie; break;
+                case "adopt_guest": auth.AdoptGuest = Bool(a.Value, name, config) ?? auth.AdoptGuest; break;
+                default:
+                    config.Warnings.Add(SettingsSections.Auth.Unknown(a.Name));
+                    break;
+            }
+        }
+
+        /// <summary>A size in bytes: a whole number of bytes, or text such as "500KB", "8MB" or "1GB" (each 1024 of the one before). Null if it isn't above 0.</summary>
+        public static long? Bytes(JsonElement e)
+        {
+            if (e.ValueKind == JsonValueKind.Number) return e.TryGetInt64(out long n) && n > 0 ? n : null;
+            if (e.ValueKind != JsonValueKind.String) return null;
+            var match = System.Text.RegularExpressions.Regex.Match(e.GetString().Trim(), @"^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|KIB|MIB|GIB)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+            double scale = match.Groups[2].Value.ToUpperInvariant() switch { "KB" or "KIB" => 1024d, "MB" or "MIB" => 1024d * 1024, "GB" or "GIB" => 1024d * 1024 * 1024, _ => 1 };
+            double bytes = double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * scale;
+            return bytes >= 1 && bytes < long.MaxValue ? (long)bytes : null;
+        }
+
+        /// <summary>A length of time in seconds: a number of seconds, or text such as "500ms", "90s", "15m", "1h30m", "30d" or "1w".</summary>
+        private static double? Duration(JsonElement e, string name, ProjectConfig config)
+        {
+            if (e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out double n) && n > 0) return n;
+            if (e.ValueKind == JsonValueKind.String && Seconds(e.GetString()) is double seconds) return seconds;
+            config.Warnings.Add($"{name} should be a number of seconds, or text such as \"15m\", \"2h\" or \"30d\".");
+            return null;
+        }
+
+        /// <summary>
+        /// Seconds in text such as "90", "90s", "500ms", "15m" or "1h30m"; null if it isn't a length of time above 0.
+        /// Read by the same rule as a duration in a script, so the file and the command line accept what scripts do.
+        /// </summary>
+        public static double? Seconds(string text) =>
+            KScript.Runtime.Duration.TrySeconds(text, out double seconds) && seconds > 0 ? seconds : null;
+
+        private static bool? Bool(JsonElement e, string name, ProjectConfig config)
+        {
+            if (e.ValueKind == JsonValueKind.True) return true;
+            if (e.ValueKind == JsonValueKind.False) return false;
+            config.Warnings.Add($"{name} should be true or false.");
+            return null;
+        }
+    }
+}

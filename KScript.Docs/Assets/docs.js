@@ -489,8 +489,8 @@
           if (r.error) blocks.push({ cls: 'err', text: r.error });
           if (!r.output && !r.error) blocks.push({ cls: 'empty', text: 'The script ran and printed nothing.' });
         }
-        var ok = r.status === 200 && !r.error && r.exitCode === 0;
-        var label = ok ? '<span class="status-ok">Output</span>' : '<span class="status-err">' + (r.error ? 'Error' : 'Exit code ' + r.exitCode) + '</span>';
+        var ok = r.status === 200 && !r.error && r.exit_code === 0;
+        var label = ok ? '<span class="status-ok">Output</span>' : '<span class="status-err">' + (r.error ? 'Error' : 'Exit code ' + r.exit_code) + '</span>';
         showOutput({ bar: label + (r.ms != null ? '<span>' + r.ms + ' ms</span>' : ''), blocks: blocks });
       }, offline).then(function () {
         runButton.disabled = false;

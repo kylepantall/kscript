@@ -174,7 +174,7 @@ public sealed class QueueTests : StorageFixture
     [Theory]
     [InlineData("<job name=\"lower\"><fn name=\"handle\" /></job>", "start with a capital letter")]
     [InlineData("<job name=\"NoHandle\" fields=\"a: int\" />", "needs a handle function")]
-    [InlineData("<job name=\"Extra\"><fn name=\"handle\" /><fn name=\"helper\" /></job>", "two functions, handle and failed")]
+    [InlineData("<job name=\"Extra\"><fn name=\"handle\" /><fn name=\"helper\" /></job>", "three functions, handle, failed and middleware")]
     [InlineData("<job name=\"Pw\" fields=\"pw: password\"><fn name=\"handle\" /></job>", "saved to disk")]
     [InlineData("<job name=\"T\" tries=\"0\"><fn name=\"handle\" /></job>", "tries should be a whole number")]
     [InlineData("<job name=\"T\" timeout=\"soon\"><fn name=\"handle\" /></job>", "timeout should be a length of time")]
@@ -362,8 +362,8 @@ public sealed class QueueTests : StorageFixture
         Assert.Single(Driver().Waiting("later"));
         Assert.Single(Driver("memory").Waiting("later"));
         Assert.Contains("has no parameter named 'soon'", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(soon: 1)").Message);
-        Assert.Contains("at: should be a date", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)").Message);
-        Assert.Contains("delay should be a length of time", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 'soon')").Message);
+        Assert.Contains("'at' of ->dispatch() must be a date", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)").Message);
+        Assert.Contains("'delay' of ->dispatch() needs a duration", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 'soon')").Message);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class QueueTests : StorageFixture
             <echo>{ $queued.queue } { $queued.available_at->format('HH:mm') }</echo>
             """, file: "main.ks.xml", setup: h => h.WorkingDirectory = Project);
         Assert.Equal("q1 09:01\n", output);
-        Assert.Contains("should be a date", Assert.Throws<KScriptException>(() => Run("<import path=\"jobs/welcome.kscript\" /><do>Welcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)</do>", file: "main.ks.xml")).Message);
+        Assert.Contains("must be a date", Assert.Throws<KScriptException>(() => Run("<import path=\"jobs/welcome.kscript\" /><do>Welcome(user_id: 1, email: 'a@example.com')->dispatch(at: 5)</do>", file: "main.ks.xml")).Message);
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed class QueueTests : StorageFixture
     [Fact]
     public void DispatchRefusesAnEmptyQueueName()
     {
-        Assert.Contains("queue: can't be empty", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(queue: ' ')").Message);
+        Assert.Contains("->dispatch() needs 'queue' as nonempty text", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 1, email: 'a@example.com')->dispatch(queue: ' ')").Message);
     }
 
     [Fact]
@@ -990,7 +990,7 @@ public sealed class QueueTests : StorageFixture
 
     [Theory]
     [InlineData("{ \"tables\": { \"jobs\": \"my jobs\" } }", "queue.connections.db.tables.jobs should be a table name")]
-    [InlineData("{ \"tables\": { \"work\": \"w\" } }", "unknown setting 'queue.connections.db.tables.work' (expected jobs, failed or locks)")]
+    [InlineData("{ \"tables\": { \"work\": \"w\" } }", "unknown setting 'queue.connections.db.tables.work' (expected jobs, failed, locks or batches)")]
     [InlineData("{ \"auto_create\": \"no\" }", "queue.connections.db.auto_create")]
     public void QueueTableSettingsAreChecked(string extra, string warning)
     {
@@ -1261,5 +1261,334 @@ public sealed class QueueTests : StorageFixture
         Assert.Equal(DispatchOptions.BothTimes, error.Message);
         Assert.Equal("Argument", error.Type);
         Assert.Empty(Driver().Waiting(null));
+    }
+    // ---- after commit, batches, middleware and the failed jobs -----------------------------------------------------
+
+    private const string StepJobs = """
+        job Step(tries: 1) {
+          n: int
+
+          fn handle() {
+            if $n == 2 {
+              @fail_job('bad row')
+            }
+            echo "step {$n} in batch {$job.batch_id != null}"
+          }
+        }
+
+        job Report {
+          what: string
+
+          fn handle() {
+            echo "report {$what}"
+          }
+        }
+        """;
+
+    [Fact]
+    public void JobsDispatchedInATransactionWaitForItToCommit()
+    {
+        FileOf("jobs/steps.kscript", StepJobs);
+        string output = Code("""
+            import KScript.Data
+            import "jobs/steps.kscript"
+            q = @fake_queue()
+            fn inside() {
+              Report(what: 'kept')->dispatch()
+              echo "inside: {$q->count()}"
+            }
+            $db->transaction(@inside)
+            echo "after commit: {$q->count()}"
+            fn failing() {
+              Report(what: 'dropped')->dispatch()
+              throw Conflict "stop"
+            }
+            try {
+              $db->transaction(@failing)
+            } catch err {
+              echo "rolled back: {$q->count()}"
+            }
+            fn now() {
+              Report(what: 'now')->dispatch(not after_commit)
+              echo "at once: {$q->count()}"
+            }
+            $db->transaction(@now)
+            echo $q->pushed()->map(fn(j) => $j.what)
+            """);
+        Assert.Equal("inside: 0\nafter commit: 1\nrolled back: 1\nat once: 2\nkept, now\n", output);
+    }
+
+    [Fact]
+    public void ASavepointThatRollsBackDropsOnlyItsOwnJobs()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"memory\" } }");
+        FileOf("jobs/steps.kscript", StepJobs);
+        Code("""
+            import KScript.Data
+            import "jobs/steps.kscript"
+            fn inner() {
+              Report(what: 'inner')->dispatch()
+              throw Conflict "undo"
+            }
+            fn outer() {
+              Report(what: 'outer')->dispatch()
+              try {
+                $db->transaction(@inner)
+              } catch err {
+              }
+              echo "waiting inside: {@queue()->size()}"
+            }
+            $db->transaction(@outer)
+            """);
+        Assert.Equal(new[] { "outer" }, Driver().Waiting(null).Select(j => (string)j.Fields["what"]));
+    }
+
+    [Theory]
+    [InlineData("memory")]
+    [InlineData("file")]
+    [InlineData("database")]
+    public void BatchesKeepTheirProgressAndDispatchThenCatchAndFinally(string connection)
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" } }");
+        FileOf("jobs/steps.kscript", StepJobs);
+        string output = Code("""
+            import "jobs/steps.kscript"
+            ok = @batch([Step(n: 1), Step(n: 3)])->then(Report(what: 'all done'))->finally(Report(what: 'finally'))->dispatch()
+            bad = @batch([Step(n: 1), Step(n: 2), Step(n: 4)])->then(Report(what: 'never'))->catch(Report(what: 'a step failed'))->finally(Report(what: 'bad finally'))->dispatch()
+            echo "{$ok.total} {$ok.pending} {$ok.progress} {$ok.is_finished}"
+            echo "{$ok.id}|{$bad.id}"
+            """);
+        string[] lines = output.Split('\n');
+        Assert.Equal("2 2 0 false", lines[0]);
+        string[] ids = lines[1].Split('|');
+        Work();
+        Work();
+        string jobs = JobOutput();
+        Assert.Contains("step 1 in batch true", jobs);
+        Assert.Contains("report all done", jobs);
+        Assert.Contains("report finally", jobs);
+        Assert.Contains("report a step failed", jobs);
+        Assert.Contains("report bad finally", jobs);
+        Assert.DoesNotContain("never", jobs);
+        Assert.Equal(1, jobs.Split("a step failed").Length - 1);
+
+        string check = Code($$"""
+            import KScript.Queue
+            ok = @queue()->batch('{{ids[0]}}')
+            bad = @queue()->batch('{{ids[1]}}')
+            echo "{$ok.processed} {$ok.failed_count} {$ok.progress} {$ok.is_finished} {$ok.finished_at != null}"
+            echo "{$bad.processed} {$bad.failed_count} {$bad.failed_ids->count()} {$bad.progress} {$bad.is_finished}"
+            echo @queue()->batch('nope') ?? 'none'
+            """, "check.kscript");
+        Assert.Equal("2 0 100 true true\n3 1 1 100 true\nnone\n", check);
+    }
+
+    [Fact]
+    public void ASyncBatchRunsNowAndItsCatchJobTakesTheFailure()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"sync\" } }");
+        FileOf("jobs/steps.kscript", StepJobs);
+        string output = Code("""
+            import "jobs/steps.kscript"
+            b = @batch([Step(n: 1), Step(n: 2)])->then(Report(what: 'then'))->catch(Report(what: 'catch'))->finally(Report(what: 'finally'))->dispatch()
+            echo "{$b.processed} of {$b.total}, {$b.failed_count} failed"
+            try {
+              @batch([Step(n: 2)])->dispatch()
+            } catch err {
+              echo "uncaught: {$err.message}"
+            }
+            """);
+        Assert.Equal("step 1 in batch false\nreport catch\nreport finally\n2 of 2, 1 failed\nuncaught: bad row\n", output);
+    }
+
+    [Fact]
+    public void WithoutOverlappingReleasesAJobWhoseKeyIsBusy()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"memory\" } }");
+        FileOf("jobs/import.kscript", """
+            job Import {
+              user_id: int
+
+              fn middleware() => [@without_overlapping("import-{$user_id}", release_after: 30s)]
+
+              fn handle() {
+                echo "import {$user_id}"
+              }
+            }
+            """);
+        Code("import \"jobs/import.kscript\"\nImport(user_id: 1)->dispatch()\nImport(user_id: 2)->dispatch()");
+        IQueueDriver driver = Driver();
+        // Someone else holds user 1's key: its job goes back for 30s, without using up a try; user 2's runs.
+        Assert.True(driver.Lock("without_overlapping:Import:import-1", now.AddMinutes(5), now));
+        string log = Work();
+        Assert.Contains("RELEASED", log);
+        Assert.Equal("import 2\n", JobOutput());
+        QueuedJob waiting = Assert.Single(driver.Waiting(null));
+        Assert.Equal(0, waiting.Attempts);
+        Assert.Equal(now.AddSeconds(30), waiting.AvailableAt);
+        driver.Unlock("without_overlapping:Import:import-1");
+        Later(30);
+        Work();
+        Assert.Equal("import 1\n", JobOutput());
+    }
+
+    [Fact]
+    public void RateLimitedLetsSoManyJobsStartInEachPeriod()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"memory\" } }");
+        FileOf("jobs/send.kscript", """
+            job Send {
+              n: int
+
+              fn middleware() => [@rate_limited('mail', limit: 2, per: 1m), fn(next) => $next()]
+
+              fn handle() {
+                echo "send {$n}"
+              }
+            }
+            """);
+        now = new DateTime(2026, 11, 21, 9, 0, 0, DateTimeKind.Utc);
+        Code("import \"jobs/send.kscript\"\nfor n in [1, 2, 3] {\n  Send(n: $n)->dispatch()\n}");
+        Work();
+        Assert.Equal("send 1\nsend 2\n", JobOutput());
+        QueuedJob later = Assert.Single(Driver().Waiting(null));
+        Assert.Equal(now.AddMinutes(1), later.AvailableAt);
+        Later(60);
+        Work();
+        Assert.Equal("send 3\n", JobOutput());
+    }
+
+    [Fact]
+    public void MiddlewareThatIsNotAMiddlewareSaysSo()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"sync\" } }");
+        var error = CodeFails("job Odd {\n  fn middleware() => [3]\n\n  fn handle() {\n    echo 'x'\n  }\n}\nOdd()->run()");
+        Assert.Contains("should give a list of middleware", error.Message);
+    }
+
+    [Fact]
+    public void AQueueCanRetryRemoveAndClearItsFailedJobs()
+    {
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"memory\" } }");
+        FileOf("jobs/steps.kscript", StepJobs);
+        Code("import \"jobs/steps.kscript\"\nfor n in [2, 2, 2] {\n  Step(n: $n)->dispatch()\n}");
+        Work();
+        IQueueDriver driver = Driver();
+        Assert.Equal(3, driver.Failed().Count);
+        string id = driver.Failed()[0].Id;
+        string output = Code($$"""
+            import KScript.Queue
+            q = @queue()
+            echo $q->remove('{{id}}')
+            echo $q->remove('{{id}}')
+            echo $q->retry(all)
+            echo $q->size()
+            """, "fix.kscript");
+        Assert.Equal("true\nfalse\ntrue\n2\n", output);
+        Work();
+        Assert.Equal("2\n", Code("import KScript.Queue\necho @queue()->clear(failed)", "clear.kscript"));
+        Assert.Empty(driver.Failed());
+    }
+
+    private const string OrderEvents = """
+        /// An order went through.
+        event OrderPlaced {
+          order_id: int
+          total: number
+        }
+        """;
+
+    [Fact]
+    public void AnEventReachesTheListenersInTheListenersFolderAndQueuesTheJobsThatListenToIt()
+    {
+        FileOf("events/orders.kscript", OrderEvents);
+        FileOf("listeners/orders.kscript", """
+            import "../events/orders.kscript"
+
+            listener for OrderPlaced {
+              fn log_order(event: OrderPlaced) {
+                echo "Order {$event.order_id} placed"
+              }
+
+              fn thank(event: OrderPlaced) {
+                echo "Thanks for spending {$event.total}"
+              }
+            }
+
+            job SendReceipt(listens_to: OrderPlaced, queue: 'mail') {
+              order_id: int
+              copy: bool = false
+
+              fn handle() {
+                echo "Receipt for order {$order_id}"
+              }
+            }
+            """);
+        string output = Code("""
+            import "events/orders.kscript"
+
+            echo @dispatch_event(OrderPlaced(order_id: 7, total: 25))
+            echo @dispatch_event(OrderPlaced(order_id: 8, total: 5))
+            """);
+        Assert.Equal("Order 7 placed\nThanks for spending 25\n3\nOrder 8 placed\nThanks for spending 5\n3\n", output);
+        Assert.Equal(2, Driver().Waiting("mail").Count);
+        Work(queues: "mail");
+        Assert.Equal("Receipt for order 7\nReceipt for order 8\n", JobOutput());
+    }
+
+    [Fact]
+    public void AnEventWithNoListenersReachesNoOneAndOnlyEventsCanBeDispatched()
+    {
+        Assert.Equal("0\n", Code(OrderEvents + "\necho @dispatch_event(OrderPlaced(order_id: 1, total: 2))\n"));
+        Assert.Contains("takes an event", CodeFails("type Note {\n  text: string\n}\n@dispatch_event(Note(text: 'x'))\n").Message);
+        Assert.Contains("isn't an event", CodeFails("type Note {\n  text: string\n}\nlistener for Note {\n  fn a(event: Note) {\n  }\n}\n").Message);
+        Assert.Contains("takes the event and nothing else", CodeFails(OrderEvents + "\nlistener for OrderPlaced {\n  fn a(event: OrderPlaced, more: int) {\n  }\n}\n").Message);
+        Assert.Contains("OrderPlaced has no 'email'", CodeFails(OrderEvents + "\njob Mail(listens_to: OrderPlaced) {\n  email: string\n\n  fn handle() {\n  }\n}\n").Message);
+    }
+
+    [Fact]
+    public void AListenerThatThrowsStopsTheRestAndAQueuedListenerWaitsForTheCommit()
+    {
+        string output = Code(OrderEvents + "\n" + """
+            import KScript.Data
+
+            listener for OrderPlaced {
+              fn first(event: OrderPlaced) {
+                throw Conflict "Out of stock"
+              }
+
+              fn second(event: OrderPlaced) {
+                echo 'never'
+              }
+            }
+
+            try {
+              @dispatch_event(OrderPlaced(order_id: 1, total: 2))
+            } catch Conflict as err {
+              echo $err.message
+            }
+            """);
+        Assert.Equal("Out of stock\n", output);
+
+        output = Code(OrderEvents + "\n" + """
+            import KScript.Data
+
+            job Receipt(listens_to: OrderPlaced) {
+              order_id: int
+
+              fn handle() {
+              }
+            }
+
+            fn place(fake) {
+              @dispatch_event(OrderPlaced(order_id: 1, total: 2))
+              echo $fake->count_of(Receipt)
+            }
+
+            fake = @fake_queue()
+            $db->transaction(fn() => @place($fake))
+            echo $fake->count_of(Receipt)
+            """, "commit.kscript");
+        Assert.Equal("0\n1\n", output);
     }
 }

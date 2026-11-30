@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace KScript.Auth
 {
-    /// <summary>Durable passkeys and one-use ceremonies. A ceremony belongs to the server instance that issued it.</summary>
+    /// <summary>Durable passkeys. The one-use ceremonies wait in the session store (AuthApp.Challenges), so any server of the app can finish one.</summary>
     internal sealed class PasskeyStore(string path)
     {
         internal sealed record Credential(string User, byte[] Handle, byte[] Key, uint Counter, bool BackupEligible);
@@ -13,7 +13,6 @@ namespace KScript.Auth
         internal static bool IsUserId(string id) => id?.StartsWith(UserPrefix, StringComparison.Ordinal) == true;
         internal static string NewUserId() => UserPrefix + Guid.NewGuid().ToString("N");
 
-        private readonly string instance = AuthApp.NewSecret();
         private readonly object schemaLock = new();
         private bool initialized;
 
@@ -43,8 +42,6 @@ namespace KScript.Auth
                                 PRIMARY KEY (rp, id), FOREIGN KEY (rp, user) REFERENCES accounts ON DELETE CASCADE
                             );
                             CREATE INDEX IF NOT EXISTS credentials_owner ON credentials(rp, user);
-                            CREATE TABLE IF NOT EXISTS ceremonies (binding TEXT PRIMARY KEY, options TEXT NOT NULL, expires REAL NOT NULL);
-                            CREATE INDEX IF NOT EXISTS ceremonies_expiry ON ceremonies(expires);
                             """);
                         schema.ExecuteNonQuery();
                         initialized = true;
@@ -219,24 +216,6 @@ namespace KScript.Auth
             using var db = Open();
             using var cmd = Command(db, "DELETE FROM accounts WHERE user = $user", ("user", user));
             cmd.ExecuteNonQuery();
-        }
-
-        public void Challenge(string binding, string options, int seconds)
-        {
-            using var db = Open();
-            double now = AuthApp.Now();
-            using var cmd = Command(db, """
-                DELETE FROM ceremonies WHERE expires <= $now;
-                INSERT OR REPLACE INTO ceremonies(binding, options, expires) VALUES ($binding, $options, $expires);
-                """, ("binding", AuthApp.KeyOf(instance + binding)), ("options", options), ("expires", now + seconds), ("now", now));
-            cmd.ExecuteNonQuery();
-        }
-
-        public string Consume(string binding)
-        {
-            using var db = Open();
-            using var cmd = Command(db, "DELETE FROM ceremonies WHERE binding = $binding AND expires > $now RETURNING options", ("binding", AuthApp.KeyOf(instance + binding)), ("now", AuthApp.Now()));
-            return cmd.ExecuteScalar() as string;
         }
     }
 }

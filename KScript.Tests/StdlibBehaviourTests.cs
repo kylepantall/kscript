@@ -82,7 +82,7 @@ public class StdlibBehaviourTests
     public void A_length_of_time_that_is_not_one_says_how_to_write_it()
     {
         Assert.Contains("should be a length of time such as 30s, 5m or 1h30m (a plain number is seconds)", Fails("wait(duration: 'soon')"));
-        Assert.Contains("should be a length of time", Fails("import KScript.Cache\n$cache->set('a', 1, ttl: 'soon')"));
+        Assert.Contains("'ttl' of ->set() needs a duration", Fails("import KScript.Cache\n$cache->set('a', 1, ttl: 'soon')"));
     }
 
     [Fact]

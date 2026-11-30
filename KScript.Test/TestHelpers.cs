@@ -9,7 +9,7 @@ namespace KScript.Testing
         {
             p.Command("with_clock", "time: date, work: fn", "Runs work with @now() and @today() fixed to the given date.", KType.Any, call =>
             {
-                if (Values.Unwrap(call.Need(0)) is not DateTime time) throw call.Error("time must be a date.", "Type");
+                if (Values.Unwrap(call.Need(0)) is not DateTime time) throw call.Error("time must be a date.", ErrorTypes.Type);
                 ICallable work = call.Fn(1);
                 DateTime? previous = call.Host.ClockOverride;
                 call.Host.ClockOverride = time;
@@ -40,7 +40,7 @@ namespace KScript.Testing
         private static void AssertResponse(CallContext call, string assertion)
         {
             if (Values.Unwrap(call.Need(0)) is not IKObject response || response.TypeName is not (KType.Response or KType.HttpResponse))
-                throw call.Error("assert_response requires an HTTP response.", "Type");
+                throw call.Error("assert_response requires an HTTP response.", ErrorTypes.Type);
             response.TryGetMember("status", out object status);
             response.TryGetMember("headers", out object value);
             var headers = value as Dictionary<string, object> ?? new Dictionary<string, object>();

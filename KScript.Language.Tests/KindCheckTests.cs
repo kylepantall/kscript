@@ -114,7 +114,9 @@ namespace KScript.Language.Tests
         {
             Diagnostic d = One(text);
             Assert.Equal(DiagnosticCodes.TypeMismatch, d.Code);
-            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
+            // Written right there, text or a list never converts, so the call fails when it runs: an error. A variable's
+            // text may change before the call, so it is a warning.
+            Assert.Equal(text.Contains("$name", StringComparison.Ordinal) ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, d.Severity);
             Assert.Equal(message, d.Message);
         }
 

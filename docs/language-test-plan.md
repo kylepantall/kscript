@@ -1,12 +1,12 @@
 # Language test coverage plan
 
-The v0.15.1 baseline runs 214 script cases across 40 suites. The protocol smoke test opens those suites and compares five negative fixtures with CLI diagnostics. Keep those fixtures and add coverage where several language features meet.
+The v0.15.1 baseline runs 214 script cases across 40 suites. The protocol smoke test opens those suites and compares six negative fixtures with CLI diagnostics. Keep those fixtures and add coverage where several language features meet.
 
 ## 1. Close the import diagnostic gap
 
-A three-file cycle `a → b → c → a` currently passes `kscript check --warnings-as-errors` with zero diagnostics. The live language server publishes empty diagnostics for all three files. Running `a.kscript` exits 3 and reports an `Import` error on the closing import. The runtime already covers direct self-import.
+A three-file cycle `a → b → c → a` is checked in at `editors/vscode/test/fixtures/diagnostics/import-cycle`. Each file reports error KS3011, with the runtime's `Import` message, on its import that leads back to it. Each of those imports is the one the runtime fails on for some entry point: running `a.kscript` fails on `c.kscript`'s import of `a.kscript`. The protocol smoke test compares the CLI and live LSP diagnostics for it, clears them with an unsaved edit and confirms that running `a.kscript` still exits 3 with the `Import` error. The runtime also covers direct self-import, which the checker reports the same way.
 
-- Check in a minimal three-file fixture and assert the cycle-closing span, severity and error category. Require CLI and LSP diagnostic agreement and preserve the runtime error. Open from each entry point, break the cycle in an unsaved dependency, then reintroduce it. Verify stale diagnostics clear and return.
+- Open from each entry point, break the cycle in an unsaved dependency, then reintroduce it. Verify stale diagnostics clear and return.
 - Add a diamond with a visible module initializer to establish the execution count. Cross direct and qualified imports with repeated imports and different relative spellings. Include missing, deleted and recreated dependencies and exercise actual watched-file events.
 
 ## 2. Cover interacting language features

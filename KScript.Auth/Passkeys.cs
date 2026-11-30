@@ -22,7 +22,7 @@ namespace KScript.Auth
 
         private static string RelyingParty(AuthRequest auth)
         {
-            string origin = auth.App.Settings.PasskeyOrigin ?? throw new KScriptException("Passkeys are disabled for this site.", "NotFound");
+            string origin = auth.App.Settings.PasskeyOrigin ?? throw new KScriptException("Passkeys are disabled for this site.", ErrorTypes.NotFound);
             return auth.App.Settings.PasskeyRpId ?? new Uri(origin).IdnHost;
         }
 
@@ -31,7 +31,7 @@ namespace KScript.Auth
             var sessionUser = auth.SessionUser;
             if (sessionUser != null && auth.Users.Record(UserStore.IdOf(sessionUser, "Passkeys")) != null)
                 return sessionUser;
-            throw new KScriptException("Sign in to a registered account to manage passkeys.", "Unauthorized");
+            throw new KScriptException("Sign in to a registered account to manage passkeys.", ErrorTypes.Unauthorized);
         }
 
         public static List<object> List(AuthRequest auth)
@@ -55,16 +55,16 @@ namespace KScript.Auth
             string origin = auth.App.Settings.PasskeyOrigin;
             if (action is not ("register" or "login" or "signup") || step is not ("options" or "verify") ||
                 (action == "signup" && !auth.App.Settings.PasskeySignup))
-                throw new KScriptException("Unknown passkey operation.", "NotFound");
+                throw new KScriptException("Unknown passkey operation.", ErrorTypes.NotFound);
             if (!string.Equals(auth.Header("origin"), origin, StringComparison.Ordinal))
-                throw new KScriptException("This site's origin is required.", "Forbidden");
+                throw new KScriptException("This site's origin is required.", ErrorTypes.Forbidden);
             if (auth.Request.GetValueOrDefault("method") as string != "POST" ||
                 !string.Equals(auth.Header("content-type")?.Split(';')[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase) ||
                 body == null || System.Text.Encoding.UTF8.GetByteCount(body) > MaxBodyBytes)
-                throw new KScriptException("Send a JSON passkey request.", "Validation");
+                throw new KScriptException("Send a JSON passkey request.", ErrorTypes.Validation);
 
             if (action == "signup" && auth.SessionUser != null)
-                throw new KScriptException("Sign out before creating another account.", "Forbidden");
+                throw new KScriptException("Sign out before creating another account.", ErrorTypes.Forbidden);
 
             var store = auth.App.PasskeyStore;
             var user = action == "register" ? Account(auth) : null;
@@ -91,11 +91,15 @@ namespace KScript.Auth
                 string options = action == "login"
                     ? fido.GetAssertionOptions(new GetAssertionOptionsParams { UserVerification = UserVerificationRequirement.Required }).ToJson()
                     : RegisterOptions(fido, store, rp, userId, user);
-                store.Challenge(binding, options, Lifetime);
+                auth.App.Challenges.Put(binding, new Dictionary<string, object> { ["options"] = options, ["expires"] = AuthApp.Now() + Lifetime });
+                auth.App.Wrote();
                 return options;
             }
 
-            string pending = store.Consume(binding) ?? throw Rejected();
+            Dictionary<string, object> ceremony = auth.App.Challenges.Take(binding);
+            string pending = ceremony != null && ceremony.GetValueOrDefault("expires") is double ends && ends > AuthApp.Now()
+                ? AuthApp.Text(ceremony.GetValueOrDefault("options")) : null;
+            if (pending == null) throw Rejected();
             try
             {
                 if (action == "login") SignIn(fido, auth, rp, pending, body);
@@ -144,7 +148,7 @@ namespace KScript.Auth
             }
         }
 
-        private static KScriptException Rejected() => new KScriptException("Passkey verification failed. Start again and try your passkey.", "Unauthorized");
+        private static KScriptException Rejected() => new KScriptException("Passkey verification failed. Start again and try your passkey.", ErrorTypes.Unauthorized);
 
         private static string RegisterOptions(Fido2 fido, PasskeyStore store, string rp, string userId, Dictionary<string, object> user)
         {

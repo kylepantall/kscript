@@ -27,7 +27,7 @@ dotnet publish KScriptApp -c Release -r osx-arm64 --self-contained \
 | --- | --- |
 | `KScript.Syntax/` | The parser shared by the interpreter and the editor tools: markup, expressions, `{ }` templates, and the metadata types elements and commands are described with. |
 | `KScript.Core/` | The interpreter (`Runtime/`), the KScript.Core package (variables, control flow, functions, errors, `<echo>`, value methods), the package system and `kscript.json` (`Projects/`). |
-| `KScript.Terminal/`, `KScript.Math/`, `KScript.IO/`, `KScript.Net/`, `KScript.Markdown/`, `KScript.AI/`, `KScript.Style/`, `KScript.Storage/`, `KScript.Cache/`, `KScript.Auth/`, `KScript.Data/`, `KScript.Queue/`, `KScript.Document/` | Each package registers its elements, commands and methods with their documentation. |
+| `KScript.Terminal/`, `KScript.Math/`, `KScript.IO/`, `KScript.Net/`, `KScript.Markdown/`, `KScript.AI/`, `KScript.Style/`, `KScript.Storage/`, `KScript.Cache/`, `KScript.Auth/`, `KScript.Data/`, `KScript.Queue/`, `KScript.Mail/`, `KScript.Document/` | Each package registers its elements, commands and methods with their documentation. |
 | `KScript.Web/` | The `kscript serve` page engine (`Pages/`) and the KScript.Web package. |
 | `KScript.Http/` | Routes, controllers and middleware: the KScript.Http package, the route table (`Routing.cs`), request handling (`HttpApp`) and the built-in middleware. |
 | `KScript.UI/` | Desktop windows: the KScript.UI package, the redraw model (`UISession`) and the Avalonia host that shows it on macOS, Windows and Linux. |
@@ -88,6 +88,26 @@ To try it locally: `dotnet publish KScriptApp/KScriptApp.csproj -c Release -r li
 
 The reference in `kscript docs`, editor completion and hover, and `kscript check` all read the same catalog: what each package registers in its `Register` method. Change a command's parameters there and every one of them changes with it.
 
+Arguments are matched to parameters by one `BindingPlan` (KScript.Syntax/Metadata), which the runtime binds with and `kscript check` checks with, so the two always agree about a call. A parameter's declared type does the checking for the handler. The binder converts `int`, `float`, `number`, `bool`, `date` and `duration` arguments, and refuses null or blank text for `string(min: 1)`, before the handler runs. Each type has one error message, so don't check the value again in the handler:
+
+```csharp
+p.Command("route", "name: string(min: 1), params...", "...", KType.String,
+    c => table.Url((string)c.Arg(0), c.Named));     // name is already nonempty text
+```
+
+A handler that accepts looser forms on purpose sets `Info.KeepsArgumentsAsGiven = true`. Its arguments then arrive as they were written.
+
+The basic types (`string`, `int`, `list`, `date`, `markdown`, ...) are rows of one table, `BasicTypes` (KScript.Syntax/Metadata). Each row gives a type's description, case rule, whether `extend`, `is_a` and `@bind` take it, and its JSON Schema. The editor, the runtime and the docs all read that table. The order in which a value's methods are looked up (its record kind, `semver[]`, its own type, `map` for a record, `number` for text that holds one, `string` for an email, then `any`) is `MethodReceivers.CandidatesFor`. The interpreter dispatches by it and the editor ranks completions by it.
+
+When the editor checks something only one package's element or command does, the package says what the thing is as it registers it, and the analyzer reads that, never the package's name. An element declares its `Role` (`ElementRole.Model`, `Job`, `Policy`, `Route`...) and a command or method its `Info.Role` (`CallableRole.Sql`, `Table`, `Records`, `Ability`, `RouteUrl`...):
+
+```csharp
+p.Element(new ElementInfo("job", "...", ContentKind.Statements, ...) { Role = ElementRole.Job }, RunJob);
+p.Command("sql", "text, as?, connection?", "...", KType.Any, RunSql).Info.Role = CallableRole.Sql;
+```
+
+`CatalogContractTests` fails when a role is declared by nothing that ships. Word tables that the parser, the analyzer and the runtime all need live once in KScript.Syntax: `Lexicon.ModelSettings` (a model's settings, their form and whether a mixin passes them on; KScript.Data checks them against `<model>`'s attributes as it registers), `ForeignHabits` (`print`, `function`, `@len()` and what KScript calls them, so the runtime gives the editor's hint) and, in KScript.Web, `PageElementNames.Control` (KScript's page elements, with how the template treats each).
+
 To retire something, deprecate it first, so scripts keep working while they move off it:
 
 ```csharp
@@ -110,6 +130,18 @@ The guides in `docs/` and the README are written by hand, so a test keeps them h
 
 The docs tests require every playground example to convert to both formats and run each one. The tests parse JSON fences and check the syntax of KScript and XML fences, including examples that contain a fenced string. To test an intentionally broken example in the error guide, label its fence `kscript wrong KS1001` (using the code it should report). Add a case to `DocsTests.Runnable_reference_examples_produce_the_expected_output` when an example demonstrates a specific result readers should be able to verify.
 
+## Changing a command-line option
+
+Every `kscript` command and its options are written once, in `CliReference` (KScript.Core/Output). `kscript --help`, `kscript help <command>`, the docs site and each command's own usage line read it, so they can't disagree. An option is written as help shows it: `--port, -p N` is `--port`, also `-p`, and takes a value; `--check` is a flag; `--no-reload` is read as `reload: false`. A command reads its arguments with that entry:
+
+```csharp
+CliArgs options = CliReference.Parse("css", args);
+if (CliReference.OptionProblem("css", options) is string problem) return CliFail.Usage(error, problem);
+string outDir = options.Value("out");
+```
+
+`OptionProblem` gives one wording for an option the command doesn't have, and for a flag in `CliFlags.RetiredFlags` it says what the flag was renamed to. `CliFail` stops a command the same way everywhere: `CliFail.Usage` for a command line or kscript.json that can't be used (exit code 2) and `CliFail.Failed` for work that couldn't be finished (exit code 1). To add an option, add it to the command's entry in `CliReference` and read it from `CliArgs`.
+
 ## The rules the engine enforces
 
 The naming and shape rules are not only tests: the engine applies them as a package registers. They live in one class, `Conventions` (`KScript.Core/Runtime/Conventions.cs`), as lists of names and one small check per rule. `PackageBuilder` (`p.Element`, `p.Command`, `p.Method`, `p.Field`, `p.Variable`, `p.EchoFormat`, `p.LogProvider`, `p.NativeType`) asks it about every registration and throws a `ConventionException` for one that breaks a rule, so the package doesn't load:
@@ -126,8 +158,8 @@ Each registration is checked on its own:
 - **Fields.** snake_case; a `bool` field is `is_x` or `has_x` (or `exists`) and the other way round; `count` and `length` are never fields.
 - **Lengths of time.** An argument or parameter called `timeout`, `ttl`, `every`, `delay`, `wait`, `backoff`, `duration`, `expires`, `lockout` or ending in `_for`, `_after`, `_until`, `_timeout` or `_ttl` is declared as a duration, and none is named for a unit (`ms`, `seconds`, ...).
 - **Words.** Every name says `color`. Descriptions say true and false, never yes and no, and the description of an `is_x` or `has_x` starts with "True".
-- **Variables, echo formats, log providers and native types** are snake_case; **error types** are PascalCase and only `Error` itself ends in Error; the **settings** a section of `kscript.json` declares (`Conventions.Settings`) are snake_case.
-- **Native types.** Each one is a subclass of `NativeType` (KScript.Core/Runtime/Natives, one per file), listed in `NativeTypeRegistry.BuiltIn` or registered by a package with `p.NativeType(...)`. The base class's abstract members make it declare its parsing, its unquoted form, `Equality`, `Ordering`, `Iteration`, operators, members, list filters and list methods, string methods and editor completions, so a new type can't leave one out. An operator names the type on each side and the result's type, one side is always the declaring type, and each pairing has one meaning in the whole language (`NativeOperators`, checked by `NativeTypeRegistry.Register`). The runtime and the editor both read these declarations. `DurationType` is the one to copy.
+- **Variables, echo formats, log providers and native types** are snake_case; **error types** are PascalCase and only `Error` itself ends in Error; the **settings** a section of `kscript.json` declares are snake_case. Each section is a row of `SettingsSections` (KScript.Core/Projects): the reader's "unknown setting" warning lists its keys from there, and `ProjectConfigTests` checks that the editor schema (`editors/vscode/schemas/kscript.schema.json`) lists the same keys and allows no others, and that the reader takes each one. To add a setting, add its key to the section's row, read it in `ProjectConfig`, and describe it in the schema.
+- **Native types.** Each one is a subclass of `NativeType` (KScript.Core/Runtime/Natives, one per file), listed in `NativeTypeRegistry.BuiltIn` or registered by a package with `p.NativeType(...)`. The base class's abstract members make it declare its parsing, its unquoted form, `Equality`, `Ordering`, `Iteration`, operators, members, list filters and list methods, string methods and editor completions, so a new type can't leave one out. An operator names the type on each side and the result's type, one side is always the declaring type, and each pairing has one meaning in the whole language (`NativeOperators`, checked by `NativeTypeRegistry.Register`). The runtime and the editor both read these declarations. `DurationType` is the one to copy. A native type's name is checked by `Conventions.Name` when it registers.
 
 Rules about several registrations are checked by `Conventions.Together`, when a package has finished registering and again when the registry has loaded every package (`PackageRegistry.LoadAll`), so they hold across packages too:
 
@@ -141,6 +173,10 @@ Rules about several registrations are checked by `Conventions.Together`, when a 
 Every allow-list is in `Conventions`, is short, and gives the reason for each entry; to allow a new exception, add it there with its reason. `Conventions.Tables` checks the lists and the retired tables against everything that ships (a retired name points at one that exists, no entry has gone stale); it needs every package installed, so the tests run it rather than the runtime.
 
 The checks are plain string comparisons, with no reflection and no regular expressions, so they are cheap: in the released (Native AOT) kscript a script starts as fast as before, within a millisecond or two. A build that runs under the JIT (`dotnet run`, the tests) pays about 25 ms once to compile them. The tests in `KScript.Tests/Conventions/` call the same checks: `ConventionEngineTests` proves that every package that ships loads clean and that each rule fires (it registers something wrong in a throwaway package and reads the message), and the other files apply one rule at a time to the whole catalog, including the elements that are only planned. To add a rule, add a check to `Conventions`, call it from `Element`, `Callable`, `Field` or `Together`, list it here, and add a test that breaks it.
+
+### JSON keys
+
+JSON that KScript defines is snake_case, like the rest of the language: `kscript check --output json` writes `end_line` and `new_text`, and `kscript.json` reads `warnings_as_errors`. JSON whose shape another specification owns follows that specification, so the language server writes LSP's `textDocument` and `newText`, the MCP server writes MCP's `inputSchema`, and `kscript openapi` writes OpenAPI's `operationId`. `AgentDocsTests.CheckJsonKeysAreSnakeCase` reads every key `kscript check` writes.
 
 Rules about what a script, a sample or a guide writes (quotes, `true`/`false`, one spelling per piece of syntax) are the old-spelling rules (KS6006, KS6009 to KS6012, KS6014) with their own tests, not part of `Conventions`. In a `.kscript` file each is an error in `kscript check` and at run time, from one list (`OldSpellings` in KScript.Syntax) that both read, so a new one is added there with its message and its fix.
 
@@ -157,6 +193,8 @@ Every package follows the same rules, so what you learn in one works in the next
 **One name for each thing.** The engine refuses a second spelling, and `StdlibNameConventionTests` walks every command and method to prove none ships. Methods are the main form: there is no command that only repeats a method of its first argument (`$text->upper()`, not `@to_upper($text)`), apart from a short list (`Conventions.DeliberatePairs`), such as KScript.Math's `@sqrt(x)` beside `$x->sqrt()`. A command and a method with the same name take the same parameter names. An action has one form: a command when it takes values and gives a value back (`@move(from, to)`, `@download(url, to)`, `@assert(condition)`, `Job(...)->dispatch()`), a statement only when it needs a block or prompt text (`transaction { }`, `llm`, `<respond>` in a page). Every identifier says `color`; prose stays British.
 
 **A name that is taken away says what to write instead.** `Retired` (KScript.Core/Runtime/Retired.cs) holds removed statements, arguments and commands, and `RetiredMembers` holds removed methods by receiver type. The runtime stops with the replacement and the editor offers a quick fix when it is a plain rename. Nothing retired keeps working.
+
+**One method takes the options; yes/no options are flags.** When an action has variants, give it one method with named arguments rather than a method per option: `$url->with(path: '/docs', fragment: 'top')` and `$url->without(query, fragment)`, not `->with_path()`, `->with_fragment()` and `->without_query()`. Every yes/no option is a plain `bool` parameter named for what it turns on (`ignore_case`, `overwrite`, `binary`, `after_commit`), so callers write the bare word, or `not` and the word: `->contains('ada', ignore_case)`, `->csv(not header)`. Docs, stubs and samples use that form, never `name: true`. When options fold into one method, the old methods are retired with a "renamed to" error.
 
 **Settings are read one way.** `$config.database.host`, and `$config->get('database.host', 'localhost')` when the path is built at run time or needs a default.
 
@@ -183,7 +221,7 @@ The compiler turns that string into a `Wording` (`KScript.Syntax/Text/Wording.cs
 - `Wording.Prose(text)` rewords text that was written elsewhere, such as an attribute's description. `Wording.Snippet(xml)` converts a line of XML script. `new Wording(xml, code)` gives each form its own sentence when rewording wouldn't say it well.
 - To pass an error's message on, use `ex.Words`, not `ex.Message`.
 
-`DiagnosticConventionTests` holds the guards: it runs a list of failing scripts as `.kscript` and fails if a message shows a tag, `name="value"`, "attribute" or "element", and it scans the source for messages with XML wording that are plain strings. The same file checks that every error type the runtime raises is declared in `ErrorTypes.cs` and listed in [the language guide](language.md#errors), and that every diagnostic code is reported somewhere and documented in [errors.md](errors.md) in numeric order.
+`DiagnosticConventionTests` holds the guards: it runs a list of failing scripts as `.kscript` and fails if a message shows a tag, `name="value"`, "attribute" or "element", and it scans the source for messages with XML wording that are plain strings. Raise a built-in error type by its constant, `new KScriptException($"...", ErrorTypes.NotFound)` or `run.Error($"...", "path", ErrorTypes.Argument)`, never as text: the constants are the built-in types, so a type that isn't declared in `ErrorTypes.cs` doesn't build. The same file checks that no raise writes its type as text, that each built-in type is listed in [the language guide](language.md#errors), and that every diagnostic code is reported somewhere and documented in [errors.md](errors.md) in numeric order.
 
 ## Syntax highlighting on GitHub
 

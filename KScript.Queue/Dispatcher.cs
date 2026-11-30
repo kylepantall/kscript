@@ -12,7 +12,7 @@ namespace KScript.Queueing
         internal static void NeedsImport(CallContext call, string what)
         {
             if (call.Module == null || call.Module.Packages.Any(p => p.Name == "KScript.Queue")) return;
-            throw new KScriptException($"{what} on a job is part of {"KScript.Queue"}. Add {call.Module.ImportHint("KScript.Queue")} at the top of the script.", "Import");
+            throw new KScriptException($"{what} on a job is part of {"KScript.Queue"}. Add {call.Module.ImportHint("KScript.Queue")} at the top of the script.", ErrorTypes.Import);
         }
 
         /// <summary>
@@ -24,10 +24,14 @@ namespace KScript.Queueing
 
         public static object Dispatch(Interpreter interpreter, Module module, IReadOnlyList<JobValue> jobs, DispatchOptions options)
         {
-            if (jobs.Count == 0) throw new KScriptException("@chain() needs at least one job.", "Argument");
+            if (jobs.Count == 0) throw new KScriptException("@chain() needs at least one job.", ErrorTypes.Argument);
+            // In a transaction, the job waits for the commit (and is dropped by a rollback) unless not after_commit.
+            bool later = options.AfterCommit && KScript.Data.Database.InAnyTransaction(interpreter);
             if (interpreter.Host.Items.TryGetValue(QueueRuntime.FakeKey, out object f) && f is FakeQueue fake)
             {
-                return fake.Record(jobs, options);
+                List<FakeQueue.Entry> entries = fake.Entries(jobs, options);
+                Then(interpreter, later, () => fake.Add(entries));
+                return entries[0].Queued;
             }
 
             QueueContext context = QueueContext.For(interpreter, module);
@@ -36,8 +40,11 @@ namespace KScript.Queueing
             IQueueDriver driver = context.Driver(connection);
             if (driver == null)
             {
-                // sync: run each job now, here, in order.
-                foreach (JobValue job in jobs) RunHere(interpreter, job);
+                // sync: run each job now, here, in order (or once the transaction commits).
+                Then(interpreter, later, () =>
+                {
+                    foreach (JobValue job in jobs) RunHere(interpreter, job);
+                });
                 return null;
             }
 
@@ -47,13 +54,35 @@ namespace KScript.Queueing
             if (queued.AvailableAt < now) queued.AvailableAt = now;
             foreach (JobValue next in jobs.Skip(1)) queued.Chain.Add(Build(context, next, options.Queue ?? (next.Type.Options.Queue != "default" ? next.Type.Options.Queue : null), driver.Name, now).ToMap());
 
-            if (first.Type.Options.UniqueFor is double uniqueFor)
+            bool Push()
             {
-                queued.UniqueKey = QueueRuntime.UniqueKey(first);
-                if (!driver.Lock(queued.UniqueKey, queued.AvailableAt.AddSeconds(uniqueFor), now)) return null;
+                if (options.LockKey != null)
+                {
+                    queued.UniqueKey = options.LockKey;
+                    if (!driver.Lock(queued.UniqueKey, options.LockUntil, now)) return false;
+                }
+                else if (first.Type.Options.UniqueFor is double uniqueFor)
+                {
+                    queued.UniqueKey = QueueRuntime.UniqueKey(first);
+                    if (!driver.Lock(queued.UniqueKey, queued.AvailableAt.AddSeconds(uniqueFor), now)) return false;
+                }
+                driver.Push(queued);
+                return true;
             }
-            driver.Push(queued);
-            return Describe(queued);
+            if (later)
+            {
+                // A unique job that is already queued by then is dropped when the transaction commits.
+                Then(interpreter, true, () => Push());
+                return Describe(queued);
+            }
+            return Push() ? Describe(queued) : null;
+        }
+
+        /// <summary>Does <paramref name="work"/> now, or (when <paramref name="later"/>) once the run's transactions commit.</summary>
+        internal static void Then(Interpreter interpreter, bool later, Action work)
+        {
+            if (later) KScript.Data.Database.AfterCommit(interpreter, work);
+            else work();
         }
 
         /// <summary>What a script gets back from a dispatch.</summary>
@@ -71,7 +100,7 @@ namespace KScript.Queueing
         public static QueuedJob Build(QueueContext context, JobValue job, string queue, string connection, DateTime now)
         {
             if (job.Type.File == null)
-                throw new KScriptException($"{job.Type.Name} isn't declared in a file, so a worker couldn't load it. Declare jobs in a script file, such as jobs/{job.Type.Name}.kscript.", "Context");
+                throw new KScriptException($"{job.Type.Name} isn't declared in a file, so a worker couldn't load it. Declare jobs in a script file, such as jobs/{job.Type.Name}.kscript.", ErrorTypes.Context);
             JobOptions o = job.Type.Options;
             return new QueuedJob
             {
@@ -104,6 +133,7 @@ namespace KScript.Queueing
                 ["queue"] = job.Type.Options.Queue,
                 ["connection"] = "sync",
                 ["dispatched_at"] = QueueRuntime.Clock(),
+                ["batch_id"] = null,
             };
             try
             {

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using KScript.Syntax.Text;
+
 namespace KScript.Metadata
 {
     /// <summary>
@@ -10,30 +12,33 @@ namespace KScript.Metadata
     /// </summary>
     public static class NameList
     {
-        /// <summary>Each name with its offset in <paramref name="text"/>, without brackets, commas or spaces around it.</summary>
-        public static IEnumerable<(string Name, int Start)> Split(string text)
+        /// <summary>
+        /// Each name with its offset in <paramref name="text"/>, without brackets, commas or spaces around it. With
+        /// <paramref name="bars"/>, <c>|</c> separates names too: <c>NotFound | Conflict</c>.
+        /// </summary>
+        public static IEnumerable<(string Name, int Start)> Split(string text, bool bars = false)
         {
             if (string.IsNullOrEmpty(text)) yield break;
             int i = 0;
             while (i < text.Length)
             {
-                while (i < text.Length && IsSeparator(text[i]))
+                while (i < text.Length && (IsSeparator(text[i]) || bars && text[i] == '|'))
                 {
                     i++;
                 }
                 int start = i;
                 char quote = '\0';
-                while (i < text.Length && (quote != '\0' || (text[i] != ',' && text[i] != '[' && text[i] != ']')))
+                while (i < text.Length && (quote != '\0' || (text[i] != ',' && text[i] != '[' && text[i] != ']' && !(bars && text[i] == '|'))))
                 {
-                    if (quote != '\0') { if (text[i] == quote) quote = '\0'; }
+                    if (quote != '\0') { if (Quotes.IsEscape(text, i, text.Length, quote)) i++; else if (text[i] == quote) quote = '\0'; }
                     else if (text[i] == '\'' || text[i] == '"') quote = text[i];
                     i++;
                 }
-                string name = text.Substring(start, i - start).TrimEnd();
-                if (name.Length >= 2 && (name[0] == '\'' || name[0] == '"') && name[name.Length - 1] == name[0])
+                string name = text.Substring(start, Math.Min(i, text.Length) - start).TrimEnd();
+                if (Quotes.TryUnquoteWhole(name, out string inside))
                 {
                     // ['paper.pdf', 'paper.docx']: text in a list is quoted, and the name is what is inside.
-                    name = name.Substring(1, name.Length - 2);
+                    name = inside;
                     start++;
                 }
                 if (name.Length > 0) yield return (name, start);
@@ -41,7 +46,7 @@ namespace KScript.Metadata
         }
 
         /// <summary>The names alone.</summary>
-        public static List<string> Names(string text) => Split(text).Select(n => n.Name).ToList();
+        public static List<string> Names(string text, bool bars = false) => Split(text, bars).Select(n => n.Name).ToList();
 
         /// <summary>True when the text is written as an array literal: <c>[a, b]</c>.</summary>
         public static bool IsArray(string text)

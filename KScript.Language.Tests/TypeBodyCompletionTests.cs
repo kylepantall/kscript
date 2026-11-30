@@ -165,11 +165,27 @@ namespace KScript.Language.Tests
         {
             // Options go in the brackets, so a line of the block is a field, validate or fn.
             List<string> typed = Labels(Model("  hi‸\n  user_id: string"));
-            Assert.Equal(new[] { "validate", "fn" }, typed);
+            Assert.Equal(new[] { "validate", "fn", "fn saving", "fn saved", "fn creating", "fn created", "fn deleting", "fn deleted" }, typed);
             List<string> blank = Labels(Model("  user_id: string\n  ‸"));
             Assert.DoesNotContain(blank, l => l is "timestamps" or "hidden" or "if" or "echo" or "model");
             Assert.Contains("validate", blank);
             Assert.Contains("fn", blank);
+        }
+
+        [Fact]
+        public void ALineInAModelSuggestsTheHooksItDoesNotHaveYet()
+        {
+            List<CompletionItem> items = Complete(Model("  title: string\n  sav‸\n\n  fn saved() {\n  }"));
+            CompletionItem saving = Assert.Single(items, i => i.Label == "fn saving");
+            Assert.Equal("fn saving() {\n\t$0\n}", saving.InsertText);
+            Assert.True(saving.IsSnippet);
+            Assert.Equal("saving", saving.FilterText);
+            Assert.Equal("model hook", saving.Detail);
+            Assert.Contains("before a record is inserted or updated", saving.Documentation);
+            Assert.Equal(3, saving.ReplaceSpan.Length);
+            Assert.DoesNotContain(items, i => i.Label == "fn saved");
+            // A type has no hooks.
+            Assert.DoesNotContain(Labels("type Note {\n  ‸\n  title: string\n}\n"), l => l == "fn saving");
         }
 
         [Fact]

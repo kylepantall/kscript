@@ -89,7 +89,7 @@ public sealed class ModelFormTests : DataFixture
         }, output, errors) == 0, errors.ToString());
         FileOf("views/edit.html", """
             <import path="../models/note.kscript" />
-            <note-editor record="{Note({ id: 1, user_id: 'alice', title: 'Original', score: 1 })}" />
+            <note-editor note="{Note({ id: 1, user_id: 'alice', title: 'Original', score: 1 })}" />
             """);
         var browser = new Browser(app);
         Assert.Equal(200, browser.Get("/login-test/alice").Status);

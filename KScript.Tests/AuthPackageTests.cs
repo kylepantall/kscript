@@ -427,7 +427,7 @@ public sealed class AuthPackageTests : IDisposable
         string token = Values.ToStr(Map(Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "1h" }"""))["token"]);
         Assert.StartsWith("ks_", token);
         Assert.StartsWith("ks_", Post(b, "/token-bare", $$"""{ "id": "{{id}}" }""").Body.Trim('"'));
-        Assert.Contains("should be a length of time", Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "soon" }""").Body);
+        Assert.Contains("'expires' of @api_token() needs a duration", Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "soon" }""").Body);
         Assert.Equal(404, Post(b, "/token-nobody").Status);
 
         var bearer = new Dictionary<string, object> { ["authorization"] = "Bearer " + token };
@@ -554,7 +554,7 @@ public sealed class AuthPackageTests : IDisposable
             { "http": { "auth": { "sessions": "redis", "same_site": "sometimes", "attempts": 0, "lifetime": "soon", "colour": 1 } } }
             """, Path.Combine(site.Root, "kscript.json"));
         string warnings = string.Join("\n", bad.Warnings);
-        Assert.Contains("http.auth.sessions should be file or memory", warnings);
+        Assert.Contains("http.auth.sessions should be file, memory or database", warnings);
         Assert.Contains("http.auth.same_site should be Lax, Strict or None", warnings);
         Assert.Contains("http.auth.attempts should be a whole number above 0", warnings);
         Assert.Contains("http.auth.lifetime should be a number of seconds", warnings);

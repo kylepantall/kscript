@@ -46,7 +46,7 @@ namespace KScript.Runtime
                 if (host.Items.TryGetValue(nameof(Translator), out object existing) && existing is Translator t) return t;
             }
             Dictionary<string, object> settings = ConfigValue.For(host, directory).Values.TryGetValue("i18n", out object s) ? s as Dictionary<string, object> : null;
-            if (settings == null && s != null) throw new KScriptException("i18n should be a map, such as { folder: 'locales', default: 'en' }.", "Config");
+            if (settings == null && s != null) throw new KScriptException("i18n should be a map, such as { folder: 'locales', default: 'en' }.", ErrorTypes.Config);
             var created = new Translator(host, directory, Text(settings, "folder"), Text(settings, "default"));
             string chosen = Text(settings, "locale");
             lock (host.Items)
@@ -83,7 +83,7 @@ namespace KScript.Runtime
             if (string.IsNullOrWhiteSpace(name)) return null;
             string[] parts = name.Trim().Replace('_', '-').Split('-', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0 || !parts.All(p => p.All(char.IsLetterOrDigit)))
-                throw new KScriptException($"'{name}' isn't a locale. Use a language code such as en, fr or en-GB.", "Argument");
+                throw new KScriptException($"'{name}' isn't a locale. Use a language code such as en, fr or en-GB.", ErrorTypes.Argument);
             return string.Join("-", parts.Select((p, i) => i == 0 ? p.ToLowerInvariant() : p.Length == 2 ? p.ToUpperInvariant() : p));
         }
 
@@ -214,7 +214,7 @@ namespace KScript.Runtime
             object value = file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? Values.ParseJson(text) : Yaml.Parse(text, Path.GetFileName(file));
             if (value == null) return ConfigLoader.NewMap();
             if (value is not Dictionary<string, object> map)
-                throw new KScriptException($"{Path.GetFileName(file)} should hold translations by key (a map), but holds {Values.Describe(value)}.", "I18n");
+                throw new KScriptException($"{Path.GetFileName(file)} should hold translations by key (a map), but holds {Values.Describe(value)}.", ErrorTypes.Format);
             var copy = ConfigLoader.NewMap();
             ConfigLoader.Merge(copy, map);
             return copy;
@@ -248,7 +248,7 @@ namespace KScript.Runtime
             if (found is not Dictionary<string, object> forms || !forms.Keys.Any(k => Categories.Contains(k, StringComparer.OrdinalIgnoreCase) || k.StartsWith('=')))
                 return found is Dictionary<string, object> || found is List<object> ? null : Values.ToStr(found);
             if (!values.TryGetValue("count", out object count) || !Values.TryNumber(count, out double n))
-                throw new KScriptException($"The translation '{key}' has plural forms, so it needs a count: @t('{key}', {{ count: $n }}).", "I18n");
+                throw new KScriptException($"The translation '{key}' has plural forms, so it needs a count: @t('{key}', {{ count: $n }}).", ErrorTypes.Argument);
             string exact = "=" + n.ToString(CultureInfo.InvariantCulture);
             if (forms.TryGetValue(exact, out object e)) return Values.ToStr(e);
             string category = Plural(locale, n);
@@ -354,7 +354,7 @@ namespace KScript.Runtime
         public static string Currency(double amount, string code, string locale, int? decimals = null)
         {
             if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 3 || !code.Trim().All(char.IsLetter))
-                throw new KScriptException($"'{code}' isn't a currency code. Use three letters, such as EUR, USD or GBP.", "Argument");
+                throw new KScriptException($"'{code}' isn't a currency code. Use three letters, such as EUR, USD or GBP.", ErrorTypes.Argument);
             var format = (NumberFormatInfo)Culture(locale).NumberFormat.Clone();
             (string symbol, int usual) = Currencies.TryGetValue(code.Trim(), out var known) ? known : (code.Trim().ToUpperInvariant(), 2);
             format.CurrencySymbol = symbol;

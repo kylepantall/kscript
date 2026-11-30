@@ -10,7 +10,9 @@ namespace KScript.Http
         public static readonly ValueFieldInfo Input = Field("input", KType.Map, "Query, form and JSON fields together.");
         public static readonly ValueFieldInfo Route = Field("route", KType.String, "The matched route's name, or null for an unnamed route.");
 
-        public static IReadOnlyList<ValueFieldInfo> Matched { get; } = new[] { Ip, Json, Input, Route };
+        public static readonly ValueFieldInfo HasValidSignature = Field("has_valid_signature", KType.Bool, "True when the URL carries a signature from @signed_url() that matches it and hasn't run out.");
+
+        public static IReadOnlyList<ValueFieldInfo> Matched { get; } = new[] { Ip, Json, Input, Route, HasValidSignature };
 
         private static ValueFieldInfo Field(string name, string type, string description) => new ValueFieldInfo(KType.Request, name, type, description);
     }

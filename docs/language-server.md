@@ -79,6 +79,19 @@ wherever it is written, in a parameter, field or variable's type as well as in c
 of them. Text in single quotes is never a reference: `'Hello $name'` only mentions the name. A package alias
 (`import KScript.Math as math`) completes and hovers its package's commands.
 
+Renaming a type whose file is named after it (`types/order-status.kscript` for `OrderStatus`) renames the file too,
+and the imports that point at it follow. Renaming a component also changes its tag in the pages (`<note-card>` becomes
+`<memo-card>`). Moving or renaming files in the editor (`workspace/willRenameFiles`) updates the `import "…"` paths that
+point at them, and the moved files' own relative imports.
+
+Some fixes reach other files. KS6008 (a second type in a file) offers "Move OrderStatus to types/order-status.kscript":
+it makes the file with the type and the imports it uses, takes the type out, and imports the new file where it was and
+in every file that used it through the old one. A type inside a component has the same move as a refactoring, and a file
+that names such a type gets it as a fix. A type the file doesn't import, such as `Post` when `models/post.kscript`
+declares it, has the fix "Import models/post.kscript". Completion offers the project's types from `types/`, `models/`
+and `errors/` with the import they need. The language server sends these as `documentChanges` with `create` and
+`rename` operations, so an editor must support those to be offered them.
+
 Where the type of a value is known (`tz: timezone = ‸`, a typed parameter, a named argument), completion lists the
 values the type accepts before anything else: an enum's values, and what a native type suggests. A native type supplies
 those through `NativeType.Suggest` (KScript.Core/Runtime/Natives), which gets a `NativeValueContext` (the
@@ -105,8 +118,8 @@ Every entry records its package, which is how the analyzer knows a script needs 
 
 KScript 1 elements, attributes and commands are in `KScript.Runtime.Retired`, with what to write instead; both the
 interpreter and the analyzer report them from there. Parts of the KScript 2 proposal that no package implements yet
-(such as `<llm>`) are described in `LanguageCatalog` itself and marked *planned*; once a package implements one, the
-package wins.
+(the browser's `<render>`, `<on>` and `@dom`) are described in `LanguageCatalog` itself and marked *planned*; once a
+package implements one, the package wins, as KScript.AI's `<llm>` did.
 
 A script imports KScript.Core, the packages in the nearest `kscript.json`, the ones named in `<import package>`, and
 the owner of any `<KScript.X>` element. Pages need no imports, but a page's `<import package>` gives it the package's
@@ -118,7 +131,8 @@ view's variables. A package says what fields a command's result has with `Result
 string, name: string }>")`), read by `Analysis/ShapeText.cs`, so a loop over `$data.tokens` knows each token's fields.
 
 Completion only offers what the file can use: built-ins and items from the packages it imports, at the top level, inside
-functions and after `->`. Using an item from a package that isn't imported is KS3009, with a quick fix that adds the import.
+functions and after `->`. A command from a package that isn't imported is offered too, and picking it adds the import.
+Using an item from a package that isn't imported is KS3009, with a quick fix that adds the import.
 
 In a model header, completion reads field names and types from the model being declared. In
 `hidden: [key_hash, ‸]`, it suggests the remaining fields, including fields declared later in the body.

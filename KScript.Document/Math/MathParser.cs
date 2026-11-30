@@ -41,7 +41,7 @@ namespace KScript.Documents.Maths
         }
 
         private KScriptException Error(string message) =>
-            new KScriptException($"In the maths '{Clip(text)}': {message}", "Math");
+            new KScriptException($"In the maths '{Clip(text)}': {message}", ErrorTypes.Math);
 
         private static string Clip(string s) => s.Length > 60 ? s.Substring(0, 57) + "..." : s;
 

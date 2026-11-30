@@ -345,7 +345,10 @@ public sealed class McpTests : IDisposable
         McpServer server = Server();
         var (text, error) = Call(server, "search_docs", new { query = "read a json file" });
         Assert.False(error);
-        Assert.StartsWith("- @read_json() (command, KScript.IO): kscript://docs/reference/io#cmd-read-json [lookup: @read_json]", text);
+        // The command and a file value's ->read_json() both answer it; both come first.
+        string[] top = text.Split('\n').Where(line => line.StartsWith("- ")).Take(2).ToArray();
+        Assert.Contains("- @read_json() (command, KScript.IO): kscript://docs/reference/io#cmd-read-json [lookup: @read_json]", top);
+        Assert.Contains(top, line => line.Contains("read_json") && line.Contains("file"));
 
         // Guide sections are searched by their text, not only their headings.
         var (sections, _) = Call(server, "search_docs", new { query = "early returns", limit = 50 });

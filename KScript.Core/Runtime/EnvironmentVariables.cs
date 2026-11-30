@@ -52,8 +52,8 @@ namespace KScript.Runtime
                 "The locale for translations when the script doesn't choose one with `locale(set: ...)` and `$config.i18n.locale` isn't set.",
                 "KSCRIPT_LOCALE=fr kscript invoice.kscript", "/guide/language"),
 
-            new Variable(Secret, "Serving and Docker", "a new random key each time the server starts",
-                "The key `kscript serve` signs live pages and components with. Set it to a long random value so pages already open keep working after the server restarts, and so every server behind a load balancer accepts them.",
+            new Variable(Secret, "Serving and Docker", "a new random key each time kscript starts",
+                "The app's secret: `kscript serve` signs live pages and components with it, and `@signed_url()`, `@encrypt()` and `@decrypt()` use keys made from it. Set it to a long random value so pages already open, signed links and encrypted values keep working after a restart, and so every server behind a load balancer accepts them.",
                 "KSCRIPT_SECRET=\"$(openssl rand -hex 32)\" kscript serve", "/guide/components"),
             new Variable(ServeInDocker, "Serving and Docker", "`kscript serve` hands over to Docker when the project has a Compose file",
                 "Tells `kscript serve` it is already inside a container, so it starts the web server instead of handing over to Docker. The Dockerfiles `kscript make docker` writes set it. Set it yourself in a custom image that runs `kscript serve`.",

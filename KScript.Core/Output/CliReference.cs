@@ -7,8 +7,24 @@ using KScript.Output;
 
 namespace KScript
 {
-    /// <summary>One option of a kscript command, such as <c>--port 8080</c>.</summary>
-    public sealed record CliOption(string Name, string Description);
+    /// <summary>
+    /// One option of a kscript command, written as help shows it: <c>--port, -p N</c> is the option --port, also -p,
+    /// that takes a value. An entry that doesn't start with - (<c>status</c>, <c>list [queue]</c>) is a subcommand,
+    /// with the options that go with it (<c>run --task name</c>).
+    /// </summary>
+    public sealed record CliOption(string Name, string Description)
+    {
+        /// <summary>The option's names without dashes, as written: <c>--port, -p N</c> is port and p. Empty for a subcommand.</summary>
+        public IReadOnlyList<string> Flags => Name.Split(new[] { ',', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w.StartsWith('-')).Select(w => w.TrimStart('-')).Where(w => w.Length > 0).ToArray();
+
+        /// <summary>The name the option is read by: its long name (port for <c>-p</c>).</summary>
+        public string Long => Flags.FirstOrDefault(f => f.Length > 1) ?? Flags.FirstOrDefault();
+
+        /// <summary>True when the option takes the next word as its value (<c>--filter text</c>); false for a flag (<c>--check</c>) or one whose value may be left out (<c>--changed [base]</c>).</summary>
+        public bool TakesValue => Flags.Count > 0 && Name.Split(new[] { ',', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries).Last() is string last
+            && !last.StartsWith('-') && !last.StartsWith('[');
+    }
 
     /// <summary>An example of a command: what to type, and what it does.</summary>
     public sealed record CliExample(string Command, string Does);
@@ -96,7 +112,7 @@ namespace KScript
                     O("--junit file", "Also write a JUnit XML report, for CI."),
                 },
                 Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
-            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker]",
+            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler]",
                 "Serve pages, and routes.kscript / api.kscript routes.",
                 new[]
                 {
@@ -109,8 +125,9 @@ namespace KScript
                     O("--with-docs", "Also serve the docs on localhost, with a page about this project: its conventions, routes, and the functions, types and constants its scripts declare. serve.docs in kscript.json turns it on by default; --no-docs turns it off. Never for compiled programs or the production environment."),
                     O("--docs-port N", "The port for the docs (default 4180, or a free one if that is in use)."),
                     O("--with-worker", "Also run a queue worker in the server's process, for working on a site: it runs the jobs routes dispatch, including on the memory connection."),
+                    O("--with-scheduler", "Also run the schedule file's tasks at their times, as kscript schedule work does, while the server runs."),
                 },
-                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work.")), "web") { Group = "web" },
+                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work."), ("kscript serve --with-worker --with-scheduler", "Also runs the scheduled tasks, and a worker for the jobs they dispatch.")), "web") { Group = "web" },
             new CliCommand("worker", "kscript worker [--connection name] [--queue a,b] [--concurrency n] [--once] [--stop-when-empty] [--max-jobs n] [--max-time 1h] [--sleep 1s]",
                 "Run queued jobs until stopped. Ctrl+C lets the running jobs finish first.",
                 new[]
@@ -123,6 +140,7 @@ namespace KScript
                     O("--max-jobs n", "Stop after this many jobs."),
                     O("--max-time t", "Stop after this long, such as 1h."),
                     O("--sleep t", "How long to wait when the queues are empty (default 1s)."),
+                    O("--project folder", "The project to work on (default: the current folder's)."),
                 },
                 Ex(("kscript worker", "Runs queued jobs until you stop it."), ("kscript worker --queue high,default --concurrency 4", "Takes jobs from high before default, four at a time."), ("kscript worker --stop-when-empty", "Runs the jobs waiting now, then stops (for CI or a scheduled task).")), "queues") { Group = "queue", Details = "Settings come from the queue section of kscript.json." },
             new CliCommand("queue", "kscript queue status|list [queue]|failed|retry <id>|delete <id>|clear [queue] [--all] [--connection name] [--output text|json]",
@@ -136,9 +154,22 @@ namespace KScript
                     O("delete <id> | --all", "Delete failed jobs."),
                     O("clear [queue]", "Remove the waiting jobs of a queue (or of every queue)."),
                     O("--connection, -c name", "The connection to look at (default queue.default)."),
+                    O("--project folder", "The project to look at (default: the current folder's)."),
                     O("--output text|json", "How to print: text (a table, the default) or json."),
                 },
                 Ex(("kscript queue status", "Shows how many jobs are waiting, running and failed in each queue."), ("kscript queue failed", "Lists the failed jobs with their errors."), ("kscript queue retry --all", "Puts every failed job back on its queue.")), "queues") { Group = "queue" },
+            new CliCommand("schedule", "kscript schedule run [--task name]|work|list [--file path] [--project folder]",
+                "Run the tasks of the schedule file (schedule.kscript) at their times: once for this minute, every minute until stopped, or list them.",
+                new[]
+                {
+                    O("run", "Run the tasks due this minute, then stop: for a system cron line that runs it every minute."),
+                    O("run --task name", "Run one task now, whether or not it is due."),
+                    O("work", "Run the due tasks at the start of every minute until Ctrl+C, which lets running tasks finish."),
+                    O("list", "Each task with when it runs, what it does and its next run."),
+                    O("--file path", "The schedule file (default schedule.kscript, or routes/schedule.kscript)."),
+                    O("--project folder", "The project whose schedule to run (default: the current folder's)."),
+                },
+                Ex(("kscript schedule work", "Runs the scheduled tasks at their times until you stop it."), ("kscript schedule list", "Shows each task and when it next runs."), ("kscript schedule run --task prune-sessions", "Runs one task now, to try it.")), "scheduling") { Group = "queue", Details = "Jobs a task dispatches go on their queue, for kscript worker. In production, run kscript schedule work as a service, or kscript schedule run from cron every minute." },
             new CliCommand("db", "kscript db diff [name] [--syntax kscript|xml]|migrate|rollback [--steps n]|status [--output text|json]|fresh [--seed]|seed [name] [--pretend] [--force]",
                 "Migrations and seeders: write a migration from the models, run it on the database, undo it, and fill the tables.",
                 new[]
@@ -149,6 +180,9 @@ namespace KScript
                     O("status", "Which migrations have run, and the changes the models want that no migration makes."),
                     O("fresh", "Drop every table and run every migration again. --seed runs the seeders after."),
                     O("seed [name]", "Run the seeders in database/seeders (or the one named)."),
+                    O("--seed", "With migrate or fresh: run the seeders after."),
+                    O("--steps n", "With rollback: undo the last n migrations."),
+                    O("--all", "With rollback: undo every migration."),
                     O("--pretend", "Print the SQL instead of running it (migrate, rollback, fresh: nothing is dropped), or the migration instead of writing it (diff)."),
                     O("--force", "Go ahead in the production environment without asking."),
                     O("--output text|json", "How status prints: text (a table, the default) or json."),
@@ -171,7 +205,7 @@ namespace KScript
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
-                    O("--port N", "The port to serve the docs on (default 4180, or a free port if that one is taken)."),
+                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken)."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
                     O("--project", "Write .kscript/docs/project.md, the docs of this project's own code (its conventions, routes, functions and types). From then on kscript watch, kscript serve and saving in the editor keep it up to date."),
@@ -184,7 +218,7 @@ namespace KScript
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--dir folder", "The project whose kscript.json sets the syntax and the check and fmt rules (default: the current folder)."),
                     O("--http", "Serve on http://localhost:4181/mcp instead of stdin and stdout."),
-                    O("--port N", "The port for --http (default 4181)."),
+                    O("--port, -p N", "The port for --http (default 4181)."),
                 },
                 Ex(("claude mcp add kscript -- kscript mcp", "Adds the KScript docs to Claude Code."), ("kscript mcp --http", "Serves them on http://localhost:4181/mcp for clients that connect over HTTP.")), "mcp") { Group = "docs", Details = "Setup for Claude Code, Cursor, VS Code and other clients: the \"AI assistants (MCP)\" page of kscript docs." },
             new CliCommand("css", "kscript css [file-or-folder]... [--out folder] [--var name=value]",
@@ -195,14 +229,14 @@ namespace KScript
                     O("--var name=value", "Set a stylesheet variable; repeat for more."),
                 },
                 Ex(("kscript css styles/ --out public", "Compiles every stylesheet in styles/ into public/."), ("kscript css styles/ --var brand=#3355ff", "Compiles them with $vars.brand set to #3355ff.")), "stylesheets") { Group = "web" },
-            new CliCommand("convert", "kscript convert <file-or-folder>... [--syntax kscript|xml] [--stdout]",
+            new CliCommand("convert", "kscript convert <file-or-folder>... [--syntax kscript|xml] [--out file] [--stdout] [--force]",
                 "Write the .kscript version of an XML script, or the reverse.",
                 new[]
                 {
                     O("--syntax kscript|xml", "The syntax to write (default: the other one)."),
-                    O("--out file", "Where to write the result, for one file (default: next to it, with the new extension)."),
+                    O("--out, -o file", "Where to write the result, for one file (default: next to it, with the new extension)."),
                     O("--stdout", "Print the result instead of writing a file."),
-                    O("--force", "Replace a file that is already there."),
+                    O("--force, -f", "Replace a file that is already there."),
                 },
                 Ex(("kscript convert hello.ks.xml", "Writes hello.kscript beside the XML script."), ("kscript convert hello.kscript --syntax xml --stdout", "Prints the XML version instead of writing a file.")), "code-format") { Group = "code", Details = "The original is left as it is. A folder converts every script in it (*.kscript and *.ks.xml, tests too).\nImports, and file names in comments and strings, that point at a converted script are changed to its new name." },
             new CliCommand("repo", "kscript repo add <owner/repo|github-url>",
@@ -233,7 +267,7 @@ namespace KScript
                 },
                 Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. A project without app.main but with pages compiles to a program that serves the site." },
             new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list",
-                "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, page, component, stylesheet, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
+                "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, mail, page, component, stylesheet, model, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
                 new[]
                 {
                     O("--list", "Every type of file kscript make can make, with its options and examples. kscript make <type> --help shows one."),
@@ -244,10 +278,12 @@ namespace KScript
                     O("--dry-run", "Show what would be made, and make nothing."),
                     O("--force", "Replace a file that is already there."),
                     O("--key value", "Values for the template, such as --resource or --fields \"name: string\"."),
+                    O("--model Name", "kscript make controller: fill the resource actions in with the model's records (Post->paginate, ->find_or_fail, ->create, ->update, ->delete)."),
+                    O("--policy, --migration, --controller, --seeder, --all", "kscript make model: also make its policy, the migration for its table (with kscript db diff), a resource controller for it, a seeder, or all of them with --component."),
                 },
-                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with Docker files."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions.")), "projects") { Group = "build" },
-            new CliCommand("publish", "kscript publish [model...|queue] [--syntax kscript|xml] [--force] [--dry-run] [--dir <folder>] [--connection <name>]",
-                "Copy a model a package ships, such as User, Guest or Ownable, into your models folder to change it, or write the migration for the database queue's tables.",
+                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with Docker files."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions."), ("kscript make model Post --fields \"title: string\" --all", "Makes the Post model with its policy, migration, controller, seeder and component."), ("kscript make mail welcome --vars name", "Makes views/mail/welcome.html, an email's view for @send_mail.")), "projects") { Group = "build" },
+            new CliCommand("publish", "kscript publish [model...|queue|sessions] [--syntax kscript|xml] [--force] [--dry-run] [--dir <folder>] [--connection <name>]",
+                "Copy a model a package ships, such as User, Guest or Ownable, into your models folder to change it, or write the migration for the database queue's tables or the database sessions table.",
                 new[]
                 {
                     O("--syntax kscript|xml", "Write a .kscript (the default) or .ks.xml file."),
@@ -256,7 +292,7 @@ namespace KScript
                     O("--dir <folder>", "Use the project in this folder instead of the current one."),
                     O("--connection <name>", "With queue: the database queue connection whose tables to write (default: database)."),
                 },
-                Ex(("kscript publish", "Lists the models and mixins the packages ship, and which ones the project has its own copy of."), ("kscript publish User", "Copies KScript.Auth's User model to models/user.kscript."), ("kscript publish queue", "Writes the migration that makes the database queue's tables, so kscript db migrate makes them.")), "projects")
+                Ex(("kscript publish", "Lists the models and mixins the packages ship, and which ones the project has its own copy of."), ("kscript publish User", "Copies KScript.Auth's User model to models/user.kscript."), ("kscript publish queue", "Writes the migration that makes the database queue's tables, so kscript db migrate makes them."), ("kscript publish sessions", "Writes the migration for the table database sessions are kept in, and sets http.auth.sessions to database.")), "projects")
             {
                 Group = "build",
                 Details = "The copy replaces the package's model everywhere the package is imported: in scripts, routes, tests, migrations and the editor. Change its fields, its key or its options there. Ownable's user and guest follow the User and Guest models, so a uuid key on User makes Ownable's user_id a uuid too.",
@@ -290,7 +326,7 @@ namespace KScript
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),
-            ("queue", new[] { "worker", "queue" }),
+            ("queue", new[] { "worker", "queue", "schedule" }),
             ("build", new[] { "make", "publish", "repo", "lib", "compile" }),
             ("docs", new[] { "docs", "mcp" }),
             ("tools", new[] { "ide", "lsp", "update", "version" }),
@@ -312,11 +348,52 @@ namespace KScript
         /// <summary>The command called <paramref name="name"/>, or null.</summary>
         public static CliCommand Find(string name) => Commands.FirstOrDefault(c => c.Name == name);
 
+        /// <summary>The command called <paramref name="name"/>; one that isn't in the table is a bug in kscript.</summary>
+        public static CliCommand Get(string name) => Find(name) ?? throw new InvalidOperationException($"kscript has no command '{name}' in its reference.");
+
+        /// <summary>The usage lines of a command, as its errors show them: "Usage: kscript css [file-or-folder]... [--out folder]".</summary>
+        public static string Usage(string name) => string.Join("\n", Get(name).Usage.Split('\n').Select((u, i) => (i == 0 ? "Usage: " : "       ") + u));
+
+        /// <summary>The one wording for an option a command doesn't have.</summary>
+        public static string UnknownOption(string command, string option) =>
+            $"Unknown option '{option}' for kscript {command}. Run kscript {command} --help for the options.";
+
+        /// <summary>
+        /// Reads a command's arguments by its options in this table: an option that takes a value reads it from the next
+        /// word (or after =), and a short name (-p) stands for its long one (--port). The options every command takes
+        /// (--env, --debug, --ansi) are known too.
+        /// </summary>
+        public static CliArgs Parse(string name, IEnumerable<string> args)
+        {
+            var options = Get(name).Options.Concat(GlobalOptions).Where(o => o.Flags.Count > 0).ToList();
+            var aliases = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (CliOption option in options)
+                foreach (string flag in option.Flags.Where(f => f.Length == 1))
+                    aliases.TryAdd(flag, option.Long);
+            return CliArgs.Parse(args, options.Where(o => o.TakesValue).Select(o => o.Long), aliases);
+        }
+
+        /// <summary>
+        /// What is wrong with the options given, or null: a renamed flag says what to write now (<see cref="CliFlags"/>),
+        /// any other option the command doesn't have is unknown, in one wording for every command.
+        /// </summary>
+        public static string OptionProblem(string name, CliArgs args) =>
+            Unknown(name, args).Select(flag => CliFlags.Retired(name, flag) ?? UnknownOption(name, flag)).FirstOrDefault();
+
+        /// <summary>The options given that the command doesn't have, as written: the first is the one to report.</summary>
+        public static IEnumerable<string> Unknown(string name, CliArgs args)
+        {
+            // --no-reload is read as reload: false.
+            var known = Get(name).Options.Concat(GlobalOptions).SelectMany(o => o.Flags)
+                .SelectMany(f => f.StartsWith("no-", StringComparison.Ordinal) ? new[] { f, f.Substring(3) } : new[] { f }).Append("help").Append("h");
+            return args.Unknown(known).Select(n => (n.Length == 1 ? "-" : "--") + n);
+        }
+
         /// <summary><c>kscript --help</c>: like artisan list, the version, usage, options and the commands under headings.</summary>
-        public static void PrintUsage(TextWriter output)
+        public static void PrintUsage(TextWriter output, string version)
         {
             var o = new CliOutput(output);
-            o.Line($"{o.Style.Bold("KScript")} {o.Style.Green(KScript.Updates.SelfUpdater.CurrentVersion)}");
+            o.Line($"{o.Style.Bold("KScript")} {o.Style.Green(version)}");
             o.NewLine();
             o.Heading("Usage:");
             o.Line("  kscript <command> [options] [arguments]");

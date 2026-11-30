@@ -41,18 +41,18 @@ namespace KScript.Data.Migrations
         public override void Apply(Schema schema)
         {
             TableSpec t = Table.Clone();
-            if (t.Columns.Count == 0) throw new KScriptException($"The table {t.Name} needs at least one Field.", "Migration");
+            if (t.Columns.Count == 0) throw new KScriptException($"The table {t.Name} needs at least one Field.", ErrorTypes.Migration);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < t.Columns.Count; i++)
             {
                 ColumnSpec c = t.Columns[i];
-                if (!seen.Add(c.Name)) throw new KScriptException($"The table {t.Name} has two columns called {c.Name}.", "Migration");
+                if (!seen.Add(c.Name)) throw new KScriptException($"The table {t.Name} has two columns called {c.Name}.", ErrorTypes.Migration);
                 t.Columns[i] = References.Resolve(schema, t, c);
             }
-            if (t.Columns.Count(c => c.IsKey) + (t.Key != null ? 1 : 0) > 1) throw new KScriptException($"The table {t.Name} has more than one key. A key of two columns is Key(columns: [a, b]).", "Migration");
+            if (t.Columns.Count(c => c.IsKey) + (t.Key != null ? 1 : 0) > 1) throw new KScriptException($"The table {t.Name} has more than one key. A key of two columns is Key(columns: [a, b]).", ErrorTypes.Migration);
             foreach (string k in t.Key ?? new List<string>())
             {
-                if (t.Column(k) == null) throw new KScriptException($"The key of {t.Name} names {k}, which isn't one of its columns.", "Migration");
+                if (t.Column(k) == null) throw new KScriptException($"The key of {t.Name} names {k}, which isn't one of its columns.", ErrorTypes.Migration);
             }
             for (int i = 0; i < t.Indexes.Count; i++)
             {
@@ -91,7 +91,7 @@ namespace KScript.Data.Migrations
             foreach (TableSpec other in schema.Tables.Where(t => t.Name != Name))
             {
                 ColumnSpec link = other.Columns.FirstOrDefault(c => c.References == Name);
-                if (link != null) throw new KScriptException($"Can't drop the table {Name}: {other.Name}.{link.Name} points to it. Drop that column or table first.", "Migration");
+                if (link != null) throw new KScriptException($"Can't drop the table {Name}: {other.Name}.{link.Name} points to it. Drop that column or table first.", ErrorTypes.Migration);
             }
             schema.Remove(Name);
         }
@@ -120,7 +120,7 @@ namespace KScript.Data.Migrations
         public override void Apply(Schema schema)
         {
             TableSpec t = schema.Need(From, $"rename the table {From}");
-            if (schema.Table(To) != null) throw new KScriptException($"Can't rename {From} to {To}: there is a table called {To} already.", "Migration");
+            if (schema.Table(To) != null) throw new KScriptException($"Can't rename {From} to {To}: there is a table called {To} already.", ErrorTypes.Migration);
             schema.Replace(From, t.Clone(To));
             // The databases change the foreign keys that point to a renamed table too.
             foreach (TableSpec other in schema.Tables)
@@ -162,8 +162,8 @@ namespace KScript.Data.Migrations
         public override void Apply(Schema schema)
         {
             TableSpec t = schema.Need(Table, $"add the column {Column.Name}").Clone();
-            if (t.Column(Column.Name) != null) throw new KScriptException($"Can't add {Column.Name} to {Table}: it has that column already.", "Migration");
-            if (Column.IsKey || Column.AutoIncrement) throw new KScriptException($"Can't add the key {Column.Name} to {Table}: a table's key is made with it.", "Migration");
+            if (t.Column(Column.Name) != null) throw new KScriptException($"Can't add {Column.Name} to {Table}: it has that column already.", ErrorTypes.Migration);
+            if (Column.IsKey || Column.AutoIncrement) throw new KScriptException($"Can't add the key {Column.Name} to {Table}: a table's key is made with it.", ErrorTypes.Migration);
             t.Columns.Add(References.Resolve(schema, t, Column));
             schema.Replace(Table, t);
         }
@@ -195,11 +195,11 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = schema.Need(Table, $"drop the column {Name}").Clone();
             ColumnSpec c = t.Column(Name) ?? throw References.NoColumn(t, Name, $"drop the column {Name}");
-            if (c.IsKey || t.Key?.Contains(Name) == true) throw new KScriptException($"Can't drop {Table}.{Name}: it is the table's key.", "Migration");
+            if (c.IsKey || t.Key?.Contains(Name) == true) throw new KScriptException($"Can't drop {Table}.{Name}: it is the table's key.", ErrorTypes.Migration);
             foreach (TableSpec other in schema.Tables)
             {
                 ColumnSpec link = other.Columns.FirstOrDefault(o => o.References == Table && o.ReferencesColumn == Name);
-                if (link != null) throw new KScriptException($"Can't drop {Table}.{Name}: {other.Name}.{link.Name} points to it.", "Migration");
+                if (link != null) throw new KScriptException($"Can't drop {Table}.{Name}: {other.Name}.{link.Name} points to it.", ErrorTypes.Migration);
             }
             t.Columns.Remove(c);
             t.Indexes.RemoveAll(i => i.Columns.Contains(Name));
@@ -242,7 +242,7 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = schema.Need(Table, $"rename the column {From}").Clone();
             ColumnSpec c = t.Column(From) ?? throw References.NoColumn(t, From, $"rename the column {From}");
-            if (t.Column(To) != null) throw new KScriptException($"Can't rename {Table}.{From} to {To}: there is a column called {To} already.", "Migration");
+            if (t.Column(To) != null) throw new KScriptException($"Can't rename {Table}.{From} to {To}: there is a column called {To} already.", ErrorTypes.Migration);
             t.Columns[t.Columns.IndexOf(c)] = c.With(name: To);
             for (int i = 0; i < t.Indexes.Count; i++)
             {
@@ -288,7 +288,7 @@ namespace KScript.Data.Migrations
             TableSpec t = schema.Need(Table, $"change the column {Column.Name}").Clone();
             ColumnSpec old = t.Column(Column.Name) ?? throw References.NoColumn(t, Column.Name, $"change the column {Column.Name}");
             if (Column.IsKey != old.IsKey || Column.AutoIncrement != old.AutoIncrement)
-                throw new KScriptException($"Can't change whether {Table}.{Column.Name} is the key. Make a new table instead.", "Migration");
+                throw new KScriptException($"Can't change whether {Table}.{Column.Name} is the key. Make a new table instead.", ErrorTypes.Migration);
             ColumnSpec changed = References.Resolve(schema, t, Column);
             // A foreign key keeps its name, so a renamed table's constraint can still be found.
             if (changed.References != null && old.ForeignKeyName != null) changed = changed.With(foreignKeyName: old.ForeignKeyName);
@@ -330,7 +330,7 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = schema.Need(Table, "add the index").Clone();
             Indexes.Check(t, Columns);
-            if (t.IndexOf(Columns, Unique) != null) throw new KScriptException($"{Table} has that index already: ({string.Join(", ", Columns)}).", "Migration");
+            if (t.IndexOf(Columns, Unique) != null) throw new KScriptException($"{Table} has that index already: ({string.Join(", ", Columns)}).", ErrorTypes.Migration);
             t.Indexes.Add(new TableIndex(Dialect.IndexName(Table, Columns, Unique), Columns.ToList(), Unique));
             schema.Replace(Table, t);
         }
@@ -364,7 +364,7 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = schema.Need(Table, "drop the index").Clone();
             TableIndex index = t.IndexOf(Columns, Unique)
-                ?? throw new KScriptException($"{Table} has no {(Unique ? "unique " : string.Empty)}index on ({string.Join(", ", Columns)}) to drop.", "Migration");
+                ?? throw new KScriptException($"{Table} has no {(Unique ? "unique " : string.Empty)}index on ({string.Join(", ", Columns)}) to drop.", ErrorTypes.Migration);
             t.Indexes.Remove(index);
             schema.Replace(Table, t);
         }
@@ -449,7 +449,7 @@ namespace KScript.Data.Migrations
         public override IEnumerable<Step> Reverse(Schema before) => Undo == null ? null : new[] { Undo };
 
         /// <summary>Runs the block.</summary>
-        public void Execute() => (body ?? throw new KScriptException("This Run block was written by db diff and hasn't been read from its file.", "Migration"))();
+        public void Execute() => (body ?? throw new KScriptException("This Run block was written by db diff and hasn't been read from its file.", ErrorTypes.Migration))();
 
         public override void Write(MigrationWriter w)
         {
@@ -466,12 +466,12 @@ namespace KScript.Data.Migrations
         {
             if (c.References == null) return c;
             TableSpec target = c.References == table.Name ? table : schema.Table(c.References)
-                ?? throw new KScriptException($"{table.Name}.{c.Name} points to {c.References}, but there is no table called {c.References} by then. Create it first.", "Migration");
+                ?? throw new KScriptException($"{table.Name}.{c.Name} points to {c.References}, but there is no table called {c.References} by then. Create it first.", ErrorTypes.Migration);
             string key = c.ReferencesColumn ?? target.Columns.FirstOrDefault(x => x.IsKey)?.Name
-                ?? throw new KScriptException($"{table.Name}.{c.Name} points to {c.References}, which has no key of one column. Say which column with references_column.", "Migration");
+                ?? throw new KScriptException($"{table.Name}.{c.Name} points to {c.References}, which has no key of one column. Say which column with references_column.", ErrorTypes.Migration);
             if (target.Column(key) == null) throw NoColumn(target, key, $"point {table.Name}.{c.Name} to it");
             if (!target.Column(key).IsKey && target.IndexOf(new[] { key }, unique: true) == null)
-                throw new KScriptException($"{table.Name}.{c.Name} points to {target.Name}.{key}, which isn't the table's key or unique, so a row could match more than one. Give it a unique index first: AddIndex(table: {target.Name}, columns: [{key}], unique).", "Migration");
+                throw new KScriptException($"{table.Name}.{c.Name} points to {target.Name}.{key}, which isn't the table's key or unique, so a row could match more than one. Give it a unique index first: AddIndex(table: {target.Name}, columns: [{key}], unique).", ErrorTypes.Migration);
             return new ColumnSpec
             {
                 Name = c.Name, Kind = c.Kind, Nullable = c.Nullable, Length = c.Length, Words = c.Words, IsKey = c.IsKey, AutoIncrement = c.AutoIncrement, Default = c.Default,
@@ -483,7 +483,7 @@ namespace KScript.Data.Migrations
         public static KScriptException NoColumn(TableSpec t, string name, string doing)
         {
             string close = Values.Closest(name, t.Columns.Select(c => c.Name));
-            return new KScriptException($"Can't {doing}: {t.Name} has no column called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), "Migration");
+            return new KScriptException($"Can't {doing}: {t.Name} has no column called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Migration);
         }
     }
 
@@ -491,7 +491,7 @@ namespace KScript.Data.Migrations
     {
         public static void Check(TableSpec t, IReadOnlyList<string> columns)
         {
-            if (columns.Count == 0) throw new KScriptException($"An index of {t.Name} needs its columns: columns: [a, b].", "Migration");
+            if (columns.Count == 0) throw new KScriptException($"An index of {t.Name} needs its columns: columns: [a, b].", ErrorTypes.Migration);
             foreach (string c in columns)
             {
                 if (t.Column(c) == null) throw References.NoColumn(t, c, "index it");

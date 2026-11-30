@@ -305,7 +305,7 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private static bool ScriptConverterYes(string value) => value != null && (value.Trim() == "yes" || value.Trim() == "true");
+        private static bool ScriptConverterYes(string value) => KScript.Syntax.Text.FlagText.IsYes(value);
 
         /// <summary>
         /// True when the type has a built-in method of this name in the packages the file has: its own, one every

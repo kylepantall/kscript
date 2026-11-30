@@ -27,7 +27,7 @@ namespace KScript.Style
         public static string OutputPath(string path)
         {
             string ext = Extensions.FirstOrDefault(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase))
-                ?? throw new KScriptException($"'{Path.GetFileName(path)}' isn't a stylesheet: its name should end in .ks.css, .ks.scss or .ks.sass.", "Argument");
+                ?? throw new KScriptException($"'{Path.GetFileName(path)}' isn't a stylesheet: its name should end in .ks.css, .ks.scss or .ks.sass.", ErrorTypes.Argument);
             return path.Substring(0, path.Length - ext.Length) + ext.Substring(3);
         }
 
@@ -226,7 +226,7 @@ namespace KScript.Style
                     continue;
                 }
                 int close = Closing(s, exprStart);
-                if (close < 0) throw new KScriptException($"The {{ at line {LineOf(text, module, i)} isn't closed.", "Syntax") { };
+                if (close < 0) throw new KScriptException($"The {{ at line {LineOf(text, module, i)} isn't closed.", ErrorTypes.Syntax) { };
                 DecodedText expr = Piece(text, exprStart, close);
                 string value = Format(interpreter.EvaluateText(expr, scope, module));
                 // A value over several lines keeps the indentation of the line it was put on.

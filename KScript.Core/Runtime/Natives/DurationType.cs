@@ -14,12 +14,12 @@ namespace KScript.Runtime
     {
         private static readonly (char Unit, double Seconds)[] Units = { ('w', 604800), ('d', 86400), ('h', 3600), ('m', 60), ('s', 1) };
 
-        private static readonly Dictionary<string, double> UnitNames = new Dictionary<string, double>
-        {
-            ["w"] = 604800, ["d"] = 86400, ["h"] = 3600, ["m"] = 60, ["min"] = 60, ["s"] = 1, ["ms"] = 0.001,
-        };
+        private static readonly Dictionary<string, double> UnitNames =
+            KScript.Syntax.Grammar.Lexicon.DurationUnits.ToDictionary(u => u.Unit, u => u.Seconds, StringComparer.Ordinal);
 
         public override string Name => "duration";
+
+        public override bool HasLiteralForm => true;
 
         public override string Description => "A length of time: 1h30m, 90s, 2d or ISO 8601 such as PT1H30M. Kept in its short form.";
 
@@ -64,6 +64,7 @@ namespace KScript.Runtime
             m.Field("seconds", N, "The length in seconds: 5400 for 1h30m.", (t, _) => Seconds(t), Let + "<echo>{ $x.seconds }</echo>");
             m.Field("minutes", N, "The length in minutes: 90 for 1h30m.", (t, _) => Seconds(t) / 60, Let + "<echo>{ $x.minutes }</echo>");
             m.Field("hours", N, "The length in hours: 1.5 for 1h30m.", (t, _) => Seconds(t) / 3600, Let + "<echo>{ $x.hours }</echo>");
+            m.Field("days", N, "The length in days: 1.5 for 1d12h.", (t, _) => Seconds(t) / 86400, Let + "<echo>{ $x.days }</echo>");
             m.Field("ms", N, "The length in milliseconds.", (t, _) => Seconds(t) * 1000, Let + "<echo>{ $x.ms }</echo>");
             m.Method("iso", "", "The length in ISO 8601: PT1H30M.", S, (t, c) => System.Xml.XmlConvert.ToString(TimeSpan.FromSeconds(Seconds(t))),
                 Let + "<echo>{ $x->iso() }</echo>");
@@ -72,8 +73,11 @@ namespace KScript.Runtime
             m.Method("before", "time?: date", "The time this long before a date, or before now.", KType.Date, (t, c) => (c.Arg(0) is DateTime d ? d : DateTime.Now).AddSeconds(-Seconds(t)),
                 Let + "<echo>{ $x->before('2026-11-21T09:00:00'->to_date()) }</echo>");
             m.Method("plus", "other: duration", "The two lengths added: 1h + 30m is 1h30m.", "duration", (t, c) =>
-                Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", "Type"))),
+                Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
                 Let + "<echo>{ $x->plus(45m) }</echo>");
+            m.Method("minus", "other: duration", "The second length taken from this one: 1h30m minus 45m is 45m.", "duration", (t, c) =>
+                Of(Seconds(t) - Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"minus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
+                Let + "<echo>{ $x->minus(45m) }</echo>");
         }
 
         protected override void DeclareListMembers(NativeListMembers l)
@@ -144,13 +148,13 @@ namespace KScript.Runtime
             return sb.ToString();
         }
 
-        private static double Divisor(double d) => d == 0 ? throw new KScriptException("Division by zero.", "Math") : d;
+        private static double Divisor(double d) => d == 0 ? throw new KScriptException("Division by zero.", ErrorTypes.Math) : d;
 
         private static IEnumerable<object> DateRange(object start, object end, object step)
         {
             DateTime from = (DateTime)start, to = (DateTime)end;
             double seconds = step == null ? (to >= from ? 86400 : -86400) : Seconds(step);
-            if (seconds == 0) throw new KScriptException("A range can't have a step of 0s.", "Argument");
+            if (seconds == 0) throw new KScriptException("A range can't have a step of 0s.", ErrorTypes.Argument);
             for (DateTime at = from; seconds > 0 ? at < to : at > to; at = at.AddSeconds(seconds)) yield return at;
         }
     }

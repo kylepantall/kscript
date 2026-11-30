@@ -360,7 +360,7 @@ public sealed class AuthMakeTests : AuthSiteFixture
         string routes = Read("routes/web.ks.xml");
         Assert.Contains("<import package=\"KScript.Auth\" />", routes);
         Assert.Contains("<Group middleware=\"guest\">", routes);
-        Assert.Matches(@"<fn\s+name=""sign_up""\s+params=""form: map""", Read("controllers/accounts.ks.xml"));
+        Assert.Matches(@"<fn\s+name=""sign_up""\s+params=""form: map, request: map""", Read("controllers/accounts.ks.xml"));
         Assert.Contains("<import path=\"../requests/sign-up.ks.xml\" />", Read("controllers/accounts.ks.xml"));
         Assert.Contains("name=\"SignUp\"", Read("requests/sign-up.ks.xml"));
         Assert.DoesNotContain("accounts", Read("routes/api.kscript"));

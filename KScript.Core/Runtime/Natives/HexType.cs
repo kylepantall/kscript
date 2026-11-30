@@ -47,7 +47,7 @@ namespace KScript.Runtime
             m.Method("to_number", "", "Its value as a number: 'ff' gives 255.", KType.Number, (t, c) =>
             {
                 string text = ((NativeText)t).Text;
-                if (text.Length > 13) throw new KScriptException("A hex value with more than 13 digits is too big to be a number.", "Value");
+                if (text.Length > 13) throw new KScriptException("A hex value with more than 13 digits is too big to be a number.", ErrorTypes.Value);
                 return (double)long.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             }, Let + "<echo>{ $x->to_number() }</echo>");
         }

@@ -45,6 +45,42 @@ public sealed class I18nTests : IDisposable
     private string Out(string body, Action<KScriptHost> setup = null) => Run(body, setup).Output;
 
     [Fact]
+    public void Relative_times_lengths_lists_and_ordinals_are_written_for_the_locale()
+    {
+        const string from = "'2026-11-19 12:00'->to_date()";
+        string output = Out(
+            $"<echo>{{ @format_relative('2026-11-19 09:00'->to_date(), from: {from}, locale: 'en') }} | {{ @format_relative('2026-11-21 12:00'->to_date(), from: {from}, locale: 'en') }} | {{ @format_relative({from}, from: {from}, locale: 'en') }}</echo>" +
+            $"<echo>{{ @format_relative('2026-11-16 12:00'->to_date(), from: {from}, locale: 'fr') }} | {{ @format_relative('2026-11-16 12:00'->to_date(), from: {from}, locale: 'de') }} | {{ @format_relative('2026-12-19 12:00'->to_date(), from: {from}, locale: 'es') }}</echo>" +
+            "<echo>{ @format_duration(1h30m, 'en') } | { @format_duration(90061, 'en') } | { @format_duration(1h, 'fr') } | { @format_duration(0s, 'en') }</echo>" +
+            "<echo>{ @format_list(['a', 'b', 'c'], locale: 'en') } | { @format_list(['a', 'b'], style: 'or', locale: 'en') } | { @format_list(['a', 'b'], locale: 'de') } | [{ @format_list([], locale: 'en') }]</echo>" +
+            "<echo>{ [1, 2, 3, 4, 11, 12, 13, 21, 102]->map(fn(n) => @format_ordinal($n, 'en'))->join(' ') } | { @format_ordinal(1, 'fr') } { @format_ordinal(2, 'fr') }</echo>" +
+            "<echo>{ @format_bytes(512, locale: 'en') } | { @format_bytes(1400000, locale: 'en') } | { @format_bytes(1400000, binary: true, locale: 'en') } | { @format_bytes(1400000, locale: 'fr') }</echo>");
+        Assert.Equal(
+            "3 hours ago | in 2 days | just now\n" +
+            "il y a 3 jours | vor 3 Tagen | dentro de 1 mes\n" +
+            "1 hour 30 minutes | 1 day 1 hour 1 minute 1 second | 1 heure | 0 seconds\n" +
+            "a, b and c | a or b | a und b | []\n" +
+            "1st 2nd 3rd 4th 11th 12th 13th 21st 102nd | 1er 2e\n" +
+            "512 B | 1.4 MB | 1.3 MiB | 1,4 MB\n", output);
+    }
+
+    [Fact]
+    public void Translation_files_supply_the_words_for_other_languages()
+    {
+        FileOf("locales/pl.yaml", "time:\n  hour:\n    one: \"{count} godzina\"\n    few: \"{count} godziny\"\n    many: \"{count} godzin\"\n  ago: \"{time} temu\"\nlist:\n  and: oraz\n");
+        string output = Out(
+            "<echo>{ @format_relative('2026-11-19 07:00'->to_date(), from: '2026-11-19 12:00'->to_date(), locale: 'pl') } | { @format_duration(2h, 'pl') } | { @format_list(['a', 'b'], locale: 'pl') }</echo>");
+        Assert.Equal("5 godzin temu | 2 godziny | a oraz b\n", output);
+    }
+
+    [Fact]
+    public void Relative_times_are_measured_from_the_test_clock()
+    {
+        string output = Out("<echo>{ @format_relative('2026-11-19 10:00'->to_date(), locale: 'en') }</echo>", host => host.ClockOverride = new DateTime(2026, 11, 19, 12, 0, 0));
+        Assert.Equal("2 hours ago\n", output);
+    }
+
+    [Fact]
     public void Translates_with_values_plurals_and_fallbacks()
     {
         string output = Out("<locale set=\"fr\" />" +
@@ -106,8 +142,8 @@ public sealed class I18nTests : IDisposable
         Assert.Equal("1 234,5|2,00|25,6 %|9,50 €|¥1,000|XYZ3.00", lines[0].Replace('\u202f', ' ').Replace('\u00a0', ' '));
         Assert.Equal("1/2/2026|January 2, 2026|Jan 2, 2026|2 January 2026|1", lines[1]);
         Assert.Contains("isn't a currency code", ScriptRunner.Fails("<echo>{ @format_currency(1, 'EURO') }</echo>").Message);
-        Assert.Contains("needs a date", ScriptRunner.Fails("<echo>{ @format_date(3) }</echo>").Message);
-        Assert.Contains("needs a date", ScriptRunner.Fails("<echo>{ @format_date('not a date') }</echo>").Message);
+        Assert.Contains("'date' of @format_date() must be a date", ScriptRunner.Fails("<echo>{ @format_date(3) }</echo>").Message);
+        Assert.Contains("'date' of @format_date() must be a date", ScriptRunner.Fails("<echo>{ @format_date('not a date') }</echo>").Message);
         Assert.NotEmpty(Formats.Date(new DateTime(2026, 1, 2, 13, 5, 0), "full", "en"));
         Assert.Equal("13:05", Formats.Date(new DateTime(2026, 1, 2, 13, 5, 0), "time", "fr"));
         Assert.Equal("02/01/2026 13:05", Formats.Date(new DateTime(2026, 1, 2, 13, 5, 0), "datetime", "fr"));

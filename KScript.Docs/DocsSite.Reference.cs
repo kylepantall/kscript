@@ -17,24 +17,18 @@ namespace KScript.Docs
             KType.File, KType.Config, KType.Logger, KType.Response, KType.Chat, KType.HttpResponse,
         };
 
-        private static readonly Dictionary<string, string> TypeDescriptions = new Dictionary<string, string>
-        {
-            [KType.String] = "Text. A string that holds a number can use number methods too.",
-            [KType.Number] = "Whole and decimal numbers.",
-            [KType.Bool] = "true and false.",
-            [KType.List] = "Lists such as `[1, 2, 3]`. Methods that change a list return a new one.",
-            [KType.Map] = "Maps such as `{ name: 'Joan', age: 82 }`.",
-            [KType.Date] = "Dates and times, from `@now()`, `'2026-11-19'->to_date()` or `->to_date()`.",
-            [KType.Fn] = "Functions: lambdas `fn(x) => $x * 2` and `<fn>` functions.",
-            [KType.Any] = "Methods every value has.",
-            [KType.Type] = "A `<type>` declared by a script, such as `Repo`.",
-            [KType.File] = "File values, from `@file()`, `@files()` and `@folders()`.",
-            [KType.Config] = "`$config`: settings from config files, `.env` files and the environment.",
-            [KType.Logger] = "`$log`: structured logging.",
-            [KType.Response] = "HTTP responses returned by `@api($url)` in KScript.Net.",
-            [KType.Chat] = "Conversations with a language model, from `@chat()`.",
-            [KType.HttpResponse] = "Responses made by controllers and middleware: `@response()`, `@view()`, `@redirect()`.",
-        };
+        /// <summary>What each receiver's methods page says first: the basic types' from <see cref="BasicTypes"/>, then the packages' own values.</summary>
+        private static readonly Dictionary<string, string> TypeDescriptions = BasicTypes.All.Where(t => t.MethodsSummary != null).ToDictionary(t => t.Name, t => t.MethodsSummary)
+            .Concat(new Dictionary<string, string>
+            {
+                [KType.Type] = "A `<type>` declared by a script, such as `Repo`.",
+                [KType.File] = "File values, from `@file()`, `@files()` and `@folders()`.",
+                [KType.Config] = "`$config`: settings from config files, `.env` files and the environment.",
+                [KType.Logger] = "`$log`: structured logging.",
+                [KType.Response] = "HTTP responses returned by `@api($url)` in KScript.Net.",
+                [KType.Chat] = "Conversations with a language model, from `@chat()`.",
+                [KType.HttpResponse] = "Responses made by controllers and middleware: `@response()`, `@view()`, `@redirect()`.",
+            }).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         private static readonly string[] BuiltInNames = PackageRegistry.BuiltIn.Select(b => b.Name).ToArray();
 
@@ -54,19 +48,14 @@ namespace KScript.Docs
             e.Example != null && e.Example.Contains("<KScript." + e.Name, StringComparison.Ordinal) ? "KScript." + e.Name : e.Name;
 
         /// <summary>Elements that a .kscript file writes another way than <c>name(…)</c>.</summary>
-        private static readonly IReadOnlyDictionary<string, string> CodeForms = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["kscript"] = "a .kscript file",
-            ["let"] = "name = value",
-            ["set"] = "name += value",
-            ["do"] = "name = value; …",
-            ["const"] = "const name = value",
-            ["field"] = "name: type",
-            ["for"] = "for item in list",
-            ["catch"] = "catch err",
-            ["case"] = "value => …",
-            ["default"] = "_ => …",
-        };
+        private static readonly IReadOnlyDictionary<string, string> CodeForms = KScript.Syntax.Grammar.Lexicon.Statements
+            .Where(s => s.CodeForm != null).Select(s => (s.Word, s.CodeForm))
+            .Concat(new[]
+            {
+                ("kscript", "a .kscript file"), ("let", "name = value"), ("set", "name += value"), ("do", "name = value; …"),
+                ("field", "name: type"), ("case", "value => …"), ("default", "_ => …"),
+            })
+            .ToDictionary(f => f.Item1, f => f.Item2, StringComparer.Ordinal);
 
         /// <summary>How an element is written in a .kscript file: <c>break</c>, <c>name = value</c>, <c>KScript.Window</c>.</summary>
         internal static string CodeName(ElementInfo e) => CodeForms.TryGetValue(e.Name, out string form) ? form : e.Name;
@@ -522,7 +511,7 @@ namespace KScript.Docs
         internal static readonly IReadOnlyDictionary<string, string> ExampleInputs = new Dictionary<string, string>
         {
             ["<input>"] = "Joan\n42\n",
-            ["<menu>"] = "1\n",
+            ["<menu>"] = "1\n1, 3\n",
             ["<confirm>"] = "y\n",
             ["<pause>"] = "\n",
         };

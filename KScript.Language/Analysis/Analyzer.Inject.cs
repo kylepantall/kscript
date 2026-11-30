@@ -37,15 +37,16 @@ namespace KScript.Language.Analysis
             }
             string type = field.GetAttributeValue("type")?.Trim() ?? KType.Any;
             string name = field.GetAttributeValue("name")?.Trim().TrimEnd('?');
-            MarkupElement declaration = TypeElementNamed(type.TrimEnd('?'));
-            if (declaration != null ? !IsModelElement(declaration) : IsBuiltInTypeName(type.TrimEnd('?')) || type.Contains('['))
+            string single = TypeText.WithoutOptional(type);
+            MarkupElement declaration = TypeElementNamed(single);
+            if (declaration != null ? !IsModelElement(declaration) : IsBuiltInTypeName(single) || type.Contains('['))
             {
                 Report(callSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     declaration != null ? Injection.NotModel(type) : Injection.InputIsNotModel(name, type));
             }
             else
             {
-                CheckInjectAsks(type.TrimEnd('?'), arguments, callSpan);
+                CheckInjectAsks(single, arguments, callSpan);
             }
         }
     }

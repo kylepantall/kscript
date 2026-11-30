@@ -14,6 +14,17 @@ namespace KScript.Language.Analysis
             {
                 return null;
             }
+            // A named type (string, email[], string?) is read as any type is; a map or list<T> by the reader below.
+            if (KScript.Syntax.Text.TypeText.Read(text) is { IsGroup: false } written && written.Suffixes.All(s => s == "[]")
+                && written.Head.Length > 0 && KScript.Syntax.Lexer.IsIdentStart(written.Head[0]) && !written.Head.Contains('.'))
+            {
+                TypeShape named = Named(written.Head);
+                for (int i = 0; i < written.ListDepth; i++)
+                {
+                    named = new TypeShape(KType.List) { Element = named };
+                }
+                return named;
+            }
             int at = 0;
             TypeShape shape = ReadType(text, ref at);
             SkipSpace(text, ref at);
@@ -83,12 +94,7 @@ namespace KScript.Language.Analysis
                 }
                 else
                 {
-                    shape = name switch
-                    {
-                        "any" => new TypeShape(KType.Any),
-                        "int" or "float" => new TypeShape(KType.Number),
-                        _ => new TypeShape(name),
-                    };
+                    shape = Named(name);
                 }
             }
             SkipSpace(text, ref at);
@@ -104,6 +110,13 @@ namespace KScript.Language.Analysis
             }
             return shape;
         }
+
+        private static TypeShape Named(string name) => name switch
+        {
+            "any" => new TypeShape(KType.Any),
+            "int" or "float" => new TypeShape(KType.Number),
+            _ => new TypeShape(name),
+        };
 
         private static string ReadWord(string text, ref int at)
         {

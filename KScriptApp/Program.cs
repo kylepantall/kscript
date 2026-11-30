@@ -58,7 +58,7 @@ namespace KScript
             return true;
         }
 
-        void PrintUsage(TextWriter output) => CliReference.PrintUsage(output);
+        void PrintUsage(TextWriter output) => CliReference.PrintUsage(output, KScript.Updates.SelfUpdater.CurrentVersion);
 
         /// <summary>
         /// While kscript serve runs, keeps what the project makes from its code (the agent docs and the other
@@ -87,6 +87,7 @@ namespace KScript
             bool? withDocs = null;
             int? docsPort = null;
             bool withWorker = false;
+            bool withScheduler = false;
             bool? withDocker = null;
             bool migrate = watch && Environment.GetEnvironmentVariable(DockerServe.MigrateSetting) == "1";
             bool liveReload = Environment.GetEnvironmentVariable(DockerServe.ReloadSetting) != "0";
@@ -121,6 +122,9 @@ namespace KScript
                     case "--with-worker":
                         withWorker = true;
                         break;
+                    case "--with-scheduler":
+                        withScheduler = true;
+                        break;
                     case "--no-reload":
                         liveReload = false;
                         break;
@@ -148,7 +152,7 @@ namespace KScript
                     default:
                         if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
                         {
-                            Error.WriteLine($"Unknown option '{args[i]}' for kscript serve. Run kscript serve --help for the options.");
+                            Error.WriteLine(CliReference.UnknownOption("serve", args[i]));
                             return ExitCodes.Usage;
                         }
                         folder = args[i];
@@ -176,7 +180,7 @@ namespace KScript
             if (inDocker && DockerServe.StorageWarning(Environment.GetEnvironmentVariable) is string storageWarning) Error.WriteLine(storageWarning);
             bool subfolder = folder != null && project != null && !Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Equals(
                 root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker;
+            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler;
             var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
             if (watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions))
             {
@@ -255,6 +259,11 @@ namespace KScript
             if (withWorker && allowDocs)
                 worker = StartWorker(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
 
+            // The scheduler runs the schedule file's due tasks at the start of every minute while the server runs.
+            System.Threading.Tasks.Task scheduler = System.Threading.Tasks.Task.CompletedTask;
+            if (withScheduler && allowDocs)
+                scheduler = StartScheduler(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
+
             using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
             try
             {
@@ -283,6 +292,7 @@ namespace KScript
                 docs.GetAwaiter().GetResult();
                 stopWorker.Cancel();
                 worker.GetAwaiter().GetResult();
+                scheduler.GetAwaiter().GetResult();
                 watching.Cancel();
             }
         }
@@ -294,6 +304,12 @@ namespace KScript
                 int code = KScript.Queueing.QueueCommand.RunWorker(Array.Empty<string>(), Out, Error, stop, directory, EnvironmentName);
                 if (code != 0) Error.WriteLine("Worker: stopped.");
             }, System.Threading.Tasks.TaskCreationOptions.LongRunning);
+
+        /// <summary>The scheduler for kscript serve --with-scheduler, on its own thread until the server stops.</summary>
+        System.Threading.Tasks.Task StartScheduler(string directory, System.Threading.CancellationToken stop) =>
+            System.Threading.Tasks.Task.Factory.StartNew(
+                () => KScript.Queueing.ScheduleCommand.RunBeside(directory, EnvironmentName, Out, Error, stop),
+                System.Threading.Tasks.TaskCreationOptions.LongRunning);
 
         /// <summary>
         /// Starts the docs for kscript serve --with-docs. A method of its own, so serving a compiled site (whose program
@@ -391,7 +407,7 @@ namespace KScript
                     default:
                         if (args[i].StartsWith("-", StringComparison.Ordinal))
                         {
-                            Error.WriteLine($"Unknown option '{args[i]}' for kscript openapi. Use --output json|yaml or --out file.");
+                            Error.WriteLine(CliReference.UnknownOption("openapi", args[i]));
                             return ExitCodes.Usage;
                         }
                         folder = args[i];
@@ -446,7 +462,7 @@ namespace KScript
                 else if (!args[i].StartsWith("-", StringComparison.Ordinal)) folder ??= args[i];
                 else
                 {
-                    Error.WriteLine($"Unknown option '{args[i]}' for kscript routes. Use -v or --output text|json.");
+                    Error.WriteLine(CliReference.UnknownOption("routes", args[i]));
                     return ExitCodes.Usage;
                 }
             }
@@ -620,7 +636,7 @@ namespace KScript
                     }
                     else if (a.StartsWith("--", StringComparison.Ordinal))
                     {
-                        Error.WriteLine($"Unknown option '{a}' for kscript check. Use --warnings-as-errors, --fix, --all, --output text|json or --print-config.");
+                        Error.WriteLine(CliReference.UnknownOption("check", a));
                         return ExitCodes.Usage;
                     }
                     else paths.Add(a);
@@ -687,6 +703,11 @@ namespace KScript
             if (args[0] == "worker")
             {
                 return RunWorker(args.Skip(1).ToArray());
+            }
+
+            if (args[0] == "schedule")
+            {
+                return RunSchedule(args.Skip(1).ToArray());
             }
 
             if (args[0] == "db")
@@ -886,6 +907,22 @@ namespace KScript
             try
             {
                 return KScript.Queueing.QueueCommand.RunWorker(args, Out, Error, cancel.Token, environment: EnvironmentName);
+            }
+            finally
+            {
+                Console.CancelKeyPress -= stop;
+            }
+        }
+
+        /// <summary>kscript schedule: Ctrl+C stops schedule work after the running tasks finish.</summary>
+        int RunSchedule(string[] args)
+        {
+            using var cancel = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            ConsoleCancelEventHandler stop = (_, e) => e.Cancel = StopOnFirstCtrlC(cancel);
+            Console.CancelKeyPress += stop;
+            try
+            {
+                return KScript.Queueing.ScheduleCommand.Run(args, Out, Error, cancel.Token, environment: EnvironmentName);
             }
             finally
             {

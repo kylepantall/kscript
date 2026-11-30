@@ -90,7 +90,7 @@ namespace KScript.Style
             }
             Match m = Function.Match(text);
             if (m.Success && TryFunction(m, out Rgba parsed)) return parsed;
-            throw new KScriptException($"{where}: '{text}' isn't a colour. Use #rrggbb, rgb(...), hsl(...) or a name such as white.", "Argument");
+            throw new KScriptException($"{where}: '{text}' isn't a colour. Use #rrggbb, rgb(...), hsl(...) or a name such as white.", ErrorTypes.Argument);
         }
 
         private static bool TryFunction(Match m, out Rgba colour)

@@ -46,10 +46,10 @@ namespace KScript.Auth
             AuthApp app = AuthPackage.App(call);
             if (app?.Users is not ModelRecordStore store)
                 throw new KScriptException($"{model.Name} is Ownable, so its user is a {target}, and the users need to be kept in that model. "
-                    + $"Add \"users\": \"{target}\" to http.auth in kscript.json (kscript make auth does this).", "Config");
+                    + $"Add \"users\": \"{target}\" to http.auth in kscript.json (kscript make auth does this).", ErrorTypes.Config);
             if (store.Store.Name != target)
                 throw new KScriptException($"{model.Name}'s user is a {target}, but http.auth.users is {store.Store.Name}. "
-                    + $"Publish Ownable (kscript publish Ownable) and make its user a {store.Store.Name}, or set http.auth.users to {target}.", "Config");
+                    + $"Publish Ownable (kscript publish Ownable) and make its user a {store.Store.Name}, or set http.auth.users to {target}.", ErrorTypes.Config);
         }
 
         /// <summary>

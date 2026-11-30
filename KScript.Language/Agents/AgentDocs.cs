@@ -112,7 +112,7 @@ namespace KScript.Language.Agents
         /// <summary>Budgets in characters (about four to a token): AGENTS.md's section, index.md and each package file. KScript.Core is the biggest package file, with the methods of every native type.</summary>
         public static int AgentsBudget = 8500;
         public static int IndexBudget = 16000;
-        public static int PackageBudget = 44000;
+        public static int PackageBudget = 56000;
 
         private static readonly HashSet<string> SkippedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules", "dist", "_templates" };
 
@@ -343,7 +343,7 @@ namespace KScript.Language.Agents
             }
             bool model = type.Name == "model";
             string options = string.Join(", ", type.Attributes.Where(a => a.Name is "extra" or "path"
-                || model && CodeParser.ModelSettings.Contains(a.Name)).Select(a => TypeOption(a, model)));
+                || model && KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(a.Name)).Select(a => TypeOption(a, model)));
             var bases = Shapes.TypeNames(type.GetAttributeValue("with"));
             string head = $"{type.Name} {s.Name}" + (options.Length == 0 ? string.Empty : $"({options})");
             if (bases.Count > 0) head += (model ? " extends [" : " with [") + string.Join(", ", bases) + "]";
@@ -362,21 +362,19 @@ namespace KScript.Language.Agents
         {
             string name = attribute.Name;
             string value = attribute.ValueText?.Trim() ?? string.Empty;
-            if (model)
-            {
-                if (name is "timestamps" or "soft_deletes" or "mixin" or "auto_create")
-                    return IsYes(value) ? name : $"{name}: {value}";
-                if (name is "unique" or "index" or "hidden" or "guarded")
-                    return $"{name}: " + (value.StartsWith('[') ? value : $"[{value}]");
-            }
-            if (name is "path" or "table" or "connection" or "key")
+            KScript.Syntax.Grammar.ModelSetting setting = model ? KScript.Syntax.Grammar.Lexicon.ModelSetting(name) : null;
+            if (setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.Flag)
+                return IsYes(value) ? name : $"{name}: {value}";
+            if (setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.List)
+                return $"{name}: " + (value.StartsWith('[') ? value : $"[{value}]");
+            if (name == "path" || setting?.Form == KScript.Syntax.Grammar.ModelSettingForm.Text)
                 value = "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
             return $"{name}: {value}";
         }
 
         private static readonly HashSet<string> FieldBasics = new HashSet<string>(StringComparer.Ordinal) { "name", "type", "from", "default", "optional", "value", "description" };
 
-        private static bool IsYes(string value) => value?.Trim() is "yes" or "true";
+        private static bool IsYes(string value) => KScript.Syntax.Text.FlagText.IsYes(value);
 
         /// <summary>
         /// The first sentence (or line) of some doc text, without Markdown emphasis, cut to <see cref="SummaryLimit"/>
@@ -723,11 +721,8 @@ namespace KScript.Language.Agents
         }
 
         /// <summary>Core elements that .kscript writes as syntax (if, for, fn...), which AGENTS.md's crash course shows.</summary>
-        private static readonly HashSet<string> CodeSyntax = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "kscript", "if", "elif", "else", "for", "while", "match", "case", "default", "try", "catch", "finally", "break", "continue",
-            "return", "fn", "let", "set", "const", "enum", "type", "field", "do", "import", "echo", "throw", "exit",
-        };
+        private static readonly HashSet<string> CodeSyntax = KScript.Syntax.Grammar.Lexicon.Statements.Select(s => s.Word)
+            .Concat(new[] { "kscript", "case", "default", "let", "set", "field", "do" }).ToHashSet(StringComparer.Ordinal);
 
         internal static string ElementLine(ElementInfo el, bool xml)
         {

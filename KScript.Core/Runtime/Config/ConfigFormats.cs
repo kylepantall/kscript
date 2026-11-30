@@ -25,7 +25,7 @@ namespace KScript.Runtime
             catch (YamlException ex)
             {
                 string where = source == null ? string.Empty : $"{source}, ";
-                throw new KScriptException($"Not valid YAML ({where}line {ex.Start.Line}): {FirstLine(ex.InnerException?.Message ?? ex.Message)}", "Yaml");
+                throw new KScriptException($"Not valid YAML ({where}line {ex.Start.Line}): {FirstLine(ex.InnerException?.Message ?? ex.Message)}", ErrorTypes.Yaml);
             }
             if (stream.Documents.Count == 0) return null;
             if (stream.Documents.Count == 1) return FromNode(stream.Documents[0].RootNode, 0);
@@ -36,14 +36,14 @@ namespace KScript.Runtime
 
         private static object FromNode(YamlNode node, int depth)
         {
-            if (depth > 200) throw new KScriptException("The YAML is nested too deeply (or refers to itself).", "Yaml");
+            if (depth > 200) throw new KScriptException("The YAML is nested too deeply (or refers to itself).", ErrorTypes.Yaml);
             switch (node)
             {
                 case YamlMappingNode map:
                     var result = new Dictionary<string, object>();
                     foreach (var pair in map.Children)
                     {
-                        string key = pair.Key is YamlScalarNode k ? k.Value ?? string.Empty : throw new KScriptException("YAML keys must be text, numbers or true/false.", "Yaml");
+                        string key = pair.Key is YamlScalarNode k ? k.Value ?? string.Empty : throw new KScriptException("YAML keys must be text, numbers or true/false.", ErrorTypes.Yaml);
                         if (key == "<<")
                         {
                             // Merge keys: <<: *defaults copies the fields that this map doesn't set itself.
@@ -215,7 +215,7 @@ namespace KScript.Runtime
                 if (trimmed.Length == 0 || trimmed.StartsWith('#')) continue;
                 Match m = Line.Match(line);
                 if (!m.Success)
-                    throw new KScriptException($"{source ?? ".env"} line {i + 1}: expected NAME=value, but got: {trimmed}", "Format");
+                    throw new KScriptException($"{source ?? ".env"} line {i + 1}: expected NAME=value, but got: {trimmed}", ErrorTypes.Format);
 
                 string name = m.Groups[1].Value;
                 string raw = m.Groups[2].Value;
@@ -223,7 +223,7 @@ namespace KScript.Runtime
                 if (raw.StartsWith('\''))
                 {
                     int end = raw.IndexOf('\'', 1);
-                    if (end < 0) throw new KScriptException($"{source ?? ".env"} line {i + 1}: the ' quote around {name}'s value isn't closed.", "Format");
+                    if (end < 0) throw new KScriptException($"{source ?? ".env"} line {i + 1}: the ' quote around {name}'s value isn't closed.", ErrorTypes.Format);
                     value = raw.Substring(1, end - 1);
                 }
                 else if (raw.StartsWith('"'))
@@ -234,7 +234,7 @@ namespace KScript.Runtime
                     int close;
                     while ((close = ClosingQuote(sb.ToString())) < 0)
                     {
-                        if (++i >= lines.Length) throw new KScriptException($"{source ?? ".env"} line {start + 1}: the \" quote around {name}'s value isn't closed.", "Format");
+                        if (++i >= lines.Length) throw new KScriptException($"{source ?? ".env"} line {start + 1}: the \" quote around {name}'s value isn't closed.", ErrorTypes.Format);
                         sb.Append('\n').Append(lines[i]);
                     }
                     value = Expand(Unescape(sb.ToString().Substring(0, close)), Find);
