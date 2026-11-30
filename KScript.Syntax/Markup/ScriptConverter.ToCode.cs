@@ -447,7 +447,7 @@ namespace KScript.Syntax.Markup
                             {
                                 WriteDoc(e, indent);
                             }
-                            string values = string.Join(", ", (Attr("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0));
+                            string values = string.Join(", ", KScript.Metadata.NameList.Names(Attr("values")));
                             Line(indent, "enum " + enumName.Trim() + (values.Length > 0 ? " { " + values + " }" : " { }"));
                             return;
                         }
