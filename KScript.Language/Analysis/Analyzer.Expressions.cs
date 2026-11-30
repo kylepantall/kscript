@@ -269,7 +269,7 @@ namespace KScript.Language.Analysis
                 TextSpan span = region.Source.ToSource(text.Span);
                 result.ExpectedTypes.Add(new ExpectedType(span, shape.Display(), choices, shape));
                 if (choices.Contains(text.Value, StringComparer.Ordinal)) continue;
-                string close = Suggestions.Closest(text.Value, choices);
+                string close = Spelling.Closest(text.Value, choices);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
                     $"'{text.Value}' isn't one of {written}'s values, so this arm never matches. Use one of: {string.Join(", ", choices)}."
                     + (close != null ? $" Did you mean {close}?" : string.Empty),
@@ -324,7 +324,7 @@ namespace KScript.Language.Analysis
             // The views are the values the name takes, so completion offers them.
             result.ExpectedTypes.Add(new ExpectedType(span, "view", views));
             if (literal.Value.Length == 0 || ViewInputs.ViewExists(root, literal.Value, files)) return;
-            string close = Suggestions.Closest(literal.Value, views);
+            string close = Spelling.Closest(literal.Value, views);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                 $"There's no view '{literal.Value}' in the views folder." + (close != null ? $" Did you mean {close}?" : views.Count > 0 ? $" Its views are: {string.Join(", ", views.Take(10))}." : string.Empty),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, "'" + close + "'")) });
@@ -651,7 +651,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> candidates = catalog.Commands.Select(x => x.Name).Concat(result.VisibleFunctions(nameSpan.Start).Select(s => s.Name));
-            string suggestion = Suggestions.Closest(c.Name, candidates);
+            string suggestion = Spelling.Closest(c.Name, candidates);
             Report(full, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
                 $"Unknown command @{c.Name}." + (suggestion != null ? $" Did you mean @{suggestion}?" : " Declare it with " + FnHint(c.Name) + "."),
                 suggestion != null ? new[] { new QuickFix($"Change to @{suggestion}", new TextChange(nameSpan, suggestion)) } : null);
@@ -984,7 +984,7 @@ namespace KScript.Language.Analysis
             {
                 IEnumerable<string> names = catalog.MethodsFor(receiver.Type).Concat(receiver.Kind != null ? catalog.MethodsFor(receiver.Kind) : Enumerable.Empty<CallableInfo>()).Select(m => m.Name).Concat(receiver.Methods.Keys)
                     .Concat(pipe ? result.VisibleFunctions(nameSpan.Start).Select(s => s.Name) : Enumerable.Empty<string>());
-                string suggestion = Suggestions.Closest(name, names);
+                string suggestion = Spelling.Closest(name, names);
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
                     $"Unknown method {arrow}{name}()." + (suggestion != null ? $" Did you mean {arrow}{suggestion}()?" : string.Empty),
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(nameSpan, suggestion)) } : null);

@@ -3,6 +3,7 @@ using System.Globalization;
 using KScript.Runtime;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Data.Migrations
 {
@@ -144,7 +145,7 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = Table(name);
             if (t != null) return t;
-            string close = Values.Closest(name, tables.Select(x => x.Name));
+            string close = Spelling.Closest(name, tables.Select(x => x.Name));
             throw new KScriptException($"Can't {doing}: the migrations before this one don't make a table called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Migration);
         }
 

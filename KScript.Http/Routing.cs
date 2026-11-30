@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using KScript.Runtime;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Http
 {
@@ -362,7 +363,7 @@ namespace KScript.Http
         {
             if (!named.TryGetValue(name, out Route route))
             {
-                string close = Values.Closest(name, named.Keys);
+                string close = Spelling.Closest(name, named.Keys);
                 throw new KScriptException($"There is no route named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Argument);
             }
             return route.Pattern.Url(values);

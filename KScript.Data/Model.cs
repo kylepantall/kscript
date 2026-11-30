@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using KScript.Projects;
 using KScript.Runtime;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Data
 {
@@ -327,7 +328,7 @@ namespace KScript.Data
         {
             Column c = Column(name);
             if (c != null) return c;
-            string close = Values.Closest(name, Columns.Select(x => x.Name));
+            string close = Spelling.Closest(name, Columns.Select(x => x.Name));
             throw new KScriptException($"{Name} has no column '{name}'{where}." + (close != null ? $" Did you mean {close}?" : $" Its columns are: {string.Join(", ", Columns.Select(x => x.Name))}."), ErrorTypes.Name);
         }
 
@@ -495,7 +496,7 @@ namespace KScript.Data
             {
                 if (type.Field(f) == null)
                 {
-                    string close = Values.Closest(f, type.Fields.Select(x => x.Name));
+                    string close = Spelling.Closest(f, type.Fields.Select(x => x.Name));
                     throw run.Error($"{type.Name} has no field '{f}'." + (close != null ? $" Did you mean {close}?" : string.Empty), null, ErrorTypes.Syntax);
                 }
             }

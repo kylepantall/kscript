@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using KScript.Metadata;
 using KScript.Projects;
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 namespace KScript.Data
 {
@@ -54,7 +55,7 @@ namespace KScript.Data
                 if (connections != null && connections.Count > 0 || wanted != DefaultName)
                 {
                     IEnumerable<string> known = connections?.Keys ?? Enumerable.Empty<string>();
-                    string close = Values.Closest(wanted, known);
+                    string close = Spelling.Closest(wanted, known);
                     throw new KScriptException($"There is no database connection called '{wanted}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" Add it to your config under database.connections.{wanted}, with a url such as sqlite:data/{wanted}.sqlite.", ErrorTypes.Config);
                 }
@@ -121,7 +122,7 @@ namespace KScript.Data
                 case "mariadb":
                     return Server(name, MySqlDialect.MariaDb, url != null ? ServerAddress.Parse(name, file, 3306) : ServerAddress.From(name, options, 3306));
                 default:
-                    string close = Values.Closest(driver, new[] { "sqlite", "postgres", "mysql", "mariadb" });
+                    string close = Spelling.Closest(driver, new[] { "sqlite", "postgres", "mysql", "mariadb" });
                     throw new KScriptException($"'{driver}' isn't a database KScript.Data knows." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + " Use sqlite, postgres, mysql or mariadb, with a url such as sqlite:data/app.sqlite or postgres://user:password@localhost/app.", ErrorTypes.Config);
             }

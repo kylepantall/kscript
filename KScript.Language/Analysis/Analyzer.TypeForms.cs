@@ -102,7 +102,7 @@ namespace KScript.Language.Analysis
                 foreach (ArgumentNode arg in call.Arguments.Where(a => a.Name != null && !instance.Fields.ContainsKey(a.Name)))
                 {
                     TextSpan nameSpan = region.Source.ToSource(arg.NameSpan);
-                    string close = Suggestions.Closest(arg.Name, instance.Fields.Keys);
+                    string close = Spelling.Closest(arg.Name, instance.Fields.Keys);
                     Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
                         $"{id.Name} has no field '{arg.Name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", instance.Fields.Keys)}."),
                         SuggestFix(nameSpan, arg.Name, instance.Fields.Keys, n => n));

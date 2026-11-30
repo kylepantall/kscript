@@ -6,6 +6,7 @@ using KScript.Syntax.Markup;
 
 using A = KScript.Metadata.AttributeInfo;
 using K = KScript.Metadata.AttributeKind;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -670,7 +671,7 @@ namespace KScript.Runtime
                 if (Values.Unwrap(member) is ICallable c) return c;
                 if (member is CommandDefinition d) return new NativeFunction(d.Name, call => run.Interpreter.InvokeCommand(d, call));
             }
-            string close = Values.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
+            string close = Spelling.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
             throw run.Error(Wording.Of($"There is no function called {name}.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <fn name=\"{name}\">.")), "fn", ErrorTypes.Name);
         }
 

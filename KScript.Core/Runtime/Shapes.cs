@@ -197,7 +197,7 @@ namespace KScript.Runtime
                 return found;
             }
             IEnumerable<string> known = Values.DeclarableTypes.Concat(KnownTypes(scope));
-            string close = Values.Closest(type.Name, known);
+            string close = Spelling.Closest(type.Name, known);
             throw new KScriptException(Wording.Of($"Unknown type '{type.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
                 + Wording.Of($" Declare it with <type name=\"{type.Name}\" fields=\"...\" /> or <enum name=\"{type.Name}\" values=\"...\" />, or use one of: {string.Join(", ", Values.DeclarableTypes)}."), ErrorTypes.Type);
         }

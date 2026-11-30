@@ -4,6 +4,7 @@ using System.Text;
 
 using KScript.Projects;
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 namespace KScript.Queueing
 {
@@ -51,7 +52,7 @@ namespace KScript.Queueing
         {
             name ??= DefaultConnection;
             if (Settings.Connections.TryGetValue(name, out QueueSettings.Connection c)) return c;
-            string close = Values.Closest(name, Settings.Connections.Keys);
+            string close = Spelling.Closest(name, Settings.Connections.Keys);
             throw new KScriptException($"There is no queue connection '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                 + $" Connections: {string.Join(", ", Settings.Connections.Keys)}. Add one under queue.connections in kscript.json.", ErrorTypes.Config);
         }

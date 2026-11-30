@@ -11,6 +11,7 @@ using KScript.Output;
 using KScript.Projects;
 using KScript.Runtime;
 using KScript.Scaffolding;
+using KScript.Syntax.Text;
 
 namespace KScript.Databases
 {
@@ -104,7 +105,7 @@ namespace KScript.Databases
                         if (production && !Allowed(a, prompt, "seed the production database")) return Refused(err, "seed");
                         return Seed(migrator, a.Positional.Count > 1 ? a.Positional[1] : null, cli);
                     default:
-                        string close = Values.Closest(action, new[] { "diff", "migrate", "rollback", "status", "fresh", "seed" });
+                        string close = Spelling.Closest(action, new[] { "diff", "migrate", "rollback", "status", "fresh", "seed" });
                         return BadUsage(err, $"kscript db has no '{action}' command." + (close != null ? $" Did you mean db {close}?" : string.Empty) + " Usage: " + Usage);
                 }
             }

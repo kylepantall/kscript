@@ -421,7 +421,7 @@ namespace KScript.Language.Analysis
                 if (!fields.TryGetValue(entry.Key, out FieldInfo field))
                 {
                     TextSpan keySpan = sourceText.ToSource(entry.KeySpan);
-                    string close = Suggestions.Closest(entry.Key, fields.Keys);
+                    string close = Spelling.Closest(entry.Key, fields.Keys);
                     Report(keySpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
                         $"{name} has no field '{entry.Key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", fields.Keys)}."),
                         close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(keySpan, close)) });
@@ -563,7 +563,7 @@ namespace KScript.Language.Analysis
                 {
                     return null;
                 }
-                string close = Suggestions.Closest(word, values);
+                string close = Spelling.Closest(word, values);
                 return $"'{word}' isn't {symbol.Noun ?? Article(name)}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", values)}.";
             }
 
