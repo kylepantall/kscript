@@ -62,7 +62,7 @@ namespace KScript.Language.Features
             if (analysis.DotTargets.FirstOrDefault(t => t.Span.Start <= offset && offset <= t.Span.End) is { Shown: not null } dot)
             {
                 string values = dot.Enum?.EnumValues is List<string> words ? $"\n\n{dot.Enum.Name} is one of: {string.Join(", ", words)}." : string.Empty;
-                return new HoverResult($"```kscript\n{dot.Shown}\n```\nThe slot takes a {dot.Shown.Substring(0, dot.Shown.IndexOf('.'))}, so .{dot.Shown.Substring(dot.Shown.IndexOf('.') + 1)} is its value.{values}", dot.Span);
+                return new HoverResult($"```kscript-code\n{dot.Shown}\n```\nThe slot takes a {dot.Shown.Substring(0, dot.Shown.IndexOf('.'))}, so .{dot.Shown.Substring(dot.Shown.IndexOf('.') + 1)} is its value.{values}", dot.Span);
             }
             if (analysis.NamedColumnAt(offset) is NamedColumn column)
             {
@@ -126,7 +126,7 @@ namespace KScript.Language.Features
             if (reference != null)
             {
                 string markdown = reference.IsPatternLiteral
-                    ? $"```kscript\n{analysis.Source[reference.Span]}: {reference.Symbol.Name}\n```"
+                    ? $"```kscript-code\n{analysis.Source[reference.Span]}: {reference.Symbol.Name}\n```"
                     : SymbolMarkdown(analysis, reference.Symbol);
                 return new HoverResult(markdown, reference.Span);
             }
@@ -189,22 +189,22 @@ namespace KScript.Language.Features
                 // 1h + 30m: the operator a native type declares, with what it gives.
                 case BinaryNode binary when binary.OperatorSpan.Contains(index)
                     && TypeInference.NativeBinary(binary.Operator, InferAt(analysis, region, binary.Left), InferAt(analysis, region, binary.Right)) is NativeOperatorInfo native:
-                    return new HoverResult($"```kscript\n{native.Display}: {native.Result}\n```\n\n{native.Summary}", region.Source.ToSource(binary.OperatorSpan));
+                    return new HoverResult($"```kscript-code\n{native.Display}: {native.Result}\n```\n\n{native.Summary}", region.Source.ToSource(binary.OperatorSpan));
 
                 case MemberNode member when member.NameSpan.Contains(index):
                 {
                     if (ConfigField(analysis, region, member) is ConfigKey setting)
-                        return new HoverResult($"```kscript\n{setting.Name}: {setting.Type}\n```", region.Source.ToSource(member.NameSpan));
+                        return new HoverResult($"```kscript-code\n{setting.Name}: {setting.Type}\n```", region.Source.ToSource(member.NameSpan));
                     TypeShape target = InferAt(analysis, region, member.Target);
                     if (target.Fields.TryGetValue(member.Name, out FieldInfo field))
                     {
-                        return new HoverResult($"```kscript\n.{field.Name}: {field.Shape.Pretty()}\n```" + (field.Description != null ? "\n\n" + field.Description : string.Empty),
+                        return new HoverResult($"```kscript-code\n.{field.Name}: {field.Shape.Pretty()}\n```" + (field.Description != null ? "\n\n" + field.Description : string.Empty),
                             region.Source.ToSource(member.NameSpan));
                     }
                     if ((Catalog.GetField(target.Kind, member.Name) ?? Catalog.GetField(target.Type, member.Name)) is ValueFieldInfo builtIn)
                     {
-                        return new HoverResult($"```kscript\n{builtIn.Receiver}.{builtIn.Name}: {builtIn.Type ?? KType.Any}\n```\n\n{builtIn.Description}"
-                            + (builtIn.Example != null ? "\n\n```kscript\n" + builtIn.Example + "\n```" : string.Empty), region.Source.ToSource(member.NameSpan));
+                        return new HoverResult($"```kscript-code\n{builtIn.Receiver}.{builtIn.Name}: {builtIn.Type ?? KType.Any}\n```\n\n{builtIn.Description}"
+                            + (ExampleBlock(builtIn.Example, analysis.Markup.Syntax == SourceSyntax.Code) is string example ? "\n\n" + example : string.Empty), region.Source.ToSource(member.NameSpan));
                     }
                     break;
                 }
@@ -228,7 +228,7 @@ namespace KScript.Language.Features
                 TypeShape shape = InferAt(analysis, region, node);
                 if (shape.Type != KType.Any)
                 {
-                    return new HoverResult($"```kscript\n{shape}\n```", region.Source.ToSource(node.Span));
+                    return new HoverResult($"```kscript-code\n{shape}\n```", region.Source.ToSource(node.Span));
                 }
             }
             return null;
@@ -281,13 +281,13 @@ namespace KScript.Language.Features
         {
             if (EnumValuesOf(analysis, name) is IReadOnlyList<string> members)
             {
-                return $"```kscript\nenum {name}\n```\n\nOne of: " + string.Join(", ", members.Select(m => "`" + m + "`")) + ".";
+                return $"```kscript-code\nenum {name}\n```\n\nOne of: " + string.Join(", ", members.Select(m => "`" + m + "`")) + ".";
             }
             if (KScript.Metadata.NativeTypes.Get(name) is not KScript.Metadata.NativeTypeInfo native)
             {
-                return CoreTypes.TryGetValue(name, out string about) ? $"```kscript\n{name}\n```\n\n{about}" : null;
+                return CoreTypes.TryGetValue(name, out string about) ? $"```kscript-code\n{name}\n```\n\n{about}" : null;
             }
-            StringBuilder sb = new StringBuilder($"```kscript\n{name}\n```\n\n{native.Description}");
+            StringBuilder sb = new StringBuilder($"```kscript-code\n{name}\n```\n\n{native.Description}");
             sb.Append("\n\nExample: `").Append(native.Example.Trim('\'')).Append('`');
             if (native.Options.Count > 0)
             {
@@ -376,12 +376,89 @@ namespace KScript.Language.Features
                       .Append((DeprecationLine(a.Deprecated, a.Name).Trim() + " " + TagsAsCode(a.Description, code)).Trim().Replace("|", "\\|").Replace("\n", " ")).Append(" |\n");
                 }
             }
-            if (!string.IsNullOrEmpty(e.Example))
+            // A page element's example is a page: HTML, highlighted as the editor highlights a page.
+            if (e.Context == ElementContext.Page && !string.IsNullOrWhiteSpace(e.Example))
             {
-                string example = code ? ExampleAsCode(e.Example) : null;
-                sb.Append(example != null ? "\n```kscript\n" + example : "\n```xml\n" + e.Example).Append("\n```");
+                sb.Append("\n\n```html\n").Append(e.Example.Trim()).Append("\n```");
+            }
+            else if (ExampleBlock(e.Example, code) is string example)
+            {
+                sb.Append("\n\n").Append(example);
             }
             return sb.ToString();
+        }
+
+        /// <summary>The fence language VS Code highlights with the .kscript grammar (the extension registers it by this name).</summary>
+        internal const string CodeFence = "kscript-code";
+
+        /// <summary>The fence language VS Code highlights with the .ks.xml grammar.</summary>
+        internal const string MarkupFence = "kscript";
+
+        /// <summary>
+        /// A built-in's example as a fenced block, written the way this file is written and highlighted by the same grammar
+        /// as the editor: XML examples become .kscript in a .kscript file (missing imports added, own fields as .name,
+        /// laid out as Format Document lays it out), an expression is echoed, a page's HTML stays HTML and a stylesheet
+        /// stays a stylesheet. Null when there is no example, or it doesn't convert cleanly (BuiltInExampleTests keeps
+        /// that from happening).
+        /// </summary>
+        internal static string ExampleBlock(string example, bool code)
+        {
+            if (string.IsNullOrWhiteSpace(example))
+            {
+                return null;
+            }
+            return ExampleBlocks.GetOrAdd((example.Trim(), code), key =>
+            {
+                (string text, bool asCode) = key;
+                bool markup = text.StartsWith('<');
+                if (markup && IsPageMarkup(text))
+                {
+                    return "```html\n" + text + "\n```";
+                }
+                if (!markup && IsStylesheet(text))
+                {
+                    return "```kscript-css\n" + text + "\n```";
+                }
+                string shown = markup ? (asCode ? ExampleAsCode(text) : text)
+                    : asCode ? Tidy(StatementLike(text) ? text : "echo " + text)
+                    : "<echo>{ " + text.Replace("&", "&amp;").Replace("<", "&lt;") + " }</echo>";
+                return shown == null ? null : "```" + (asCode ? CodeFence : MarkupFence) + "\n" + shown + "\n```";
+            });
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, bool), string> ExampleBlocks = new();
+
+        /// <summary>True when an example written as code is already statements (several lines, an assignment, an echo), not one value to echo.</summary>
+        private static bool StatementLike(string example) =>
+            example.Contains('\n') || example.StartsWith("echo ", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(example, @"^\$?[A-Za-z_][\w.]*\s*=[^=]");
+
+        /// <summary>A page's HTML (<c>&lt;a href="{@route(...)}"&gt;</c>): its first tag isn't a script element.</summary>
+        private static bool IsPageMarkup(string xml) =>
+            System.Text.RegularExpressions.Regex.Matches(xml, @"<([A-Za-z][\w.-]*)").Any(tag =>
+                (LanguageCatalog.Default.GetElement(tag.Groups[1].Value) ?? LanguageCatalog.Default.GetElement(ElementInfo.BareName(tag.Groups[1].Value)))
+                    is not { } e || !e.Context.HasFlag(ElementContext.Script)
+                    // <button> is HTML; the lookup ignores case, and finds Button.
+                    || !string.Equals(ElementInfo.BareName(e.Name), ElementInfo.BareName(tag.Groups[1].Value), StringComparison.Ordinal));
+
+        /// <summary>A stylesheet rule with values filled in (<c>.card { padding: {@css_var(...)}; }</c>), as a .ks.css file holds.</summary>
+        private static bool IsStylesheet(string text) =>
+            System.Text.RegularExpressions.Regex.IsMatch(text, @"^(@media\b|[.#:]?[A-Za-z][\w-]*(:[\w-]+)?\s*\{|:root\b)")
+            && (text.Contains(';') || System.Text.RegularExpressions.Regex.IsMatch(text, @"\{\s*@"));
+
+        /// <summary>
+        /// Code as someone writes it today: the safe fixes <c>kscript check --fix</c> applies (own fields as .name, one
+        /// spelling), the package imports it needs, and laid out by Format Document.
+        /// </summary>
+        private static string Tidy(string code)
+        {
+            // Each missing package is imported once, though several lines may ask for it.
+            HashSet<string> imported = new HashSet<string>(StringComparer.Ordinal);
+            (string fixedText, _) = Fixer.Apply(code + "\n", "example.kscript",
+                also: d => d.Code == DiagnosticCodes.MissingImport && d.Fixes[0].Changes.Count > 0 && imported.Add(d.Fixes[0].Changes[0].NewText.Trim()));
+            // A blank line after the imports, as every script has.
+            fixedText = System.Text.RegularExpressions.Regex.Replace(fixedText, @"\A((?:import [^\n]*\n)+)(?=[^\n])", "$1\n");
+            KScript.Language.Formatting.FormatResult formatted = KScript.Language.Formatting.CodeFormatter.Format(fixedText);
+            return (formatted.Text ?? fixedText).Trim();
         }
 
         private static readonly System.Text.RegularExpressions.Regex TagMention = new System.Text.RegularExpressions.Regex(@"<(/?)([A-Za-z][\w.-]*)(\s*/)?>");
@@ -413,12 +490,12 @@ namespace KScript.Language.Features
                 return null;
             }
             ConversionResult converted = ScriptConverter.ToCode(document);
-            return converted.Warnings.Count > 0 ? null : converted.Text.Trim();
+            return converted.Warnings.Count > 0 ? null : Tidy(converted.Text);
         }
 
         internal static string CallableMarkdown(CallableInfo c, TypeShape receiver = null)
         {
-            StringBuilder sb = new StringBuilder("```kscript\n");
+            StringBuilder sb = new StringBuilder("```kscript-code\n");
             foreach (string label in c.Labels)
             {
                 sb.Append(label);
@@ -469,18 +546,9 @@ namespace KScript.Language.Features
         internal string HoverExtras(CallableInfo c, DocumentAnalysis analysis)
         {
             StringBuilder sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(c.Example))
+            if (ExampleBlock(c.Example, analysis.Markup.Syntax == SourceSyntax.Code) is string example)
             {
-                bool code = analysis.Markup.Syntax == SourceSyntax.Code;
-                string example = c.Example.Trim();
-                bool markup = example.StartsWith('<');
-                string shown = markup ? (code ? ExampleAsCode(example) : example)
-                    : code ? "echo " + example
-                    : "<echo>{ " + example.Replace("&", "&amp;").Replace("<", "&lt;") + " }</echo>";
-                if (shown != null)
-                {
-                    sb.Append("\n\n**Example**\n```").Append(code ? "kscript" : "xml").Append('\n').Append(shown).Append("\n```");
-                }
+                sb.Append("\n\n**Example**\n").Append(example);
             }
             if (DocsCommand != null && !c.Planned)
             {
@@ -503,7 +571,7 @@ namespace KScript.Language.Features
 
         internal string SymbolMarkdown(DocumentAnalysis analysis, Symbol s)
         {
-            StringBuilder sb = new StringBuilder("```kscript\n");
+            StringBuilder sb = new StringBuilder("```kscript-code\n");
             switch (s.Kind)
             {
                 case SymbolKind.Function:

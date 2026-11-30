@@ -548,6 +548,9 @@ namespace KScript.Syntax.Markup
                     case "return" when Only("value") && !e.Children.Any():
                         Line(indent, Attr("value") is string rv ? "return " + Reindent(rv.Trim(), Pad(indent)) : "return");
                         return;
+                    case "wait" when Only("duration") && Attr("duration") is string duration && !e.Children.Any():
+                        Line(indent, "wait(duration: " + duration.Trim() + ")");
+                        return;
                     case "exit" when Only("code") && !e.Children.Any():
                         Line(indent, Attr("code") is string code ? "exit " + code.Trim() : "exit");
                         return;
@@ -637,7 +640,7 @@ namespace KScript.Syntax.Markup
                     case "throw" when Only("type", "message") && !e.ChildElements.Any() && (Attr("type") == null || IsName(Attr("type").Trim())):
                         {
                             string message = Attr("message") ?? (TextOf(e) is string thrown ? ElementText.Tidy(thrown) : null);
-                            Line(indent, "throw" + (Attr("type") != null ? " " + Attr("type").Trim() : string.Empty) + (message != null ? " " + Quote(message) : string.Empty));
+                            Line(indent, "throw" + (Attr("type") != null ? " " + Attr("type").Trim() : string.Empty) + (message != null ? " " + DoubleQuote(message) : string.Empty));
                             return;
                         }
                     case "try" when e.Attributes.Count == 0:
@@ -646,8 +649,8 @@ namespace KScript.Syntax.Markup
                     case "import" when Only("package", "path", "as", "names") && !e.Children.Any():
                         {
                             string line = Attr("package") != null ? "import " + Attr("package").Trim()
-                                : Attr("names") != null ? "import " + Attr("names").Trim() + " from " + Quote(ConvertedImport(Attr("path")))
-                                : "import " + Quote(ConvertedImport(Attr("path") ?? string.Empty));
+                                : Attr("names") != null ? "import " + Attr("names").Trim() + " from " + DoubleQuote(ConvertedImport(Attr("path")))
+                                : "import " + DoubleQuote(ConvertedImport(Attr("path") ?? string.Empty));
                             Line(indent, line + (Attr("as") != null ? " as " + Attr("as").Trim() : string.Empty));
                             return;
                         }
@@ -833,7 +836,7 @@ namespace KScript.Syntax.Markup
                 if (Attr("from") is string from)
                 {
                     bool bare = from.Length > 0 && from.All(c => !char.IsWhiteSpace(c) && c is not (';' or '}' or '=' or '"'));
-                    line.Append(" from ").Append(bare ? from : Quote(from));
+                    line.Append(" from ").Append(bare ? from : DoubleQuote(from));
                 }
                 if (Attr("default") is string defaultValue)
                 {
@@ -1042,7 +1045,7 @@ namespace KScript.Syntax.Markup
                 string text = hasElements ? null : TrimLayout(TextOf(e));
                 if (!string.IsNullOrEmpty(text))
                 {
-                    sb.Append(' ').Append(Quote(text));
+                    sb.Append(' ').Append(DoubleQuote(text));
                 }
                 if (hasElements)
                 {
@@ -1196,8 +1199,18 @@ namespace KScript.Syntax.Markup
             }
         }
 
-        /// <summary>"text" with the parser's two escapes: \" and \\.</summary>
+        /// <summary>
+        /// Text as a string literal, in the cleanest form that reads back unchanged: 'single quotes' when nothing in it
+        /// is filled in and it holds no quote, line break or line-join backslash; otherwise "double quotes" with the
+        /// parser's two escapes, \" and \\.
+        /// </summary>
         internal static string Quote(string text)
+        {
+            return CanSingleQuote(text) ? "'" + text + "'" : DoubleQuote(text);
+        }
+
+        /// <summary>"text" with the parser's two escapes, \" and \\: for the places only double quotes are read (an import's file, an element's text).</summary>
+        internal static string DoubleQuote(string text)
         {
             var sb = new StringBuilder("\"");
             for (int i = 0; i < text.Length; i++)
@@ -1218,6 +1231,10 @@ namespace KScript.Syntax.Markup
             }
             return sb.Append('"').ToString();
         }
+
+        /// <summary>True when <paramref name="text"/> reads back the same in 'single quotes', which have no escapes and fill nothing in.</summary>
+        internal static bool CanSingleQuote(string text) =>
+            text.IndexOfAny(new[] { '\'', '$', '{', '}', '\n', '\r' }) < 0 && !text.EndsWith('\\');
 
         #endregion
     }

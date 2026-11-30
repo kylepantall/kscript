@@ -18,7 +18,7 @@ namespace KScript.Language.Tests
             const string bare = "import KScript.Document\n\nDocument(to: \"a.pdf\", paper: letter) {\n}\n";
             Assert.DoesNotContain(Analyze(bare, "a.kscript").Diagnostics, d => d.Code == DiagnosticCodes.QuoteText || d.Severity == DiagnosticSeverity.Error);
             Diagnostic other = Analyze(bare.Replace("paper: letter", "paper: huge"), "a.kscript").Diagnostics.Single(d => d.Code == DiagnosticCodes.QuoteText);
-            Assert.Contains("paper: \"huge\"", other.Message);
+            Assert.Contains("paper: 'huge'", other.Message);
         }
 
         [Fact]

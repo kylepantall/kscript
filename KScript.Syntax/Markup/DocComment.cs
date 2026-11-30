@@ -264,7 +264,7 @@ namespace KScript.Syntax.Markup
             if (errors.Length > 0) Block(errors);
             foreach (string example in examples)
             {
-                Block("**Example**\n```kscript\n" + example + "\n```");
+                Block("**Example**\n```kscript-code\n" + example + "\n```");
             }
             if (prefer.Count > 0)
             {

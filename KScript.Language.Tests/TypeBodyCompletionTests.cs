@@ -43,8 +43,8 @@ namespace KScript.Language.Tests
             // A flag is on by being named, and the others take a value.
             items = Complete("import KScript.Data\n\nmodel Note(‸) {\n}\n");
             Assert.Equal("auto_create", Assert.Single(items, i => i.Label == "auto_create").InsertText);
-            Assert.Equal("key: \"$1\"", Assert.Single(items, i => i.Label == "key").InsertText);
-            Assert.Equal("table: \"$1\"", Assert.Single(items, i => i.Label == "table").InsertText);
+            Assert.Equal("key: '$1'", Assert.Single(items, i => i.Label == "key").InsertText);
+            Assert.Equal("table: '$1'", Assert.Single(items, i => i.Label == "table").InsertText);
             // Not where a value goes.
             Assert.DoesNotContain("auto_create", Labels("import KScript.Data\n\nmodel Note(table: ‸) {\n}\n"));
         }

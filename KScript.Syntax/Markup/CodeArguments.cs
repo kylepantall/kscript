@@ -149,9 +149,11 @@ namespace KScript.Syntax.Markup
             {
                 return value;
             }
-            if (first == '\'' && Quotes.Close(text, start, end) == end - 1 && kind != AttributeKind.Template)
+            if (first == '\'' && Quotes.Close(text, start, end) == end - 1
+                && (kind != AttributeKind.Template || text.IndexOfAny(TemplateMarks, start + 1, end - start - 2) < 0))
             {
-                // 'text' where plain text is read: the text between the quotes.
+                // 'text' where plain text is read: the text between the quotes. Where a template is read, the same,
+                // as long as nothing in it would be filled in there ({ }, $name) or join lines.
                 attr.QuotedValue = true;
                 return Slice(value, start + 1, end - 1);
             }
@@ -164,6 +166,8 @@ namespace KScript.Syntax.Markup
             }
             return value;
         }
+
+        private static readonly char[] TemplateMarks = { '{', '}', '$', '\\', '\n', '\r' };
 
         /// <summary>The words a yes/no argument reads directly.</summary>
         public static bool IsBoolWord(string word) =>

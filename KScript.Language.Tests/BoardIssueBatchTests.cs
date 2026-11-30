@@ -92,7 +92,7 @@ namespace KScript.Language.Tests
         {
             (string text, int offset) = WithCaret("import \"lib/boards.kscript\" as boards\n" + body);
             var hover = Service.GetHover(Service.Analyze(text, Path.Combine(Folder, "main.kscript")), offset);
-            Assert.Equal("```kscript\nconst boards.max_files: number = 20\n```\n\nImported as boards from lib/boards.kscript", hover.Markdown);
+            Assert.Equal("```kscript-code\nconst boards.max_files: number = 20\n```\n\nImported as boards from lib/boards.kscript", hover.Markdown);
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace KScript.Language.Tests
         {
             (string text, int offset) = WithCaret("import \"lib/boards.kscript\" as boards\nsize = @boards.max_file‸_size\necho $size\n");
             var hover = Service.GetHover(Service.Analyze(text, Path.Combine(Folder, "main.kscript")), offset);
-            Assert.Equal("```kscript\nconst boards.max_file_size: number = 5000000\n```\n\nBiggest upload, in bytes.\n\nImported as boards from lib/boards.kscript", hover.Markdown);
+            Assert.Equal("```kscript-code\nconst boards.max_file_size: number = 5000000\n```\n\nBiggest upload, in bytes.\n\nImported as boards from lib/boards.kscript", hover.Markdown);
         }
     
         [Theory]

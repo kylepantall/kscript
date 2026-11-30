@@ -60,7 +60,8 @@
       {
         "id": "kscript-code",
         "aliases": [
-          "KScript (code)"
+          "KScript (code)",
+          "kscript-code"
         ],
         "extensions": [
           ".kscript"

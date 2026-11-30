@@ -442,7 +442,7 @@ public class SyntaxConventionTests
     [Fact]
     public void ArmsConvertToXmlCasesAndBack()
     {
-        const string code = "match $n {\n  1 => echo \"one\"\n  2, 3 => {\n    echo \"two\"\n    echo \"or three\"\n  }\n  4 when $ready => echo \"four\"\n  _ when $n > 9 => echo \"big\"\n  _ => echo \"other\"\n}\n";
+        const string code = "match $n {\n  1 => echo 'one'\n  2, 3 => {\n    echo 'two'\n    echo 'or three'\n  }\n  4 when $ready => echo 'four'\n  _ when $n > 9 => echo 'big'\n  _ => echo 'other'\n}\n";
         string xml = ScriptConverter.Convert(code, "a.kscript").Text;
         Assert.Contains("<case is=\"1\">", xml);
         Assert.Contains("<case is=\"2, 3\">", xml);
