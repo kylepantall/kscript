@@ -129,7 +129,7 @@ namespace KScript.Language.Tests
             var (service, analysis, offset) = Open(At("views", "auth", "account.html"), text);
             string hover = service.GetHover(analysis, offset).Markdown;
             Assert.Contains("controllers/accounts.kscript (account(), make_token())", hover, StringComparison.Ordinal);
-            Assert.Contains("tokens: list<", hover, StringComparison.Ordinal);
+            Assert.Matches(@"tokens: \{[^}]*id: string[^}]*\}\[\]", hover);
 
             SourceLocation definition = Assert.Single(service.GetDefinition(analysis, offset));
             Assert.Equal(At("controllers", "accounts.kscript"), definition.Path);
@@ -211,9 +211,9 @@ namespace KScript.Language.Tests
         [InlineData("int", "number")]
         [InlineData("string?", "string")]
         [InlineData("any", "any")]
-        [InlineData("{ id: string, tags: list<string> }", "{ id: string, tags: list<string> }")]
-        [InlineData("list<{ id: string }>", "list<{ id: string }>")]
-        [InlineData("{ id: string }[]", "list<{ id: string }>")]
+        [InlineData("{ id: string, tags: list<string> }", "{ id: string, tags: string[] }")]
+        [InlineData("list<{ id: string }>", "{ id: string }[]")]
+        [InlineData("{ id: string }[]", "{ id: string }[]")]
         [InlineData("{ }", "map")]
         public void Shapes_are_read_like_types(string text, string display)
         {

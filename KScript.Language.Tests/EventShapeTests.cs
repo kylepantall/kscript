@@ -131,7 +131,7 @@ namespace KScript.Language.Tests
             Assert.Contains("order", sort);
             Assert.Contains("item", sort);
             Assert.DoesNotContain("data", sort);
-            Assert.Contains("list<string>", Hover(board, "$event.order", "$event.".Length + 1));
+            Assert.Contains("string[]", Hover(board, "$event.order", "$event.".Length + 1));
 
             List<string> click = FieldsAfter(board, "title = $event.");
             Assert.Contains("key", click);
