@@ -13,6 +13,12 @@ namespace KScript.Data.Migrations
     /// </summary>
     internal sealed class ColumnSpec
     {
+        /// <summary>What a column with auto that isn't an int key is told, by the migration and the editor.</summary>
+        public const string AutoNeedsIntKey = "auto numbers the rows of an int key: type: int, key, auto.";
+
+        /// <summary>What an enum column with no values is told, by the migration and the editor.</summary>
+        public const string EnumNeedsValues = "An enum column needs its values: values: [member, admin].";
+
         public string Name { get; init; }
 
         public ColumnKind Kind { get; init; }
