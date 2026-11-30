@@ -47,37 +47,97 @@ namespace KScript.LanguageServer
         public static Task<int> RunStdioAsync(Stream input = null, Stream output = null) =>
             new KScriptLanguageServer(input ?? Console.OpenStandardInput(), output ?? Console.OpenStandardOutput()).RunAsync();
 
+        /// <summary>A message as read: invalid when it wasn't JSON. A null message is the end of the input.</summary>
+        private sealed record Incoming(JsonObject Message, bool Invalid);
+
+        /// <summary>
+        /// Messages read but not yet handled. A reader runs ahead of the message loop, so a request can see what the
+        /// editor sent after it: a $/cancelRequest for it, or an edit that makes its answer stale.
+        /// </summary>
+        private readonly List<Incoming> received = new List<Incoming>();
+
         public async Task<int> RunAsync(CancellationToken cancellation = default)
         {
+            var inbox = System.Threading.Channels.Channel.CreateUnbounded<Incoming>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+            _ = Task.Run(async () =>
+            {
+                while (!cancellation.IsCancellationRequested)
+                {
+                    Incoming next;
+                    try
+                    {
+                        next = new Incoming(await connection.ReadAsync(cancellation).ConfigureAwait(false), false);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        next = new Incoming(null, true);
+                    }
+                    catch (Exception) when (cancellation.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"Error reading a message: {ex.Message}");
+                        next = new Incoming(null, false);
+                    }
+                    inbox.Writer.TryWrite(next);
+                    if (next.Message == null && !next.Invalid) break;
+                }
+                inbox.Writer.TryComplete();
+            }, CancellationToken.None);
+
             while (!cancellation.IsCancellationRequested)
             {
                 JsonObject message;
                 try
                 {
-                    Task<JsonObject> read = connection.ReadAsync(cancellation);
-                    if (diagnosticsDelay != null && await Task.WhenAny(read, diagnosticsDelay).ConfigureAwait(false) == diagnosticsDelay)
+                    while (inbox.Reader.TryRead(out Incoming waiting)) received.Add(waiting);
+                    if (received.Count == 0)
                     {
-                        // Only the message loop touches the workspace. Keep the pending read while publishing.
-                        try
+                        Task<bool> ready = inbox.Reader.WaitToReadAsync(cancellation).AsTask();
+                        if (diagnosticsDelay != null && await Task.WhenAny(ready, diagnosticsDelay).ConfigureAwait(false) == diagnosticsDelay)
                         {
-                            PublishDiagnostics();
+                            // Only the message loop touches the workspace. Messages keep arriving while this publishes.
+                            try
+                            {
+                                PublishDiagnostics();
+                            }
+                            catch (Exception ex)
+                            {
+                                Log($"Error publishing diagnostics: {ex}");
+                            }
                         }
-                        catch (Exception ex)
+                        if (!await ready.ConfigureAwait(false))
                         {
-                            Log($"Error publishing diagnostics: {ex}");
+                            return shutdownRequested ? 0 : 1;
                         }
+                        continue;
                     }
-                    message = await read.ConfigureAwait(false);
+                    Incoming incoming = received[0];
+                    received.RemoveAt(0);
+                    if (incoming.Invalid)
+                    {
+                        connection.SendError(null, ErrorCodes.ParseError, "Invalid JSON.");
+                        continue;
+                    }
+                    message = incoming.Message;
                 }
-                catch (System.Text.Json.JsonException)
+                catch (OperationCanceledException)
                 {
-                    connection.SendError(null, ErrorCodes.ParseError, "Invalid JSON.");
-                    continue;
+                    break;
                 }
 
                 if (message == null)
                 {
                     return shutdownRequested ? 0 : 1;
+                }
+
+                if (message["id"] is JsonNode pendingId && message["method"]?.GetValue<string>() is string requested && StaleReason(requested, pendingId, message["params"]) is (int code, string why))
+                {
+                    // Answered without the work: the editor has cancelled it, or has since changed the document and will ask again.
+                    connection.SendError(pendingId, code, why);
+                    continue;
                 }
 
                 string method = message["method"]?.GetValue<string>();
@@ -126,6 +186,37 @@ namespace KScript.LanguageServer
                 }
             }
             return 0;
+        }
+
+        /// <summary>Requests about what is on screen: once the document changes, their answer is for text that is gone.</summary>
+        private static readonly HashSet<string> ReadsTheDocument = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "textDocument/completion", "textDocument/hover", "textDocument/signatureHelp", "textDocument/documentHighlight",
+            "textDocument/semanticTokens/full", "textDocument/inlayHint", "textDocument/codeLens", "textDocument/codeAction",
+            "textDocument/foldingRange", "textDocument/documentSymbol", "textDocument/documentLink",
+        };
+
+        /// <summary>
+        /// Why a request needn't be worked out, from the messages already received after it: a $/cancelRequest for it,
+        /// or an edit to its document (a request that only reads the document). Null when it should be answered.
+        /// </summary>
+        private (int Code, string Message)? StaleReason(string method, JsonNode id, JsonNode p) =>
+            StaleReason(method, id, p, received.Select(r => r.Message));
+
+        internal static (int Code, string Message)? StaleReason(string method, JsonNode id, JsonNode p, IEnumerable<JsonObject> later)
+        {
+            string key = id.ToJsonString();
+            string uri = p?["textDocument"]?["uri"]?.GetValue<string>();
+            foreach (JsonObject message in later)
+            {
+                string laterMethod = message?["method"]?.GetValue<string>();
+                if (laterMethod == "$/cancelRequest" && message["params"]?["id"]?.ToJsonString() == key)
+                    return (ErrorCodes.RequestCancelled, "Cancelled.");
+                if (laterMethod == "textDocument/didChange" && uri != null && ReadsTheDocument.Contains(method)
+                    && message["params"]?["textDocument"]?["uri"]?.GetValue<string>() == uri)
+                    return (ErrorCodes.ContentModified, "The document has changed since this was asked.");
+            }
+            return null;
         }
 
         private sealed class LspException : Exception
