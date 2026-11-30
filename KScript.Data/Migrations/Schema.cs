@@ -76,7 +76,10 @@ namespace KScript.Data.Migrations
         };
 
         /// <summary>The type word a migration file writes: string, int, number, bool, date, email, handle, uuid, password, json or enum.</summary>
-        public string TypeWord => TypeWords.First(t => t.Kind == Kind).Word;
+        public string TypeWord => WordOf(Kind);
+
+        /// <summary>The word a column type is written as: Text is string, Integer is int.</summary>
+        public static string WordOf(ColumnKind kind) => TypeWords.First(t => t.Kind == kind).Word;
 
         public static readonly (string Word, ColumnKind Kind)[] TypeWords =
         {

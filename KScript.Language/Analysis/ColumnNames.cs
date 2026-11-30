@@ -153,7 +153,7 @@ namespace KScript.Language.Analysis
         private static List<TableColumn> FieldsOf(MarkupElement table) =>
             table.Children.OfType<MarkupElement>().Where(f => ElementInfo.BareName(f.Name) == "Field")
                 .Select(f => (Name: Unquote(f.GetAttributeValue("name")), Field: f)).Where(f => f.Name != null)
-                .Select(f => new TableColumn(f.Name, Unquote(f.Field.GetAttributeValue("type")), NameSpan(f.Field)))
+                .Select(f => new TableColumn(f.Name, TypeWord(f.Field), NameSpan(f.Field)))
                 .ToList();
 
         private static TextSpan? NameSpan(MarkupElement field, string attribute = "name")
@@ -162,6 +162,22 @@ namespace KScript.Language.Analysis
             string text = name.ValueText;
             string one = Unquote(text);
             return one == null ? null : name.Value.ToSource(new TextSpan(text.IndexOf(one, StringComparison.Ordinal), one.Length));
+        }
+
+        /// <summary>
+        /// The steps that change which columns a table has, or their types; the replay below handles each. Every other
+        /// migration step leaves them as they are. (A test holds this to the steps KScript.Data registers.)
+        /// </summary>
+        internal static readonly IReadOnlySet<string> ColumnSteps = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateTable", "DropTable", "RenameTable", "AddField", "DropField", "RenameField", "ChangeField", "Sql", "Run",
+        };
+
+        /// <summary>A column's type as the migrator spells it (<c>integer</c> is <c>int</c>, <c>text</c> is <c>string</c>), so the open file and the saved migrations agree.</summary>
+        private static string TypeWord(MarkupElement step)
+        {
+            string written = Unquote(step.GetAttributeValue("type"));
+            return written == null ? null : ColumnSpec.KindOf(written) is KScript.Data.ColumnKind kind ? ColumnSpec.WordOf(kind) : written;
         }
 
         /// <summary>Applies the steps of a migration, in order, until the one at <paramref name="at"/> (or the block holding it).</summary>
@@ -207,7 +223,11 @@ namespace KScript.Language.Analysis
                             partial.Add(name);
                         }
                         list.RemoveAll(c => c.Name == column);
-                        list.Add(new TableColumn(column, Attr("type"), NameSpan(step)));
+                        list.Add(new TableColumn(column, TypeWord(step), NameSpan(step)));
+                        break;
+                    case "ChangeField" when Attr("table") is string name && Attr("name") is string column && tables.TryGetValue(name, out List<TableColumn> changed):
+                        int which = changed.FindIndex(c => c.Name == column);
+                        if (which >= 0) changed[which] = changed[which] with { Type = TypeWord(step) };
                         break;
                     case "DropField" when Attr("table") is string name && Attr("name") is string column && tables.TryGetValue(name, out List<TableColumn> dropped):
                         dropped.RemoveAll(c => c.Name == column);
