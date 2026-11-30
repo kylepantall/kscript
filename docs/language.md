@@ -261,7 +261,7 @@ What the dot means is read in this order:
 2. **The record, inside its own methods.** In a `type`, `model`, `extend` or component method, `.text` is the record's own field and `.save()` calls its own method. `.count += 1` and `.color = .red` set its fields.
 3. **Neither.** `c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
 
-The slot comes first. Inside a method, `@paint(color: .text)` is NoteColor's `text`, which doesn't exist, so it is an error, not the record's `text`. Write `$this.text` when you mean the record's.
+The slot is tried first. Inside a method, `@paint(color: .red)` is `NoteColor.red` even if the record has a field called `red`. A name the enum doesn't have is the record's own, so `fn current(): NoteColor => .color` returns the record's `color`. A name neither has is an error.
 
 Typing `.` where a value goes suggests exactly what fits: the enum's values in a typed slot, or the record's fields and methods inside a method. Hovering a value shows what it stands for, such as `NoteColor.pink`.
 

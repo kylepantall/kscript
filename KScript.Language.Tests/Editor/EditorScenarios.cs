@@ -85,7 +85,9 @@ namespace KScript.Language.Tests.Editor
             Script("dot-own-members-clean", DotNote + "  fn label() => .text->upper()‸\n  fn urgent() => .status == .published\n  fn add() {\n    .count += 1\n    .status = .archived\n  }\n  fn twice() {\n    .add()\n    .add()\n    return .count\n  }\n}", ReportsNoErrors()),
             Script("dot-own-field-missing", DotNote + "  fn label() => .titel‸\n}", ReportsError("Note has no field 'titel'")),
             Script("dot-own-assign-typo", DotNote + "  fn reset() {\n    .status = .drat‸\n  }\n}", ReportsError("Status has no 'drat'")),
-            Script("dot-slot-wins-in-a-method", DotMark + DotNote + "  fn marked() => @mark(s: .text‸)\n}", ReportsError("Status has no 'text'")),
+            Script("dot-slot-first-in-a-method", DotMark + DotNote + "  fn marked() => @mark(s: .draft‸)\n}", Expect.All(ReportsNoErrors(), Hovers("Status.draft"))),
+            Script("dot-record-when-the-slot-lacks-it", DotNote + "  fn current(): Status => .status‸\n}", ReportsNoErrors()),
+            Script("dot-neither-slot-nor-record", DotMark + DotNote + "  fn marked() => @mark(s: .nope‸)\n}", ReportsError("Status has no 'nope'")),
             Script("dot-item-function-is-clean", "people = [{ name: 'a', age: 3 }]\necho $people->sort(by: .age)->map(.name‸)", ReportsNoErrors()),
 
             // Suggestions after a leading dot.

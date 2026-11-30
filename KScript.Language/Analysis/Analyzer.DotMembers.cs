@@ -9,7 +9,7 @@ namespace KScript.Language.Analysis
     /// field default, a comparison, a match arm, a typed return) it is one of the enum's words: <c>color: .red</c>. In a
     /// function slot it reads each item's field: <c>->map(.name)</c>. Inside a type's method it is the record's own
     /// field or method: <c>.title</c>, <c>.save()</c>. Anywhere else it has nothing to belong to, which is an error.
-    /// The slot comes first: <c>@paint(color: .title)</c> in a method is NoteColor's title, not the record's.
+    /// The slot is tried first: in a method, <c>.red</c> in a NoteColor slot is NoteColor.red, and <c>.color</c>, which NoteColor hasn't, is the record's own field.
     /// </summary>
     public sealed partial class Analyzer
     {
@@ -63,6 +63,8 @@ namespace KScript.Language.Analysis
             int at = source.ToSource(dot.Span.Start);
             Scope inside = scope ?? (unclaimedDots.TryGetValue(at, out var pending) ? pending.Scope : null);
             if ((scope != null ? EnumOf(type, scope, offset) : EnumOf(type, inside, int.MaxValue)) is not Symbol named) return false;
+            if (result.DotSlots.TryGetValue(at, out DotSlot read) && read.Owner != null && !read.Item) return true;
+            if (RecordTakes(dot, named.EnumValues, inside ?? result.ScopeAt(at), at)) return false;
             if (!claimedDots.Add(at)) return true;
             unclaimedDots.Remove(at);
             CheckDotWord(dot, named.Name, named.EnumValues, named, source, context);
@@ -74,6 +76,8 @@ namespace KScript.Language.Analysis
         {
             if (node is not LambdaNode { DotName: not null } dot || expected?.ValueChoices is not { Count: > 0 } words) return false;
             int at = region.Source.ToSource(dot.Span.Start);
+            if (result.DotSlots.TryGetValue(at, out DotSlot read) && read.Owner != null && !read.Item) return true;
+            if (RecordTakes(dot, words, result.ScopeAt(at), at)) return false;
             if (!claimedDots.Add(at)) return true;
             unclaimedDots.Remove(at);
             Scope scope = result.ScopeAt(at);
@@ -82,6 +86,14 @@ namespace KScript.Language.Analysis
             CheckDotWord(dot, named?.Name ?? expected.Spelling ?? expected.Display(), words, named, region.Source, null);
             return true;
         }
+
+        /// <summary>
+        /// The slot is tried first: <c>.red</c> is the enum's value when it has one by that name. When it hasn't and the
+        /// record in whose method the dot is written has (<c>fn color(): NoteColor => .color</c>), it is the record's.
+        /// </summary>
+        private bool RecordTakes(LambdaNode dot, IReadOnlyList<string> words, Scope scope, int at) =>
+            dot.IsBareDot && !words.Contains(dot.DotName, StringComparer.Ordinal) && ThisAt(scope, at) is TypeShape self
+            && (self.Fields.ContainsKey(dot.DotName) || self.Methods.ContainsKey(dot.DotName) || result.DeclaredMethod(self, dot.DotName) != null);
 
         private Symbol EnumOf(string type, Scope scope, int offset)
         {
@@ -133,6 +145,11 @@ namespace KScript.Language.Analysis
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                     $"'{slot.Name}' of {display} takes its words bare, without the dot: {dot.DotName}.",
                     new[] { new QuickFix($"Change to {dot.DotName}", new TextChange(span, dot.DotName)) });
+                return;
+            }
+            if (EnumOf(type, scope, at) is Symbol slotEnum && RecordTakes(dot, slotEnum.EnumValues, scope, at) && ThisAt(scope, at) is TypeShape owner)
+            {
+                AnalyzeOnThis(dot, region, scope, owner);
                 return;
             }
             if (EnumOf(type, scope, at) is Symbol named)
