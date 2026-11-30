@@ -143,20 +143,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>OrderStatus -> order-status, the name kscript make gives a type's file.</summary>
-        private static string KebabName(string name)
-        {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < name.Length; i++)
-            {
-                char c = name[i];
-                if (char.IsUpper(c) && i > 0 && (char.IsLower(name[i - 1]) || char.IsDigit(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1]))))
-                {
-                    sb.Append('-');
-                }
-                sb.Append(c == '_' ? '-' : char.ToLowerInvariant(c));
-            }
-            return sb.ToString();
-        }
+        private static string KebabName(string name) => KScript.Syntax.Text.NameCase.Kebab(name);
 
         private static string Capital(string s) => s.StartsWith("<", StringComparison.Ordinal) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
