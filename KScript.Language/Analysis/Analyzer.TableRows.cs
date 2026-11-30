@@ -49,7 +49,10 @@ namespace KScript.Language.Analysis
                     TextSpan span = region.Source.ToSource(new TextSpan(name.Span.Start + 1, name.Span.Length - 2));
                     CheckColumnName(record.Name ?? "A row", text.Value, span, "field", known, severity);
                     if (record.Fields.TryGetValue(text.Value, out FieldInfo field))
+                    {
                         result.NamedColumns.Add(new NamedColumn(span, field.Name, record.Name ?? "the rows", "field", field.DeclaredType ?? field.Shape?.Display(), field.Declaration));
+                        ReferenceField(field, span);
+                    }
                 }
             }
         }

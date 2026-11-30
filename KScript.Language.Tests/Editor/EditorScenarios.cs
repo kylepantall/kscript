@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string Members = "PR 5: fields as symbols";
         private const string Colours = "PR 6: colours from the analysis";
         private const string DataConfig = "PR 8: migrations and config";
 
@@ -139,11 +138,11 @@ namespace KScript.Language.Tests.Editor
             Script("hover-declared-enum", "fn pick(): Status => Status.draft\nc‸ = @pick()\necho $c", Hovers("Status")),
             S("hover-model-field-types", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  echo $po‸st\n  tags =", All(Hovers("status: Status"), Hovers("rank: int"))),
             S("hover-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Hovers("links: Link[]")),
-            S("definition-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Defines(Post, 15)).Until(Members),
-            S("definition-query-column", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(aut‸hor: $author)->order_by(rank)", Defines(Post, 8)).Until(Members),
-            S("references-model-field", Post, "  title: string(max: 200)", "  ti‸tle: string(max: 200)", FindsReferences(3)).Until(Members),
-            S("rename-model-field", Post, "  rank: int(min: 0)", "  ra‸nk: int(min: 0)", Renames(4)).Until(Members),
-            S("hover-native-type", Tag, "name: string(min: 1", "name: str‸ing(min: 1", Hovers("string")).Until(Members),
+            S("definition-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Defines(Post, 15)),
+            S("definition-query-column", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(aut‸hor: $author)->order_by(rank)", Defines(Post, 8)),
+            S("references-model-field", Post, "  title: string(max: 200)", "  ti‸tle: string(max: 200)", FindsReferences(3)),
+            S("rename-model-field", Post, "  rank: int(min: 0)", "  ra‸nk: int(min: 0)", Renames(4)),
+            S("hover-native-type", Tag, "name: string(min: 1", "name: str‸ing(min: 1", Hovers("string")),
             S("rename-function", Lib, "fn score(seed: int)", "fn sc‸ore(seed: int)", Renames(2)),
 
             // Colours.
