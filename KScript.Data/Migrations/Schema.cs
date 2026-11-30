@@ -228,18 +228,35 @@ namespace KScript.Data.Migrations
         }
 
         /// <summary>
-        /// A field's default the database can hold: a literal (<c>= 0</c>, <c>= 'member'</c>, <c>= false</c>) on a column
-        /// that isn't a date, JSON or a password. Other defaults are only filled in by KScript when records are made.
+        /// A field's default the database can hold: a literal (<c>= 0</c>, <c>= -1</c>, <c>= 'member'</c>, <c>= false</c>) on a column
+        /// that isn't a date, JSON or a password, or one of an enum's words however it is written (<c>= 'yellow'</c>,
+        /// <c>= yellow</c>, <c>= NoteColor.yellow</c>). Other defaults are only filled in by KScript when records are made.
         /// </summary>
         private static object DefaultOf(Column c)
         {
             ExprNode node = c.Field?.DefaultNode ?? (c.Field?.DefaultText is DecodedText text ? ExpressionParser.ParseExpression(text.Value) is { Success: true } parsed ? parsed.Root : null : null);
+            if (c.Kind == ColumnKind.Enum && c.Words != null)
+            {
+                string word = node switch
+                {
+                    IdentifierNode id => id.Name,
+                    MemberNode { NullSafe: false, Target: IdentifierNode } member => member.Name,
+                    _ => null,
+                };
+                if (word != null) return c.Words.Contains(word, StringComparer.Ordinal) ? word : null;
+            }
+            bool negative = false;
+            if (node is UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } operand })
+            {
+                negative = true;
+                node = operand;
+            }
             if (node is not LiteralNode { Template: null } literal) return null;
             if (c.Kind is ColumnKind.Date or ColumnKind.Json or ColumnKind.Password or ColumnKind.Uuid) return null;
             return literal.Kind switch
             {
                 LiteralKind.Number when c.Kind is ColumnKind.Integer or ColumnKind.Real
-                    && double.TryParse(literal.Value.Replace("_", string.Empty), NumberStyles.Float, CultureInfo.InvariantCulture, out double n) => n,
+                    && double.TryParse(literal.Value.Replace("_", string.Empty), NumberStyles.Float, CultureInfo.InvariantCulture, out double n) => negative ? -n : n,
                 LiteralKind.Bool when c.Kind == ColumnKind.Bool => literal.Value == "true",
                 LiteralKind.String when c.Kind is ColumnKind.Text or ColumnKind.Enum or ColumnKind.Handle or ColumnKind.Email => literal.Value,
                 _ => null,

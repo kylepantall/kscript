@@ -260,6 +260,27 @@ public sealed class MigrationTests : DataFixture
     }
 
     [Fact]
+    public void AnEnumDefaultWrittenAsAWordOrMemberIsTheSameDefault()
+    {
+        Models(post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        Ok("diff");
+        Assert.Contains("Field(name: 'rank', type: int, default: -1)", Migration("create_"));
+        Ok("migrate");
+
+        // 'member', member and Role.member all name the same word, so the column hasn't changed.
+        Models(user: User.Replace("role: Role = 'member'", "role: Role = Role.member"), post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        Assert.Contains("Nothing to write", Ok("diff"));
+        Models(user: User.Replace("role: Role = 'member'", "role: Role = member"), post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        Assert.Contains("Nothing to write", Ok("diff"));
+
+        // A real change keeps the default.
+        Models(user: User.Replace("role: Role = 'member'", "role: Role = Role.member").Replace("enum Role { member, admin }", "enum Role { member, editor, admin }"),
+            post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        Ok("diff", "add_editor");
+        Assert.Contains("ChangeField(table: 'users', name: 'role', type: enum, values: [member, editor, admin], default: 'member')", Migration("add_editor"));
+    }
+
+    [Fact]
     public void RenamesAreAskedAbout()
     {
         Models();
