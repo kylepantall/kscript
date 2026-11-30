@@ -79,17 +79,28 @@ namespace KScript.Data.Migrations
 
         private static Found Find(Migrator migrator)
         {
-            List<MigrationFile> files = migrator.Files();
             var current = new Schema();
             var lastWriters = new Dictionary<(string, string), string>();
-            foreach (MigrationFile file in files)
+            // A migration that can't run yet (one being written, values: []) stops the replay, but the models' columns
+            // are still known, so a migration being edited is still checked against them and offered their values.
+            string broken = null;
+            var interpreter = migrator.NewInterpreter();
+            foreach (string path in Migrator.Scripts(migrator.MigrationsFolder))
             {
                 var before = current.Tables.SelectMany(t => t.Columns.Select(c => (t.Name, c))).ToDictionary(x => (x.Name, x.c.Name), x => x.c);
-                Migrator.Apply(current, file);
+                try
+                {
+                    Migrator.Apply(current, new MigrationFile { Name = ProjectConfig.ScriptName(path), Path = path, Plan = migrator.Read(interpreter, path) });
+                }
+                catch (KScriptException)
+                {
+                    broken = path;
+                    break;
+                }
                 foreach (TableSpec table in current.Tables)
                     foreach (ColumnSpec column in table.Columns)
                         if (!before.TryGetValue((table.Name, column.Name), out ColumnSpec was) || !ReferenceEquals(was, column) && !was.SameAs(column))
-                            lastWriters[(table.Name, column.Name)] = file.Path;
+                            lastWriters[(table.Name, column.Name)] = path;
             }
             List<ModelInfo> models = migrator.Models();
             Schema target = Schema.FromModels(models);
@@ -101,7 +112,10 @@ namespace KScript.Data.Migrations
                 {
                     columns[(model.Table, column.Name)] = new ModelColumn($"{model.Name}.{column.Name}", column.Field?.Type.ToString().TrimEnd('?'),
                         TypeWordOf(column.Kind), column.Kind == ColumnKind.Enum ? column.Words ?? Array.Empty<string>() : null);
+                    // What the broken migration and those after it do isn't known: none before it decides a column.
+                    if (broken != null) lastWriters[(model.Table, column.Name)] = broken;
                 }
+                if (broken != null) continue;
                 var made = new Schema();
                 if (current.Table(model.Table) is TableSpec table) made.Add(table.Clone());
                 var after = new Schema();
