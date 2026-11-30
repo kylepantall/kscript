@@ -83,7 +83,7 @@ namespace KScript.LanguageServer
                 {
                     if (Directory.Exists(path))
                     {
-                        files.AddRange(FilesIn(path, configs, output).Select(f => (f, false)).ToList());
+                        files.AddRange(ProjectChecker.FilesIn(path, dir => ConfigFor(dir, configs, output)).Select(f => (f, false)).ToList());
                     }
                     else if (File.Exists(path))
                     {
@@ -119,9 +119,8 @@ namespace KScript.LanguageServer
             int fixedCount = 0, fixedFiles = 0;
             bool anyWarningsAsErrors = warningsAsErrors;
             var countedConfigs = new HashSet<string>(StringComparer.Ordinal);
-            // In a project, a file is analysed again only when it, or something its last analysis read, changed.
-            var caches = new Dictionary<string, CheckCache>(StringComparer.Ordinal);
-            var settingsKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+            // The editor's Problems panel goes through the same checker, so the two always agree.
+            var checker = new ProjectChecker(all: all);
             foreach (var (file, isExplicit) in files.DistinctBy(f => Path.GetFullPath(f.File)).OrderBy(f => f.File, StringComparer.Ordinal))
             {
                 ProjectConfig config;
@@ -162,20 +161,9 @@ namespace KScript.LanguageServer
                         fixedFiles++;
                     }
                 }
-                CheckCache cache = null;
-                string settingsKey = null;
-                if (config?.FilePath != null)
-                {
-                    string root = Path.GetFullPath(config.Directory);
-                    if (!caches.TryGetValue(root, out cache)) caches[root] = cache = all ? CheckCache.Empty() : CheckCache.Load(root);
-                    if (!settingsKeys.TryGetValue(root, out settingsKey)) settingsKeys[root] = settingsKey = KScript.Runtime.Dependencies.SourceFingerprint.Hash(DescribeConfig(config));
-                }
-                List<Diagnostic> found = cache != null
-                    ? cache.Check(file, fileText, settingsKey, fs => Analyzer.Analyze(fileText, file, fs, rules: DocumentRules.ForProject(config?.Directory, fs)).Diagnostics)
-                    : Analyzer.Analyze(fileText, file, rules: DocumentRules.ForProject(config?.Directory)).Diagnostics;
-                var source = new SourceText(fileText);
                 // A file named on the command line is checked even if lint.exclude covers it.
-                LintRules.Apply(found, config, isExplicit ? null : file);
+                List<Diagnostic> found = checker.Problems(file, fileText, config, named: isExplicit);
+                var source = new SourceText(fileText);
                 foreach (Diagnostic d in found.OrderBy(d => d.Span.Start))
                 {
                     LinePosition pos = source.GetPosition(d.Span.Start);
@@ -207,8 +195,8 @@ namespace KScript.LanguageServer
                 }
             }
 
-            foreach ((string root, CheckCache cache) in caches) cache.Save(root);
-            int reused = caches.Values.Sum(c => c.Reused);
+            checker.Save();
+            int reused = checker.Reused;
             if (report != null) report.Files = files.Count;
             string summary = $"{files.Count} file{(files.Count == 1 ? string.Empty : "s")} checked{(reused > 0 ? $" ({reused} unchanged)" : string.Empty)}: {errors} error{(errors == 1 ? string.Empty : "s")}, {warnings} warning{(warnings == 1 ? string.Empty : "s")}.";
             bool failed = errors > 0 || (anyWarningsAsErrors && warnings > 0);
@@ -387,46 +375,6 @@ namespace KScript.LanguageServer
             return w.ToString();
         }
 
-        /// <summary>
-        /// The files a folder check covers. Files inside a project (below a kscript.json) follow its lint.include and
-        /// lint.exclude; other files are scripts, plus .html and .md pages when the folder looks like a site.
-        /// </summary>
-        private static IEnumerable<string> FilesIn(string folder, Dictionary<string, ProjectConfig> configs, TextWriter output)
-        {
-            // .html and .md files are pages only in a kscript serve site; elsewhere they are left alone.
-            bool site = IsSite(folder);
-            var projectByDir = new Dictionary<string, ProjectConfig>(StringComparer.Ordinal);
-
-            foreach (string f in Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
-            {
-                string dir = Path.GetDirectoryName(Path.GetFullPath(f));
-                if (!projectByDir.TryGetValue(dir, out ProjectConfig config))
-                {
-                    projectByDir[dir] = config = ConfigFor(dir, configs, output);
-                }
-
-                if (config != null)
-                {
-                    if (!config.IsExcluded(f) && config.IsIncluded(f))
-                    {
-                        yield return f;
-                    }
-                    continue;
-                }
-
-                // _templates/ holds `kscript make` templates ({{ }} placeholders), not runnable files.
-                if (Path.GetRelativePath(folder, f).Replace('\\', '/').Split('/').Contains("_templates"))
-                {
-                    continue;
-                }
-                if (IsScriptName(f)
-                    || (site && (f.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase))))
-                {
-                    yield return f;
-                }
-            }
-        }
-
         private static ProjectConfig ConfigFor(string path, Dictionary<string, ProjectConfig> cache, TextWriter output)
         {
             string file = ProjectConfig.Find(path);
@@ -446,16 +394,9 @@ namespace KScript.LanguageServer
             return config;
         }
 
-        /// <summary>The same markers the editor extension uses to spot a kscript serve site.</summary>
-        private static readonly string[] SiteMarkers = { "_components", "_layouts", "_layout.html", ProjectConfig.FileName };
+        private static bool IsScriptName(string f) => ProjectChecker.IsScriptName(f);
 
-        private static bool IsSite(string folder) =>
-            SiteMarkers.Any(m => Directory.Exists(Path.Combine(folder, m)) || File.Exists(Path.Combine(folder, m)));
-
-        private static bool IsScriptName(string f) => KScript.Syntax.Markup.ScriptFiles.IsScript(f);
-
-        private static bool IsPageName(string f) =>
-            f.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+        private static bool IsPageName(string f) => ProjectChecker.IsPageName(f);
 
         private static System.Text.Json.Nodes.JsonObject Also(this System.Text.Json.Nodes.JsonObject o, Action<System.Text.Json.Nodes.JsonObject> set)
         {
