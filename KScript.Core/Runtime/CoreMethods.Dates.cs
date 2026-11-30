@@ -77,6 +77,19 @@ namespace KScript.Runtime
             return months;
         }
 
+        /// <summary>Whole units from one date to another, cut toward zero: 23 hours is 0 days, 13 months is 1 year.</summary>
+        private static long WholeUnitsSince(DateTime from, DateTime to, string unit, CallContext c) => unit switch
+        {
+            "days" => (long)Math.Truncate(Elapsed(from, to).TotalDays),
+            "weeks" => (long)Math.Truncate(Elapsed(from, to).TotalDays / 7),
+            "months" => MonthsBetween(from, to),
+            "years" => MonthsBetween(from, to) / 12,
+            _ => throw c.Error($"{c.Display} counts days, weeks, months or years, not '{unit}'.", ErrorTypes.Argument),
+        };
+
+        /// <summary>The time from one date to another. Dates without an offset use local time.</summary>
+        internal static TimeSpan Elapsed(DateTime from, DateTime to) => new DateTimeOffset(to) - new DateTimeOffset(from);
+
         private static DateTime OtherDate(CallContext c, int i) =>
             Values.Unwrap(c.Need(i)) is DateTime other ? other : throw c.Error($"{c.Display} needs another date, such as @today(), but got {Values.Describe(c.Arg(i))}.", ErrorTypes.Type);
 
@@ -96,10 +109,8 @@ namespace KScript.Runtime
                 StartOf(D(t), c.Str(0), WeekStart(c, 1), c));
             p.Method(d, "end_of", $"unit: {CalendarUnits}, week_start?: {Weekdays}", "The last moment of the day, week, month, quarter or year the date is in: ->end_of(month) is 23:59:59 on its last day.", d, (t, c) =>
                 Next(StartOf(D(t), c.Str(0), WeekStart(c, 1), c), c.Str(0)).AddTicks(-1));
-            p.Method(d, "months_since", "other: date", "The whole calendar months from other to this date, negative when other is later: for billing periods.", KType.Number, (t, c) =>
-                (double)MonthsBetween(OtherDate(c, 0), D(t)));
-            p.Method(d, "years_since", "other: date", "The whole years from other to this date, negative when other is later: @today()->years_since($born) is an age.", KType.Number, (t, c) =>
-                (double)(MonthsBetween(OtherDate(c, 0), D(t)) / 12));
+            p.Method(d, "since", "other: date, in: days|weeks|months|years", "The whole days, weeks, months or years from other to this date, negative when other is later. Months and years count the way a birthday does: @today()->since($born, in: years) is an age. For the exact time between two dates, subtract them: $finish - $start is a duration.", KType.Number, (t, c) =>
+                (double)WholeUnitsSince(OtherDate(c, 0), D(t), c.Str(1), c));
             p.Method(d, "is_same", $"other: date, unit?: {CalendarUnits}", "True when both dates are in the same day (the default), week, month, quarter or year.", KType.Bool, (t, c) =>
             {
                 string unit = c.Str(1, "day");

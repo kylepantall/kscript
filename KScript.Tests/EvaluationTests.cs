@@ -32,7 +32,7 @@ public sealed class EvaluationTests : IDisposable
     [InlineData("<echo>{ match 5 { 1 => 'a' } ?? 'none' }</echo>", "none\n")]
     [InlineData("<echo>{ 'a' in { a: 1 } } { 'b' in null } { 'b' in 'abc' } { 2 in [1, 2] }</echo>", "true false true true\n")]
     [InlineData("<echo>{ ({ a: 1 } + { b: 2, a: 3 })->to_json() } { [1] + [2] } { 'a' + 1 } { 1 + 'a' }</echo>", "{\"a\":3,\"b\":2} 1, 2 a1 1a\n")]
-    [InlineData("<echo>{ @now() + 1 > @now() }</echo>", "true\n")]
+    [InlineData("<echo>{ @now() + 1d > @now() }</echo>", "true\n")]
     [InlineData("<echo>{ [1, 2][5] ?? 'n' } { [1, 2][-1] } { 'abc'[1] } { 'abc'[-1] } { 'abc'[9] ?? 'n' } { { a: 1 }['a'] }</echo>", "n 2 b c n 1\n")]
     [InlineData("<echo>{ $list->count() } { 'abc'->count() } { {a: 1}->count() }</echo>", "3 3 1\n")]
     [InlineData("<import package=\"KScript.Math\" as=\"m\" /><import path=\"lib.ks.xml\" as=\"lib\" /><echo>{ m.pi > 3 } { m.sqrt(16) } { lib.pi2 } { lib.helper() } { @lib.pi2 } { @m.sqrt(9) } { m.e > 2 }</echo>", "true 4 6.28 1 6.28 3 true\n")]

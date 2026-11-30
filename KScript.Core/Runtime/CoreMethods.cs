@@ -388,6 +388,13 @@ namespace KScript.Runtime
                 if (min > max) throw c.Error($"->clamp() needs min ({Values.FormatNumber(min)}) to be at most max ({Values.FormatNumber(max)}).", ErrorTypes.Argument);
                 return Math.Clamp(N(t), min, max);
             });
+            p.Method(n, "to_date", "", "Reads the number as a Unix timestamp, seconds since 1970-01-01 UTC: 1795996800->to_date() is 30 November 2026. ->timestamp() turns a date back into one.", KType.Date, (t, c) =>
+            {
+                double seconds = N(t);
+                // DateTimeOffset holds years 0001 to 9999.
+                if (double.IsNaN(seconds) || seconds < -62_135_596_800 || seconds > 253_402_300_799) throw c.Error($"{Values.ToStr(t)} is not a Unix timestamp (seconds since 1970).", ErrorTypes.Format);
+                return DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
+            });
             p.Method(n, "between", "min: number, max: number", "True when min ≤ the number ≤ max.", KType.Bool, (t, c) => N(t) >= c.Num(0) && N(t) <= c.Num(1));
             p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => N(t));
             p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => Math.Truncate(N(t)));
@@ -426,11 +433,6 @@ namespace KScript.Runtime
             p.Method(d, "subtract", CalendarCounts, "The date this many years, months, weeks and days earlier: ->subtract(days: 7). For hours and minutes, take away a duration: $date - 30m.", d, (t, c) => AddCalendar(D(t), c, -1));
             p.Method(d, "date", "", "The date at midnight.", d, (t, c) => D(t).Date);
             p.Method(d, "iso", "", "The date in ISO 8601 format.", KType.String, (t, c) => D(t).ToString("o", CultureInfo.InvariantCulture));
-            p.Method(d, "duration_since", "other: date", "The signed time from other to this date, as a duration. Dates without an offset use local time.", "duration", (t, c) =>
-            {
-                if (Values.Unwrap(c.Need(0)) is not DateTime other) throw c.Error("duration_since needs another date.", ErrorTypes.Type);
-                return DurationType.Of((new DateTimeOffset(D(t)) - new DateTimeOffset(other)).TotalSeconds);
-            });
             p.Method(d, "timestamp", "", "Seconds since 1970-01-01 UTC.", KType.Number, (t, c) => (double)new DateTimeOffset(D(t)).ToUnixTimeSeconds());
         }
 

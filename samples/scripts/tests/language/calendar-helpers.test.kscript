@@ -55,18 +55,18 @@ describe(name: 'Calendar helpers') {
 
   test(name: 'whole years and months count like birthdays') {
     born = '1990-12-01'->to_date()
-    expect('2026-11-19'->to_date()->years_since($born), same: 35)
-    expect('2026-12-01'->to_date()->years_since($born), same: 36)
+    expect('2026-11-19'->to_date()->since($born, in: years), same: 35)
+    expect('2026-12-01'->to_date()->since($born, in: years), same: 36)
     expect(
-      '2026-02-28'->to_date()->months_since('2026-01-31'->to_date()),
+      '2026-02-28'->to_date()->since('2026-01-31'->to_date(), in: months),
       same: 0
     )
     expect(
-      '2026-03-31'->to_date()->months_since('2026-01-31'->to_date()),
+      '2026-03-31'->to_date()->since('2026-01-31'->to_date(), in: months),
       same: 2
     )
     expect(
-      '2026-01-01'->to_date()->months_since('2026-03-01'->to_date()),
+      '2026-01-01'->to_date()->since('2026-03-01'->to_date(), in: months),
       same: -2
     )
     expect('2028-02-29'->to_date()->add(years: 1)->format(), same: '2029-02-28')
@@ -87,7 +87,7 @@ describe(name: 'Calendar helpers') {
   test(name: 'durations have days and minus') {
     stay: duration = 1d12h
     expect($stay.days, same: 1.5)
-    expect($stay->minus(12h), same: 1d)
+    expect($stay->subtract(12h), same: 1d)
     expect(@format_duration(1h30m, 'en'), same: '1 hour 30 minutes')
   }
 

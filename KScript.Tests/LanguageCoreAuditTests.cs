@@ -192,14 +192,45 @@ public sealed class LanguageCoreAuditTests : IDisposable
     [Theory]
     [InlineData("@today()->add(months: 1000000)")]
     [InlineData("@today()->add(days: 100000000000)")]
-    [InlineData("@today() + 100000000000")]
-    [InlineData("@today() - 100000000000")]
+    [InlineData("@today() + 4000000d")]
+    [InlineData("@today() - 4000000d")]
     public void A_date_moved_out_of_range_says_so_in_plain_words(string expression)
     {
         KScriptException error = Fails($"echo \"{{ {expression} }}\"");
         Assert.Equal("Argument", error.Type);
         Assert.Contains("years 1 to 9999", error.Message);
         Assert.DoesNotContain("Parameter", error.Message);
+    }
+
+    [Theory]
+    [InlineData("@today() + 1")]
+    [InlineData("@today() - 1")]
+    public void A_date_never_moves_by_a_plain_number(string expression)
+    {
+        KScriptException error = Fails($"echo \"{{ {expression} }}\"");
+        Assert.Equal("Type", error.Type);
+        Assert.Contains("A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1))", error.Message);
+    }
+
+    [Theory]
+    [InlineData("@today() + true", "not by a bool (true)")]
+    [InlineData("@today() - [1]", "not by a list")]
+    [InlineData("@today() + @today()", "not by a date")]
+    public void A_date_moves_only_by_a_duration(string expression, string says)
+    {
+        KScriptException error = Fails($"echo \"{{ {expression} }}\"");
+        Assert.Equal("Type", error.Type);
+        Assert.Contains("A date moves by a duration", error.Message);
+        Assert.Contains(says, error.Message);
+    }
+
+    [Fact]
+    public void A_date_moves_by_a_duration_and_a_unix_timestamp_reads_as_a_date()
+    {
+        // Noon UTC, so the day is the same in any machine's time zone.
+        Assert.Equal("2026-12-03 1796040000\n",
+            Run("d = 1796040000->to_date()\necho \"{ ($d + 3d)->format() } { $d->timestamp() }\""));
+        Assert.Equal("Format", Fails("echo \"{ 99999999999999->to_date() }\"").Type);
     }
 
     [Fact]

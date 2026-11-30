@@ -227,6 +227,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The name a variable is assigned by ($draft, $.draft), or null for anything else.</summary>
+        /// <summary>What a date was asked to move by, when it isn't a duration: a plain number, a bool (true), a list ([1])...</summary>
+        private static string DateMove(object by) =>
+            Values.Unwrap(by) is double ? Values.DatePlusNumber : Values.DateMovesOnlyByDuration(Values.Describe(by));
+
         private static string FieldName(ExprNode node) => node is VariableNode v ? v.Name : null;
 
         /// <summary>Assigns a value to the field a shorthand names: $draft, $.draft or $note.title.</summary>
@@ -963,11 +967,13 @@ namespace KScript.Runtime
                         return merged;
                     }
                     if (a is string || b is string) return Values.ToStr(a) + Values.ToStr(b);
-                    if (a is DateTime date && b is double days) return Values.ShiftDate(() => date.AddDays(days));
+                    // A duration moved the date already (the duration type's operators); nothing else does.
+                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return Values.ToNumber(a, $"'+'{where}") + Values.ToNumber(b, $"'+'{where}");
                 case "-":
-                    if (a is DateTime d1 && b is DateTime d2) return (d1 - d2).TotalDays;
-                    if (a is DateTime d3 && b is double n) return Values.ShiftDate(() => d3.AddDays(-n));
+                    // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
+                    if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
+                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return Values.ToNumber(a, $"'-'{where}") - Values.ToNumber(b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)

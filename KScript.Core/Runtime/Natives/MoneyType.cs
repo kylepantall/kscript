@@ -85,6 +85,8 @@ namespace KScript.Runtime
             m.Field("currency", "currency", "The currency the amount is in: GBP.", (t, _) => ((NativeText)t).Part("currency"), Let + "<echo>{ $x.currency.name }</echo>");
             m.Method("add", "other: money, rate?: number", "Adds another amount in this amount's currency. For a foreign amount, rate gives units of the receiving currency per unit of the other. Omitting rate uses the receiving amount's rates table, then @set_exchange_rate(), then the project's money.exchange_rates setting. The incoming amount rounds to the nearest minor unit, with ties away from zero.", "money", (t, c) => AddWithRate((NativeText)t, c),
                 Let + "<let name=\"euros\" type=\"money\" value=\"'EUR 5.00'\" />\n<echo>{ $x->add($euros, rate: 0.8) }</echo>");
+            m.Method("subtract", "other: money, rate?: number", "Takes another amount away, in this amount's currency, converting a foreign amount the same way ->add() does: rate, then the rates table, @set_exchange_rate() and money.exchange_rates.", "money", (t, c) => AddWithRate((NativeText)t, c, -1),
+                Let + "<let name=\"fee\" type=\"money\" value=\"'GBP 0.50'\" />\n<echo>{ $x->subtract($fee) }</echo>");
             m.Method("format", "locale?: string", "The amount written for a locale, or the current one: £10.00 in en, 10,00 £ in fr.", S, (t, c) =>
             {
                 string locale = c.Arg(0) is object l && Values.ToStr(l).Length > 0
@@ -222,22 +224,23 @@ namespace KScript.Runtime
         internal static decimal RequireRate(object value) => TryRate(value, out decimal rate) ? rate
             : throw new KScriptException("An exchange rate must be a positive finite number in decimal range.", ErrorTypes.Argument);
 
-        private NativeText AddWithRate(NativeText left, CallContext call)
+        /// <summary>->add() and, with a <paramref name="sign"/> of -1, ->subtract(): the other amount converted, then added or taken away.</summary>
+        private NativeText AddWithRate(NativeText left, CallContext call, int sign = 1)
         {
             object input = call.Arg(0, "other");
             if (Coerce(input) is not NativeText other)
-                throw new KScriptException($"->add() needs a money amount for other, but got {Values.Describe(input)}.", ErrorTypes.Type);
+                throw new KScriptException($"{call.Display} needs a money amount for other, but got {Values.Describe(input)}.", ErrorTypes.Type);
             decimal? rate = call.Has(1, "rate") ? RequireRate(call.Arg(1, "rate")) : null;
-            return Add(left, other, call.Host, call.Module?.Directory, rate);
+            return Add(left, sign < 0 ? Of(-Amount(other), other) : other, call.Host, call.Module?.Directory, rate, call.Display);
         }
 
-        private static NativeText Add(object left, object right, KScriptHost host, string directory, decimal? exchangeRate = null)
+        private static NativeText Add(object left, object right, KScriptHost host, string directory, decimal? exchangeRate = null, string display = "->add()")
         {
             decimal rate = 1m;
             if (Code(right) != Code(left))
                 rate = exchangeRate ?? IncomingRate((NativeText)left, (NativeText)right, host, directory);
             else if (exchangeRate.HasValue && exchangeRate.Value != 1)
-                throw new KScriptException($"The rate for ->add() must be 1 when both amounts are in {Code(left)}.", ErrorTypes.Argument);
+                throw new KScriptException($"The rate for {display} must be 1 when both amounts are in {Code(left)}.", ErrorTypes.Argument);
             int digits = Digits(left);
             BigInteger units = MinorUnits(Amount(left), 1m, digits) + MinorUnits(Amount(right), rate, digits);
             return Of(FromMinorUnits(units, digits), left);

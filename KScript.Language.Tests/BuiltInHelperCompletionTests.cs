@@ -84,7 +84,7 @@ namespace KScript.Language.Tests
         public void Dates_offer_their_calendar_methods_and_lists_do_not()
         {
             List<string> date = Labels("d = @today()\necho $d->‸");
-            foreach (string name in new[] { "start_of", "end_of", "add", "subtract", "months_since", "years_since", "is_same" })
+            foreach (string name in new[] { "start_of", "end_of", "add", "subtract", "since", "is_same" })
                 Assert.Contains(name, date);
             Assert.DoesNotContain("is_weekend", date);
             Assert.DoesNotContain("start_of", Labels("items = [1]\necho $items->‸"));
@@ -115,7 +115,7 @@ namespace KScript.Language.Tests
         public void Durations_uuids_and_urls_offer_their_new_members()
         {
             Assert.Contains("days", Labels("x: duration = 1h\necho $x.‸"));
-            Assert.Contains("minus", Labels("x: duration = 1h\necho $x->‸"));
+            Assert.Contains("subtract", Labels("x: duration = 1h\necho $x->‸"));
             Assert.Contains("timestamp", Labels("id = @uuid(v: 7)\necho $id.‸"));
             List<string> url = Labels("u: url = 'https://example.com'\necho $u->‸");
             Assert.Contains("with", url);

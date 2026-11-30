@@ -133,6 +133,20 @@ public class ExpressionTests
         Assert.Contains(message, Fails($"<echo>{{ @today(){call} }}</echo>").Message);
     }
 
+    [Theory]
+    [InlineData("'2026-11-19'->to_date()->since('1990-12-01'->to_date(), in: years)", "35")]
+    [InlineData("'2026-02-28'->to_date()->since('2026-01-31'->to_date(), in: months)", "0")]
+    [InlineData("'2026-01-15 23:00'->to_date()->since('2026-01-01'->to_date(), in: days)", "14")]
+    [InlineData("'2026-01-01'->to_date()->since('2026-01-16'->to_date(), in: weeks)", "-2")]
+    [InlineData("'2026-11-30 10:30'->to_date() - '2026-11-30 09:00'->to_date()", "1h30m")]
+    [InlineData("1h30m->add(45m)", "2h15m")]
+    [InlineData("1h30m->subtract(45m)", "45m")]
+    public void TimeBetweenAndLengthsAddUp(string expression, string expected)
+    {
+        Assert.Equal(expected, Eval(expression));
+    }
+
+
     [Fact]
     public void MembersAndIndexesCanBeAssigned()
     {

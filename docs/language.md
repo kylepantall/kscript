@@ -467,12 +467,21 @@ last_week = @today()->subtract(weeks: 1)
 meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
 ```
 
-`->months_since(other)` and `->years_since(other)` count whole months and years, as a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
+A date moves only by a duration. `$date + 1` is an error, because a plain number is seconds everywhere else, and so is adding a bool, a list or another date. Write the unit (`$date + 3d`). The one place a number stands for a date is a Unix timestamp, seconds since 1970, which `->to_date()` reads and `->timestamp()` gives back:
 
 ```kscript
+created = 1795996800->to_date()       // 2026-11-30 00:00 UTC
+seconds = $created->timestamp()       // 1795996800
+```
+
+Subtracting one date from another gives the exact time between them as a duration. `->since(other, in: unit)` counts whole days, weeks, months or years instead, the way a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
+
+```kscript
+start = '2026-11-30 09:00'->to_date()
+took = '2026-11-30 10:30'->to_date() - $start         // 1h30m
 born = '1990-12-01'->to_date()
-age = '2026-11-19'->to_date()->years_since($born)    // 35
-same = @today()->is_same(@now(), day)               // true
+age = '2026-11-19'->to_date()->since($born, in: years) // 35
+same = @today()->is_same(@now(), day)                  // true
 ```
 
 Now comes from the computer's clock, so in tests `@with_clock(date, fn)` fixes it for `@now()`, `@today()`, the fields above and `@format_relative()`.

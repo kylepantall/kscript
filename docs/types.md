@@ -159,7 +159,7 @@ echo "{ $pay } { $pay.brand }"
 
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
-| `duration` | A length of time: `1h30m`, `90s`, `2d`, ISO 8601 such as `PT1H30M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.days`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->plus(other)`, `->minus(other)` |
+| `duration` | A length of time: `1h30m`, `90s`, `2d`, ISO 8601 such as `PT1H30M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.days`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->add(other)`, `->subtract(other)` |
 | `date_format` | How a date is written: `dd-MM-yyyy`, `d MMMM yyyy` or `HH:mm`. Every letter must mean something, so `YYYY-DD` fails with a hint. See [date formats](#date-formats). | | `.tokens`, `.has_date`, `.has_time`, `.example`, `->format(date)`, `->parse(text)` |
 | `cron` | A cron schedule of five fields, or `@daily`, `@hourly` and the like. | Lowercased. | `->next(after?)`, `->next_times(count, after?)` |
 | `color` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` or a CSS colour name. | `#rrggbb`, or `#rrggbbaa` with transparency. | `->rgb()`, `->hex()`, `->css()`, `->mix(other, amount?)`, `->lighten(amount?)`, `->darken(amount?)`, `.luminance`, `->contrast_ratio(other)` |
@@ -170,7 +170,7 @@ echo "{ $pay } { $pay.brand }"
 | --- | --- | --- | --- |
 | `iban` | A bank account number, checked with its mod-97 digits. | Capitals without spaces. | `.country`, `->formatted()`, `.bban` |
 | `card` | A payment card number, checked with the Luhn digit. Like a password, it prints masked: `•••• 4242`, in logs and JSON too. | Spaces and dashes are dropped. | `.last4`, `.brand`, `->reveal()` |
-| `money` | An amount in a currency: `GBP 9.50`, `9.50 GBP`, `£9.50`, `$12` (USD), `€3.50`, `¥1200` (JPY). The decimal point is always `.`. | The code, a space and the currency's decimal places: `£9.5` is `GBP 9.50`. | `.amount`, `.currency`, `->format(locale?)`, `->add(other, rate?)`, `->split(parts)`, `->allocate(ratios)` |
+| `money` | An amount in a currency: `GBP 9.50`, `9.50 GBP`, `£9.50`, `$12` (USD), `€3.50`, `¥1200` (JPY). The decimal point is always `.`. | The code, a space and the currency's decimal places: `£9.5` is `GBP 9.50`. | `.amount`, `.currency`, `->format(locale?)`, `->add(other, rate?)`, `->subtract(other, rate?)`, `->split(parts)`, `->allocate(ratios)` |
 
 A compact amount such as `GBP1.0` is a money literal. Use an uppercase ISO currency code followed immediately by an amount. It works in assignments, lists and function arguments. For a negative amount, write `-GBP1.0`. An explicitly typed variable also accepts text such as `price: money = 'GBP 1.00'`.
 
@@ -201,7 +201,7 @@ You can also attach a quote to a particular balance with `price: money(rates: { 
 3. A rate registered with `@set_exchange_rate()` for this run.
 4. The project's `$config.money.exchange_rates` setting.
 
-`+`, `+=`, `->add()` and `money[]->total()` use the same rule. A list accumulates in its first amount's currency. Each incoming amount rounds to the receiving currency's smallest unit before addition, with ties rounded away from zero. A missing direction raises `Type`, even when the reverse or an indirect pair exists. Subtraction, comparison and division between two money amounts still require the same currency.
+`+`, `+=`, `->add()`, `->subtract()` and `money[]->total()` use the same rule. A list accumulates in its first amount's currency. Each incoming amount rounds to the receiving currency's smallest unit before addition, with ties rounded away from zero. A missing direction raises `Type`, even when the reverse or an indirect pair exists. Subtraction, comparison and division between two money amounts still require the same currency.
 
 ### Arguments for the newer types
 

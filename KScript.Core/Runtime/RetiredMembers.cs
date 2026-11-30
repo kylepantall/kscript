@@ -53,7 +53,14 @@ namespace KScript.Runtime
             ("date", "add_months", "Use ->add(months: n), or ->subtract(months: n) to go back.", null),
             ("date", "add_days", "Use ->add(days: n), or ->subtract(days: n) to go back.", null),
             ("date", "add_hours", "Add a duration: $date + 3h (or $date - 3h to go back).", null),
-            ("date", "add_minutes", "Add a duration: $date + 45m (or $date - 45m to go back).", null));
+            ("date", "add_minutes", "Add a duration: $date + 45m (or $date - 45m to go back).", null),
+            // One word for adding and taking away on every value that has them: dates, durations and money.
+            ("duration", "plus", "Use ->add(other), or +: 1h + 30m.", "add"),
+            ("duration", "minus", "Use ->subtract(other), or -: 1h - 15m.", "subtract"),
+            // The time between two dates is a duration from -; whole calendar units are ->since(other, in: unit).
+            ("date", "duration_since", "Subtract the dates: $date - $other is a duration.", null),
+            ("date", "months_since", "Use ->since(other, in: months).", null),
+            ("date", "years_since", "Use ->since(other, in: years).", null));
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>
         public static IEnumerable<RetiredInfo> Named(string name) =>

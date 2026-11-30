@@ -220,6 +220,10 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a url | `->with_query(values)` | `->with(query: values)`; `->without(query, fragment)` drops whole parts |
 | a date | `->add_years(n)`, `->add_months(n)`, `->add_days(n)` | `->add(years: n, months: n, days: n)`, with `weeks:` too; `->subtract(...)` goes back |
 | a date | `->add_hours(n)`, `->add_minutes(n)` | a duration: `$date + 3h`, `$date - 45m` |
+| a date | `->duration_since(other)` | `$date - $other`, which is a duration |
+| a date | `->months_since(other)`, `->years_since(other)` | `->since(other, in: months)`, `->since(other, in: years)` (also `days` and `weeks`) |
+| a date | `$date + 1`, `$date - 1` (days), `$a - $b` (a number of days) | `$date + 1d` or `->add(days: 1)`; `$a - $b` is now a duration |
+| a duration | `->plus(other)`, `->minus(other)` | `->add(other)`, `->subtract(other)` |
 | json | `->parse()` | `->json()` |
 
 ## The command line

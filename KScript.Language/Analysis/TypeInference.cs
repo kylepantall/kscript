@@ -298,6 +298,9 @@ namespace KScript.Language.Analysis
                                     return l;
                                 }
                                 return l.Type == KType.Number && r.Type == KType.Number ? new TypeShape(KType.Number) : TypeShape.Unknown;
+                            case "-" when l.Type == KType.Date && r.Type == KType.Date:
+                                // $finish - $start is the time between them (Interpreter: a duration).
+                                return ShapeOfTypeName("duration");
                             case "*" when l.Type == KType.String:
                                 // 'ab' * 3 repeats the text.
                                 return new TypeShape(KType.String);
