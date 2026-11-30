@@ -175,5 +175,65 @@ namespace KScript.Language.Features
             return receiver.Fields.TryGetValue(key, out FieldInfo field) && field.ValueType is string type
                 ? new ExpectedValueSlot(type, InMap: true, IsField: true, Shape: field.Shape) : null;
         }
+
+        /// <summary>
+        /// A key in a map written for a record type (<c>files: NoteFile[] = [{ ‸ }]</c>, <c>file: NoteFile = { name: 'a', ‸ }</c>):
+        /// the type's fields not written yet, each inserted as <c>name: </c>. Null anywhere else.
+        /// </summary>
+        private List<CompletionItem> RecordKeyCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code || offset == 0) return null;
+            string text = analysis.Source.Text;
+            int wordStart = WordStart(text, offset);
+            int before = wordStart;
+            while (before > 0 && char.IsWhiteSpace(text[before - 1])) before--;
+            if (before == 0 || text[before - 1] is not ('{' or ',')) return null;
+            // The brace that opens this map: straight before, or the one the comma's map opened.
+            int line = text.LastIndexOf('\n', before - 1);
+            MarkupElement element = analysis.Markup.FindElementAt(before - 1);
+            int from = element?.Span.Start ?? Math.Max(0, line);
+            List<Token> tokens = Lexer.Tokenize(text, from, before);
+            int depth = 0, open = -1;
+            for (int i = tokens.Count - 1; i >= 0 && open < 0; i--)
+            {
+                Token t = tokens[i];
+                if (t.Is("]") || t.Is("}") || t.Is(")")) depth++;
+                else if (t.Is("[") || t.Is("(")) { if (depth == 0) return null; depth--; }
+                else if (t.Is("{")) { if (depth == 0) open = i; else depth--; }
+            }
+            if (open < 0) return null;
+            int brace = tokens[open].Span.Start;
+            int valueStart = brace;
+            if (ExpectedSlotAt(analysis, valueStart) is not ExpectedValueSlot slot) return null;
+            TypeRef type = TypeRef.Parse(slot.Type);
+            if (type == null || type.ListDepth > 0) return null;
+            TypeShape record = slot.Shape?.Fields.Count > 0 ? slot.Shape : analysis.ScopeAt(offset).Lookup(type.Name, offset)?.Shape.Instance;
+            if (record == null || record.Fields.Count == 0 || record.RefinementBase != null) return null;
+            // Keys this map already has, at its own level.
+            var written = new HashSet<string>(StringComparer.Ordinal);
+            int level = 0;
+            for (int i = open + 1; i < tokens.Count; i++)
+            {
+                Token t = tokens[i];
+                if (t.Is("[") || t.Is("{") || t.Is("(")) level++;
+                else if (t.Is("]") || t.Is("}") || t.Is(")")) level--;
+                else if (level == 0 && t.Kind is TokenKind.Identifier or TokenKind.String && i + 1 < tokens.Count && tokens[i + 1].Is(":")
+                    && (tokens[i - 1].Is("{") || tokens[i - 1].Is(",")))
+                    written.Add(t.Kind == TokenKind.String ? t.Text.Trim('\'', '"') : t.Text);
+            }
+            TextSpan replace = TextSpan.FromBounds(wordStart, offset);
+            return record.Fields.Values.Where(f => !written.Contains(f.Name)).Select((f, i) => new CompletionItem
+            {
+                Label = f.Name,
+                Kind = CompletionKind.Field,
+                Detail = f.DeclaredType ?? f.Shape?.Display(),
+                Documentation = f.Description ?? $"A field of {record.Name ?? type.Name}.",
+                InsertText = f.Name + ": ",
+                FilterText = f.Name,
+                ReplaceSpan = replace,
+                SortText = "000" + i.ToString("D4"),
+                SuggestAgain = true,
+            }).ToList();
+        }
     }
 }

@@ -99,7 +99,9 @@ namespace KScript.Runtime
                     // /docs/start, and /blog/ (which reads as a regex)
                     return true;
                 case MemberNode { NullSafe: false } member when kind is "word" or "slash":
-                    // example.com, api.example.co.uk
+                    // example.com, api.example.co.uk; but NoteColor.yellow names a declared type's member.
+                    if (member.Target is IdentifierNode owner && scope != null && scope.TryGet(owner.Name, out object declared) && declared is IDeclaredType)
+                        return false;
                     return IsRawPart(member.Target, kind, scope, module);
                 case BinaryNode { Operator: "." } dots when kind != "handle":
                     // 1.4.2 and 10.0.0.1: numbers joined by dots are never arithmetic.

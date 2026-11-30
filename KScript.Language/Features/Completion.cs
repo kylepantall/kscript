@@ -47,6 +47,7 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
             if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
             {
@@ -1429,7 +1430,8 @@ namespace KScript.Language.Features
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);
             if (TypeRef.Parse(slot.Type)?.Optional == true && !items.Any(i => i.Label == "null"))
                 items.Add(new CompletionItem { Label = "null", Kind = CompletionKind.Value, ReplaceSpan = replace, SortText = "001null" });
-            if (EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type))
+            if (EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type)
+                || (slot.IsField && SplitType(slot.Type).Name == KType.Bool && items.Count > 0))
                 return items;
             if (slot.IsField && new TypeInference(Catalog, analysis).TypeNamed(slot.Type, offset) is { Type: not KType.Any })
             {
