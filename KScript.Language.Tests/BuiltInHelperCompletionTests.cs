@@ -115,7 +115,7 @@ namespace KScript.Language.Tests
         public void Durations_uuids_and_urls_offer_their_new_members()
         {
             Assert.Contains("days", Labels("x: duration = 1h\necho $x.‸"));
-            Assert.Contains("minus", Labels("x: duration = 1h\necho $x->‸"));
+            Assert.Contains("subtract", Labels("x: duration = 1h\necho $x->‸"));
             Assert.Contains("timestamp", Labels("id = @uuid(v: 7)\necho $id.‸"));
             List<string> url = Labels("u: url = 'https://example.com'\necho $u->‸");
             Assert.Contains("with", url);
