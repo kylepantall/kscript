@@ -233,9 +233,9 @@ namespace KScript.Syntax.Markup
                     $"Write {quoted}", new TextChange(written, quoted));
                 yield break;
             }
-            if (attr.Quote == '\0' && a.Kind == AttributeKind.Bool && text is "yes" or "no" or "on" or "off" or "y" or "n" or "1" or "0")
+            if (attr.Quote == '\0' && a.Kind == AttributeKind.Bool && text is not ("true" or "false") && CodeArguments.IsBoolWord(text))
             {
-                string word = text is "yes" or "on" or "y" or "1" ? "true" : "false";
+                string word = FlagText.IsYes(text) ? "true" : "false";
                 yield return new OldSpelling(written, DiagnosticCodes.BoolWords,
                     $"Write {word}: booleans are true and false everywhere in .kscript.",
                     $"Write {word}", new TextChange(written, word));
@@ -345,12 +345,7 @@ namespace KScript.Syntax.Markup
             {
                 string value = text.Substring(line.Span.Start, line.Span.Length).Trim();
                 bool? flag = attributeOf(line.Name)?.Kind != AttributeKind.Bool ? null
-                    : value.ToLowerInvariant() switch
-                    {
-                        "yes" or "y" or "true" or "1" or "on" => true,
-                        "no" or "n" or "false" or "0" or "off" => false,
-                        _ => null,
-                    };
+                    : value.Length == 0 ? null : FlagText.Read(value);
                 options.Add(flag == true ? line.Name : flag == false ? line.Name + ": false" : line.Name + ": " + value);
             }
             return (lines, options);
