@@ -46,6 +46,15 @@ namespace KScript.Language.Analysis
         public string Name { get; init; }
 
         /// <summary>
+        /// The type as the source writes it when that says more than <see cref="Type"/>: <c>int</c> or <c>float</c> for
+        /// a number, an enum's name (<c>Status</c>) for its text. Shown by <see cref="Display"/> in place of the type.
+        /// </summary>
+        public string Spelling { get; init; }
+
+        /// <summary>The enum this text is a member of (<c>status: Status</c>), or null.</summary>
+        public Symbol Enum { get; init; }
+
+        /// <summary>
         /// True when the type was written (<c>person: int</c>, <c>type="string"</c>), so the value is held to it: a
         /// declared number has no string methods, though a number that merely came from somewhere may be text.
         /// </summary>
@@ -110,8 +119,8 @@ namespace KScript.Language.Analysis
         private TypeShape element;
 
         /// <summary>
-        /// The shape written like a type: <c>string</c>, <c>list&lt;number&gt;</c>, <c>{ name: string, age: number }</c>
-        /// or <c>list&lt;{ name: string }&gt;</c>. Deep or wide maps are cut short with <c>…</c>.
+        /// The shape written like a type, as the source would: <c>string</c>, <c>number[]</c>,
+        /// <c>{ name: string, age: number }</c> or <c>{ name: string }[]</c>. Deep or wide maps are cut short with <c>…</c>.
         /// </summary>
         public string Display(int depth = 0)
         {
@@ -119,9 +128,13 @@ namespace KScript.Language.Analysis
             {
                 return Type == KType.Type ? (Kind == KType.Model ? "model " : "type ") + Name : Type == KType.Query ? "query of " + Name : Name;
             }
+            if (Spelling != null)
+            {
+                return Spelling;
+            }
             if (Type == KType.List)
             {
-                return Element == null || Element.Type == KType.Any ? "list" : $"list<{Element.Display(depth + 1)}>";
+                return Element == null || Element.Type == KType.Any ? "list" : ListOf(Element.Display(depth + 1));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -136,6 +149,10 @@ namespace KScript.Language.Analysis
             return Type;
         }
 
+        /// <summary>A list of <paramref name="item"/> as source writes it: <c>TodoItem[]</c>, <c>(model User)[]</c>.</summary>
+        private static string ListOf(string item) =>
+            item.Contains(' ') && !item.StartsWith('{') ? "(" + item + ")[]" : item + "[]";
+
         /// <summary>
         /// Like <see cref="Display"/>, but a map with several fields is spread over lines, for hovers:
         /// <code>{
@@ -146,13 +163,15 @@ namespace KScript.Language.Analysis
         public string Pretty(string indent = "", int depth = 0)
         {
             string flat = Display();
+            if (Type == KType.List && Element != null && Name == null && depth < 3)
+            {
+                // Spread as its items are: a list of wide maps is a wide map followed by [].
+                string item = Element.Pretty(indent, depth + 1);
+                return item.Contains('\n') ? ListOf(item) : flat;
+            }
             if (flat.Length <= 48 || depth >= 3 || Name != null)
             {
                 return flat;
-            }
-            if (Type == KType.List && Element != null)
-            {
-                return "list<" + Element.Pretty(indent, depth + 1) + ">";
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -177,7 +196,7 @@ namespace KScript.Language.Analysis
             }
             if (Type == KType.List && Element != null)
             {
-                return "list<" + Element.Brief(width - 6) + ">";
+                return ListOf(Element.Brief(width - 2));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -275,6 +294,12 @@ namespace KScript.Language.Analysis
 
         /// <summary>For a derived type: how a bare word for it reads ("word", "handle"), or null.</summary>
         internal string RawText { get; init; }
+
+        /// <summary>
+        /// True for a field of a type, model or job brought into scope by name inside its methods; its declaration is
+        /// the field's own line, which already says its type.
+        /// </summary>
+        public bool IsField { get; init; }
 
         /// <summary>For a parameter with no type of its own: true when its type comes from what every call in the file passes.</summary>
         public bool TypeFromCalls { get; internal set; }
@@ -468,14 +493,21 @@ namespace KScript.Language.Analysis
         /// <summary>The innermost scope containing the offset.</summary>
         public Scope Innermost(int offset)
         {
+            // Sibling scopes can overlap (a statement's own scope beside a lambda's, both under the function body), so
+            // the innermost is the smallest one found down any child that holds the offset.
+            Scope best = this;
             foreach (Scope child in Children)
             {
                 if (child.Span.Contains(offset))
                 {
-                    return child.Innermost(offset);
+                    Scope found = child.Innermost(offset);
+                    if (best == this || found.Span.Length < best.Span.Length)
+                    {
+                        best = found;
+                    }
                 }
             }
-            return this;
+            return best;
         }
     }
 

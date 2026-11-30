@@ -47,6 +47,7 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
             if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
             {
@@ -1163,6 +1164,13 @@ namespace KScript.Language.Features
                 items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
             }
 
+            if (target is IdentifierNode named && analysis.ScopeAt(region.Source.ToSource(named.Span.Start))
+                    .Lookup(named.Name, region.Source.ToSource(named.Span.Start))?.EnumValues != null)
+            {
+                // Status->: an enum's values are fixed, so the map methods that make a changed copy aren't offered.
+                items.RemoveAll(i => i.Kind == CompletionKind.Method && EnumHidesMethods.Contains(i.Label));
+            }
+
             if (pipe)
             {
                 items.AddRange(analysis.VisibleFunctions(replace.Start)
@@ -1180,6 +1188,12 @@ namespace KScript.Language.Features
             }
             return items;
         }
+
+        /// <summary>The map methods an enum doesn't offer: each builds a changed map, and an enum's values are fixed.</summary>
+        private static readonly HashSet<string> EnumHidesMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "set", "remove", "merge", "deep_merge", "pick", "omit",
+        };
 
         /// <summary>
         /// True when <paramref name="target"/> is a call whose result has no known type. A variable of no known type
@@ -1429,7 +1443,8 @@ namespace KScript.Language.Features
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);
             if (TypeRef.Parse(slot.Type)?.Optional == true && !items.Any(i => i.Label == "null"))
                 items.Add(new CompletionItem { Label = "null", Kind = CompletionKind.Value, ReplaceSpan = replace, SortText = "001null" });
-            if (EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type))
+            if (EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type)
+                || (slot.IsField && SplitType(slot.Type).Name == KType.Bool && items.Count > 0))
                 return items;
             if (slot.IsField && new TypeInference(Catalog, analysis).TypeNamed(slot.Type, offset) is { Type: not KType.Any })
             {

@@ -1,0 +1,2 @@
+/// Where a post is in its life.
+enum Status { draft, published, archived }

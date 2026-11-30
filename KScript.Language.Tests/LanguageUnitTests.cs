@@ -73,8 +73,10 @@ namespace KScript.Language.Tests
         {
             var list = new TypeShape(KType.List) { Element = new TypeShape(KType.Map) };
             foreach (string f in new[] { "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf" }) list.Element.Fields[f] = new FieldInfo(f, new TypeShape(KType.String), null);
-            Assert.StartsWith("list<{ alpha", list.Brief(30));
-            Assert.StartsWith("list<{\n", list.Pretty());
+            Assert.StartsWith("{ alpha", list.Brief(30));
+            Assert.EndsWith(", … }[]", list.Brief(30));
+            Assert.StartsWith("{\n", list.Pretty());
+            Assert.EndsWith("}[]", list.Pretty());
 
             var named = new TypeShape(new string('t', 60));
             Assert.Equal(named.Display(), named.Brief());
@@ -88,7 +90,7 @@ namespace KScript.Language.Tests
         [InlineData("{ a: 'x' }['a']", "string")]
         [InlineData("'abc'[0]", "any")]
         [InlineData("1 |> fn(x) => $x", "any")]
-        [InlineData("[1] + [2]", "list<number>")]
+        [InlineData("[1] + [2]", "number[]")]
         public void Expressions_have_types(string expression, string type)
         {
             DocumentAnalysis a = Analyze(Script($"<let name=\"v\" value=\"{expression}\" /><echo>{{$v}}</echo>"));

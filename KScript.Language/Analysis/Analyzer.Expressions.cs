@@ -193,6 +193,12 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case BinaryNode { Operator: "==" or "!=" or "===" or "!==" } equality:
+                    AnalyzeExpr(equality.Left, region, scope, ExprContext.Value);
+                    AnalyzeExpr(equality.Right, region, scope, ExprContext.Value);
+                    CheckEqualityKinds(equality, region);
+                    return;
+
                 case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } unquoted when UnquotedWords(unquoted, region, scope) is List<IdentifierNode> words:
                     ReportUnquotedText(unquoted, words, region);
                     return;
@@ -974,6 +980,16 @@ namespace KScript.Language.Analysis
 
         private void CheckField(MemberNode member, ExpressionRegion region)
         {
+            // NoteColor.purple: an enum's members are its words.
+            if (member.Target is IdentifierNode owner && member.Name.Length > 0
+                && region.Scope.Lookup(owner.Name, region.Source.ToSource(owner.Span.Start)) is { EnumValues: List<string> words }
+                && !words.Contains(member.Name, StringComparer.Ordinal))
+            {
+                TextSpan wordSpan = region.Source.ToSource(member.NameSpan);
+                Report(wordSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                    $"{owner.Name} has no '{member.Name}'. Use one of: {string.Join(", ", words)}.", SuggestFix(wordSpan, member.Name, words, n => n));
+                return;
+            }
             TypeShape target = Infer(member.Target, region);
             CheckRecordField(target, member, region);
             CheckMapField(target, member, region);

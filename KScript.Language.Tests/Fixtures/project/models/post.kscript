@@ -1,0 +1,17 @@
+import KScript.Data
+import "../types/status.kscript"
+import "../types/tag.kscript"
+import "../types/link.kscript"
+
+/// A post someone wrote.
+model Post(index: [author]) extends Timestamps, SoftDeletes {
+  author: string(min: 1, max: 80)
+  title: string(max: 200) = ''
+  body: string(max: 10000) = ''
+  rank: int(min: 0) = 1
+  score: number(min: 0) = 0
+  status: Status = 'draft'
+  tags: Tag[] = []
+  links: Link[] = []
+  comments: Comment[]
+}

@@ -189,6 +189,15 @@ namespace KScript.Language.Analysis
                     if (declared == ComponentScript.StyleContract && shape.Type != KType.Any && shape.Type != ComponentScript.StyleContract)
                         Report(region.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                             "Returning a ComponentStyle requires a CSS or KScript CSS fence (css or ks.css).");
+                    if (declared is not (null or ComponentScript.Contract or ComponentScript.StyleContract) && typeFallbacks == null)
+                    {
+                        // fn score(): Status => 'nope': what a function returns must be what it says it returns.
+                        string context = $"(the function returns {declared})";
+                        if (AssignProblem(shape, declared) is string problem)
+                            Report(region.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This function returns {declared}, but {problem}.");
+                        else
+                            CheckTypedLiteral(region.Parse.Root, declared, region.Source, null, 0, context);
+                    }
                     shapes.Add(shape);
                 }
             }

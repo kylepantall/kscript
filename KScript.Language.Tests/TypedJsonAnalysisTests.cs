@@ -101,32 +101,32 @@ namespace KScript.Language.Tests
             Assert.Equal("Repo", repo.Shape.Instance.Pretty());
             Assert.Equal(new[] { "name", "stars", "owner", "topics", "visibility", "label", "note" }, repo.Shape.Instance.Fields.Keys);
             Assert.Equal("User", repo.Shape.Instance.Fields["owner"].Shape.Display());
-            Assert.Equal("list<string>", repo.Shape.Instance.Fields["topics"].Shape.Display());
+            Assert.Equal("string[]", repo.Shape.Instance.Fields["topics"].Shape.Display());
             Assert.Equal("string", repo.Shape.Instance.Fields["visibility"].Shape.Display());
             Assert.Equal("string", repo.Shape.Instance.Fields["label"].Shape.Display());
             Assert.Equal("Stars. Read from stargazers_count.", repo.Shape.Instance.Fields["stars"].Description);
             Assert.Equal("Worked out from the other fields.", repo.Shape.Instance.Fields["label"].Description);
             Assert.Equal("Free text.", repo.Shape.Instance.Fields["note"].Description);
             Assert.Equal("Optional.", a.Symbols.First(s => s.Name == "User").Shape.Instance.Fields["avatar_url"].Description);
-            Assert.StartsWith("A repository.\n\ntype Repo {\n  name: string\n  stars: number\n  owner: User\n", repo.Description);
+            Assert.StartsWith("A repository.\n\ntype Repo {\n  name: string\n  stars: int\n  owner: User\n", repo.Description);
             Assert.True(repo.Shape.Instance.Closed);
         }
 
         [Theory]
         [InlineData("<let name=\"r\" value=\"Repo({})\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"Repo([{}])\" />", "list<Repo>")]
+        [InlineData("<let name=\"r\" value=\"Repo([{}])\" />", "Repo[]")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'{}' |> json(as: Repo)\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'Repo[]')\" />", "list<Repo>")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "list<list<number>>")]
+        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'Repo[]')\" />", "Repo[]")]
+        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "int[][]")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: User)\" />", "User")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: 'Nope')\" />", "any")]
         [InlineData("<let name=\"r\" value=\"'{}'->json()\" />", "any")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: 3)\" />", "any")]
         [InlineData("<let name=\"r\" type=\"Repo\" value=\"{}\" />", "Repo")]
-        [InlineData("<let name=\"r\" type=\"Repo[]?\" value=\"[]\" />", "list<Repo>")]
-        [InlineData("<let name=\"r\" type=\"Visibility\" value=\"'public'\" />", "string")]
+        [InlineData("<let name=\"r\" type=\"Repo[]?\" value=\"[]\" />", "Repo[]")]
+        [InlineData("<let name=\"r\" type=\"Visibility\" value=\"'public'\" />", "Visibility")]
         [InlineData("<let name=\"r\" type=\"date\" value=\"@now()\" />", "date")]
         [InlineData("<let name=\"r\" type=\"bool\" value=\"1\" />", "bool")]
         [InlineData("<let name=\"r\" type=\"map\" value=\"{}\" />", "map")]
@@ -146,9 +146,9 @@ namespace KScript.Language.Tests
         public void ResponsesAndFilesMapToTypes()
         {
             Assert.Equal("User", Show(Open("<import package=\"KScript.Net\" />\n" + Types + "<let name=\"r\" value=\"@api('https://x')->json(as: User)\" />"), "r"));
-            Assert.Equal("list<User>", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json', as: User)\" />"), "r"));
+            Assert.Equal("User[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json', as: User)\" />"), "r"));
             Assert.Equal("User", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json($path, as: User)\" />"), "r"));
-            Assert.Equal("list<{ login: string, id: number }>", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json')\" />"), "r"));
+            Assert.Equal("{ login: string, id: number }[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json')\" />"), "r"));
             Assert.Equal("User", Show(Open(Types + "<let name=\"r\" value=\"'{}' |> json(as: User)\" />"), "r"));
         }
 
@@ -157,7 +157,7 @@ namespace KScript.Language.Tests
         {
             const string storage = "<import package=\"KScript.Storage\" />\n" + Types;
             Assert.Equal("User", Show(Open(storage + "<let name=\"r\" value=\"@storage()->read_json('user.json', as: User)\" />"), "r"));
-            Assert.Equal("list<User>", Show(Open(storage + "<let name=\"r\" value=\"@storage() |> read_json('users.json', [], 'User[]')\" />"), "r"));
+            Assert.Equal("User[]", Show(Open(storage + "<let name=\"r\" value=\"@storage() |> read_json('users.json', [], 'User[]')\" />"), "r"));
             Assert.Contains("User", Labels(storage + "<echo>{ @storage()->read_json('user.json', as: ‸) }</echo>"));
             AssertClean(Open(storage + "<echo>{ @storage()->read_json('user.json', default: null, as: User).login }</echo>"));
         }
@@ -248,7 +248,7 @@ namespace KScript.Language.Tests
             DocumentAnalysis a = Open(Types + "<fn name=\"f\" params=\"r: Repo, rs: Repo[], v: Visibility\" value=\"$r.stars\" />\n<echo>{ @f({}, [], public) }</echo>");
             AssertClean(a);
             Assert.Equal("Repo", a.Symbols.First(s => s.Name == "r").Shape.Display());
-            Assert.Equal("list<Repo>", a.Symbols.First(s => s.Name == "rs").Shape.Display());
+            Assert.Equal("Repo[]", a.Symbols.First(s => s.Name == "rs").Shape.Display());
         }
 
         [Theory]
@@ -304,7 +304,7 @@ namespace KScript.Language.Tests
             AssertClean(a);
             TypeShape p = a.Symbols.First(s => s.Name == "P").Shape.Instance;
             Assert.Equal("string", p.Fields["both"].Shape.Display());
-            Assert.Equal("number", p.Fields["typed"].Shape.Display());
+            Assert.Equal("int", p.Fields["typed"].Shape.Display());
             AssertClean(Open("<field name=\"loose\" value=\"1\" />".Replace("<field", "<type name=\"Q\"><field").Replace("/>", "/></type>")));
         }
 

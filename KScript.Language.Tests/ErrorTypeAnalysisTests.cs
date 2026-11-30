@@ -196,7 +196,7 @@ namespace KScript.Language.Tests
             string hover = Service.GetHover(Service.Analyze(text, DocPath), offset).Markdown;
             Assert.Contains("Nothing has that id.", hover);
             Assert.Contains("error PersonNotFound extends NotFound (status 404) {", hover);
-            Assert.Contains("id: number", hover);
+            Assert.Contains("id: int", hover);
             (text, offset) = WithCaret(Declarations + "error Child extends OutOfStock\nthrow Ch‸ild(item: 'x')");
             Assert.Contains("error Child extends OutOfStock (status 409) {", Service.GetHover(Service.Analyze(text, DocPath), offset).Markdown);
             (text, offset) = WithCaret(Declarations + "throw Pl‸ain()");

@@ -528,6 +528,13 @@ namespace KScript.Language.Analysis
             if (IsModelElement(e)) CheckModelHooks(e);
             CheckMethodContract(e, instance);
             // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
+            // A field's default is worked out before the record exists, so the fields aren't variables there. Its scope is
+            // made first, so the editor finds it (not the type's) at a default.
+            foreach (MarkupElement field in e.ChildElements.SelectMany(c => c.Name == CodeParser.ConstructWord ? c.ChildElements : new[] { c }))
+            {
+                if (IsKScriptElementName(field, "field") && field.GetAttribute("default")?.Value is DecodedText fieldDefault)
+                    fieldDefaultScopes[field] = new Scope(inner, fieldDefault.SourceSpan);
+            }
             Scope typeScope = new Scope(inner, e.Span);
             if (instance != null)
             {
@@ -637,7 +644,8 @@ namespace KScript.Language.Analysis
 
         private void DeclareImplicit(Scope scope, string name, TypeShape shape, string description, MarkupElement e, TextSpan? declaration = null)
         {
-            Symbol symbol = new Symbol { Name = name, Kind = SymbolKind.Parameter, Shape = shape, Description = description, DeclaringElement = e, DeclarationSpan = declaration ?? default };
+            // Only fields pass a declaration: the line in the type that names them.
+            Symbol symbol = new Symbol { Name = name, Kind = SymbolKind.Parameter, Shape = shape, Description = description, DeclaringElement = e, DeclarationSpan = declaration ?? default, IsField = declaration != null };
             result.Symbols.Add(symbol);
             scope.Declare(symbol, e.Span.Start);
         }
@@ -736,9 +744,21 @@ namespace KScript.Language.Analysis
         /// A &lt;field&gt; inside a &lt;type&gt;. Its value="..." is worked out from the other fields, so they are in scope
         /// there as variables; default="..." is not.
         /// </summary>
+        /// <summary>The scope of each field default, beside (not inside) its type's, so the fields aren't seen there.</summary>
+        private readonly Dictionary<MarkupElement, Scope> fieldDefaultScopes = new Dictionary<MarkupElement, Scope>();
+
         private void AnalyzeField(MarkupElement e, ElementInfo info, Scope scope)
         {
-            AnalyzeAttributes(e, info, scope, skip: "value");
+            // default="..." is a value of the field's type: raw words (yellow for an enum) are read as the type, and a
+            // literal that can't be the type (an enum word it doesn't have) is an error at the default.
+            MarkupAttribute fieldDefault = e.GetAttribute("default");
+            if (fieldDefault?.Value != null)
+            {
+                Scope defaultScope = fieldDefaultScopes.TryGetValue(e, out Scope own) ? own : scope;
+                if (!CheckTypedValue(fieldDefault.Value, e.GetAttributeValue("type")?.Trim(), defaultScope, e.Span.Start) && info.GetAttribute("default") is AttributeInfo defaultInfo)
+                    AnalyzeAttribute(e, fieldDefault, defaultInfo, defaultScope);
+            }
+            AnalyzeAttributes(e, info, scope, skip: "value", skipToo: "default");
             MarkupAttribute name = e.GetAttribute("name");
             if (name?.Value != null)
             {
@@ -773,7 +793,7 @@ namespace KScript.Language.Analysis
             TypeShape record = result.DeclaredTypes.TryGetValue(e.Parent as MarkupElement ?? e, out TypeShape t) ? t : null;
             foreach (FieldInfo f in record?.Fields.Values ?? Enumerable.Empty<FieldInfo>())
             {
-                Symbol symbol = new Symbol { Name = f.Name, Kind = SymbolKind.Parameter, Shape = f.Shape, Description = f.Description ?? $"The {f.Name} field.", DeclaringElement = e, DeclarationSpan = f.Declaration ?? default };
+                Symbol symbol = new Symbol { Name = f.Name, Kind = SymbolKind.Parameter, Shape = f.Shape, Description = f.Description ?? $"The {f.Name} field.", DeclaringElement = e, DeclarationSpan = f.Declaration ?? default, IsField = true };
                 result.Symbols.Add(symbol);
                 fieldScope.Declare(symbol, e.Span.Start);
             }

@@ -1,0 +1,5 @@
+/// What the new-post form sends.
+type NewPost {
+  title: string
+  author: string
+}

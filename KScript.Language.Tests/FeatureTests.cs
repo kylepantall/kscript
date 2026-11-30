@@ -225,7 +225,7 @@ namespace KScript.Language.Tests
         public void HoverShowsInferredTypes()
         {
             HoverResult hover = HoverAt(Script("<let name=\"xs\" value=\"[1, 2]\" /><echo>$x‸s</echo>"));
-            Assert.Contains("list", hover.Markdown);
+            Assert.Contains("$xs: number[]", hover.Markdown);
         }
 
         [Fact]
