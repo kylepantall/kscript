@@ -714,6 +714,8 @@ namespace KScript.Syntax.Markup
         {
             int open = pos++;
             bool first = true;
+            // True at the start and after a comma: an argument goes here, so another comma has nothing before it.
+            bool awaiting = true;
             while (true)
             {
                 SkipTrivia(newlines: true);
@@ -729,16 +731,21 @@ namespace KScript.Syntax.Markup
                 }
                 if (text[pos] == ',')
                 {
+                    if (awaiting)
+                        Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, Commas.Empty,
+                            new QuickFix(Commas.RemoveFix, new TextChange(new TextSpan(pos, 1), string.Empty)));
+                    awaiting = true;
                     int after = pos + 1;
                     while (after < text.Length && text[after] is ' ' or '\t') after++;
                     if (after < text.Length && text[after] == ')')
-                        Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, ExpressionParser.TrailingComma,
-                            new QuickFix("Remove the comma", new TextChange(TextSpan.FromBounds(pos, after), string.Empty)));
+                        Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, Commas.Trailing,
+                            new QuickFix(Commas.RemoveFix, new TextChange(TextSpan.FromBounds(pos, after), string.Empty)));
                     pos++;
                     continue;
                 }
 
                 int nameStart = pos;
+                awaiting = false;
                 bool wasFirst = first;
                 first = false;
                 if (wasFirst && CodeArguments.Positional(e.Name) is string positional && !StartsNamedArgument())
@@ -793,7 +800,8 @@ namespace KScript.Syntax.Markup
                         (int s, int end) = ReadExpression(Stop.Argument, recoverModelList: modelList);
                         if (end == s)
                         {
-                            Error(new TextSpan(pos, 0), DiagnosticCodes.InvalidAttribute, $"Write a value for {name}.");
+                            // On the name, so the squiggle is seen: auto: ) has nothing after the colon to underline.
+                            Error(nameSpan, DiagnosticCodes.InvalidAttribute, $"Write a value for {name}, or remove the colon if {name} is a flag.");
                         }
                         AddAttribute(e, name, DecodedText.Plain(text.Substring(s, end - s), s), TextSpan.FromBounds(nameStart, end), nameSpan, '\0');
                         e.Attributes[e.Attributes.Count - 1].IsArgument = true;

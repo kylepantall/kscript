@@ -372,6 +372,10 @@ namespace KScript.Syntax
         /// <summary>The message for either form of script: an expression doesn't know which file it is in.</summary>
         public Wording Words { get; }
         public string Code { get; }
+
+        /// <summary>True when the fix is to remove the text at <see cref="Span"/>, such as a comma out of place.</summary>
+        public bool RemovesText { get; init; }
+
         public override string ToString() => $"{Span}: {Message}";
     }
 
