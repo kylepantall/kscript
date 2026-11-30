@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string Colours = "PR 6: colours from the analysis";
         private const string DataConfig = "PR 8: migrations and config";
 
         private static readonly string[] StatusValues = { "draft", "published", "archived" };
@@ -146,10 +145,10 @@ namespace KScript.Language.Tests.Editor
             S("rename-function", Lib, "fn score(seed: int)", "fn sc‸ore(seed: int)", Renames(2)),
 
             // Colours.
-            S("named-argument-colour", Lib, "fn list(author: string) => Post->where(author: $author)", "fn list(author: string) => Post->where(‸author: $author)", Colours("author: $author", SemanticTokenType.Parameter)).Until(Colours),
-            S("model-receiver-colour", Lib, "fn list(author: string) => Post->where", "fn list(author: string) => ‸Post->where", Colours("Post", SemanticTokenType.Type)).Until(Colours),
-            S("tokens-never-overlap", Controller, null, null, TokensDoNotOverlap()).Until(Colours),
-            S("migration-calls-coloured", Migration, "    Index(columns: [author])", "    ‸Index(columns: [author])", Colours("Index", SemanticTokenType.Function)).Until(Colours),
+            S("named-argument-colour", Lib, "fn list(author: string) => Post->where(author: $author)", "fn list(author: string) => Post->where(‸author: $author)", Colours("author: $author", SemanticTokenType.Property)),
+            S("model-receiver-colour", Lib, "fn list(author: string) => Post->where", "fn list(author: string) => ‸Post->where", Colours("Post", SemanticTokenType.Type)),
+            S("tokens-never-overlap", Controller, null, null, TokensDoNotOverlap()),
+            S("migration-calls-coloured", Migration, "    Index(columns: [author])", "    ‸Index(columns: [author])", Colours("Index", SemanticTokenType.Function)),
 
             // Inlay hints.
             S("no-hint-on-typed-field", Post, "  tags: Tag[] = []", "  ta‸gs: Tag[] = []", HintsNothing()),
