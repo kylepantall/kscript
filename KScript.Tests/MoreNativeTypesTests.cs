@@ -123,7 +123,7 @@ public class MoreNativeTypesTests
     [InlineData("l: locale = 'fr-FR'\necho \"{ $l.language } { $l.region } { $l.name }\"", "fr FR French (France)")]
     [InlineData("l: locale = 'de-DE'\necho \"{ $l->format(1234.5) }\"", "1.234,5")]
     [InlineData("z: timezone = 'Europe/London'\necho \"{ $z->offset('2026-07-01'->to_date()) } { $z->offset('2026-01-01'->to_date()) } { $z->is_dst('2026-07-01'->to_date()) } { $z->convert('2026-07-01T12:00:00Z'->to_date())->format('HH:mm') }\"", "+01:00 +00:00 true 13:00")]
-    [InlineData("d: duration = '1h30m'\necho \"{ $d.seconds } { $d.minutes } { $d.hours } { $d->iso() } { $d->plus('45m') } { $d->after('2026-11-21T09:00:00'->to_date())->format('HH:mm') } { $d->before('2026-11-21T09:00:00'->to_date())->format('HH:mm') }\"", "5400 90 1.5 PT1H30M 2h15m 10:30 07:30")]
+    [InlineData("d: duration = '1h30m'\necho \"{ $d.seconds } { $d.minutes } { $d.hours } { $d->iso() } { $d->add('45m') } { $d->after('2026-11-21T09:00:00'->to_date())->format('HH:mm') } { $d->before('2026-11-21T09:00:00'->to_date())->format('HH:mm') }\"", "5400 90 1.5 PT1H30M 2h15m 10:30 07:30")]
     [InlineData("c: cron = '0 9 * * mon-fri'\necho \"{ $c->next('2026-11-21T10:00:00'->to_date())->format('ddd HH:mm') } { $c->next_times(2, '2026-11-23T10:00:00'->to_date())->map(fn(t) => $t->format('ddd')) }\"", "Mon 09:00 Tue, Wed")]
     [InlineData("c: cron = '@hourly'\necho \"{ $c->next('2026-11-21T10:20:00'->to_date())->format('HH:mm') }\"", "11:00")]
     [InlineData("c: color = '#ff8800'\necho \"{ $c->rgb().g } { $c->mix('#0000ff') } { $c->lighten(0.5) } { $c->darken() } { $c.luminance } { $c->contrast_ratio('white') }\"", "136 #804480 #ffc480 #cc6d00 0.3887 2.39")]

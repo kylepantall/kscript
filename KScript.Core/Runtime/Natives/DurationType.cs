@@ -49,9 +49,10 @@ namespace KScript.Runtime
              .Binary("/", D, N, D, "The length split into equal parts: 1h / 4 is 15m.", (a, b) => Of(Seconds(a) / Divisor((double)b)))
              .Binary("/", D, D, N, "How many times the second length fits in the first: 1h / 15m is 4.", (a, b) => Seconds(a) / Divisor(Seconds(b)))
              .Binary("%", D, D, D, "What is left over after the second length fits in the first as many times as it can: 1h10m % 30m is 10m.", (a, b) => Of(Seconds(a) % Divisor(Seconds(b))))
-             .Binary("+", T, D, T, "The date this long after: @now() + 1h.", (a, b) => ((DateTime)a).AddSeconds(Seconds(b)))
-             .Binary("+", D, T, T, "The date this long after: 1h + @now().", (a, b) => ((DateTime)b).AddSeconds(Seconds(a)))
-             .Binary("-", T, D, T, "The date this long before: @now() - 1d.", (a, b) => ((DateTime)a).AddSeconds(-Seconds(b)))
+             .Binary("+", T, D, T, "The date this long after: @now() + 1h.", (a, b) => Values.ShiftDate(() => ((DateTime)a).AddSeconds(Seconds(b))))
+             .Binary("+", D, T, T, "The date this long after: 1h + @now().", (a, b) => Values.ShiftDate(() => ((DateTime)b).AddSeconds(Seconds(a))))
+             .Binary("-", T, D, T, "The date this long before: @now() - 1d.", (a, b) => Values.ShiftDate(() => ((DateTime)a).AddSeconds(-Seconds(b))))
+             .Binary("-", T, T, D, "The time from the second date to the first, as a duration: $finish - $start. Negative when the second is later; dates without an offset use local time.", (a, b) => Of(CorePackage.Elapsed((DateTime)b, (DateTime)a).TotalSeconds))
              .Negate(D, "The same length the other way: -1h.", v => Of(-Seconds(v)))
              .Range(T, D, "Dates from the start up to (not including) the end, a step apart: $monday..$saturday step 1d. Without a step, a day apart.", DateRange)
              .Falsy("0s is false; every other length is true.", v => Seconds(v) == 0);
@@ -72,13 +73,14 @@ namespace KScript.Runtime
                 Let + "<echo>{ $x->after('2026-11-21T09:00:00'->to_date()) }</echo>");
             m.Method("before", "time?: date", "The time this long before a date, or before now.", KType.Date, (t, c) => (c.Arg(0) is DateTime d ? d : DateTime.Now).AddSeconds(-Seconds(t)),
                 Let + "<echo>{ $x->before('2026-11-21T09:00:00'->to_date()) }</echo>");
-            m.Method("plus", "other: duration", "The two lengths added: 1h + 30m is 1h30m.", "duration", (t, c) =>
-                Of(Seconds(t) + Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"plus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
-                Let + "<echo>{ $x->plus(45m) }</echo>");
-            m.Method("minus", "other: duration", "The second length taken from this one: 1h30m minus 45m is 45m.", "duration", (t, c) =>
-                Of(Seconds(t) - Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"minus needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type))),
-                Let + "<echo>{ $x->minus(45m) }</echo>");
+            m.Method("add", "other: duration", "The two lengths added: 1h30m->add(45m) is 2h15m, the same as 1h30m + 45m.", "duration", (t, c) => Of(Seconds(t) + OtherLength(c)),
+                Let + "<echo>{ $x->add(45m) }</echo>");
+            m.Method("subtract", "other: duration", "The second length taken from this one: 1h30m->subtract(45m) is 45m, the same as 1h30m - 45m.", "duration", (t, c) => Of(Seconds(t) - OtherLength(c)),
+                Let + "<echo>{ $x->subtract(45m) }</echo>");
         }
+
+        private double OtherLength(CallContext c) =>
+            Seconds(Coerce(c.Arg(0)) ?? throw new KScriptException($"{c.Display} needs a duration, such as 30m, not {Values.Describe(c.Arg(0))}.", ErrorTypes.Type));
 
         protected override void DeclareListMembers(NativeListMembers l)
         {

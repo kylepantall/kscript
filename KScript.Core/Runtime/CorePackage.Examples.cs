@@ -16,7 +16,6 @@ namespace KScript.Runtime
                 ("map->pick", "<echo>{ { name: 'Ada', active: true }->pick(['name']) }</echo>"),
                 ("map->omit", "<echo>{ { name: 'Ada', active: true }->omit(['active']) }</echo>"),
                 ("map->deep_merge", "<echo>{ { nav: { order: 1 } }->deep_merge({ nav: { label: 'Home' } }) }</echo>"),
-                ("date->duration_since", "<echo>{ '2025-01-01T10:00:00Z'->to_date()->duration_since('2025-01-01T09:00:00Z'->to_date()) }</echo>"),
                 ("string->strip_prefix", "<echo>{ 'draft-notes'->strip_prefix('draft-') }</echo>"),
                 ("string->strip_suffix", "<echo>{ 'notes.md'->strip_suffix('.md') }</echo>"),
                 ("string->normalize_unicode", "<echo>{ ('e' + @char_of(769))->normalize_unicode() }</echo>"),

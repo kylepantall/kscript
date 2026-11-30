@@ -117,9 +117,9 @@ public class NativeOperatorsCronTimezoneColorTests
     [InlineData("d = '2026-11-21T09:00:00'->to_date()\necho ($d - 1d)->format('yyyy-MM-dd HH:mm')", "2026-11-20 09:00")]
     [InlineData("d = '2026-11-21T09:00:00'->to_date()\necho (2h + $d)->format('yyyy-MM-dd HH:mm')", "2026-11-21 11:00")]
     [InlineData("d = '2026-11-21T09:00:00'->to_date()\nx: duration = '45m'\necho ($d + $x)->format('HH:mm')", "09:45")]
-    [InlineData("a = '2026-11-21'->to_date()\nb = '2026-11-24'->to_date()\necho $b - $a", "3")]
-    [InlineData("a = '2026-11-21T00:00:00'->to_date()\nb = '2026-11-21T12:00:00'->to_date()\necho $b - $a", "0.5")]
-    public void DatesMoveByDurationsAndDatesSubtractToDays(string code, string expected) => Assert.Equal(expected, Code(code));
+    [InlineData("a = '2026-11-21'->to_date()\nb = '2026-11-24'->to_date()\necho $b - $a", "3d")]
+    [InlineData("a = '2026-11-21T00:00:00'->to_date()\nb = '2026-11-21T12:00:00'->to_date()\necho $b - $a", "12h")]
+    public void DatesMoveByDurationsAndDatesSubtractToDurations(string code, string expected) => Assert.Equal(expected, Code(code));
 
     [Theory]
     [InlineData("a = '2026-11-21T09:00:00'->to_date()\nb = '2026-11-21T12:00:00'->to_date()\necho ($a..$b step 1h)->map(fn(t) => $t->format('HH:mm'))", "09:00, 10:00, 11:00")]

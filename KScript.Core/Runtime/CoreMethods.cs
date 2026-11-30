@@ -426,11 +426,6 @@ namespace KScript.Runtime
             p.Method(d, "subtract", CalendarCounts, "The date this many years, months, weeks and days earlier: ->subtract(days: 7). For hours and minutes, take away a duration: $date - 30m.", d, (t, c) => AddCalendar(D(t), c, -1));
             p.Method(d, "date", "", "The date at midnight.", d, (t, c) => D(t).Date);
             p.Method(d, "iso", "", "The date in ISO 8601 format.", KType.String, (t, c) => D(t).ToString("o", CultureInfo.InvariantCulture));
-            p.Method(d, "duration_since", "other: date", "The signed time from other to this date, as a duration. Dates without an offset use local time.", "duration", (t, c) =>
-            {
-                if (Values.Unwrap(c.Need(0)) is not DateTime other) throw c.Error("duration_since needs another date.", ErrorTypes.Type);
-                return DurationType.Of((new DateTimeOffset(D(t)) - new DateTimeOffset(other)).TotalSeconds);
-            });
             p.Method(d, "timestamp", "", "Seconds since 1970-01-01 UTC.", KType.Number, (t, c) => (double)new DateTimeOffset(D(t)).ToUnixTimeSeconds());
         }
 

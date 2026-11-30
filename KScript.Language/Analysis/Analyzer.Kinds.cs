@@ -98,6 +98,11 @@ namespace KScript.Language.Analysis
         private void CheckArithmetic(BinaryNode binary, ExpressionRegion region)
         {
             string op = binary.Operator;
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date && Infer(binary.Right, region).Type == KType.Number)
+            {
+                Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, KScript.Runtime.Values.DatePlusNumber);
+                return;
+            }
             if (CheckNativeArithmetic(binary, region))
             {
                 return;

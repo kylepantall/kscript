@@ -274,6 +274,12 @@ namespace KScript.Runtime
             return Dates.TryRead(text, out date);
         }
 
+        /// <summary>
+        /// Why <c>$date + 1</c> stops: a plain number is seconds everywhere else, so a date never moves by one and the
+        /// unit is always written. The runtime and the editor say it in these words.
+        /// </summary>
+        public const string DatePlusNumber = "A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by a plain number.";
+
         /// <summary>Moves a date, or says so when the result is outside the years a date can hold.</summary>
         public static DateTime ShiftDate(Func<DateTime> shift)
         {

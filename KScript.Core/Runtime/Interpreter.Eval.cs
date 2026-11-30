@@ -963,11 +963,10 @@ namespace KScript.Runtime
                         return merged;
                     }
                     if (a is string || b is string) return Values.ToStr(a) + Values.ToStr(b);
-                    if (a is DateTime date && b is double days) return Values.ShiftDate(() => date.AddDays(days));
+                    if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
                     return Values.ToNumber(a, $"'+'{where}") + Values.ToNumber(b, $"'+'{where}");
                 case "-":
-                    if (a is DateTime d1 && b is DateTime d2) return (d1 - d2).TotalDays;
-                    if (a is DateTime d3 && b is double n) return Values.ShiftDate(() => d3.AddDays(-n));
+                    if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
                     return Values.ToNumber(a, $"'-'{where}") - Values.ToNumber(b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)

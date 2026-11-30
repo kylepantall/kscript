@@ -115,13 +115,13 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("echo 30s->plus('soon')")]
-        [InlineData("echo 30s->plus([1])")]
+        [InlineData("echo 30s->add('soon')")]
+        [InlineData("echo 30s->add([1])")]
         public void A_declared_type_is_converted_with_one_message(string call)
         {
             KScriptException error = Assert.Throws<KScriptException>(() =>
                 new Interpreter(KScriptHost.ForText(new StringWriter())).RunText(call, Path.Combine(Path.GetTempPath(), "binding.kscript")));
-            Assert.Contains("'other' of ->plus() needs a duration", error.Message);
+            Assert.Contains("'other' of ->add() needs a duration", error.Message);
         }
     }
 }
