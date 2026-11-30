@@ -523,7 +523,8 @@ namespace KScript.Language.Analysis
                 shape = symbol?.EnumValues != null ? EnumMember(symbol, depth == 0)
                     : symbol?.Shape.Type == KType.Type ? symbol.Shape.Instance
                     // An <enum> declared further down, or before its scope is walked, is still a string.
-                    : result.Markup.DescendantElements().Any(e => e.Name == "enum" && e.GetAttributeValue("name")?.Trim() == t) ? new TypeShape(KType.String)
+                    : result.Markup.DescendantElements().FirstOrDefault(e => e.Name == "enum" && e.GetAttributeValue("name")?.Trim() == t) is KScript.Syntax.Markup.MarkupElement declaredEnum
+                        ? new TypeShape(KType.String) { ValueChoices = EnumWordsOf(declaredEnum) }
                     : null;
             }
             for (int i = 0; i < depth && shape != null; i++)
@@ -531,6 +532,13 @@ namespace KScript.Language.Analysis
                 shape = new TypeShape(KType.List) { Element = shape };
             }
             return shape;
+        }
+
+        /// <summary>The words an &lt;enum&gt; element lists, or null when it lists none.</summary>
+        private static IReadOnlyList<string> EnumWordsOf(KScript.Syntax.Markup.MarkupElement e)
+        {
+            List<string> words = (e.GetAttributeValue("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            return words.Count > 0 ? words : null;
         }
 
         /// <summary>A value of an enum: text that is one of its members, shown as the enum's name (<c>Status</c>).</summary>

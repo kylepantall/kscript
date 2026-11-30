@@ -209,6 +209,9 @@ namespace KScript.Language.Analysis
                             Report(region.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This function returns {declared}, but {problem}.");
                         else
                             CheckTypedLiteral(region.Parse.Root, declared, region.Source, null, 0, context);
+                        // return '‸': completion offers what the function returns.
+                        if (region.Parse.Root is LiteralNode { Kind: LiteralKind.String, Template: null } returnedText)
+                            result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(returnedText.Span), declared));
                     }
                     shapes.Add(shape);
                 }

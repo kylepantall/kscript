@@ -33,21 +33,27 @@ namespace KScript.Language.Analysis
             }
         }
 
-        /// <summary>
-        /// <c>Get(path: /posts/{author}/{post_id}, to: @posts.show)</c> for <c>fn show(author, id)</c>: a controller
-        /// parameter with no default that neither the path nor the request gives, which the route can never fill.
-        /// </summary>
-        private void CheckRouteTarget(MarkupElement route, MarkupAttribute to, Scope scope)
+        /// <summary>The function a route's <c>to:</c> names (<c>@show</c>, <c>@posts.show</c>), or null.</summary>
+        internal static Symbol RouteFunction(MarkupElement route, MarkupAttribute to, Scope scope)
         {
-            string target = to.ValueText.Trim().TrimStart('@');
-            string[] parts = target.Split('.');
+            if (to?.Value == null || scope == null) return null;
+            string[] parts = to.ValueText.Trim().TrimStart('@').Split('.');
             Symbol fn = parts.Length switch
             {
                 1 => scope.Lookup(parts[0], route.Span.Start),
                 2 => scope.Lookup(parts[0], route.Span.Start) is { Kind: SymbolKind.Import } alias && alias.Members.TryGetValue(parts[1], out Symbol member) ? member : null,
                 _ => null,
             };
-            if (fn is not { Kind: SymbolKind.Function }) return;
+            return fn is { Kind: SymbolKind.Function } ? fn : null;
+        }
+
+        /// <summary>
+        /// <c>Get(path: /posts/{author}/{post_id}, to: @posts.show)</c> for <c>fn show(author, id)</c>: a controller
+        /// parameter with no default that neither the path nor the request gives, which the route can never fill.
+        /// </summary>
+        private void CheckRouteTarget(MarkupElement route, MarkupAttribute to, Scope scope)
+        {
+            if (RouteFunction(route, to, scope) is not Symbol fn) return;
             string path = route.GetAttributeValue("path");
             foreach (MarkupElement group in route.Ancestors().Where(parent => ElementInfo.BareName(parent.Name) is "Routes" or "Group"))
                 path = RoutePattern.Join(group.GetAttributeValue("prefix"), path);

@@ -235,6 +235,7 @@ namespace KScript.Language.Analysis
                     {
                         if (!ReferenceEquals(child, match.Subject)) AnalyzeExpr(child, region, arms, ExprContext.Value);
                     }
+                    CheckMatchArmChoices(match, region);
                     return;
                 }
 
@@ -244,6 +245,27 @@ namespace KScript.Language.Analysis
                         AnalyzeExpr(child, region, scope, ExprContext.Value);
                     }
                     return;
+            }
+        }
+
+        /// <summary>
+        /// <c>match $post.status { 'drat' =&gt; ... }</c>: an arm's text matches a value that can only be some words (an
+        /// enum, a word union) only when it is one of them. Completion offers the words where an arm's text goes.
+        /// </summary>
+        private void CheckMatchArmChoices(MatchNode match, ExpressionRegion region)
+        {
+            if (match.Subject == null || Infer(match.Subject, region) is not { ValueChoices: { Count: > 0 } choices } shape) return;
+            string written = region.Source.Value.Substring(match.Subject.Span.Start, match.Subject.Span.Length).Trim();
+            foreach (LiteralNode text in match.Arms.SelectMany(a => a.Patterns).OfType<LiteralNode>().Where(l => l.Kind == LiteralKind.String && l.Template == null))
+            {
+                TextSpan span = region.Source.ToSource(text.Span);
+                result.ExpectedTypes.Add(new ExpectedType(span, shape.Display(), choices, shape));
+                if (choices.Contains(text.Value, StringComparer.Ordinal)) continue;
+                string close = Suggestions.Closest(text.Value, choices);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                    $"'{text.Value}' isn't one of {written}'s values, so this arm never matches. Use one of: {string.Join(", ", choices)}."
+                    + (close != null ? $" Did you mean {close}?" : string.Empty),
+                    close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
             }
         }
 
@@ -272,14 +294,24 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>@view('post'): a view the project's views folder doesn't have, named with the closest one.</summary>
-        private void CheckViewName(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region)
+        private void CheckViewName(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region, TextSpan callSpan)
         {
-            if (!result.ReadsDisk || arguments.FirstOrDefault(a => a.Name is null or "name")?.Value is not LiteralNode { Kind: LiteralKind.String, Template: null } literal
-                || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root
+            if (!result.ReadsDisk || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root
                 || ViewInputs.ViewNames(root, files) is not List<string> views)
             {
                 return;
             }
+            string source = result.Source.Text;
+            int open = callSpan.End;
+            while (open < source.Length && source[open] is ' ' or '\t') open++;
+            if (arguments.Count == 0 && open < source.Length && source[open] == '(')
+            {
+                // @view(‸): the name goes here, so completion offers the views (quoted) before anything is typed.
+                int at = open + 1;
+                result.ExpectedTypes.Add(new ExpectedType(new TextSpan(at, 0), "view", views.Select(v => "'" + v + "'").ToList()));
+                return;
+            }
+            if (arguments.FirstOrDefault(a => a.Name is null or "name")?.Value is not LiteralNode { Kind: LiteralKind.String, Template: null } literal) return;
             TextSpan span = region.Source.ToSource(literal.Span);
             // The views are the values the name takes, so completion offers them.
             result.ExpectedTypes.Add(new ExpectedType(span, "view", views));
@@ -288,6 +320,39 @@ namespace KScript.Language.Analysis
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                 $"There's no view '{literal.Value}' in the views folder." + (close != null ? $" Did you mean {close}?" : views.Count > 0 ? $" Its views are: {string.Join(", ", views.Take(10))}." : string.Empty),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, "'" + close + "'")) });
+        }
+
+        /// <summary>
+        /// <c>@env('‸')</c>: the names the project's .env files set, so completion offers them. A name they don't set
+        /// isn't an error: the machine's environment may set it.
+        /// </summary>
+        private void NoteEnvNames(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region, TextSpan callSpan)
+        {
+            if (!result.ReadsDisk || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root) return;
+            var names = new List<string>();
+            foreach (string file in files.ListFiles(root, ".env*").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                string text;
+                try { text = files.ReadText(file); }
+                catch (IOException) { continue; }
+                foreach (string line in (text ?? string.Empty).Split('\n'))
+                {
+                    string t = line.Trim();
+                    if (t.StartsWith("export ", StringComparison.Ordinal)) t = t.Substring(7).TrimStart();
+                    int eq = t.IndexOf('=');
+                    if (t.Length == 0 || t[0] == '#' || eq <= 0) continue;
+                    string name = t.Substring(0, eq).Trim();
+                    if (name.All(c => char.IsLetterOrDigit(c) || c == '_') && !names.Contains(name)) names.Add(name);
+                }
+            }
+            if (names.Count == 0) return;
+            string source = result.Source.Text;
+            int open = callSpan.End;
+            while (open < source.Length && source[open] is ' ' or '\t') open++;
+            if (arguments.Count == 0 && open < source.Length && source[open] == '(')
+                result.ExpectedTypes.Add(new ExpectedType(new TextSpan(open + 1, 0), "env", names.Select(n => "'" + n + "'").ToList()));
+            else if (arguments.FirstOrDefault(a => a.Name is null or "name")?.Value is LiteralNode { Kind: LiteralKind.String, Template: null } literal)
+                result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(literal.Span), "env", names));
         }
 
         /// <summary>
@@ -589,7 +654,8 @@ namespace KScript.Language.Analysis
                 ReferenceSqlValues(arguments, region, scope);
             }
             if (count < 0) return;
-            if (command.Name == "view" && command.Package == "KScript.Http") CheckViewName(arguments, region);
+            if (command.Name == "view" && command.Package == "KScript.Http") CheckViewName(arguments, region, callSpan);
+            if (command.Name == "env") NoteEnvNames(arguments, region, callSpan);
             if (command.Role == CallableRole.Inject) CheckInject(arguments, region, callSpan);
             if (command.Role == CallableRole.Ability) CheckAbility(arguments, region);
             // A piped value fills the first parameter: one declared as nonempty text is checked as it would be in its place.

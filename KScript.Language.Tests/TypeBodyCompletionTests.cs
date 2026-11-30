@@ -50,6 +50,19 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AModelsExtraOptionAndBasesAreSuggested()
+        {
+            const string import = "import KScript.Data\n\n";
+            Assert.Contains("extra", Labels(import + "model Note(‸) {\n}\n"));
+            Assert.Equal(new[] { "drop", "keep", "error" }, Labels(import + "model Note(extra: ‸) {\n}\n"));
+            Assert.Equal(new[] { "drop", "keep", "error" }, Labels(import + "model Note(extra: '‸') {\n}\n"));
+            List<string> bases = Labels(import + "model Note extends ‸ {\n  title: string\n}\n");
+            Assert.Contains("Timestamps", bases);
+            Assert.Contains("SoftDeletes", bases);
+            Assert.DoesNotContain("auto_create", bases);
+        }
+
+        [Fact]
         public void AListInAModelsBracketsSuggestsItsFields()
         {
             const string import = "import KScript.Data\n\n";

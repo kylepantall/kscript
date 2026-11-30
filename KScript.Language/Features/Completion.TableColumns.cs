@@ -56,14 +56,46 @@ namespace KScript.Language.Features
         /// </summary>
         private List<CompletionItem> EnumColumnValueCompletions(DocumentAnalysis analysis, Cursor cursor)
         {
-            if (!cursor.InAttributeValue || cursor.Attribute is not { Name: "values", Value: DecodedText value } || cursor.TagElement == null) return null;
+            if (!cursor.InAttributeValue && EmptyDefaultAt(analysis, cursor) is MarkupElement column)
+            {
+                // default: ‸ at the end of a line, before anything is written: the words, quoted.
+                return ColumnValues.Of(column, analysis.RootScope) is List<string> listed && ColumnNames.Unquote(column.GetAttributeValue("type")) == "enum"
+                    ? listed.Select((w, i) => new CompletionItem
+                    {
+                        Label = w, Kind = CompletionKind.Value, Detail = "enum value", InsertText = "'" + w + "'", FilterText = w,
+                        ReplaceSpan = new TextSpan(cursor.Offset, 0), SortText = i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
+                    }).ToList()
+                    : null;
+            }
+            if (!cursor.InAttributeValue || cursor.Attribute is not { Name: "values" or "default", Value: DecodedText value } || cursor.TagElement == null) return null;
             ElementInfo info = Catalog.GetElement(cursor.TagElement.Name) ?? Catalog.GetElement(ElementInfo.BareName(cursor.TagElement.Name));
             if (info?.Package != "KScript.Data" || info.GetAttribute("values") is not { IsNameList: true } attribute || info.GetAttribute("references") == null) return null;
+            if (cursor.Attribute.Name == "default")
+            {
+                // default: one of the column's words: its values: list, the enum values: names, or the model field's enum.
+                if (ColumnNames.Unquote(cursor.TagElement.GetAttributeValue("type")) != "enum") return null;
+                List<string> words = ColumnValues.Of(cursor.TagElement, analysis.RootScope)
+                    ?? ColumnNames.ModelColumnAt(cursor.TagElement, analysis.Path, out _)?.Words?.ToList();
+                int at = value.FromSource(cursor.Offset);
+                if (words == null || at < 0 || at > value.Value.Length) return null;
+                return NameItems(analysis, value, at, info.GetAttribute("default"), words.Select(w => (w, (string)"enum value")), "enum value", rows: false);
+            }
             if (ColumnNames.ModelColumnAt(cursor.TagElement, analysis.Path, out _) is not { Words: not null } model) return null;
             int local = value.FromSource(cursor.Offset);
             if (local < 0 || local > value.Value.Length) return null;
             string type = ColumnNames.FieldType(model);
             return NameItems(analysis, value, local, attribute, model.Words.Select(w => (w, type)), type, rows: false);
+        }
+
+        /// <summary>The migration column whose <c>default:</c> is written with nothing after it yet, the caret after the colon; null otherwise.</summary>
+        private MarkupElement EmptyDefaultAt(DocumentAnalysis analysis, Cursor cursor)
+        {
+            MarkupElement e = cursor.TagElement ?? analysis.Markup.FindElementAt(cursor.Offset);
+            if (e?.GetAttribute("default") is not { } attribute || attribute.Value != null && attribute.ValueText.Trim().Length > 0) return null;
+            ElementInfo info = Catalog.GetElement(e.Name) ?? Catalog.GetElement(ElementInfo.BareName(e.Name));
+            if (info?.Package != "KScript.Data" || info.GetAttribute("references") == null || attribute.NameSpan.End > cursor.Offset) return null;
+            string between = analysis.Source.Text.Substring(attribute.NameSpan.End, cursor.Offset - attribute.NameSpan.End);
+            return between.TrimStart().StartsWith(':') && between.Trim() == ":" ? e : null;
         }
 
         /// <summary>
@@ -73,13 +105,26 @@ namespace KScript.Language.Features
         private List<CompletionItem> DbTableCompletions(DocumentAnalysis analysis, ExpressionRegion region, int index)
         {
             (ExprNode node, ArgumentList args) = InnermostCall(region, index);
-            if (node is not CommandCallNode call || !InQuotedText(region, index)) return null;
-            string name = call.Name.Substring(call.Name.LastIndexOf('.') + 1);
-            int source = region.Source.ToSource(call.NameSpan.Start);
-            if (!DataTables.IsDb(Catalog.GetCommand(name))
-                || (!call.Name.Contains('.') && analysis.ScopeAt(source).Lookup(name, source, includeMethods: true)?.Kind == SymbolKind.Function))
-                return null;
-            if (DataTables.TableArgument(args.Arguments) is not { Value: LiteralNode { Kind: LiteralKind.String } literal } || !literal.Span.Contains(index)) return null;
+            if (!InQuotedText(region, index)) return null;
+            LiteralNode literal;
+            if (node is MethodCallNode method && method.Name is "has_table" or "describe_table" or "drop_table"
+                && InferAt(analysis, region, method.Target) is { Type: KType.Database })
+            {
+                // $db->has_table('‸'): the tables the project makes.
+                if (args.Arguments.FirstOrDefault()?.Value is not LiteralNode { Kind: LiteralKind.String } first || !first.Span.Contains(index)) return null;
+                literal = first;
+            }
+            else
+            {
+                if (node is not CommandCallNode call) return null;
+                string name = call.Name.Substring(call.Name.LastIndexOf('.') + 1);
+                int source = region.Source.ToSource(call.NameSpan.Start);
+                if (!DataTables.IsDb(Catalog.GetCommand(name))
+                    || (!call.Name.Contains('.') && analysis.ScopeAt(source).Lookup(name, source, includeMethods: true)?.Kind == SymbolKind.Function))
+                    return null;
+                if (DataTables.TableArgument(args.Arguments) is not { Value: LiteralNode { Kind: LiteralKind.String } tableName } || !tableName.Span.Contains(index)) return null;
+                literal = tableName;
+            }
             string text = region.Source.Value;
             int start = literal.Span.Start + 1;
             int end = index;

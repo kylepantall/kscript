@@ -40,7 +40,7 @@ namespace KScript.Data.Migrations
             new A("name", K.Text, "The column's name.", true) { Literal = true, Type = existing ? "table.fields" : null },
             new A("type", K.Enum, "string, int, number, bool, date, email, handle, uuid, password, json or enum (with values:). Each database stores it the way models do.", true) { Type = WordUnion.Write(TypeWords) },
             new A("max", K.Expression, "The most characters a string may have: varchar(max)."),
-            new A("values", K.Text, "The words an enum column may hold: [member, admin].") { NameList = true },
+            new A("values", K.Text, "The words an enum column may hold: [member, admin], or the enum it takes them from: NoteColor.") { NameList = true },
             new A("optional", K.Bool, "Lets the column be empty (null)."),
             new A("default", K.Expression, "What the database fills in when a row doesn't give it: 'member', 0, true."),
             new A("key", K.Bool, "true makes it the table's key."),
@@ -271,13 +271,32 @@ namespace KScript.Data.Migrations
             return names;
         }
 
+        /// <summary>An enum column's words: listed (<c>values: [low, high]</c>) or an enum's (<c>values: NoteColor</c>, <c>values: colours.NoteColor</c>).</summary>
+        private static List<string> ColumnWords(ElementRun run)
+        {
+            string raw = run.Raw("values")?.Trim() ?? string.Empty;
+            if (!IsEnumName(raw)) return NameList.Names(raw);
+            return KScript.Runtime.Values.Unwrap(run.Eval("values")) is KScript.Runtime.EnumType e ? e.Names.ToList()
+                : throw run.Error($"values: names an enum (values: NoteColor) or lists the words (values: [low, high]); {raw} isn't an enum.", "values", ErrorTypes.Migration);
+        }
+
+        /// <summary>True when values: names an enum (<c>NoteColor</c>, <c>colours.NoteColor</c>) rather than listing words.</summary>
+        internal static bool IsEnumName(string text)
+        {
+            text = text?.Trim() ?? string.Empty;
+            if (text.Length == 0 || NameList.IsArray(text) || text.Count(c => c == '.') > 1) return false;
+            foreach (string part in text.Split('.'))
+                if (part.Length == 0 || !char.IsLetter(part[0]) && part[0] != '_' || !part.All(c => char.IsLetterOrDigit(c) || c == '_')) return false;
+            return text.Contains('.') || char.IsUpper(text[0]);
+        }
+
         /// <summary>A column from a Field, AddField or ChangeColumn's attributes.</summary>
         private static ColumnSpec Column(ElementRun run)
         {
             string word = run.RequiredRaw("type").Trim();
             ColumnKind kind = ColumnSpec.KindOf(word)
                 ?? throw run.Error($"'{word}' isn't a column type. Use {string.Join(", ", TypeWords)}.", "type", ErrorTypes.Migration);
-            List<string> words = run.Has("values") ? NameList.Names(run.Raw("values")) : null;
+            List<string> words = run.Has("values") ? ColumnWords(run) : null;
             if (kind == ColumnKind.Enum && (words == null || words.Count == 0)) throw run.Error("An enum column needs its values: values: [member, admin].", "values", ErrorTypes.Migration);
             int? max = run.Has("max") ? (int)run.Number("max", 0) : null;
             if (max is <= 0) throw run.Error("max should be a number of characters, more than 0.", "max", ErrorTypes.Migration);

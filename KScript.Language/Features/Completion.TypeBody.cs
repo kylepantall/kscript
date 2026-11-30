@@ -143,7 +143,8 @@ namespace KScript.Language.Features
         {
             ElementInfo info = Catalog.GetElement("model");
             List<CompletionItem> items = new List<CompletionItem>();
-            foreach (string name in KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Where(n => !have.Contains(n) && !ModelMixins.IsRetiredOption(n)))
+            // extra: is only an option in the brackets, not a setting line in the body (a field may be called extra).
+            foreach (string name in KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Append("extra").Where(n => !have.Contains(n) && !ModelMixins.IsRetiredOption(n)))
             {
                 AttributeInfo a = info?.GetAttribute(name);
                 items.Add(new CompletionItem
@@ -153,9 +154,10 @@ namespace KScript.Language.Features
                     Detail = "model option",
                     Documentation = a?.Description,
                     // A flag is on by being named: model User(timestamps).
-                    InsertText = a?.Kind == AttributeKind.Bool ? name : FieldNameType.Of(a) is { IsSelf: true, IsList: true } ? name + ": [$1]" : name + ": \"$1\"",
+                    InsertText = a?.Kind == AttributeKind.Bool ? name : FieldNameType.Of(a) is { IsSelf: true, IsList: true } ? name + ": [$1]"
+                        : a?.Type != null && WordUnion.Words(a.Type) is { Count: > 0 } && FieldNameType.Of(a) == null ? name + ": $1" : name + ": \"$1\"",
                     IsSnippet = a?.Kind != AttributeKind.Bool,
-                    SuggestAgain = FieldNameType.Of(a) is { IsSelf: true },
+                    SuggestAgain = FieldNameType.Of(a) is { IsSelf: true } || name == "extra",
                     ReplaceSpan = replace,
                     SortText = "0" + name,
                 });
@@ -270,6 +272,16 @@ namespace KScript.Language.Features
                 {
                     Label = v, Kind = CompletionKind.Value, Detail = setting, ReplaceSpan = replace, SortText = v == "true" ? "0" : "1",
                 }).ToList() : new List<CompletionItem>();
+            }
+            if (option?.Type != null && WordUnion.Words(option.Type) is { Count: > 0 } words && FieldNameType.Of(option) == null)
+            {
+                // extra: drop|keep|error: one of its words, bare or in the quotes typed.
+                int quote = wordStart > start && text[wordStart - 1] is '\'' or '"' ? 1 : 0;
+                if (wordStart - quote != start) return new List<CompletionItem>();
+                return words.Select((w, i) => new CompletionItem
+                {
+                    Label = w, Kind = CompletionKind.Value, Detail = setting, ReplaceSpan = replace, FilterText = w, SortText = i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture),
+                }).ToList();
             }
             if (FieldNameType.Of(option) is not { IsSelf: true } names) return new List<CompletionItem>();
 

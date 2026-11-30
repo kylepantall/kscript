@@ -1164,3 +1164,19 @@ Migration {
 ```
 
 A word NoteColor doesn't have, such as `values: [yellow, pink, ajcn]`, is an error at that word (with a fix when it looks like a typo), and the list is told it still needs `blue`. Once a later migration changes the column again, the earlier one is left alone: only the migration that last writes a column has to match the model.
+
+An enum column can also take its words from the enum itself, so the list is never copied by hand. Name the enum in `values:`, imported like any other type, and `default:` offers and checks its words:
+
+```kscript
+import KScript.Data
+import "../../types/note-color.kscript" as colours
+
+Migration {
+  CreateTable(name: 'board_notes') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'color', type: enum, values: colours.NoteColor, default: 'yellow')
+  }
+}
+```
+
+The migration keeps the words the enum has when it runs. A word added to the enum later still needs a new migration (`kscript db diff` writes it), since a migration that has run isn't run again.

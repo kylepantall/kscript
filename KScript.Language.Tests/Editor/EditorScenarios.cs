@@ -41,7 +41,60 @@ namespace KScript.Language.Tests.Editor
         private static EditorScenario Migration2(string id, string steps, EditorCheck check) =>
             S(id, Migration, "    Index(columns: [post_id])\n  }\n", "    Index(columns: [post_id])\n  }\n  " + steps + "\n", check);
 
-        public static IReadOnlyList<EditorScenario> All { get; } = new List<EditorScenario>
+        /// <summary>The fixture migration with its status column taking its words from the Status enum, imported as st.</summary>
+        private static EditorScenario EnumColumn(string id, string values, string defaultValue, EditorCheck check) =>
+            new EditorScenario(id, Migration, null,
+                File.ReadAllText(System.IO.Path.Combine(EditorContext.Root, Migration)).Replace("\r\n", "\n", StringComparison.Ordinal)
+                    .Replace("import KScript.Data\n", "import KScript.Data\nimport \"../../types/status.kscript\" as st\n", StringComparison.Ordinal)
+                    .Replace("values: [draft, published, archived],\n      default: 'draft'", $"values: {values},\n      default: {defaultValue}", StringComparison.Ordinal),
+                check);
+
+        /// <summary>The suggestions audit of 30 November 2026: what VS Code shows at each caret, and the checks that match it.</summary>
+        private static IEnumerable<EditorScenario> SuggestionsAudit() => new[]
+        {
+            // An enum column can take its words from an enum (values: st.Status); default: offers and checks them.
+            EnumColumn("enum-column-from-enum-is-clean", "st.Status", "'draft'", ReportsNothing()),
+            EnumColumn("enum-column-from-enum-default-offers", "st.Status", "'‸'", ShowsAfterTyping("'", StatusValues)),
+            EnumColumn("enum-column-from-enum-default-typo", "st.Status", "'drafty'‸", ReportsError("'drafty' isn't one of this column's values")),
+            EnumColumn("enum-column-unknown-member", "st.Statu‸", "'draft'", ReportsError("The import 'st' has no enum 'Statu'")),
+            EnumColumn("enum-column-listed-default-offers", "[draft, published, archived]", "‸", ShowsAfterTyping(" ", StatusValues)),
+            EnumColumn("enum-column-listed-default-quoted", "[draft, published, archived]", "'‸'", ShowsAfterTyping("'", StatusValues)),
+
+            // Quoted values and the space after a separator.
+            Script("quoted-argument-shows-values", "fn mark(s: Status) => $s\nx = @mark(s: '‸')\necho $x", ShowsAfterTyping("'", StatusValues)),
+            Script("space-after-equals-shows-values", "s: Status = ‸\necho $s", ShowsAfterTyping(" ", StatusValues)),
+            Script("space-after-catch-shows-errors", "x = @files('.') catch ‸ => []\necho $x", ShowsAfterTyping(" ", "Validation", "FileNotFound")),
+            Script("return-type-offers-types", "fn total(): ‸ => 1\necho @total()", ShowsFirst(null, "string", "int", "number", "bool", "date", "email")),
+            S("field-types-common-first", Post, "  title: string(max: 200) = ''", "  title: ‸", ShowsFirst(null, "string", "int", "number", "bool", "date", "email")),
+
+            // Names of fields, wherever an argument names them.
+            Script("replicate-except-offers-fields", "p = Post->find(1)\nx = $p->replicate(except: [‸])\necho $x", ShowsAfterTyping("[", "author", "title", "body")),
+            Script("replicate-except-checks-fields", "p = Post->find(1)\nx = $p->replicate(except: [titel‸])\necho $x", ReportsError("Post has no field 'titel'")),
+            Script("pick-offers-map-keys", "m = { a: 1, b: 2 }\nx = $m->pick([a, ‸])\necho $x", ShowsAfterTyping(" ", "b")),
+            Script("pluck-offers-item-keys", "people = [{ name: 'a', age: 1 }]\nx = $people->pluck(‸)\necho $x", ShowsAfterTyping("(", "name", "age")),
+            Script("fields-in-declared-order", "p = Post->find(1)\necho $p.‸", ShowsFirst(".", "author", "title", "body")),
+
+            // Text compared with, returned as or matched against an enum.
+            Script("enum-compare-offers", "p = Post->find(1)\nx = $p.status == '‸'\necho $x", ShowsAfterTyping("'", StatusValues)),
+            Script("enum-compare-checks", "p = Post->find(1)\nx = $p.status == 'drat'‸\necho $x", ReportsError("'drat' isn't one of $p.status's values")),
+            Script("enum-return-offers", "fn pick(): Status {\n  return '‸'\n}\necho @pick()", ShowsAfterTyping("'", StatusValues)),
+            Script("match-arms-offer", "p = Post->find(1)\nx = match $p.status {\n  ‸\n  _ => 0\n}\necho $x", ShowsAfterTyping(null, StatusValues)),
+            Script("match-arms-check", "p = Post->find(1)\nx = match $p.status {\n  'drat'‸ => 1\n  _ => 0\n}\necho $x", ReportsError("so this arm never matches")),
+            S("component-compare-offers", Card, "      <h2>{$post.title}</h2>", "      <if test=\"$post.status == '‸'\"></if>", ShowsAfterTyping("'", StatusValues)),
+
+            // Routes, views and settings.
+            S("route-path-parameter-offers", Routes, "/posts/{author}, to: @posts.index", "/posts/{‸}, to: @posts.index", ShowsAfterTyping("{", "author")),
+            S("route-methods-offer", Routes, "Get(path: /posts/{author}, to: @posts.index, name: \"posts\")", "Route(path: /p/{author}, methods: [get, ‸], to: @posts.index)", ShowsAfterTyping(" ", "post", "put")),
+            S("route-methods-check", Routes, "Get(path: /posts/{author}, to: @posts.index, name: \"posts\")", "Route(path: /p/{author}, methods: [gte‸], to: @posts.index)", ReportsError("'gte' isn't a valid methods")),
+            S("view-name-offered-bare", Controller, "@view('posts', data: { author: $author, posts: @posts.list($author) })", "@view(‸)", ShowsAfterTyping("(", "posts")),
+            S("env-names-offered", Controller, "  found = @posts.find($author, $id)", "  key = @env('‸')\n  echo $key\n  found = @posts.find($author, $id)", ShowsAfterTyping("'", "DATABASE_URL", "APP_KEY")),
+            Script("document-paper-in-quotes", "import KScript.Document\n\nDocument(paper: '‸', title: \"T\", to: \"a.pdf\") {\n}", ShowsAfterTyping("'", "a4", "letter")),
+            Script("task-cron-offers-schedules", "import KScript.Queue\n\nSchedule {\n  Task(cron: '‸', run: @ping)\n}\n\nfn ping() {\n  echo 'x'\n}", ShowsAfterTyping("'", "@daily", "@hourly")),
+            Script("query-methods-common-first", "x = Post->‸\necho $x", ShowsFirst(">", "where", "find", "create")),
+            new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
+        };
+
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),
@@ -205,6 +258,6 @@ namespace KScript.Language.Tests.Editor
             // Quick fixes.
             S("fix-typo-enum", Tests, "status: 'published')", "status: 'publshed‸')", Offers("Change to published")),
             S("fix-add-import", Lib, "import \"../types/link.kscript\"\n", "", c => c.Analysis.Diagnostics.Any(d => d.Fixes?.Any(f => f.Title.Contains("link.kscript", StringComparison.Ordinal)) == true) ? null : "no fix imports types/link.kscript"),
-        };
+        }).ToList();
     }
 }

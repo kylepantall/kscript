@@ -61,6 +61,53 @@ namespace KScript.Language.Tests.Editor
             return missing.Length == 0 ? null : $"after typing '{trigger}': missing [{string.Join(", ", missing)}] from {Show(got)}";
         };
 
+        /// <summary>
+        /// What VS Code shows after typing <paramref name="trigger"/> (null when asked with Ctrl+Space): it filters the
+        /// server's items with the text from each item's range start to the caret, leading spaces skipped, against
+        /// its filter text. A quote at the range start that the filter text lacks hides the item.
+        /// </summary>
+        internal static List<string> ShownInEditor(EditorContext c, string trigger)
+        {
+            int caret = c.RequireCaret();
+            return c.Service.GetCompletions(c.Analysis, caret, trigger).Where(i =>
+            {
+                int start = i.ReplaceSpan.Start;
+                if (start > caret) return false;
+                string typed = c.Text.Substring(start, caret - start).TrimStart(' ', '\t');
+                return Fuzzy(typed, i.FilterText ?? i.Label);
+            }).OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal).Select(i => i.Label).ToList();
+        }
+
+        /// <summary>VS Code's match: the typed letters in order, the first one at the start of the word or of a part of it.</summary>
+        private static bool Fuzzy(string typed, string word)
+        {
+            if (typed.Length == 0) return true;
+            string p = typed.ToLowerInvariant(), w = word.ToLowerInvariant();
+            for (int s = 0; s < w.Length; s++)
+            {
+                if (w[s] != p[0] || s > 0 && char.IsLetterOrDigit(word[s - 1]) && !(char.IsUpper(word[s]) && char.IsLower(word[s - 1]))) continue;
+                int j = 1;
+                for (int k = s + 1; k < w.Length && j < p.Length; k++) if (w[k] == p[j]) j++;
+                if (j == p.Length) return true;
+            }
+            return false;
+        }
+
+        /// <summary>VS Code shows each of these after typing <paramref name="trigger"/> (see <see cref="ShownInEditor"/>).</summary>
+        public static EditorCheck ShowsAfterTyping(string trigger, params string[] labels) => c =>
+        {
+            List<string> got = ShownInEditor(c, trigger);
+            string[] missing = labels.Where(l => !got.Contains(l)).ToArray();
+            return missing.Length == 0 ? null : $"after typing '{trigger}', VS Code shows {Show(got)}: missing [{string.Join(", ", missing)}]";
+        };
+
+        /// <summary>VS Code lists these first (as sorted), in this order, after typing <paramref name="trigger"/>.</summary>
+        public static EditorCheck ShowsFirst(string trigger, params string[] labels) => c =>
+        {
+            List<string> got = ShownInEditor(c, trigger);
+            return got.Take(labels.Length).SequenceEqual(labels) ? null : $"expected [{string.Join(", ", labels)}] first, got {Show(got)}";
+        };
+
         /// <summary>Completion offers at most this many items: the position knows what goes there.</summary>
         public static EditorCheck CompletesAtMost(int count) => c =>
         {

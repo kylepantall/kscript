@@ -216,6 +216,12 @@ namespace KScript.Language.Analysis
             {
                 if (a.Name != null)
                 {
+                    // ->replicate(except: [slug]): a parameter of the method's own that names fields.
+                    if (DataColumns.Use(method?.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault(p => p.Name == a.Name)) == ColumnUse.Field)
+                    {
+                        CheckFieldNames(record, a, region);
+                        continue;
+                    }
                     ColumnUse named = DataColumns.Named(method, a.Name);
                     if (named == ColumnUse.None) continue;
                     if (!Column(record, a.Name, region.Source.ToSource(a.NameSpan), relationsOnly: false)) continue;
@@ -235,19 +241,24 @@ namespace KScript.Language.Analysis
                     Column(record, first, new TextSpan(whole.Start, first.Length), relationsOnly: true);
                     continue;
                 }
-                if (use == ColumnUse.Field && BareWord(a) is var (word, _, node))
+                if (use == ColumnUse.Field) CheckFieldNames(record, a, region);
+            }
+        }
+
+        /// <summary>An argument that names fields: one bare word (<c>->pluck(title)</c>) or each name in a list (<c>->pick([title, views])</c>).</summary>
+        private void CheckFieldNames(TypeShape record, ArgumentNode a, ExpressionRegion region)
+        {
+            if (BareWord(a) is var (word, _, node))
+            {
+                Column(record, word, region.Source.ToSource(node.Span), relationsOnly: false);
+            }
+            else if (a.Value is ListNode list)
+            {
+                foreach (ExprNode item in list.Items)
                 {
-                    Column(record, word, region.Source.ToSource(node.Span), relationsOnly: false);
-                }
-                else if (use == ColumnUse.Field && a.Value is ListNode list)
-                {
-                    // ->pick([title, views]): each name in the list.
-                    foreach (ExprNode item in list.Items)
-                    {
-                        if (item is IdentifierNode id && id.Name != "_") Column(record, id.Name, region.Source.ToSource(id.Span), relationsOnly: false);
-                        else if (item is LiteralNode { Kind: LiteralKind.String, Template: null } text && text.Value.Length > 0)
-                            Column(record, text.Value, region.Source.ToSource(new TextSpan(item.Span.Start + 1, item.Span.Length - 2)), relationsOnly: false);
-                    }
+                    if (item is IdentifierNode id && id.Name != "_") Column(record, id.Name, region.Source.ToSource(id.Span), relationsOnly: false);
+                    else if (item is LiteralNode { Kind: LiteralKind.String, Template: null } text && text.Value.Length > 0)
+                        Column(record, text.Value, region.Source.ToSource(new TextSpan(item.Span.Start + 1, item.Span.Length - 2)), relationsOnly: false);
                 }
             }
         }

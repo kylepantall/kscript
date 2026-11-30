@@ -91,7 +91,7 @@ namespace KScript.Http
             }
 
             var routeAttrs = RouteAttributes().ToList();
-            routeAttrs.Insert(1, new A("methods", K.Text, "The HTTP methods: [get, post].", true) { NameList = true });
+            routeAttrs.Insert(1, new A("methods", K.Text, "The HTTP methods: [get, post].", true) { NameList = true, Type = "(" + string.Join("|", HttpMethods) + ")[]" });
             p.Element(new ElementInfo("Route", "A route for several HTTP methods at once.", ContentKind.Statements, routeAttrs.ToArray())
             {
                 Role = ElementRole.Route,

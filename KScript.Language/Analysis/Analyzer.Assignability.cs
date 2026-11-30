@@ -50,12 +50,33 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// <c>$post.status == 'drat'</c>: text compared with a value that can only be some words (an enum, a word
+        /// union) is one of them, or the comparison never holds. The quotes are where completion offers the words.
+        /// </summary>
+        private void CheckComparedChoice(BinaryNode compare, ExpressionRegion region)
+        {
+            (ExprNode other, LiteralNode text) = compare.Right is LiteralNode { Kind: LiteralKind.String, Template: null } right ? (compare.Left, right)
+                : compare.Left is LiteralNode { Kind: LiteralKind.String, Template: null } left ? (compare.Right, left) : (null, null);
+            if (other == null || other is LiteralNode || Infer(other, region) is not { ValueChoices: { Count: > 0 } choices } shape) return;
+            TextSpan span = region.Source.ToSource(text.Span);
+            result.ExpectedTypes.Add(new ExpectedType(span, shape.Display(), choices, shape));
+            if (text.Value.Length == 0 || choices.Contains(text.Value, StringComparer.Ordinal)) return;
+            string written = region.Source.Value.Substring(other.Span.Start, other.Span.Length).Trim();
+            string close = Suggestions.Closest(text.Value, choices);
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                $"'{text.Value}' isn't one of {written}'s values, so this is always {(compare.Operator is "==" or "===" ? "false" : "true")}. Use one of: {string.Join(", ", choices)}."
+                + (close != null ? $" Did you mean {close}?" : string.Empty),
+                close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
+        }
+
+        /// <summary>
         /// <c>$post.rank == '2'</c>: a number compared with quoted text. Numeric text still compares equal, so it is a
         /// warning that says to write the number; other text never equals a number, so the comparison is always the same.
         /// Only a value declared as a number is checked: '3' == 3 and 1 !== '1' are deliberate.
         /// </summary>
         private void CheckEqualityKinds(BinaryNode compare, ExpressionRegion region)
         {
+            CheckComparedChoice(compare, region);
             if (compare.Operator is not ("==" or "!=")) return;
             (ExprNode number, LiteralNode text) = compare.Right is LiteralNode { Kind: LiteralKind.String, Template: null } right ? (compare.Left, right)
                 : compare.Left is LiteralNode { Kind: LiteralKind.String, Template: null } left ? (compare.Right, left) : (null, null);
