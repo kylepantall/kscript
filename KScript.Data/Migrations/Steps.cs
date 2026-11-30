@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 namespace KScript.Data.Migrations
 {
@@ -489,7 +490,7 @@ namespace KScript.Data.Migrations
 
         public static KScriptException NoColumn(TableSpec t, string name, string doing)
         {
-            string close = Values.Closest(name, t.Columns.Select(c => c.Name));
+            string close = Spelling.Closest(name, t.Columns.Select(c => c.Name));
             return new KScriptException($"Can't {doing}: {t.Name} has no column called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Migration);
         }
     }

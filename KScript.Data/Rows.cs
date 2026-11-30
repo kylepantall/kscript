@@ -2,6 +2,7 @@ using System.Globalization;
 
 using KScript.Metadata;
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 namespace KScript.Data
 {
@@ -141,7 +142,7 @@ namespace KScript.Data
             string text = Values.ToStr(value);
             string found = column.Words.FirstOrDefault(w => string.Equals(w, text, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
-            string close = Values.Closest(text, column.Words);
+            string close = Spelling.Closest(text, column.Words);
             throw new KScriptException($"'{text}' isn't a {column.Field.Type.Name} for {column.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", column.Words)}.", ErrorTypes.Value);
         }
 

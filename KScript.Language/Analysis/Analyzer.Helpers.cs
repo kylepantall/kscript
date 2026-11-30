@@ -238,7 +238,7 @@ namespace KScript.Language.Analysis
 
             IEnumerable<string> candidates = scope.Innermost(offset).VisibleAt(offset)
                 .Where(s => s.Kind != SymbolKind.Function && s.Kind != SymbolKind.Import).Select(s => s.Name);
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             string message = isWrite
                 ? (IsCode
                     ? $"${name} is not defined, so it can't be updated. Give it a starting value first: {name} = ..."
@@ -306,7 +306,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> candidates = result.VisibleFunctions(span.Start).Select(s => s.Name);
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction,
                 $"No function named '{name}'. Declare it with {FnHint(name)}." + (suggestion != null ? $" Did you mean '{suggestion}'?" : string.Empty),
                 SuggestFix(span, name, candidates, n => n));
@@ -364,7 +364,7 @@ namespace KScript.Language.Analysis
 
         private static IReadOnlyList<QuickFix> SuggestFix(TextSpan span, string name, IEnumerable<string> candidates, Func<string, string> format)
         {
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             return suggestion != null ? new[] { new QuickFix($"Change to {format(suggestion)}", new TextChange(span, suggestion)) } : null;
         }
 
@@ -539,7 +539,7 @@ namespace KScript.Language.Analysis
                 string folder = System.IO.Path.GetDirectoryName(full);
                 string name = System.IO.Path.GetFileName(full);
                 string close = folder != null && files.DirectoryExists(folder)
-                    ? Suggestions.Closest(name, files.ListFiles(folder, "*").Select(System.IO.Path.GetFileName)) : null;
+                    ? Spelling.Closest(name, files.ListFiles(folder, "*").Select(System.IO.Path.GetFileName)) : null;
                 string meant = close == null ? null : relative[..(relative.Length - System.IO.Path.GetFileName(relative.TrimEnd('/')).Length)] + close;
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.ImportNotFound,
                     $"There is no file at {relative}.{(meant != null ? $" Did you mean {meant}?" : string.Empty)}",

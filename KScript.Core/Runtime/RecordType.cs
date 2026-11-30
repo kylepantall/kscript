@@ -488,7 +488,7 @@ namespace KScript.Runtime
 
         private string Suggest(string name)
         {
-            string close = KScript.Runtime.Values.Closest(name, Keys);
+            string close = Spelling.Closest(name, Keys);
             return close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", Keys)}.";
         }
     }

@@ -163,7 +163,7 @@ namespace KScript.Language.Analysis
             TextSpan span = holder.Value.ToSource(chosen.Span);
             result.ExpectedTypes.Add(new ExpectedType(span, "connection", names));
             if (names.Count == 0 || names.Contains(chosen.Value, StringComparer.Ordinal) || chosen.Value.Length == 0) return;
-            string close = Suggestions.Closest(chosen.Value, names);
+            string close = Spelling.Closest(chosen.Value, names);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                 $"database.connections has no connection '{chosen.Value}'. " + (close != null ? $"Did you mean {close}?" : $"Its connections are: {string.Join(", ", names)}."),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
@@ -174,7 +174,7 @@ namespace KScript.Language.Analysis
         {
             if (closedConfig == null || target != closedConfig || member.Name.Length == 0 || target.Fields.ContainsKey(member.Name)) return false;
             TextSpan span = region.Source.ToSource(member.NameSpan);
-            string close = Suggestions.Closest(member.Name, target.Fields.Keys);
+            string close = Spelling.Closest(member.Name, target.Fields.Keys);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
                 $"No setting '{member.Name}' in the project's config." + (close != null ? $" Did you mean {close}?" : $" Its settings are: {string.Join(", ", target.Fields.Keys)}."),
                 SuggestFix(span, member.Name, target.Fields.Keys, n => n));

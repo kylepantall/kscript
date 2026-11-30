@@ -1,4 +1,5 @@
 using KScript.Metadata;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -482,7 +483,7 @@ namespace KScript.Runtime
 
         private static string Hint(string word, IEnumerable<string> names)
         {
-            string close = Values.Closest(word, names);
+            string close = Spelling.Closest(word, names);
             return close != null ? $" Did you mean {close}?" : string.Empty;
         }
 
@@ -501,7 +502,7 @@ namespace KScript.Runtime
             }
             else
             {
-                string close = slots == null ? null : Values.Closest(bare.Name, slots.Where(s => !s.Variadic).Select(s => s.Name));
+                string close = slots == null ? null : Spelling.Closest(bare.Name, slots.Where(s => !s.Variadic).Select(s => s.Name));
                 if (close != null) return new KScriptException($"{call.Display} has no flag '{bare.Name}'. Did you mean {close}?", ErrorTypes.Name);
                 message = $"Unknown name '{bare.Name}' in {call.Display}. Variables start with $ (${bare.Name}), text needs quotes ('{bare.Name}')"
                     + (slots != null && slots.Count > 0 ? $", and a bare word must be one of its parameters ({string.Join(", ", slots.Where(s => !s.Variadic).Select(s => s.Name))}) used as a flag." : ".");
@@ -512,7 +513,7 @@ namespace KScript.Runtime
         private static KScriptException UnknownName(CallContext call, string name, IEnumerable<string> parameters)
         {
             List<string> names = parameters.ToList();
-            string close = Values.Closest(name, names);
+            string close = Spelling.Closest(name, names);
             string list = names.Count == 0 ? $"{call.Display} takes no named arguments." : $"Its parameters are: {string.Join(", ", names)}.";
             return new KScriptException($"{call.Display} has no parameter named '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Argument);
         }
