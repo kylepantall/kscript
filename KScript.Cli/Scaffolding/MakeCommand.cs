@@ -84,10 +84,9 @@ namespace KScript.Scaffolding
                 {
                     // --flag on its own (or followed by another option) is true.
                     bool takes = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && args[i + 1] is not ("-n" or "-h")
-                        && (!flags.Contains(key) || args[i + 1].ToLowerInvariant() is "true" or "false" or "yes" or "no");
+                        && (!flags.Contains(key) || KScript.Syntax.Text.FlagText.IsNo(args[i + 1]) || KScript.Syntax.Text.FlagText.IsYes(args[i + 1]));
                     value = takes ? args[++i] : "true";
-                    if (flags.Contains(key) && value.ToLowerInvariant() is "yes") value = "true";
-                    else if (flags.Contains(key) && value.ToLowerInvariant() is "no") value = "false";
+                    if (flags.Contains(key) && KScript.Syntax.Text.FlagText.Read(value) is bool flag) value = flag ? "true" : "false";
                 }
                 options[key] = value;
             }
