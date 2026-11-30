@@ -105,5 +105,24 @@ namespace KScript.Language.Tests
             Assert.Null(Spelling.Closest("echo", new[] { "echo" }));
             Assert.Null(Spelling.Closest("abc", new[] { "xyz" }));
         }
+
+        public static TheoryData<string> Names => new TheoryData<string>
+        {
+            "HeroBanner", "hero-banner", "hero_banner", "about us", "FAQPage", "Step2Form", "maxTokens", "HTTPQuery", "userID", "_privateThing", "OrderStatus",
+        };
+
+        [Theory]
+        [MemberData(nameof(Names))]
+        public void Every_case_conversion_is_the_core_one(string name)
+        {
+            // kscript make, the conventions engine, the naming check's quick fix and the file rename all spell a name alike.
+            Assert.Equal(NameCase.Snake(name), KScript.Runtime.Conventions.ToSnakeCase(name));
+            Assert.Equal(NameCase.Pascal(name), KScript.Runtime.Conventions.ToPascalCase(name));
+            Assert.Equal(NameCase.Snake(name), Analyzer.ToSnakeCase(name));
+            Assert.Equal(NameCase.Pascal(name), Analyzer.ToPascalCase(name));
+            Assert.Equal(NameCase.Kebab(name), KScript.Scaffolding.StubNames.Kebab(name));
+            Assert.Equal(NameCase.Snake(name).TrimStart('_'), KScript.Scaffolding.StubNames.Snake(name).TrimStart('_'));
+            Assert.Equal(NameCase.Pascal(name), KScript.Scaffolding.StubNames.Pascal(name));
+        }
     }
 }

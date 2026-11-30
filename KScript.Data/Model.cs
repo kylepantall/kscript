@@ -574,17 +574,7 @@ namespace KScript.Data
         internal static string TableName(string model) => Plural(Snake(model));
 
         /// <summary>A name in snake case: BlogPost is blog_post.</summary>
-        internal static string Snake(string model)
-        {
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < model.Length; i++)
-            {
-                char c = model[i];
-                if (char.IsUpper(c) && i > 0 && (char.IsLower(model[i - 1]) || char.IsDigit(model[i - 1]) || (i + 1 < model.Length && char.IsLower(model[i + 1])))) sb.Append('_');
-                sb.Append(char.ToLowerInvariant(c));
-            }
-            return sb.ToString();
-        }
+        internal static string Snake(string model) => KScript.Syntax.Text.NameCase.Snake(model);
 
         /// <summary>A list field's name as one of its items: tags is tag, categories category.</summary>
         internal static string Singular(string word)

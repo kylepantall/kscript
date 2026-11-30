@@ -447,7 +447,7 @@ public class ConventionEngineTests
     [Theory]
     [InlineData("max-age", "max_age", "MaxAge")]
     [InlineData("maxTokens", "max_tokens", "MaxTokens")]
-    [InlineData("HTTPQuery", "http_query", "HTTPQuery")]
+    [InlineData("HTTPQuery", "http_query", "HttpQuery")]
     [InlineData("text_box", "text_box", "TextBox")]
     [InlineData("TextBox", "text_box", "TextBox")]
     public void A_message_suggests_the_right_spelling(string name, string snake, string pascal)

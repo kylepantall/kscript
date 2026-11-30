@@ -59,9 +59,13 @@ namespace KScript.Syntax
             List<(int Start, int End)> parts = Split(text, 0, text.Length, ',');
             int nonEmpty = parts.Count(p => text.Substring(p.Start, p.End - p.Start).Trim().Length > 0);
             int groups = 0;
-            foreach ((int start, int end) in parts)
+            for (int index = 0; index < parts.Count; index++)
             {
+                (int start, int end) = parts[index];
                 (int s, int e) = Trim(text, start, end);
+                // a,, b or (, a): the comma after an empty part has nothing before it. The last part may be empty: a
+                // list written one per line ends with a comma.
+                if (s >= e && index < parts.Count - 1) problems?.Add(new ParameterProblem(end, 1, Commas.Empty));
                 if (s >= e) continue;
                 if (text[s] == '(')
                 {
