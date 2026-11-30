@@ -5,6 +5,7 @@ using KScript.Syntax.Markup;
 
 using A = KScript.Metadata.AttributeInfo;
 using K = KScript.Metadata.AttributeKind;
+using KScript.Syntax.Text;
 
 namespace KScript.Http
 {
@@ -467,7 +468,7 @@ namespace KScript.Http
                 string alias = name[..dot], member = name[(dot + 1)..];
                 if (!run.Module.TryGetAlias(alias, out ImportNamespace ns))
                 {
-                    string close = Values.Closest(alias, run.Module.AliasNames);
+                    string close = Spelling.Closest(alias, run.Module.AliasNames);
                     throw run.Error(Wording.Of($"Nothing is imported as '{alias}'. Import the controller with <import path=\"controllers/{alias}{ScriptFiles.Code}\" as=\"{alias}\" />.") + (close != null ? $" Did you mean {close}?" : string.Empty), attribute, ErrorTypes.Http);
                 }
                 if (ns.TryGet(member, out object found))
@@ -476,14 +477,14 @@ namespace KScript.Http
                     if (found is CommandDefinition cmd) return Check(Command(run.Interpreter, cmd), cmd.Info.Signatures);
                     throw run.Error($"{ns.Display}'s '{member}' is {Values.Describe(found)}, not a function.", attribute, ErrorTypes.Http);
                 }
-                string suggestion = Values.Closest(member, ns.Names);
+                string suggestion = Spelling.Closest(member, ns.Names);
                 throw run.Error($"{ns.Display} has no function '{member}'." + (suggestion != null ? $" Did you mean {alias}.{suggestion}?" : $" It exports: {string.Join(", ", ns.Names)}."), attribute, ErrorTypes.Http);
             }
 
             if (run.Scope.TryGet(name, out object value) && value is ICallable callable) return Check(callable);
             if (run.Module.Commands.TryGetValue(name, out CommandDefinition command))
                 return Check(Command(run.Interpreter, command), command.Info.Signatures);
-            string near = Values.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && f is ICallable));
+            string near = Spelling.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && f is ICallable));
             throw run.Error(Wording.Of($"No function named '{name}'. Declare it with <fn name=\"{name}\"> or import a controller (<import path=\"...\" as=\"people\" /> then people.{name}).")
                 + (near != null ? $" Did you mean {near}?" : string.Empty), attribute, ErrorTypes.Http);
 

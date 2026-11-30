@@ -48,6 +48,46 @@ namespace KScript.Metadata
         /// <summary>The names alone.</summary>
         public static List<string> Names(string text, bool bars = false) => Split(text, bars).Select(n => n.Name).ToList();
 
+        /// <summary>
+        /// The groups of a list of names, where an inner array is one group: <c>[email, [team, slug]]</c> is
+        /// <c>email</c> on its own and <c>team</c> with <c>slug</c>. Each name keeps its offset in <paramref name="text"/>.
+        /// </summary>
+        public static List<List<(string Name, int Start)>> Groups(string text)
+        {
+            var groups = new List<List<(string Name, int Start)>>();
+            if (string.IsNullOrEmpty(text)) return groups;
+            int from = 0, to = text.Length;
+            string trimmed = text.Trim();
+            if (IsArray(trimmed))
+            {
+                from = text.IndexOf('[') + 1;
+                to = text.LastIndexOf(']');
+            }
+            int depth = 0, start = from;
+            char quote = '\0';
+            for (int i = from; i <= to; i++)
+            {
+                char c = i < to ? text[i] : ',';
+                if (quote != '\0')
+                {
+                    if (Quotes.IsEscape(text, i, to, quote)) i++;
+                    else if (c == quote) quote = '\0';
+                    continue;
+                }
+                if (c == '\'' || c == '"') quote = c;
+                else if (c == '[') depth++;
+                else if (c == ']') depth--;
+                else if (c == ',' && depth <= 0)
+                {
+                    List<(string Name, int Start)> group = Split(text.Substring(start, i - start)).Select(n => (n.Name, n.Start + start)).ToList();
+                    if (group.Count > 0) groups.Add(group);
+                    start = i + 1;
+                    depth = 0;
+                }
+            }
+            return groups;
+        }
+
         /// <summary>True when the text is written as an array literal: <c>[a, b]</c>.</summary>
         public static bool IsArray(string text)
         {

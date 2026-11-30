@@ -1,4 +1,5 @@
 using System.Globalization;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -68,8 +69,8 @@ namespace KScript.Runtime
         }
 
         public static string Closest(string text) =>
-            Values.Closest(text, Data.Value.ByKey.Values.Select(r => r.TwoLetterISORegionName).Distinct()) is string code ? code
-            : Values.Closest(text, Data.Value.ByKey.Values.Select(r => r.EnglishName).Distinct());
+            Spelling.Closest(text, Data.Value.ByKey.Values.Select(r => r.TwoLetterISORegionName).Distinct()) is string code ? code
+            : Spelling.Closest(text, Data.Value.ByKey.Values.Select(r => r.EnglishName).Distinct());
 
         /// <summary>Every country's two-letter code, in order: AD, AE, AF...</summary>
         public static IEnumerable<string> TwoLetterCodes() =>

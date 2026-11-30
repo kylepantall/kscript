@@ -262,7 +262,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 IEnumerable<string> known = KnownErrorNames(scope, span.Start);
-                string close = Suggestions.Closest(name, known);
+                string close = Spelling.Closest(name, known);
                 Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownErrorType,
                     Wording.Of($"Unknown error type '{name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
                     + Wording.Of($" Declare it with <error name=\"{name}\" />, or use a built-in one such as Validation, NotFound or IO."),
@@ -376,7 +376,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 TextSpan nameSpan = region.Source.ToSource(arg.NameSpan);
-                string close = Suggestions.Closest(arg.Name, fields);
+                string close = Spelling.Closest(arg.Name, fields);
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
                     $"{id.Name} has no field '{arg.Name}'." + (close != null ? $" Did you mean {close}?" : fields.Count > 0 ? $" Its fields are: {string.Join(", ", fields)}." : $" {id.Name} has no fields."),
                     SuggestFix(nameSpan, arg.Name, fields, n => n));

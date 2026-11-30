@@ -52,7 +52,7 @@ namespace KScript.Language.Analysis
                 return true;
             }
 
-            if (PrintWords.Contains(name) || Suggestions.Closest(name, new[] { "print", "println", "printf" }) != null)
+            if (PrintWords.Contains(name) || Spelling.Closest(name, new[] { "print", "println", "printf" }) != null)
             {
                 List<TextChange> changes = new List<TextChange> { new TextChange(e.NameSpan, "echo") };
                 string trimmed = rest.TrimEnd();

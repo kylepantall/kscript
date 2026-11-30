@@ -181,7 +181,7 @@ namespace KScript.Syntax.Markup
                     continue;
                 }
                 bool companion = Actions.Any(a => a.Companion == argument.Name);
-                string closest = companion ? null : Closest(argument.Name);
+                string closest = companion ? null : KScript.Syntax.Text.Spelling.Closest(argument.Name, Names);
                 reading.Problems.Add((argument.NameSpan, companion
                     ? $"{argument.Name}: goes straight after {string.Join(" or ", Actions.Where(a => a.Companion == argument.Name).Select(a => a.Name + ":"))}, and only once."
                     : UnknownMessage(argument.Name), closest));
@@ -325,18 +325,5 @@ namespace KScript.Syntax.Markup
         public static string BareBoolMessage(string value) =>
             $"A handler's value is an action to run, and {value} is a bool. Write toggle: {value} to flip it.";
 
-        private static string Closest(string name) =>
-            Names.Select(n => (Name: n, Distance: Distance(name, n))).Where(c => c.Distance <= 2).OrderBy(c => c.Distance).Select(c => c.Name).FirstOrDefault();
-
-        private static int Distance(string a, string b)
-        {
-            int[,] d = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
-            for (int i = 1; i <= a.Length; i++)
-                for (int j = 1; j <= b.Length; j++)
-                    d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            return d[a.Length, b.Length];
-        }
     }
 }

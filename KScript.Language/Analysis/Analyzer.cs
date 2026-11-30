@@ -558,8 +558,7 @@ namespace KScript.Language.Analysis
         private readonly Dictionary<(string Path, string Name), string> importedConstantValues = new Dictionary<(string Path, string Name), string>();
         private readonly Dictionary<(string Path, string Name), List<string>> importedEnums = new Dictionary<(string Path, string Name), List<string>>();
 
-        private static List<string> EnumValuesOf(MarkupElement e) =>
-            (e.GetAttributeValue("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        private static List<string> EnumValuesOf(MarkupElement e) => EnumValues.Read(e.GetAttributeValue("values"));
 
         private Symbol ImportedConstant(string name, TextSpan at, MarkupElement import, string full, string src, (ExternalLocation Location, string Description) constant)
         {
@@ -1168,7 +1167,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> candidates = catalog.Elements.Where(x => x.Context.HasFlag(ElementContext.Script)).Select(x => x.Name);
-            string suggestion = Suggestions.Closest(e.Name, candidates);
+            string suggestion = Spelling.Closest(e.Name, candidates);
             Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownElement,
                 IsCode
                     ? $"Unknown statement '{e.Name}'." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty)
@@ -1206,7 +1205,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> known = ComponentFiles.List(componentDir, files).Select(ComponentScript.Tag);
-            string suggestion = Suggestions.Closest(e.Name, known);
+            string suggestion = Spelling.Closest(e.Name, known);
             Report(e.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownElement,
                 Wording.Of($"No component named <{e.Name}> in {System.IO.Path.GetFileName(componentDir)}.") + (suggestion != null ? Wording.Of($" Did you mean <{suggestion}>?") : null),
                 suggestion != null ? new[] { RenameElementFix(e, suggestion) } : null);
@@ -1242,7 +1241,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
 
-                string suggestion = Suggestions.Closest(attr.Name, info.Attributes.Select(x => x.Name));
+                string suggestion = Spelling.Closest(attr.Name, info.Attributes.Select(x => x.Name));
                 Report(attr.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownAttribute,
                     Wording.Of($"<{e.Name}> has no '{attr.Name}' attribute.") + (suggestion != null ? $" Did you mean '{suggestion}'?" : AttributeList(info)),
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(attr.NameSpan, suggestion)) } : null);
@@ -1274,7 +1273,7 @@ namespace KScript.Language.Analysis
 
             if (a.Kind == AttributeKind.Enum && a.Options.Count > 0 && !a.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
             {
-                string suggestion = Suggestions.Closest(value, a.Options);
+                string suggestion = Spelling.Closest(value, a.Options);
                 Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"'{value}' isn't a valid {a.Name}. Use one of: {string.Join(", ", a.Options)}.",
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(TrimmedSpan(attr.Value), suggestion)) } : null);
@@ -1286,7 +1285,7 @@ namespace KScript.Language.Analysis
                 {
                     if (words.Contains(name, StringComparer.Ordinal)) continue;
                     TextSpan span = attr.Value.ToSource(new TextSpan(start, name.Length));
-                    string close = Suggestions.Closest(name, words);
+                    string close = Spelling.Closest(name, words);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                         $"'{name}' isn't a valid {a.Name}. Use {string.Join(", ", words)}.",
                         close != null ? new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) } : null);

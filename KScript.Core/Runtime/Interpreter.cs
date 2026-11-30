@@ -257,7 +257,7 @@ namespace KScript.Runtime
             {
                 throw Located(new KScriptException($"{PackageRegistry.Normalise(name)} isn't installed in this copy of kscript.", ErrorTypes.Import), module, at);
             }
-            string close = Values.Closest(PackageRegistry.Normalise(name), Packages.Names);
+            string close = Spelling.Closest(PackageRegistry.Normalise(name), Packages.Names);
             throw Located(new KScriptException($"There is no package called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty)
                 + $" Packages: {string.Join(", ", Packages.Names.Where(n => n != "KScript.Core"))}.", ErrorTypes.Import), module, at);
         }
@@ -282,7 +282,7 @@ namespace KScript.Runtime
 
         private static Wording SuggestElement(string name, IEnumerable<string> names)
         {
-            string close = Values.Closest(name, names);
+            string close = Spelling.Closest(name, names);
             return close != null ? Wording.Of($" Did you mean <{close}>?") : null;
         }
 
@@ -450,7 +450,7 @@ namespace KScript.Runtime
                     if (info.AllowsExtraAttributes || a.Name.StartsWith("on-", StringComparison.Ordinal) && info.Content == ContentKind.Markup) continue;
                     if (Retired.Attributes.TryGetValue(a.Name, out RetiredInfo r))
                         throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), ErrorTypes.Retired), module, a.NameSpan.Start);
-                    string close = Values.Closest(a.Name, info.Attributes.Select(x => x.Name));
+                    string close = Spelling.Closest(a.Name, info.Attributes.Select(x => x.Name));
                     Wording list = info.Attributes.Count == 0 ? Wording.Of($"<{info.Name}> has no attributes.") : Wording.Of($"Its attributes are: {string.Join(", ", info.Attributes.Select(x => x.Name))}.");
                     throw Located(new KScriptException(Wording.Of($"<{info.Name}> has no attribute '{a.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Syntax), module, a.NameSpan.Start);
                 }
@@ -867,7 +867,7 @@ namespace KScript.Runtime
             {
                 if (!imported.Exports.TryGetValue(name, out object value))
                 {
-                    string close = Values.Closest(name, imported.Exports.Keys);
+                    string close = Spelling.Closest(name, imported.Exports.Keys);
                     throw new KScriptException(Wording.Of($"{imported.DisplayName} doesn't export '{name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + Wording.Of($" Scripts export their top-level <fn> functions, <const> values, <enum>s, <type>s, <error>s, <model>s and <job>s."), ErrorTypes.Import);
                 }

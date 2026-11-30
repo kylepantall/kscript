@@ -1,4 +1,5 @@
 using KScript.Syntax;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -199,7 +200,7 @@ namespace KScript.Runtime
         private static KScriptException NoField(RecordType type, string name)
         {
             IEnumerable<string> names = type.Fields.Select(f => f.Name);
-            string close = Values.Closest(name, names);
+            string close = Spelling.Closest(name, names);
             return new KScriptException($"{type.Name} has no field '{name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), ErrorTypes.Type);
         }
 

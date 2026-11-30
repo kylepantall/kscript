@@ -480,7 +480,7 @@ namespace KScript.Data.Migrations
             if (name == null) return all;
             string found = ProjectConfig.ModelFileFor(all, name);
             if (found != null) return new List<string> { found };
-            string close = Values.Closest(name, all.Select(ProjectConfig.ScriptName));
+            string close = Spelling.Closest(name, all.Select(ProjectConfig.ScriptName));
             throw new KScriptException($"There is no seeder called {name} in {Relative(SeedersFolder)}." + (close != null ? $" Did you mean {close}?" : all.Count == 0 ? " Make one with kscript make seeder " + name + "." : string.Empty), ErrorTypes.Migration);
         }
 
