@@ -206,6 +206,8 @@ namespace KScript.Language.Analysis
                 if (record != null)
                 {
                     CheckRecordField(record, set, region);
+                    if (record.Fields.TryGetValue(set.Name, out FieldInfo written))
+                        ReferenceField(written, region.Source.ToSource(set.NameSpan), write: true);
                     CheckPrivate(record, set.Name, method: false, region.Source.ToSource(set.NameSpan), region);
                 }
             }
