@@ -65,6 +65,7 @@ namespace KScript.Language.Analysis
         {
             DocumentKind documentKind = kind ?? MarkupParser.KindFromPath(path);
             Analyzer analyzer = RunToFixedPoint(() => new Analyzer(new SourceText(text), path, documentKind, files, catalog));
+            analyzer.CheckConfigScript();
             analyzer.ReportDeferred();
             FunctionErrors.Infer(analyzer.result, analyzer.importedErrors);
             analyzer.CheckSpellings();
@@ -151,7 +152,9 @@ namespace KScript.Language.Analysis
                 };
                 if (applies)
                 {
-                    root.Declare(BuiltIn(builtIn.Key, builtIn.Key == "request" ? RequestContextFields() : null), 0);
+                    Symbol symbol = BuiltIn(builtIn.Key, builtIn.Key == "request" ? RequestContextFields() : null);
+                    if (builtIn.Key == "config") TypeConfig(symbol);
+                    root.Declare(symbol, 0);
                 }
             }
         }
@@ -772,6 +775,7 @@ namespace KScript.Language.Analysis
             }
 
             CheckAttributes(e, info);
+            CheckMigrationColumn(e, info);
             if (info.IsRouting && info.GetAttribute("where") != null
                 && e.GetAttribute("where") is { Value: not null, FormError: null } where)
             {
