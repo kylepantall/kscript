@@ -248,8 +248,8 @@ namespace KScript.Language.Tests
                 Init(),
                 new JsonObject { ["id"] = 99, ["result"] = null },         // a response: the server sends no requests
                 OpenDoc(MainUri, "<kscript></kscript>"),
-                Req(2, "textDocument/completion", Doc(MainUri)),          // no position: the handler fails
                 Note("textDocument/didChange", Doc(MainUri)),             // no changes: fails, and nobody is told but the log
+                Req(2, "textDocument/completion", Doc(MainUri)),          // no position: the handler fails (after the change, so it isn't stale)
                 Note("textDocument/didSave", Doc(MainUri)),
                 Note("workspace/didChangeWatchedFiles", new JsonObject()),
                 "Content-Length: 50\r\n\r\n{}");                          // cut off mid-message

@@ -213,6 +213,15 @@ public sealed class LanguageCoreAuditTests : IDisposable
     }
 
     [Fact]
+    public void A_date_moves_by_a_duration_and_a_unix_timestamp_reads_as_a_date()
+    {
+        // Noon UTC, so the day is the same in any machine's time zone.
+        Assert.Equal("2026-12-03 1796040000\n",
+            Run("d = 1796040000->to_date()\necho \"{ ($d + 3d)->format() } { $d->timestamp() }\""));
+        Assert.Equal("Format", Fails("echo \"{ 1e15->to_date() }\"").Type);
+    }
+
+    [Fact]
     public void A_comparison_error_names_the_symbol_and_a_bool_is_not_compared_with_a_number()
     {
         Assert.Contains("using '<'", Fails("echo \"{ null < 1 }\"").Message);
