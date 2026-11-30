@@ -1179,4 +1179,4 @@ Migration {
 }
 ```
 
-The migration keeps the words the enum has when it runs. A word added to the enum later still needs a new migration (`kscript db diff` writes it), since a migration that has run isn't run again.
+The migration keeps the words the enum has when it runs. A word added to the enum later still needs a new migration (`kscript db diff` writes it), since a migration that has run isn't run again. The `default:` must be one of the enum's words: if the enum drops that word, the editor marks the default and the migration stops with an error instead of making the column.

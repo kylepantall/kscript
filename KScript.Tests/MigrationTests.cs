@@ -108,6 +108,25 @@ public sealed class MigrationTests : DataFixture
         Failed("migrate");
     }
 
+    [Fact]
+    public void AnEnumColumnsDefaultMustBeOneOfItsWords()
+    {
+        // The enum lost "yellow" but the migration's default still names it: the migration stops.
+        FileOf("types/colour.kscript", "enum Colour { pink, blue }\n");
+        FileOf("database/migrations/2026_01_01_000000_notes.kscript", """
+            import KScript.Data
+            import "../../types/colour.kscript" as colours
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'colour', type: enum, values: colours.Colour, default: 'yellow')
+              }
+            }
+            """);
+        Assert.Contains("'yellow' isn't one of this column's values: pink, blue", Failed("migrate"));
+    }
+
     private string[] Migrations() =>
         Directory.Exists(Path.Combine(Project, "database", "migrations"))
             ? Directory.GetFiles(Path.Combine(Project, "database", "migrations")).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray()

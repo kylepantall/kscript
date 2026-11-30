@@ -302,6 +302,9 @@ namespace KScript.Data.Migrations
             if (max is <= 0) throw run.Error("max should be a number of characters, more than 0.", "max", ErrorTypes.Migration);
             object fallback = run.Has("default") ? run.Eval("default") : null;
             if (fallback is not (null or string or double or bool)) throw run.Error("A default is text, a number, true or false.", "default", ErrorTypes.Migration);
+            // An enum column's default is one of its words, so an enum that loses a word stops the migration that still uses it.
+            if (kind == ColumnKind.Enum && fallback != null && !(fallback is string chosen && words.Contains(chosen, StringComparer.Ordinal)))
+                throw run.Error($"'{fallback}' isn't one of this column's values: {string.Join(", ", words)}.", "default", ErrorTypes.Migration);
             bool key = run.Flag("key");
             bool auto = run.Flag("auto");
             if (auto && (!key || kind != ColumnKind.Integer)) throw run.Error("auto numbers the rows of an int key: type: int, key, auto.", "auto", ErrorTypes.Migration);
