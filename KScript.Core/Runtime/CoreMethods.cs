@@ -231,7 +231,6 @@ namespace KScript.Runtime
                     return true;
                 });
             });
-            });
             p.Method(l, "push", "items...", "A new list with items added to the end.", l, (t, c) => L(t).Concat(c.Args).ToList());
             p.Method(l, "prepend", "items...", "A new list with items added to the start.", l, (t, c) => c.Args.Concat(L(t)).ToList());
             p.Method(l, "insert", "index: number, item", "A new list with item inserted at index.", l, (t, c) =>
