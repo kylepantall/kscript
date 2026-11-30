@@ -150,7 +150,7 @@ Functions can be called before they are declared, recurse, and be passed around:
 A short function reads a field or calls a method on each item. It starts with `.` or `->`, which stands for the item, and works anywhere a function goes:
 
 ```kscript
-urgent = $orders->sort_by(.priority)->filter(.paid)
+urgent = $orders->sort(by: .priority)->filter(.paid)
 by_shop = $orders->group_by(.shop.name)
 lines = $lines->map(->trim()->upper())
 ```
@@ -383,7 +383,7 @@ Built-in options are typed the same way, and hover, signature help and the refer
 - `ModelUpdate`'s `fields:` takes `model.fields[]`, the fields of the model its `model:` names.
 - A migration's `Index(columns:)` takes the fields of its table.
 - Methods name the receiver's fields the same way: `$post->is_dirty(title)` takes `Self.fields`, `->pick([title, views])` and `->omit([body])` on a record take `Self.fields[]`, and `$posts->pluck(title)` or `->pluck([title, views])` on a list of records takes `Self.fields|Self.fields[]`. A name the receiver doesn't have is an error with a suggestion.
-- Options with a few fixed words are word unions: `Document(template: plain|paper|report|letter|invoice)`, `->sort_by(fn, order?: asc|desc)`, and `Resource(only:)`, which takes `(index|store|show|update|destroy)[]`. A word that is also a type's name is quoted in the type, as in `echo`'s `format: text|'json'|'markdown'`, but you still write it bare: `format: json`.
+- Options with a few fixed words are word unions: `Document(template: plain|paper|report|letter|invoice)`, `->sort(by:, order?: asc|desc)`, and `Resource(only:)`, which takes `(index|store|show|update|destroy)[]`. A word that is also a type's name is quoted in the type, as in `echo`'s `format: text|'json'|'markdown'`, but you still write it bare: `format: json`.
 
 A model field written `status: draft|live` is stored as a database enum column.
 
@@ -396,7 +396,7 @@ Values are strings, numbers, bools, lists, maps, dates, functions and null, plus
 ```kscript
 echo "{ $name->trim()->upper() }"
 echo "{ $people->filter(fn(p) => $p.age >= 18)->map(.name)->join(', ') }"
-echo "{ $people |> sort_by(.name) |> first() }"
+echo "{ $people |> sort(by: .name) |> first() }"
 echo "{ @now()->add(days: 7)->format(pattern: 'd MMMM yyyy') }"
 ```
 
@@ -486,10 +486,10 @@ Now comes from the computer's clock, so in tests `@with_clock(date, fn)` fixes i
 Text has helpers for the jobs that come up again and again: changing the case of a name, cutting at a separator, tidying spaces, and signing a payload.
 
 ```kscript
-echo 'Order Total'->snake_case()           // order_total
-echo 'order_total'->camel_case()           // orderTotal
-echo 'order total'->pascal_case()          // OrderTotal
-echo 'orderTotal'->kebab_case()            // order-total
+echo 'Order Total'->case(snake)           // order_total
+echo 'order_total'->case(camel)           // orderTotal
+echo 'order total'->case(pascal)          // OrderTotal
+echo 'orderTotal'->case(kebab)            // order-total
 
 email = 'joan@example.com'
 echo "{ $email->before('@') } at { $email->after('@') }" // joan at example.com
@@ -538,13 +538,13 @@ pairs = [1, 2, 3, 4]->window(2)                                       // [[1, 2]
 fixed = ['a', 'x', 'c']->replace_at(1, 'b')                           // ['a', 'b', 'c']
 ```
 
-Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort_by()` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
+Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort(by:)` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
 
 ```kscript
 stock = { apples: 3, pears: 0, plums: 2 }
 empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
-order = $stock->sort_by(fn(n) => $n, 'desc')->keys()  // ['apples', 'plums', 'pears']
-renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->camel_case()) // { firstName: 'Ada' }
+order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
+renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
 
 ### Adding methods to a type: extend

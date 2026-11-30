@@ -71,6 +71,19 @@ namespace KScript.Runtime
             ("string", "before_last", "Use ->before(text, last).", null),
             ("string", "after_last", "Use ->after(text, last).", null),
             ("string", "last_index_of", "Use ->index_of(text, last).", null),
+            // Lists: by: and last are options of the method, not methods of their own.
+            ("list", "find_last", "Use ->find(fn, last).", null),
+            ("list", "find_index", "Use ->index_of(fn), which takes a value or a fn (and last).", "index_of"),
+            ("list", "sort_by", "Use ->sort(by: fn, order?: desc).", null),
+            ("map", "sort_by", "Use ->sort(by: fn, order?: desc).", null),
+            ("list", "max_by", "Use ->max(by: fn).", null),
+            ("list", "min_by", "Use ->min(by: fn).", null),
+            ("list", "unique_by", "Use ->unique(by: fn).", null),
+            // One method for identifier styles.
+            ("string", "snake_case", "Use ->case(snake).", null),
+            ("string", "kebab_case", "Use ->case(kebab).", null),
+            ("string", "camel_case", "Use ->case(camel).", null),
+            ("string", "pascal_case", "Use ->case(pascal).", null),
             ("string", "replace_pattern", "Use ->replace(pattern, replacement): ->replace() takes a regex, /(\\d+)/, and $1 or ${name} in the replacement.", null));
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>

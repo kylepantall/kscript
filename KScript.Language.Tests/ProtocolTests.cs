@@ -347,7 +347,7 @@ namespace KScript.Language.Tests
             at["context"] = new JsonObject { ["triggerKind"] = 1 };
             JsonArray items = Request("textDocument/completion", at)["result"]["items"].AsArray();
             JsonNode latest = Assert.Single(items, i => i["label"].GetValue<string>() == "latest");
-            Assert.DoesNotContain(items, i => i["label"].GetValue<string>() is "keys" or "find_last");
+            Assert.DoesNotContain(items, i => i["label"].GetValue<string>() is "keys" or "partition");
             Assert.Contains(": query", latest["detail"].GetValue<string>());
             Assert.Equal("latest", latest["textEdit"]["newText"].GetValue<string>());
             Assert.True(JsonNode.DeepEquals(Range(2, receiver.Length, 2, receiver.Length + "lat".Length), latest["textEdit"]["range"]));

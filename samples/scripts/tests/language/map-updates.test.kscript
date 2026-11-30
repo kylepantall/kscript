@@ -38,7 +38,7 @@ describe(name: "Map updates") {
 
   test(name: "entries become rows that can be sorted by value") {
     distances = { depot: 12, shop: 3, station: 7 }
-    nearest = $distances->entries()->sort_by(.value)
+    nearest = $distances->entries()->sort(by: .value)
     expect($nearest->pluck(key), same: ['shop', 'station', 'depot'])
     expect($nearest->first(), same: { key: 'shop', value: 3 })
   }

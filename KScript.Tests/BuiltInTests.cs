@@ -96,7 +96,7 @@ public sealed class BuiltInTests : IDisposable
 
     [Theory]
     [InlineData("{ [1, 2, 3]->at(-1) } { [1, 2, 3]->at(5) ?? 'none' }", "3 none")]
-    [InlineData("{ [1, 2, 3]->find_index(fn(x) => $x > 1) } { [1]->find_index(fn(x) => $x > 5) }", "1 -1")]
+    [InlineData("{ [1, 2, 3]->index_of(fn(x) => $x > 1) } { [1]->index_of(fn(x) => $x > 5) }", "1 -1")]
     [InlineData("{ [1, 2]->each(fn(x, i) => $x)->count() }", "2")]
     [InlineData("{ ['ab', 'ac', 'b']->group_by(fn(x) => $x[0])->to_json() }", "{\"a\":[\"ab\",\"ac\"],\"b\":[\"b\"]}")]
     [InlineData("{ [1, 2, 3, 4]->slice(1, -1) } { [1, 2, 3]->slice(-2) } { [1, 2]->slice(5, 1)->count() }", "2, 3 2, 3 0")]

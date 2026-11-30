@@ -40,7 +40,7 @@ public class TagDirectiveTests
     }
 
     [Theory]
-    [InlineData("[{ n: 2 }, { n: 1 }]->sort_by(.n)->map(.n)->join(',')", "1,2")]
+    [InlineData("[{ n: 2 }, { n: 1 }]->sort(by: .n)->map(.n)->join(',')", "1,2")]
     [InlineData("[' b', 'a ']->map(->trim())->join(',')", "b,a")]
     [InlineData("[' b ', 'a']->map(->trim()->upper())->join(',')", "B,A")]
     [InlineData("[{ o: { n: 'x' } }]->map(.o.n)->join(',')", "x")]

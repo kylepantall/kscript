@@ -57,7 +57,7 @@ people = [
 ]
 
 echo "{ $people->count() } people"
-echo "Oldest: { $people->max_by(.age).name }"
+echo "Oldest: { $people->max(by: .age).name }"
 echo "Names: { $people->map(.name)->join(', ') }"
 echo "Over 35: { $people->filter(fn(p) => $p.age > 35)->map(.name) }"
 ```

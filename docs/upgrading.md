@@ -229,6 +229,10 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | text | `->strip_prefix(text)`, `->strip_suffix(text)` | `->strip(prefix: text)`, `->strip(suffix: text)`, or both at once |
 | text | `->before_last(text)`, `->after_last(text)`, `->last_index_of(text)` | `->before(text, last)`, `->after(text, last)`, `->index_of(text, last)` |
 | text | `->replace_pattern(pattern, replacement)` | `->replace(/pattern/, replacement)`, with `$1` or `${name}` for groups |
+| text | `->snake_case()`, `->kebab_case()`, `->camel_case()`, `->pascal_case()` | `->case(snake)`, `->case(kebab)`, `->case(camel)`, `->case(pascal)` |
+| a list | `->find_last(fn)`, `->find_index(fn)` | `->find(fn, last)`, `->index_of(fn)` (also `last`) |
+| a list, a map | `->sort_by(fn, desc)` | `->sort(by: fn, order: desc)` |
+| a list | `->max_by(fn)`, `->min_by(fn)`, `->unique_by(fn)` | `->max(by: fn)`, `->min(by: fn)`, `->unique(by: fn)` |
 | json | `->parse()` | `->json()` |
 
 ## The command line

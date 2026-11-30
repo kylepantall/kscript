@@ -30,7 +30,7 @@ describe(name: "Collections and equality") {
     ]
     labels = $rows
       |> filter(fn(row) => $row.qty > 0)
-      |> sort_by(.qty)
+      |> sort(by: .qty)
       |> pluck(item)
     expect($labels, equals: ['fig', 'pear'])
     expect($rows[0].item, equals: 'pear')

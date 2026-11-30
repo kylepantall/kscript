@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
         public void Maps_offer_the_list_callbacks()
         {
             List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
-            foreach (string name in new[] { "reject", "any", "all", "find", "reduce", "map_keys", "sort_by" })
+            foreach (string name in new[] { "reject", "any", "all", "find", "reduce", "map_keys", "sort" })
                 Assert.Contains(name, map);
         }
 

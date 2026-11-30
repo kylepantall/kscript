@@ -89,11 +89,14 @@ namespace KScript.Runtime
             p.Method(s, "hmac", "key, algorithm?: sha256|sha1|sha512", "The HMAC of the text with a secret key, in hex (SHA-256 by default), as webhook signatures are made. Compare signatures with @secure_equals().", s,
                 (t, c) => Hmac(c, S(t), c.Str(1, "sha256")));
 
-            p.Method(s, "snake_case", "", "The text as snake_case: 'User ID' and userId give user_id.", s, (t, c) => string.Join("_", IdentifierParts(S(t)).Select(w => w.ToLowerInvariant())));
-            p.Method(s, "kebab_case", "", "The text as kebab-case: 'User ID' and userId give user-id.", s, (t, c) => string.Join("-", IdentifierParts(S(t)).Select(w => w.ToLowerInvariant())));
-            p.Method(s, "camel_case", "", "The text as camelCase: 'user id' and user_id give userId.", s, (t, c) =>
-                string.Concat(IdentifierParts(S(t)).Select((w, i) => i == 0 ? w.ToLowerInvariant() : Capitalized(w))));
-            p.Method(s, "pascal_case", "", "The text as PascalCase: 'user id' and user_id give UserId.", s, (t, c) => string.Concat(IdentifierParts(S(t)).Select(Capitalized)));
+            p.Method(s, "case", "style: snake|kebab|camel|pascal", "The text as an identifier in one style: 'User ID'->case(snake) is user_id, kebab gives user-id, camel userId and pascal UserId.", s, (t, c) => c.Str(0) switch
+            {
+                "snake" => string.Join("_", IdentifierParts(S(t)).Select(w => w.ToLowerInvariant())),
+                "kebab" => string.Join("-", IdentifierParts(S(t)).Select(w => w.ToLowerInvariant())),
+                "camel" => string.Concat(IdentifierParts(S(t)).Select((w, i) => i == 0 ? w.ToLowerInvariant() : Capitalized(w))),
+                "pascal" => string.Concat(IdentifierParts(S(t)).Select(Capitalized)),
+                _ => throw c.Error($"{c.Display} takes snake, kebab, camel or pascal, not '{c.Str(0)}'.", ErrorTypes.Argument),
+            });
 
             p.Method(s, "before", "text: string, last?: bool", "The text before the first time text occurs (or the last time, with last), or the whole text when it doesn't: 'a.tar.gz'->before('.', last) is a.tar.", s, (t, c) =>
             {

@@ -69,9 +69,9 @@ public class WordUnionTests
     [Fact]
     public void SortByOrderIsAscOrDesc()
     {
-        Assert.Equal("3, 2, 1\n", RunCode("echo [1, 3, 2]->sort_by(fn(n) => $n, desc)"));
-        Assert.Equal("3, 2, 1\n", RunCode("echo [1, 3, 2]->sort_by(fn(n) => $n, order: desc)"));
-        string message = Assert.Throws<KScriptException>(() => RunCode("echo [1, 3, 2]->sort_by(fn(n) => $n, order: down)")).Message;
+        Assert.Equal("3, 2, 1\n", RunCode("echo [1, 3, 2]->sort(by: fn(n) => $n, order: desc)"));
+        Assert.Equal("3, 2, 1\n", RunCode("echo [1, 3, 2]->sort(by: fn(n) => $n, order: desc)"));
+        string message = Assert.Throws<KScriptException>(() => RunCode("echo [1, 3, 2]->sort(by: fn(n) => $n, order: down)")).Message;
         Assert.Contains("asc or desc", message);
     }
 

@@ -2,11 +2,11 @@ import KScript.Math
 
 describe(name: 'Text helpers') {
   test(name: 'case conversions split words, acronyms and separators') {
-    expect('Order Total'->snake_case(), same: 'order_total')
-    expect('HTMLParser'->snake_case(), same: 'html_parser')
-    expect('orderTotal'->kebab_case(), same: 'order-total')
-    expect('order_total'->camel_case(), same: 'orderTotal')
-    expect('order-total id'->pascal_case(), same: 'OrderTotalId')
+    expect('Order Total'->case(snake), same: 'order_total')
+    expect('HTMLParser'->case(snake), same: 'html_parser')
+    expect('orderTotal'->case(kebab), same: 'order-total')
+    expect('order_total'->case(camel), same: 'orderTotal')
+    expect('order-total id'->case(pascal), same: 'OrderTotalId')
   }
 
   test(name: 'hashes, signatures and constant-time comparison') {
@@ -107,11 +107,11 @@ describe(name: 'Collection helpers') {
     )
     expect($stock->reduce(fn(total, n) => $total + $n, 0), same: 5)
     expect(
-      { first_name: 'Ada' }->map_keys(fn(key) => $key->camel_case()),
+      { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)),
       same: { firstName: 'Ada' }
     )
     expect(
-      $stock->sort_by(fn(n) => $n, 'desc')->keys(),
+      $stock->sort(by: fn(n) => $n, order: desc)->keys(),
       same: ['apples', 'plums', 'pears']
     )
   }
