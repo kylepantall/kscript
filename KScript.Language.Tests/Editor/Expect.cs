@@ -1,0 +1,211 @@
+using KScript.Language.Features;
+using KScript.Syntax;
+using KScript.Syntax.Text;
+
+namespace KScript.Language.Tests.Editor
+{
+    /// <summary>The checks a scenario can make, each written as what a person expects to see.</summary>
+    public static class Expect
+    {
+        private static List<string> Labels(EditorContext c) =>
+            c.Service.GetCompletions(c.Analysis, c.RequireCaret())
+                .OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal)
+                .Select(i => i.Label)
+                .ToList();
+
+        private static string Show(IEnumerable<string> labels)
+        {
+            List<string> list = labels.ToList();
+            return list.Count == 0 ? "nothing" : $"{list.Count}: " + string.Join(", ", list.Take(25)) + (list.Count > 25 ? ", ..." : string.Empty);
+        }
+
+        /// <summary>Completion offers exactly these, in any order.</summary>
+        public static EditorCheck CompletesOnly(params string[] labels) => c =>
+        {
+            List<string> got = Labels(c);
+            return got.ToHashSet().SetEquals(labels) ? null : $"expected only [{string.Join(", ", labels)}], got {Show(got)}";
+        };
+
+        /// <summary>Completion offers each of these.</summary>
+        public static EditorCheck Completes(params string[] labels) => c =>
+        {
+            List<string> got = Labels(c);
+            string[] missing = labels.Where(l => !got.Contains(l)).ToArray();
+            return missing.Length == 0 ? null : $"missing [{string.Join(", ", missing)}] from {Show(got)}";
+        };
+
+        /// <summary>The first suggestions (as sorted) are these, in any order.</summary>
+        public static EditorCheck CompletesFirst(params string[] labels) => c =>
+        {
+            List<string> got = Labels(c);
+            List<string> first = got.Take(labels.Length).ToList();
+            return first.ToHashSet().SetEquals(labels) ? null : $"expected [{string.Join(", ", labels)}] first, got {Show(got)}";
+        };
+
+        /// <summary>Completion offers none of these.</summary>
+        public static EditorCheck CompletesNone(params string[] labels) => c =>
+        {
+            List<string> got = Labels(c);
+            string[] present = labels.Where(got.Contains).ToArray();
+            return present.Length == 0 ? null : $"should not offer [{string.Join(", ", present)}]";
+        };
+
+        /// <summary>Completion offers at most this many items: the position knows what goes there.</summary>
+        public static EditorCheck CompletesAtMost(int count) => c =>
+        {
+            List<string> got = Labels(c);
+            return got.Count <= count ? null : $"expected at most {count} suggestions, got {Show(got)}";
+        };
+
+        /// <summary>A diagnostic with this code (and severity, and text in its message) is reported on the caret's line, or anywhere when there is no caret.</summary>
+        public static EditorCheck Reports(string code, DiagnosticSeverity? severity = null, string message = null) => c =>
+        {
+            bool Matches(Diagnostic d) => d.Code == code && (severity == null || d.Severity == severity)
+                && (message == null || d.Message.Contains(message, StringComparison.Ordinal))
+                && (c.Offset < 0 || c.LineOf(d.Span.Start) == c.LineOf(c.Offset));
+            return c.Analysis.Diagnostics.Any(Matches) ? null
+                : $"expected {severity?.ToString() ?? "a"} {code}{(message != null ? $" saying '{message}'" : string.Empty)}{(c.Offset >= 0 ? $" on line {c.LineOf(c.Offset)}" : string.Empty)}, got {c.DescribeDiagnostics()}";
+        };
+
+        /// <summary>An error (any code) is reported on the caret's line.</summary>
+        public static EditorCheck ReportsError(string message = null) => c =>
+        {
+            int line = c.LineOf(c.RequireCaret());
+            return c.Analysis.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && c.LineOf(d.Span.Start) == line
+                && (message == null || d.Message.Contains(message, StringComparison.Ordinal)))
+                ? null : $"expected an error{(message != null ? $" saying '{message}'" : string.Empty)} on line {line}, got {c.DescribeDiagnostics()}";
+        };
+
+        /// <summary>No diagnostics at all.</summary>
+        public static EditorCheck ReportsNothing() => c =>
+            c.Analysis.Diagnostics.Count == 0 ? null : $"expected no diagnostics, got {c.DescribeDiagnostics()}";
+
+        /// <summary>Exactly this many diagnostics: one mistake gets one report, not a cascade.</summary>
+        public static EditorCheck ReportsCount(int count) => c =>
+            c.Analysis.Diagnostics.Count == count ? null : $"expected {count} diagnostics, got {c.DescribeDiagnostics()}";
+
+        /// <summary>No diagnostic with this code.</summary>
+        public static EditorCheck DoesNotReport(string code) => c =>
+            c.Analysis.Diagnostics.Any(d => d.Code == code) ? $"should not report {code}, got {c.DescribeDiagnostics()}" : null;
+
+        /// <summary>Hover at the caret shows this text.</summary>
+        public static EditorCheck Hovers(string text) => c =>
+        {
+            HoverResult hover = c.Service.GetHover(c.Analysis, c.RequireCaret());
+            return hover != null && hover.Markdown.Contains(text, StringComparison.Ordinal) ? null
+                : $"expected the hover to show '{text}', got {(hover == null ? "nothing" : "'" + hover.Markdown.Replace("\n", " ") + "'")}";
+        };
+
+        /// <summary>Hover at the caret shows none of this text.</summary>
+        public static EditorCheck HoverOmits(string text) => c =>
+        {
+            HoverResult hover = c.Service.GetHover(c.Analysis, c.RequireCaret());
+            return hover != null && hover.Markdown.Contains(text, StringComparison.Ordinal) ? $"the hover shouldn't show '{text}': '{hover.Markdown.Replace("\n", " ")}'" : null;
+        };
+
+        /// <summary>Go to definition lands in this file (relative to the project) on this line (from 1).</summary>
+        public static EditorCheck Defines(string file, int line) => c =>
+        {
+            List<SourceLocation> found = c.Service.GetDefinition(c.Analysis, c.RequireCaret());
+            string Describe(SourceLocation l) => $"{c.Relative(l.Path ?? c.Path)}:{(l.HasLinePositions ? l.Start.Line + 1 : LineIn(c, l))}";
+            return found.Any(l => Describe(l) == $"{file}:{line}") ? null
+                : $"expected the definition at {file}:{line}, got {(found.Count == 0 ? "nothing" : string.Join(", ", found.Select(Describe)))}";
+        };
+
+        private static int LineIn(EditorContext c, SourceLocation l)
+        {
+            string text = l.Path == null || string.Equals(Path.GetFullPath(l.Path), c.Path, StringComparison.Ordinal) ? c.Text : c.Files.ReadText(l.Path) ?? string.Empty;
+            return new SourceText(text).GetPosition(Math.Min(l.Span.Start, text.Length)).Line + 1;
+        }
+
+        /// <summary>Find references at the caret, the declaration included, finds at least this many places.</summary>
+        public static EditorCheck FindsReferences(int atLeast) => c =>
+        {
+            int found = c.Service.GetReferences(c.Analysis, c.RequireCaret(), includeDeclaration: true).Count;
+            return found >= atLeast ? null : $"expected at least {atLeast} references, got {found}";
+        };
+
+        /// <summary>Rename at the caret works and changes at least this many places, in this file and others.</summary>
+        public static EditorCheck Renames(int atLeast) => c =>
+        {
+            RenameResult rename = c.Service.Rename(c.Analysis, c.RequireCaret(), "renamed");
+            if (rename.Error != null) return $"rename refused: {rename.Error}";
+            int count = rename.Changes.Count + rename.OtherFiles.Count;
+            return count >= atLeast ? null : $"expected at least {atLeast} edits, got {count}";
+        };
+
+        /// <summary>Signature help at the caret shows this text.</summary>
+        public static EditorCheck SignatureShows(string text) => c =>
+        {
+            SignatureHelpResult help = c.Service.GetSignatureHelp(c.Analysis, c.RequireCaret());
+            string labels = help == null ? null : string.Join(" || ", help.Signatures.Select(s => s.Label));
+            return labels != null && labels.Contains(text, StringComparison.Ordinal) ? null : $"expected signature help showing '{text}', got {labels ?? "nothing"}";
+        };
+
+        /// <summary>A quick fix or refactor with this title is offered at the caret.</summary>
+        public static EditorCheck Offers(string title) => c =>
+        {
+            int at = c.RequireCaret();
+            List<string> titles = c.Service.GetCodeActions(c.Analysis, new TextSpan(at, 0)).Select(f => f.Title).ToList();
+            return titles.Contains(title) ? null : $"expected the action '{title}', got {Show(titles)}";
+        };
+
+        /// <summary>No quick fix with text containing this is offered on any diagnostic.</summary>
+        public static EditorCheck NeverOffers(string text) => c =>
+        {
+            List<string> titles = c.Analysis.Diagnostics.SelectMany(d => c.Service.GetCodeActions(c.Analysis, d.Span)).Select(f => f.Title).ToList();
+            string bad = titles.FirstOrDefault(t => t.Contains(text, StringComparison.Ordinal));
+            return bad == null ? null : $"shouldn't offer '{bad}'";
+        };
+
+        /// <summary>The first piece of this text on the caret's line (or anywhere) is coloured as this token type.</summary>
+        public static EditorCheck Colours(string text, SemanticTokenType type) => c =>
+        {
+            int from = c.Offset >= 0 ? c.Text.LastIndexOf('\n', Math.Max(0, c.Offset - 1)) + 1 : 0;
+            int at = c.Text.IndexOf(text, from, StringComparison.Ordinal);
+            if (at < 0) return $"'{text}' isn't in the document";
+            List<SemanticToken> tokens = c.Service.GetSemanticTokens(c.Analysis).Where(t => t.Span.Start <= at && at < t.Span.End).ToList();
+            return tokens.Count == 1 && tokens[0].Type == type ? null
+                : $"expected '{text}' coloured {type}, got {(tokens.Count == 0 ? "no token" : string.Join(", ", tokens.Select(t => t.Type)))}";
+        };
+
+        /// <summary>No two semantic tokens overlap (the protocol doesn't allow it, and editors drop them).</summary>
+        public static EditorCheck TokensDoNotOverlap() => c =>
+        {
+            List<SemanticToken> tokens = c.Service.GetSemanticTokens(c.Analysis).OrderBy(t => t.Span.Start).ToList();
+            for (int i = 1; i < tokens.Count; i++)
+            {
+                if (tokens[i].Span.Start < tokens[i - 1].Span.End)
+                    return $"tokens overlap on line {c.LineOf(tokens[i].Span.Start)}: '{c.Text.Substring(tokens[i - 1].Span.Start, tokens[i - 1].Span.Length)}' and '{c.Text.Substring(tokens[i].Span.Start, tokens[i].Span.Length)}'";
+            }
+            return null;
+        };
+
+        /// <summary>An inlay hint with exactly this label is shown on the caret's line.</summary>
+        public static EditorCheck Hints(string label) => c =>
+        {
+            int line = c.LineOf(c.RequireCaret());
+            List<string> got = c.Service.GetInlayHints(c.Analysis).Where(h => c.LineOf(h.Offset) == line).Select(h => h.Label).ToList();
+            return got.Contains(label) ? null : $"expected the hint '{label}' on line {line}, got {Show(got)}";
+        };
+
+        /// <summary>No inlay hint on the caret's line.</summary>
+        public static EditorCheck HintsNothing() => c =>
+        {
+            int line = c.LineOf(c.RequireCaret());
+            List<string> got = c.Service.GetInlayHints(c.Analysis).Where(h => c.LineOf(h.Offset) == line).Select(h => h.Label).ToList();
+            return got.Count == 0 ? null : $"expected no hints on line {line}, got {Show(got)}";
+        };
+
+        /// <summary>Every check passes.</summary>
+        public static EditorCheck All(params EditorCheck[] checks) => c =>
+        {
+            foreach (EditorCheck check in checks)
+            {
+                string failure = check(c);
+                if (failure != null) return failure;
+            }
+            return null;
+        };
+    }
+}

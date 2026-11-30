@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Posts</title>
+  </head>
+  <body>
+    <h1>{ $data.author }</h1>
+    <for each="p" in="$data.posts">
+      <post-card
+        live-id="post-{$p.id}"
+        author="{ $data.author }"
+        post-id="{$p.id}" />
+    </for>
+  </body>
+</html>

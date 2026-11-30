@@ -51,6 +51,14 @@ dotnet publish KScriptApp -c Release -r osx-arm64 --self-contained \
 
 Add runnable language examples to `samples/scripts/tests/language`. Run `kscript test samples/scripts/tests/language` for their runtime results and `kscript check samples/scripts/tests/language --warnings-as-errors` for diagnostics. The VS Code extension tests also open these scripts through the language server. They exercise completion, navigation, test discovery and edits to unsaved buffers.
 
+Editor behaviour is pinned by scenarios in `KScript.Language.Tests/Editor/EditorScenarios.cs`. Each one edits a file of a small project (`KScript.Language.Tests/Fixtures/project`: posts, comments, a status enum, a migration, routes, a component and tests), puts a `‸` caret where someone would be typing, and checks what completion, diagnostics, hover, navigation, colours or quick fixes give there:
+
+```csharp
+S("enum-field-default", "models/post.kscript", "status: Status = 'draft'", "status: Status = ‸", CompletesOnly("draft", "published", "archived")),
+```
+
+Write a scenario as the editor should behave. If it doesn't pass yet, add `.Until("PR n: ...")`: the test then requires it to fail, and tells you to remove the `Until` once a change makes it pass. `KSCRIPT_SHOW_PENDING=1 dotnet test --filter EditorScenarioTests` shows why each pending one still fails.
+
 After a Release build, run the editor suites from `editors/vscode`.
 
 ```sh

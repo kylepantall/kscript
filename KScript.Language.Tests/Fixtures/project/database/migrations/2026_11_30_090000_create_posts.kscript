@@ -1,0 +1,34 @@
+import KScript.Data
+
+Migration {
+  CreateTable(name: 'posts') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'author', type: string, max: 80)
+    Field(name: 'title', type: string, max: 200, default: '')
+    Field(name: 'body', type: string, max: 10000, default: '')
+    Field(name: 'rank', type: int, default: 1)
+    Field(name: 'score', type: number, default: 0)
+    Field(
+      name: 'status',
+      type: enum,
+      values: [draft, published, archived],
+      default: 'draft'
+    )
+    Field(name: 'tags', type: json, optional)
+    Field(name: 'links', type: json, optional)
+    Field(name: 'created_at', type: date, optional)
+    Field(name: 'updated_at', type: date, optional)
+    Field(name: 'deleted_at', type: date, optional)
+    Index(columns: [author])
+  }
+  CreateTable(name: 'comments') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'post_id', type: int, references: 'posts')
+    Field(name: 'email', type: string, max: 255)
+    Field(name: 'text', type: string, max: 2000)
+    Field(name: 'likes', type: int, default: 0)
+    Field(name: 'created_at', type: date, optional)
+    Field(name: 'updated_at', type: date, optional)
+    Index(columns: [post_id])
+  }
+}

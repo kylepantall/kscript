@@ -1,0 +1,69 @@
+// Posts and their comments, kept in the database.
+import KScript.Data
+import "../models/post.kscript"
+import "../models/comment.kscript"
+import "../types/status.kscript"
+import "../types/link.kscript"
+
+// The most links one post holds.
+const max_links = 5
+
+/// An author's posts, best ranked first.
+/// @public
+fn list(author: string) => Post->where(author: $author)->order_by(rank)->get()
+
+/// One of the author's posts, or null.
+/// @public
+fn find(author: string, id: any) =>
+  Post->where(author: $author, id: $id)->first()
+
+/// Writes a new post.
+/// @public
+fn write(author: string, title: string, status: Status = 'draft') {
+  top = Post->where(author: $author)->max(rank) ?? 0
+  post = Post->create(
+    author: $author,
+    title: $title,
+    status: $status,
+    rank: $top + 1
+  )
+  $post->update(score: @score($post.id))
+  return $post
+}
+
+/// A starting score.
+fn score(seed: int) => ($seed * 7) % 10
+
+/// Pins a tag.
+/// @public
+fn tag(author: string, id: any, name: string) {
+  post = @find($author, $id)
+  tags = $post.tags
+  found = $tags->find_index(fn(t) => $t.name == $name)
+  if $found != null and $found >= 0 {
+    return
+  }
+  $post->update(tags: $tags->push({ name: $name, pinned: false }))
+}
+
+/// Adds a link to a post.
+/// @public
+fn link(author: string, id: any, url: string, label: string = '') {
+  post = @find($author, $id)
+  if $post.links->count() >= $max_links {
+    return null
+  }
+  added = Link(id: @uuid(), label: $label->trim(), url: $url->trim())
+  $post->update(links: $post.links->push($added))
+  return $added
+}
+
+/// Adds a comment.
+/// @public
+fn comment(post: Post, email: string, text: string) =>
+  Comment->create(post: $post, email: $email, text: $text)
+
+/// Publishes the author's drafts and returns how many changed.
+/// @public
+fn publish_all(author: string) =>
+  Post->where(author: $author, status: 'draft')->update(status: 'published')
