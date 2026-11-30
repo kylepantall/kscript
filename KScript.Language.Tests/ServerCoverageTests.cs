@@ -344,7 +344,7 @@ namespace KScript.Language.Tests
             Assert.Equal(Workspace.PathToUri(Lib), link["target"].GetValue<string>());
 
             JsonArray hints = Reply(output, 4)["result"].AsArray();
-            Assert.Contains(hints, h => h["label"].GetValue<string>().Contains("list", StringComparison.Ordinal) && h["tooltip"] != null);
+            Assert.Contains(hints, h => h["label"].GetValue<string>().EndsWith("[]", StringComparison.Ordinal) && h["tooltip"] != null);
             Assert.Empty(Reply(output, 5)["result"].AsArray());
 
             JsonArray folds = Reply(output, 6)["result"].AsArray();

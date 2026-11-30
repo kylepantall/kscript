@@ -43,7 +43,7 @@ namespace KScript.Mail
                 "<let name=\"mail\" value=\"@fake_mail()\" />\n<do>@send_mail(to: 'joan@example.com', subject: 'Hi', text: 'Hello')</do>\n<echo>{ $mail->has_sent('joan@example.com') }</echo>");
 
             p.ResultShapes(
-                ("@send_mail", "{ to: list<string>, cc: list<string>, bcc: list<string>, from: string, reply_to: string, subject: string, html: string, text: string, view: string, attachments: list<string>, is_queued: bool }"));
+                ("@send_mail", "{ to: string[], cc: string[], bcc: string[], from: string, reply_to: string, subject: string, html: string, text: string, view: string, attachments: string[], is_queued: bool }"));
 
             p.Examples(
                 ("fake_mail->sent", "<let name=\"mail\" value=\"@fake_mail()\" />\n<do>@send_mail(to: 'joan@example.com', subject: 'Hi', text: 'Hello')</do>\n<echo>{ $mail->sent('joan@example.com')[0].subject }</echo>"),

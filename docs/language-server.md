@@ -127,8 +127,8 @@ variables (`$session` from KScript.Auth).
 
 A KScript.Http view (`views/auth/account.html`) is typed from the scripts that render it: `Analysis/ViewInputs.cs` finds
 each `@view('auth/account', ...)` in the project's scripts and declares the values it passes, with their shapes, as the
-view's variables. A package says what fields a command's result has with `ResultShapes` (`("@api_tokens", "list<{ id:
-string, name: string }>")`), read by `Analysis/ShapeText.cs`, so a loop over `$data.tokens` knows each token's fields.
+view's variables. A package says what fields a command's result has with `ResultShapes` (`("@api_tokens", "{ id: string,
+name: string }[]")`), read by `Analysis/ShapeText.cs`, so a loop over `$data.tokens` knows each token's fields.
 
 Completion only offers what the file can use: built-ins and items from the packages it imports, at the top level, inside
 functions and after `->`. A command from a package that isn't imported is offered too, and picking it adds the import.

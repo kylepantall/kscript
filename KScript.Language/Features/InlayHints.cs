@@ -148,10 +148,23 @@ namespace KScript.Language.Features
         private static bool IsPlainValue(ExprNode node) =>
             node is LiteralNode { Template: null } || node is UnaryNode { Operand: LiteralNode } || node is ListNode || node is MapNode;
 
-        /// <summary>True when the declaration already says the type: a literal value, a type="..." or a typed parameter.</summary>
+        /// <summary>
+        /// True when the declaration already says the type: a literal value, a type="...", a typed parameter or field, or a
+        /// .kscript name followed by its type.
+        /// </summary>
         private static bool IsObvious(DocumentAnalysis analysis, Symbol s)
         {
             MarkupElement e = s.DeclaringElement;
+            // A field used inside its type's methods points at the field's own line, which says its type.
+            if (s.IsField)
+            {
+                return true;
+            }
+            // .kscript writes a type after the name: todos: TodoItem[] = [], fn(p: map) => ...
+            if (analysis.Markup.Syntax == SourceSyntax.Code && NextNonSpace(analysis.Source.Text, s.DeclarationSpan.End) == ':')
+            {
+                return true;
+            }
             if (s.Kind == SymbolKind.Parameter)
             {
                 bool fnParameter = e.GetAttribute("params")?.Value is DecodedText ps && ps.SourceSpan.Contains(s.DeclarationSpan.Start);
@@ -193,6 +206,15 @@ namespace KScript.Language.Features
                 }
             }
             return false;
+        }
+
+        private static char NextNonSpace(string text, int at)
+        {
+            while (at < text.Length && text[at] == ' ')
+            {
+                at++;
+            }
+            return at < text.Length ? text[at] : '\0';
         }
 
         /// <summary>

@@ -350,7 +350,7 @@ namespace KScript.Runtime
             /// <summary>
             /// Describes the fields of what commands and methods registered above return, keyed like
             /// <see cref="Examples"/>: <c>("@user", "{ id: string, email: email }")</c> or
-            /// <c>("@api_tokens", "list&lt;{ id: string, name: string }&gt;")</c>. The editor offers those fields after
+            /// <c>("@api_tokens", "{ id: string, name: string }[]")</c>. The editor offers those fields after
             /// the call, in loops over it and in the views it is passed to. A key that names nothing is an error here.
             /// </summary>
             public void ResultShapes(params (string Key, string Shape)[] shapes)

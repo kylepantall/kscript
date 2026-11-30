@@ -79,7 +79,7 @@ namespace KScript.Language.Tests
         public void ChainsOfFunctionsSettle()
         {
             DocumentAnalysis a = Open("<let name=\"r\" value=\"@a()\" />\n<fn name=\"a\" value=\"@b()\" />\n<fn name=\"b\" value=\"@c()\" />\n<fn name=\"c\" value=\"[1, 2]\" />");
-            Assert.Equal("list<number>", Named(a, "r").Shape.Display());
+            Assert.Equal("number[]", Named(a, "r").Shape.Display());
         }
 
         [Fact]
@@ -193,7 +193,7 @@ namespace KScript.Language.Tests
         public void ListMethodsKeepTheItemType()
         {
             CompletionItem filter = Complete("<let name=\"xs\" value=\"[{ n: 1 }]\" />\n<echo>{ $xs->‸ }</echo>").First(i => i.Label == "filter");
-            Assert.Equal("->filter(fn): list<{ n: number }>", filter.Detail);
+            Assert.Equal("->filter(fn): { n: number }[]", filter.Detail);
         }
 
         [Fact]
@@ -201,7 +201,7 @@ namespace KScript.Language.Tests
         {
             (string text, int offset) = WithCaret(Script("<let name=\"people‸\" value=\"[{ name: 'Joseph', age: 28, address: { city: 'Leeds', postcode: 'LS1' } }]\" />"));
             HoverResult hover = Service.GetHover(Service.Analyze(text, "test.ks.xml"), offset);
-            Assert.Contains("let $people: list<{\n  name: string,\n  age: number,\n  address: { city: string, postcode: string }\n}>", hover.Markdown);
+            Assert.Contains("let $people: {\n  name: string,\n  age: number,\n  address: { city: string, postcode: string }\n}[]", hover.Markdown);
 
             (text, offset) = WithCaret(Script("<fn name=\"double\" params=\"x: int\" value=\"$x * 2\" />\n<echo>{ @dou‸ble(2) }</echo>"));
             Assert.Contains("@double(x: int): number", Service.GetHover(Service.Analyze(text, "test.ks.xml"), offset).Markdown);
@@ -222,14 +222,29 @@ namespace KScript.Language.Tests
             string text = a.Source.Text;
             List<string> hints = Service.GetInlayHints(a).Select(h => text.Substring(0, h.Offset).Split('\n').Last().Trim() + "⟦" + h.Label + "⟧").ToList();
 
-            Assert.Contains("<let name=\"people⟦: list<{ name: string, age: number }>⟧", hints);
-            Assert.Contains("<let name=\"names⟦: list<string>⟧", hints);
+            Assert.Contains("<let name=\"people⟦: { name: string, age: number }[]⟧", hints);
+            Assert.Contains("<let name=\"names⟦: string[]⟧", hints);
             Assert.Contains("<let name=\"names\" value=\"$people->map(fn(p⟦: { name: string, age: number }⟧", hints);
             Assert.Contains("<for each=\"p⟦: { name: string, age: number }⟧", hints);
             Assert.Contains("<fn name=\"double\" params=\"x: int, by = 2\"⟦ → number⟧", hints);
             // Written-down types get none: a literal, type="int", x: int, by = 2, or nothing known.
             Assert.DoesNotContain(hints, h => h.StartsWith("<let name=\"n⟦", StringComparison.Ordinal) || h.StartsWith("<let name=\"t⟦", StringComparison.Ordinal));
             Assert.DoesNotContain(hints, h => h.Contains("x⟦") || h.Contains("by⟦") || h.Contains("unknown"));
+        }
+
+        [Fact]
+        public void FieldsWithAWrittenTypeGetNoHint()
+        {
+            // A method brings the fields into scope by name; their declarations already say their types.
+            string text = "type Item { name: string }\n"
+                + "model Note {\n  todos: Item[] = []\n  tags: string[]\n  fn first() => $todos->first()\n}\n"
+                + "names: string[] = ['a']\nsaved = [1, 2]\necho $names, $saved\n";
+            DocumentAnalysis a = Service.Analyze(text, "note.kscript");
+            List<string> hints = Service.GetInlayHints(a).Where(h => h.Label.StartsWith(": ", StringComparison.Ordinal))
+                .Select(h => text.Substring(0, h.Offset).Split('\n').Last().Trim() + "⟦" + h.Label + "⟧").ToList();
+
+            // Only the inferred one is shown, spelled as the source would write it.
+            Assert.Equal(new[] { "saved⟦: number[]⟧" }, hints);
         }
 
         [Fact]
