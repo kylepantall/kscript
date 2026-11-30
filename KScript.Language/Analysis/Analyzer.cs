@@ -1224,7 +1224,8 @@ namespace KScript.Language.Analysis
                 Report(attr.Value.SourceSpan.Length > 0 ? TrimmedSpan(attr.Value) : attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"{attr.Name} needs at least one name: {attr.Name}: [name].");
             // [owner, 'docxk']: names are bare, as in every list of names; quotes are for text (to: ['a.pdf']).
-            if (a.Kind is not (AttributeKind.Template or AttributeKind.Path) && NameList.IsArray(attr.ValueText))
+            // XML attribute values are text already, so only .kscript files are held to the bare spelling.
+            if (IsCodeFile && a.Kind is not (AttributeKind.Template or AttributeKind.Path) && NameList.IsArray(attr.ValueText))
             {
                 foreach ((string name, int start) in NameList.Split(attr.ValueText))
                 {
