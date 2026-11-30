@@ -237,7 +237,7 @@ namespace KScript.Language.Features
         {
             List<SourceLocation> locations = new List<SourceLocation>();
 
-            if (analysis.NamedColumnAt(offset) is { Declaration: TextSpan declared })
+            if (analysis.ReferenceAt(offset) == null && analysis.NamedColumnAt(offset) is { Declaration: TextSpan declared })
             {
                 locations.Add(new SourceLocation(null, declared));
                 return locations;
@@ -336,7 +336,7 @@ namespace KScript.Language.Features
             List<SourceLocation> local = at == null ? new List<SourceLocation>() : analysis.ReferencesTo(at.Symbol)
                 .Where(r => (includeDeclaration || !r.IsDeclaration) && !(everyName && r.IsPatternLiteral))
                 .OrderBy(r => r.Span.Start).Select(r => new SourceLocation(null, r.Span)).ToList();
-            if (at == null || analysis.Path == null || at.Symbol.Kind is not (SymbolKind.Function or SymbolKind.Constant) || at.Symbol.ExtensionOf != null)
+            if (at == null || analysis.Path == null || at.Symbol.Kind is not (SymbolKind.Function or SymbolKind.Constant or SymbolKind.Field) || at.Symbol.ExtensionOf != null)
             {
                 return local;
             }

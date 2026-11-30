@@ -16,6 +16,9 @@ namespace KScript.Language.Analysis
         Import,
         BuiltIn,
         FrontMatter,
+
+        /// <summary>A field of a declared type or model (<c>title</c> in <c>model Post { title: string }</c>).</summary>
+        Field,
     }
 
     /// <summary>What the analyzer knows about a value: its type, and for maps and lists of maps, their fields.</summary>
@@ -250,6 +253,12 @@ namespace KScript.Language.Analysis
         /// <summary>A field the database or KScript.Data fills in (the key, a relation's _count), never set by ->create or ->update.</summary>
         internal bool Generated { get; init; }
 
+        /// <summary>
+        /// The field as a symbol, for a field the source declares: uses of it ($post.title, where(title: ...), Post.title)
+        /// are references to it, so hover, go to definition, find references and rename work on fields as on variables.
+        /// </summary>
+        internal Symbol Symbol { get; set; }
+
         /// <summary>The type a private field belongs to (<c>private count: int</c>), or null when any code can use the field.</summary>
         public string PrivateTo { get; init; }
 
@@ -283,11 +292,15 @@ namespace KScript.Language.Analysis
         internal ExternalLocation MethodLocation { get; init; }
 
         /// <summary>The name used to count calls across files. Two types can declare the same method.</summary>
-        internal string ProjectUseName => MethodLocation != null
+        internal string ProjectUseName => Kind == SymbolKind.Field ? FieldOf + "." + Name
+            : MethodLocation != null
             ? DeclaringElement.Parent.GetAttributeValue("name") + "->" + Name
             : Name;
 
         public TypeShape Shape { get; internal set; } = TypeShape.Unknown;
+
+        /// <summary>For a field: the type or model that declares it (<c>Post</c>).</summary>
+        internal string FieldOf { get; init; }
 
         /// <summary>For a field's type used as a type (<c>Post.title</c>): the field's type as written, such as <c>string(min: 3)</c>.</summary>
         internal string FieldTypeText { get; init; }
