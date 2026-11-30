@@ -461,7 +461,7 @@ namespace KScript.Data
         {
             p.Method(KType.Record, "save", "", "Saves the record: adds it when it is new, otherwise writes the fields that changed (and updated_at). Returns the record.", KType.Record,
                 (t, c) => Records.Save(c, RecordOf(t, c)));
-            p.Method(KType.Record, "update", "values...", "Sets fields and saves: `$user->update(name: 'Joan')` or `->update($form)`. Each value is checked by its field's type; guarded fields are left out. Returns the record.", KType.Record,
+            p.Method(KType.Record, "update", "values...: Self", "Sets fields and saves: `$user->update(name: 'Joan')` or `->update($form)`. Each value is checked by its field's type; guarded fields are left out. Returns the record.", KType.Record,
                 (t, c) => Records.Update(c, RecordOf(t, c), ValuesOf(c, "update"))).Info.KeepsBareWords = true;
             p.Method(KType.Record, "delete", "", "Deletes the record. For a model that extends SoftDeletes it is only marked deleted (->restore() brings it back). True when it was deleted.", KType.Bool,
                 (t, c) => Records.Delete(c, RecordOf(t, c), force: false));

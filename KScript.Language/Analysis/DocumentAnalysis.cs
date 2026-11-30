@@ -36,6 +36,9 @@ namespace KScript.Language.Analysis
         public LinePosition End { get; }
     }
 
+    /// <summary>A value and the type declared where it is written; Values are the enum's (or finite type's) values, when the file may not see the type itself.</summary>
+    internal sealed record ExpectedType(TextSpan Span, string Type, IReadOnlyList<string> Values = null, TypeShape Shape = null);
+
     /// <summary>Everything the analyzer learned about one document.</summary>
     public sealed class DocumentAnalysis
     {
@@ -84,6 +87,17 @@ namespace KScript.Language.Analysis
 
         /// <summary>Field and column names in attributes (<c>hidden: [data]</c>, <c>Index(columns: [note_id])</c>), for hover, definition and colour.</summary>
         internal List<NamedColumn> NamedColumns { get; } = new List<NamedColumn>();
+
+        /// <summary>
+        /// The expected-type map: each value the analyzer found written where a type is declared (an argument for a
+        /// typed parameter, a field set by ->where/->update, a typed let or default, a return value), with that type.
+        /// Completion reads it, so what it offers is what the checks accept.
+        /// </summary>
+        internal List<ExpectedType> ExpectedTypes { get; } = new List<ExpectedType>();
+
+        /// <summary>The innermost value at the offset that has an expected type (its start or end counts), or null.</summary>
+        internal ExpectedType ExpectedTypeAt(int offset) => ExpectedTypes.Where(e => e.Span.Start <= offset && offset <= e.Span.End)
+            .OrderBy(e => e.Span.Length).FirstOrDefault();
 
         internal NamedColumn NamedColumnAt(int offset) => NamedColumns.FirstOrDefault(c => c.Span.Start <= offset && offset <= c.Span.End);
         public Dictionary<Symbol, ExternalLocation> ExternalDeclarations { get; } = new Dictionary<Symbol, ExternalLocation>();

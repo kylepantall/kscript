@@ -247,6 +247,9 @@ namespace KScript.Language.Analysis
         /// <summary>The type has a construct block that doesn't list this field: a caller can't pass it.</summary>
         public bool OwnState { get; init; }
 
+        /// <summary>A field the database or KScript.Data fills in (the key, a relation's _count), never set by ->create or ->update.</summary>
+        internal bool Generated { get; init; }
+
         /// <summary>The type a private field belongs to (<c>private count: int</c>), or null when any code can use the field.</summary>
         public string PrivateTo { get; init; }
 
@@ -382,6 +385,13 @@ namespace KScript.Language.Analysis
         public string Default { get; internal set; }
         public bool HasDefault => Default != null;
         public TextSpan Span { get; internal set; }
+
+        /// <summary>
+        /// For a function another file declares: the type, enum or model its type (or its list's item type) names,
+        /// read in that file, so a caller that doesn't import Status still knows status: Status takes its values.
+        /// </summary>
+        internal Symbol TypeSymbol { get; set; }
+
         public string Label => Name + (Type != null ? ": " + Type : string.Empty) + (HasDefault ? " = " + Default : string.Empty);
 
         /// <summary>Which one-of group the parameter is in (<c>add|remove: file</c>), or -1. Members are passed by name.</summary>

@@ -302,7 +302,7 @@ namespace KScript.Language.Analysis
             {
                 var fields = shape.Fields.ToList();
                 shape.Fields.Clear();
-                shape.Fields["id"] = new FieldInfo("id", new TypeShape(KType.Number) { Declared = true }, null, "The record's key, numbered by the database.", "int");
+                shape.Fields["id"] = new FieldInfo("id", new TypeShape(KType.Number) { Declared = true }, null, "The record's key, numbered by the database.", "int") { Generated = true };
                 foreach (KeyValuePair<string, FieldInfo> f in fields)
                 {
                     shape.Fields[f.Key] = f.Value;
@@ -344,7 +344,7 @@ namespace KScript.Language.Analysis
                 }
                 if (list && !shape.Fields.ContainsKey(name + "_count"))
                 {
-                    shape.Fields[name + "_count"] = new FieldInfo(name + "_count", new TypeShape(KType.Number) { Declared = true }, null, $"How many {name} there are, on records read with ->with_count({name}).");
+                    shape.Fields[name + "_count"] = new FieldInfo(name + "_count", new TypeShape(KType.Number) { Declared = true }, null, $"How many {name} there are, on records read with ->with_count({name}).") { Generated = true };
                 }
                 shape.Methods[name] = new Symbol
                 {
@@ -844,6 +844,7 @@ namespace KScript.Language.Analysis
         private bool CheckTypeText(string text, TextSpan span, int offset, Scope scope = null)
         {
             CheckMoneyRates(text, span);
+            CheckTypeArguments(text, span);
             string name = TypeBase(text);
             if (KScript.Runtime.DerivedTypes.IsDerivedName(name))
             {

@@ -160,6 +160,22 @@ namespace KScript.Language.Analysis
                     Report(set.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
                         $"'{set.Name}' is the component's own state and can't be passed in. Its construct block lists what it takes.");
             }
+            if (ScriptFiles.IsScript(template))
+            {
+                // A script component is a closed record: an attribute that isn't one of its props stops the page.
+                var props = TemplateContracts.Read(files, template).Select(p => p.Name).Distinct().ToList();
+                var own = TemplateContracts.OwnState(files, template).ToHashSet(StringComparer.Ordinal);
+                foreach (MarkupAttribute attribute in caller.Attributes)
+                {
+                    string key = TemplateContract.VariableName(attribute.Name);
+                    if (attribute.Name == "live-id" || TemplateContract.IsLoadCallback(attribute.Name) || own.Contains(key)
+                        || props.Any(p => TemplateContract.VariableName(p) == key)) continue;
+                    string close = Suggestions.Closest(attribute.Name, props);
+                    Report(attribute.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
+                        $"<{caller.Name}> has no prop '{attribute.Name}'." + (close != null ? $" Did you mean {close}?" : props.Count > 0 ? $" Its props are: {string.Join(", ", props)}." : " It takes no props."),
+                        close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(attribute.NameSpan, close)) });
+                }
+            }
             foreach ((string name, bool required) in TemplateContracts.Read(files, template).Distinct())
             {
                 if (!required) continue;

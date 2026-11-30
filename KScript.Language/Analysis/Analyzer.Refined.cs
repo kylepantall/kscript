@@ -422,7 +422,7 @@ namespace KScript.Language.Analysis
                 {
                     TextSpan keySpan = sourceText.ToSource(entry.KeySpan);
                     string close = Suggestions.Closest(entry.Key, fields.Keys);
-                    Report(keySpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                    Report(keySpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
                         $"{name} has no field '{entry.Key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", fields.Keys)}."),
                         close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(keySpan, close)) });
                     continue;
@@ -496,6 +496,11 @@ namespace KScript.Language.Analysis
             {
                 object value = literal.Kind == LiteralKind.Number ? double.Parse(literal.Value, CultureInfo.InvariantCulture) : literal.Value;
                 CheckLiteralFits(value, type, sourceText.ToSource(literal.Span), scope, offset, context: context);
+            }
+            else if (node is UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } negated })
+            {
+                // rank: int(min: 0) = -5: a negative number is written with a minus, but it is still a literal.
+                CheckLiteralFits(-double.Parse(negated.Value, CultureInfo.InvariantCulture), type, sourceText.ToSource(node.Span), scope, offset, context: context);
             }
         }
 
@@ -690,6 +695,22 @@ namespace KScript.Language.Analysis
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// <c>string(min: 1, maxx: 40)</c>, <c>string(min: 'a')</c>: arguments a built-in type doesn't take, or of the
+        /// wrong kind, reported as the runtime would stop with them.
+        /// </summary>
+        private void CheckTypeArguments(string text, TextSpan span)
+        {
+            string t = TypeText.WithoutOptional(text?.Trim() ?? string.Empty);
+            int open = t.IndexOf('(');
+            if (open <= 0 || !t.EndsWith(")", StringComparison.Ordinal)) return;
+            string name = t.Substring(0, open).Trim();
+            if (!IsBuiltInTypeName(name) || TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } options) return;
+            TypeRules rules = TypeRules.FromOptions(options, out string error);
+            string problem = error ?? rules?.ProblemFor(BuiltInTypeName(name), t);
+            if (problem != null) Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem);
         }
 
         /// <summary>A uuid(v: 4), email(domains: [...]) or password(min: 12) literal that breaks the arguments given where it is used.</summary>

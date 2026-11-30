@@ -1382,6 +1382,10 @@ namespace KScript.Language.Features
         private static readonly System.Text.RegularExpressions.Regex TypedLetBefore = new System.Text.RegularExpressions.Regex(
             @"^[ \t]*(?:const[ \t]+)?\$?([A-Za-z_]\w*)[ \t]*:[ \t]*([^=]+?)[ \t]*=[ \t]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
+        /// <summary>A parameter's default being written: <c>fn mark(status: Status = ‸</c>.</summary>
+        private static readonly System.Text.RegularExpressions.Regex ParameterDefaultBefore = new System.Text.RegularExpressions.Regex(
+            @"\bfn[ \t]+[A-Za-z_][\w-]*[ \t]*\((?:[^()]*,)?[ \t]*\$?[A-Za-z_]\w*[ \t]*:[ \t]*([^=,()]+?)[ \t]*=[ \t]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
         private static readonly System.Text.RegularExpressions.Regex AssignBefore = new System.Text.RegularExpressions.Regex(
             @"^[ \t]*\$?([A-Za-z_]\w*)[ \t]*=[ \t]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -1405,6 +1409,10 @@ namespace KScript.Language.Features
             if (TypedLetBefore.Match(before) is { Success: true } typed)
             {
                 return typed.Groups[2].Value.Trim();
+            }
+            if (ParameterDefaultBefore.Match(before) is { Success: true } parameter)
+            {
+                return parameter.Groups[1].Value.Trim();
             }
             if (AssignBefore.Match(before) is { Success: true } assign
                 && analysis.ScopeAt(valueStart).Lookup(assign.Groups[1].Value, valueStart) is Symbol { Kind: SymbolKind.Variable or SymbolKind.Parameter } v
@@ -1443,7 +1451,7 @@ namespace KScript.Language.Features
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);
             if (TypeRef.Parse(slot.Type)?.Optional == true && !items.Any(i => i.Label == "null"))
                 items.Add(new CompletionItem { Label = "null", Kind = CompletionKind.Value, ReplaceSpan = replace, SortText = "001null" });
-            if (EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type)
+            if (slot.Values != null || EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type)
                 || (slot.IsField && SplitType(slot.Type).Name == KType.Bool && items.Count > 0))
                 return items;
             if (slot.IsField && new TypeInference(Catalog, analysis).TypeNamed(slot.Type, offset) is { Type: not KType.Any })
@@ -1493,7 +1501,9 @@ namespace KScript.Language.Features
                 escaped = attribute.Quote == '\'' ? escaped.Replace("'", "&apos;") : escaped.Replace("\"", "&quot;");
                 return insert != null || escaped != value ? escaped : null;
             }
-            return AcceptedValues(analysis, slot.Type, typed).Select((v, i) => new CompletionItem
+            var accepted = slot.Values != null && EnumValuesOf(analysis, name) == null
+                ? slot.Values.Select(v => new KScript.Runtime.NativeValueSuggestion(v)).ToList() : AcceptedValues(analysis, slot.Type, typed);
+            return accepted.Select((v, i) => new CompletionItem
             {
                 Label = v.Value,
                 Kind = CompletionKind.Value,

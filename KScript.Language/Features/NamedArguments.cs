@@ -398,7 +398,7 @@ namespace KScript.Language.Features
             }
             foreach (FieldInfo field in record.Fields.Values)
             {
-                if (named.Contains(field.Name) || relations != DataColumns.IsRelation(field))
+                if (named.Contains(field.Name) || relations != DataColumns.IsRelation(field) || asNamed && SetsFields(m.Name) && DataColumns.IsGenerated(field))
                 {
                     continue;
                 }
@@ -416,6 +416,9 @@ namespace KScript.Language.Features
             }
             return items;
         }
+
+        /// <summary>The KScript.Data methods that set fields; the rest (->where) also compare the ones the database fills in.</summary>
+        private static bool SetsFields(string method) => method is "create" or "update" or "fake" or "fake_many" or "first_or_create" or "update_or_create";
 
         /// <summary>
         /// The users model's fields in a call that sets them (<c>fields...: User</c>): <c>@register($email, $password, ‸)</c>

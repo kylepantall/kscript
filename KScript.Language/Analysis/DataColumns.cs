@@ -118,8 +118,16 @@ namespace KScript.Language.Analysis
         /// <summary>True for a field that is a relation: its value is a record of a model, or a list of them.</summary>
         public static bool IsRelation(FieldInfo field)
         {
+            // A model's records; a type's (tags: Tag[]) are values kept in the row, set like any other field.
             TypeShape shape = field.Shape?.Type == KType.List ? field.Shape.Element : field.Shape;
-            return shape != null && (shape.Kind == KType.Record || shape.Instance != null || shape.Name != null && shape.Fields.Count > 0);
+            return shape != null && (shape.Kind == KType.Record || shape.Instance != null);
         }
+
+        /// <summary>
+        /// True for a field the database fills in, as the runtime treats it (the key, the timestamps, deleted_at, a
+        /// relation's _count): ->create and ->update don't offer it.
+        /// </summary>
+        public static bool IsGenerated(FieldInfo field) =>
+            field.Generated || field.Name is "id" or "created_at" or "updated_at" or "deleted_at";
     }
 }

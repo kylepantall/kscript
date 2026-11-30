@@ -82,8 +82,8 @@ namespace KScript.Language.Tests
         public void KeysAlreadyWrittenArentOfferedAgain()
         {
             var items = Completions("file: NoteFile = { name: 'a', ‸ }");
-            Assert.Equal(new[] { "size" }, items.Where(i => i.Kind == CompletionKind.Field).Select(i => i.Label));
-            Assert.Equal("size: ", items.Single(i => i.Label == "size").InsertText);
+            Assert.Equal(new[] { "size:" }, items.Where(i => i.Kind == CompletionKind.Field).Select(i => i.Label));
+            Assert.Equal("size: ", items.Single(i => i.Label == "size:").InsertText);
         }
 
         [Fact]

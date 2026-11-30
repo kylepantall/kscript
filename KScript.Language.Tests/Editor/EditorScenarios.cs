@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string ExpectedType = "PR 2: expected-type map";
         private const string Completion = "PR 3: completion by context";
         private const string Policy = "PR 4: diagnostic policy";
         private const string Members = "PR 5: fields as symbols";
@@ -59,17 +58,17 @@ namespace KScript.Language.Tests.Editor
 
             // Completion: values a declared type allows.
             S("enum-field-default", Post, "status: Status = 'draft'", "status: Status = ‸", CompletesOnly(StatusValues)),
-            S("enum-param-default", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = ‸)", CompletesOnly(StatusValues)).Until(ExpectedType),
-            S("enum-argument-quoted", Lib, "status: 'draft')->update", "status: '‸')->update", CompletesOnly(StatusValues)).Until(ExpectedType),
-            S("enum-argument-own-function", Tests, "status: 'published')", "status: '‸')", CompletesOnly(StatusValues)).Until(ExpectedType),
-            S("enum-argument-bare", Tests, "status: 'published')", "status: ‸)", CompletesFirst(StatusValues)).Until(Completion),
-            S("record-keys-in-list-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ ‸ }]", CompletesOnly("name:", "pinned:")).Until(ExpectedType),
+            S("enum-param-default", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = ‸)", CompletesOnly(StatusValues)),
+            S("enum-argument-quoted", Lib, "status: 'draft')->update", "status: '‸')->update", CompletesOnly(StatusValues)),
+            S("enum-argument-own-function", Tests, "status: 'published')", "status: '‸')", CompletesOnly(StatusValues)),
+            S("enum-argument-bare", Tests, "status: 'published')", "status: ‸)", CompletesFirst(StatusValues)),
+            S("record-keys-in-list-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ ‸ }]", CompletesOnly("name:", "pinned:")),
             S("model-keys-in-list-default", Post, "comments: Comment[]", "comments: Comment[] = [{‸}]", CompletesNone("$tags", "$links", "$comments")),
-            S("record-keys-in-push", Lib, "->push({ name: $name, pinned: false })", "->push({ ‸ })", Completes("name:", "pinned:")).Until(ExpectedType),
+            S("record-keys-in-push", Lib, "->push({ name: $name, pinned: false })", "->push({ ‸ })", Completes("name:", "pinned:")),
             S("record-constructor-fields", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", CompletesOnly("id:", "label:", "url:")).Until(Completion),
             S("record-constructor-signature", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", SignatureShows("url")).Until(Completion),
-            S("update-columns", Lib, "$post->update(score: @score($post.id))", "$post->update(‸)", Completes("title:", "body:", "status:", "tags:")).Until(ExpectedType),
-            S("create-skips-generated-columns", Lib, "    rank: $top + 1\n", "    rank: $top + 1,\n    ‸\n", All(Completes("body:", "tags:"), CompletesNone("id:", "created_at:", "deleted_at:"))).Until(ExpectedType),
+            S("update-columns", Lib, "$post->update(score: @score($post.id))", "$post->update(‸)", Completes("title:", "body:", "status:", "tags:")),
+            S("create-skips-generated-columns", Lib, "    rank: $top + 1\n", "    rank: $top + 1,\n    ‸\n", All(Completes("body:", "tags:"), CompletesNone("id:", "created_at:", "deleted_at:"))),
             S("where-columns-first", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(‸)->order_by(rank)", CompletesFirst("author:", "title:", "body:", "rank:", "score:", "status:", "tags:", "links:", "id:", "created_at:", "updated_at:", "deleted_at:")).Until(Completion),
             S("lambda-item-in-find-index", Lib, "fn(t) => $t.name == $name", "fn(t) => $t.‸ == $name", CompletesOnly("name", "pinned")),
             S("config-keys", Controller, "  found = @posts.find($author, $id)", "  name = $config.‸\n  found = @posts.find($author, $id)", Completes("app", "features", "database", "cache")).Until(DataConfig),
@@ -99,22 +98,23 @@ namespace KScript.Language.Tests.Editor
 
             // Errors that must be reported.
             S("enum-field-default-wrong", Post, "status: Status = 'draft'", "status: Status = 'r‸'", Reports(DiagnosticCodes.InvalidTypedValue, DiagnosticSeverity.Error)),
-            S("number-field-default-below-min", Post, "rank: int(min: 0) = 1", "rank: int(min: 0) = -5‸", ReportsError()).Until(ExpectedType),
+            S("number-field-default-below-min", Post, "rank: int(min: 0) = 1", "rank: int(min: 0) = -5‸", ReportsError()),
             S("number-field-default-text", Post, "score: number(min: 0) = 0", "score: number(min: 0) = 'abc'‸", ReportsError()),
-            S("record-unknown-key-in-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ nmae: 'x' }]‸", Reports(DiagnosticCodes.UnknownField, message: "Did you mean name?")).Until(ExpectedType),
-            S("enum-param-default-wrong", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = drat‸)", ReportsError()).Until(ExpectedType),
-            S("enum-argument-wrong", Tests, "status: 'published')", "status: 'publshed')‸", Reports(DiagnosticCodes.InvalidArgumentValue)).Until(ExpectedType),
+            S("record-unknown-key-in-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ nmae: 'x' }]‸", Reports(DiagnosticCodes.UnknownField, message: "Did you mean name?")),
+            S("enum-param-default-wrong", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = drat‸)", ReportsError()),
+            S("enum-argument-wrong", Tests, "status: 'published')", "status: 'publshed')‸", Reports(DiagnosticCodes.InvalidArgumentValue)),
             Script("record-for-number", "first: Tag = 5‸\necho $first", ReportsError()),
             S("text-for-a-list-parameter", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  @link($author, $id, 42)\n  bad = @tag($author, $id, [1])‸\n  tags =", ReportsError()),
             S("wrong-return-type", Lib, "fn score(seed: int) => ($seed * 7) % 10", "fn score(seed: int): Status => 'nope'‸", ReportsError()),
             Script("unknown-enum-member", "echo Status.publishd‸", ReportsError()),
-            S("instance-update-column", Lib, "$post->update(score: @score($post.id))", "$post->update(scor: @score($post.id))‸", Reports(DiagnosticCodes.UnknownColumn)).Until(ExpectedType),
-            S("missing-view", Controller, "@view('posts',", "@view('post',‸", ReportsError()).Until(ExpectedType),
-            S("route-parameter-mismatch", Routes, "Get(path: /posts/{author}/{id}, to: @posts.show)", "Get(path: /posts/{author}/{post_id}, to: @posts.show)‸", ReportsError()).Until(ExpectedType),
-            S("component-unknown-prop", View, "post-id=\"{$p.id}\" />", "post-idd=\"{$p.id}\" />‸", ReportsError()).Until(ExpectedType),
-            S("component-missing-prop", View, " post-id=\"{$p.id}\" />", " />‸", ReportsError()).Until(ExpectedType),
-            S("type-rule-unknown", Tag, "name: string(min: 1, max: 40)", "name: string(min: 1, maxx: 40)‸", ReportsError()).Until(ExpectedType),
-            S("type-rule-wrong-kind", Tag, "name: string(min: 1, max: 40)", "name: string(min: 'a', max: 40)‸", ReportsError()).Until(ExpectedType),
+            S("instance-update-column", Lib, "$post->update(score: @score($post.id))", "$post->update(scor: @score($post.id))‸", Reports(DiagnosticCodes.UnknownColumn)),
+            S("missing-view", Controller, "@view('posts',", "@view('post',‸", ReportsError()),
+            S("route-parameter-mismatch", Routes, "Get(path: /posts/{author}/{id}, to: @posts.show)", "Get(path: /posts/{author}/{post_id}, to: @posts.show)‸", ReportsError()),
+            S("component-unknown-prop", View, "post-id=\"{$p.id}\" />", "post-idd=\"{$p.id}\" />‸", ReportsError("Did you mean post-id?")),
+            // post_id: int defaults to 0 when it isn't passed, as at run time, so leaving it out isn't an error.
+            S("component-int-prop-defaults", View, " post-id=\"{$p.id}\" />", " />‸", DoesNotReport(DiagnosticCodes.MissingAttribute)),
+            S("type-rule-unknown", Tag, "name: string(min: 1, max: 40)", "name: string(min: 1, maxx: 40)‸", ReportsError()),
+            S("type-rule-wrong-kind", Tag, "name: string(min: 1, max: 40)", "name: string(min: 'a', max: 40)‸", ReportsError()),
             S("migration-default-type", Migration, "Field(name: 'score', type: number, default: 0)", "Field(name: 'score', type: number, default: 'abc')‸", ReportsError()).Until(DataConfig),
             S("migration-enum-default", Migration, "      default: 'draft'\n", "      default: 'red'‸\n", ReportsError()).Until(DataConfig),
             S("migration-unknown-table", Migration, "references: 'posts'", "references: 'post'‸", Reports(DiagnosticCodes.UnknownColumn)).Until(DataConfig),
@@ -159,7 +159,7 @@ namespace KScript.Language.Tests.Editor
             S("hint-spells-lists-like-the-code", Lib, "  tags = $post.tags", "  ta‸gs = $post.tags", Hints(": Tag[]")),
 
             // Quick fixes.
-            S("fix-typo-enum", Tests, "status: 'published')", "status: 'publshed‸')", Offers("Change to published")).Until(ExpectedType),
+            S("fix-typo-enum", Tests, "status: 'published')", "status: 'publshed‸')", Offers("Change to published")),
             S("fix-add-import", Lib, "import \"../types/link.kscript\"\n", "", c => c.Analysis.Diagnostics.Any(d => d.Fixes?.Any(f => f.Title.Contains("link.kscript", StringComparison.Ordinal)) == true) ? null : "no fix imports types/link.kscript"),
         };
     }

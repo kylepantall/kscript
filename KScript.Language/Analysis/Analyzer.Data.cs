@@ -216,7 +216,12 @@ namespace KScript.Language.Analysis
                     ColumnUse named = DataColumns.Named(method, a.Name);
                     if (named == ColumnUse.None) continue;
                     if (!Column(record, a.Name, region.Source.ToSource(a.NameSpan), relationsOnly: false)) continue;
-                    if (named == ColumnUse.Value && record.Fields.TryGetValue(a.Name, out FieldInfo field)) CheckFieldValue(record, field, a.Value, region);
+                    if (named == ColumnUse.Value && record.Fields.TryGetValue(a.Name, out FieldInfo field))
+                    {
+                        if (a.Value != null && field.DeclaredType != null)
+                            result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(a.Value.Span), field.DeclaredType, field.Shape?.ValueChoices));
+                        CheckFieldValue(record, field, a.Value, region);
+                    }
                     continue;
                 }
                 ColumnUse use = DataColumns.Use(DataColumns.Positional(method, position++));
