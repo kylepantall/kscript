@@ -357,7 +357,10 @@ namespace KScript.Language.Tests
             string multiline = Lines("model Attachments(", "  timestamps,", "  soft_deletes,", ") {", "  name: string", "}");
             FormatOptions narrow = new FormatOptions { PrintWidth = 40 };
             Assert.Equal(shortHeader, Fmt(shortHeader));
-            Assert.Equal(multiline, Fmt(shortHeader.Replace("soft_deletes)", "soft_deletes,)")));
+            // A comma before ) on one line is an error, not a request to wrap: the formatter leaves the file to its fix.
+            FormatResult trailing = Formatter.Format(shortHeader.Replace("soft_deletes)", "soft_deletes,)", StringComparison.Ordinal), "test.kscript");
+            Assert.False(trailing.Succeeded);
+            Assert.Contains("Nothing follows this comma", trailing.Error, StringComparison.Ordinal);
             Assert.Equal(multiline, Fmt(shortHeader, narrow));
             Assert.Equal(multiline, Fmt(multiline, narrow));
 

@@ -10,7 +10,7 @@ namespace KScript.Language.Analysis
 {
     /// <summary>
     /// A migration's column (<c>Field</c>, <c>AddField</c>, <c>ChangeField</c>) as a typed slot: its default must be a value
-    /// its type holds (one of an enum's values), its references: must name a table the migrations make, and a
+    /// its type holds (one of an enum's values), a table it names must be one the migrations make, and a
     /// CreateTable lists each column once.
     /// </summary>
     public sealed partial class Analyzer
@@ -25,7 +25,6 @@ namespace KScript.Language.Analysis
         {
             if (!IsMigrationColumn(e, info)) return;
             CheckColumnDefault(e);
-            CheckColumnReference(e, info);
             CheckColumnAgainstModel(e);
             if (info.Name == "Field") CheckColumnListedOnce(e);
         }
@@ -79,15 +78,8 @@ namespace KScript.Language.Analysis
         private void CheckColumnAgainstModel(MarkupElement e)
         {
             if (directory == null || !result.ReadsDisk || result.Path == null) return;
-            string table = ElementInfo.BareName(e.Name) == "Field"
-                ? (e.Parent is MarkupElement { } around && ElementInfo.BareName(around.Name) == "CreateTable" ? ColumnNames.Unquote(around.GetAttributeValue("name")) : null)
-                : ColumnNames.Unquote(e.GetAttributeValue("table"));
-            string column = ColumnNames.Unquote(e.GetAttributeValue("name"));
-            if (table == null || column == null || Drift.ModelColumnFor(directory, table, column) is not ModelColumn model) return;
-            if (Drift.LastWriterOf(directory, table, column) is string writer
-                && string.CompareOrdinal(Path.GetFileName(writer), Path.GetFileName(result.Path)) > 0) return;
-            // number(min: 0) is shown as number: the rules don't change the column.
-            string fieldType = model.FieldType is string t && t.IndexOf('(') is int open and > 0 ? t.Substring(0, open) + t.Substring(t.LastIndexOf(')') + 1) : model.FieldType ?? model.Type;
+            if (ColumnNames.ModelColumnAt(e, result.Path, out bool decides) is not ModelColumn model || !decides) return;
+            string fieldType = ColumnNames.FieldType(model);
             if (e.GetAttribute("type") is { Value: not null } typeAttr && ColumnNames.Unquote(typeAttr.ValueText) is string written
                 && ColumnSpec.KindOf(written) != null && model.Type != null && written != model.Type)
             {
@@ -120,20 +112,19 @@ namespace KScript.Language.Analysis
                 $"Add {names}: {model.Field} is {fieldType}, which can also be {names}.");
         }
 
-        /// <summary><c>references: 'posts'</c> names a table the project's migrations (or this one, above it) make.</summary>
-        private void CheckColumnReference(MarkupElement e, ElementInfo info)
+        /// <summary>
+        /// An attribute that names a table (<see cref="TableNameType"/>: <c>references: 'posts'</c>, <c>AddField(table: 'posts')</c>,
+        /// <c>DropTable(name: 'posts')</c>) names one the project's migrations (or this one, above it) make.
+        /// </summary>
+        private void CheckTableName(MarkupElement e, MarkupAttribute attr, AttributeInfo info)
         {
-            if (e.GetAttribute("references") is not { Value: not null } attr || ColumnNames.Unquote(attr.ValueText) is not string table) return;
+            if (attr.Value == null || ColumnNames.Unquote(attr.ValueText) is not string table) return;
             // Only a saved file in a project knows every table: the earlier migrations and the models on disk.
             if (!result.ReadsDisk || result.Path == null || !File.Exists(result.Path)) return;
-            var tables = ColumnNames.TablesAt(e, result.Path, result.ReadsDisk, out bool complete, out _);
-            // A table may point at itself: a comment's parent_id references comments.
-            if (e.Parent is MarkupElement { } around && ColumnNames.Unquote(around.GetAttributeValue("name")) is string own && ElementInfo.BareName(around.Name) == "CreateTable")
-                tables[own] = new List<TableColumn>();
-            if (!complete || tables.Count == 0 || tables.ContainsKey(table)) return;
-            string[] names = tables.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            List<string> names = ColumnNames.TableNamesAt(e, result.Path, out bool complete);
+            if (!complete || names.Count == 0 || names.Contains(table, StringComparer.Ordinal)) return;
             string close = Suggestions.Closest(table, names);
-            TextSpan span = ColumnNames.Names(attr, info.GetAttribute("references")).First().Span;
+            TextSpan span = ColumnNames.Names(attr, info).First().Span;
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownColumn,
                 $"No migration makes a table '{table}'." + (close != null ? $" Did you mean {close}?" : $" The tables are: {string.Join(", ", names)}."),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });

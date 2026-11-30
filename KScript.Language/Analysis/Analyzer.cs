@@ -1221,6 +1221,7 @@ namespace KScript.Language.Analysis
                 {
                     CheckAttributeValue(attr, a);
                     if (FieldNameType.Of(a) is { IsSelf: false }) CheckTableColumns(e, attr, a);
+                    if (TableNameType.Is(a)) CheckTableName(e, attr, a);
                     continue;
                 }
 

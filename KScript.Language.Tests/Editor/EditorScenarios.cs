@@ -37,6 +37,10 @@ namespace KScript.Language.Tests.Editor
             new EditorScenario(id, "lib/scratch.kscript", null,
                 "import KScript.Data\nimport \"../models/post.kscript\"\nimport \"../types/status.kscript\"\nimport \"../types/tag.kscript\"\n\n" + body + "\n", check);
 
+        /// <summary>The fixture migration with these steps after its CreateTables.</summary>
+        private static EditorScenario Migration2(string id, string steps, EditorCheck check) =>
+            S(id, Migration, "    Index(columns: [post_id])\n  }\n", "    Index(columns: [post_id])\n  }\n  " + steps + "\n", check);
+
         public static IReadOnlyList<EditorScenario> All { get; } = new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
@@ -121,6 +125,35 @@ namespace KScript.Language.Tests.Editor
             S("migration-type-not-the-models", Migration, "Field(name: 'score', type: number, default: 0)", "Field(name: 'score', type: int‸, default: 0)", All(Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Post.score is number, so its column is type: number, not int."), Offers("Change to number"))),
             S("migration-enum-for-text-field", Migration, "Field(name: 'author', type: string, max: 80)", "Field(name: 'author', type: enum‸, values: [ada])", Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Post.author is string, so its column is type: string, not enum.")),
             S("migration-unknown-table", Migration, "references: 'posts'", "references: 'post'‸", Reports(DiagnosticCodes.UnknownColumn)),
+            // Kyle's reports of 30 November 2026: values the checker limits are offered while typing them.
+            S("migration-references-in-quotes", Migration, "references: 'posts'", "references: '‸'", CompletesOnly("comments", "posts")),
+            S("migration-references-partial", Migration, "references: 'posts'", "references: 'po‸'", Completes("posts")),
+            S("migration-references-bare", Migration, "references: 'posts'", "references: ‸", c =>
+            {
+                CompletionItem item = c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == "posts");
+                return item?.InsertText == "'posts'" ? null : $"expected posts written in quotes, got {item?.InsertText ?? "nothing"}";
+            }),
+            S("migration-references-hover-type", Migration, "references: 'posts'", "references: 'posts'‸", SignatureShows("references?: table")),
+            Migration2("migration-step-table", "AddIndex(table: '‸', columns: [author])", CompletesOnly("comments", "posts")),
+            Migration2("migration-drop-table", "DropTable(name: '‸')", CompletesOnly("comments", "posts")),
+            Migration2("migration-rename-table", "RenameTable(from: '‸', to: 'articles')", CompletesOnly("comments", "posts")),
+            Migration2("migration-step-unknown-table", "DropTable(name: 'po‸stz')", All(Reports(DiagnosticCodes.UnknownColumn, DiagnosticSeverity.Error, "Did you mean posts?"), Offers("Change to posts"))),
+            Migration2("migration-table-dropped-above", "DropTable(name: 'comments')\n  AddField(table: 'comments'‸, name: 'x', type: int)", Reports(DiagnosticCodes.UnknownColumn)),
+            Migration2("migration-table-after-sql", "Sql(up: 'CREATE TABLE logs (id int)')\n  DropTable(name: 'logs')‸", DoesNotReport(DiagnosticCodes.UnknownColumn)),
+            S("db-table-names", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  rows = @db('‸')\n  echo $rows\n  tags =", CompletesOnly("comments", "posts")),
+            S("db-table-names-partial", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  rows = @db('po‸')\n  echo $rows\n  tags =", Completes("posts")),
+            Script("enum-argument-after-colon-space", "echo Post->where(status: ‸)", CompletesAfterTyping(" ", StatusValues)),
+            S("migration-enum-values-empty", Migration, "values: [draft, published, archived]", "values: [‸]", CompletesOnly(StatusValues)),
+            S("migration-enum-values-after-comma", Migration, "values: [draft, published, archived]", "values: [draft, published, ‸]", CompletesOnly("archived")),
+            S("migration-enum-values-partial", Migration, "values: [draft, published, archived]", "values: [draft, published, arch‸]", CompletesOnly("archived")),
+            S("migration-enum-values-hover", Migration, "values: [draft, published, archived]", "val‸ues: [draft, published, archived]", Hovers("Here: Post.status is Status, so the values are [draft, published, archived].")),
+            S("argument-names-after-comma", Migration, "Field(name: 'likes', type: int, default: 0)", "Field(name: 'likes', type: int,‸)", CompletesAfterTyping(",", "default", "optional", "references")),
+            S("argument-names-after-comma-space", Migration, "Field(name: 'likes', type: int, default: 0)", "Field(name: 'likes', type: int, ‸)", CompletesAfterTyping(" ", "default", "optional", "references")),
+            S("argument-names-after-bracket-space", Migration, "Field(name: 'likes', type: int, default: 0)", "Field( ‸)", CompletesAfterTyping(" ", "name", "type")),
+            S("trailing-comma-one-line", Migration, "Field(name: 'likes', type: int, default: 0)", "Field(name: 'likes', type: int, default: 0‸,)", All(Reports(DiagnosticCodes.MarkupSyntax, DiagnosticSeverity.Error, "Nothing follows this comma"), Offers("Remove the comma"))),
+            S("trailing-comma-wrapped-list", Migration, "      default: 'draft'\n", "      default: 'draft',\n", ReportsNothing()),
+            Script("trailing-comma-call", "echo 'a'->pad(5,)‸", ReportsError("Nothing follows this comma")),
+            Script("trailing-comma-wrapped-call", "echo 'a'->pad(\n  5,\n)", DoesNotReport(DiagnosticCodes.ExpressionSyntax)),
             S("migration-field-twice", Migration, "    Field(name: 'likes', type: int, default: 0)\n", "    Field(name: 'likes', type: int, default: 0)\n    Field(name: 'likes', type: int)‸\n", Reports(DiagnosticCodes.DuplicateDeclaration)),
             S("number-compared-with-text", Tests, "expect($second.rank, equals: $first.rank + 1)", "expect($second.rank == '2'‸, equals: true)", Reports(DiagnosticCodes.TypeMismatch)),
             S("config-unknown-key", Controller, "  found = @posts.find($author, $id)", "  name = $config.app.nmae‸\n  echo $name\n  found = @posts.find($author, $id)", Reports(DiagnosticCodes.UnknownField)),

@@ -72,9 +72,51 @@ namespace KScript.Language.Analysis
             }
             partial = new HashSet<string>(StringComparer.Ordinal);
             if (element != null && (ElementInfo.BareName(element.Name) == "Migration" ? element : Ancestor(element, "Migration")) is MarkupElement migration)
-                Replay(migration, element, tables, partial);
+            {
+                bool opaque = false;
+                Replay(migration, element, tables, partial, ref opaque);
+                // Sql and Run steps above may make or drop tables the editor can't see.
+                if (opaque) complete = false;
+            }
             return tables;
         }
+
+        /// <summary>
+        /// The names of the tables known at <paramref name="element"/> (see <see cref="TablesAt"/>), in order: what a
+        /// table-name attribute (<see cref="TableNameType"/>) may name. A Field's own CreateTable counts, since a row
+        /// may point at its own table. <paramref name="complete"/> is false when a table may be missing.
+        /// </summary>
+        public static List<string> TableNamesAt(MarkupElement element, string path) => TableNamesAt(element, path, out _);
+
+        public static List<string> TableNamesAt(MarkupElement element, string path, out bool complete)
+        {
+            var tables = TablesAt(element, path, disk: true, out complete, out _);
+            return tables.Keys.OrderBy(n => n, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>
+        /// The model field a migration column (<c>Field</c> in a CreateTable, <c>AddField</c>, <c>ChangeField</c>) stores,
+        /// read from the models on disk, or null. <paramref name="decides"/> is false when a later migration on disk
+        /// writes the column again, so that one is checked against the model, not this one.
+        /// </summary>
+        public static ModelColumn ModelColumnAt(MarkupElement e, string path, out bool decides)
+        {
+            decides = false;
+            if (e == null || path == null) return null;
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            string table = ElementInfo.BareName(e.Name) == "Field"
+                ? (e.Parent is MarkupElement { } around && ElementInfo.BareName(around.Name) == "CreateTable" ? Unquote(around.GetAttributeValue("name")) : null)
+                : Unquote(e.GetAttributeValue("table"));
+            string column = Unquote(e.GetAttributeValue("name"));
+            if (table == null || column == null || Drift.ModelColumnFor(folder, table, column) is not ModelColumn model) return null;
+            decides = Drift.LastWriterOf(folder, table, column) is not string writer
+                || string.CompareOrdinal(Path.GetFileName(writer), Path.GetFileName(path)) <= 0;
+            return model;
+        }
+
+        /// <summary>The model field's type as messages show it: <c>number(min: 0)</c> is <c>number</c>, since the rules don't change the column.</summary>
+        public static string FieldType(ModelColumn model) =>
+            model.FieldType is string t && t.IndexOf('(') is int open and > 0 ? t.Substring(0, open) + t.Substring(t.LastIndexOf(')') + 1) : model.FieldType ?? model.Type;
 
         /// <summary>Each name in the attribute's value, with its span in the source.</summary>
         public static IEnumerable<(string Name, TextSpan Span)> Names(MarkupAttribute attribute, AttributeInfo info)
@@ -123,19 +165,29 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>Applies the steps of a migration, in order, until the one at <paramref name="at"/> (or the block holding it).</summary>
-        private static bool Replay(MarkupElement block, MarkupElement at, Dictionary<string, List<TableColumn>> tables, HashSet<string> partial)
+        private static bool Replay(MarkupElement block, MarkupElement at, Dictionary<string, List<TableColumn>> tables, HashSet<string> partial, ref bool opaque)
         {
             foreach (MarkupElement step in block.Children.OfType<MarkupElement>())
             {
                 string kind = ElementInfo.BareName(step.Name);
-                if (step == at || (kind != "CreateTable" && step.Span.Start <= at.Span.Start && at.Span.End <= step.Span.End))
-                {
-                    // Inside a Down block, the steps above it there count after the migration's own.
-                    return kind == "Down" && step != at && Replay(step, at, tables, partial);
-                }
                 string Attr(string name) => Unquote(step.GetAttributeValue(name));
+                bool holds = step != at && step.Span.Start <= at.Span.Start && at.Span.End <= step.Span.End;
+                if (step == at || holds)
+                {
+                    // Inside a CreateTable, its own table is made (a Field may reference it); the steps below aren't.
+                    if (holds && kind == "CreateTable" && Attr("name") is string own)
+                    {
+                        tables[own] = FieldsOf(step);
+                        partial.Remove(own);
+                    }
+                    // Inside a Down block, the steps above it there count after the migration's own.
+                    return kind == "Down" && holds && Replay(step, at, tables, partial, ref opaque);
+                }
                 switch (kind)
                 {
+                    case "Sql" or "Run":
+                        opaque = true;
+                        break;
                     case "CreateTable" when Attr("name") is string name:
                         tables[name] = FieldsOf(step);
                         partial.Remove(name);

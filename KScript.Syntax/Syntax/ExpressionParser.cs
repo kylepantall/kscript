@@ -1006,6 +1006,9 @@ namespace KScript.Syntax
             return map;
         }
 
+        /// <summary>What a comma before <c>)</c> on the same line is told, by this parser and the .kscript one.</summary>
+        public const string TrailingComma = "Nothing follows this comma. Remove it: a trailing comma only goes after the last argument of a list written one per line.";
+
         private ArgumentList ParseArguments()
         {
             Token open = Advance(); // (
@@ -1045,7 +1048,10 @@ namespace KScript.Syntax
                 {
                     break;
                 }
-                Advance();
+                Token comma = Advance();
+                // f(a, b,) on one line: a trailing comma only follows the last argument of a list written one per line.
+                if (Peek().Is(")") && lexer.Text.IndexOf('\n', comma.Span.End, Peek().Span.Start - comma.Span.End) < 0)
+                    Error(comma.Span, TrailingComma);
             }
 
             Token close = Peek();

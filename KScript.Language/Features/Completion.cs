@@ -29,6 +29,14 @@ namespace KScript.Language.Features
             ("match", "Match expression: `match $x { 1 => 'one', _ => 'other' }`."),
         };
 
+        /// <summary>The ',', '(' or ':' just before the spaces that end at <paramref name="offset"/> on its line, or null.</summary>
+        private static char? SeparatorBeforeSpaces(string text, int offset)
+        {
+            int at = offset;
+            while (at > 0 && text[at - 1] is ' ' or '\t') at--;
+            return at < offset && at > 0 && text[at - 1] is ',' or '(' or ':' ? text[at - 1] : null;
+        }
+
         /// <summary>The comparison words, which are the XML spellings: a .kscript file writes the symbols.</summary>
         private static readonly HashSet<string> ComparisonWords = new HashSet<string> { "eq", "ne", "lt", "le", "gt", "ge" };
 
@@ -67,6 +75,15 @@ namespace KScript.Language.Features
                 if (cursor.InStartTag && !cursor.InElementName && !cursor.InAttributeValue)
                     return PageAttributePosition(analysis.Source.Text, offset)
                         ? AttributeCompletions(analysis, cursor.TagElement, offset) : new List<CompletionItem>();
+            }
+            // f(a, ‸ and f( ‸: a space after the comma or bracket shows what the comma or bracket would.
+            char? separator = trigger == " " ? SeparatorBeforeSpaces(analysis.Source.Text, offset) : null;
+            if (separator is ',' or '(') trigger = separator.ToString();
+            // name: ‸ where only some values fit (type: string|int, on_delete:, a table's name): those values.
+            if (separator == ':' && declarationOptions == null)
+            {
+                List<CompletionItem> values = GetCompletionsAt(analysis, offset);
+                return values.Count > 0 && values.All(i => i.Kind == CompletionKind.Value) ? values : new List<CompletionItem>();
             }
             if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { IsField: true })
                 return new List<CompletionItem>();
@@ -108,6 +125,14 @@ namespace KScript.Language.Features
             {
                 return columns;
             }
+            if (TableNameCompletions(analysis, cursor) is List<CompletionItem> tables)
+            {
+                return tables;
+            }
+            if (EnumColumnValueCompletions(analysis, cursor) is List<CompletionItem> enumValues)
+            {
+                return enumValues;
+            }
             if (FenceTagCompletions(analysis, offset) is List<CompletionItem> fence)
             {
                 return fence;
@@ -123,6 +148,11 @@ namespace KScript.Language.Features
             if (DateFormatCompletions(analysis, offset) is List<CompletionItem> dateFormat)
             {
                 return dateFormat;
+            }
+            if (cursor.InCode && cursor.Region != null
+                && DbTableCompletions(analysis, cursor.Region, cursor.LocalIndex) is List<CompletionItem> dbTables)
+            {
+                return dbTables;
             }
             if (cursor.InCode && cursor.Region != null
                 && RouteNameCompletions(analysis, cursor.Region, cursor.LocalIndex) is List<CompletionItem> routeNames)
