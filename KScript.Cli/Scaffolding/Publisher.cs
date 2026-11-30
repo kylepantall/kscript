@@ -7,6 +7,7 @@ using KScript.Language.Formatting;
 using KScript.Projects;
 using KScript.Runtime;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Scaffolding
 {
@@ -47,7 +48,7 @@ namespace KScript.Scaffolding
             IReadOnlyList<Publishable> all = All();
             Publishable found = all.FirstOrDefault(p => string.Equals(p.Model, name, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
-            string close = Values.Closest(name, all.Select(p => p.Model));
+            string close = Spelling.Closest(name, all.Select(p => p.Model));
             throw new StubException($"No package ships a model called '{name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                 + $" kscript publish lists them: {string.Join(", ", all.Select(p => p.Model))}.");
         }

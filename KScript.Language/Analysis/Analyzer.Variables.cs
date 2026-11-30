@@ -132,35 +132,14 @@ namespace KScript.Language.Analysis
             var values = new List<string>();
             if (valuesAttr?.Value != null)
             {
-                string text = valuesAttr.Value.Value;
-                int start = 0;
-                for (int i = 0; i <= text.Length; i++)
+                foreach (EnumValues.Written value in EnumValues.Check(valuesAttr.Value.Value))
                 {
-                    if (i < text.Length && text[i] != ',')
+                    if (value.Problem != null)
                     {
+                        Report(valuesAttr.Value.ToSource(new TextSpan(value.Start, value.Name.Length)), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, value.Problem);
                         continue;
                     }
-                    string part = text.Substring(start, i - start);
-                    string value = part.Trim();
-                    int at = start + (part.Length - part.TrimStart().Length);
-                    start = i + 1;
-                    if (value.Length == 0)
-                    {
-                        continue;
-                    }
-                    TextSpan span = valuesAttr.Value.ToSource(new TextSpan(at, value.Length));
-                    if (!Lexer.IsIdentStart(value[0]) || !value.All(Lexer.IsIdentChar))
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{value}' can't be an enum value: use letters, digits and _, starting with a letter.");
-                    }
-                    else if (values.Contains(value, StringComparer.OrdinalIgnoreCase))
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{value}' is listed twice.");
-                    }
-                    else
-                    {
-                        values.Add(value);
-                    }
+                    values.Add(value.Name);
                 }
             }
 

@@ -1,6 +1,7 @@
 using KScript.Metadata;
 using KScript.Projects;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -77,7 +78,7 @@ namespace KScript.Runtime
             string receiver = declared?.Name ?? Receiver(type);
             if (declared == null && !IsKnownType(run.Interpreter, receiver))
             {
-                string close = Values.Closest(type, KnownTypes(run.Interpreter));
+                string close = Spelling.Closest(type, KnownTypes(run.Interpreter));
                 throw run.Error($"There is no type called {type} to extend." + (close != null ? $" Did you mean {close}?" : string.Empty)
                     + $" Extend a built-in type ({string.Join(", ", BuiltInTypes)}), a package's type such as file, or a type declared in this file or one it imports.", "type", ErrorTypes.Name);
             }

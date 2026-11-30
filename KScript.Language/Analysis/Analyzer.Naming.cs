@@ -119,30 +119,9 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>userName, user-name and UserName as user_name.</summary>
-        internal static string ToSnakeCase(string name)
-        {
-            var text = new StringBuilder();
-            for (int i = 0; i < name.Length; i++)
-            {
-                char c = name[i];
-                if (c == '-' || c == ' ' || c == '.')
-                {
-                    text.Append('_');
-                    continue;
-                }
-                bool boundary = char.IsUpper(c) && i > 0 && name[i - 1] != '_' && name[i - 1] != '-'
-                    && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
-                if (boundary)
-                {
-                    text.Append('_');
-                }
-                text.Append(char.ToLowerInvariant(c));
-            }
-            return Regex.Replace(text.ToString(), "(?<=[a-z0-9])_+", "_");
-        }
+        internal static string ToSnakeCase(string name) => NameCase.Snake(name);
 
         /// <summary>user_name and userName as UserName.</summary>
-        internal static string ToPascalCase(string name) =>
-            string.Concat(name.Split(new[] { '_', '-', ' ', '.' }, StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part.Substring(1)));
+        internal static string ToPascalCase(string name) => NameCase.Pascal(name);
     }
 }

@@ -558,8 +558,7 @@ namespace KScript.Language.Analysis
         private readonly Dictionary<(string Path, string Name), string> importedConstantValues = new Dictionary<(string Path, string Name), string>();
         private readonly Dictionary<(string Path, string Name), List<string>> importedEnums = new Dictionary<(string Path, string Name), List<string>>();
 
-        private static List<string> EnumValuesOf(MarkupElement e) =>
-            (e.GetAttributeValue("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        private static List<string> EnumValuesOf(MarkupElement e) => EnumValues.Read(e.GetAttributeValue("values"));
 
         private Symbol ImportedConstant(string name, TextSpan at, MarkupElement import, string full, string src, (ExternalLocation Location, string Description) constant)
         {
@@ -777,6 +776,7 @@ namespace KScript.Language.Analysis
 
             CheckAttributes(e, info);
             CheckMigrationColumn(e, info);
+            CheckMigrationStep(e, info);
             if (info.IsRouting && info.GetAttribute("where") != null
                 && e.GetAttribute("where") is { Value: not null, FormError: null } where)
             {
@@ -1168,7 +1168,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> candidates = catalog.Elements.Where(x => x.Context.HasFlag(ElementContext.Script)).Select(x => x.Name);
-            string suggestion = Suggestions.Closest(e.Name, candidates);
+            string suggestion = Spelling.Closest(e.Name, candidates);
             Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownElement,
                 IsCode
                     ? $"Unknown statement '{e.Name}'." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty)
@@ -1206,11 +1206,41 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> known = ComponentFiles.List(componentDir, files).Select(ComponentScript.Tag);
-            string suggestion = Suggestions.Closest(e.Name, known);
+            string suggestion = Spelling.Closest(e.Name, known);
             Report(e.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownElement,
                 Wording.Of($"No component named <{e.Name}> in {System.IO.Path.GetFileName(componentDir)}.") + (suggestion != null ? Wording.Of($" Did you mean <{suggestion}>?") : null),
                 suggestion != null ? new[] { RenameElementFix(e, suggestion) } : null);
             return null;
+        }
+
+        /// <summary>
+        /// A list of names: a comma with no name before it (<c>[,,, id]</c>) is an error with a fix that removes it, and a
+        /// list the element needs can't be empty (<c>Index(columns: [])</c>).
+        /// </summary>
+        private void CheckNameList(MarkupAttribute attr, AttributeInfo a)
+        {
+            if (attr.Value == null) return;
+            if (a.Required && !attr.ValueText.Contains('{') && !attr.ValueText.Contains('$') && NameList.Names(Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string inside) ? inside : attr.ValueText).Count == 0)
+                Report(attr.Value.SourceSpan.Length > 0 ? TrimmedSpan(attr.Value) : attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"{attr.Name} needs at least one name: {attr.Name}: [name].");
+            // [owner, 'docxk']: names are bare, as in every list of names; quotes are for text (to: ['a.pdf']).
+            // XML attribute values are text already, so only .kscript files are held to the bare spelling.
+            if (IsCodeFile && a.Kind is not (AttributeKind.Template or AttributeKind.Path) && NameList.IsArray(attr.ValueText))
+            {
+                foreach ((string name, int start) in NameList.Split(attr.ValueText))
+                {
+                    if (start == 0 || attr.ValueText[start - 1] is not ('\'' or '"') || !name.All(c => char.IsLetterOrDigit(c) || c == '_')) continue;
+                    TextSpan quoted = attr.Value.ToSource(new TextSpan(start - 1, name.Length + 2));
+                    Report(quoted, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling, $"Write {name} without quotes: a list of names holds bare names, [{name}].",
+                        new[] { new QuickFix($"Write {name}", new TextChange(quoted, name)) });
+                }
+            }
+            foreach (int at in NameList.EmptySlots(attr.ValueText))
+            {
+                TextSpan span = attr.Value.ToSource(new TextSpan(at, 1));
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, Commas.Empty,
+                    new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) });
+            }
         }
 
         private void CheckAttributes(MarkupElement e, ElementInfo info)
@@ -1221,6 +1251,7 @@ namespace KScript.Language.Analysis
                 if (a != null)
                 {
                     CheckAttributeValue(attr, a);
+                    if (a.IsNameList) CheckNameList(attr, a);
                     if (FieldNameType.Of(a) is { IsSelf: false }) CheckTableColumns(e, attr, a);
                     if (TableNameType.Is(a)) CheckTableName(e, attr, a);
                     continue;
@@ -1242,7 +1273,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
 
-                string suggestion = Suggestions.Closest(attr.Name, info.Attributes.Select(x => x.Name));
+                string suggestion = Spelling.Closest(attr.Name, info.Attributes.Select(x => x.Name));
                 Report(attr.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownAttribute,
                     Wording.Of($"<{e.Name}> has no '{attr.Name}' attribute.") + (suggestion != null ? $" Did you mean '{suggestion}'?" : AttributeList(info)),
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(attr.NameSpan, suggestion)) } : null);
@@ -1274,7 +1305,7 @@ namespace KScript.Language.Analysis
 
             if (a.Kind == AttributeKind.Enum && a.Options.Count > 0 && !a.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
             {
-                string suggestion = Suggestions.Closest(value, a.Options);
+                string suggestion = Spelling.Closest(value, a.Options);
                 Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"'{value}' isn't a valid {a.Name}. Use one of: {string.Join(", ", a.Options)}.",
                     suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(TrimmedSpan(attr.Value), suggestion)) } : null);
@@ -1286,7 +1317,7 @@ namespace KScript.Language.Analysis
                 {
                     if (words.Contains(name, StringComparer.Ordinal)) continue;
                     TextSpan span = attr.Value.ToSource(new TextSpan(start, name.Length));
-                    string close = Suggestions.Closest(name, words);
+                    string close = Spelling.Closest(name, words);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                         $"'{name}' isn't a valid {a.Name}. Use {string.Join(", ", words)}.",
                         close != null ? new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) } : null);

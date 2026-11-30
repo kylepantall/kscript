@@ -347,7 +347,7 @@ namespace KScript.Language.Analysis
                 {
                     ArgumentNode a = NodeAt(problem.Argument);
                     TextSpan span = region.Source.ToSource(a.NameSpan);
-                    string suggestion = Suggestions.Closest(a.Name, known);
+                    string suggestion = Spelling.Closest(a.Name, known);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
                         $"{display} has no parameter named '{a.Name}'." + (suggestion != null ? $" Did you mean '{suggestion}'?" : string.Empty)
                         + (known.Count > 0 ? $" Its parameters are: {string.Join(", ", known)}." : $" {display} takes no named arguments."),
@@ -468,7 +468,7 @@ namespace KScript.Language.Analysis
                 ResolveEnumWord(display, a, values, shape.Word, region);
                 return;
             }
-            string close = Suggestions.Closest(shape.Word, signature.Where(p => !p.Variadic).Select(p => p.Name));
+            string close = Spelling.Closest(shape.Word, signature.Where(p => !p.Variadic).Select(p => p.Name));
             if (close != null)
             {
                 pendingBare.Remove(a);
@@ -595,7 +595,7 @@ namespace KScript.Language.Analysis
 
         private void ReportBadValue(string display, ParameterSlot slot, string word, TextSpan span, bool quoted)
         {
-            string suggestion = Suggestions.Closest(word, slot.Values);
+            string suggestion = Spelling.Closest(word, slot.Values);
             string what = slot.TypeName != null ? (slot.TypeName.StartsWith("one of ", StringComparison.Ordinal) ? slot.TypeName : $"a {slot.TypeName}") : $"a valid {slot.Name} for {display}";
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                 $"'{word}' isn't {what}." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty) + $" Use one of: {string.Join(", ", slot.Values)}.",

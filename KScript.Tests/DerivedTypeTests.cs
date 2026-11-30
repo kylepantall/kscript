@@ -106,12 +106,12 @@ public class DerivedTypeTests
     [Fact]
     public void MistakesAreExplained()
     {
-        Assert.Contains("Post has no field 'titel'. Its fields are: title, body, status, address, tags.", Fails(Post + "fn a(x: Post.titel) => $x\necho @a('x')"));
+        Assert.Contains("Post has no field 'titel'. Did you mean title?", Fails(Post + "fn a(x: Post.titel) => $x\necho @a('x')"));
         Assert.Contains("Post has no field 'bdy'. Did you mean body?", Fails(Post + "fn b(x: Post.fields(except: [bdy])) => $x\necho @b(title)"));
         Assert.Contains("Post.title.item: .item is one item of a list field, and Post.title isn't a list.", Fails(Post + "fn c(x: Post.title.item) => $x\necho @c('x')"));
         Assert.Contains("Post.fields(sort: [title]): .fields takes only:, except: or relations:, not sort:.", Fails(Post + "fn f(x: Post.fields(sort: [title])) => $x\necho @f(title)"));
         Assert.Contains("Status has no fields", Fails(Post + "fn e(x: Status.fields) => $x\necho @e(a)"));
-        Assert.Contains("'titel' isn't one of Post's fields. Use title, body, status, address or tags.", Fails(Post + "fn sort(by: Post.fields) => $by\necho @sort(titel)"));
+        Assert.Contains("'titel' isn't one of Post's fields. Did you mean title?", Fails(Post + "fn sort(by: Post.fields) => $by\necho @sort(titel)"));
         Assert.Contains("Post.address.city.x: Post.address.city is string, which has no fields.", Fails(Post + "fn g(x: Post.address.city.x) => $x\necho @g('x')"));
     }
 

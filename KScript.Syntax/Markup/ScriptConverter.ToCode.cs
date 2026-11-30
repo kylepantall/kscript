@@ -447,7 +447,7 @@ namespace KScript.Syntax.Markup
                             {
                                 WriteDoc(e, indent);
                             }
-                            string values = string.Join(", ", (Attr("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0));
+                            string values = string.Join(", ", KScript.Metadata.NameList.Names(Attr("values")));
                             Line(indent, "enum " + enumName.Trim() + (values.Length > 0 ? " { " + values + " }" : " { }"));
                             return;
                         }
@@ -814,7 +814,7 @@ namespace KScript.Syntax.Markup
                 string optional = f.GetAttributeValue("optional")?.Trim();
                 return IsName(name.TrimEnd('?')) && !name.Contains('.')
                     && (type == null || (type.Length > 0 && type.All(c => Lexer.IsIdentChar(c) || c is '.' or '[' or ']' or '?' or '(' or ')' or ':' or ',' or ' ' or '\'' or '-')))
-                    && (optional == null || optional is "yes" or "no")
+                    && (optional == null || (optional.Length > 0 && FlagText.Read(optional) != null))
                     && !(f.GetAttribute("default") != null && f.GetAttribute("value") != null);
             }
 
@@ -824,7 +824,7 @@ namespace KScript.Syntax.Markup
                 string Attr(string name) => f.GetAttributeValue(name)?.Trim();
                 WriteDoc(f, indent);
                 string name = Attr("name");
-                if (Attr("optional") == "yes" && !name.EndsWith('?'))
+                if (FlagText.IsYes(Attr("optional")) && !name.EndsWith('?'))
                 {
                     name += "?";
                 }
@@ -1111,7 +1111,7 @@ namespace KScript.Syntax.Markup
                     case AttributeKind.Bool:
                         if (CodeArguments.IsBoolWord(trimmed.ToLowerInvariant()))
                         {
-                            return trimmed.ToLowerInvariant() is "yes" or "y" or "true" or "1" or "on" ? "true" : "false";
+                            return FlagText.IsYes(trimmed) ? "true" : "false";
                         }
                         // { not $ready }: a condition worked out when it is read is written as the condition.
                         return trimmed.Length > 2 && trimmed[0] == '{' && trimmed[trimmed.Length - 1] == '}' && IsSafeBare(trimmed.Substring(1, trimmed.Length - 2).Trim())

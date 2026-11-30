@@ -488,33 +488,8 @@ namespace KScript.Runtime
 
         #endregion
 
-        /// <summary>The edit distance between two names, for "did you mean" suggestions.</summary>
-        public static int Distance(string a, string b)
-        {
-            var d = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
-            for (int i = 1; i <= a.Length; i++)
-                for (int j = 1; j <= b.Length; j++)
-                    d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (char.ToLowerInvariant(a[i - 1]) == char.ToLowerInvariant(b[j - 1]) ? 0 : 1));
-            return d[a.Length, b.Length];
-        }
-
         /// <summary>Words as a list for a sentence: "a", "a or b", "a, b or c".</summary>
         public static string OrList(IReadOnlyList<string> words) =>
             words.Count <= 1 ? string.Concat(words) : string.Join(", ", words.Take(words.Count - 1)) + " or " + words[words.Count - 1];
-
-        /// <summary>The closest of <paramref name="candidates"/> to <paramref name="name"/>, if it is close enough to suggest.</summary>
-        public static string Closest(string name, IEnumerable<string> candidates)
-        {
-            string best = null;
-            int bestDistance = int.MaxValue;
-            foreach (string c in candidates)
-            {
-                int dist = Distance(name, c);
-                if (dist < bestDistance) { best = c; bestDistance = dist; }
-            }
-            return best != null && bestDistance <= Math.Max(1, Math.Min(3, name.Length / 3)) ? best : null;
-        }
     }
 }

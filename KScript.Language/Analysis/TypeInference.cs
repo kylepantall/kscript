@@ -551,7 +551,7 @@ namespace KScript.Language.Analysis
         /// <summary>The words an &lt;enum&gt; element lists, or null when it lists none.</summary>
         private static IReadOnlyList<string> EnumWordsOf(KScript.Syntax.Markup.MarkupElement e)
         {
-            List<string> words = (e.GetAttributeValue("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            List<string> words = EnumValues.Read(e.GetAttributeValue("values"));
             return words.Count > 0 ? words : null;
         }
 

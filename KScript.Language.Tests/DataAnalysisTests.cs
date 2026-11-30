@@ -668,6 +668,51 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void MigrationStepsAreCheckedAgainstTheTablesAndTheModels()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-steps-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                Directory.CreateDirectory(Path.Combine(root, "database", "migrations"));
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"steps\" }");
+                File.WriteAllText(Path.Combine(root, "models", "note.kscript"), "import KScript.Data\n\nmodel Note {\n  title: string\n  body?: string\n}\n");
+                File.WriteAllText(Path.Combine(root, "database", "migrations", "2026_01_01_000000_notes.kscript"),
+                    "import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    Field(name: 'id', type: int, key, auto)\n    Field(name: 'title', type: string)\n    Index(columns: [title])\n  }\n}\n");
+                string second = Path.Combine(root, "database", "migrations", "2026_02_01_000000_more.kscript");
+                int written = 0;
+                List<Diagnostic> Check(string steps)
+                {
+                    string text = "import KScript.Data\n\nMigration {\n  " + steps + "\n}\n";
+                    File.WriteAllText(second, text);
+                    File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddSeconds(++written));
+                    return Analyzer.Analyze(text, second, DiskFileSystem.Instance).Diagnostics.ToList();
+                }
+
+                // Errors: what the migration itself would refuse.
+                Assert.Contains(Check("AddField(table: 'notes', name: 'title', type: string)"),
+                    d => d.Severity == DiagnosticSeverity.Error && d.Message == "Can't add title to notes: it has that column already. Change it with ChangeField.");
+                Assert.Contains(Check("DropIndex(table: 'notes', columns: [title], unique)"),
+                    d => d.Severity == DiagnosticSeverity.Error && d.Message == "notes has no unique index on (title) to drop.");
+                Assert.Contains(Check("DropField(table: 'notes', name: 'title')\n  DropIndex(table: 'notes', columns: [title])"),
+                    d => d.Severity == DiagnosticSeverity.Error && d.Message == "notes has no index on (title) to drop.");
+                Assert.DoesNotContain(Check("DropIndex(table: 'notes', columns: [title])"), d => d.Message.Contains("to drop", StringComparison.Ordinal));
+                Assert.DoesNotContain(Check("AddIndex(table: 'notes', columns: [title], unique)\n  DropIndex(table: 'notes', columns: [title], unique)"), d => d.Message.Contains("to drop", StringComparison.Ordinal));
+
+                // Warnings: the models disagree, which db diff would undo.
+                Assert.Contains(Check("AddField(table: 'notes', name: 'extra', type: string, optional)"),
+                    d => d.Severity == DiagnosticSeverity.Warning && d.Message.StartsWith("No model has notes.extra", StringComparison.Ordinal));
+                Assert.Contains(Check("DropField(table: 'notes', name: 'title')"),
+                    d => d.Severity == DiagnosticSeverity.Warning && d.Message.StartsWith("Note.title is still in the model", StringComparison.Ordinal));
+                Assert.DoesNotContain(Check("AddField(table: 'notes', name: 'body', type: string, optional)"), d => d.Severity != DiagnosticSeverity.Hint);
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [Fact]
         public void AnOlderMigrationsEnumValuesAreLeftToTheLaterOneThatChangesThem()
         {
             string root = Path.Combine(Path.GetTempPath(), "kscript-enum-drift-" + Guid.NewGuid().ToString("N"));
