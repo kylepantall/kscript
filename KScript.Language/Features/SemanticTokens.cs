@@ -183,7 +183,7 @@ namespace KScript.Language.Features
                                 if (!interpolated.Contains(t.Span.Start))
                                 {
                                     // A quoted value in a native type's form ('application/octet-stream', '/docs', '1.4.2') is coloured as a native.
-                                    bool native = t.Text.Length >= 2 && NativeLiterals.IsNative(t.Text.Substring(1, t.Text.Length - 2));
+                                    bool native = NativeLiterals.IsNative(t.Text); // the token's text is what is inside the quotes
                                     tokens.Add(new SemanticToken(span, SemanticTokenType.String, native ? SemanticTokenModifiers.Native : SemanticTokenModifiers.None));
                                 }
                                 break;
