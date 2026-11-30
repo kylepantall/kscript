@@ -25,11 +25,11 @@ namespace KScript.Language.Tests
               tags: string[] = []
 
               fn save(note: string) {
-                draft = $note
+                .draft = $note
               }
 
               fn clear() {
-                draft = ''
+                .draft = ''
               }
 
               fn render() => ```html

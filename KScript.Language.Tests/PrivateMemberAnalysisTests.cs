@@ -29,7 +29,7 @@ namespace KScript.Language.Tests
         private const string Types = """
             type Base {
               private seed: int = 3
-              private fn twice() => $seed * 2
+              private fn twice() => .seed * 2
             }
 
             type Child with [Base] {
@@ -38,17 +38,17 @@ namespace KScript.Language.Tests
 
             type Counter {
               construct({ start: int = 0 }) {
-                count = $start
+                .count = .start
               }
 
               /// How far it got.
               private count: int
 
               /// Twice the count.
-              private fn tally() => $count * 2
+              private fn tally() => .count * 2
 
               fn total() => $this->tally() + $this.count
-              fn same(other: Counter) => $other.count == $count
+              fn same(other: Counter) => $other.count == .count
             }
 
             c = Counter(start: 2)
@@ -98,7 +98,7 @@ namespace KScript.Language.Tests
 
                 type FlipCard extends Component {
                   private open: bool
-                  private fn label() => $open ? 'Hide' : 'Show'
+                  private fn label() => .open ? 'Hide' : 'Show'
 
                   fn render() => ```html
                     <p>{$this.open} {$this->label()}</p>
@@ -148,7 +148,7 @@ namespace KScript.Language.Tests
             List<string> outsideMethods = Labels(Types + "echo $c->‸\n");
             Assert.Contains("total", outsideMethods);
             Assert.DoesNotContain("tally", outsideMethods);
-            Assert.Contains("count", Labels(Types.Replace("$other.count == $count", "$other.‸ == $count")));
+            Assert.Contains("count", Labels(Types.Replace("$other.count == .count", "$other.‸ == .count")));
             Assert.Contains("tally", Labels(Types.Replace("$this->tally() + $this.count", "$this->‸")));
         }
     }

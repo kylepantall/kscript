@@ -74,7 +74,7 @@ namespace KScript.Language.Tests
                   size: int = 1
 
                   /// Sends { name, size } back from /files/{id}.
-                  fn info() => $size
+                  fn info() => .size
                 }
 
                 box = Box()

@@ -47,7 +47,7 @@ namespace KScript.Language.Tests
               order_id: int
 
               fn handle() {
-                log "Receipt {$order_id}"
+                log "Receipt {.order_id}"
               }
             }
 

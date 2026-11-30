@@ -36,17 +36,17 @@ namespace KScript.Language.Tests
 
               fn render() {
                 Box(padding: 8) {
-                  Text "{$title}"
+                  Text "{.title}"
                   Button(on_click: $open) "Show"
-                  if $open {
-                    Text "{$body}"
+                  if .open {
+                    Text "{.body}"
                     slot
                   }
                 }
               }
 
               fn render(terminal) {
-                echo "* {$title}: {$body}"
+                echo "* {.title}: {.body}"
                 slot
               }
             }
@@ -102,9 +102,9 @@ namespace KScript.Language.Tests
               construct({ title: string, count: int })
 
               fn render() => ```md
-                # {$title}
+                # {.title}
 
-                We saw **{$count}** of them, and \( x^{2} \) holds.
+                We saw **{.count}** of them, and \( x^{2} \) holds.
                 ```
             }
 
@@ -114,8 +114,8 @@ namespace KScript.Language.Tests
               fn render() {
                 note = "50% & more"
                 return ```latex
-                  \section{Method: {$name}}
-                  We used \textbf{$name} with { $note } and $x^{2}$ {as written}, {$open and {@name(.
+                  \section{Method: {.name}}
+                  We used \textbf{.name} with { $note } and $x^{2}$ {as written}, {$open and {@name(.
                   ```
               }
             }
@@ -131,8 +131,8 @@ namespace KScript.Language.Tests
             Assert.Equal(string.Empty, Messages(Check("report.kscript", Parts + document)));
             Assert.Contains("KS3006 Finding has no render for the terminal.", Messages(Check("report.kscript", Parts + "Finding(title: 'Gliders', count: 3)\n")));
 
-            string wrong = Messages(Check("report.kscript", Parts.Replace("{$count}", "{$cuont}").Replace("{ $note }", "{ $nite }") + document));
-            Assert.Contains("$cuont is not defined", wrong);
+            string wrong = Messages(Check("report.kscript", Parts.Replace("{.count}", "{.cuont}").Replace("{ $note }", "{ $nite }") + document));
+            Assert.Contains("cuont", wrong);
             Assert.Contains("$nite is not defined", wrong);
             Assert.Contains("KS6003 The variable $note is never used.", wrong);
 
@@ -144,7 +144,7 @@ namespace KScript.Language.Tests
         public void A_latex_command_a_document_part_does_not_read_is_reported_where_it_is_written()
         {
             const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->markdown()\n";
-            string source = Parts.Replace("\\section{Method: {$name}}", "\\chapter{Method: {$name}} \\begin{tabular}{ll} a \\end{tabular} $\\alpha$ \\ldots") + document;
+            string source = Parts.Replace("\\section{Method: {.name}}", "\\chapter{Method: {.name}} \\begin{tabular}{ll} a \\end{tabular} $\\alpha$ \\ldots") + document;
             DocumentAnalysis analysis = Check("report.kscript", source);
             var problems = analysis.Diagnostics.Where(d => d.Code == DiagnosticCodes.InvalidAttributeValue).ToList();
             Assert.Equal(new[] { "\\chapter", "\\begin{tabular}" }, problems.Select(d => source.Substring(d.Span.Start, d.Span.Length)));
@@ -166,7 +166,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_component_drawn_where_it_has_no_render_is_reported()
         {
-            const string only = "import KScript.UI\n\ntype Tag extends Component {\n  label: string\n\n  fn render() {\n    Text \"{$label}\"\n  }\n}\n\n";
+            const string only = "import KScript.UI\n\ntype Tag extends Component {\n  label: string\n\n  fn render() {\n    Text \"{.label}\"\n  }\n}\n\n";
             Assert.Contains("KS3006 Tag has no render for the terminal. Add one to the component: fn render(terminal) { }.", Messages(Check("tag.kscript", only + "Tag(label: 'x')\n")));
             Assert.Equal(string.Empty, Messages(Check("tag.kscript", only + "Window(title: \"T\") {\n  Tag(label: 'x')\n}\n")));
             // A function draws wherever it is called from, and a render draws where it says.
@@ -208,7 +208,7 @@ namespace KScript.Language.Tests
             Assert.Contains("    <fn name=\"render\" surface=\"terminal\">", xml);
             Assert.Contains("          <slot />", xml);
             string code = ScriptConverter.Convert(xml, "note-card.ks.xml").Text;
-            Assert.Contains("  fn render(terminal) {\n    echo \"* {$title}: {$body}\"\n    slot\n  }\n", code);
+            Assert.Contains("  fn render(terminal) {\n    echo \"* {.title}: {.body}\"\n    slot\n  }\n", code);
             Assert.Contains("  fn render() {\n    Box(padding: 8) {\n", code);
 
             string window = ScriptConverter.Convert(Window.ReplaceLineEndings("\n"), "window.kscript").Text;

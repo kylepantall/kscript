@@ -43,7 +43,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_job_can_add_failed_until_it_has_one()
         {
-            string withHandle = "import KScript.Queue\n\njob Count {\n  n: int\n\n  fn handle() {\n    echo $n\n  }\n}\n";
+            string withHandle = "import KScript.Queue\n\njob Count {\n  n: int\n\n  fn handle() {\n    echo .n\n  }\n}\n";
             DocumentAnalysis a = Analyze(withHandle, "jobs.kscript");
             string fixedText = Apply(withHandle, Action(a, "Add fn failed(err), run when the job gives up"));
             Assert.Contains("  fn failed(err) {\n    // Runs once when the job gives up, with the last error as $err.\n  }\n}\n", fixedText, StringComparison.Ordinal);
@@ -67,7 +67,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_model_can_add_each_hook_it_does_not_have()
         {
-            const string model = "import KScript.Data\n\nmodel Post {\n  title: string\n\n  fn saving() {\n    echo $title\n  }\n}\n";
+            const string model = "import KScript.Data\n\nmodel Post {\n  title: string\n\n  fn saving() {\n    echo .title\n  }\n}\n";
             DocumentAnalysis a = Analyze(model, "post.kscript");
             Assert.Empty(Errors(a));
             Assert.DoesNotContain(a.Actions, x => x.Fix.Title.Contains("saving hook", StringComparison.Ordinal));

@@ -32,7 +32,7 @@ namespace KScript.Language.Tests
                 x: number,
                 y: number = 2,
               }) {
-                sum = $x + $y
+                .sum = .x + .y
               }
 
               sum: number
@@ -95,9 +95,9 @@ namespace KScript.Language.Tests
         {
             string xml = ScriptConverter.Convert(Point + "type Named {\n  /// Who it is.\n  construct({ name: string })\n}\n", "point.kscript").Text;
             Assert.Contains("<construct>\n      <field name=\"x\" type=\"number\" />", xml);
-            Assert.Contains("<set name=\"sum\" value=\"$x + $y\" />", xml);
+            Assert.Contains("<do>.sum = .x + .y</do>", xml);
             string code = ScriptConverter.Convert(xml, "point.ks.xml").Text;
-            Assert.Contains("  construct({ x: number, y: number = 2 }) {\n    sum = $x + $y\n  }\n", code);
+            Assert.Contains("  construct({ x: number, y: number = 2 }) {\n    .sum = .x + .y\n  }\n", code);
             // More than fits on a line goes one field per line, each with its comma.
             string many = ScriptConverter.Convert("type Wide {\n  construct({ first_name: string, last_name: string, email: email, joined: date })\n}\n", "wide.kscript").Text;
             Assert.Contains("  construct({\n    first_name: string,\n    last_name: string,\n    email: email,\n    joined: date,\n  })\n", ScriptConverter.Convert(many, "wide.ks.xml").Text);
@@ -129,7 +129,7 @@ namespace KScript.Language.Tests
               label: string = 'x'
 
               fn add() {
-                count += 2
+                .count += 2
               }
 
               fn render(): Component {
