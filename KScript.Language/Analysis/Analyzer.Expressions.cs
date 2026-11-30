@@ -1045,6 +1045,7 @@ namespace KScript.Language.Analysis
                 return;
             }
             TypeShape target = Infer(member.Target, region);
+            if (CheckConfigKey(target, member, region)) return;
             CheckRecordField(target, member, region);
             if (member.Name.Length > 0 && target.Fields.TryGetValue(member.Name, out FieldInfo used))
                 ReferenceField(used, region.Source.ToSource(member.NameSpan));
