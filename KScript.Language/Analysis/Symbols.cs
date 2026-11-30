@@ -46,6 +46,15 @@ namespace KScript.Language.Analysis
         public string Name { get; init; }
 
         /// <summary>
+        /// The type as the source writes it when that says more than <see cref="Type"/>: <c>int</c> or <c>float</c> for
+        /// a number, an enum's name (<c>Status</c>) for its text. Shown by <see cref="Display"/> in place of the type.
+        /// </summary>
+        public string Spelling { get; init; }
+
+        /// <summary>The enum this text is a member of (<c>status: Status</c>), or null.</summary>
+        public Symbol Enum { get; init; }
+
+        /// <summary>
         /// True when the type was written (<c>person: int</c>, <c>type="string"</c>), so the value is held to it: a
         /// declared number has no string methods, though a number that merely came from somewhere may be text.
         /// </summary>
@@ -118,6 +127,10 @@ namespace KScript.Language.Analysis
             if (Name != null)
             {
                 return Type == KType.Type ? (Kind == KType.Model ? "model " : "type ") + Name : Type == KType.Query ? "query of " + Name : Name;
+            }
+            if (Spelling != null)
+            {
+                return Spelling;
             }
             if (Type == KType.List)
             {

@@ -108,7 +108,7 @@ namespace KScript.Language.Tests
             Assert.Equal("Worked out from the other fields.", repo.Shape.Instance.Fields["label"].Description);
             Assert.Equal("Free text.", repo.Shape.Instance.Fields["note"].Description);
             Assert.Equal("Optional.", a.Symbols.First(s => s.Name == "User").Shape.Instance.Fields["avatar_url"].Description);
-            Assert.StartsWith("A repository.\n\ntype Repo {\n  name: string\n  stars: number\n  owner: User\n", repo.Description);
+            Assert.StartsWith("A repository.\n\ntype Repo {\n  name: string\n  stars: int\n  owner: User\n", repo.Description);
             Assert.True(repo.Shape.Instance.Closed);
         }
 
@@ -119,14 +119,14 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"r\" value=\"'{}'->json(Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'{}' |> json(as: Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'Repo[]')\" />", "Repo[]")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "number[][]")]
+        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "int[][]")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: User)\" />", "User")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: 'Nope')\" />", "any")]
         [InlineData("<let name=\"r\" value=\"'{}'->json()\" />", "any")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: 3)\" />", "any")]
         [InlineData("<let name=\"r\" type=\"Repo\" value=\"{}\" />", "Repo")]
         [InlineData("<let name=\"r\" type=\"Repo[]?\" value=\"[]\" />", "Repo[]")]
-        [InlineData("<let name=\"r\" type=\"Visibility\" value=\"'public'\" />", "string")]
+        [InlineData("<let name=\"r\" type=\"Visibility\" value=\"'public'\" />", "Visibility")]
         [InlineData("<let name=\"r\" type=\"date\" value=\"@now()\" />", "date")]
         [InlineData("<let name=\"r\" type=\"bool\" value=\"1\" />", "bool")]
         [InlineData("<let name=\"r\" type=\"map\" value=\"{}\" />", "map")]
@@ -304,7 +304,7 @@ namespace KScript.Language.Tests
             AssertClean(a);
             TypeShape p = a.Symbols.First(s => s.Name == "P").Shape.Instance;
             Assert.Equal("string", p.Fields["both"].Shape.Display());
-            Assert.Equal("number", p.Fields["typed"].Shape.Display());
+            Assert.Equal("int", p.Fields["typed"].Shape.Display());
             AssertClean(Open("<field name=\"loose\" value=\"1\" />".Replace("<field", "<type name=\"Q\"><field").Replace("/>", "/></type>")));
         }
 
