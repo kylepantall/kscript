@@ -275,12 +275,15 @@ namespace KScript.Language.Analysis
         private void CheckViewName(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region)
         {
             if (!result.ReadsDisk || arguments.FirstOrDefault(a => a.Name is null or "name")?.Value is not LiteralNode { Kind: LiteralKind.String, Template: null } literal
-                || literal.Value.Length == 0 || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root
-                || ViewInputs.ViewNames(root, files) is not List<string> views || ViewInputs.ViewExists(root, literal.Value, files))
+                || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root
+                || ViewInputs.ViewNames(root, files) is not List<string> views)
             {
                 return;
             }
             TextSpan span = region.Source.ToSource(literal.Span);
+            // The views are the values the name takes, so completion offers them.
+            result.ExpectedTypes.Add(new ExpectedType(span, "view", views));
+            if (literal.Value.Length == 0 || ViewInputs.ViewExists(root, literal.Value, files)) return;
             string close = Suggestions.Closest(literal.Value, views);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
                 $"There's no view '{literal.Value}' in the views folder." + (close != null ? $" Did you mean {close}?" : views.Count > 0 ? $" Its views are: {string.Join(", ", views.Take(10))}." : string.Empty),

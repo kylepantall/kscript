@@ -68,6 +68,30 @@ namespace KScript.Language.Features
             return items;
         }
 
+        private static readonly System.Text.RegularExpressions.Regex HandlerMember =
+            new System.Text.RegularExpressions.Regex(@"\$([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.(\w*)$");
+
+        /// <summary>
+        /// <c>to: $event.‸</c> in a handler of shorthands: the handler isn't code the expression parser can read while
+        /// it is half written, so the value before the dot is looked up by name and its fields offered. Null anywhere else.
+        /// </summary>
+        private List<CompletionItem> HandlerMemberCompletions(DocumentAnalysis analysis, Cursor cursor)
+        {
+            if (cursor.Attribute is not { Value: not null } attribute || !attribute.Name.StartsWith("on-", StringComparison.Ordinal)) return null;
+            DecodedText value = attribute.Value;
+            int local = value.FromSource(cursor.Offset);
+            if (local < 0 || local > value.Value.Length || !HandlerShorthands.IsShorthand(value.Value[..local].TrimEnd('.', '_').TrimEnd())) return null;
+            var match = HandlerMember.Match(value.Value[..local]);
+            if (!match.Success) return null;
+            string[] path = match.Groups[1].Value.Split('.');
+            TypeShape shape = analysis.ScopeAt(cursor.Offset).Lookup(path[0], cursor.Offset)?.Shape;
+            for (int i = 1; shape != null && i < path.Length; i++)
+                shape = shape.Fields.TryGetValue(path[i], out var field) ? field.Shape : null;
+            if (shape == null) return null;
+            var replace = TextSpan.FromBounds(value.ToSource(match.Groups[2].Index), cursor.Offset);
+            return FieldItems(analysis, shape, replace);
+        }
+
         /// <summary>
         /// Where a shorthand's field goes (<c>toggle: ‸</c>, <c>add: $draft, to: ‸</c>): the fields in scope whose type
         /// the action takes, so toggle: lists only bools and increment: only numbers. Null anywhere else.
@@ -90,8 +114,29 @@ namespace KScript.Language.Features
                     && last.Action is { FieldIsCompanion: true } action && action.Companion == name)
                     wanted = action.FieldType;
             }
-            if (wanted == null) return null;
             var replace = TextSpan.FromBounds(value.ToSource(start), cursor.Offset);
+            if (name == HandlerShorthands.Call)
+            {
+                // call: takes a function: the component's own methods (not render) and the functions in reach.
+                Scope scope = analysis.ScopeAt(cursor.Offset);
+                IEnumerable<Symbol> methods = scope.Lookup("this", cursor.Offset)?.Shape is TypeShape self ? self.Methods.Values : Enumerable.Empty<Symbol>();
+                return methods.Concat(analysis.VisibleFunctions(cursor.Offset))
+                    .Concat(scope.VisibleAt(cursor.Offset).Where(s => s.Kind != SymbolKind.Function && s.Shape.Type == KType.Fn))
+                    .Where(s => s.Name is not ("render" or "construct"))
+                    .GroupBy(s => s.Name).Select(g => g.First())
+                    .Select(s => new CompletionItem
+                    {
+                        Label = "$" + s.Name,
+                        FilterText = "$" + s.Name,
+                        Kind = CompletionKind.Method,
+                        Detail = s.TypedSignature,
+                        Documentation = s.Description,
+                        InsertText = "$" + s.Name,
+                        ReplaceSpan = replace,
+                        SortText = "0" + s.Name,
+                    }).ToList();
+            }
+            if (wanted == null) return null;
             return ComponentBindings.Writable(analysis, analysis.ScopeAt(cursor.Offset), cursor.TagElement, cursor.Offset)
                 .Where(field => FitsShorthand(field.Shape.Type, wanted))
                 .Select(field => new CompletionItem

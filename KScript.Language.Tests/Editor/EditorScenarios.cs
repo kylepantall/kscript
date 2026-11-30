@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string Completion = "PR 3: completion by context";
         private const string Policy = "PR 4: diagnostic policy";
         private const string Members = "PR 5: fields as symbols";
         private const string Colours = "PR 6: colours from the analysis";
@@ -65,23 +64,23 @@ namespace KScript.Language.Tests.Editor
             S("record-keys-in-list-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ ‸ }]", CompletesOnly("name:", "pinned:")),
             S("model-keys-in-list-default", Post, "comments: Comment[]", "comments: Comment[] = [{‸}]", CompletesNone("$tags", "$links", "$comments")),
             S("record-keys-in-push", Lib, "->push({ name: $name, pinned: false })", "->push({ ‸ })", Completes("name:", "pinned:")),
-            S("record-constructor-fields", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", CompletesOnly("id:", "label:", "url:")).Until(Completion),
-            S("record-constructor-signature", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", SignatureShows("url")).Until(Completion),
+            S("record-constructor-fields", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", CompletesOnly("id:", "label:", "url:")),
+            S("record-constructor-signature", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", SignatureShows("url")),
             S("update-columns", Lib, "$post->update(score: @score($post.id))", "$post->update(‸)", Completes("title:", "body:", "status:", "tags:")),
             S("create-skips-generated-columns", Lib, "    rank: $top + 1\n", "    rank: $top + 1,\n    ‸\n", All(Completes("body:", "tags:"), CompletesNone("id:", "created_at:", "deleted_at:"))),
-            S("where-columns-first", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(‸)->order_by(rank)", CompletesFirst("author:", "title:", "body:", "rank:", "score:", "status:", "tags:", "links:", "id:", "created_at:", "updated_at:", "deleted_at:")).Until(Completion),
+            S("where-columns-first", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(‸)->order_by(rank)", CompletesFirst("author:", "title:", "body:", "rank:", "score:", "status:", "tags:", "links:", "id:", "created_at:", "updated_at:", "deleted_at:")),
             S("lambda-item-in-find-index", Lib, "fn(t) => $t.name == $name", "fn(t) => $t.‸ == $name", CompletesOnly("name", "pinned")),
             S("config-keys", Controller, "  found = @posts.find($author, $id)", "  name = $config.‸\n  found = @posts.find($author, $id)", Completes("app", "features", "database", "cache")).Until(DataConfig),
-            S("view-names", Controller, "@view('posts',", "@view('‸',", CompletesOnly("posts")).Until(Completion),
-            S("catch-error-types", Tests, "catch ModelNotFound =>", "catch ‸ =>", All(Completes("ModelNotFound", "Validation"), CompletesNone("$ann", "@posts"))).Until(Completion),
-            S("routes-block-statements", Routes, "  Group(middleware: csrf) {", "  ‸\n  Group(middleware: csrf) {", All(Completes("Get", "Post", "Group"), CompletesNone("echo", "enum", "import", "model"))).Until(Completion),
-            S("test-block-statements", Tests, "  expect(Post->count(), equals: 2)", "  expect(Post->count(), equals: 2)\n  ‸", CompletesNone("test", "describe", "model", "Migration", "import")).Until(Completion),
+            S("view-names", Controller, "@view('posts',", "@view('‸',", CompletesOnly("posts")),
+            S("catch-error-types", Tests, "catch ModelNotFound =>", "catch ‸ =>", All(Completes("ModelNotFound", "Validation"), CompletesNone("$ann", "@posts"))),
+            S("routes-block-statements", Routes, "  Group(middleware: csrf) {", "  ‸\n  Group(middleware: csrf) {", All(Completes("Get", "Post", "Group"), CompletesNone("echo", "enum", "import", "model"))),
+            S("test-block-statements", Tests, "  expect(Post->count(), equals: 2)", "  expect(Post->count(), equals: 2)\n  ‸", CompletesNone("test", "describe", "model", "Migration", "import")),
             S("migration-block-statements", Migration, "    Index(columns: [author])", "    ‸\n    Index(columns: [author])", CompletesOnly("Field", "Index", "Key")),
-            S("model-methods-first", Lib, "$post->update(score:", "$post->‸update(score:", CompletesFirst("update", "save", "delete")).Until(Completion),
+            S("model-methods-first", Lib, "$post->update(score:", "$post->‸update(score:", CompletesFirst("update", "save", "delete")),
             S("enum-is-not-a-map", Card, "Status->keys()", "Status->‸", CompletesNone("set", "merge", "deep_merge")),
             S("component-tag-props", Card, "    <article class=\"card\"", "    <post-card ‸ />\n    <article class=\"card\"", Completes("author", "post-id")),
-            S("component-call-target", Card, "@on-dblclick(call: $toggle)", "@on-dblclick(call: $‸)", Completes("toggle", "mark")).Until(Completion),
-            S("event-fields", Card, "@on-dblclick(call: $toggle)", "@on-click(set: $open, to: $event.‸)", Completes("x", "y")).Until(Completion),
+            S("component-call-target", Card, "@on-dblclick(call: $toggle)", "@on-dblclick(call: $‸)", Completes("$toggle", "$mark")),
+            S("event-fields", Card, "@on-dblclick(call: $toggle)", "@on-click(set: $open, to: $event.‸)", Completes("x", "y")),
             S("config-driver-values", Config, "cache: { store: $testing ? 'memory' : 'file', ttl: 5m }", "cache: { store: '‸', ttl: 5m }", Completes("memory", "file")).Until(DataConfig),
             S("expect-snippet-positional", Tests, "  expect($found, equals: 'missing')", "  exp‸", c =>
             {
