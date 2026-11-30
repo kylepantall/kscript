@@ -34,7 +34,7 @@ namespace KScript.Language.Tests
             Assert.Contains("keys", labels);
             Assert.Contains("has", labels);
             Assert.Contains("to_json", labels);
-            Assert.DoesNotContain("add_days", labels);
+            Assert.DoesNotContain("start_of", labels);
             Assert.DoesNotContain("upper", labels);
             Assert.DoesNotContain("where", labels);
         }
@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         public void A_table_of_no_known_columns_still_gives_maps()
         {
             Assert.Empty(Complete("import KScript.Data\n@db('posts')->find(1).‸", trigger: "."));
-            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\nx = @db('posts')->find(1)->add_days(1)\n"));
+            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\nx = @db('posts')->find(1)->start_of(month)\n"));
             Assert.Equal(DiagnosticCodes.TypeMismatch, wrong.Code);
             Assert.Contains("works on dates, but this value is a map", wrong.Message, StringComparison.Ordinal);
         }
@@ -90,7 +90,7 @@ namespace KScript.Language.Tests
             List<string> labels = Labels("import KScript.Data\n@sql('select 1')->‸", ">");
 
             Assert.Contains("to_json", labels);
-            Assert.DoesNotContain("add_days", labels);
+            Assert.DoesNotContain("start_of", labels);
             Assert.DoesNotContain("upper", labels);
             // A variable of no known type holds whatever the script puts in it, so it keeps every method.
             Assert.Contains("upper", Labels("fn f(x) {\n  $x->‸\n}", ">"));
@@ -102,7 +102,7 @@ namespace KScript.Language.Tests
             List<string> labels = Labels(Posts + "Post->find(1)->‸", ">");
 
             Assert.Contains("save", labels);
-            Assert.DoesNotContain("add_days", labels);
+            Assert.DoesNotContain("start_of", labels);
         }
 
         [Fact]

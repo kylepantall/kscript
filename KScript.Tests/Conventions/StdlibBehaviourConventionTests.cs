@@ -185,7 +185,7 @@ public class StdlibBehaviourConventionTests
     public void No_argument_is_named_for_a_unit_of_time()
     {
         IEnumerable<string> attributes = Elements.SelectMany(e => e.Attributes.Select(a => Conventions.UnitArgument(e.Package, e, a)));
-        // $date->add_hours(hours) counts hours: the unit is the method's own name, not a second way to give a length of time.
+        // Dates move by whole calendar units (->add(days: 2)) or by a duration ($date + 3h), never by a count of hours.
         IEnumerable<string> parameters = Callables.SelectMany(c => c.Signatures.SelectMany(s => s.Parameters).Select(p => Conventions.UnitParameter(c.Package, c, p)));
         None(attributes.Concat(parameters).Where(problem => problem != null), "The unit is part of the value (wait(duration: 500ms)), not of the argument's name:");
     }

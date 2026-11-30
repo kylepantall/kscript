@@ -927,7 +927,7 @@ namespace KScript.Language.Analysis
                 && !IsSemanticText(receiver.Type) && !IsFenceType(type))
             {
                 // A date, list or bool is never another type at run time, so a method of another type fails when it
-                // runs. When the type has a method that starts the same way, that is what was meant: @now()->add() is ->add_days().
+                // runs. When the type has a method that starts the same way, that is what was meant: @now()->start(month) is ->start_of(month).
                 List<string> ownMethods = catalog.MethodsFor(receiver.Type).Select(m => m.Name).Concat(receiver.Methods.Keys).ToList();
                 string meant = ownMethods.FirstOrDefault(m => m.StartsWith(name + "_", StringComparison.Ordinal));
                 if (meant != null)

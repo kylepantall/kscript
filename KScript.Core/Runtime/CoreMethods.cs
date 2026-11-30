@@ -422,10 +422,8 @@ namespace KScript.Runtime
             p.Field(d, "minute", KType.Number, "The minute.", (t, _) => (double)D(t).Minute);
             p.Field(d, "second", KType.Number, "The second.", (t, _) => (double)D(t).Second);
             p.Field(d, "weekday", KType.String, "The day of the week, such as Monday.", (t, _) => D(t).DayOfWeek.ToString());
-            p.Method(d, "add_days", "days: number", "The date plus a number of days (negative to go back).", d, (t, c) => Values.ShiftDate(() => D(t).AddDays(c.Num(0))));
-            p.Method(d, "add_hours", "hours: number", "The date plus a number of hours.", d, (t, c) => Values.ShiftDate(() => D(t).AddHours(c.Num(0))));
-            p.Method(d, "add_minutes", "minutes: number", "The date plus a number of minutes.", d, (t, c) => Values.ShiftDate(() => D(t).AddMinutes(c.Num(0))));
-            p.Method(d, "add_months", "months: number", "The date plus a number of months.", d, (t, c) => Values.ShiftDate(() => D(t).AddMonths(c.Int(0))));
+            p.Method(d, "add", CalendarCounts, "The date this many years, months, weeks and days later: ->add(months: 1, days: 2). Months and years keep the day of the month where they can (31 January plus a month is 28 or 29 February). For hours and minutes, add a duration: $date + 2h30m.", d, (t, c) => AddCalendar(D(t), c, 1));
+            p.Method(d, "subtract", CalendarCounts, "The date this many years, months, weeks and days earlier: ->subtract(days: 7). For hours and minutes, take away a duration: $date - 30m.", d, (t, c) => AddCalendar(D(t), c, -1));
             p.Method(d, "date", "", "The date at midnight.", d, (t, c) => D(t).Date);
             p.Method(d, "iso", "", "The date in ISO 8601 format.", KType.String, (t, c) => D(t).ToString("o", CultureInfo.InvariantCulture));
             p.Method(d, "duration_since", "other: date", "The signed time from other to this date, as a duration. Dates without an offset use local time.", "duration", (t, c) =>
