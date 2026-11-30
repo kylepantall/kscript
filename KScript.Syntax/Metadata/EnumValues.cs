@@ -14,7 +14,7 @@ namespace KScript.Metadata
     public static class EnumValues
     {
         /// <summary>One value as it is written: its name, its offset in the attribute's text, and what is wrong with it (null when nothing is).</summary>
-        public readonly record struct Written(string Name, int Start, string Problem);
+        public readonly record struct Written(string Name, int Start, Wording Problem);
 
         /// <summary>Every value written in <paramref name="text"/>, in order, each with its problem, if it has one.</summary>
         public static IEnumerable<Written> Check(string text)
@@ -22,7 +22,7 @@ namespace KScript.Metadata
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach ((string name, int start) in NameList.Split(text))
             {
-                string problem = !IsWord(name) ? BadWord(name)
+                Wording problem = !IsWord(name) ? BadWord(name)
                     : !seen.Add(name) ? Twice(name)
                     : null;
                 yield return new Written(name, start, problem);
@@ -33,7 +33,7 @@ namespace KScript.Metadata
         public static List<string> Read(string text) => Check(text).Where(v => v.Problem == null).Select(v => v.Name).ToList();
 
         /// <summary>The first thing wrong with the values, or null: none written, a word that can't be a value, or one written twice.</summary>
-        public static string Problem(string enumName, string text)
+        public static Wording Problem(string enumName, string text)
         {
             List<Written> values = Check(text).ToList();
             if (values.Count == 0) return Missing(enumName);
@@ -43,10 +43,10 @@ namespace KScript.Metadata
         /// <summary>True for a word an enum value can be: letters, digits and _, starting with a letter or _.</summary>
         public static bool IsWord(string name) => name.Length > 0 && Lexer.IsIdentStart(name[0]) && name.All(Lexer.IsIdentChar);
 
-        public static string Missing(string enumName) => $"<enum name=\"{enumName}\"> needs its values: values=\"a, b, c\".";
+        public static Wording Missing(string enumName) => $"<enum name=\"{enumName}\"> needs its values: values=\"a, b, c\".";
 
-        public static string BadWord(string name) => $"'{name}' can't be an enum value: use letters, digits and _, starting with a letter.";
+        public static Wording BadWord(string name) => $"'{name}' can't be an enum value: use letters, digits and _, starting with a letter.";
 
-        public static string Twice(string name) => $"'{name}' is listed twice.";
+        public static Wording Twice(string name) => $"'{name}' is listed twice.";
     }
 }

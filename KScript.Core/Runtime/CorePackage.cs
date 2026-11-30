@@ -89,7 +89,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 string name = run.VariableName("name");
-                string problem = KScript.Metadata.EnumValues.Problem(name, run.Raw("values"));
+                KScript.Syntax.Wording problem = KScript.Metadata.EnumValues.Problem(name, run.Raw("values"));
                 if (problem != null) throw run.Error(problem, "values", ErrorTypes.Syntax);
                 List<string> names = KScript.Metadata.EnumValues.Read(run.Raw("values"));
                 run.Scope.Declare(name, new EnumType(name, names) { Module = run.Module, DeclarationOffset = run.Element.NameSpan.Start }, isConst: true);

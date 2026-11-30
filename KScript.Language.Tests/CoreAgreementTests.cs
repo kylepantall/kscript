@@ -52,7 +52,7 @@ namespace KScript.Language.Tests
             string body = $"<enum name=\"E\" values=\"{values}\" /><echo>{{ E }}</echo>";
             KScriptException error = Assert.Throws<KScriptException>(() => Run(body));
             Assert.Contains(message, error.Message);
-            Assert.Contains(Check(body).Diagnostics, d => d.Code == DiagnosticCodes.InvalidAttributeValue && d.Message == EnumValues.Check(values).First(v => v.Problem != null).Problem);
+            Assert.Contains(Check(body).Diagnostics, d => d.Code == DiagnosticCodes.InvalidAttributeValue && d.Message == EnumValues.Check(values).First(v => v.Problem != null).Problem.Xml);
         }
 
         [Theory]
