@@ -467,7 +467,7 @@ last_week = @today()->subtract(weeks: 1)
 meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
 ```
 
-A date never moves by a plain number: `$date + 1` is an error, because a plain number is seconds everywhere else. Write the unit (`$date + 3d`). The one place a number stands for a date is a Unix timestamp, seconds since 1970, which `->to_date()` reads and `->timestamp()` gives back:
+A date moves only by a duration. `$date + 1` is an error, because a plain number is seconds everywhere else, and so is adding a bool, a list or another date. Write the unit (`$date + 3d`). The one place a number stands for a date is a Unix timestamp, seconds since 1970, which `->to_date()` reads and `->timestamp()` gives back:
 
 ```kscript
 created = 1795996800->to_date()       // 2026-11-30 00:00 UTC

@@ -227,6 +227,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The name a variable is assigned by ($draft, $.draft), or null for anything else.</summary>
+        /// <summary>What a date was asked to move by, when it isn't a duration: a plain number, a bool (true), a list ([1])...</summary>
+        private static string DateMove(object by) =>
+            Values.Unwrap(by) is double ? Values.DatePlusNumber : Values.DateMovesOnlyByDuration(Values.Describe(by));
+
         private static string FieldName(ExprNode node) => node is VariableNode v ? v.Name : null;
 
         /// <summary>Assigns a value to the field a shorthand names: $draft, $.draft or $note.title.</summary>
@@ -963,12 +967,13 @@ namespace KScript.Runtime
                         return merged;
                     }
                     if (a is string || b is string) return Values.ToStr(a) + Values.ToStr(b);
-                    if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
+                    // A duration moved the date already (the duration type's operators); nothing else does.
+                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return Values.ToNumber(a, $"'+'{where}") + Values.ToNumber(b, $"'+'{where}");
                 case "-":
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
-                    if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
+                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return Values.ToNumber(a, $"'-'{where}") - Values.ToNumber(b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
