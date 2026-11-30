@@ -171,6 +171,7 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
+                if (kind.IsList) CheckNameList(option, element.GetAttribute(option.Name));
 
                 FieldInfo[] fields = result.ModelOptionFields(model, option.Name).ToArray();
                 string[] known = fields.Select(f => f.Name).ToArray();
