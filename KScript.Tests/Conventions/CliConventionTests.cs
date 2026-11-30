@@ -242,8 +242,9 @@ public sealed class CliConventionTests : IDisposable
         Assert.All(SettingsSections.All.SelectMany(section => section.Keys).Where(n => !n.StartsWith('$')), n => Assert.True(IsSnake(n), n));
         Assert.All(ProjectConfig.DefaultPaths.Keys, n => Assert.True(IsSnake(n), n));
 
-        // Every key ProjectConfig switches on: `case "name":` in the file that reads kscript.json.
-        string source = File.ReadAllText(Path.Combine(RepoRoot(), "KScript.Core", "Projects", "ProjectConfig.cs"));
+        // Every key ProjectConfig switches on: `case "name":` in the files that read kscript.json.
+        string projects = Path.Combine(RepoRoot(), "KScript.Core", "Projects");
+        string source = string.Join("\n", Directory.GetFiles(projects, "ProjectConfig*.cs").Select(File.ReadAllText));
         var cases = Regex.Matches(source, @"case ""([^""]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
         Assert.True(cases.Count > 60, "ProjectConfig reads fewer settings than expected: the scan is broken.");
         Assert.All(cases, n => Assert.True(IsSnake(n), $"ProjectConfig reads \"{n}\", which is not snake_case."));

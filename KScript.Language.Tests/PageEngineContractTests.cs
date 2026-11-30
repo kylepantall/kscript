@@ -35,7 +35,7 @@ namespace KScript.Language.Tests
             foreach (string line in source.Split('\n'))
             {
                 Match method = Regex.Match(line, @"^\s{8}(?:public|private|internal)\s+static\s+\S+\s+(\w+)\(");
-                Match cls = Regex.Match(line, @"^\s{4}(?:public|private|internal)\s+(?:static\s+)?(?:sealed\s+)?class\s+(\w+)");
+                Match cls = Regex.Match(line, @"^\s{4}(?:public|private|internal)\s+(?:static\s+)?(?:sealed\s+)?(?:partial\s+)?class\s+(\w+)");
                 if (cls.Success)
                 {
                     current = null;
@@ -66,7 +66,7 @@ namespace KScript.Language.Tests
             {
                 yield break;
             }
-            Dictionary<string, List<string>> cases = CasesByMethod(File.ReadAllText(Path.Combine(dir, "PageRenderer.cs")));
+            Dictionary<string, List<string>> cases = CasesByMethod(string.Join("\n", Directory.GetFiles(dir, "PageRenderer*.cs").OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText)));
             foreach (string name in cases.Where(c => c.Key.StartsWith("PageRenderer.RenderElement", StringComparison.Ordinal) || c.Key == "PageRenderer.RenderNodes")
                          .SelectMany(c => c.Value).Distinct())
             {
