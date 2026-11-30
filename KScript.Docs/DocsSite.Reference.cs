@@ -377,7 +377,7 @@ namespace KScript.Docs
 
         /// <summary>An attribute's kind in words; a list of names (<c>values: [member, admin]</c>) is a list, not one string.</summary>
         internal static string KindName(AttributeInfo a) =>
-            a.IsNameList && a.Kind == AttributeKind.Text ? "a list of names: <code>[a, b]</code>" : KindName(a);
+            a.IsNameList && a.Kind == AttributeKind.Text ? "a list of names: <code>[a, b]</code>" : KindName(a.Kind);
 
         internal static string KindName(AttributeKind kind) => kind switch
         {

@@ -326,8 +326,8 @@ public sealed class McpTests : IDisposable
         Assert.Contains("**Deprecated.** Use `->upper` instead.", Call(server, "lookup", new { name = "string->shout" }).Text);
 
         string beep = Call(server, "lookup", new { name = "<beep>" }).Text;
-        Assert.Contains("| `tone` (deprecated) | text with `{ }` | **Deprecated.** Renamed. Use `sound` instead. The sound. |", beep);
-        Assert.Contains("| `sound` | text with `{ }` | The sound. |", beep);
+        Assert.Contains("| `tone` (deprecated) | a `string` with `{ }` | **Deprecated.** Renamed. Use `sound` instead. The sound. |", beep);
+        Assert.Contains("| `sound` | a `string` with `{ }` | The sound. |", beep);
         string oldBeep = Call(server, "lookup", new { name = "<old_beep>" }).Text;
         Assert.StartsWith("# <old_beep> (deprecated)\n", oldBeep);
         Assert.Contains("\n**Deprecated.**\n", oldBeep);
