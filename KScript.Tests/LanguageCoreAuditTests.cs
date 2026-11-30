@@ -218,7 +218,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
         // Noon UTC, so the day is the same in any machine's time zone.
         Assert.Equal("2026-12-03 1796040000\n",
             Run("d = 1796040000->to_date()\necho \"{ ($d + 3d)->format() } { $d->timestamp() }\""));
-        Assert.Equal("Format", Fails("echo \"{ 1e15->to_date() }\"").Type);
+        Assert.Equal("Format", Fails("echo \"{ 99999999999999->to_date() }\"").Type);
     }
 
     [Fact]
