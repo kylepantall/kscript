@@ -60,7 +60,29 @@ namespace KScript.Language.Features
         /// <c>(1 + 2)</c> or <c>[1, 2]</c> doesn't open it.
         /// </summary>
         public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null) =>
-            ShownAsTyped(analysis.Source.Text, offset, Ranked(GetCompletionsCore(analysis, offset, trigger)));
+            PreselectExact(analysis.Source.Text, offset, ShownAsTyped(analysis.Source.Text, offset, Ranked(GetCompletionsCore(analysis, offset, trigger))));
+
+        /// <summary>
+        /// When the word before the caret is exactly one item's name (NoteColor typed in full), that item is preselected,
+        /// so Enter picks it, with its import, rather than whichever item sorts first.
+        /// </summary>
+        internal static List<CompletionItem> PreselectExact(string text, int offset, List<CompletionItem> items)
+        {
+            if (offset <= 0 || offset > text.Length || !Lexer.IsIdentChar(text[offset - 1])) return items;
+            int start = offset;
+            while (start > 0 && Lexer.IsIdentChar(text[start - 1])) start--;
+            string word = text.Substring(start, offset - start);
+            int n = items.FindIndex(i => string.Equals(i.FilterText ?? i.Label, word, StringComparison.Ordinal));
+            if (n < 0) return items;
+            CompletionItem i = items[n];
+            items[n] = new CompletionItem
+            {
+                Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
+                InsertText = i.InsertText, ReplaceSpan = i.ReplaceSpan, SortText = i.SortText, FilterText = i.FilterText,
+                Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits, Preselect = true,
+            };
+            return items;
+        }
 
         /// <summary>
         /// The editor filters each item by the text from the start of its range to the caret (spaces skipped). When that
@@ -1893,6 +1915,14 @@ namespace KScript.Language.Features
                         ReplaceSpan = replace,
                     }).ToList();
                 }
+            }
+
+            if (target is IdentifierNode named && char.IsUpper(named.Name[0])
+                && analysis.ScopeAt(region.Source.ToSource(named.Span.Start)).Lookup(named.Name, int.MaxValue) == null
+                && ProjectEnumMembers(analysis, named.Name, region.Source.ToSource(named.Span), replace) is { } projectEnum)
+            {
+                // NoteColor.‸ with NoteColor in another file of the project: its words, each bringing the import.
+                return projectEnum;
             }
 
             // An import is lib.name, not $lib.name.

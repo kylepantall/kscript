@@ -55,8 +55,8 @@ namespace KScript.Language.Analysis
             string message = named is { Kind: SymbolKind.Import } && member != null
                 ? $"The import '{text.Substring(0, text.IndexOf('.'))}' has no enum '{member}'."
                 : named != null ? $"{text} isn't an enum: values: names an enum (values: NoteColor) or lists the words (values: [low, high])."
-                : $"No enum is named {text} here. Import the file that declares it, or list the words: values: [low, high].";
-            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, message);
+                : $"No enum is named {text} here." + (DeclaredElsewhere(text) ?? " Import the file that declares it, or list the words: values: [low, high].");
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, message, named == null ? ImportTypeFixes(text, span) : null);
         }
 
         /// <summary><c>default:</c> against the column's type: <c>type: number, default: 'abc'</c>, or an enum default that isn't one of its values.</summary>

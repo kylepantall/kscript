@@ -49,6 +49,9 @@ namespace KScript.Language.Features
         /// <summary>Edits made with the insert, such as the import a package's command needs.</summary>
         public IReadOnlyList<TextChange> AdditionalEdits { get; init; }
 
+        /// <summary>True for the item whose name is exactly the word typed, so Enter picks it (and anything it brings, such as its import).</summary>
+        public bool Preselect { get; init; }
+
         public override string ToString() => $"{Kind} {Label}";
     }
 

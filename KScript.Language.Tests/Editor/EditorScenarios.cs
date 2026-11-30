@@ -49,6 +49,41 @@ namespace KScript.Language.Tests.Editor
                     .Replace("values: [draft, published, archived],\n      default: 'draft'", $"values: {values},\n      default: {defaultValue}", StringComparison.Ordinal),
                 check);
 
+        /// <summary>A script of its own in the project that imports nothing: names from other files have to be imported.</summary>
+        private static EditorScenario Bare(string id, string body, EditorCheck check) =>
+            new EditorScenario(id, "lib/scratch.kscript", null, body + "\n", check);
+
+        /// <summary>The fixture migration with its status column's values: written as given, and nothing imported.</summary>
+        private static EditorScenario EnumColumnBare(string id, string values, EditorCheck check) =>
+            new EditorScenario(id, Migration, null,
+                File.ReadAllText(System.IO.Path.Combine(EditorContext.Root, Migration)).Replace("\r\n", "\n", StringComparison.Ordinal)
+                    .Replace("values: [draft, published, archived]", "values: " + values, StringComparison.Ordinal),
+                check);
+
+        private const string ImportStatus = "import \"../types/status.kscript\"";
+        private const string ImportStatusAs = "import \"../types/status.kscript\" as st\n\n";
+
+        /// <summary>Names from other files of the project: picking one writes its import (or uses an alias already there).</summary>
+        private static IEnumerable<EditorScenario> ImportOnEnter() => new[]
+        {
+            Bare("import-expression-offers", "fn f() {\n  s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", ImportStatus))),
+            Bare("import-type-offers", "fn f(s: Sta‸) {\n}", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", ImportStatus))),
+            Bare("import-exact-preselected", "fn f() {\n  s = Status‸\n}", Expect.All(Preselects("Status"), PickAdds("Status", ImportStatus))),
+            Bare("import-dot-lists-words", "fn f() {\n  s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", ImportStatus))),
+            Bare("import-dot-partial-word", "fn f() {\n  s = Status.pu‸\n}", Expect.All(ShowsAfterTyping(null, "published"), PickAdds("published", ImportStatus))),
+            Bare("import-error-names-file", "fn f() {\n  s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
+            Bare("import-type-error-names-file", "fn f(s: Status‸) {\n  echo $s\n}", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
+            Bare("import-alias-offers-member", ImportStatusAs + "fn f() {\n  s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "st.Status"), PickAddsNothing("st.Status"), CompletesNone("Status"))),
+            Bare("import-alias-error-says-alias", ImportStatusAs + "fn f() {\n  s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("imported as st: write st.Status"), Offers("Change to st.Status"))),
+            Bare("import-alias-never-imports-twice", ImportStatusAs + "fn f() {\n  s = Status‸.draft\n  echo $s\n}", NeverOffers("Import types/status.kscript")),
+            Bare("import-alias-dot-words", ImportStatusAs + "fn f() {\n  s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", "st.Status"))),
+            Bare("import-plain-is-clean", ImportStatus + "\n\nfn f(): Status => Status.draft\necho @f()", ReportsNothing()),
+            EnumColumnBare("import-migration-values-offers", "Sta‸", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", "import \"../../types/status.kscript\""))),
+            EnumColumnBare("import-migration-values-empty", "‸", ShowsAfterTyping(" ", "Status")),
+            EnumColumnBare("import-migration-values-error", "Status‸", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
+            EnumColumn("import-migration-values-alias", "Sta‸", "'draft'", Expect.All(ShowsAfterTyping(null, "st.Status"), PickAddsNothing("st.Status"))),
+        };
+
         /// <summary>The suggestions audit of 30 November 2026: what VS Code shows at each caret, and the checks that match it.</summary>
         private static IEnumerable<EditorScenario> SuggestionsAudit() => new[]
         {
@@ -94,7 +129,7 @@ namespace KScript.Language.Tests.Editor
             new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
         };
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(new List<EditorScenario>
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

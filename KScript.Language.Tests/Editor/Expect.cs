@@ -108,6 +108,31 @@ namespace KScript.Language.Tests.Editor
             return got.Take(labels.Length).SequenceEqual(labels) ? null : $"expected [{string.Join(", ", labels)}] first, got {Show(got)}";
         };
 
+        /// <summary>Picking the item labelled <paramref name="label"/> also makes an edit with this text, such as the import it needs.</summary>
+        public static EditorCheck PickAdds(string label, string text) => c =>
+        {
+            CompletionItem item = c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == label);
+            if (item == null) return $"'{label}' isn't offered";
+            return item.AdditionalEdits?.Any(e => e.NewText.Contains(text, StringComparison.Ordinal)) == true ? null
+                : $"picking '{label}' should add '{text}', it adds {(item.AdditionalEdits == null ? "nothing" : string.Join(" | ", item.AdditionalEdits.Select(e => e.NewText.Trim())))}";
+        };
+
+        /// <summary>Picking the item labelled <paramref name="label"/> inserts only itself: no import or other edit.</summary>
+        public static EditorCheck PickAddsNothing(string label) => c =>
+        {
+            CompletionItem item = c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == label);
+            if (item == null) return $"'{label}' isn't offered";
+            return item.AdditionalEdits is not { Count: > 0 } ? null : $"picking '{label}' should add nothing, it adds {string.Join(" | ", item.AdditionalEdits.Select(e => e.NewText.Trim()))}";
+        };
+
+        /// <summary>The item labelled <paramref name="label"/> is preselected, so Enter picks it.</summary>
+        public static EditorCheck Preselects(string label) => c =>
+        {
+            List<CompletionItem> items = c.Service.GetCompletions(c.Analysis, c.RequireCaret());
+            CompletionItem chosen = items.FirstOrDefault(i => i.Preselect);
+            return chosen?.Label == label ? null : $"expected '{label}' preselected, got {chosen?.Label ?? "none"}";
+        };
+
         /// <summary>Completion offers at most this many items: the position knows what goes there.</summary>
         public static EditorCheck CompletesAtMost(int count) => c =>
         {

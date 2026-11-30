@@ -147,9 +147,11 @@ namespace KScript.Language.Features
 
         /// <summary>
         /// The types, models, enums and errors the project keeps in files of their own that this script doesn't see
-        /// yet, each with the import that brings it in.
+        /// yet, each with the import that brings it in. A file this script already imports with an alias gives its
+        /// names through the alias (<c>colours.NoteColor</c>), with no second import. <paramref name="kinds"/> keeps
+        /// only some kinds of declaration (enum for a migration's values:).
         /// </summary>
-        private List<CompletionItem> ProjectTypeCompletions(DocumentAnalysis analysis, TextSpan replace)
+        private List<CompletionItem> ProjectTypeCompletions(DocumentAnalysis analysis, TextSpan replace, params string[] kinds)
         {
             var items = new List<CompletionItem>();
             if (analysis.Path == null || analysis.Kind != DocumentKind.Script || analysis.Markup.Syntax != SourceSyntax.Code) return items;
@@ -160,11 +162,28 @@ namespace KScript.Language.Features
             KScript.Projects.ProjectConfig config = null;
             try { config = Files.ReadText(Path.Combine(root, KScript.Projects.ProjectConfig.FileName)) is string json ? KScript.Projects.ProjectConfig.Parse(json, Path.Combine(root, KScript.Projects.ProjectConfig.FileName)) : null; }
             catch (KScript.Projects.ProjectConfigException) { }
-            var known = analysis.Symbols.Where(s => s.IsTypeDeclaration || s.EnumValues != null || s.Shape.Type == KType.Type).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+            var known = analysis.Symbols.Where(s => s.Alias == null && (s.IsTypeDeclaration || s.EnumValues != null || s.Shape.Type == KType.Type)).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
             var imported = Imports(analysis.Markup, here).ToHashSet(StringComparer.Ordinal);
             foreach ((string name, string path) in ProjectDeclarations.Find(Files, root, config).DistinctBy(d => d.Name))
             {
-                if (path == self || known.Contains(name) || imported.Contains(path)) continue;
+                if (path == self || known.Contains(name)) continue;
+                string kind = ProjectDeclarations.KindIn(Files, path, name) ?? "type";
+                if (kinds.Length > 0 && !kinds.Contains(kind)) continue;
+                if (ImportAlias.For(analysis.Symbols, path) is Symbol alias)
+                {
+                    // Already imported as colours: colours.NoteColor, with nothing to add.
+                    items.Add(new CompletionItem
+                    {
+                        Label = alias.Name + "." + name,
+                        Kind = CompletionKind.Value,
+                        Detail = $"{kind} (from {alias.Name})",
+                        FilterText = name,
+                        ReplaceSpan = replace,
+                        SortText = "3" + name,
+                    });
+                    continue;
+                }
+                if (imported.Contains(path)) continue;
                 string relative = DeclarationMove.Relative(here, path);
                 TextChange import = DeclarationMove.ImportChange(analysis.Markup, relative);
                 if (import == null || replace.Contains(import.Span.Start)) continue;
@@ -172,7 +191,7 @@ namespace KScript.Language.Features
                 {
                     Label = name,
                     Kind = CompletionKind.Value,
-                    Detail = $"type (import \"{relative}\")",
+                    Detail = $"{kind} (import \"{relative}\")",
                     ReplaceSpan = replace,
                     SortText = "4" + name,
                     AdditionalEdits = new[] { import },

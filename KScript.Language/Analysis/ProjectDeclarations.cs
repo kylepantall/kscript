@@ -13,7 +13,11 @@ namespace KScript.Language.Analysis
         /// <summary>The folders a declaration of its own lives in, by kscript.json's paths name.</summary>
         internal static readonly string[] Folders = { "types", "models", "errors" };
 
-        private static readonly Regex Declaration = new Regex(@"^[ \t]*(?:type|model|enum|error)[ \t]+([A-Z][A-Za-z0-9_]*)\b", RegexOptions.Multiline | RegexOptions.Compiled);
+        private static readonly Regex Declaration = new Regex(@"^[ \t]*(type|model|enum|error)[ \t]+([A-Z][A-Za-z0-9_]*)\b", RegexOptions.Multiline | RegexOptions.Compiled);
+
+        /// <summary>What a project file declares a name as: type, model, enum or error. Null when it doesn't.</summary>
+        internal static string KindIn(IFileSystem files, string path, string name) =>
+            files.ReadText(path) is string text ? Declaration.Matches(text).FirstOrDefault(m => m.Groups[2].Value == name)?.Groups[1].Value : null;
 
         /// <summary>
         /// The declarations in the project's folders, by name and file. With <paramref name="name"/>, only that one:
@@ -39,12 +43,12 @@ namespace KScript.Language.Analysis
                         if (text == null) continue;
                         if (name != null)
                         {
-                            bool found = text.Contains(name, StringComparison.Ordinal) && Declaration.Matches(text).Any(m => m.Groups[1].Value == name);
+                            bool found = text.Contains(name, StringComparison.Ordinal) && Declaration.Matches(text).Any(m => m.Groups[2].Value == name);
                             files.Scanned(path, name, found);
                             if (found) yield return (name, path);
                             continue;
                         }
-                        foreach (Match m in Declaration.Matches(text)) yield return (m.Groups[1].Value, path);
+                        foreach (Match m in Declaration.Matches(text)) yield return (m.Groups[2].Value, path);
                     }
                 }
             }
