@@ -1,0 +1,6 @@
+/// A link on a post.
+type Link {
+  id: string(min: 1, max: 64)
+  label: string(max: 200) = ''
+  url: string(pattern: '^https?://', max: 2000)
+}

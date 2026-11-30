@@ -1,0 +1,5 @@
+/// A tag on a post.
+type Tag {
+  name: string(min: 1, max: 40)
+  pinned: bool = false
+}

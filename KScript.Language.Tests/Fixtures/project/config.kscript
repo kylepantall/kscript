@@ -1,0 +1,15 @@
+// Settings that come from the environment.
+fn configure(environment: string) {
+  testing = $environment == 'test'
+  return {
+    database: {
+      connections: {
+        main: { url: $testing ? 'sqlite::memory:' : @env(
+          'DATABASE_URL',
+          default: ''
+        ) }
+      }
+    }
+    cache: { store: $testing ? 'memory' : 'file', ttl: 5m }
+  }
+}

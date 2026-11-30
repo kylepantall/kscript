@@ -1,0 +1,34 @@
+import KScript.Web
+import "../lib/posts.kscript" as posts
+import "../types/status.kscript"
+
+/// One post on the page, with a button that publishes it.
+type PostCard extends Component {
+  construct({ author: string, post_id: int })
+
+  private open: bool = false
+
+  /// Changes the post's status.
+  fn mark(status: Status = draft) {
+    @posts.write($author, 'New', status: $status)
+  }
+
+  fn toggle() {
+    open = !$open
+  }
+
+  fn render(): Component {
+    return ```html
+    <let name="post" value="@posts.find($author, $post_id)" />
+    <article class="card" @on-dblclick(call: $toggle)>
+      <h2>{$post.title}</h2>
+      <for each="t" in="$post.tags">
+        <span class="tag" @class(pinned: $t.pinned)>{$t.name}</span>
+      </for>
+      <for each="s" in="Status->keys()">
+        <button type="button" @on-click($this->mark($s))>{$s}</button>
+      </for>
+    </article>
+    ```
+  }
+}

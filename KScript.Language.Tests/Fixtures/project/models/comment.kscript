@@ -1,0 +1,9 @@
+import KScript.Data
+
+/// A comment on a post.
+model Comment(hidden: [email]) extends Timestamps {
+  post: Post
+  email: string(max: 255)
+  text: string(min: 1, max: 2000)
+  likes: int(min: 0) = 0
+}

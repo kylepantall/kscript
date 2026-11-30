@@ -1,0 +1,20 @@
+// The post pages.
+import KScript.Http
+import "../lib/posts.kscript" as posts
+
+/// GET /posts/{author}
+fn index(author: string) =>
+  @view('posts', data: { author: $author, posts: @posts.list($author) })
+
+/// GET /posts/{author}/{id}
+fn show(author: string, id: int) {
+  found = @posts.find($author, $id)
+  if $found == null {
+    @abort(404)
+  }
+  return @response(
+    $found.body,
+    type: 'text/plain',
+    headers: { 'Cache-Control': 'private, max-age=60' }
+  )
+}
