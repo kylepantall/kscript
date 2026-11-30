@@ -696,6 +696,15 @@ namespace KScript.Language.Tests
                 Assert.Empty(Errors(first, made));
                 Assert.Empty(Errors(second, changed));
                 Assert.Contains(Errors(second, changed.Replace("green]", "grene]", StringComparison.Ordinal)), d => d.Message.Contains("Did you mean green?", StringComparison.Ordinal));
+
+                // Saved half-written (values: [] can't run): the models are still known, so the empty list is reported
+                // and completes the enum's words, and the older migration is still left alone.
+                const string empty = "import KScript.Data\n\nMigration {\n  ChangeField(table: 'notes', name: 'colour', type: enum, values: [])\n}\n";
+                File.WriteAllText(second, empty);
+                File.SetLastWriteTimeUtc(second, DateTime.UtcNow.AddMinutes(1));
+                Assert.True(Errors(second, empty).Any(d => d.Message.StartsWith("Add red, blue, green:", StringComparison.Ordinal)), string.Join(" / ", Errors(second, empty).Select(d => d.Message)));
+                Assert.Equal(new[] { "red", "blue", "green" }, Service.GetCompletions(Service.Analyze(empty, second), empty.IndexOf("[]", StringComparison.Ordinal) + 1, "[").Select(i => i.Label));
+                Assert.Empty(Errors(first, made));
             }
             finally
             {
