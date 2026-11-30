@@ -576,6 +576,11 @@ namespace KScript.Language.Analysis
                 {
                     return $"'{text}' doesn't fit {name}: it must match {withPattern.GetAttributeValue("pattern").Trim()}.";
                 }
+                if (withPattern == null && literal is double && element.Name == "type" && !RefinementChain(element).Any(e => e.GetAttribute("parse") != null))
+                {
+                    // first: Tag = 5: a record is made from its fields, never from a number.
+                    return $"{shown} isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
+                }
                 return null;
             }
 

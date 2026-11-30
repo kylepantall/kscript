@@ -1164,6 +1164,13 @@ namespace KScript.Language.Features
                 items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
             }
 
+            if (target is IdentifierNode named && analysis.ScopeAt(region.Source.ToSource(named.Span.Start))
+                    .Lookup(named.Name, region.Source.ToSource(named.Span.Start))?.EnumValues != null)
+            {
+                // Status->: an enum's values are fixed, so the map methods that make a changed copy aren't offered.
+                items.RemoveAll(i => i.Kind == CompletionKind.Method && EnumHidesMethods.Contains(i.Label));
+            }
+
             if (pipe)
             {
                 items.AddRange(analysis.VisibleFunctions(replace.Start)
@@ -1181,6 +1188,12 @@ namespace KScript.Language.Features
             }
             return items;
         }
+
+        /// <summary>The map methods an enum doesn't offer: each builds a changed map, and an enum's values are fixed.</summary>
+        private static readonly HashSet<string> EnumHidesMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "set", "remove", "merge", "deep_merge", "pick", "omit",
+        };
 
         /// <summary>
         /// True when <paramref name="target"/> is a call whose result has no known type. A variable of no known type

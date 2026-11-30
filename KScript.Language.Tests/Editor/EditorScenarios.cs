@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string Typed = "PR 1: typed core";
         private const string ExpectedType = "PR 2: expected-type map";
         private const string Completion = "PR 3: completion by context";
         private const string Policy = "PR 4: diagnostic policy";
@@ -72,7 +71,7 @@ namespace KScript.Language.Tests.Editor
             S("update-columns", Lib, "$post->update(score: @score($post.id))", "$post->update(‸)", Completes("title:", "body:", "status:", "tags:")).Until(ExpectedType),
             S("create-skips-generated-columns", Lib, "    rank: $top + 1\n", "    rank: $top + 1,\n    ‸\n", All(Completes("body:", "tags:"), CompletesNone("id:", "created_at:", "deleted_at:"))).Until(ExpectedType),
             S("where-columns-first", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(‸)->order_by(rank)", CompletesFirst("author:", "title:", "body:", "rank:", "score:", "status:", "tags:", "links:", "id:", "created_at:", "updated_at:", "deleted_at:")).Until(Completion),
-            S("lambda-item-in-find-index", Lib, "fn(t) => $t.name == $name", "fn(t) => $t.‸ == $name", CompletesOnly("name", "pinned")).Until(Typed),
+            S("lambda-item-in-find-index", Lib, "fn(t) => $t.name == $name", "fn(t) => $t.‸ == $name", CompletesOnly("name", "pinned")),
             S("config-keys", Controller, "  found = @posts.find($author, $id)", "  name = $config.‸\n  found = @posts.find($author, $id)", Completes("app", "features", "database", "cache")).Until(DataConfig),
             S("view-names", Controller, "@view('posts',", "@view('‸',", CompletesOnly("posts")).Until(Completion),
             S("catch-error-types", Tests, "catch ModelNotFound =>", "catch ‸ =>", All(Completes("ModelNotFound", "Validation"), CompletesNone("$ann", "@posts"))).Until(Completion),
@@ -80,7 +79,7 @@ namespace KScript.Language.Tests.Editor
             S("test-block-statements", Tests, "  expect(Post->count(), equals: 2)", "  expect(Post->count(), equals: 2)\n  ‸", CompletesNone("test", "describe", "model", "Migration", "import")).Until(Completion),
             S("migration-block-statements", Migration, "    Index(columns: [author])", "    ‸\n    Index(columns: [author])", CompletesOnly("Field", "Index", "Key")),
             S("model-methods-first", Lib, "$post->update(score:", "$post->‸update(score:", CompletesFirst("update", "save", "delete")).Until(Completion),
-            S("enum-is-not-a-map", Card, "Status->keys()", "Status->‸", CompletesNone("set", "merge", "deep_merge")).Until(Typed),
+            S("enum-is-not-a-map", Card, "Status->keys()", "Status->‸", CompletesNone("set", "merge", "deep_merge")),
             S("component-tag-props", Card, "    <article class=\"card\"", "    <post-card ‸ />\n    <article class=\"card\"", Completes("author", "post-id")),
             S("component-call-target", Card, "@on-dblclick(call: $toggle)", "@on-dblclick(call: $‸)", Completes("toggle", "mark")).Until(Completion),
             S("event-fields", Card, "@on-dblclick(call: $toggle)", "@on-click(set: $open, to: $event.‸)", Completes("x", "y")).Until(Completion),
@@ -105,9 +104,9 @@ namespace KScript.Language.Tests.Editor
             S("record-unknown-key-in-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ nmae: 'x' }]‸", Reports(DiagnosticCodes.UnknownField, message: "Did you mean name?")).Until(ExpectedType),
             S("enum-param-default-wrong", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = drat‸)", ReportsError()).Until(ExpectedType),
             S("enum-argument-wrong", Tests, "status: 'published')", "status: 'publshed')‸", Reports(DiagnosticCodes.InvalidArgumentValue)).Until(ExpectedType),
-            Script("record-for-number", "first: Tag = 5‸\necho $first", ReportsError()).Until(Typed),
-            S("text-for-a-list-parameter", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  @link($author, $id, 42)\n  bad = @tag($author, $id, [1])‸\n  tags =", ReportsError()).Until(Typed),
-            S("wrong-return-type", Lib, "fn score(seed: int) => ($seed * 7) % 10", "fn score(seed: int): Status => 'nope'‸", ReportsError()).Until(Typed),
+            Script("record-for-number", "first: Tag = 5‸\necho $first", ReportsError()),
+            S("text-for-a-list-parameter", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  @link($author, $id, 42)\n  bad = @tag($author, $id, [1])‸\n  tags =", ReportsError()),
+            S("wrong-return-type", Lib, "fn score(seed: int) => ($seed * 7) % 10", "fn score(seed: int): Status => 'nope'‸", ReportsError()),
             Script("unknown-enum-member", "echo Status.publishd‸", ReportsError()),
             S("instance-update-column", Lib, "$post->update(score: @score($post.id))", "$post->update(scor: @score($post.id))‸", Reports(DiagnosticCodes.UnknownColumn)).Until(ExpectedType),
             S("missing-view", Controller, "@view('posts',", "@view('post',‸", ReportsError()).Until(ExpectedType),
@@ -120,7 +119,7 @@ namespace KScript.Language.Tests.Editor
             S("migration-enum-default", Migration, "      default: 'draft'\n", "      default: 'red'‸\n", ReportsError()).Until(DataConfig),
             S("migration-unknown-table", Migration, "references: 'posts'", "references: 'post'‸", Reports(DiagnosticCodes.UnknownColumn)).Until(DataConfig),
             S("migration-field-twice", Migration, "    Field(name: 'likes', type: int, default: 0)\n", "    Field(name: 'likes', type: int, default: 0)\n    Field(name: 'likes', type: int)‸\n", Reports(DiagnosticCodes.DuplicateDeclaration)).Until(DataConfig),
-            S("number-compared-with-text", Tests, "expect($second.rank, equals: $first.rank + 1)", "expect($second.rank == '2'‸, equals: true)", Reports(DiagnosticCodes.TypeMismatch)).Until(Typed),
+            S("number-compared-with-text", Tests, "expect($second.rank, equals: $first.rank + 1)", "expect($second.rank == '2'‸, equals: true)", Reports(DiagnosticCodes.TypeMismatch)),
             S("config-unknown-key", Controller, "  found = @posts.find($author, $id)", "  name = $config.app.nmae‸\n  echo $name\n  found = @posts.find($author, $id)", Reports(DiagnosticCodes.UnknownField)).Until(DataConfig),
 
             // No false, noisy or misleading reports.

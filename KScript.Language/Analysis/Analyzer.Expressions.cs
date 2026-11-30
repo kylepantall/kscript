@@ -193,6 +193,12 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case BinaryNode { Operator: "==" or "!=" or "===" or "!==" } equality:
+                    AnalyzeExpr(equality.Left, region, scope, ExprContext.Value);
+                    AnalyzeExpr(equality.Right, region, scope, ExprContext.Value);
+                    CheckEqualityKinds(equality, region);
+                    return;
+
                 case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } unquoted when UnquotedWords(unquoted, region, scope) is List<IdentifierNode> words:
                     ReportUnquotedText(unquoted, words, region);
                     return;

@@ -493,14 +493,21 @@ namespace KScript.Language.Analysis
         /// <summary>The innermost scope containing the offset.</summary>
         public Scope Innermost(int offset)
         {
+            // Sibling scopes can overlap (a statement's own scope beside a lambda's, both under the function body), so
+            // the innermost is the smallest one found down any child that holds the offset.
+            Scope best = this;
             foreach (Scope child in Children)
             {
                 if (child.Span.Contains(offset))
                 {
-                    return child.Innermost(offset);
+                    Scope found = child.Innermost(offset);
+                    if (best == this || found.Span.Length < best.Span.Length)
+                    {
+                        best = found;
+                    }
                 }
             }
-            return this;
+            return best;
         }
     }
 
