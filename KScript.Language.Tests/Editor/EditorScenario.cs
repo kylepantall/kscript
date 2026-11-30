@@ -34,7 +34,8 @@ namespace KScript.Language.Tests.Editor
         public EditorContext(EditorScenario scenario)
         {
             Path = System.IO.Path.GetFullPath(System.IO.Path.Combine(Root, scenario.File));
-            string original = File.Exists(Path) ? File.ReadAllText(Path) : string.Empty;
+            // A Windows checkout may give the fixture CRLF line endings; scenarios are written with \n.
+            string original = File.Exists(Path) ? File.ReadAllText(Path).Replace("\r\n", "\n", StringComparison.Ordinal) : string.Empty;
             string edited;
             if (scenario.Find == null)
             {
