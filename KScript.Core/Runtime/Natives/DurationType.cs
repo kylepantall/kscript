@@ -72,9 +72,9 @@ namespace KScript.Runtime
                 Let + "<echo>{ $x->after('2026-11-21T09:00:00'->to_date()) }</echo>");
             m.Method("before", "time?: date", "The time this long before a date, or before now.", KType.Date, (t, c) => (c.Arg(0) is DateTime d ? d : DateTime.Now).AddSeconds(-Seconds(t)),
                 Let + "<echo>{ $x->before('2026-11-21T09:00:00'->to_date()) }</echo>");
-            m.Method("add", "other: duration", "The two lengths added: 1h30m->add(45m) is 2h15m, the same as 1h30m + 45m.", "duration", (t, c) => Of(Seconds(t) + OtherLength(c)),
+            m.Method("add", "other: duration", "The two lengths added: 1h30m->add(45m) is 2h15m.", "duration", (t, c) => Of(Seconds(t) + OtherLength(c)),
                 Let + "<echo>{ $x->add(45m) }</echo>");
-            m.Method("subtract", "other: duration", "The second length taken from this one: 1h30m->subtract(45m) is 45m, the same as 1h30m - 45m.", "duration", (t, c) => Of(Seconds(t) - OtherLength(c)),
+            m.Method("subtract", "other: duration", "The second length taken from this one: 1h30m->subtract(45m) is 45m.", "duration", (t, c) => Of(Seconds(t) - OtherLength(c)),
                 Let + "<echo>{ $x->subtract(45m) }</echo>");
         }
 
