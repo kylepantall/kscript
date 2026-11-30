@@ -101,6 +101,7 @@ namespace KScript.Language.Tests
         [InlineData("<fn name=\"double\" params=\"x\" value=\"$x * 2\" /><echo>{ [1]->map(double) }</echo>", DiagnosticCodes.BareIdentifier, "To pass the function, write @double.")]
         [InlineData("<let name=\"$\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "A name is needed here.")]
         [InlineData("<kscript\n<input into=\"x\" />", DiagnosticCodes.MissingImport, "<input> is part of KScript.Terminal.")]
+        [InlineData("<fn name=\"f\" params=\"a, , b\" value=\"1\" /><echo>{ @f(1, 2) }</echo>", DiagnosticCodes.InvalidAttributeValue, "Nothing comes before this comma.")]
         public void Reports(string body, string code, string fragment) => Has(Check(body), code, fragment);
 
         [Theory]
@@ -118,7 +119,6 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"x\" value=\"1\" /><set name=\"$x\" value=\"2\" />")]
         [InlineData("<fn name=\"f\" value=\"1\" /><call fn=\"@f\" />")]
         [InlineData("<call fn=\"char_of\" args=\"65\" />")]
-        [InlineData("<fn name=\"f\" params=\"a, , b\" value=\"1\" /><echo>{ @f(1, 2) }</echo>")]
         [InlineData("<fn name=\"f\" params=\"a\" value=\"$a\" /><echo>{ @f(1) }</echo>")]
         [InlineData("<for each=\"$k, $v\" in=\"{}\"><echo>{$k}</echo></for>")]
         [InlineData("<import package=\"KScript.IO\" /><echo>{ @read_json('') } { @read_json('blank.json') } { @read_json('broken.json') }</echo>")]

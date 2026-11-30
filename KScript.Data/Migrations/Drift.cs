@@ -38,6 +38,9 @@ namespace KScript.Data.Migrations
         public static ModelColumn ModelColumnFor(string folder, string table, string column) =>
             Read(folder).Columns.GetValueOrDefault((table, column));
 
+        /// <summary>True when a model of the project around <paramref name="folder"/> keeps its records in <paramref name="table"/>.</summary>
+        public static bool HasModelTable(string folder, string table) => Read(folder).Columns.Keys.Any(k => k.Table == table);
+
         /// <summary>
         /// The migration file, of those on disk, that last changed a column (made it, changed it or renamed it to this
         /// name), or null when none has. An older migration's column is not the model's to check: a later one decides.

@@ -63,7 +63,7 @@ namespace KScript.Language.Analysis
             var known = DataTables.Known(result, span.Start, out bool complete);
             if (!complete || known.Count == 0 || known.ContainsKey(table)) return;
             string[] names = known.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
-            string close = Suggestions.Closest(table, names);
+            string close = Spelling.Closest(table, names);
             Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownColumn,
                 $"No migration or model makes a table '{table}'." + (close != null ? $" Did you mean {close}?" : $" The tables are: {string.Join(", ", names)}."),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(Inner(span, argument.Value, table), close)) });
@@ -171,6 +171,7 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
+                if (kind.IsList) CheckNameList(option, element.GetAttribute(option.Name));
 
                 FieldInfo[] fields = result.ModelOptionFields(model, option.Name).ToArray();
                 string[] known = fields.Select(f => f.Name).ToArray();
@@ -368,7 +369,7 @@ namespace KScript.Language.Analysis
             {
                 return;
             }
-            string close = Suggestions.Closest(name, known);
+            string close = Spelling.Closest(name, known);
             Report(span, severity, DiagnosticCodes.UnknownColumn,
                 $"{modelName} has no {what} '{name}'." + (close != null ? $" Did you mean {close}?" : known.Length > 0 ? $" Its {what}s are: {string.Join(", ", known)}." : $" {modelName} has no {what}s."),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });

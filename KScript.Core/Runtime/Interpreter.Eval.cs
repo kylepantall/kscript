@@ -4,6 +4,7 @@ using System.Text;
 
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -660,7 +661,7 @@ namespace KScript.Runtime
 
         private static Wording UndefinedMessage(string name, Scope scope)
         {
-            string close = Values.Closest(name, scope.Names());
+            string close = Spelling.Closest(name, scope.Names());
             return Wording.Of($"${name} is not defined.") + (close != null ? $" Did you mean ${close}?" : Wording.Of($" Declare it with <let name=\"{name}\" value=\"...\" />."));
         }
 
@@ -1248,7 +1249,7 @@ namespace KScript.Runtime
 
         private static string Suggest(string name, IEnumerable<string> names)
         {
-            string close = Values.Closest(name, names);
+            string close = Spelling.Closest(name, names);
             return close != null ? $" Did you mean {close}?" : string.Empty;
         }
 
@@ -1262,7 +1263,7 @@ namespace KScript.Runtime
                 string alias = name.Substring(0, dot), member = name.Substring(dot + 1);
                 if (module == null || !module.Aliases.TryGetValue(alias, out ImportNamespace ns))
                 {
-                    string close = module == null ? null : Values.Closest(alias, module.Aliases.Keys);
+                    string close = module == null ? null : Spelling.Closest(alias, module.Aliases.Keys);
                     throw Fail(node, ctx, Wording.Of($"@{name}: nothing is imported as '{alias}'.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Import it with <import package=\"...\" as=\"{alias}\" /> or <import path=\"...\" as=\"{alias}\" />.")), ErrorTypes.Name);
                 }
                 if (ns.TryGet(member, out object found))

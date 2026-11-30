@@ -787,7 +787,8 @@ namespace KScript.Syntax
                     return new ErrorNode { Span = new TextSpan(t.Span.Start, 0) };
             }
 
-            Error(t.Span, $"Expected a value, found '{Raw(t)}'.");
+            if (t.Is(",")) CommaError(t.Span, Commas.Empty);
+            else Error(t.Span, $"Expected a value, found '{Raw(t)}'.");
             return new ErrorNode { Span = new TextSpan(t.Span.Start, 0) };
         }
 
@@ -940,7 +941,8 @@ namespace KScript.Syntax
                 }
                 else
                 {
-                    Error(p.Span, $"Expected a parameter name such as x, found '{Raw(p)}'.");
+                    if (p.Is(",")) CommaError(p.Span, Commas.Empty);
+                    else Error(p.Span, $"Expected a parameter name such as x, found '{Raw(p)}'.");
                     break;
                 }
                 if (!Peek().Is(","))
@@ -1058,7 +1060,8 @@ namespace KScript.Syntax
                 Token key = Peek();
                 if (key.Kind != TokenKind.Identifier && key.Kind != TokenKind.String && key.Kind != TokenKind.Number)
                 {
-                    Error(key.Span, $"Expected a key such as name: or 'name':, found '{Raw(key)}'.");
+                    if (key.Is(",")) CommaError(key.Span, Commas.Empty);
+                    else Error(key.Span, $"Expected a key such as name: or 'name':, found '{Raw(key)}'.");
                     break;
                 }
                 Advance();
@@ -1077,9 +1080,6 @@ namespace KScript.Syntax
             map.Span = TextSpan.FromBounds(open.Span.Start, Math.Max(close.Span.End, lastEnd));
             return map;
         }
-
-        /// <summary>What a comma before <c>)</c> on the same line is told, by this parser and the .kscript one.</summary>
-        public const string TrailingComma = "Nothing follows this comma. Remove it: a trailing comma only goes after the last argument of a list written one per line.";
 
         private ArgumentList ParseArguments()
         {
@@ -1123,7 +1123,7 @@ namespace KScript.Syntax
                 Token comma = Advance();
                 // f(a, b,) on one line: a trailing comma only follows the last argument of a list written one per line.
                 if (Peek().Is(")") && lexer.Text.IndexOf('\n', comma.Span.End, Peek().Span.Start - comma.Span.End) < 0)
-                    Error(comma.Span, TrailingComma);
+                    CommaError(comma.Span, Commas.Trailing);
             }
 
             Token close = Peek();
@@ -1216,6 +1216,12 @@ namespace KScript.Syntax
             {
                 index++;
             }
+        }
+
+        /// <summary>A comma out of place: the error comes with a fix that removes it.</summary>
+        private void CommaError(TextSpan span, string message)
+        {
+            if (errors.Count == 0) errors.Add(new SyntaxError(span, message) { RemovesText = true });
         }
 
         private void Error(TextSpan span, Wording message, string code = DiagnosticCodes.ExpressionSyntax)

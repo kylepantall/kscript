@@ -4,6 +4,7 @@ using KScript.Metadata;
 using KScript.Runtime;
 
 using static KScript.Language.Tests.TestHelpers;
+using KScript.Syntax.Text;
 
 namespace KScript.Language.Tests
 {
@@ -100,7 +101,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Suggestions_lint_levels_and_empty_files()
         {
-            Assert.Equal("abd", Suggestions.Closest("abc", new[] { "abc", "abd" }));
+            Assert.Equal("abd", Spelling.Closest("abc", new[] { "abc", "abd" }));
             Assert.Equal(DiagnosticSeverity.Error, LintRules.ToSeverity("error"));
             Assert.Equal(DiagnosticSeverity.Information, LintRules.ToSeverity("info"));
             Assert.Empty(EmptyFileSystem.Instance.ListFiles("/", "*"));

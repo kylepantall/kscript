@@ -243,39 +243,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The snake_case spelling of a name: max-tokens and maxTokens are max_tokens.</summary>
-        public static string ToSnakeCase(string name)
-        {
-            var sb = new System.Text.StringBuilder();
-            name ??= string.Empty;
-            for (int i = 0; i < name.Length; i++)
-            {
-                char c = name[i];
-                if (char.IsUpper(c))
-                {
-                    // maxTokens and HTTPQuery: a new word starts after a small letter, or before one.
-                    bool newWord = i > 0 && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
-                    if (newWord && sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
-                    sb.Append(char.ToLowerInvariant(c));
-                }
-                else if (char.IsLetterOrDigit(c)) sb.Append(c);
-                else if (sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
-            }
-            return sb.ToString().Trim('_');
-        }
+        public static string ToSnakeCase(string name) => KScript.Syntax.Text.NameCase.Snake(name);
 
         /// <summary>The PascalCase spelling of a name: text_box and text-box are TextBox.</summary>
-        public static string ToPascalCase(string name)
-        {
-            var sb = new System.Text.StringBuilder();
-            bool upper = true;
-            foreach (char c in name ?? string.Empty)
-            {
-                if (!char.IsLetterOrDigit(c)) { upper = true; continue; }
-                sb.Append(upper ? char.ToUpperInvariant(c) : c);
-                upper = false;
-            }
-            return sb.ToString();
-        }
+        public static string ToPascalCase(string name) => KScript.Syntax.Text.NameCase.Pascal(name);
 
         /// <summary>True for a name that asks a question: has, is_x or has_x.</summary>
         public static bool IsQuestionName(string name) =>

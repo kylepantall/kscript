@@ -26,7 +26,9 @@ namespace KScript.Language.Analysis
             if (!IsMigrationColumn(e, info)) return;
             CheckColumnValuesEnum(e);
             CheckColumnDefault(e);
+            // The model's words first: on values: [] "Add red, blue" says more than "needs its values".
             CheckColumnAgainstModel(e);
+            CheckColumnAuto(e);
             if (info.Name == "Field") CheckColumnListedOnce(e);
         }
 
@@ -59,6 +61,23 @@ namespace KScript.Language.Analysis
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, message, named == null ? ImportTypeFixes(text, span) : null);
         }
 
+        /// <summary>
+        /// As the migration does: <c>auto</c> only on an int key (<c>type: int, key, auto</c>), and an enum column
+        /// lists its values (<c>values: []</c> holds none).
+        /// </summary>
+        private void CheckColumnAuto(MarkupElement e)
+        {
+            string type = ColumnNames.Unquote(e.GetAttributeValue("type"));
+            ColumnKind? kind = type == null ? null : ColumnSpec.KindOf(type);
+            if (e.GetAttribute("auto") is { } auto && Flagged(auto) && kind != null && (kind != ColumnKind.Integer || e.GetAttribute("key") is not { } key || !Flagged(key)))
+                Report(auto.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ColumnSpec.AutoNeedsIntKey);
+            if (kind == ColumnKind.Enum && e.GetAttribute("values") is { Value: not null } values && values.ValueText.Trim() is "[]" or "")
+                Report(TrimmedSpan(values.Value) is { Length: > 0 } span ? span : values.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ColumnSpec.EnumNeedsValues);
+
+            // A bare flag (auto) or auto: true; a value worked out at run time counts as set.
+            static bool Flagged(MarkupAttribute a) => a.Value == null || a.ValueText.Trim() is not ("false" or "no");
+        }
+
         /// <summary><c>default:</c> against the column's type: <c>type: number, default: 'abc'</c>, or an enum default that isn't one of its values.</summary>
         private void CheckColumnDefault(MarkupElement e)
         {
@@ -80,7 +99,7 @@ namespace KScript.Language.Analysis
             {
                 List<string> values = ColumnValues.Of(e, result.RootScope) ?? new List<string>();
                 if (literal is not string word || values.Count == 0 || values.Contains(word, StringComparer.Ordinal)) return;
-                string close = Suggestions.Closest(word, values);
+                string close = Spelling.Closest(word, values);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"'{word}' isn't one of this column's values: {string.Join(", ", values)}." + (close != null ? $" Did you mean {close}?" : ""),
                     close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
@@ -138,7 +157,7 @@ namespace KScript.Language.Analysis
                 listed.Add(word);
                 if (model.Words.Contains(word, StringComparer.Ordinal)) continue;
                 TextSpan span = attr.Value.ToSource(new TextSpan(start, word.Length));
-                string close = Suggestions.Closest(word, model.Words.ToArray());
+                string close = Spelling.Closest(word, model.Words.ToArray());
                 if (close != null) suggested.Add(close);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"'{word}' isn't a {fieldType} value, so {model.Field} can't hold it. {fieldType} is: {string.Join(", ", model.Words)}."
@@ -164,11 +183,51 @@ namespace KScript.Language.Analysis
             if (!result.ReadsDisk || result.Path == null || !File.Exists(result.Path)) return;
             List<string> names = ColumnNames.TableNamesAt(e, result.Path, out bool complete);
             if (!complete || names.Count == 0 || names.Contains(table, StringComparer.Ordinal)) return;
-            string close = Suggestions.Closest(table, names);
+            string close = Spelling.Closest(table, names);
             TextSpan span = ColumnNames.Names(attr, info).First().Span;
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownColumn,
                 $"No migration makes a table '{table}'." + (close != null ? $" Did you mean {close}?" : $" The tables are: {string.Join(", ", names)}."),
                 close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+        }
+
+        /// <summary>
+        /// A step against the tables the migrations have made by then, as the migration would find them: AddField of a
+        /// column the table has already and DropIndex of an index it doesn't have are errors. Against the models,
+        /// which may differ on purpose for now: AddField of a column no model has, and DropField of one a model still
+        /// has, are warnings, since kscript db diff would undo them.
+        /// </summary>
+        private void CheckMigrationStep(MarkupElement e, ElementInfo info)
+        {
+            if (info.Package != "KScript.Data" || info.Name is not ("AddField" or "DropField" or "DropIndex")) return;
+            if (!result.ReadsDisk || result.Path == null || !File.Exists(result.Path)) return;
+            string table = ColumnNames.Unquote(e.GetAttributeValue("table"));
+            if (table == null) return;
+            ColumnNames.TableState state = ColumnNames.StateAt(e, result.Path, disk: true);
+            bool known = state.Complete && state.Migrated.Contains(table);
+            string column = ColumnNames.Unquote(e.GetAttributeValue("name"));
+            TextSpan at = e.GetAttribute("name") is { Value: not null } name ? TrimmedSpan(name.Value) : e.NameSpan;
+            switch (info.Name)
+            {
+                case "AddField" when column != null:
+                    if (known && state.Tables.TryGetValue(table, out var columns) && columns.Any(c => c.Name == column))
+                        Report(at, DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, AddColumnStep.HasColumn(table, column));
+                    else if (directory != null && Drift.HasModelTable(directory, table) && ColumnNames.ModelColumnAt(e, result.Path, out _) == null)
+                        Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownColumn,
+                            $"No model has {table}.{column}, so kscript db diff would drop it again. Add the field to the model too.");
+                    break;
+                case "DropField" when column != null:
+                    if (ColumnNames.ModelColumnAt(e, result.Path, out bool decides) is { } model && decides)
+                        Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownColumn,
+                            $"{model.Field} is still in the model, so kscript db diff would add {column} back. Remove the field from the model too.");
+                    break;
+                case "DropIndex":
+                    List<string> names = NameList.Names(e.GetAttributeValue("columns") ?? string.Empty);
+                    bool unique = e.GetAttribute("unique") is { } u && (u.Value == null || u.ValueText.Trim() is not ("false" or "no"));
+                    if (known && names.Count > 0 && !state.HasIndex(table, names, unique))
+                        Report(e.GetAttribute("columns") is { Value: not null } c ? TrimmedSpan(c.Value) : e.NameSpan, DiagnosticSeverity.Error,
+                            DiagnosticCodes.UnknownColumn, DropIndexStep.NoIndex(table, names, unique));
+                    break;
+            }
         }
 
         /// <summary>A CreateTable lists each column once.</summary>

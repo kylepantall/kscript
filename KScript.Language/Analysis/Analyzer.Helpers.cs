@@ -101,7 +101,8 @@ namespace KScript.Language.Analysis
                     // Point at something visible: the character before an "expected more" error.
                     span = span.Start > region.SourceSpan.Start ? new TextSpan(span.Start - 1, 1) : new TextSpan(span.Start, Math.Min(1, source.Length - span.Start));
                 }
-                Report(span, DiagnosticSeverity.Error, error.Code, error.Words);
+                Report(span, DiagnosticSeverity.Error, error.Code, error.Words,
+                    error.RemovesText ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) } : null);
             }
         }
 
@@ -237,7 +238,7 @@ namespace KScript.Language.Analysis
 
             IEnumerable<string> candidates = scope.Innermost(offset).VisibleAt(offset)
                 .Where(s => s.Kind != SymbolKind.Function && s.Kind != SymbolKind.Import).Select(s => s.Name);
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             string message = isWrite
                 ? (IsCode
                     ? $"${name} is not defined, so it can't be updated. Give it a starting value first: {name} = ..."
@@ -305,7 +306,7 @@ namespace KScript.Language.Analysis
             }
 
             IEnumerable<string> candidates = result.VisibleFunctions(span.Start).Select(s => s.Name);
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction,
                 $"No function named '{name}'. Declare it with {FnHint(name)}." + (suggestion != null ? $" Did you mean '{suggestion}'?" : string.Empty),
                 SuggestFix(span, name, candidates, n => n));
@@ -363,7 +364,7 @@ namespace KScript.Language.Analysis
 
         private static IReadOnlyList<QuickFix> SuggestFix(TextSpan span, string name, IEnumerable<string> candidates, Func<string, string> format)
         {
-            string suggestion = Suggestions.Closest(name, candidates);
+            string suggestion = Spelling.Closest(name, candidates);
             return suggestion != null ? new[] { new QuickFix($"Change to {format(suggestion)}", new TextChange(span, suggestion)) } : null;
         }
 
@@ -393,7 +394,9 @@ namespace KScript.Language.Analysis
             }
             foreach (ParameterProblem problem in problems ?? Enumerable.Empty<ParameterProblem>())
             {
-                Report(value.ToSource(new TextSpan(problem.Start, Math.Max(problem.Length, 1))), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message);
+                TextSpan at = value.ToSource(new TextSpan(problem.Start, Math.Max(problem.Length, 1)));
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message,
+                    problem.Message == Commas.Empty ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(at, string.Empty)) } : null);
             }
 
             if (report)
@@ -536,7 +539,7 @@ namespace KScript.Language.Analysis
                 string folder = System.IO.Path.GetDirectoryName(full);
                 string name = System.IO.Path.GetFileName(full);
                 string close = folder != null && files.DirectoryExists(folder)
-                    ? Suggestions.Closest(name, files.ListFiles(folder, "*").Select(System.IO.Path.GetFileName)) : null;
+                    ? Spelling.Closest(name, files.ListFiles(folder, "*").Select(System.IO.Path.GetFileName)) : null;
                 string meant = close == null ? null : relative[..(relative.Length - System.IO.Path.GetFileName(relative.TrimEnd('/')).Length)] + close;
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.ImportNotFound,
                     $"There is no file at {relative}.{(meant != null ? $" Did you mean {meant}?" : string.Empty)}",

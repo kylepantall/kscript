@@ -167,7 +167,7 @@ namespace KScript.Syntax.Markup
 
         /// <summary>The words a yes/no argument reads directly.</summary>
         public static bool IsBoolWord(string word) =>
-            word is "true" or "false" or "yes" or "no" or "on" or "off" or "y" or "n" or "1" or "0";
+            word != null && word.Length > 0 && word == word.Trim().ToLowerInvariant() && FlagText.Read(word) != null;
 
         /// <summary>True when the text from start to end is one expression that begins as a value does, not a bare word.</summary>
         private static bool IsCode(string text, int start, int end)

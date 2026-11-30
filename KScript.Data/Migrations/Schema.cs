@@ -3,6 +3,7 @@ using System.Globalization;
 using KScript.Runtime;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Data.Migrations
 {
@@ -12,6 +13,12 @@ namespace KScript.Data.Migrations
     /// </summary>
     internal sealed class ColumnSpec
     {
+        /// <summary>What a column with auto that isn't an int key is told, by the migration and the editor.</summary>
+        public const string AutoNeedsIntKey = "auto numbers the rows of an int key: type: int, key, auto.";
+
+        /// <summary>What an enum column with no values is told, by the migration and the editor.</summary>
+        public const string EnumNeedsValues = "An enum column needs its values: values: [member, admin].";
+
         public string Name { get; init; }
 
         public ColumnKind Kind { get; init; }
@@ -144,7 +151,7 @@ namespace KScript.Data.Migrations
         {
             TableSpec t = Table(name);
             if (t != null) return t;
-            string close = Values.Closest(name, tables.Select(x => x.Name));
+            string close = Spelling.Closest(name, tables.Select(x => x.Name));
             throw new KScriptException($"Can't {doing}: the migrations before this one don't make a table called {name}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Migration);
         }
 

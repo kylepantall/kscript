@@ -144,7 +144,7 @@ namespace KScript.Runtime
             {
                 string match = value is string s ? e.Names.FirstOrDefault(n => string.Equals(n, s.Trim(), StringComparison.OrdinalIgnoreCase)) : null;
                 if (match != null) return match;
-                string close = value is string text ? Values.Closest(text, e.Names) : null;
+                string close = value is string text ? Spelling.Closest(text, e.Names) : null;
                 Problem(path, field, $"must be {e.Noun} ({string.Join(", ", e.Names)}), but got {Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty));
                 return null;
             }
@@ -165,7 +165,7 @@ namespace KScript.Runtime
                 if (inner.Problems.Count == 0) return mapped;
             }
             var members = union.Words.Concat(union.Types.Select(t => t.ToString())).ToList();
-            string close = plain is string text && union.Words.Count > 0 ? Values.Closest(text, union.Words) : null;
+            string close = plain is string text && union.Words.Count > 0 ? Spelling.Closest(text, union.Words) : null;
             Problem(path, field, $"needs {DerivedTypes.Or(members)}, but got {Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty));
             return null;
         }

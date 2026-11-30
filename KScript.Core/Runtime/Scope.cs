@@ -1,4 +1,5 @@
 using KScript.Syntax;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -102,7 +103,7 @@ namespace KScript.Runtime
                     return;
                 }
             }
-            string close = Values.Closest(name, Names());
+            string close = Spelling.Closest(name, Names());
             throw new KScriptException(Wording.Of($"${name} is not defined, so it can't be set. Declare it first with <let name=\"{name}\" value=\"...\" />.")
                 + (close != null ? $" Did you mean ${close}?" : string.Empty), ErrorTypes.Name);
         }

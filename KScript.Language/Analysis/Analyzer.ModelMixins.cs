@@ -40,7 +40,7 @@ namespace KScript.Language.Analysis
                 Report(a.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeForm, ModelMixins.Message(a.Name, model), fix == null ? null : new[] { fix });
         }
 
-        private static bool IsOff(MarkupAttribute a) => a.ValueText?.Trim().ToLowerInvariant() is "false" or "no" or "off" or "0";
+        private static bool IsOff(MarkupAttribute a) => FlagText.IsNo(a.ValueText);
 
         private static string FixTitle(List<string> mixins) =>
             mixins.Count == 0 ? "Take out the option" : "Extend " + string.Join(" and ", mixins);

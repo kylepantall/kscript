@@ -168,15 +168,14 @@ namespace KScript.Syntax.Markup
             {
                 yield break;
             }
-            string text = attr.ValueText.Trim();
-            if (text.Length == 0)
-            {
-                yield break;
-            }
-
             if (NameListString(e, attr, a, source) is OldSpelling list)
             {
                 yield return list;
+                yield break;
+            }
+            string text = attr.ValueText.Trim();
+            if (text.Length == 0)
+            {
                 yield break;
             }
 
@@ -233,9 +232,9 @@ namespace KScript.Syntax.Markup
                     $"Write {quoted}", new TextChange(written, quoted));
                 yield break;
             }
-            if (attr.Quote == '\0' && a.Kind == AttributeKind.Bool && text is "yes" or "no" or "on" or "off" or "y" or "n" or "1" or "0")
+            if (attr.Quote == '\0' && a.Kind == AttributeKind.Bool && text is not ("true" or "false") && CodeArguments.IsBoolWord(text))
             {
-                string word = text is "yes" or "on" or "y" or "1" ? "true" : "false";
+                string word = FlagText.IsYes(text) ? "true" : "false";
                 yield return new OldSpelling(written, DiagnosticCodes.BoolWords,
                     $"Write {word}: booleans are true and false everywhere in .kscript.",
                     $"Write {word}", new TextChange(written, word));
@@ -253,11 +252,15 @@ namespace KScript.Syntax.Markup
         /// <summary>KS6006: a list of names written as one string, <c>use: "log, cors"</c>, is an array: <c>use: [log, cors]</c>.</summary>
         private static OldSpelling NameListString(MarkupElement e, MarkupAttribute attr, AttributeInfo a, string source)
         {
-            if (!a.IsNameList || e.Name == "import" || attr.Quote != '"' || !attr.ValueText.Contains(','))
+            // columns: "owner, id" or columns: 'owner, id': two or more names are an array. One name in quotes
+            // stays a value (to: "a.pdf", middleware: "throttle:10"); an empty list is reported where the names are checked.
+            bool single = attr.Quote == '\0' && attr.ValueText.Trim() is { Length: >= 2 } raw && raw[0] == '\'' && raw[^1] == '\'';
+            if (!a.IsNameList || e.Name == "import" || attr.Quote != '"' && !attr.QuotedValue && !single)
             {
                 return null;
             }
-            List<string> names = NameList.Names(attr.ValueText);
+            string inside = Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string unquoted) ? unquoted : attr.ValueText;
+            List<string> names = NameList.Names(inside);
             if (names.Count < 2 || names.Any(n => !n.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or ':' or '-' or '$' or '@' or '/')))
             {
                 return null;
@@ -266,10 +269,14 @@ namespace KScript.Syntax.Markup
             bool isText = a.Kind is AttributeKind.Template or AttributeKind.Path;
             string array = "[" + string.Join(", ", names.Select(n => isText && n[0] != '$' ? "'" + n + "'" : n)) + "]";
             int open = attr.Value.SourceSpan.Start - 1;
-            bool fixable = open >= 0 && source[open] == '"' && attr.Span.End > attr.Value.SourceSpan.End;
-            return new OldSpelling(TrimmedSpan(attr.Value), DiagnosticCodes.PreferArrayList,
+            // "owner" keeps its quotes outside the value; 'owner' has them inside it.
+            bool outside = open >= 0 && source[open] == '"' && attr.Span.End > attr.Value.SourceSpan.End;
+            bool fixable = outside || attr.QuotedValue || single;
+            TextSpan replace = outside ? TextSpan.FromBounds(open, attr.Span.End) : TrimmedSpan(attr.Value);
+            TextSpan at = attr.Value.SourceSpan.Length == 0 ? TextSpan.FromBounds(Math.Max(open, 0), attr.Span.End) : TrimmedSpan(attr.Value);
+            return new OldSpelling(at, DiagnosticCodes.PreferArrayList,
                 $"Write the list as an array: {attr.Name}: {array}.",
-                fixable ? $"Write {array}" : null, fixable ? new[] { new TextChange(TextSpan.FromBounds(open, attr.Span.End), array) } : null);
+                fixable ? $"Write {array}" : null, fixable ? new[] { new TextChange(replace, array) } : null);
         }
 
         /// <summary>A number, a list, a map, true, false or null: a value as it stands, never mistaken for a name.</summary>
@@ -345,12 +352,7 @@ namespace KScript.Syntax.Markup
             {
                 string value = text.Substring(line.Span.Start, line.Span.Length).Trim();
                 bool? flag = attributeOf(line.Name)?.Kind != AttributeKind.Bool ? null
-                    : value.ToLowerInvariant() switch
-                    {
-                        "yes" or "y" or "true" or "1" or "on" => true,
-                        "no" or "n" or "false" or "0" or "off" => false,
-                        _ => null,
-                    };
+                    : value.Length == 0 ? null : FlagText.Read(value);
                 options.Add(flag == true ? line.Name : flag == false ? line.Name + ": false" : line.Name + ": " + value);
             }
             return (lines, options);

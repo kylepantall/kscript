@@ -170,7 +170,7 @@ namespace KScript.Language.Analysis
                     string key = TemplateContract.VariableName(attribute.Name);
                     if (attribute.Name == "live-id" || TemplateContract.IsLoadCallback(attribute.Name) || own.Contains(key)
                         || props.Any(p => TemplateContract.VariableName(p) == key)) continue;
-                    string close = Suggestions.Closest(attribute.Name, props);
+                    string close = Spelling.Closest(attribute.Name, props);
                     Report(attribute.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
                         $"<{caller.Name}> has no prop '{attribute.Name}'.{(close != null ? $" Did you mean {close}?" : props.Count > 0 ? $" Its props are: {string.Join(", ", props)}." : " It takes no props.")}",
                         close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(attribute.NameSpan, close)) });
