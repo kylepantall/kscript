@@ -966,6 +966,8 @@ namespace KScript.Runtime
                     if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
                     return Values.ToNumber(a, $"'+'{where}") + Values.ToNumber(b, $"'+'{where}");
                 case "-":
+                    // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
+                    if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime && b is double) throw Fail(node, ctx, Values.DatePlusNumber, ErrorTypes.Type);
                     return Values.ToNumber(a, $"'-'{where}") - Values.ToNumber(b, $"'-'{where}");
                 case "*":

@@ -52,7 +52,6 @@ namespace KScript.Runtime
              .Binary("+", T, D, T, "The date this long after: @now() + 1h.", (a, b) => Values.ShiftDate(() => ((DateTime)a).AddSeconds(Seconds(b))))
              .Binary("+", D, T, T, "The date this long after: 1h + @now().", (a, b) => Values.ShiftDate(() => ((DateTime)b).AddSeconds(Seconds(a))))
              .Binary("-", T, D, T, "The date this long before: @now() - 1d.", (a, b) => Values.ShiftDate(() => ((DateTime)a).AddSeconds(-Seconds(b))))
-             .Binary("-", T, T, D, "The time from the second date to the first, as a duration: $finish - $start. Negative when the second is later; dates without an offset use local time.", (a, b) => Of(CorePackage.Elapsed((DateTime)b, (DateTime)a).TotalSeconds))
              .Negate(D, "The same length the other way: -1h.", v => Of(-Seconds(v)))
              .Range(T, D, "Dates from the start up to (not including) the end, a step apart: $monday..$saturday step 1d. Without a step, a day apart.", DateRange)
              .Falsy("0s is false; every other length is true.", v => Seconds(v) == 0);
