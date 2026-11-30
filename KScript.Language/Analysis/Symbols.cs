@@ -150,13 +150,15 @@ namespace KScript.Language.Analysis
         public string Pretty(string indent = "", int depth = 0)
         {
             string flat = Display();
+            if (Type == KType.List && Element != null && Name == null && depth < 3)
+            {
+                // Spread as its items are: a list of wide maps is a wide map followed by [].
+                string item = Element.Pretty(indent, depth + 1);
+                return item.Contains('\n') ? ListOf(item) : flat;
+            }
             if (flat.Length <= 48 || depth >= 3 || Name != null)
             {
                 return flat;
-            }
-            if (Type == KType.List && Element != null)
-            {
-                return ListOf(Element.Pretty(indent, depth + 1));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {

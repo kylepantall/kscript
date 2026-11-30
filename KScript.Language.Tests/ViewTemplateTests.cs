@@ -129,7 +129,7 @@ namespace KScript.Language.Tests
             var (service, analysis, offset) = Open(At("views", "auth", "account.html"), text);
             string hover = service.GetHover(analysis, offset).Markdown;
             Assert.Contains("controllers/accounts.kscript (account(), make_token())", hover, StringComparison.Ordinal);
-            Assert.Matches(@"tokens: \{[^\n]*\}\[\]", hover);
+            Assert.Matches(@"tokens: \{[^}]*id: string[^}]*\}\[\]", hover);
 
             SourceLocation definition = Assert.Single(service.GetDefinition(analysis, offset));
             Assert.Equal(At("controllers", "accounts.kscript"), definition.Path);
