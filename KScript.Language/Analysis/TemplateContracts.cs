@@ -172,7 +172,7 @@ namespace KScript.Language.Analysis
                         || props.Any(p => TemplateContract.VariableName(p) == key)) continue;
                     string close = Suggestions.Closest(attribute.Name, props);
                     Report(attribute.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
-                        $"<{caller.Name}> has no prop '{attribute.Name}'." + (close != null ? $" Did you mean {close}?" : props.Count > 0 ? $" Its props are: {string.Join(", ", props)}." : " It takes no props."),
+                        $"<{caller.Name}> has no prop '{attribute.Name}'.{(close != null ? $" Did you mean {close}?" : props.Count > 0 ? $" Its props are: {string.Join(", ", props)}." : " It takes no props.")}",
                         close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(attribute.NameSpan, close)) });
                 }
             }

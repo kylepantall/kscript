@@ -147,6 +147,8 @@ namespace KScript.Scaffolding
                 if (resource) controllerOptions["resource"] = "true";
                 else controllerOptions["actions"] = action;
                 if (parameters.Count > 0) controllerOptions["params"] = string.Join(",", parameters);
+                // A route with no {param} in its path gives its function none: update and destroy otherwise take an id.
+                else if (!resource) controllerOptions["bare"] = "true";
                 if (!File.Exists(full))
                 {
                     if (!request.DryRun)
