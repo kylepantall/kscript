@@ -110,7 +110,7 @@ namespace KScript.Runtime
             ("split", "Use ->split(separator), which returns a list.", null),
             ("time", "Use @now()->format('HH:mm').", null),
             ("datetime", "Use @now(), or @now()->format('yyyy-MM-dd HH:mm').", "now"),
-            ("to_date", "Use ->to_date() on text, then ->add_days() and friends.", null),
+            ("to_date", "Use ->to_date() on text, then ->add(days: n) or + 2h.", null),
             ("char", "Use @char_of(code).", "char_of"),
             ("average", "Use $list->average(), or @average() from KScript.Math.", null),
             ("from_base64", "Use ->from_base64().", null),

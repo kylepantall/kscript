@@ -1192,7 +1192,7 @@ namespace KScript.Language.Features
             if (UntypedResult(target, receiver))
             {
                 // A call whose result the editor can't type (@sql(...), $x->first()): only the methods every value
-                // has, rather than every type's, which would offer ->add_days() on a row.
+                // has, rather than every type's, which would offer ->start_of() on a row.
                 items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
             }
 
