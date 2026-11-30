@@ -31,7 +31,7 @@ namespace KScript.Language.Tests
         public static TheoryData<string, string, string, string> Receivers => new TheoryData<string, string, string, string>
         {
             { KType.Date, "echo @today()->‸", "types.kscript", "format" },
-            { KType.Date, "d = @now()\necho $d->‸", "types.kscript", "add_days" },
+            { KType.Date, "d = @now()\necho $d->‸", "types.kscript", "start_of" },
             { KType.Date, "<echo>{ @today()->‸ }</echo>", "types.ks.xml", "format" },
             { KType.Date, "---\ntitle: About\n---\n\n# About\n\nToday is { @today()->‸ }.", "about.md", "format" },
             { KType.Number, "n = 5\necho $n->‸", "types.kscript", "round" },

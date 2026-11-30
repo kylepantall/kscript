@@ -69,7 +69,7 @@ describe(name: 'Calendar helpers') {
       '2026-01-01'->to_date()->months_since('2026-03-01'->to_date()),
       same: -2
     )
-    expect('2028-02-29'->to_date()->add_years(1)->format(), same: '2029-02-28')
+    expect('2028-02-29'->to_date()->add(years: 1)->format(), same: '2029-02-28')
     expect(
       '2026-11-19 09:00'->to_date()->is_same('2026-11-19 23:00'->to_date()),
       same: true

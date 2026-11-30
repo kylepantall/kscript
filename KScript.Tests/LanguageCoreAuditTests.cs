@@ -190,8 +190,8 @@ public sealed class LanguageCoreAuditTests : IDisposable
     }
 
     [Theory]
-    [InlineData("@today()->add_months(1000000)")]
-    [InlineData("@today()->add_days(100000000000)")]
+    [InlineData("@today()->add(months: 1000000)")]
+    [InlineData("@today()->add(days: 100000000000)")]
     [InlineData("@today() + 100000000000")]
     [InlineData("@today() - 100000000000")]
     public void A_date_moved_out_of_range_says_so_in_plain_words(string expression)

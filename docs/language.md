@@ -397,7 +397,7 @@ Values are strings, numbers, bools, lists, maps, dates, functions and null, plus
 echo "{ $name->trim()->upper() }"
 echo "{ $people->filter(fn(p) => $p.age >= 18)->map(.name)->join(', ') }"
 echo "{ $people |> sort_by(.name) |> first() }"
-echo "{ @now()->add_days(7)->format(pattern: 'd MMMM yyyy') }"
+echo "{ @now()->add(days: 7)->format(pattern: 'd MMMM yyyy') }"
 ```
 
 Use `pluck(key)` to read a field from each item in order. Give `pluck` a list of keys to produce one new map per item. Keys can be bare names, quoted strings or variables.
@@ -459,7 +459,15 @@ to = $now->end_of(month)                          // 2026-11-30 23:59:59
 monday = $now->start_of(week, week_start: monday) // 2026-11-16
 ```
 
-Calendar arithmetic counts whole units. `->add_years(n)` sits beside `->add_days()`, `->add_hours()`, `->add_minutes()` and `->add_months()`, and `->months_since(other)` and `->years_since(other)` count whole months and years, as a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
+Calendar arithmetic counts whole units. `->add()` moves a date forward by any mix of `years:`, `months:`, `weeks:` and `days:`, and `->subtract()` moves it back. A month keeps the day of the month where it can, so 31 January plus a month is the last day of February. For hours and minutes, add or take away a duration:
+
+```kscript
+due = '2026-11-30'->to_date()->add(months: 1, days: 2)   // 2027-01-01
+last_week = @today()->subtract(weeks: 1)
+meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
+```
+
+`->months_since(other)` and `->years_since(other)` count whole months and years, as a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
 
 ```kscript
 born = '1990-12-01'->to_date()
