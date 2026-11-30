@@ -19,6 +19,7 @@ public class CalendarDurationTests
     [InlineData("10m", "10m")]
     [InlineData("1y + 6mo", "1y6mo")]
     [InlineData("2 * 1y3mo", "2y6mo")]
+    [InlineData("1y * 0.5", "6mo")]
     [InlineData("-1y", "-1y")]
     public void Years_and_months_are_written_y_and_mo(string expression, string shown) =>
         Assert.Equal(shown + "\n", Run($"echo \"{{ {expression} }}\""));
@@ -44,7 +45,8 @@ public class CalendarDurationTests
     [InlineData("x = 1mo\necho $x.hours", "counts calendar months")]
     [InlineData("echo 1y / 2", "needs a fixed length")]
     [InlineData("echo 1mo < 30d", "can't be put in order")]
-    [InlineData("echo 1y * 0.5", "isn't a whole number of months")]
+    [InlineData("echo 1mo * 0.5", "isn't a whole number of months")]
+    [InlineData("echo 1y * 0.25", "isn't a whole number of months")]
     [InlineData("wait(1mo)", "needs a fixed length of time")]
     public void A_month_is_refused_where_a_fixed_length_is_needed(string code, string says) =>
         Assert.Contains(says, Fails(code).Message);
