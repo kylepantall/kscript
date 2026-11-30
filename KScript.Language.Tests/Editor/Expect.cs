@@ -118,10 +118,10 @@ namespace KScript.Language.Tests.Editor
             return new SourceText(text).GetPosition(Math.Min(l.Span.Start, text.Length)).Line + 1;
         }
 
-        /// <summary>Find references at the caret, the declaration included, finds at least this many places.</summary>
+        /// <summary>Find references at the caret, the declaration included, finds at least this many places in the project, as the editor's search does.</summary>
         public static EditorCheck FindsReferences(int atLeast) => c =>
         {
-            int found = c.Service.GetReferences(c.Analysis, c.RequireCaret(), includeDeclaration: true).Count;
+            int found = c.Service.GetProjectReferences(c.Analysis, c.RequireCaret(), includeDeclaration: true).Count;
             return found >= atLeast ? null : $"expected at least {atLeast} references, got {found}";
         };
 
