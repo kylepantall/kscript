@@ -528,8 +528,9 @@ namespace KScript.Language.Analysis
                 {
                     // A capitalised word reads as a type, model, enum, error or job: one that isn't declared or imported here.
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable,
-                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested : $" Text needs quotes ('{id.Name}')."),
-                        (NestedElsewhereFix(id.Name) ?? ImportTypeFixes(id.Name)).Concat(fixes).ToList());
+                        $"No type named {id.Name} is declared or imported here." + (NestedElsewhere(id.Name) is { Length: > 0 } nested ? nested
+                            : DeclaredElsewhere(id.Name) ?? $" Text needs quotes ('{id.Name}')."),
+                        (NestedElsewhereFix(id.Name) ?? ImportTypeFixes(id.Name, span)).Concat(fixes).ToList());
                     return;
                 }
                 hint = $" Variables start with $ ($" + id.Name + "), and text needs quotes ('" + id.Name + "').";
@@ -779,7 +780,7 @@ namespace KScript.Language.Analysis
                     else
                     {
                         Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.",
-                            NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name) : null));
+                            NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name, span) : null));
                     }
                     return;
                 }

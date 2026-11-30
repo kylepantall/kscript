@@ -70,6 +70,18 @@ namespace KScript.Language.Features
             if (!cursor.InAttributeValue || cursor.Attribute is not { Name: "values" or "default", Value: DecodedText value } || cursor.TagElement == null) return null;
             ElementInfo info = Catalog.GetElement(cursor.TagElement.Name) ?? Catalog.GetElement(ElementInfo.BareName(cursor.TagElement.Name));
             if (info?.Package != "KScript.Data" || info.GetAttribute("values") is not { IsNameList: true } attribute || info.GetAttribute("references") == null) return null;
+            if (cursor.Attribute.Name == "values" && !value.Value.TrimStart().StartsWith('[')
+                && ColumnNames.Unquote(cursor.TagElement.GetAttributeValue("type")) == "enum")
+            {
+                // values: Note‸: the enums this file sees, alias members (colours.NoteColor), then the project's (with their import).
+                int at = value.FromSource(cursor.Offset);
+                if (at < 0 || at > value.Value.Length) return null;
+                int start = at, end = at;
+                while (start > 0 && (IsColumnChar(value.Value[start - 1]) || value.Value[start - 1] == '.')) start--;
+                while (end < value.Value.Length && IsColumnChar(value.Value[end])) end++;
+                TextSpan replace = TextSpan.FromBounds(value.ToSource(start), value.ToSource(end));
+                return EnumNameCompletions(analysis, replace);
+            }
             if (cursor.Attribute.Name == "default")
             {
                 // default: one of the column's words: its values: list, the enum values: names, or the model field's enum.
@@ -86,6 +98,32 @@ namespace KScript.Language.Features
             string type = ColumnNames.FieldType(model);
             return NameItems(analysis, value, local, attribute, model.Words.Select(w => (w, type)), type, rows: false);
         }
+
+        /// <summary>
+        /// Every enum a value could name here: the file's own and plain-imported ones, the enums of a file imported with
+        /// an alias (<c>colours.NoteColor</c>), and the project's others, which add their import when picked.
+        /// </summary>
+        private List<CompletionItem> EnumNameCompletions(DocumentAnalysis analysis, TextSpan replace)
+        {
+            var items = new List<CompletionItem>();
+            foreach (Symbol e in analysis.Symbols.Where(s => s.EnumValues != null && s.Alias == null && s.Kind != SymbolKind.Import).DistinctBy(s => s.Name))
+                items.Add(EnumNameItem(e.Name, e.Name, e.EnumValues, replace, "1"));
+            foreach (Symbol alias in analysis.Symbols.Where(s => s.Kind == SymbolKind.Import && s.Package == null))
+                foreach (var member in alias.Members.Where(m => m.Value.EnumValues != null))
+                    items.Add(EnumNameItem(alias.Name + "." + member.Key, member.Key, member.Value.EnumValues, replace, "2"));
+            items.AddRange(ProjectTypeCompletions(analysis, replace, "enum"));
+            return items;
+        }
+
+        private static CompletionItem EnumNameItem(string label, string filter, IReadOnlyList<string> words, TextSpan replace, string group) => new CompletionItem
+        {
+            Label = label,
+            Kind = CompletionKind.Value,
+            Detail = "enum: " + string.Join(", ", words),
+            FilterText = filter,
+            ReplaceSpan = replace,
+            SortText = group + label,
+        };
 
         /// <summary>The migration column whose <c>default:</c> is written with nothing after it yet, the caret after the colon; null otherwise.</summary>
         private MarkupElement EmptyDefaultAt(DocumentAnalysis analysis, Cursor cursor)

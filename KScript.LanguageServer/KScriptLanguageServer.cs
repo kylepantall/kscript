@@ -580,6 +580,7 @@ namespace KScript.LanguageServer
                 if (item.FilterText != null) json["filterText"] = item.FilterText;
                 if (item.Deprecated) json["tags"] = new JsonArray(1);
                 if (item.SuggestAgain) json["command"] = new JsonObject { ["title"] = "Suggest", ["command"] = "editor.action.triggerSuggest" };
+                if (item.Preselect) json["preselect"] = true;
                 if (item.AdditionalEdits != null)
                 {
                     json["additionalTextEdits"] = new JsonArray(item.AdditionalEdits.Select(e => (JsonNode)new JsonObject { ["range"] = Range(a.Source, e.Span), ["newText"] = e.NewText }).ToArray());

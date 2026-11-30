@@ -876,9 +876,9 @@ namespace KScript.Language.Analysis
                 // A near miss names the type it meant; otherwise say how to declare or import one, not every type there is.
                 string close = Suggestions.Closest(name, known);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
-                    Wording.Of($"Unknown type '{name}'.") + (close != null ? $" Did you mean {close}?"
-                        : Wording.Of($" Declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />, or import the file that declares it.")),
-                    ImportTypeFixes(name).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
+                    Wording.Of($"Unknown type '{name}'.") + (DeclaredElsewhere(name) ?? (close != null ? $" Did you mean {close}?"
+                        : Wording.Of($" Declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />, or import the file that declares it."))),
+                    ImportTypeFixes(name, span).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
                 return false;
             }
             return true;
