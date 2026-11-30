@@ -21,6 +21,19 @@ public class StubNameTests
         Assert.Equal(camel, StubNames.Camel(input));
         Assert.Equal(title, StubNames.Title(input));
     }
+
+    [Theory]
+    [InlineData("User", "users")]
+    [InlineData("BlogPost", "blog_posts")]
+    [InlineData("Category", "categories")]
+    [InlineData("FAQPage", "faq_pages")]
+    [InlineData("Step2Form", "step2_forms")]
+    [InlineData("BoardNote", "board_notes")]
+    public void ModelTablesUseTheCoreSnakeCase(string model, string table)
+    {
+        Assert.Equal(KScript.Syntax.Text.NameCase.Snake(model), KScript.Data.ModelInfo.Snake(model));
+        Assert.Equal(table, KScript.Data.ModelInfo.TableName(model));
+    }
 }
 
 public class StubTemplateTests
