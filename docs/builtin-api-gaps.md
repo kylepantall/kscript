@@ -107,7 +107,7 @@ A page imports the same declaration. The `data_type:` filter selects routes carr
 
 <nav aria-label="Main navigation">
   <ul>
-    <for each="entry" in="@routes(data_type: NavigationData)->sort_by(.data.order)">
+    <for each="entry" in="@routes(data_type: NavigationData)->sort(by: .data.order)">
       <li>
         <a href="{ @route($entry.name) }"
            data-icon="{ $entry.data.icon }">{ $entry.label }</a>
@@ -157,13 +157,9 @@ Generalize the existing type-as-value pattern from calls such as `->json(as: Rep
 | --- | --- | --- |
 | `list->flat_map(fn)` | `->map(fn)->flatten()` | Flatten exactly one level with a single operation and define how it handles typed lists. |
 | `list->partition(fn)` | `->filter(fn)` and `->reject(fn)` | Split into matching and remaining lists with one predicate call per item. |
-| `list->unique_by(fn)` | `->unique()` uses strict equality. `->group_by(fn)` groups keys. | Keep the first item for each derived key while preserving order. Specify equality for derived keys. |
-| `list->find_last(fn)` | `->find(fn)` and `->reverse()` | Search backward without building a reversed copy. Give callbacks the original index. |
 | `map->pick(keys)`, `map->omit(keys)` | `->filter(fn)`; list `->pluck(keys)` projects fields from each item. | Project or drop a set of keys from a single map. Useful for view data and request payloads. |
 | `map->deep_merge(other)` | `->merge(other)` combines top-level keys. | Merge nested config while documenting array replacement, null values, and key precedence. |
-| `string->strip_prefix(text)`, `string->strip_suffix(text)` | `starts_with`, `ends_with`, and `slice`. | Remove one exact prefix or suffix without trimming repeated characters or replacing text elsewhere. |
 | `string->normalize_unicode(form?)` | `@slugify()` produces a slug. Case and whitespace normalization are separate operations. | Normalize equivalent Unicode spellings without changing case, dropping accents, or generating a slug. |
-| Date difference as a duration | Subtracting two dates returns a number of days. Duration values have `->after()` and `->before()`. | Add a typed duration result with a clear sign and time-zone contract. Keep date subtraction compatible. |
 
 ## Files, data, cache, and tests
 
