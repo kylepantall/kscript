@@ -7,6 +7,30 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         private const string CalendarUnits = "day|week|month|quarter|year";
+        private const string CalendarCounts = "years?: number, months?: number, weeks?: number, days?: number";
+        private static readonly string[] CalendarCountNames = { "years", "months", "weeks", "days" };
+
+        /// <summary>
+        /// ->add() and ->subtract(): whole years and months first, so 31 January plus a month is the last day of
+        /// February, then weeks and days. <paramref name="sign"/> is -1 to go back.
+        /// </summary>
+        private static object AddCalendar(DateTime date, CallContext c, int sign)
+        {
+            var counts = new int[CalendarCountNames.Length];
+            bool any = false;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                if (!c.Has(i) || c.Arg(i) == null) continue;
+                double n = c.Num(i);
+                if (n != Math.Floor(n))
+                    throw c.Error($"{c.Display} counts whole {CalendarCountNames[i]}, not {Values.FormatNumber(n)}. For part of a day, add a duration: $date + 12h.", ErrorTypes.Argument);
+                // Ten million of any unit is past year 9999 from every date, so ShiftDate says so.
+                counts[i] = sign * (int)Math.Clamp(n, -10_000_000, 10_000_000);
+                any = true;
+            }
+            if (!any) throw c.Error($"{c.Display} needs how much to {(sign > 0 ? "add" : "take away")}: years:, months:, weeks: or days:, such as {c.Display.TrimEnd(')')}days: 7).", ErrorTypes.Argument);
+            return Values.ShiftDate(() => date.AddYears(counts[0]).AddMonths(counts[1]).AddDays(7.0 * counts[2] + counts[3]));
+        }
         private const string Weekdays = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 
         /// <summary>The day a week starts on: week_start: when given, otherwise the current locale's (Monday in en-GB and fr, Sunday in en-US).</summary>
@@ -72,7 +96,6 @@ namespace KScript.Runtime
                 StartOf(D(t), c.Str(0), WeekStart(c, 1), c));
             p.Method(d, "end_of", $"unit: {CalendarUnits}, week_start?: {Weekdays}", "The last moment of the day, week, month, quarter or year the date is in: ->end_of(month) is 23:59:59 on its last day.", d, (t, c) =>
                 Next(StartOf(D(t), c.Str(0), WeekStart(c, 1), c), c.Str(0)).AddTicks(-1));
-            p.Method(d, "add_years", "years: number", "The date plus a number of years. 29 February becomes 28 February in a year that has none.", d, (t, c) => Values.ShiftDate(() => D(t).AddYears(c.Int(0))));
             p.Method(d, "months_since", "other: date", "The whole calendar months from other to this date, negative when other is later: for billing periods.", KType.Number, (t, c) =>
                 (double)MonthsBetween(OtherDate(c, 0), D(t)));
             p.Method(d, "years_since", "other: date", "The whole years from other to this date, negative when other is later: @today()->years_since($born) is an age.", KType.Number, (t, c) =>

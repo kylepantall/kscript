@@ -46,7 +46,14 @@ namespace KScript.Runtime
             ("query", "avg", "Use ->average(column).", "average"),
             ("model", "avg", "Use ->average(column).", "average"),
             // One method takes the options: $url->with(path:, query:, fragment:) and $url->without(query, fragment).
-            ("url", "with_query", "Use ->with(query: values).", null));
+            ("url", "with_query", "Use ->with(query: values).", null),
+            // Dates move by whole calendar units with ->add(years:, months:, weeks:, days:) and ->subtract(...), and by a
+            // length of time with + and -: $date + 2h30m.
+            ("date", "add_years", "Use ->add(years: n), or ->subtract(years: n) to go back.", null),
+            ("date", "add_months", "Use ->add(months: n), or ->subtract(months: n) to go back.", null),
+            ("date", "add_days", "Use ->add(days: n), or ->subtract(days: n) to go back.", null),
+            ("date", "add_hours", "Add a duration: $date + 3h (or $date - 3h to go back).", null),
+            ("date", "add_minutes", "Add a duration: $date + 45m (or $date - 45m to go back).", null));
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>
         public static IEnumerable<RetiredInfo> Named(string name) =>

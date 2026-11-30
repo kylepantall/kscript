@@ -198,7 +198,7 @@ public class ConventionEngineTests
         Assert.Contains("argument 'ms' on 'nap': the unit is part of the value (duration: 500ms), not of the argument's name.",
             Refused(p => p.Element(Element("nap", new A("ms", K.Expression, "How long.")), null)));
         Assert.Contains("parameter 'seconds' of command '@nap': the unit is part of the value", Refused(p => p.Command("nap", "seconds", "Waits.", KType.Any, Nothing)));
-        Accepted(p => p.Method("stamp", "add_hours", "hours", "A later time.", "stamp", Nothing));
+        Assert.Contains("parameter 'hours' of method 'stamp->add_hours': the unit is part of the value", Refused(p => p.Method("stamp", "add_hours", "hours", "A later time.", "stamp", Nothing)));
     }
 
     [Fact]

@@ -121,7 +121,7 @@ namespace KScript.Language.Tests.Editor
 
             // No false, noisy or misleading reports.
             S("one-severity-for-unknown-fields", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @score($post.idd))‸", Reports(DiagnosticCodes.UnknownField, DiagnosticSeverity.Error)),
-            S("date-method-is-an-error", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  later = @now()->add(days: 1)‸\n  echo $later\n  tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "add_days")),
+            S("date-method-is-an-error", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  later = @now()->is(@today())‸\n  echo $later\n  tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "A date has no ->is(). Did you mean")),
             S("middleware-typo", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)‸", ReportsError("Did you mean csrf?")),
             S("middleware-typo-wording", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)", c => c.Analysis.Diagnostics.Any(d => d.Message.Contains("Declare it with fn", StringComparison.Ordinal)) ? "suggests declaring a function for a middleware name" : null),
             S("bad-import-no-cascade", Lib, "import \"../types/link.kscript\"", "import \"../types/lnk.kscript\"", ReportsCount(1)),
