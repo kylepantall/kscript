@@ -393,7 +393,7 @@ namespace KScript.Docs
 
   <!-- Every page is a rendered file in _pages. The folder starts with _, so it is never served on its own. -->
   <fn name=""page"" params=""path = 'index'"">
-    <let name=""file"" value=""'_pages/' + $path->trim_end('/') + '.html'"" />
+    <let name=""file"" value=""'_pages/' + $path->trim('/', end) + '.html'"" />
     <if test=""not @is_file($file)"">
       <return value=""@response(@read_text('_pages/404.html'), status: 404)"" />
     </if>

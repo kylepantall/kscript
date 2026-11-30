@@ -104,7 +104,7 @@ namespace KScript.Language.Features
         /// <summary>
         /// The parameter's name before an argument whose meaning isn't plain from the code: a number, text, yes/no,
         /// list or map written straight into a call that takes several arguments, as in
-        /// <c>->pad_left(width: 10, char: '.')</c>. Variables, named arguments and one-argument calls get none.
+        /// <c>->pad(width: 10, char: '.')</c>. Variables, named arguments and one-argument calls get none.
         /// </summary>
         private void AddParameterNames(DocumentAnalysis analysis, Action<int, string, string> add)
         {

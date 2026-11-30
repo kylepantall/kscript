@@ -224,6 +224,11 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a date | `->months_since(other)`, `->years_since(other)` | `->since(other, in: months)`, `->since(other, in: years)` (also `days` and `weeks`) |
 | a date | `$date + 1`, `$date - 1` (days), `$a - $b` (a number of days) | `$date + 1d` or `->add(days: 1)`; `$a - $b` is now a duration |
 | a duration | `->plus(other)`, `->minus(other)` | `->add(other)`, `->subtract(other)` |
+| text | `->trim_start(chars?)`, `->trim_end(chars?)` | `->trim(start)`, `->trim(chars, end)` |
+| text | `->pad_left(width, char?)`, `->pad_right(width, char?)` | `->pad(width, char?, start)`, `->pad(width, char?)` |
+| text | `->strip_prefix(text)`, `->strip_suffix(text)` | `->strip(prefix: text)`, `->strip(suffix: text)`, or both at once |
+| text | `->before_last(text)`, `->after_last(text)`, `->last_index_of(text)` | `->before(text, last)`, `->after(text, last)`, `->index_of(text, last)` |
+| text | `->replace_pattern(pattern, replacement)` | `->replace(/pattern/, replacement)`, with `$1` or `${name}` for groups |
 | json | `->parse()` | `->json()` |
 
 ## The command line

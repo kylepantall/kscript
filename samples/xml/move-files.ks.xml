@@ -8,7 +8,7 @@
 
   <let
     name="types"
-    value="$file_types->split(',')->map(fn(t) => $t->trim()->trim_start('.'))" />
+    value="$file_types->split(',')->map(fn(t) => $t->trim()->trim('.', start))" />
   <for
     each="file"
     in="@files($old_dir) |> filter(fn(f) => $types->contains($f.extension))">

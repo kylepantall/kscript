@@ -176,10 +176,10 @@ public class StdlibBehaviourTests
     [InlineData("'a👍 thumbs'->truncate(2)", "a…")]
     [InlineData("'a👍 thumbs'->truncate(3)", "a👍…")]
     [InlineData("'👍x'[0] + '|' + '👍x'[1] + '|' + '👍x'[2]", "👍|👍|x")]
-    [InlineData("'ab'->pad_left(4, '👍') + 'ab'->pad_right(4, '*-')", "👍👍abab**")]
-    [InlineData("'ab'->pad_left(-1) + 'ab'->pad_right(0)", "abab")]
+    [InlineData("'ab'->pad(4, '👍', start) + 'ab'->pad(4, '*-')", "👍👍abab**")]
+    [InlineData("'ab'->pad(-1, start) + 'ab'->pad(0)", "abab")]
     [InlineData("'👍👎👍'->trim('👍')->to_json()", "\"\\uD83D\\uDC4E\"")]
-    [InlineData("'👍👎'->trim_start('👍') + 'x👎👍'->trim_end('👍') + '--a--'->trim('-')", "👎x👎a")]
+    [InlineData("'👍👎'->trim('👍', start) + 'x👎👍'->trim('👍', end) + '--a--'->trim('-')", "👎x👎a")]
     public void Text_methods_never_cut_a_character_in_two(string expression, string expected) => Assert.Equal(expected, Code($"echo {expression}"));
 
     [Theory]

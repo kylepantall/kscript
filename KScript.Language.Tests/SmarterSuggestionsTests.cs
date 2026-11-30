@@ -75,7 +75,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Plain_values_in_a_call_with_several_arguments_get_their_parameter_names()
         {
-            Assert.Equal(new[] { "width: ", "char: " }, Hints("name = 'Joan'\necho $name->pad_left(10, '.')"));
+            Assert.Equal(new[] { "width: ", "char: " }, Hints("name = 'Joan'\necho $name->pad(10, '.')"));
             // A function of the script works the same way.
             Assert.Equal(new[] { "price: ", "rate: " }, Hints("fn tax(price, rate) => $price * $rate\necho @tax(100, 0.2)"));
         }
@@ -85,9 +85,9 @@ namespace KScript.Language.Tests
         {
             // One argument, a named argument, and a variable need no label.
             Assert.Empty(Hints("name = 'Joan'\necho $name->contains('J')"));
-            Assert.Empty(Hints("name = 'Joan'\necho $name->pad_left(width: 10, char: '.')"));
-            Assert.Equal(new[] { "char: " }, Hints("name = 'Joan'\nwidth = 10\necho $name->pad_left($width, '.')"));
-            Assert.Equal(new[] { "width: " }, Hints("name = 'Joan'\necho $name->pad_left(10, char: '.')"));
+            Assert.Empty(Hints("name = 'Joan'\necho $name->pad(width: 10, char: '.')"));
+            Assert.Equal(new[] { "char: " }, Hints("name = 'Joan'\nwidth = 10\necho $name->pad($width, '.')"));
+            Assert.Equal(new[] { "width: " }, Hints("name = 'Joan'\necho $name->pad(10, char: '.')"));
             // More arguments than the function takes: the names would be a guess.
             Assert.Empty(Hints("fn tax(price, rate) => $price * $rate\necho @tax(100, 0.2, 3)"));
         }

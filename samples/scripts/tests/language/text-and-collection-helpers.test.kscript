@@ -25,10 +25,10 @@ describe(name: 'Text helpers') {
   test(name: 'before and after cut at the first or last match') {
     expect('joan@example.com'->before('@'), same: 'joan')
     expect('joan@example.com'->after('@'), same: 'example.com')
-    expect('archive.tar.gz'->before_last('.'), same: 'archive.tar')
-    expect('archive.tar.gz'->after_last('.'), same: 'gz')
+    expect('archive.tar.gz'->before('.', last), same: 'archive.tar')
+    expect('archive.tar.gz'->after('.', last), same: 'gz')
     expect('no match'->after('#'), same: 'no match')
-    expect('a/b/c'->last_index_of('/'), same: 3)
+    expect('a/b/c'->index_of('/', last), same: 3)
   }
 
   test(name: 'whitespace, words, wrapping and masking') {

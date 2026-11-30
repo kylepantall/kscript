@@ -22,7 +22,7 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> StringMethods => new[]
         {
-            "contains", "starts_with", "ends_with", "count", "upper", "slice", "matches", "truncate", "pad_left", "pad_right", "escape", "url_encode", "markdown_escape", "json",
+            "contains", "starts_with", "ends_with", "count", "upper", "slice", "matches", "truncate", "pad", "escape", "url_encode", "markdown_escape", "json",
         };
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

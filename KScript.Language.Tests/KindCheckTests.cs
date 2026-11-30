@@ -106,7 +106,7 @@ namespace KScript.Language.Tests
         [InlineData("fn double(n: int) {\n  return $n * 2\n}\necho @double(n: [1])\n", "The 'n' argument needs a number, but this is a list.")]
         [InlineData("fn half(n: float) {\n  return $n / 2\n}\nname = 'Joan'\necho @half($name)\n", "The 'n' argument needs a number, but $name holds the text 'Joan'.")]
         [InlineData("echo 'ab'->repeat('x')\n", "The 'count' argument needs a number, but 'x' is text.")]
-        [InlineData("echo 'ab'->pad_left('x')\n", "The 'width' argument needs a number, but 'x' is text.")]
+        [InlineData("echo 'ab'->pad('x')\n", "The 'width' argument needs a number, but 'x' is text.")]
         [InlineData("echo [1, 2, 3]->take('two')\n", "The 'count' argument needs a number, but 'two' is text.")]
         [InlineData("echo 5->clamp(1, 'ten')\n", "The 'max' argument needs a number, but 'ten' is text.")]
         [InlineData("echo 'abc'->slice(1, end: 'z')\n", "The 'end' argument needs a number, but 'z' is text.")]
@@ -124,8 +124,8 @@ namespace KScript.Language.Tests
         [InlineData("fn double(n: int) {\n  return $n * 2\n}\necho @double('5') @double(5)\n")]
         [InlineData("fn show(n) {\n  return $n\n}\necho @show('five')\n")]
         [InlineData("fn show(n: string) {\n  return $n\n}\necho @show('five')\n")]
-        [InlineData("echo 'ab'->repeat('3') 'ab'->repeat(3) 'ab'->pad_left(5, '.')\n")]
-        [InlineData("w = '8'\necho 'ab'->pad_left($w)\n")]
+        [InlineData("echo 'ab'->repeat('3') 'ab'->repeat(3) 'ab'->pad(5, '.')\n")]
+        [InlineData("w = '8'\necho 'ab'->pad($w)\n")]
         public void ArgumentsThatMayWorkAreLeftAlone(string text)
         {
             Assert.DoesNotContain(Check(text), d => d.Code == DiagnosticCodes.TypeMismatch);

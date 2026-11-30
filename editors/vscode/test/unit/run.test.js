@@ -81,7 +81,7 @@ test('reports a file that could not load', () => {
 test('Open docs searches for the name a hover is about, and nothing else', () => {
   const { docsArgs } = require('../../src/run');
   assert.deepStrictEqual(docsArgs('upper'), ['docs', 'upper']);
-  assert.deepStrictEqual(docsArgs(' ->pad_left '), ['docs', '->pad_left']);
+  assert.deepStrictEqual(docsArgs(' ->pad '), ['docs', '->pad']);
   assert.deepStrictEqual(docsArgs(), ['docs']);
   assert.deepStrictEqual(docsArgs({ fsPath: '/x' }), ['docs']);
   // Nothing that could be read as an option or a second argument.

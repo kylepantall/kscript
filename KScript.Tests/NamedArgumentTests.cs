@@ -33,7 +33,7 @@ public class NamedArgumentTests
         Assert.Equal(3.0, call.Arg(2));
         Assert.Equal(7, call.Int(1, 7));
         Assert.Contains("needs a value for 'b'", Assert.Throws<KScriptException>(() => call.Need(1)).Message);
-        Assert.Equal("**abc", Eval("'abc'->pad_left(char: '*', width: 5)"));
+        Assert.Equal("**abc", Eval("'abc'->pad(char: '*', width: 5, start)"));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class NamedArgumentTests
     [InlineData("@known_folder(nme: 'home')", "no parameter named 'nme'. Did you mean name?")]
     [InlineData("@known_folder('home', name: 'temp')", "given 'name' twice")]
     [InlineData("@range(end: 3)", "needs a value for 'start'")]
-    [InlineData("'x'->pad_left(wdth: 3)", "Did you mean width?")]
+    [InlineData("'x'->pad(wdth: 3)", "Did you mean width?")]
     public void CommandAndMethodMistakesAreExplained(string expression, string expected)
     {
         KScriptException ex = Fails($"<echo>{{ {expression} }}</echo>", "KScript.IO");

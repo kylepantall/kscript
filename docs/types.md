@@ -37,33 +37,33 @@ A native value is still text, and it compares equal to the same text once tidied
 
 | Type | String methods it keeps |
 | --- | --- |
-| `email` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `lower`, `upper`, `slice`, `split`, `replace`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `handle` | `contains`, `starts_with`, `ends_with`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `uuid` | `contains`, `starts_with`, `ends_with`, `upper`, `slice`, `split`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `email` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `lower`, `upper`, `slice`, `split`, `replace`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `handle` | `contains`, `starts_with`, `ends_with`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `uuid` | `contains`, `starts_with`, `ends_with`, `upper`, `slice`, `split`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `regex` | `contains`, `starts_with`, `ends_with`, `count`, `escape`, `markdown_escape`, `json` |
-| `url` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `replace`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `domain` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `ip` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `cidr` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `mac` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `slug` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `slash_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `semver` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `mime` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `hex` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `base64` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `jwt` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `json` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `phone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `country` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `currency` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `locale` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `timezone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `duration` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `date_format` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `cron` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `color` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `iban` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad_left`, `pad_right`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `url` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `domain` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `ip` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `cidr` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `mac` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `slug` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `slash_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `semver` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `mime` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `hex` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `base64` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `jwt` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `json` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `phone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `country` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `currency` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `locale` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `timezone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `duration` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `date_format` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `cron` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `color` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `iban` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 
 A `port`, `card` or `password` keeps none. The rest, such as `->to_date()` on a uuid, are reported in the editor and fail when the script runs. To use one on the text anyway, call `->to_string()` first: `$id->to_string()->to_date()`.
 
@@ -752,7 +752,7 @@ String methods that work with patterns take a regex literal, with its flags, or 
 title = 'Hello  World, hello'
 echo "{ $title->matches(/^hello/i) } { $title->find_all(/hello/i) }"
 echo "{ $title->replace(/\s+/, ' ') } { 'tea, coffee ,milk'->split(/\s*,\s*/) }"
-echo "{ $title->replace_pattern(/(?<w>world)/i, '[${w}]') }"
+echo "{ $title->replace(/(?<w>world)/i, '[${w}]') }"
 ```
 
 `->replace()` and `->split()` still take plain text too, which is matched as it is written. The `list` method of a storage folder takes a wildcard such as `'*.json'` or a regex matched against each name, such as `/^notes\/.*\.md$/`.

@@ -11,7 +11,7 @@ namespace KScript.Language.Rules
         private static readonly HashSet<string> Methods = new HashSet<string>(StringComparer.Ordinal)
         {
             "trim", "lower", "upper", "starts_with", "ends_with", "contains", "has", "count",
-            "is_blank", "is_empty", "strip_prefix", "strip_suffix",
+            "is_blank", "is_empty", "strip",
         };
 
         private static readonly MethodDefinition[] PureMethods = Packages.Core.Methods

@@ -39,7 +39,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
     {
         string code = """
             echo "  - item"
-            pad = 'x'->pad_left(5)
+            pad = 'x'->pad(5, start)
             echo "{ $pad }|"
             echo "{ $pad }"
             lines = ['    if x:', '        return 1']->join("
@@ -61,7 +61,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Xml_element_text_is_tidied_but_the_values_put_into_it_are_not()
     {
         string body = """
-            <let name="pad" value="'x'->pad_left(5)" />
+            <let name="pad" value="'x'->pad(5, start)" />
             <let name="code" value="['    if x:', '        return 1']->join(@char_of(10))" />
             <echo>
               Value: { $pad }|

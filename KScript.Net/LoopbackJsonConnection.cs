@@ -83,6 +83,8 @@ namespace KScript.Net
             if (current.Value?.Active == true) throw new KScriptException("A transaction cannot start another transaction on the same connection.", ErrorTypes.Argument);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             deadline.CancelAfter(timeout);
+            // The timer can fire late on a busy thread pool, so the end of the transaction also reads the clock.
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 gate.Wait(deadline.Token);
@@ -95,6 +97,7 @@ namespace KScript.Net
                     {
                         object result = action(stream);
                         deadline.Token.ThrowIfCancellationRequested();
+                        if (System.Diagnostics.Stopwatch.GetElapsedTime(started) >= timeout) throw TimedOut();
                         return result;
                     }
                     catch { Dispose(); throw; }

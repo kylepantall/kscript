@@ -17,7 +17,7 @@ namespace KScript.Runtime
                 ("list->sort", new AgentNotes(pitfall: "fn(a, b) returns a number (negative, 0, positive), not a bool.", prefer: "->sort_by(fn(p) => $p.age) to sort by a key.")),
                 ("list->count", new AgentNotes(prefer: "->count(); there is no ->length(), .length property or len().")),
                 ("string->count", new AgentNotes(prefer: "->count(); there is no ->length(), .length property or len().")),
-                ("string->replace", new AgentNotes(pitfall: "Replaces every match, as plain text. Use ->replace_pattern for a regular expression.")),
+                ("string->replace", new AgentNotes(pitfall: "Replaces every match. Plain text is matched as written; pass a regex (/\\s+/) to match a pattern, and use $1 or ${name} for its groups.")),
                 ("any->or", new AgentNotes(pitfall: "0, '' and [] count as missing too. Use $x ?? fallback to replace only null.")),
                 ("date->format", new AgentNotes(pitfall: ".NET patterns: 'yyyy-MM-dd HH:mm' (MM is the month, mm the minutes).")),
                 ("@range", new AgentNotes(pitfall: "The end is left out: @range(1, 11) is 1 to 10. So is 1..11.")),

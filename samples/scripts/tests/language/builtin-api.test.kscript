@@ -58,7 +58,7 @@ describe(name: 'Built-in collection and text APIs') {
 
   test(name: 'text and signed durations have explicit contracts') {
     expect(
-      'pre/pre/file.txt.txt'->strip_prefix('pre/')->strip_suffix('.txt'),
+      'pre/pre/file.txt.txt'->strip(prefix: 'pre/', suffix: '.txt'),
       same: 'pre/file.txt'
     )
     expect(('e' + @char_of(769))->normalize_unicode(), same: 'é')

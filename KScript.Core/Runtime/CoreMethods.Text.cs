@@ -77,6 +77,10 @@ namespace KScript.Runtime
             return string.Concat(Enumerable.Repeat(with, hidden)) + string.Concat(characters.Skip(hidden));
         }
 
+        /// <summary>Where a separator first (or last) occurs, or -1; an empty separator never matches.</summary>
+        private static int Find(string text, string separator, bool last) =>
+            separator.Length == 0 ? -1 : last ? text.LastIndexOf(separator, StringComparison.Ordinal) : text.IndexOf(separator, StringComparison.Ordinal);
+
         private static void RegisterTextMethods(PackageBuilder p)
         {
             string s = KType.String;
@@ -91,24 +95,14 @@ namespace KScript.Runtime
                 string.Concat(IdentifierParts(S(t)).Select((w, i) => i == 0 ? w.ToLowerInvariant() : Capitalized(w))));
             p.Method(s, "pascal_case", "", "The text as PascalCase: 'user id' and user_id give UserId.", s, (t, c) => string.Concat(IdentifierParts(S(t)).Select(Capitalized)));
 
-            p.Method(s, "before", "text: string", "The text before the first time text occurs, or the whole text when it doesn't.", s, (t, c) =>
+            p.Method(s, "before", "text: string, last?: bool", "The text before the first time text occurs (or the last time, with last), or the whole text when it doesn't: 'a.tar.gz'->before('.', last) is a.tar.", s, (t, c) =>
             {
-                int at = c.Str(0).Length == 0 ? -1 : S(t).IndexOf(c.Str(0), StringComparison.Ordinal);
+                int at = Find(S(t), c.Str(0), c.Bool(1));
                 return at < 0 ? S(t) : S(t).Substring(0, at);
             });
-            p.Method(s, "after", "text: string", "The text after the first time text occurs, or the whole text when it doesn't.", s, (t, c) =>
+            p.Method(s, "after", "text: string, last?: bool", "The text after the first time text occurs (or the last time, with last), or the whole text when it doesn't: 'a.tar.gz'->after('.', last) is gz.", s, (t, c) =>
             {
-                int at = c.Str(0).Length == 0 ? -1 : S(t).IndexOf(c.Str(0), StringComparison.Ordinal);
-                return at < 0 ? S(t) : S(t).Substring(at + c.Str(0).Length);
-            });
-            p.Method(s, "before_last", "text: string", "The text before the last time text occurs, or the whole text when it doesn't.", s, (t, c) =>
-            {
-                int at = c.Str(0).Length == 0 ? -1 : S(t).LastIndexOf(c.Str(0), StringComparison.Ordinal);
-                return at < 0 ? S(t) : S(t).Substring(0, at);
-            });
-            p.Method(s, "after_last", "text: string", "The text after the last time text occurs, or the whole text when it doesn't.", s, (t, c) =>
-            {
-                int at = c.Str(0).Length == 0 ? -1 : S(t).LastIndexOf(c.Str(0), StringComparison.Ordinal);
+                int at = Find(S(t), c.Str(0), c.Bool(1));
                 return at < 0 ? S(t) : S(t).Substring(at + c.Str(0).Length);
             });
 

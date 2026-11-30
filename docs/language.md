@@ -167,7 +167,7 @@ Any call can name its arguments, in any order: built-in commands, methods, your 
 echo "{ @known_folder(name: 'downloads') }"
 echo "{ @greet(greeting: 'Hi', who: 'Kyle') }"
 echo "{ @range(1, step: 2, end: 10) }"
-echo "{ 'abc'->pad_left(char: '*', width: 6) }"
+echo "{ 'abc'->pad(char: '*', width: 6, start) }"
 echo "{ @join_path(base: $folder, ['archive', $name]) }"
 ```
 
@@ -498,20 +498,20 @@ echo 'orderTotal'->kebab_case()            // order-total
 
 email = 'joan@example.com'
 echo "{ $email->before('@') } at { $email->after('@') }" // joan at example.com
-echo 'archive.tar.gz'->after_last('.')     // gz
+echo 'archive.tar.gz'->after('.', last)  // gz
 
 echo '  too   many    spaces '->squish()   // too many spaces
 words = 'Hello, world!'->words()       // ['Hello', 'world']
 echo '4242424242424242'->mask('*', keep_end: 4)
 ```
 
-`->before()`, `->after()`, `->before_last()` and `->after_last()` give the whole text back when the separator isn't there. `->wrap(width: 60)` breaks text between words so it fits a width, such as `@terminal_width()`. `->is_numeric()` is true for text such as `'42'` or `'-3.5'`.
+`->before()` and `->after()` cut at the first separator, or the last with `last`, and give the whole text back when the separator isn't there. `->wrap(width: 60)` breaks text between words so it fits a width, such as `@terminal_width()`. `->is_numeric()` is true for text such as `'42'` or `'-3.5'`.
 
-`->contains()`, `->starts_with()`, `->ends_with()`, `->index_of()`, `->last_index_of()` and `->replace()` match case exactly. Pass `ignore_case: true` to match upper and lower case alike:
+`->contains()`, `->starts_with()`, `->ends_with()`, `->index_of()` (the last match with `last`) and `->replace()` match case exactly. Pass `ignore_case` to match upper and lower case alike:
 
 ```kscript
 query = 'TEA'
-echo 'Green tea'->contains($query, ignore_case: true) // true
+echo 'Green tea'->contains($query, ignore_case) // true
 ```
 
 To check a webhook, work out the signature with `->hmac(key)` (SHA-256 by default, or `sha1` or `sha512`) and compare it with `@secure_equals()`, which takes the same time however much of the two matches:

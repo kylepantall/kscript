@@ -8,7 +8,7 @@ This document tracks the built-in API work and the contracts that guided it. The
 | Web | Route `label_key:` and typed `data:` options, file-based page label metadata, `@asset_url(path)`, and `@sitemap(paths, origin)` |
 | HTTP | `@http_client(base_url, options?)`, `@api` retry options, `@parse_query(text)`, scoped `@with_http_stub(handler, work)`, and `response.bytes` |
 | Collections | List `flat_map`, `partition`, `unique_by`, and `find_last`. Map `pick`, `omit`, and `deep_merge`. |
-| Text and dates | `strip_prefix`, `strip_suffix`, `normalize_unicode`, and the time between two dates as a duration (`$finish - $start`) |
+| Text and dates | `strip(prefix:, suffix:)`, `normalize_unicode`, and the time between two dates as a duration (`$finish - $start`) |
 | File I/O | `@read_bytes`, `@write_bytes`, `@read_csv`, `@write_csv`, `@write_atomic`, `@with_temp_file`, and `@with_temp_folder` |
 | Data | `cursor_paginate`, `upsert`, transactional bulk `insert`, and `database->describe_table(table)` |
 | Cache | `set_if_absent`, `group`, and `clear_group` |

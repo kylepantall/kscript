@@ -441,9 +441,12 @@ namespace KScript.Runtime
             string s = KType.String;
             p.Method(s, "upper", "", "The text in upper case.", s, (t, c) => S(t).ToUpperInvariant());
             p.Method(s, "lower", "", "The text in lower case.", s, (t, c) => S(t).ToLowerInvariant());
-            p.Method(s, "trim", "characters?", "The text without spaces (or the given characters) at either end.", s, (t, c) => c.Has(0) ? Trim(S(t), c.Str(0), true, true) : S(t).Trim());
-            p.Method(s, "trim_start", "characters?", "The text without spaces (or the given characters) at the start.", s, (t, c) => c.Has(0) ? Trim(S(t), c.Str(0), true, false) : S(t).TrimStart());
-            p.Method(s, "trim_end", "characters?", "The text without spaces (or the given characters) at the end.", s, (t, c) => c.Has(0) ? Trim(S(t), c.Str(0), false, true) : S(t).TrimEnd());
+            p.Method(s, "trim", "characters?, start?: bool, end?: bool", "The text without spaces (or the given characters) at either end, or only at the start or the end: ->trim(start), ->trim('/', end).", s, (t, c) =>
+            {
+                bool start = c.Bool(1), end = c.Bool(2);
+                if (!start && !end) start = end = true;
+                return c.Has(0) && c.Arg(0) != null ? Trim(S(t), c.Str(0), start, end) : start && end ? S(t).Trim() : start ? S(t).TrimStart() : S(t).TrimEnd();
+            });
             p.Method(s, "count", "", "The number of characters.", KType.Number, (t, c) =>
                 c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", ErrorTypes.Argument) : (double)S(t).Length);
             p.Method(s, "count_of", "match", "How many times a piece of text occurs.", KType.Number, (t, c) =>
@@ -453,10 +456,14 @@ namespace KScript.Runtime
             p.Method(s, "contains", "text, ignore_case?: bool", "True when the text contains this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).Contains(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "starts_with", "text, ignore_case?: bool", "True when the text starts with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).StartsWith(c.Str(0), CaseOf(c, 1)));
             p.Method(s, "ends_with", "text, ignore_case?: bool", "True when the text ends with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), CaseOf(c, 1)));
-            p.Method(s, "strip_prefix", "text: string", "Removes one exact prefix when present.", s, (t, c) =>
-                S(t).StartsWith(c.Str(0), StringComparison.Ordinal) ? S(t)[c.Str(0).Length..] : S(t));
-            p.Method(s, "strip_suffix", "text: string", "Removes one exact suffix when present.", s, (t, c) =>
-                S(t).EndsWith(c.Str(0), StringComparison.Ordinal) ? S(t)[..(S(t).Length - c.Str(0).Length)] : S(t));
+            p.Method(s, "strip", "prefix?: string, suffix?: string", "The text without one exact prefix, suffix or both, where present: 'v1.2'->strip(prefix: 'v'), 'a.txt'->strip(suffix: '.txt').", s, (t, c) =>
+            {
+                if (!c.Has(0) && !c.Has(1)) throw c.Error($"{c.Display} needs what to take off: prefix:, suffix: or both, such as ->strip(prefix: 'v').", ErrorTypes.Argument);
+                string text = S(t);
+                if (c.Has(0) && c.Arg(0) != null && text.StartsWith(c.Str(0), StringComparison.Ordinal)) text = text[c.Str(0).Length..];
+                if (c.Has(1) && c.Arg(1) != null && text.EndsWith(c.Str(1), StringComparison.Ordinal)) text = text[..(text.Length - c.Str(1).Length)];
+                return text;
+            });
             p.Method(s, "normalize_unicode", "form?: NFC|NFD|NFKC|NFKD", "Normalizes Unicode using the given form (NFC by default).", s, (t, c) => S(t).Normalize(c.Str(0, "NFC") switch
             {
                 "NFC" => NormalizationForm.FormC,
@@ -465,7 +472,7 @@ namespace KScript.Runtime
                 "NFKD" => NormalizationForm.FormKD,
                 _ => throw c.Error("Unicode normalization needs NFC, NFD, NFKC, or NFKD.", ErrorTypes.Argument),
             }));
-            p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '). With ignore_case: true, plain text matches in any case.", s, (t, c) =>
+            p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '), and new can use its groups as $1 or ${name}. With ignore_case, plain text matches in any case.", s, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Replace(S(t), c.Str(1)))
                 : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)));
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", KType.List, (t, c) =>
@@ -473,8 +480,8 @@ namespace KScript.Runtime
                 : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Cast<object>().ToList());
             p.Method(s, "lines", "", "The lines of the text, as a list.", KType.List, (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
             p.Method(s, "chars", "", "The characters, as a list.", KType.List, (t, c) => Characters(S(t)).Cast<object>().ToList());
-            p.Method(s, "index_of", "text, ignore_case?: bool", "Where text first occurs, or -1. With ignore_case: true, upper and lower case match.", KType.Number, (t, c) => (double)S(t).IndexOf(c.Str(0), CaseOf(c, 1)));
-            p.Method(s, "last_index_of", "text, ignore_case?: bool", "Where text last occurs, or -1.", KType.Number, (t, c) => (double)S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)));
+            p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
+                (double)(c.Bool(2) ? S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)) : S(t).IndexOf(c.Str(0), CaseOf(c, 1))));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>
                 (double)Math.Max(0, c.Int(0)) * S(t).Length > 100_000_000 ? throw c.Error($"Repeating the text {c.Int(0)} times would make it too long.", ErrorTypes.Limit)
                 : string.Concat(Enumerable.Repeat(S(t), Math.Max(0, c.Int(0)))));
@@ -492,8 +499,7 @@ namespace KScript.Runtime
                 int max = c.Int(0);
                 return S(t).Length <= max ? S(t) : S(t).Substring(0, Whole(S(t), Math.Max(0, max))).TrimEnd() + c.Str(1, "…");
             });
-            p.Method(s, "pad_left", "width: number, char?", "The text padded on the left to width.", s, (t, c) => Pad(S(t), c.Int(0), c.Str(1, " "), left: true));
-            p.Method(s, "pad_right", "width: number, char?", "The text padded on the right to width.", s, (t, c) => Pad(S(t), c.Int(0), c.Str(1, " "), left: false));
+            p.Method(s, "pad", "width: number, char?, start?: bool", "The text padded at the end to width, or at the start with start: '7'->pad(3, '0', start) is 007.", s, (t, c) => Pad(S(t), c.Int(0), c.Str(1, " "), left: c.Bool(2)));
             p.Method(s, "capitalize", "", "The text with its first letter upper-cased.", s, (t, c) => S(t).Length == 0 ? S(t) : char.ToUpperInvariant(S(t)[0]) + S(t).Substring(1));
             p.Method(s, "title", "", "The text in Title Case.", s, (t, c) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(S(t).ToLowerInvariant()));
             p.Method(s, "escape", "", "The text HTML-escaped.", s, (t, c) => Values.HtmlEscape(S(t)));
@@ -540,8 +546,6 @@ namespace KScript.Runtime
                 RegexValue.Run(RegexValue.From(c.Arg(0), "->matches()"), r => r.IsMatch(S(t))));
             p.Method(s, "find_all", "pattern: regex", "Every match of a regular expression, as a list.", KType.List, (t, c) =>
                 RegexValue.Run(RegexValue.From(c.Arg(0), "->find_all()"), r => r.Matches(S(t)).Select(m => (object)m.Value).ToList()));
-            p.Method(s, "replace_pattern", "pattern: regex, replacement", "The text with regular expression matches replaced ($1 or ${name} for groups).", s, (t, c) =>
-                RegexValue.Run(RegexValue.From(c.Arg(0), "->replace_pattern()"), r => r.Replace(S(t), c.Str(1))));
         }
     }
 }

@@ -12,7 +12,7 @@ public class TypedFunctionTests
     [Theory]
     [InlineData("echo \"{ 'Hello'->matches('^hello') } { 'Hello'->matches(/^hello/i) }\"", "false true")]
     [InlineData("echo \"{ 'Hello hello'->find_all(/hello/i) } { 'a1b22'->find_all('\\d+') }\"", "Hello, hello 1, 22")]
-    [InlineData("echo \"{ 'Hi World'->replace_pattern(/(?<w>world)/i, '[${w}]') } { 'a1'->replace_pattern('(\\d)', '<$1>') }\"", "Hi [World] a<1>")]
+    [InlineData("echo \"{ 'Hi World'->replace(/(?<w>world)/i, '[${w}]') } { 'a1'->replace(/(\\d)/, '<$1>') }\"", "Hi [World] a<1>")]
     [InlineData("echo \"{ 'a  b   c'->replace(/\\s+/, '_') } { 'a b'->replace('b', 'c') } { 'ab'->replace('', 'x') }\"", "a_b_c a c ab")]
     [InlineData("echo \"{ 'a , b,c'->split(/\\s*,\\s*/) } { 'a-b'->split('-') } { 'a  b'->split() }\"", "a, b, c a, b a, b")]
     public void StringMethodsTakeARegexOrText(string code, string expected) => Assert.Equal(expected, Code(code));

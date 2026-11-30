@@ -22,7 +22,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData(IO + "<echo>{ @known_folder(name: 'downloads') }</echo>")]
         [InlineData("<echo>{ @range(1, step: 2, end: 9) }</echo>")]
-        [InlineData("<echo>{ 'abc'->pad_left(char: '*', width: 5) }</echo>")]
+        [InlineData("<echo>{ 'abc'->pad(char: '*', width: 5) }</echo>")]
         [InlineData("<echo>{ 'a b' |> replace(new: '-', old: ' ') }</echo>")]
         [InlineData(Greet + "<echo>{ @greet(greeting: 'Hi', who: 'K') }</echo>")]
         [InlineData(Greet + "<echo>{ 'K' |> @greet(greeting: 'Hi') }</echo>")]
@@ -117,7 +117,7 @@ namespace KScript.Language.Tests
         public void UnknownNamesOnFunctionsAndMethods()
         {
             AssertSingle(Analyze(Script(Greet + "<echo>{ @greet(who: 'K', greting: 'Hi') }</echo>")), DiagnosticCodes.UnknownParameter);
-            AssertSingle(Analyze(Script("<echo>{ 'x'->pad_left(wdth: 3) }</echo>")), DiagnosticCodes.UnknownParameter);
+            AssertSingle(Analyze(Script("<echo>{ 'x'->pad(wdth: 3) }</echo>")), DiagnosticCodes.UnknownParameter);
         }
 
         [Theory]
@@ -158,7 +158,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void CompletionOfMethodParameterNames()
         {
-            (DocumentAnalysis a, int offset) = At(Script("<echo>{ 'a'->pad_left(5, ‸) }</echo>"));
+            (DocumentAnalysis a, int offset) = At(Script("<echo>{ 'a'->pad(5, ‸) }</echo>"));
             List<string> labels = Service.GetCompletions(a, offset).Select(c => c.Label).ToList();
             Assert.Contains("char:", labels);
             Assert.DoesNotContain("width:", labels);
