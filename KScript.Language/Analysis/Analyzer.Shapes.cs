@@ -69,6 +69,7 @@ namespace KScript.Language.Analysis
             {
                 FillType(type.Key, type.Value, filled);
             }
+            DeclareFieldSymbols();
             foreach (KeyValuePair<MarkupElement, TypeShape> type in result.DeclaredTypes)
             {
                 Symbol symbol = result.Symbols.First(s => s.DeclaringElement == type.Key && s.Shape.Instance == type.Value);
@@ -888,6 +889,40 @@ namespace KScript.Language.Analysis
             result.Symbols.Where(s => s.EnumValues != null || s.Shape.Type == KType.Type).Select(s => s.Name).Concat(DeclaredEnums()).Distinct();
 
         private TypeShape TypeNamed(string text, int offset) => (types ??= new TypeInference(catalog, result)).TypeNamed(text, offset);
+
+        /// <summary>
+        /// Gives each field this file declares a symbol, with its declaration as the first reference, so that uses of
+        /// the field (here and in files that import the type) can refer to it.
+        /// </summary>
+        private void DeclareFieldSymbols()
+        {
+            foreach (KeyValuePair<MarkupElement, TypeShape> type in result.DeclaredTypes)
+            {
+                foreach (FieldInfo field in type.Value.Fields.Values)
+                {
+                    // An inherited field keeps its own symbol; one declared in this type's block gets one here.
+                    if (field.Symbol != null || field.Declaration is not TextSpan declared || !type.Key.Span.Contains(declared.Start)) continue;
+                    field.Symbol = new Symbol
+                    {
+                        Name = field.Name,
+                        Kind = SymbolKind.Field,
+                        DeclarationSpan = declared,
+                        DeclaringElement = type.Key,
+                        Description = field.Description,
+                        Shape = field.Shape,
+                        FieldOf = type.Value.Name,
+                        MethodLocation = result.Path == null ? null : new ExternalLocation(result.Path, source.GetPosition(declared.Start), source.GetPosition(declared.End)),
+                    };
+                    result.References.Add(new SymbolReference(field.Symbol, declared, true, true));
+                }
+            }
+        }
+
+        /// <summary>A use of a field: <c>$post.title</c>, <c>where(title: ...)</c>, <c>order_by(title)</c>.</summary>
+        private void ReferenceField(FieldInfo field, TextSpan span, bool write = false)
+        {
+            if (field?.Symbol != null && span.Length > 0) result.References.Add(new SymbolReference(field.Symbol, span, false, write));
+        }
 
         /// <summary>A field a record's type doesn't have: <c>$repo.stras</c>.</summary>
         private void CheckRecordField(TypeShape target, MemberNode member, ExpressionRegion region)

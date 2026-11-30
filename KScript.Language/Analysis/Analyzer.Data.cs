@@ -178,7 +178,10 @@ namespace KScript.Language.Analysis
                 {
                     CheckColumnName(modelName, name, span, "field", known, DiagnosticSeverity.Error);
                     if (fields.FirstOrDefault(f => f.Name == name) is FieldInfo field)
+                    {
                         result.NamedColumns.Add(new NamedColumn(span, name, modelName, "field", field.DeclaredType ?? field.Shape?.Display(), field.Declaration));
+                        ReferenceField(field, span);
+                    }
                 }
                 if (!kind.IsList)
                 {
@@ -343,7 +346,9 @@ namespace KScript.Language.Analysis
         {
             string[] known = record.Fields.Values.Where(f => !relationsOnly || DataColumns.IsRelation(f)).Select(f => f.Name).ToArray();
             CheckColumnName(record.Name, name, span, relationsOnly ? "relation" : "field", known, DiagnosticSeverity.Error);
-            return known.Contains(name, StringComparer.Ordinal);
+            if (!known.Contains(name, StringComparer.Ordinal)) return false;
+            ReferenceField(record.Fields[name], span);
+            return true;
         }
 
         private void CheckColumnName(string modelName, string name, TextSpan span, string what, string[] known, DiagnosticSeverity severity)

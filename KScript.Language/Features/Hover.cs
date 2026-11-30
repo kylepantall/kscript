@@ -111,6 +111,12 @@ namespace KScript.Language.Features
             }
 
             SymbolReference reference = analysis.ReferenceAt(offset);
+            // A field used in code ($post.title) is described by what the expression knows about it.
+            if (reference?.Symbol.Kind == SymbolKind.Field && cursor.Region != null && cursor.InCode
+                && ExpressionHover(analysis, cursor.Region, cursor.LocalIndex) is HoverResult fieldHover)
+            {
+                return fieldHover;
+            }
             if (reference != null)
             {
                 string markdown = reference.IsPatternLiteral
@@ -249,6 +255,21 @@ namespace KScript.Language.Features
             return typePosition && TypeMarkdown(analysis, name) is string markdown ? new HoverResult(markdown, TextSpan.FromBounds(start, end)) : null;
         }
 
+        /// <summary>The types every value starts as, for hover where a type is written (<c>name: string(min: 1)</c>).</summary>
+        private static readonly Dictionary<string, string> CoreTypes = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["string"] = "Text: `'Joan'`, or `\"Hello $name\"` to fill values in. `string(min: 1, max: 40)` limits its length.",
+            ["int"] = "A whole number: `42`. `int(min: 0, max: 10)` limits its range.",
+            ["float"] = "A number with a fraction: `2.5`. `float(min: 0)` limits its range.",
+            ["number"] = "Any number, whole or not: `42`, `2.5`. `number(min: 0)` limits its range.",
+            ["bool"] = "`true` or `false`.",
+            ["list"] = "A list of values: `[1, 2, 3]`. `string[]` is a list of one type.",
+            ["map"] = "Keys and values: `{ name: 'Joan', age: 41 }`. Declare a `type` to name its fields.",
+            ["date"] = "A date and time: `@now()`, `@today()`, or text such as `'2026-11-30'`.",
+            ["any"] = "Any value: the type isn't checked.",
+            ["fn"] = "A function: `fn(x) => $x * 2`, or a declared one by name.",
+        };
+
         /// <summary>Markdown for a native type or enum: what it is, an example, and the values it accepts. Null for other names.</summary>
         internal string TypeMarkdown(DocumentAnalysis analysis, string name)
         {
@@ -258,7 +279,7 @@ namespace KScript.Language.Features
             }
             if (KScript.Metadata.NativeTypes.Get(name) is not KScript.Metadata.NativeTypeInfo native)
             {
-                return null;
+                return CoreTypes.TryGetValue(name, out string about) ? $"```kscript\n{name}\n```\n\n{about}" : null;
             }
             StringBuilder sb = new StringBuilder($"```kscript\n{name}\n```\n\n{native.Description}");
             sb.Append("\n\nExample: `").Append(native.Example.Trim('\'')).Append('`');
@@ -488,6 +509,13 @@ namespace KScript.Language.Features
                     break;
                 case SymbolKind.Import:
                     sb.Append("import ").Append(s.Name);
+                    break;
+                case SymbolKind.Field:
+                    sb.Append(s.FieldOf).Append('.').Append(s.Name);
+                    if (s.Shape.Type != KType.Any)
+                    {
+                        sb.Append(": ").Append(s.Shape.Pretty());
+                    }
                     break;
                 case SymbolKind.Constant when s.Alias != null:
                     sb.Append("const ").Append(s.Alias.Name).Append('.').Append(s.Name);
