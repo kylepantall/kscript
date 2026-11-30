@@ -286,7 +286,7 @@ namespace KScript.Auth
                 ("@login", user),
                 ("@reset_password", user),
                 ("@verify_email", user),
-                ("@api_tokens", "list<{ id: string, name: string, created_at: string, last_used_at: string, expires_at: string }>"));
+                ("@api_tokens", "{ id: string, name: string, created_at: string, last_used_at: string, expires_at: string }[]"));
 
             p.Examples(
                 ("session->get", "<echo>{ $session->get('cart', default: []) }</echo>"),

@@ -637,7 +637,8 @@ namespace KScript.Language.Analysis
 
         private void DeclareImplicit(Scope scope, string name, TypeShape shape, string description, MarkupElement e, TextSpan? declaration = null)
         {
-            Symbol symbol = new Symbol { Name = name, Kind = SymbolKind.Parameter, Shape = shape, Description = description, DeclaringElement = e, DeclarationSpan = declaration ?? default };
+            // Only fields pass a declaration: the line in the type that names them.
+            Symbol symbol = new Symbol { Name = name, Kind = SymbolKind.Parameter, Shape = shape, Description = description, DeclaringElement = e, DeclarationSpan = declaration ?? default, IsField = declaration != null };
             result.Symbols.Add(symbol);
             scope.Declare(symbol, e.Span.Start);
         }
@@ -773,7 +774,7 @@ namespace KScript.Language.Analysis
             TypeShape record = result.DeclaredTypes.TryGetValue(e.Parent as MarkupElement ?? e, out TypeShape t) ? t : null;
             foreach (FieldInfo f in record?.Fields.Values ?? Enumerable.Empty<FieldInfo>())
             {
-                Symbol symbol = new Symbol { Name = f.Name, Kind = SymbolKind.Parameter, Shape = f.Shape, Description = f.Description ?? $"The {f.Name} field.", DeclaringElement = e, DeclarationSpan = f.Declaration ?? default };
+                Symbol symbol = new Symbol { Name = f.Name, Kind = SymbolKind.Parameter, Shape = f.Shape, Description = f.Description ?? $"The {f.Name} field.", DeclaringElement = e, DeclarationSpan = f.Declaration ?? default, IsField = true };
                 result.Symbols.Add(symbol);
                 fieldScope.Declare(symbol, e.Span.Start);
             }

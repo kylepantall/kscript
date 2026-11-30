@@ -66,7 +66,7 @@ namespace KScript.Pages
                 new Field("item", KType.String, "The sort-item value of the item that moved."),
                 new Field("from", KType.Number, "Where the item was, counting from 0."),
                 new Field("index", KType.Number, "Where the item is now, counting from 0."),
-                new Field("order", "list<string>", "Every item's sort-item value, in the new order."),
+                new Field("order", "string[]", "Every item's sort-item value, in the new order."),
             },
             ["on-drop"] = new[]
             {

@@ -110,8 +110,8 @@ namespace KScript.Language.Analysis
         private TypeShape element;
 
         /// <summary>
-        /// The shape written like a type: <c>string</c>, <c>list&lt;number&gt;</c>, <c>{ name: string, age: number }</c>
-        /// or <c>list&lt;{ name: string }&gt;</c>. Deep or wide maps are cut short with <c>…</c>.
+        /// The shape written like a type, as the source would: <c>string</c>, <c>number[]</c>,
+        /// <c>{ name: string, age: number }</c> or <c>{ name: string }[]</c>. Deep or wide maps are cut short with <c>…</c>.
         /// </summary>
         public string Display(int depth = 0)
         {
@@ -121,7 +121,7 @@ namespace KScript.Language.Analysis
             }
             if (Type == KType.List)
             {
-                return Element == null || Element.Type == KType.Any ? "list" : $"list<{Element.Display(depth + 1)}>";
+                return Element == null || Element.Type == KType.Any ? "list" : ListOf(Element.Display(depth + 1));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -135,6 +135,10 @@ namespace KScript.Language.Analysis
             }
             return Type;
         }
+
+        /// <summary>A list of <paramref name="item"/> as source writes it: <c>TodoItem[]</c>, <c>(model User)[]</c>.</summary>
+        private static string ListOf(string item) =>
+            item.Contains(' ') && !item.StartsWith('{') ? "(" + item + ")[]" : item + "[]";
 
         /// <summary>
         /// Like <see cref="Display"/>, but a map with several fields is spread over lines, for hovers:
@@ -152,7 +156,7 @@ namespace KScript.Language.Analysis
             }
             if (Type == KType.List && Element != null)
             {
-                return "list<" + Element.Pretty(indent, depth + 1) + ">";
+                return ListOf(Element.Pretty(indent, depth + 1));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -177,7 +181,7 @@ namespace KScript.Language.Analysis
             }
             if (Type == KType.List && Element != null)
             {
-                return "list<" + Element.Brief(width - 6) + ">";
+                return ListOf(Element.Brief(width - 2));
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -275,6 +279,12 @@ namespace KScript.Language.Analysis
 
         /// <summary>For a derived type: how a bare word for it reads ("word", "handle"), or null.</summary>
         internal string RawText { get; init; }
+
+        /// <summary>
+        /// True for a field of a type, model or job brought into scope by name inside its methods; its declaration is
+        /// the field's own line, which already says its type.
+        /// </summary>
+        public bool IsField { get; init; }
 
         /// <summary>For a parameter with no type of its own: true when its type comes from what every call in the file passes.</summary>
         public bool TypeFromCalls { get; internal set; }

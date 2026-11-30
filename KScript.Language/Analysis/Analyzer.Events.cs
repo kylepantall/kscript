@@ -20,7 +20,7 @@ namespace KScript.Language.Analysis
             TypeShape shape = new TypeShape(KType.Map) { Name = EventFields.TypeName, Closed = true };
             foreach (EventFields.Field field in fields)
             {
-                TypeShape fieldShape = field.Type == KType.Any ? TypeShape.Unknown : field.Type.Contains('<') ? ShapeText.Parse(field.Type) : new TypeShape(field.Type);
+                TypeShape fieldShape = field.Type == KType.Any ? TypeShape.Unknown : field.Type.Contains('<') || field.Type.EndsWith("[]", StringComparison.Ordinal) ? ShapeText.Parse(field.Type) : new TypeShape(field.Type);
                 shape.Fields[field.Name] = new FieldInfo(field.Name, fieldShape, null, field.Description);
             }
             if (string.Equals(attribute, "on-event", StringComparison.OrdinalIgnoreCase) && shape.Fields.ContainsKey(EventFields.Data))
