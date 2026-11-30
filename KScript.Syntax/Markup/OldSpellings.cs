@@ -252,8 +252,8 @@ namespace KScript.Syntax.Markup
         /// <summary>KS6006: a list of names written as one string, <c>use: "log, cors"</c>, is an array: <c>use: [log, cors]</c>.</summary>
         private static OldSpelling NameListString(MarkupElement e, MarkupAttribute attr, AttributeInfo a, string source)
         {
-            // columns: "owner" or columns: '': a list is written as an array, even of one name or none.
-            // 'owner' is kept as written: its quotes are part of the value.
+            // columns: "owner, id" or columns: 'owner, id': two or more names are an array. One name in quotes
+            // stays a value (to: "a.pdf", middleware: "throttle:10"); an empty list is reported where the names are checked.
             bool single = attr.Quote == '\0' && attr.ValueText.Trim() is { Length: >= 2 } raw && raw[0] == '\'' && raw[^1] == '\'';
             if (!a.IsNameList || e.Name == "import" || attr.Quote != '"' && !attr.QuotedValue && !single)
             {
@@ -261,7 +261,7 @@ namespace KScript.Syntax.Markup
             }
             string inside = Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string unquoted) ? unquoted : attr.ValueText;
             List<string> names = NameList.Names(inside);
-            if (names.Any(n => !n.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or ':' or '-' or '$' or '@' or '/')))
+            if (names.Count < 2 || names.Any(n => !n.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or ':' or '-' or '$' or '@' or '/')))
             {
                 return null;
             }

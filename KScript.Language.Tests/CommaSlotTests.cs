@@ -74,8 +74,8 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("Index(columns: 'owner')", "[owner]")]
-        [InlineData("Index(columns: \"owner\")", "[owner]")]
+        [InlineData("Index(columns: 'owner, id')", "[owner, id]")]
+        [InlineData("Index(columns: \"owner, id\")", "[owner, id]")]
         public void AListOfNamesIsAnArray(string step, string array)
         {
             Diagnostic d = Assert.Single(Service.Analyze(Migration(step), Path.Combine(Path.GetTempPath(), "kscript-commas", "main.kscript")).Diagnostics,

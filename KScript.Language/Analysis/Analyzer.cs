@@ -1229,7 +1229,7 @@ namespace KScript.Language.Analysis
             {
                 foreach ((string name, int start) in NameList.Split(attr.ValueText))
                 {
-                    if (start == 0 || attr.ValueText[start - 1] is not ('\'' or '"') || !name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.')) continue;
+                    if (start == 0 || attr.ValueText[start - 1] is not ('\'' or '"') || !name.All(c => char.IsLetterOrDigit(c) || c == '_')) continue;
                     TextSpan quoted = attr.Value.ToSource(new TextSpan(start - 1, name.Length + 2));
                     Report(quoted, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling, $"Write {name} without quotes: a list of names holds bare names, [{name}].",
                         new[] { new QuickFix($"Write {name}", new TextChange(quoted, name)) });
