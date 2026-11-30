@@ -89,12 +89,9 @@ namespace KScript.Runtime
             }, run =>
             {
                 string name = run.VariableName("name");
-                List<string> names = KScript.Metadata.NameList.Names(run.Raw("values"));
-                if (names.Count == 0) throw run.Error($"<enum name=\"{name}\"> needs its values: values=\"a, b, c\".", "values", ErrorTypes.Syntax);
-                string bad = names.FirstOrDefault(v => !Lexer.IsIdentStart(v[0]) || !v.All(Lexer.IsIdentChar));
-                if (bad != null) throw run.Error($"'{bad}' can't be an enum value: use letters, digits and _, starting with a letter.", "values", ErrorTypes.Syntax);
-                string twice = names.GroupBy(v => v, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1)?.Key;
-                if (twice != null) throw run.Error($"<enum name=\"{name}\"> lists '{twice}' twice.", "values", ErrorTypes.Syntax);
+                string problem = KScript.Metadata.EnumValues.Problem(name, run.Raw("values"));
+                if (problem != null) throw run.Error(problem, "values", ErrorTypes.Syntax);
+                List<string> names = KScript.Metadata.EnumValues.Read(run.Raw("values"));
                 run.Scope.Declare(name, new EnumType(name, names) { Module = run.Module, DeclarationOffset = run.Element.NameSpan.Start }, isConst: true);
                 return null;
             });

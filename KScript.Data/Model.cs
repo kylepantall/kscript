@@ -555,30 +555,15 @@ namespace KScript.Data
         /// </summary>
         internal static List<List<string>> Groups(ElementRun run, string name, IReadOnlyDictionary<string, string> options = null)
         {
-            string raw = (options == null ? run.Raw(name) : options.GetValueOrDefault(name))?.Trim();
+            string raw = options == null ? run.Raw(name) : options.GetValueOrDefault(name);
             var groups = new List<List<string>>();
-            if (string.IsNullOrEmpty(raw)) return groups;
-            if (raw.StartsWith('[') && raw.EndsWith(']')) raw = raw.Substring(1, raw.Length - 2);
-            int depth = 0;
-            var current = new System.Text.StringBuilder();
-            void Flush()
+            foreach (List<(string Name, int Start)> group in KScript.Metadata.NameList.Groups(raw))
             {
-                string part = current.ToString().Trim();
-                current.Clear();
-                if (part.Length == 0) return;
-                var names = part.TrimStart('[').TrimEnd(']').Split(',').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+                List<string> names = group.Select(n => n.Name).ToList();
                 string bad = names.FirstOrDefault(n => !IsName(n));
                 if (bad != null) throw run.Error($"'{bad}' isn't a field name in {name}.", name, ErrorTypes.Syntax);
                 groups.Add(names);
             }
-            foreach (char c in raw)
-            {
-                if (c == '[') depth++;
-                if (c == ']') depth--;
-                if (c == ',' && depth == 0) Flush();
-                else current.Append(c);
-            }
-            Flush();
             return groups;
         }
 
