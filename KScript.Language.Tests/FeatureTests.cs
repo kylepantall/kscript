@@ -366,6 +366,46 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void NativeValuesAreMarkedSoEditorsColourThemApartFromText()
+        {
+            string text = "let mime = 'application/octet-stream'\nlet page = /api/health\nlet docs = '/docs'\nlet v = '1.4.2'\nlet greeting = 'hello'\n";
+            DocumentAnalysis a = Service.Analyze(text, "test.kscript");
+            List<SemanticToken> tokens = Service.GetSemanticTokens(a);
+            List<string> natives = tokens.Where(t => t.Modifiers.HasFlag(SemanticTokenModifiers.Native)).Select(t => a.Source[t.Span]).ToList();
+            Assert.Equal(new[] { "'application/octet-stream'", "/api/health", "'/docs'", "'1.4.2'" }, natives);
+            Assert.Contains(tokens, t => a.Source[t.Span] == "'hello'" && t.Type == SemanticTokenType.String && t.Modifiers == SemanticTokenModifiers.None);
+            Assert.Equal("native", KScript.LanguageServer.KScriptLanguageServer.TokenModifiers[6]);
+        }
+
+        [Theory]
+        [InlineData("application/octet-stream", true)]
+        [InlineData("text/html; charset=utf-8", true)]
+        [InlineData("/people/{id}/edit", true)]
+        [InlineData("https://kscript.dev/docs", true)]
+        [InlineData("ada@example.com", true)]
+        [InlineData("1.4.2", true)]
+        [InlineData("10.0.0.0/8", true)]
+        [InlineData("2026-11-30", true)]
+        [InlineData("#ff8800", true)]
+        [InlineData("5m", true)]
+        [InlineData("board_notes", false)]
+        [InlineData("GET /api/health says the API is up", false)]
+        [InlineData("a/b", false)]
+        [InlineData("", false)]
+        public void NativeLiteralsKnowANativeValueFromText(string text, bool native)
+        {
+            Assert.Equal(native, NativeLiterals.IsNative(text));
+        }
+
+        [Fact]
+        public void MigrationColumnTypesAreColouredAsTypes()
+        {
+            string text = "Migration {\n  CreateTable(name: 'notes') {\n    Field(name: 'title', type: string, max: 200)\n  }\n}\n";
+            DocumentAnalysis a = Service.Analyze(text, "database/migrations/2026_11_30_000000_create_notes.kscript");
+            Assert.Contains(Service.GetSemanticTokens(a), t => a.Source[t.Span] == "string" && t.Type == SemanticTokenType.Type);
+        }
+
+        [Fact]
         public void SemanticTokensAreOrderedAndClassified()
         {
             DocumentAnalysis a = Service.Analyze(Script("<let name=\"n\" value=\"1 + @length('ab')\" const=\"yes\" /><echo>{ $n->round() gt 2 }</echo>"), "test.ks.xml");

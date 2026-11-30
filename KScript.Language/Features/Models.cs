@@ -173,6 +173,9 @@ namespace KScript.Language.Features
 
         /// <summary>A key: a named argument or map key (<c>where(id: 1)</c>, <c>{ name: 'x' }</c>). Editors colour it like an element's named arguments, not like <c>.field</c> access.</summary>
         Key = 32,
+
+        /// <summary>A value in a native type's literal form, quoted or bare (<c>/api/health</c>, <c>'application/octet-stream'</c>, <c>'1.4.2'</c>). Editors colour it apart from plain text.</summary>
+        Native = 64,
     }
 
     public readonly struct SemanticToken

@@ -221,6 +221,25 @@
           },
           "patterns": [
             {
+              "comment": "A named argument whose value is a built-in type name, Field(type: string) or AddField(type: int[]?): the type is coloured as a type.",
+              "match": "([A-Za-z_][\\w-]*)\\s*(:)\\s*((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])(?:\\[\\])?\\??)(?=\\s*(?:,|\\)|$|//))",
+              "captures": {
+                "1": {
+                  "name": "entity.other.attribute-name.kscript"
+                },
+                "2": {
+                  "name": "punctuation.separator.key-value.kscript"
+                },
+                "3": {
+                  "patterns": [
+                    {
+                      "include": "#typeName"
+                    }
+                  ]
+                }
+              }
+            },
+            {
               "match": "([A-Za-z_][\\w-]*)\\s*(:)",
               "captures": {
                 "1": {
@@ -232,11 +251,11 @@
               }
             },
             {
-              "comment": "A bare flag argument (AddField(optional, ...)) is coloured like a named one.",
+              "comment": "A bare flag argument (AddField(optional, ...)) is an option switched on: coloured like a named argument, in italics.",
               "match": "(?:(?<=[(,])|^)\\s*(?!(?:true|false|null|yes|no|not)(?![\\w-]))([A-Za-z_][\\w-]*)\\s*(?=,|\\)|$|//)",
               "captures": {
                 "1": {
-                  "name": "entity.other.attribute-name.kscript"
+                  "name": "entity.other.attribute-name.flag.kscript"
                 }
               }
             },
@@ -275,6 +294,9 @@
         },
         {
           "include": "#textBlock"
+        },
+        {
+          "include": "#nativeString"
         },
         {
           "include": "#text"
@@ -1089,6 +1111,39 @@
           "name": "punctuation.separator.key-value.kscript"
         }
       }
+    },
+    "nativeString": {
+      "comment": "A quoted value in a native type's literal form: 'application/octet-stream', '/docs', 'ada@example.com', '1.4.2', '2026-11-30', '#ff8800', '5m'. Coloured like a bare native (/api/health), not like text. Mirrors KScript.Language NativeLiterals.",
+      "patterns": [
+        {
+          "match": "(')((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|w|d|h|m|s))+))(')",
+          "captures": {
+            "0": {
+              "name": "string.quoted.single.kscript"
+            },
+            "2": {
+              "name": "constant.other.native.kscript"
+            }
+          }
+        },
+        {
+          "match": "(\")((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|w|d|h|m|s))+))(\")",
+          "captures": {
+            "0": {
+              "name": "string.quoted.double.kscript"
+            },
+            "1": {
+              "name": "punctuation.definition.string.begin.kscript"
+            },
+            "2": {
+              "name": "constant.other.native.kscript"
+            },
+            "3": {
+              "name": "punctuation.definition.string.end.kscript"
+            }
+          }
+        }
+      ]
     }
   }
 }

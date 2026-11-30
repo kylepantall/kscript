@@ -375,7 +375,7 @@ test('keys on their own line in a multi-line map and bare flag arguments are col
   ].join('\n'));
   assert.match(scopeOf(tokens, 'id'), /entity\.other\.attribute-name\.kscript/);
   assert.match(scopeOf(tokens, 'created_at'), /entity\.other\.attribute-name\.kscript/);
-  assert.match(scopeOf(tokens, 'optional'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, 'optional'), /entity\.other\.attribute-name\.flag\.kscript/);
   assert.match(scopeOf(tokens, '$account'), /variable\.other\.kscript/);
   assert.match(scopeOf(tokens, '$account', 1), /meta\.interpolation\.kscript.*variable\.other\.kscript/);
   assert.doesNotMatch(scopeOf(tokens, 'cascade'), /attribute-name/);
@@ -391,4 +391,28 @@ test('variables have their own colour in every theme, a darker one in light them
   const textMate = defaults['editor.tokenColorCustomizations'];
   assert.ok(textMate.textMateRules.some((r) => r.scope.includes('variable.other.kscript')));
   assert.ok(textMate['[*Light*]'].textMateRules.some((r) => r.scope.includes('variable.other.kscript')));
+});
+
+test('named arguments, column types, flags, text and natives each get their own scope', async () => {
+  const tokens = tokenize(await load(), [
+    'test(name: "GET /api/health says the API is up") {',
+    '  expect(@api(/api/health)->json().ok, equals: true)',
+    '}',
+    'Field(name: \'id\', type: int, key, auto)',
+    'Field(name: \'type\', type: string, default: \'application/octet-stream\')',
+    'let $links = { docs: \'/docs\', v: "1.4.2", word: \'hello\', who: "ada@example.com" }',
+  ].join('\n'));
+  assert.match(scopeOf(tokens, 'name'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, 'equals'), /entity\.other\.attribute-name\.kscript/);
+  assert.match(scopeOf(tokens, 'GET /api/health says the API is up'), /^source\.kscript-code string\.quoted\.double\.kscript$/);
+  assert.match(scopeOf(tokens, '/api/health'), /string\.unquoted\.path\.kscript/);
+  assert.match(scopeOf(tokens, 'int'), /support\.type\.builtin\.kscript/);
+  assert.match(scopeOf(tokens, 'string'), /support\.type\.builtin\.kscript/);
+  assert.match(scopeOf(tokens, 'key'), /entity\.other\.attribute-name\.flag\.kscript/);
+  assert.match(scopeOf(tokens, 'auto'), /entity\.other\.attribute-name\.flag\.kscript/);
+  for (const native of ['application/octet-stream', '/docs', '1.4.2', 'ada@example.com']) {
+    assert.match(scopeOf(tokens, native), /string\.quoted\.(single|double)\.kscript constant\.other\.native\.kscript/, native);
+  }
+  assert.doesNotMatch(scopeOf(tokens, 'hello'), /native/);
+  assert.doesNotMatch(scopeOf(tokens, 'type'), /support\.type/);
 });

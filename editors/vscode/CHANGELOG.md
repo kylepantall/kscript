@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Named arguments (`name:`, `equals:`), text in quotes, type names and native values each have their own colour, so they no longer blur together in themes that colour them alike: named arguments and map keys are lavender (bare flags such as `optional` and `key` in italics), text is a soft yellow, types such as `string` and `int` in `Field(type: string)` are blue, and native values are cyan. Native values are bare ones such as `/api/health` and quoted ones in a native type's form, such as `'application/octet-stream'`, `'/docs'`, `'1.4.2'`, `'ada@example.com'` or `'2026-11-30'`. Light themes get darker versions. Set `editor.semanticTokenColorCustomizations` or `editor.tokenColorCustomizations` to pick your own.
+
 - Variables and parameters (`$account`, including inside `"{ $x }"`) have their own colour, a soft orange (a darker orange in light themes), since many themes leave them in the plain text colour. Map keys, keys in a call (`where(id: ...)`) and flags such as `optional` in `AddField(...)` are coloured like named arguments. Set `editor.semanticTokenColorCustomizations` to pick a different variable colour.
 
 - A path such as `/` passed before a later argument that holds a `/` in quotes (`@api(/, options: { headers: { Cookie: 'a/b' } })`) is no longer coloured as a regex, which had swapped every quote after it and left `->`, `(` and `{` coloured wrongly or red for the rest of the file. A call inside a statement call (`expect($reply->header('x'), ...)`) no longer ends the statement early, and a map key before `{` is no longer coloured as a tag.
