@@ -114,7 +114,7 @@ model Post(auto_create, unique: [slug]) {
 }
 ```
 
-When the list grows long, you may put each option on its own line. A trailing comma is allowed, and the formatter keeps it, so adding another option changes only one line:
+When the list grows long, you may put each option on its own line. A trailing comma after the last one is allowed (only on a list written one per line), and the formatter keeps it, so adding another option changes only one line:
 
 ```kscript
 import KScript.Data

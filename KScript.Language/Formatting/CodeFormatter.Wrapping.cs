@@ -47,8 +47,7 @@ namespace KScript.Language.Formatting
                 }
                 if (args.Length == 0) continue;
                 List<int> commas = TopLevelCommas(scan, open, close);
-                bool trailingComma = commas.Count > 0 && commas[^1] >= args[^1].Span.End;
-                if (layout != true && !trailingComma && text.IndexOf('\n', open, close - open) < 0)
+                if (layout != true && text.IndexOf('\n', open, close - open) < 0)
                 {
                     int start = text.LastIndexOf('\n', open) + 1;
                     int end = text.IndexOf('\n', close);

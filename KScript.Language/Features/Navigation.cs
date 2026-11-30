@@ -55,7 +55,7 @@ namespace KScript.Language.Features
                 {
                     Label = e.Name + "(" + string.Join(", ", attributes.Select(Label)) + ")",
                     Documentation = CodeStatementHelp.For(e.Name) ?? info.Description,
-                    Parameters = attributes.Select(a => (Label(a), DeprecationLine(a.Deprecated, a.Name) + a.Description + OptionsLine(a))).ToList(),
+                    Parameters = attributes.Select(a => (Label(a), DeprecationLine(a.Deprecated, a.Name) + a.Description + OptionsLine(a) + HereLine(analysis, e, a))).ToList(),
                 };
 
                 // The attribute the cursor is in, else the first one not written yet.
@@ -76,6 +76,17 @@ namespace KScript.Language.Features
             return null;
         }
 
+        /// <summary>
+        /// What the attribute holds at this element, after its general description: a migration column's
+        /// <c>values:</c> names the enum words of the model field it stores. Empty when nothing more is known.
+        /// </summary>
+        private string HereLine(DocumentAnalysis analysis, MarkupElement e, AttributeInfo a)
+        {
+            if (a.Name != "values" || !a.IsNameList || Catalog.GetElement(e.Name)?.GetAttribute("references") == null) return string.Empty;
+            if (ColumnNames.ModelColumnAt(e, analysis.Path, out _) is not { Words: not null } model) return string.Empty;
+            return $"\n\nHere: {model.Field} is {ColumnNames.FieldType(model)}, so the values are [{string.Join(", ", model.Words)}].";
+        }
+
         /// <summary>An attribute's type as a signature shows it: <c>trace|debug|info</c>, <c>string</c>, <c>any</c>, <c>bool</c>.</summary>
         private static string ShortKind(AttributeInfo a) => a.Kind switch
         {
@@ -84,6 +95,8 @@ namespace KScript.Language.Features
             AttributeKind.Expression when a.Type != null => a.Type,
             // The names of fields: hidden: Self.fields[], columns: table.fields[].
             _ when FieldNameType.Of(a) != null => a.Type,
+            // A table's name: references: table, DropTable(name: table).
+            _ when TableNameType.Is(a) => a.Type,
             AttributeKind.Expression => "any",
             AttributeKind.Template => "string",
             AttributeKind.Bool => "bool",

@@ -40,3 +40,18 @@ namespace KScript.Metadata
         public string ItemsOf => Source.EndsWith(".item", StringComparison.Ordinal) ? Source.Substring(0, Source.Length - 5) : null;
     }
 }
+
+namespace KScript.Metadata
+{
+    /// <summary>
+    /// The one reader of an attribute that names a table (<see cref="AttributeInfo.Type"/> <c>table</c>), such as a
+    /// migration column's <c>references: 'posts'</c> or a step's <c>table: 'posts'</c>: the editor offers the tables the
+    /// project's migrations make there, and the checker reports a name none of them makes.
+    /// </summary>
+    public static class TableNameType
+    {
+        public const string Name = "table";
+
+        public static bool Is(AttributeInfo attribute) => attribute?.Kind == AttributeKind.Text && attribute.Type == Name;
+    }
+}

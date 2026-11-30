@@ -729,6 +729,11 @@ namespace KScript.Syntax.Markup
                 }
                 if (text[pos] == ',')
                 {
+                    int after = pos + 1;
+                    while (after < text.Length && text[after] is ' ' or '\t') after++;
+                    if (after < text.Length && text[after] == ')')
+                        Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, ExpressionParser.TrailingComma,
+                            new QuickFix("Remove the comma", new TextChange(TextSpan.FromBounds(pos, after), string.Empty)));
                     pos++;
                     continue;
                 }

@@ -50,6 +50,17 @@ namespace KScript.Language.Tests.Editor
             return present.Length == 0 ? null : $"should not offer [{string.Join(", ", present)}]";
         };
 
+        /// <summary>
+        /// Completion offers each of these when the editor asks after typing <paramref name="trigger"/> (the character just
+        /// before the caret), as it does for <c>,</c> and the space after it.
+        /// </summary>
+        public static EditorCheck CompletesAfterTyping(string trigger, params string[] labels) => c =>
+        {
+            List<string> got = c.Service.GetCompletions(c.Analysis, c.RequireCaret(), trigger).Select(i => i.Label).ToList();
+            string[] missing = labels.Where(l => !got.Contains(l)).ToArray();
+            return missing.Length == 0 ? null : $"after typing '{trigger}': missing [{string.Join(", ", missing)}] from {Show(got)}";
+        };
+
         /// <summary>Completion offers at most this many items: the position knows what goes there.</summary>
         public static EditorCheck CompletesAtMost(int count) => c =>
         {
