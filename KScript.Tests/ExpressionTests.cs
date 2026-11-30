@@ -108,7 +108,29 @@ public class ExpressionTests
     [Fact]
     public void DatesHaveMethods()
     {
-        Assert.Equal("2026-01-31", Eval("'2026-01-30'->to_date()->add_days(1)->format(pattern: 'yyyy-MM-dd')"));
+        Assert.Equal("2026-01-31", Eval("'2026-01-30'->to_date()->add(days: 1)->format(pattern: 'yyyy-MM-dd')"));
+    }
+
+    [Theory]
+    [InlineData("->add(months: 1)", "2026-02-28")]
+    [InlineData("->add(years: 2, months: 1)", "2028-02-29")]
+    [InlineData("->add(weeks: 1, days: 2)", "2026-02-09")]
+    [InlineData("->subtract(months: 2)", "2025-11-30")]
+    [InlineData("->subtract(weeks: 1)", "2026-01-24")]
+    [InlineData("->add(days: -1)", "2026-01-30")]
+    public void DatesMoveByWholeCalendarUnits(string move, string expected)
+    {
+        Assert.Equal(expected, Eval($"'2026-01-31'->to_date(){move}->format()"));
+    }
+
+    [Theory]
+    [InlineData("->add()", "->add() needs how much to add: years:, months:, weeks: or days:, such as ->add(days: 7).")]
+    [InlineData("->subtract(days: 1.5)", "->subtract() counts whole days, not 1.5. For part of a day, add a duration: $date + 12h.")]
+    [InlineData("->add_days(1)", "Use ->add(days: n), or ->subtract(days: n) to go back.")]
+    [InlineData("->add_hours(3)", "Add a duration: $date + 3h")]
+    public void DateArithmeticSaysWhatToWrite(string call, string message)
+    {
+        Assert.Contains(message, Fails($"<echo>{{ @today(){call} }}</echo>").Message);
     }
 
     [Fact]

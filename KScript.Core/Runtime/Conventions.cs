@@ -576,9 +576,9 @@ namespace KScript.Runtime
             IsTimeName(p.Name) && p.Type != Duration.TypeName && !NotALengthOfTime.ContainsKey(Key(c) + " " + p.Name)
                 ? Said(package, Show(c, p), $"a length of time is a duration (30s, 5m, 1h30m). Declare it as {p.Name}: duration.") : null;
 
-        /// <summary>No parameter is named for a unit of time, except the count of a method named for the unit ($date->add_hours(hours)).</summary>
+        /// <summary>No parameter is named for a unit of time: $date + 3h, not a count of hours.</summary>
         public static string UnitParameter(string package, CallableInfo c, ParameterInfo p) =>
-            UnitNames.Contains(p.Name) && !c.Name.StartsWith("add_", StringComparison.Ordinal)
+            UnitNames.Contains(p.Name)
                 ? Said(package, Show(c, p), "the unit is part of the value (timeout: 500ms), not of the parameter's name.") : null;
 
         #endregion
