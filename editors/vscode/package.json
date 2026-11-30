@@ -409,14 +409,30 @@
           "variable:kscript": "#E5A46B",
           "parameter:kscript": "#E5A46B",
           "variable:kscript-code": "#E5A46B",
-          "parameter:kscript-code": "#E5A46B"
+          "parameter:kscript-code": "#E5A46B",
+          "property.key:kscript": "#C3A6FF",
+          "property.key:kscript-code": "#C3A6FF",
+          "string:kscript": "#E2CF8D",
+          "string:kscript-code": "#E2CF8D",
+          "string.native:kscript": "#3FC8E0",
+          "string.native:kscript-code": "#3FC8E0",
+          "type:kscript": "#6FA8F7",
+          "type:kscript-code": "#6FA8F7"
         },
         "[*Light*]": {
           "rules": {
             "variable:kscript": "#A1521B",
             "parameter:kscript": "#A1521B",
             "variable:kscript-code": "#A1521B",
-            "parameter:kscript-code": "#A1521B"
+            "parameter:kscript-code": "#A1521B",
+            "property.key:kscript": "#7C4DBE",
+            "property.key:kscript-code": "#7C4DBE",
+            "string:kscript": "#866400",
+            "string:kscript-code": "#866400",
+            "string.native:kscript": "#00798A",
+            "string.native:kscript-code": "#00798A",
+            "type:kscript": "#1F5FBF",
+            "type:kscript-code": "#1F5FBF"
           }
         }
       },
@@ -430,6 +446,54 @@
             "settings": {
               "foreground": "#E5A46B"
             }
+          },
+          {
+            "scope": [
+              "entity.other.attribute-name.kscript"
+            ],
+            "settings": {
+              "foreground": "#C3A6FF"
+            }
+          },
+          {
+            "scope": [
+              "entity.other.attribute-name.flag.kscript"
+            ],
+            "settings": {
+              "foreground": "#C3A6FF",
+              "fontStyle": "italic"
+            }
+          },
+          {
+            "scope": [
+              "string.quoted.single.kscript",
+              "string.quoted.double.kscript"
+            ],
+            "settings": {
+              "foreground": "#E2CF8D"
+            }
+          },
+          {
+            "scope": [
+              "constant.other.native.kscript",
+              "string.unquoted.path.kscript",
+              "string.unquoted.url.kscript",
+              "string.unquoted.email.kscript",
+              "constant.other.uuid.kscript"
+            ],
+            "settings": {
+              "foreground": "#3FC8E0"
+            }
+          },
+          {
+            "scope": [
+              "support.type.builtin.kscript",
+              "support.type.kscript",
+              "entity.name.type.kscript"
+            ],
+            "settings": {
+              "foreground": "#6FA8F7"
+            }
           }
         ],
         "[*Light*]": {
@@ -441,6 +505,54 @@
               ],
               "settings": {
                 "foreground": "#A1521B"
+              }
+            },
+            {
+              "scope": [
+                "entity.other.attribute-name.kscript"
+              ],
+              "settings": {
+                "foreground": "#7C4DBE"
+              }
+            },
+            {
+              "scope": [
+                "entity.other.attribute-name.flag.kscript"
+              ],
+              "settings": {
+                "foreground": "#7C4DBE",
+                "fontStyle": "italic"
+              }
+            },
+            {
+              "scope": [
+                "string.quoted.single.kscript",
+                "string.quoted.double.kscript"
+              ],
+              "settings": {
+                "foreground": "#866400"
+              }
+            },
+            {
+              "scope": [
+                "constant.other.native.kscript",
+                "string.unquoted.path.kscript",
+                "string.unquoted.url.kscript",
+                "string.unquoted.email.kscript",
+                "constant.other.uuid.kscript"
+              ],
+              "settings": {
+                "foreground": "#00798A"
+              }
+            },
+            {
+              "scope": [
+                "support.type.builtin.kscript",
+                "support.type.kscript",
+                "entity.name.type.kscript"
+              ],
+              "settings": {
+                "foreground": "#1F5FBF"
               }
             }
           ]
@@ -487,6 +599,10 @@
       {
         "id": "signature",
         "description": "A part of a method signature: a fn line with no body, such as fn label(): string;. Shown in italics."
+      },
+      {
+        "id": "native",
+        "description": "A value in a native type's literal form, quoted or bare: /api/health, 'application/octet-stream', 'ada@example.com', '1.4.2'. Coloured apart from plain text."
       }
     ],
     "semanticTokenScopes": [
@@ -522,6 +638,9 @@
           ],
           "function.defaultLibrary": [
             "support.function.kscript"
+          ],
+          "string.native": [
+            "constant.other.native.kscript"
           ]
         }
       },
@@ -557,6 +676,9 @@
           ],
           "function.defaultLibrary": [
             "support.function.kscript"
+          ],
+          "string.native": [
+            "constant.other.native.kscript"
           ]
         }
       }
