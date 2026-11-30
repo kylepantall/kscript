@@ -47,7 +47,8 @@ namespace KScript.Language.Features
 
         private static Token? QuotedValueAt(DocumentAnalysis analysis, int offset)
         {
-            if (offset == 0 || analysis.Markup.Syntax != SourceSyntax.Code) return null;
+            // Not in markup inside the code (a fenced ```html block), where quotes are HTML's.
+            if (offset == 0 || analysis.Markup.Syntax != SourceSyntax.Code || analysis.MarkupAt(offset) != analysis.Markup) return null;
             string text = analysis.Source.Text;
             int line = text.LastIndexOf('\n', offset - 1) + 1;
             if (text.AsSpan(line, offset - line).IndexOfAny('\'', '"') < 0) return null;
@@ -136,6 +137,14 @@ namespace KScript.Language.Features
                 else if (opening.Is("(") && container > 0 && tokens[container - 1].Kind == TokenKind.Identifier
                     && (container < 2 || !tokens[container - 2].Is("->") && !tokens[container - 2].Is(".")))
                     record = analysis.ScopeAt(start).Lookup(tokens[container - 1].Text, start)?.Shape.Instance;
+                else if (opening.Is("(") && container > 2 && tokens[container - 1].Kind == TokenKind.Identifier && tokens[container - 2].Is("->")
+                    && SetsFields(tokens[container - 1].Text) && tokens[container - 3].Kind is TokenKind.Identifier or TokenKind.Variable)
+                {
+                    // Post->create(\n status: ‸: a field the call sets, before its value is written.
+                    string owner = tokens[container - 3].Text.TrimStart('$');
+                    TypeShape receiver = analysis.ScopeAt(start).Lookup(owner, start)?.Shape;
+                    record = receiver == null ? null : DataColumns.FieldsOf(receiver);
+                }
                 else return null;
 
                 return record?.Fields.TryGetValue(key.Text, out FieldInfo field) == true && field.ValueType is string valueType

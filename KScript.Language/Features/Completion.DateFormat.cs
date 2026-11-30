@@ -28,7 +28,8 @@ namespace KScript.Language.Features
 
         private static readonly string[] DateFormatTokens =
         {
-            "d", "dd", "ddd", "dddd", "M", "MM", "MMM", "MMMM", "yy", "yyyy", "H", "HH", "h", "hh", "m", "mm", "s", "ss", "fff", "tt", "zzz", "K",
+            // The ones most formats use first.
+            "yyyy", "MM", "dd", "HH", "mm", "ss", "MMMM", "MMM", "d", "M", "yy", "ddd", "dddd", "H", "h", "hh", "m", "s", "fff", "tt", "zzz", "K",
         };
 
         /// <summary>
@@ -71,7 +72,7 @@ namespace KScript.Language.Features
                     Detail = shows,
                     Documentation = $"`{token}` in a date format: {letter.Meaning}. Saturday 7 March 2026, 14:05:09 shows `{shows}`.",
                     ReplaceSpan = replace,
-                    SortText = "000" + token,
+                    SortText = "001" + Array.IndexOf(DateFormatTokens, token).ToString("D2", System.Globalization.CultureInfo.InvariantCulture),
                 });
             }
             if (typed.Length == 0)
@@ -85,7 +86,8 @@ namespace KScript.Language.Features
                         Detail = shows,
                         Documentation = $"The date format `{format}`: Saturday 7 March 2026, 14:05:09 is `{shows}`.",
                         ReplaceSpan = replace,
-                        SortText = "001" + format,
+                        // Whole formats first, while nothing is typed.
+                        SortText = "000" + format,
                     });
                 }
             }

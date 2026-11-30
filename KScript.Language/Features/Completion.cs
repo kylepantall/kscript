@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KScript.Language.Analysis;
 using KScript.Language.Catalog;
 using TypeRef = KScript.Runtime.TypeRef;
@@ -34,7 +35,20 @@ namespace KScript.Language.Features
         {
             int at = offset;
             while (at > 0 && text[at - 1] is ' ' or '\t') at--;
-            return at < offset && at > 0 && text[at - 1] is ',' or '(' or ':' ? text[at - 1] : null;
+            return at < offset && at > 0 && text[at - 1] is ',' or '(' or ':' or '=' ? text[at - 1] : null;
+        }
+
+        /// <summary>True when the word before the spaces that end at <paramref name="offset"/> names a type next: extends, as, catch.</summary>
+        private static bool TypeKeywordBeforeSpaces(string text, int offset)
+        {
+            int at = offset;
+            while (at > 0 && text[at - 1] is ' ' or '\t') at--;
+            if (at == offset) return false;
+            int start = at;
+            while (start > 0 && char.IsLetter(text[start - 1])) start--;
+            if (start > 0 && Lexer.IsIdentChar(text[start - 1])) return false;
+            string word = text.Substring(start, at - start);
+            return word is "extends" or "as" or "catch";
         }
 
         /// <summary>The comparison words, which are the XML spellings: a .kscript file writes the symbols.</summary>
@@ -45,7 +59,39 @@ namespace KScript.Language.Features
         /// <c>(</c> or <c>,</c> the list only shows inside a call that has named arguments or values to offer, so typing
         /// <c>(1 + 2)</c> or <c>[1, 2]</c> doesn't open it.
         /// </summary>
-        public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null)
+        public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null) =>
+            ShownAsTyped(analysis.Source.Text, offset, Ranked(GetCompletionsCore(analysis, offset, trigger)));
+
+        /// <summary>
+        /// The editor filters each item by the text from the start of its range to the caret (spaces skipped). When that
+        /// text starts with a quote or a sigil the item's own filter text lacks, as in <c>status: '‸'</c>, every item would
+        /// be hidden, so the filter text gains the same start.
+        /// </summary>
+        internal static List<CompletionItem> ShownAsTyped(string text, int offset, List<CompletionItem> items)
+        {
+            for (int n = 0; n < items.Count; n++)
+            {
+                CompletionItem i = items[n];
+                int start = i.ReplaceSpan.Start;
+                if (start >= offset || offset > text.Length) continue;
+                while (start < offset && text[start] is ' ' or '\t') start++;
+                int lead = start;
+                while (lead < offset && text[lead] is '\'' or '"' or '`' or '$' or '@' or ':' or '#') lead++;
+                if (lead == start) continue;
+                string prefix = text.Substring(start, lead - start);
+                string filter = i.FilterText ?? i.Label;
+                if (filter.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                items[n] = new CompletionItem
+                {
+                    Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
+                    InsertText = i.InsertText ?? i.Label, ReplaceSpan = i.ReplaceSpan, SortText = i.SortText, FilterText = prefix + filter,
+                    Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits,
+                };
+            }
+            return items;
+        }
+
+        private List<CompletionItem> GetCompletionsCore(DocumentAnalysis analysis, int offset, string trigger)
         {
             if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
 
@@ -80,17 +126,29 @@ namespace KScript.Language.Features
             char? separator = trigger == " " ? SeparatorBeforeSpaces(analysis.Source.Text, offset) : null;
             if (separator is ',' or '(') trigger = separator.ToString();
             // name: ‸ where only some values fit (type: string|int, on_delete:, a table's name): those values.
-            if (separator == ':' && declarationOptions == null)
+            // extends ‸, as ‸, catch ‸: the types that fit.
+            if (trigger == " " && separator == null && declarationOptions == null && TypeKeywordBeforeSpaces(analysis.Source.Text, offset))
+                return GetCompletionsAt(analysis, offset);
+            if (separator is ':' or '=' && declarationOptions == null && !(separator == '=' && ExpectedSlotAt(analysis, offset) is { IsField: true }))
             {
-                List<CompletionItem> values = GetCompletionsAt(analysis, offset);
-                return values.Count > 0 && values.All(i => i.Kind == CompletionKind.Value) ? values : new List<CompletionItem>();
+                // Only the values: a space after any name: shouldn't open every variable and command.
+                List<CompletionItem> afterName = GetCompletionsAt(analysis, offset);
+                // to: ‸ names a function: those functions are the choices, as values are elsewhere.
+                return afterName.All(i => i.Kind is CompletionKind.Value or CompletionKind.Function) ? afterName
+                    : afterName.Where(i => i.Kind == CompletionKind.Value).ToList();
+            }
+            if (trigger == " " && declarationOptions == null && analysis.MarkupAt(offset).Syntax != SourceSyntax.Code
+                && Locate(analysis, offset) is { InStartTag: true, InElementName: false, InAttributeValue: false } tag && tag.TagElement != null)
+            {
+                // <log ‸>: a space in an XML start tag starts an attribute.
+                return AttributeCompletions(analysis, tag.TagElement, offset);
             }
             if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { IsField: true })
                 return new List<CompletionItem>();
             List<CompletionItem> items = declarationOptions ?? GetCompletionsAt(analysis, offset);
             bool typedField = trigger is "[" or "," && ExpectedSlotAt(analysis, offset) is { IsField: true };
             if (trigger == "[" && offset > 0 && analysis.Source.Text[offset - 1] == '['
-                && declarationOptions == null && !typedField && !items.Any(i => i.Kind == CompletionKind.Value))
+                && declarationOptions == null && !typedField && !items.Any(i => i.Kind is CompletionKind.Value or CompletionKind.Field))
             {
                 return new List<CompletionItem>();
             }
@@ -113,10 +171,23 @@ namespace KScript.Language.Features
             return items;
         }
 
+        private static readonly Regex ReturnTypeBeforeCaret = new(@"^\s*(?:(?:override|private|static|async)\s+)*fn\s+[A-Za-z_]\w*\s*\([^()]*\)\s*:\s*([\w.]*)$", RegexOptions.CultureInvariant);
+
         private List<CompletionItem> GetCompletionsAt(DocumentAnalysis analysis, int offset)
         {
             Cursor cursor = Locate(analysis, offset);
             string text = analysis.Source.Text;
+            if (analysis.Markup.Syntax == SourceSyntax.Code && ReturnTypeBeforeCaret.Match(text, text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1, offset - (text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1)) is { Success: true } returns)
+            {
+                // fn total(): ‸: the type it returns.
+                int end = offset;
+                while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+                return TypeCompletions(analysis, TextSpan.FromBounds(returns.Groups[1].Index, end));
+            }
+            if (MatchArmCompletions(analysis, offset) is { Count: > 0 } arms)
+            {
+                return arms;
+            }
             if (RenderSurfaceCompletions(analysis, offset) is List<CompletionItem> surfaces)
             {
                 return surfaces;
@@ -124,6 +195,10 @@ namespace KScript.Language.Features
             if (TableColumnCompletions(analysis, cursor) is List<CompletionItem> columns)
             {
                 return columns;
+            }
+            if (RoutePathParameterCompletions(analysis, cursor) is List<CompletionItem> pathParameters)
+            {
+                return pathParameters;
             }
             if (TableNameCompletions(analysis, cursor) is List<CompletionItem> tables)
             {
@@ -161,7 +236,7 @@ namespace KScript.Language.Features
             }
             if (cursor.InCode && cursor.Region != null && InQuotedText(cursor.Region, cursor.LocalIndex))
             {
-                return ExpectedValueCompletions(analysis, offset) ?? new List<CompletionItem>();
+                return ExpectedValueCompletions(analysis, offset) ?? QuotedOptionCompletions(analysis, cursor) ?? new List<CompletionItem>();
             }
             // "Hi $user.name" in a .kscript file is an error (KS6019: a value goes in { }), so no member carries it on.
             // (The name itself is still completed: "Hi $us" is how the reference gets written before it is wrapped.)
@@ -638,6 +713,20 @@ namespace KScript.Language.Features
                 return cursor.Region != null ? null : new List<CompletionItem>();
             }
 
+            if (a.Kind == AttributeKind.Text && a.Type != null && !a.IsNameList && a.ListWords == null
+                && AcceptedValues(analysis, a.Type, value.Value.Substring(0, Math.Max(0, Math.Min(index, value.Value.Length)))) is { Count: > 0 } typedValues)
+            {
+                // cron: '‸' (a cron schedule): the values its type offers, in the quotes, or with them in a .kscript call.
+                int s0 = value.SourceSpan.Start;
+                bool inQuotes = s0 > 0 && analysis.Source.Text[s0 - 1] is '\'' or '"';
+                bool addQuotes = !inQuotes && analysis.Markup.Syntax == SourceSyntax.Code;
+                return typedValues.Select((v, i) => new CompletionItem
+                {
+                    Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation,
+                    InsertText = addQuotes ? "'" + v.Value + "'" : v.Value, FilterText = v.Value,
+                    ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End), SortText = i.ToString("D3"),
+                }).ToList();
+            }
             switch (a.Kind)
             {
                 case AttributeKind.Enum:
@@ -645,7 +734,12 @@ namespace KScript.Language.Features
 
                 case AttributeKind.TypeName:
                 case AttributeKind.TypeNames:
-                    return a.Options.Concat(TypeNames(analysis)).Distinct().Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End) }).ToList();
+                {
+                    // A list of types (with: [Tag, ‸]) replaces the word typed; a single type, the whole value.
+                    TextSpan whole = a.Kind == AttributeKind.TypeNames ? replace : TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End);
+                    return a.Options.Concat(TypeNames(analysis)).Distinct().Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = whole })
+                        .Concat(ProjectTypeCompletions(analysis, whole)).ToList();
+                }
 
                 case AttributeKind.ErrorType:
                     var errors = ErrorTypeCompletions(analysis, cursor.Offset, replace);
@@ -706,6 +800,17 @@ namespace KScript.Language.Features
                         // <let type="duration" value="‸">: the values a native type offers.
                         return typed.Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
                     }
+                    if (QuotedOptionCompletions(analysis, cursor) is List<CompletionItem> quotedOptions) return quotedOptions;
+                    if (a.Type != null && a.Kind == AttributeKind.Expression && string.IsNullOrWhiteSpace(before.Substring(0, wordStart))
+                        && AcceptedValues(analysis, a.Type, before.Substring(wordStart)) is { Count: > 0 } accepted)
+                    {
+                        // backoff: ‸ (a duration): the values the type offers, then anything else that gives one.
+                        return accepted.Select((v, i) => new CompletionItem
+                        {
+                            Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation, ReplaceSpan = replace,
+                            FilterText = v.Value, SortText = "000" + i.ToString("D4"),
+                        }).Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
+                    }
                     if (cursor.Region == null && a.Kind == AttributeKind.Template && a.Options.Count > 0)
                     {
                         // Text with fixed words of its own (paper: a4, letter... or any size in quotes) offers those words first.
@@ -724,6 +829,48 @@ namespace KScript.Language.Features
                     }
                     return new List<CompletionItem>();
             }
+        }
+
+        /// <summary><c>paper: 'a‸'</c>: an attribute's fixed words, inside the quotes typed. Null anywhere else.</summary>
+        private List<CompletionItem> QuotedOptionCompletions(DocumentAnalysis analysis, Cursor cursor)
+        {
+            if (!cursor.InAttributeValue || cursor.TagElement == null || cursor.Attribute?.Value is not DecodedText value) return null;
+            ElementInfo info = Catalog.GetElement(cursor.TagElement.Name) ?? Catalog.GetElement(ElementInfo.BareName(cursor.TagElement.Name));
+            if (info?.GetAttribute(cursor.Attribute.Name) is not { Options.Count: > 0 } a || a.Kind is not (AttributeKind.Template or AttributeKind.Expression)) return null;
+            int at = value.FromSource(cursor.Offset);
+            string source = analysis.Source.Text;
+            // The quotes may be the value's own ('a4' read as a4) or part of it.
+            int s0 = value.ToSource(0);
+            bool quotedOutside = s0 > 0 && source[s0 - 1] is '\'' or '"' && at >= 0 && value.Value.Substring(0, Math.Min(at, value.Value.Length)).All(c => char.IsLetterOrDigit(c) || c is '_' or '-');
+            (int Start, int End)? word = quotedOutside ? (0, WordEnd(value.Value, at)) : QuotedWordAt(value, at);
+            if (word is not (int start, int end)) return null;
+            TextSpan inQuotes = TextSpan.FromBounds(value.ToSource(start), value.ToSource(end));
+            return a.Options.Select((o, i) => new CompletionItem
+            {
+                Label = o, Kind = CompletionKind.Value, Detail = a.Name, ReplaceSpan = inQuotes, FilterText = o,
+                SortText = i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
+            }).ToList();
+        }
+
+        private static int WordEnd(string text, int index)
+        {
+            while (index < text.Length && (char.IsLetterOrDigit(text[index]) || text[index] is '_' or '-')) index++;
+            return index;
+        }
+
+        /// <summary>The word at <paramref name="index"/> when it is inside a quoted value (<c>'a‸'</c>), as local bounds; null otherwise.</summary>
+        private static (int Start, int End)? QuotedWordAt(DecodedText value, int index)
+        {
+            string text = value.Value;
+            if (index < 0 || index > text.Length) return null;
+            int start = index, end = index;
+            while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] is '_' or '-')) start--;
+            while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] is '_' or '-')) end++;
+            if (start == 0 || text[start - 1] is not ('\'' or '"')) return null;
+            // Only the first quote of the value: the caret is in quoted text, not after a closed string.
+            // (a quoted value in a .kscript call reads as {'a4'}.)
+            if (text.Substring(0, start - 1).Trim() is not ("" or "{")) return null;
+            return (start, end);
         }
 
         /// <summary>The error types for a catch, throw, extends or expect_error: declared ones first, then the built-ins.</summary>
@@ -989,6 +1136,10 @@ namespace KScript.Language.Features
             if (before == '$')
             {
                 return VariableCompletions(analysis, offset, replace, withSigil: false);
+            }
+            if (before is '(' or '[' or ',' or ' ' or ':' && FieldArgumentCompletions(analysis, region, index) is { Count: > 0 } fieldNames)
+            {
+                return fieldNames;
             }
             if (before == '@' && wordStart >= 2 && Lexer.IsIdentChar(text[wordStart - 2]))
             {
@@ -1365,13 +1516,17 @@ namespace KScript.Language.Features
         /// <summary>The fields of a value: a map's keys or a record's fields, and the ones its type has (<c>$response.status</c>).</summary>
         private List<CompletionItem> FieldItems(DocumentAnalysis analysis, TypeShape shape, TextSpan replace)
         {
-            List<CompletionItem> items = shape.Fields.Values.Where(f => InsideType(analysis, f.PrivateTo, replace.Start)).Select(f => new CompletionItem
+            // The fields in the order they are declared, the ones the database fills in (id, the timestamps) after them.
+            int order = 0;
+            List<CompletionItem> items = shape.Fields.Values.Where(f => InsideType(analysis, f.PrivateTo, replace.Start))
+                .OrderBy(f => DataColumns.IsGenerated(f) ? 1 : 0).Select(f => new CompletionItem
             {
                 Label = f.Name,
                 Kind = CompletionKind.Field,
                 Detail = f.Shape.Display(),
                 Documentation = f.Description,
                 ReplaceSpan = replace,
+                SortText = "0" + (order++).ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
             }).ToList();
             foreach (string type in new[] { shape.Kind, shape.Type })
             {
@@ -1514,6 +1669,22 @@ namespace KScript.Language.Features
                 replace = TextSpan.FromBounds(start, token.Error == null ? token.Span.End : offset);
                 quoted = true;
             }
+            else if ((expected == null || typed.StartsWith('\'') || typed.StartsWith('"')) && (analysis.Markup.Syntax != SourceSyntax.Code || analysis.MarkupAt(offset) != analysis.Markup)
+                && analysis.RegionAt(offset) is ExpressionRegion region && region.Source.FromSource(offset) is int local and >= 0)
+            {
+                // test="$status == '‸'": a string inside an expression in a markup attribute.
+                var lexer = new Lexer(region.Source.Value, 0, region.Source.Value.Length);
+                for (Token t = lexer.Next(); t.Kind != TokenKind.EndOfInput && t.Span.Start < local; t = lexer.Next())
+                {
+                    if (t.Kind != TokenKind.String || !(local < t.Span.End || t.Error != null && local == t.Span.End)) continue;
+                    start = region.Source.ToSource(t.Span.Start);
+                    expected = ExpectedSlotAt(analysis, start);
+                    typed = region.Source.Value.Substring(t.Span.Start + 1, local - t.Span.Start - 1);
+                    replace = TextSpan.FromBounds(start, region.Source.ToSource(t.Error == null ? t.Span.End : local));
+                    quoted = true;
+                    break;
+                }
+            }
             if (expected is not ExpectedValueSlot slot || (!quoted && typed.Length > 0 && typed[0] is '$' or '@')) return null;
             List<CompletionItem> items = ValueItems(analysis, slot, typed, replace, quoted);
             if (quoted) return items;
@@ -1572,15 +1743,17 @@ namespace KScript.Language.Features
             }
             var accepted = slot.Values != null && EnumValuesOf(analysis, name) == null
                 ? slot.Values.Select(v => new KScript.Runtime.NativeValueSuggestion(v)).ToList() : AcceptedValues(analysis, slot.Type, typed);
+            // A value given already quoted ('posts', for @view(‸)) is shown and filtered without its quotes.
+            static string Bare(string v) => v.Length >= 2 && v[0] == '\'' && v[^1] == '\'' ? v[1..^1] : v;
             return accepted.Select((v, i) => new CompletionItem
             {
-                Label = v.Value,
+                Label = Bare(v.Value),
                 Kind = CompletionKind.Value,
                 Detail = v.Detail ?? name,
                 Documentation = v.Documentation ?? $"A value {name} accepts.",
-                InsertText = Insertion(v.Value),
+                InsertText = Bare(v.Value) != v.Value ? v.Value : Insertion(v.Value),
                 ReplaceSpan = replace,
-                FilterText = v.Value,
+                FilterText = Bare(v.Value),
                 SortText = "000" + i.ToString("D4"),
             }).ToList();
         }

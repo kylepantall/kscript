@@ -67,6 +67,66 @@ public sealed class MigrationTests : DataFixture
         Assert.Equal(1, RunStartup());
     }
 
+    [Fact]
+    public void AnEnumColumnCanTakeItsWordsFromAnEnum()
+    {
+        FileOf("types/colour.kscript", "enum Colour { yellow, pink, blue }\n");
+        FileOf("database/migrations/2026_01_01_000000_notes.kscript", """
+            import KScript.Data
+            import "../../types/colour.kscript" as colours
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'colour', type: enum, values: colours.Colour, default: 'yellow')
+              }
+            }
+            """);
+        Ok("migrate");
+        // The column takes the enum's words, and its default is one of them.
+        Assert.Equal("yellow", Keep("""
+            $db->sql("insert into notes (id) values (1)")
+            echo $db->sql("select colour from notes")[0].colour
+            """));
+    }
+
+    [Fact]
+    public void AnEnumColumnsValuesMustNameAnEnum()
+    {
+        FileOf("database/migrations/2026_01_01_000000_notes.kscript", """
+            import KScript.Data
+
+            colour = 'yellow'
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'colour', type: enum, values: Colour)
+              }
+            }
+            """);
+        Failed("migrate");
+    }
+
+    [Fact]
+    public void AnEnumColumnsDefaultMustBeOneOfItsWords()
+    {
+        // The enum lost "yellow" but the migration's default still names it: the migration stops.
+        FileOf("types/colour.kscript", "enum Colour { pink, blue }\n");
+        FileOf("database/migrations/2026_01_01_000000_notes.kscript", """
+            import KScript.Data
+            import "../../types/colour.kscript" as colours
+
+            Migration {
+              CreateTable(name: 'notes') {
+                Field(name: 'id', type: int, key, auto)
+                Field(name: 'colour', type: enum, values: colours.Colour, default: 'yellow')
+              }
+            }
+            """);
+        Assert.Contains("'yellow' isn't one of this column's values: pink, blue", Failed("migrate"));
+    }
+
     private string[] Migrations() =>
         Directory.Exists(Path.Combine(Project, "database", "migrations"))
             ? Directory.GetFiles(Path.Combine(Project, "database", "migrations")).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray()

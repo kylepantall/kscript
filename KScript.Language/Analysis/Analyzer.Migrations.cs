@@ -24,9 +24,39 @@ namespace KScript.Language.Analysis
         private void CheckMigrationColumn(MarkupElement e, ElementInfo info)
         {
             if (!IsMigrationColumn(e, info)) return;
+            CheckColumnValuesEnum(e);
             CheckColumnDefault(e);
             CheckColumnAgainstModel(e);
             if (info.Name == "Field") CheckColumnListedOnce(e);
+        }
+
+        /// <summary>
+        /// <c>values: NoteColor</c> or <c>values: colours.NoteColor</c>: the enum the column takes its words from. The name
+        /// is a use of the enum (hover, go to definition, the import counts as used), and an error when no enum has it.
+        /// </summary>
+        private void CheckColumnValuesEnum(MarkupElement e)
+        {
+            if (e.GetAttribute("values") is not { Value: not null } attr || !ColumnValues.IsEnumName(attr.ValueText)) return;
+            TextSpan span = TrimmedSpan(attr.Value);
+            string text = attr.ValueText.Trim();
+            List<string> words = ColumnValues.Of(e, result.RootScope, out Symbol named, out string member);
+            if (named != null && member != null)
+            {
+                int dot = text.IndexOf('.');
+                result.References.Add(new SymbolReference(named, new TextSpan(span.Start, dot), false, false));
+                ReferenceMember(named, member, new TextSpan(span.Start + dot + 1, member.Length));
+            }
+            else if (named != null)
+            {
+                result.References.Add(new SymbolReference(named, span, false, false));
+            }
+            // An import whose file can't be read yet has no members to check against.
+            if (words != null || named is { Kind: SymbolKind.Import } && named.Shape.Fields.Count == 0) return;
+            string message = named is { Kind: SymbolKind.Import } && member != null
+                ? $"The import '{text.Substring(0, text.IndexOf('.'))}' has no enum '{member}'."
+                : named != null ? $"{text} isn't an enum: values: names an enum (values: NoteColor) or lists the words (values: [low, high])."
+                : $"No enum is named {text} here. Import the file that declares it, or list the words: values: [low, high].";
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, message);
         }
 
         /// <summary><c>default:</c> against the column's type: <c>type: number, default: 'abc'</c>, or an enum default that isn't one of its values.</summary>
@@ -48,7 +78,7 @@ namespace KScript.Language.Analysis
             TextSpan span = TrimmedSpan(attr.Value);
             if (kind == ColumnKind.Enum)
             {
-                List<string> values = NameList.Names(e.GetAttributeValue("values") ?? "");
+                List<string> values = ColumnValues.Of(e, result.RootScope) ?? new List<string>();
                 if (literal is not string word || values.Count == 0 || values.Contains(word, StringComparer.Ordinal)) return;
                 string close = Suggestions.Closest(word, values);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
@@ -90,6 +120,17 @@ namespace KScript.Language.Analysis
                 return;
             }
             if (model.Words == null || e.GetAttribute("values") is not { Value: not null } attr) return;
+            if (ColumnValues.IsEnumName(attr.ValueText))
+            {
+                // values: NoteColor: the enum's words, so it fits the model when they are the same.
+                if (ColumnValues.Of(e, result.RootScope) is not List<string> named) return;
+                string[] lacking = model.Words.Where(w => !named.Contains(w, StringComparer.Ordinal)).ToArray();
+                string[] extra = named.Where(w => !model.Words.Contains(w, StringComparer.Ordinal)).ToArray();
+                if (lacking.Length == 0 && extra.Length == 0) return;
+                Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{attr.ValueText.Trim()} isn't {fieldType}'s values, so {model.Field} can't be stored in it. {fieldType} is: {string.Join(", ", model.Words)}.");
+                return;
+            }
             var listed = new List<string>();
             var suggested = new HashSet<string>(StringComparer.Ordinal);
             foreach ((string word, int start) in NameList.Split(attr.ValueText))

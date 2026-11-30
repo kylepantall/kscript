@@ -8,6 +8,9 @@ namespace KScript.Language.Features
 {
     public sealed partial class LanguageService
     {
+        private static readonly System.Text.RegularExpressions.Regex ExtendsBeforeCaret =
+            new(@"\G(?:\([^()]*\))?\s+extends\s+(?=\w*$)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         private List<CompletionItem> InheritanceCompletionsAt(DocumentAnalysis analysis, int offset)
         {
             if (offset == 0 || analysis.Kind != DocumentKind.Script || analysis.MarkupAt(offset) != analysis.Markup)
@@ -20,11 +23,27 @@ namespace KScript.Language.Features
             bool model = declaration.Name == "model";
             string text = analysis.Source.Text;
             MarkupAttribute attribute = declaration.GetAttribute(model ? "with" : "extends");
-            if (attribute?.Value is not DecodedText value)
+            int start, end;
+            string written;
+            if (attribute?.Value is DecodedText value)
+            {
+                start = value.SourceSpan.Start;
+                end = value.SourceSpan.End;
+                written = value.Value;
+                // model Note extends ‸ {: the empty list starts after the caret, at the brace.
+                if (written.Trim().Length == 0 && offset <= start && string.IsNullOrWhiteSpace(text.Substring(offset, start - offset)))
+                    start = end = offset;
+            }
+            else if (analysis.Markup.Syntax == SourceSyntax.Code && declaration.GetAttribute("name")?.Span.End is int nameEnd && nameEnd <= offset
+                && ExtendsBeforeCaret.Match(text, nameEnd, offset - nameEnd) is { Success: true } keyword)
+            {
+                // model Note extends ‸ before any base is written.
+                start = end = keyword.Index + keyword.Length;
+                written = string.Empty;
+            }
+            else
                 return null;
 
-            int start = value.SourceSpan.Start;
-            int end = value.SourceSpan.End;
             if (offset < start || offset > end &&
                 (analysis.Markup.Syntax != SourceSyntax.Code || !text.AsSpan(end, offset - end).Trim().IsEmpty))
                 return null;
@@ -65,7 +84,7 @@ namespace KScript.Language.Features
             }
 
             var chosen = new HashSet<string>(StringComparer.Ordinal);
-            if (model && Data.ModelComposition.TryReadBases(value.Value, out var bases, out _))
+            if (model && Data.ModelComposition.TryReadBases(written, out var bases, out _))
                 chosen.UnionWith(bases.Select(b => b.Name));
             else if (model)
             {
