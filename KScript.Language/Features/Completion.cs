@@ -56,6 +56,8 @@ namespace KScript.Language.Features
                     return propValues;
                 if (cursor.InAttributeValue && LiveAttributeValues(analysis, cursor) is List<CompletionItem> liveValues)
                     return liveValues;
+                if (cursor.InAttributeValue && HandlerMemberCompletions(analysis, cursor) is List<CompletionItem> members)
+                    return members;
                 if (cursor.InAttributeValue && ShorthandCompletions(analysis, cursor) is List<CompletionItem> shorthands)
                 {
                     // At the start of a handler, statements and calls fit too; after a shorthand's comma only shorthands do.
@@ -75,7 +77,7 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
-            if (declarationOptions == null && !typedField && (trigger == "(" || trigger == ",") && !items.Any(i => i.Kind is CompletionKind.Parameter or CompletionKind.Value or CompletionKind.Attribute
+            if (declarationOptions == null && !typedField && (trigger == "(" || trigger == ",") && !items.Any(i => i.Kind is CompletionKind.Parameter or CompletionKind.Value or CompletionKind.Attribute or CompletionKind.Field
                 || (i.Kind == CompletionKind.Keyword && i.Detail == "flag")))
             {
                 return new List<CompletionItem>();
@@ -984,7 +986,18 @@ namespace KScript.Language.Features
                 return MethodCompletions(analysis, region, p - 2, replace, pipe: true);
             }
 
+            if (AfterWord(text, wordStart, "catch"))
+            {
+                // $x catch ‸ => ...: only an error type can go here.
+                return ErrorTypeCompletions(analysis, offset, replace);
+            }
+
             List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel);
+            if (parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
+            {
+                // Link(‸): a record is made from its fields by name, so the fields are what goes here.
+                return parameterNames;
+            }
             List<CompletionItem> namedValues = NamedValueCompletions(analysis, region, wordStart, replace, out bool namedModel);
             bool preferModels = positionalModel || namedModel;
             List<CompletionItem> start = ExpressionStartCompletions(analysis, offset, replace, template: false, preferModels: preferModels);
@@ -994,6 +1007,25 @@ namespace KScript.Language.Features
             start.InsertRange(0, WordArgumentCompletions(analysis, region, wordStart, replace));
             start.InsertRange(0, ListItemCompletions(analysis, region, wordStart, replace));
             return preferModels ? start.OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal).ToList() : start;
+        }
+
+        /// <summary>True when the word before <paramref name="wordStart"/> (past spaces) is <paramref name="word"/>.</summary>
+        private static bool AfterWord(string text, int wordStart, string word)
+        {
+            int end = wordStart;
+            while (end > 0 && text[end - 1] is ' ' or '\t') end--;
+            if (end == wordStart || end < word.Length || string.CompareOrdinal(text, end - word.Length, word, 0, word.Length) != 0) return false;
+            int before = end - word.Length;
+            return before == 0 || !Lexer.IsIdentChar(text[before - 1]) && text[before - 1] != '$' && text[before - 1] != '>';
+        }
+
+        /// <summary>True when the argument at the index is in a record type's constructor call: <c>Link(‸)</c>.</summary>
+        private static bool RecordConstructorAt(DocumentAnalysis analysis, ExpressionRegion region, int index)
+        {
+            if (InnermostCall(region, index).Node is not CallNode { Callee: IdentifierNode id }) return false;
+            int offset = region.Source.ToSource(id.Span.Start);
+            return analysis.ScopeAt(offset).Lookup(id.Name, offset) is Symbol { EnumValues: null } type && type.Shape.Type == KType.Type
+                && type.Shape.Kind != KType.Model && type.Shape.Instance is { RefinementBase: null, Fields.Count: > 0 };
         }
 
         private List<CompletionItem> ExpressionStartCompletions(DocumentAnalysis analysis, int offset, TextSpan replace, bool template, bool preferModels = false)
@@ -1252,6 +1284,7 @@ namespace KScript.Language.Features
                     IsSnippet = !existingArguments,
                     ReplaceSpan = replace,
                     SortText = m.Deprecated != null ? "9" + m.Name
+                        : receiver.Kind != null && m.ReceiverType == receiver.Kind ? "0!" + Ranking.Method(m.ReceiverType, m.Name)
                         : receiver.Type == KType.Any || m.ReceiverType == receiver.Type || m.ReceiverType == TypeInference.TypedListReceiver(receiver) ? "0" + Ranking.Method(m.ReceiverType, m.Name)
                         : (m.ReceiverType == KType.Any ? "1" : "2") + m.Name,
                 }).ToList();

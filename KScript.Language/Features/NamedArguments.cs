@@ -111,6 +111,21 @@ namespace KScript.Language.Features
                 });
             }
 
+            // Link(id: ..., label: ..., url: ...): a record type made from its fields, each passed by name.
+            void AddRecordConstructor(string name, TypeShape record)
+            {
+                var fields = record.Fields.Values.Where(f => !f.OwnState && f.PrivateTo == null).ToList();
+                var parameters = fields.Select(f => ($"{f.Name}: {f.ValueType ?? f.Shape.Display()}", f.Description)).ToList();
+                signatures.Add(new SignatureInfo
+                {
+                    Label = $"{name}({string.Join(", ", parameters.Select(p => p.Item1))})",
+                    Documentation = $"Makes a {name} from its fields, each passed by name.",
+                    Parameters = parameters,
+                    Details = fields.Select(f => (f.Name, f.Shape?.ValueChoices, f.Shape?.Type == KType.Bool)).ToList(),
+                    ParameterTypes = fields.Select(f => f.ValueType).ToList(),
+                });
+            }
+
             void AddMethods(TypeShape receiver, string name)
             {
                 if (analysis.DeclaredMethod(receiver, name) is Symbol declaration)
@@ -188,6 +203,11 @@ namespace KScript.Language.Features
                     else if (fn?.Shape.Type == KType.ErrorType)
                     {
                         AddErrorConstructor(id.Name, fn.Shape.Instance);
+                    }
+                    else if (fn != null && fn.EnumValues == null && fn.Shape.Type == KType.Type && fn.Shape.Kind != KType.Model
+                        && fn.Shape.Instance is { RefinementBase: null, Fields.Count: > 0 } record)
+                    {
+                        AddRecordConstructor(id.Name, record);
                     }
                     else if (fn == null && pipe == null && KScript.Runtime.ErrorTypes.BuiltIn.TryGetValue(id.Name, out var error)
                         && error.Name == id.Name)
@@ -348,7 +368,7 @@ namespace KScript.Language.Features
                     bool filled = group < 0 && (groups == null ? i : Enumerable.Range(0, i).Count(j => groups[j] < 0)) < positional;
                     // Once one member of a group is written, the others aren't offered: the call takes one of them.
                     bool sibling = group >= 0 && Enumerable.Range(0, groups.Count).Any(j => j != i && groups[j] == group && named.Contains(ParameterName(signature.Parameters[j].Label)));
-                    if (name.Length == 0 || label.EndsWith("...", StringComparison.Ordinal) || filled || sibling || named.Contains(name) || !seen.Add(name))
+                    if (name.Length == 0 || label.Split(':')[0].TrimEnd().EndsWith("...", StringComparison.Ordinal) || filled || sibling || named.Contains(name) || !seen.Add(name))
                     {
                         continue;
                     }
@@ -396,9 +416,13 @@ namespace KScript.Language.Features
             {
                 return items;
             }
-            foreach (FieldInfo field in record.Fields.Values)
+            // The fields as the model declares them, then the ones the database fills in (id, the timestamps).
+            int order = 0;
+            foreach (FieldInfo field in record.Fields.Values.OrderBy(f => DataColumns.IsGenerated(f) ? 1 : 0))
             {
-                if (named.Contains(field.Name) || relations != DataColumns.IsRelation(field) || asNamed && SetsFields(m.Name) && DataColumns.IsGenerated(field))
+                order++;
+                if (named.Contains(field.Name) || relations != DataColumns.IsRelation(field) || asNamed && SetsFields(m.Name) && DataColumns.IsGenerated(field)
+                    || asNamed && field.Generated && field.Name.EndsWith("_count", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -411,7 +435,7 @@ namespace KScript.Language.Features
                     InsertText = asNamed ? field.Name + ": " : field.Name,
                     FilterText = field.Name,
                     ReplaceSpan = replace,
-                    SortText = "000" + field.Name,
+                    SortText = "000!" + order.ToString("D3"),
                 });
             }
             return items;

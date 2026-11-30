@@ -22,6 +22,7 @@ namespace KScript.Language.Features
             [KType.Map] = new[] { "keys", "values", "has", "get", "set", "merge" },
             [KType.Number] = new[] { "round", "format", "abs", "floor", "ceil" },
             [KType.Date] = new[] { "format", "add_days", "add_months", "iso" },
+            [KType.Record] = new[] { "update", "save", "delete", "fresh", "is_dirty" },
         };
 
         /// <summary>A sort key that puts the names of <paramref name="common"/> first, in its order, and the rest after by name.</summary>

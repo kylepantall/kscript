@@ -232,6 +232,7 @@ namespace KScript.Language.Features
                 };
             }
             List<CompletionItem> items = CodeStatementItems(analysis, parent, previous, replace, followOn: false);
+            items.RemoveAll(i => !FitsInBlock(parent, i.Label));
             if (StepsHolder(parent) != null)
             {
                 // Migration { } and CreateTable { } hold only their steps: no variables, consts or commands.
@@ -261,6 +262,24 @@ namespace KScript.Language.Features
             items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
             items.AddRange(ProjectTypeCompletions(analysis, replace));
             return items;
+        }
+
+        /// <summary>File-level declarations only open a file; a route block holds routes; a test holds the steps of one test.</summary>
+        private static readonly HashSet<string> FileLevelOnly = new HashSet<string>(StringComparer.Ordinal) { "import", "Migration", "Routes", "test", "describe" };
+        private static readonly HashSet<string> Declarations = new HashSet<string>(StringComparer.Ordinal) { "model", "enum", "type", "extend", "error", "event" };
+
+        private bool FitsInBlock(MarkupElement parent, string name)
+        {
+            // Only a block of statements inside the file holds statements: the file's own lines take anything.
+            if (parent?.Parent == null || Catalog.GetElement(parent.Name)?.Content != ContentKind.Statements) return true;
+            if (parent.Name is "Routes" or "Group")
+            {
+                ElementInfo e = Catalog.GetElement(name);
+                return name == "fn" || e?.MustBeInside?.Any(m => m is "Routes" or "Group") == true;
+            }
+            if (name is "test" or "describe") return parent.Name == "describe";
+            if (FileLevelOnly.Contains(name)) return false;
+            return !Declarations.Contains(name) || parent.Name is "type" or "model" or "error" or "event";
         }
 
         private List<CompletionItem> FollowOnCompletions(DocumentAnalysis analysis, int wordStart, int offset)
