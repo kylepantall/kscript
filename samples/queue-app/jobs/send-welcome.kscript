@@ -12,11 +12,11 @@ job SendWelcome(
   name?: string
 
   fn handle() {
-    echo "Welcome email to {$name ?? 'a new user'} <{$email}> (attempt \
+    echo "Welcome email to {.name ?? 'a new user'} <{.email}> (attempt \
       {$job.attempt} of {$job.tries})"
   }
 
   fn failed(err) {
-    echo "Couldn't welcome user {$user_id}: {$err.cause.message}"
+    echo "Couldn't welcome user {.user_id}: {$err.cause.message}"
   }
 }

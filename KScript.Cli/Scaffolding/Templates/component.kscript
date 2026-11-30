@@ -40,13 +40,13 @@ type {{ pascal }}{{ component_suffix }} extends Component {
     Box(padding: 8) {
 {{#if record_input}}
 {{#each fields}}
-      Text "{${{ record_var }}.{{ item }}}"
+      Text "{.{{ record_var }}.{{ item }}}"
 {{else}}
-      Text(weight: bold) "{{ title }} {${{ record_var }}.{{ model_key }}}"
+      Text(weight: bold) "{{ title }} {.{{ record_var }}.{{ model_key }}}"
 {{/each}}
 {{/if}}
 {{#each props}}
-      Text "{${{ item | var }}}"
+      Text "{.{{ item | var }}}"
 {{/each}}
 {{#unless record_input}}
 {{#unless props}}
@@ -62,13 +62,13 @@ type {{ pascal }}{{ component_suffix }} extends Component {
   fn render(terminal) {
 {{#if record_input}}
 {{#each fields}}
-    echo "{${{ record_var }}.{{ item }}}"
+    echo "{.{{ record_var }}.{{ item }}}"
 {{else}}
-    echo "{{ title }} {${{ record_var }}.{{ model_key }}}"
+    echo "{{ title }} {.{{ record_var }}.{{ model_key }}}"
 {{/each}}
 {{/if}}
 {{#each props}}
-    echo "{${{ item | var }}}"
+    echo "{.{{ item | var }}}"
 {{/each}}
 {{#unless record_input}}
 {{#unless props}}
@@ -84,11 +84,11 @@ type {{ pascal }}{{ component_suffix }} extends Component {
     Section(title: "{{ title }}") {
 {{#if record_input}}
 {{#each fields}}
-      Paragraph "{${{ record_var }}.{{ item }}}"
+      Paragraph "{.{{ record_var }}.{{ item }}}"
 {{/each}}
 {{/if}}
 {{#each props}}
-      Paragraph "{${{ item | var }}}"
+      Paragraph "{.{{ item | var }}}"
 {{/each}}
       slot
     }

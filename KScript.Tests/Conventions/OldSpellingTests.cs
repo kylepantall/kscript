@@ -91,6 +91,22 @@ public class OldSpellingTests
     }
 
     [Fact]
+    public void InsideItsMethodsARecordsFieldsAreWrittenWithADot()
+    {
+        const string old = "type Counter {\n  count: int = 0\n  name: string = ''\n\n  fn add() {\n    count += 1\n    this.name = 'x'\n    return \"{$name} {$count}\"\n  }\n\n  fn me() => $this\n}\n\necho Counter()->add()\n";
+        List<Diagnostic> found = Analyzer.Analyze(old, "test.kscript").Diagnostics.Where(d => d.Code == DiagnosticCodes.OneSpelling).ToList();
+        Assert.Equal(4, found.Count);
+        Assert.All(found, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+
+        // kscript check --fix writes each with a dot; $this, the whole record, stays.
+        string now = Fixer.Apply(old, "test.kscript").Text;
+        Assert.Contains("    .count += 1\n    .name = 'x'\n    return \"{.name} {.count}\"", now);
+        Assert.Contains("fn me() => $this", now);
+        Assert.DoesNotContain(Analyzer.Analyze(now, "test.kscript").Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("x 1\n", ScriptRunner.Run(now, path: TestPath));
+    }
+
+    [Fact]
     public void XmlKeepsItsOwnForms()
     {
         // Comparison words, comma lists in attributes and yes/no are how XML writes them.

@@ -60,7 +60,7 @@ model Post {
   title: string
   body: string
 
-  fn excerpt() => $body->truncate(80)
+  fn excerpt() => .body->truncate(80)
 }
 ```
 
@@ -427,7 +427,7 @@ model Post extends Timestamps {
   is_pinned: bool = false
 
   fn saving() {
-    this.slug = $title->lower()->replace(' ', '-')
+    .slug = .title->lower()->replace(' ', '-')
   }
 
   fn deleting() {

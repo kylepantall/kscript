@@ -636,7 +636,7 @@ type Point {
     x: number,
     y: number = 0,
   }) {
-    length = ($x * $x + $y * $y)->sqrt()
+    .length = (.x * .x + .y * .y)->sqrt()
   }
 
   length: number
@@ -657,7 +657,7 @@ An input whose type is a [model](data.md) can default to the record the route ho
 ```kscript
 type PostSummary {
   construct({ post: Post = @inject() }) {
-    words = $post.body->split(' ')->count()
+    .words = .post.body->split(' ')->count()
   }
 
   words: int
@@ -680,14 +680,14 @@ Put `private` in front of a field or a method to keep it to the type. Only the t
 ```kscript
 type Counter {
   construct({ start: int = 0 }) {
-    count = $start
+    .count = .start
   }
 
   private count: int
 
-  private fn doubled() => $count * 2
+  private fn doubled() => .count * 2
 
-  fn total() => $this->doubled() + $count
+  fn total() => $this->doubled() + .count
 }
 
 counter = Counter(start: 2)
@@ -720,7 +720,7 @@ type Dimensions {
   height_unit: Unit
   width: number
   width_unit: Unit
-  fn width_in(unit: Unit) => @convert_length($width, $width_unit, $unit)
+  fn width_in(unit: Unit) => @convert_length(.width, .width_unit, $unit)
 }
 
 size: Dimensions = H4cmW12in

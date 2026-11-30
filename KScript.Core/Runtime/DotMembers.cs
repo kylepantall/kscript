@@ -46,7 +46,8 @@ namespace KScript.Runtime
         internal static object ForType(object value, TypeRef type, Scope scope, Module module)
         {
             if (value is not DotMember dot) return value;
-            if (type == null || type.ListDepth == 0 && type.Name is "fn" or "any") return dot;
+            if (type == null || type.ListDepth == 0 && type.Name == "any") return dot.OnThis ? dot.Resolve() : dot;
+            if (type.ListDepth == 0 && type.Name == "fn") return dot;
             if (dot.Node.IsBareDot && type.ListDepth == 0 && !type.IsBuiltIn && type.Inline == null
                 && Shapes.TryResolve(type, scope, module) is EnumType e && e.ContainsKey(dot.Node.DotName))
                 return dot.Node.DotName;
@@ -57,10 +58,12 @@ namespace KScript.Runtime
         /// A <see cref="DotMember"/> argument once its parameter is known: kept as the function for a function
         /// parameter, the word for an enum one that has it, otherwise resolved as <see cref="Resolve"/> does.
         /// </summary>
-        internal static object ForParameter(object value, bool takesFunction, IReadOnlyCollection<string> words)
+        internal static object ForParameter(object value, bool takesFunction, IReadOnlyCollection<string> words, bool mayTakeFunction = false)
         {
             if (value is not DotMember dot) return value;
             if (takesFunction) return dot;
+            // An untyped parameter takes the record's own member inside its method, and a function elsewhere.
+            if (mayTakeFunction) return dot.OnThis ? dot.Resolve() : dot;
             if (words is { Count: > 0 } && dot.Node.IsBareDot) return dot.Node.DotName;
             return dot.Resolve();
         }
@@ -89,6 +92,10 @@ namespace KScript.Runtime
         public string Name => Function.Name;
 
         public object Call(CallContext call) => Function.Call(call);
+
+        /// <summary>True inside a method whose record has this member (or a value that isn't a record, in an extend).</summary>
+        internal bool OnThis => scope.TryGet("this", out object self) && self != null
+            && (self is not Record record || DotMembers.HasMember(interpreter, record, Node.DotName));
 
         /// <summary>The value where no function is wanted: the record's member, or the word.</summary>
         internal object Resolve() => DotMembers.Resolve(interpreter, Node, scope, context);

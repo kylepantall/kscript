@@ -9,7 +9,7 @@ type Dimensions {
   height_unit: Unit
   width: number
   width_unit: Unit
-  fn width_in(unit: Unit) => @convert_length($width, $width_unit, $unit)
+  fn width_in(unit: Unit) => @convert_length(.width, .width_unit, $unit)
 }
 
 size: Dimensions = H4cmW12in

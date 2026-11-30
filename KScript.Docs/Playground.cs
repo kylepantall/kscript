@@ -177,7 +177,9 @@ namespace KScript.Docs
             {
                 var xml = MarkupParser.Parse(AsScript(code, "xml"), DocumentKind.Script);
                 if (xml.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return null;
-                return ScriptConverter.ToCode(xml, nameList: LanguageCatalog.Default.IsNameList).Text?.TrimEnd() + "\n";
+                string converted = ScriptConverter.ToCode(xml, nameList: LanguageCatalog.Default.IsNameList).Text?.TrimEnd() + "\n";
+                // XML methods read fields as $title; in .kscript they are .title.
+                return KScript.Language.Analysis.Fixer.OwnFields(converted, "example.kscript");
             }
             var parsed = CodeParser.Parse(code);
             if (parsed.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return null;

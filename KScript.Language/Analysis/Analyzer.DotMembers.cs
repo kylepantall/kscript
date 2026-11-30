@@ -163,6 +163,13 @@ namespace KScript.Language.Analysis
                     $"'{slot.Name}' takes a list of {listOf.Name}: write them in brackets, [.{(dot.IsBareDot ? dot.DotName : listOf.EnumValues.FirstOrDefault())}].");
                 return;
             }
+            // An untyped parameter (@format_number(.amount, 2)) takes the record's own member inside its method.
+            if (MayTakeFunction(slot) && ThisAt(scope, at) is TypeShape own && dot.DotName != null
+                && (own.Fields.Count == 0 && own.Methods.Count == 0 || own.Fields.ContainsKey(dot.DotName) || own.Methods.ContainsKey(dot.DotName) || result.DeclaredMethod(own, dot.DotName) != null))
+            {
+                AnalyzeOnThis(dot, region, scope, own);
+                return;
+            }
             if (TakesFunction(slot))
             {
                 result.DotSlots[at] = new DotSlot(null, null, TypeShape.Unknown, Item: true);
@@ -176,6 +183,9 @@ namespace KScript.Language.Analysis
             }
             ReportNeedsType(dot, region, scope, $"'{slot.Name}' is {type}, which has no members to pick from.");
         }
+
+        private static bool MayTakeFunction(ParameterSlot slot) =>
+            slot.FunctionSignature == null && !slot.OptionalNativeCallback && (slot.Type == null || slot.Type == KType.Any);
 
         private static bool TakesFunction(ParameterSlot slot) =>
             slot.FunctionSignature != null || slot.OptionalNativeCallback || slot.Type == null

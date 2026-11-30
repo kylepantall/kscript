@@ -184,7 +184,7 @@ type NoteCard extends Component {
     title: string,
     open: bool = false,
   }) {
-    heading = $title->upper()
+    .heading = .title->upper()
   }
 
   heading: string
@@ -300,8 +300,8 @@ type CommentThread extends Component {
   draft: Draft = Draft({ })
 
   fn add() {
-    Comment->create(post_id: $post_id, body: $draft.body)
-    draft = Draft({ })
+    Comment->create(post_id: .post_id, body: .draft.body)
+    .draft = Draft({ })
   }
 
   fn render() {
@@ -344,18 +344,18 @@ type NoteCard extends Component {
   fn render() {
     Box(padding: 8, border: "#334155") {
       Row(gap: 8) {
-        Text(weight: bold) "{$title}"
-        Button(toggle: $open) "{ $open ? 'Hide' : 'Show' }"
+        Text(weight: bold) "{.title}"
+        Button(toggle: $open) "{ .open ? 'Hide' : 'Show' }"
       }
-      if $open {
-        Text(wrap) "{$body}"
+      if .open {
+        Text(wrap) "{.body}"
         slot
       }
     }
   }
 
   fn render(terminal) {
-    echo "* {$title}: {$body}"
+    echo "* {.title}: {.body}"
     slot
   }
 }
@@ -405,7 +405,7 @@ type Panel extends Component {
   construct({ heading: string })
 
   fn render() {
-    Section(title: "{$heading}") {
+    Section(title: "{.heading}") {
       slot
     }
   }

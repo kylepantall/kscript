@@ -4,16 +4,16 @@ type Counter {
   shown => "{$label}: {$n}"
 
   fn add() {
-    n += 1
+    .n += 1
   }
 
   fn add_by(step: int) {
-    n = $n + $step
-    return $n
+    .n = .n + $step
+    return .n
   }
 
   fn rename(to: any) {
-    label = $to
+    .label = $to
   }
 }
 
