@@ -444,6 +444,8 @@ namespace KScript.Language.Tests
                 .Single(i => i.Label.TrimStart('@').StartsWith("file_users", StringComparison.Ordinal));
             Assert.Contains(bare.AdditionalEdits, e => e.NewText.Contains("import KScript.Auth", StringComparison.Ordinal));
             TestHelpers.AssertClean(Code("import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_users() {\n      @db('users')->insert({ id: $account.id, password: $account.password_hash })\n    }\n  }\n}\n"));
+            // In the loop .id is the account's.
+            TestHelpers.AssertClean(Code("import KScript.Data\nimport KScript.Auth\n\nMigration {\n  Run {\n    for account in @file_users() {\n      @db('users')->insert({ id: .id, password: .password_hash })\n    }\n  }\n}\n"));
 
             DocumentAnalysis xml = TestHelpers.WithoutUnused(Analyzer.Analyze(
                 "<kscript><import package=\"KScript.Data\" /><Migration><Run><do>@db('posts')->update(views: 0)</do></Run></Migration></kscript>",

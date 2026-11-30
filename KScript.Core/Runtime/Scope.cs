@@ -147,7 +147,8 @@ namespace KScript.Runtime
         {
             get
             {
-                lock (vars) return vars.Select(entry => entry.Value is FieldBinding binding
+                // A name with a space (the loop item .name reads) can't be written, so it isn't listed.
+                lock (vars) return vars.Where(entry => !entry.Key.Contains(' ')).Select(entry => entry.Value is FieldBinding binding
                     ? new KeyValuePair<string, object>(entry.Key, binding.Value) : entry).ToList();
             }
         }
@@ -162,7 +163,7 @@ namespace KScript.Runtime
                 lock (s.vars) keys = s.vars.Keys.ToList();
                 foreach (string k in keys)
                 {
-                    if (seen.Add(k)) yield return k;
+                    if (!k.Contains(' ') && seen.Add(k)) yield return k;
                 }
             }
         }
