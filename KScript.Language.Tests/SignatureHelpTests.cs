@@ -32,16 +32,16 @@ namespace KScript.Language.Tests
 
         [Theory]
         [InlineData("log(‸)", "level?: trace|debug|info|warn|error|fatal")]
-        [InlineData("log(level: warn, ‸)", "message?: text")]
-        [InlineData("log(level: warn, message: 'a', ‸)", "category?: text")]
-        [InlineData("log(category: ‸) \"a\"", "category?: text")]
+        [InlineData("log(level: warn, ‸)", "message?: string")]
+        [InlineData("log(level: warn, message: 'a', ‸)", "category?: string")]
+        [InlineData("log(category: ‸) \"a\"", "category?: string")]
         [InlineData("log(category: 'x', level: ‸)", "level?: trace|debug|info|warn|error|fatal")]
         [InlineData("fn f() {\n  log(fields: { a: 1, b: 2 }, ‸)\n}", "level?: trace|debug|info|warn|error|fatal")]
         [InlineData("wait(‸)", "duration: duration")]
         public void StatementsShowTheirAttributesAsParameters(string code, string active)
         {
             SignatureHelpResult help = Help(code);
-            Assert.StartsWith("log(level?: trace|debug|info|warn|error|fatal, message?: text,", Help("log(‸)").Signatures.Single().Label);
+            Assert.StartsWith("log(level?: trace|debug|info|warn|error|fatal, message?: string,", Help("log(‸)").Signatures.Single().Label);
             Assert.Equal(active, ActiveLabel(help));
             Assert.NotNull(help.Signatures.Single().Documentation);
         }

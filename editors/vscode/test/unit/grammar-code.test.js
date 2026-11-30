@@ -416,3 +416,25 @@ test('named arguments, column types, flags, text and natives each get their own 
   assert.doesNotMatch(scopeOf(tokens, 'hello'), /native/);
   assert.doesNotMatch(scopeOf(tokens, 'type'), /support\.type/);
 });
+
+test('words in a list argument are values, not flags, and type: enum is a column type', async () => {
+  const tokens = tokenize(await load(), [
+    'Field(',
+    "  name: 'color',",
+    '  type: enum,',
+    '  values: [yellow, pink, blue,',
+    '    green, orange],',
+    "  default: 'yellow'",
+    ')',
+    'Field(name: \'id\', type: int, key, auto)',
+    'Index(columns: [owner, title])',
+    'enum NoteColor { yellow, pink }',
+  ].join('\n'));
+  for (const word of ['yellow', 'pink', 'blue', 'green', 'orange', 'owner', 'title']) {
+    assert.doesNotMatch(scopeOf(tokens, word), /flag/, word);
+  }
+  assert.match(scopeOf(tokens, 'enum'), /support\.type\.builtin\.kscript/);
+  assert.doesNotMatch(scopeOf(tokens, 'enum', 1), /support\.type/);
+  assert.match(scopeOf(tokens, 'key'), /entity\.other\.attribute-name\.flag\.kscript/);
+  assert.match(scopeOf(tokens, 'auto'), /entity\.other\.attribute-name\.flag\.kscript/);
+});

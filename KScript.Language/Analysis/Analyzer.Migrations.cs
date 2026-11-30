@@ -26,6 +26,7 @@ namespace KScript.Language.Analysis
             if (!IsMigrationColumn(e, info)) return;
             CheckColumnDefault(e);
             CheckColumnReference(e, info);
+            CheckColumnAgainstModel(e);
             if (info.Name == "Field") CheckColumnListedOnce(e);
         }
 
@@ -67,6 +68,56 @@ namespace KScript.Language.Analysis
             if (problem == null) return;
             string shown = literal switch { string s => $"'{s}'", bool b => b ? "true" : "false", _ => Convert.ToString(literal, CultureInfo.InvariantCulture) };
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"The default {shown} doesn't fit: {problem}");
+        }
+
+        /// <summary>
+        /// A migration column against the model field it stores: <c>type:</c> must be the column type the field needs
+        /// (<c>x: number</c> is <c>type: number</c>), and an enum column's <c>values:</c> must be the field's enum's values
+        /// (<c>color: NoteColor</c>). Not when a later migration on disk changes the column again: that one decides.
+        /// The models are read from disk, the migration as it is being edited.
+        /// </summary>
+        private void CheckColumnAgainstModel(MarkupElement e)
+        {
+            if (directory == null || !result.ReadsDisk || result.Path == null) return;
+            string table = ElementInfo.BareName(e.Name) == "Field"
+                ? (e.Parent is MarkupElement { } around && ElementInfo.BareName(around.Name) == "CreateTable" ? ColumnNames.Unquote(around.GetAttributeValue("name")) : null)
+                : ColumnNames.Unquote(e.GetAttributeValue("table"));
+            string column = ColumnNames.Unquote(e.GetAttributeValue("name"));
+            if (table == null || column == null || Drift.ModelColumnFor(directory, table, column) is not ModelColumn model) return;
+            if (Drift.LastWriterOf(directory, table, column) is string writer
+                && string.CompareOrdinal(Path.GetFileName(writer), Path.GetFileName(result.Path)) > 0) return;
+            // number(min: 0) is shown as number: the rules don't change the column.
+            string fieldType = model.FieldType is string t && t.IndexOf('(') is int open and > 0 ? t.Substring(0, open) + t.Substring(t.LastIndexOf(')') + 1) : model.FieldType ?? model.Type;
+            if (e.GetAttribute("type") is { Value: not null } typeAttr && ColumnNames.Unquote(typeAttr.ValueText) is string written
+                && ColumnSpec.KindOf(written) != null && model.Type != null && written != model.Type)
+            {
+                TextSpan span = TrimmedSpan(typeAttr.Value);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{model.Field} is {fieldType}, so its column is type: {model.Type}, not {written}.",
+                    new[] { new QuickFix($"Change to {model.Type}", new TextChange(span, model.Type)) });
+                return;
+            }
+            if (model.Words == null || e.GetAttribute("values") is not { Value: not null } attr) return;
+            var listed = new List<string>();
+            var suggested = new HashSet<string>(StringComparer.Ordinal);
+            foreach ((string word, int start) in NameList.Split(attr.ValueText))
+            {
+                listed.Add(word);
+                if (model.Words.Contains(word, StringComparer.Ordinal)) continue;
+                TextSpan span = attr.Value.ToSource(new TextSpan(start, word.Length));
+                string close = Suggestions.Closest(word, model.Words.ToArray());
+                if (close != null) suggested.Add(close);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"'{word}' isn't a {fieldType} value, so {model.Field} can't hold it. {fieldType} is: {string.Join(", ", model.Words)}."
+                    + (close != null ? $" Did you mean {close}?" : string.Empty),
+                    close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+            }
+            // A typo (purpel) is reported once, at the word, with the fix: not again as purple missing.
+            string[] missing = model.Words.Where(w => !listed.Contains(w, StringComparer.Ordinal) && !suggested.Contains(w)).ToArray();
+            if (missing.Length == 0) return;
+            string names = string.Join(", ", missing);
+            Report(TrimmedSpan(attr.Value), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                $"Add {names}: {model.Field} is {fieldType}, which can also be {names}.");
         }
 
         /// <summary><c>references: 'posts'</c> names a table the project's migrations (or this one, above it) make.</summary>

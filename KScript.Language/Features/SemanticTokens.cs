@@ -40,9 +40,14 @@ namespace KScript.Language.Features
                     }
                 }
                 // A migration column's type (Field(type: string), AddField(type: int)) is coloured as a type too.
-                if (e.Name is "let" or "set" or "state" or "const" or "field" or "Field" or "AddField" or "ChangeField" && e.GetAttribute("type")?.Value is DecodedText type)
+                if (e.Name is "let" or "set" or "state" or "const" or "field" && e.GetAttribute("type")?.Value is DecodedText type)
                 {
                     AddTypeWords(type, IsType, tokens);
+                }
+                // A migration column's own type words include enum (Field(type: enum, values: [...])).
+                if (e.Name is "Field" or "AddField" or "ChangeField" && e.GetAttribute("type")?.Value is DecodedText columnType)
+                {
+                    AddTypeWords(columnType, name => IsType(name) || KScript.Data.Migrations.ColumnSpec.KindOf(name) != null, tokens);
                 }
                 if (e.Name == "fn" && e.GetAttribute("returns")?.Value is DecodedText returns)
                 {

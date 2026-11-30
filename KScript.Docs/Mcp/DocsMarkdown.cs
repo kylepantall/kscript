@@ -235,7 +235,7 @@ namespace KScript.Docs.Mcp
                 target.Append("|---|---|---|\n");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"`{a.Type.Replace("|", "\\|")}`" : a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a.Kind), "</?code>", "`");
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"`{a.Type.Replace("|", "\\|")}`" : a.Options.Count > 0 ? string.Join(" \\| ", a.Options.Select(o => $"`{o}`")) : Regex.Replace(DocsSite.KindName(a), "</?code>", "`");
                     target.Append($"| `{a.Name}`{(a.Required ? " (required)" : string.Empty)}{(a.Deprecated != null ? " (deprecated)" : string.Empty)} | {value} | {Cell(Deprecated(a.Deprecated).Trim() + " " + a.Description)} |\n");
                 }
             }

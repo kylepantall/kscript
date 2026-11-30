@@ -221,8 +221,8 @@
           },
           "patterns": [
             {
-              "comment": "A named argument whose value is a built-in type name, Field(type: string) or AddField(type: int[]?): the type is coloured as a type.",
-              "match": "([A-Za-z_][\\w-]*)\\s*(:)\\s*((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])(?:\\[\\])?\\??)(?=\\s*(?:,|\\)|$|//))",
+              "comment": "A named argument whose value is a built-in type name, Field(type: string), Field(type: enum) or AddField(type: int[]?): the type is coloured as a type.",
+              "match": "(?:(?<=[(,])|^)\\s*([A-Za-z_][\\w-]*)\\s*(:)\\s*((?:enum|string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])(?:\\[\\])?\\??)(?=\\s*(?:,|\\)|$|//))",
               "captures": {
                 "1": {
                   "name": "entity.other.attribute-name.kscript"
@@ -232,6 +232,11 @@
                 },
                 "3": {
                   "patterns": [
+                    {
+                      "comment": "enum is a column type only here (Field(type: enum, values: [...])); elsewhere it starts an enum declaration.",
+                      "match": "\\benum\\b",
+                      "name": "support.type.builtin.kscript"
+                    },
                     {
                       "include": "#typeName"
                     }
@@ -249,6 +254,16 @@
                   "name": "punctuation.separator.key-value.kscript"
                 }
               }
+            },
+            {
+              "comment": "A list in the arguments (values: [yellow, pink], columns: [owner]) holds values, not flags: its words are left alone, even across lines.",
+              "begin": "\\[",
+              "end": "\\]",
+              "patterns": [
+                {
+                  "include": "#expression"
+                }
+              ]
             },
             {
               "comment": "A bare flag argument (AddField(optional, ...)) is an option switched on: coloured like a named argument, in italics.",

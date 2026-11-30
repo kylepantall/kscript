@@ -112,6 +112,14 @@ namespace KScript.Language.Tests.Editor
             S("type-rule-wrong-kind", Tag, "name: string(min: 1, max: 40)", "name: string(min: 'a', max: 40)‸", ReportsError()),
             S("migration-default-type", Migration, "Field(name: 'score', type: number, default: 0)", "Field(name: 'score', type: number, default: 'abc')‸", ReportsError()),
             S("migration-enum-default", Migration, "      default: 'draft'\n", "      default: 'red'‸\n", ReportsError()),
+            // A migration's enum column holds what the model's enum holds (Post.status: Status = draft, published, archived).
+            S("migration-enum-extra-value", Migration, "values: [draft, published, archived]", "values: [draft, published, archived, deleted]‸", Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "'deleted' isn't a Status value, so Post.status can't hold it.")),
+            S("migration-enum-missing-value", Migration, "values: [draft, published, archived]", "values: [draft, published]‸", Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Add archived: Post.status is Status")),
+            S("migration-enum-typo-value", Migration, "values: [draft, published, archived]", "values: [draft, publshed‸, archived]", All(Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Did you mean published?"), ReportsCount(1), Offers("Change to published"))),
+            S("migration-enum-default-in-model", Migration, "values: [draft, published, archived],\n      default: 'draft'", "values: [draft, published, archived, deleted‸],\n      default: 'deleted'", Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "'deleted' isn't a Status value")),
+            // A column's type is the one its model field needs (Post.score: number).
+            S("migration-type-not-the-models", Migration, "Field(name: 'score', type: number, default: 0)", "Field(name: 'score', type: int‸, default: 0)", All(Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Post.score is number, so its column is type: number, not int."), Offers("Change to number"))),
+            S("migration-enum-for-text-field", Migration, "Field(name: 'author', type: string, max: 80)", "Field(name: 'author', type: enum‸, values: [ada])", Reports(DiagnosticCodes.TypeMismatch, DiagnosticSeverity.Error, "Post.author is string, so its column is type: string, not enum.")),
             S("migration-unknown-table", Migration, "references: 'posts'", "references: 'post'‸", Reports(DiagnosticCodes.UnknownColumn)),
             S("migration-field-twice", Migration, "    Field(name: 'likes', type: int, default: 0)\n", "    Field(name: 'likes', type: int, default: 0)\n    Field(name: 'likes', type: int)‸\n", Reports(DiagnosticCodes.DuplicateDeclaration)),
             S("number-compared-with-text", Tests, "expect($second.rank, equals: $first.rank + 1)", "expect($second.rank == '2'‸, equals: true)", Reports(DiagnosticCodes.TypeMismatch)),
@@ -130,6 +138,8 @@ namespace KScript.Language.Tests.Editor
             S("unrouted-controller-actions", "controllers/drafts.kscript", null, "import KScript.Http\n\n/// GET /drafts\nfn index() => 'drafts'\n\n/// POST /drafts\nfn store() => 'stored'\n", All(Reports(DiagnosticCodes.UnusedFunction, message: "No route reaches index yet"), NeverOffers("Remove the function"))),
 
             // Hover, definition, references and rename.
+            S("hover-migration-name-is-string", Migration, "Field(name: 'author'", "Field(na‸me: 'author'", Hovers("**name** (string, required)")),
+            S("hover-migration-values-is-a-list", Migration, "      values: [", "      val‸ues: [", Hovers("**values** (string[])")),
             S("hover-function", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @sc‸ore($post.id))", Hovers("@score(seed: int)")),
             S("definition-function", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @sc‸ore($post.id))", Defines(Lib, 35)),
             S("definition-enum", Post, "status: Status", "status: Sta‸tus", Defines("types/status.kscript", 2)),
@@ -147,6 +157,8 @@ namespace KScript.Language.Tests.Editor
             S("named-argument-colour", Lib, "fn list(author: string) => Post->where(author: $author)", "fn list(author: string) => Post->where(‸author: $author)", Colours("author: $author", SemanticTokenType.Property)),
             S("model-receiver-colour", Lib, "fn list(author: string) => Post->where", "fn list(author: string) => ‸Post->where", Colours("Post", SemanticTokenType.Type)),
             S("tokens-never-overlap", Controller, null, null, TokensDoNotOverlap()),
+            S("migration-enum-type-coloured", Migration, "      type: enum,", "      ‸type: enum,", Colours("enum", SemanticTokenType.Type)),
+            S("migration-number-type-coloured", Migration, "Field(name: 'score', type: number", "‸Field(name: 'score', type: number", Colours("number", SemanticTokenType.Type)),
             S("migration-calls-coloured", Migration, "    Index(columns: [author])", "    ‸Index(columns: [author])", Colours("Index", SemanticTokenType.Function)),
 
             // Inlay hints.

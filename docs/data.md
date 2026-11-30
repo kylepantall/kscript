@@ -1149,3 +1149,18 @@ LIMIT ?
 ```
 
 When the project has migrations, a model that the migrations don't make as it is now is reported as KS5014, with the first change `kscript db diff` would write, such as `add field users.bio`.
+
+The migration side is checked too, as you type. A column's `type:` must be the one its model field needs, and an enum column's `values:` must be the field's enum's values. With `color: NoteColor` on `BoardNote` and `enum NoteColor { yellow, pink, blue }`, the column must be written like this:
+
+```kscript
+import KScript.Data
+
+Migration {
+  CreateTable(name: 'board_notes') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'color', type: enum, values: [yellow, pink, blue], default: 'yellow')
+  }
+}
+```
+
+A word NoteColor doesn't have, such as `values: [yellow, pink, ajcn]`, is an error at that word (with a fix when it looks like a typo), and the list is told it still needs `blue`. Once a later migration changes the column again, the earlier one is left alone: only the migration that last writes a column has to match the model.

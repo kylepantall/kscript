@@ -667,6 +667,42 @@ namespace KScript.Language.Tests
             }
         }
 
+        [Fact]
+        public void AnOlderMigrationsEnumValuesAreLeftToTheLaterOneThatChangesThem()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-enum-drift-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                Directory.CreateDirectory(Path.Combine(root, "database", "migrations"));
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"drift\" }");
+                File.WriteAllText(Path.Combine(root, "models", "note.kscript"),
+                    "import KScript.Data\n\nenum Colour { red, blue, green }\n\nmodel Note {\n  colour: Colour = 'red'\n}\n");
+                string first = Path.Combine(root, "database", "migrations", "2026_01_01_000000_notes.kscript");
+                const string made = "import KScript.Data\n\nMigration {\n  CreateTable(name: 'notes') {\n    Field(name: 'id', type: int, key, auto)\n    Field(name: 'colour', type: enum, values: [red, blue], default: 'red')\n  }\n}\n";
+                File.WriteAllText(first, made);
+                List<Diagnostic> Errors(string path, string text) =>
+                    Analyzer.Analyze(text, path, DiskFileSystem.Instance).Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+
+                // The last migration to write the column is checked: green is missing.
+                Diagnostic missing = Assert.Single(Errors(first, made));
+                Assert.Equal("Add green: Note.colour is Colour, which can also be green.", missing.Message);
+                Assert.Equal("[red, blue]", made.Substring(missing.Span.Start, missing.Span.Length));
+
+                // A later migration adds it: the first one is history now, and the later one is what is checked.
+                string second = Path.Combine(root, "database", "migrations", "2026_02_01_000000_green.kscript");
+                const string changed = "import KScript.Data\n\nMigration {\n  ChangeField(table: 'notes', name: 'colour', type: enum, values: [red, blue, green], default: 'red')\n}\n";
+                File.WriteAllText(second, changed);
+                Assert.Empty(Errors(first, made));
+                Assert.Empty(Errors(second, changed));
+                Assert.Contains(Errors(second, changed.Replace("green]", "grene]", StringComparison.Ordinal)), d => d.Message.Contains("Did you mean green?", StringComparison.Ordinal));
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
         private static List<CompletionItem> Items(string textWithCaret, string path = null, string trigger = null)
         {
             int offset = textWithCaret.IndexOf('‸', StringComparison.Ordinal);
