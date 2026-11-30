@@ -249,8 +249,11 @@ namespace KScript.Language.Features
                                 }
                                 else if (references.TryGetValue(span.Start, out SymbolReference r))
                                 {
-                                    tokens.Add(new SemanticToken(span, r.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter : SemanticTokenType.Variable,
-                                        r.IsDeclaration ? SemanticTokenModifiers.Declaration : 0));
+                                    // Post->where(...): a type or model by name is a type, as where it is declared.
+                                    SemanticTokenType kind = r.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter
+                                        : r.Symbol.IsTypeDeclaration || r.Symbol.Shape.Type == KType.Type || r.Symbol.EnumValues != null ? SemanticTokenType.Type
+                                        : SemanticTokenType.Variable;
+                                    tokens.Add(new SemanticToken(span, kind, r.IsDeclaration ? SemanticTokenModifiers.Declaration : 0));
                                 }
                                 break;
                             case TokenKind.Punctuation:
@@ -317,6 +320,18 @@ namespace KScript.Language.Features
             }
             AddTypeNameTokens(analysis, tokens);
 
+            // A .kscript statement written as a call (Index(columns: [...]), Get(path: ...), Field(...)) is coloured as
+            // the built-in function it reads as. Lower-case statements (if, for, echo) are keywords the grammar colours.
+            if (analysis.Markup.Syntax == SourceSyntax.Code)
+            {
+                foreach (MarkupElement element in analysis.Markup.DescendantElements())
+                {
+                    if (element.NameSpan.Length > 0 && char.IsUpper(element.Name[0]) && Catalog.GetElement(element.Name) != null
+                        && analysis.Source.Text.AsSpan(element.NameSpan.Start, element.NameSpan.Length).SequenceEqual(element.Name))
+                        tokens.Add(new SemanticToken(element.NameSpan, SemanticTokenType.Function, SemanticTokenModifiers.DefaultLibrary));
+                }
+            }
+
             // One-of groups (add|remove: file) share one colour: their names where declared and passed, and their bars.
             if (analysis.OneOfSpans.Count > 0)
             {
@@ -341,7 +356,28 @@ namespace KScript.Language.Features
                 if (fn.GetAttribute("name") is { Value: not null } name && !tokens.Any(t => t.Span.Start == name.Value.SourceSpan.Start))
                     tokens.Add(new SemanticToken(name.Value.SourceSpan, SemanticTokenType.Method, SemanticTokenModifiers.Declaration | SemanticTokenModifiers.Signature));
             }
-            return tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start).ToList();
+            return WithoutOverlaps(tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start));
+        }
+
+        /// <summary>
+        /// The protocol doesn't allow overlapping tokens, and editors drop them. Where one token holds another
+        /// (@posts.list holding list), the outer one ends where the inner one starts; a token that only partly overlaps
+        /// the one before it is left out.
+        /// </summary>
+        private static List<SemanticToken> WithoutOverlaps(IEnumerable<SemanticToken> sorted)
+        {
+            List<SemanticToken> kept = new List<SemanticToken>();
+            foreach (SemanticToken token in sorted)
+            {
+                if (kept.Count > 0 && kept[^1] is SemanticToken last && token.Span.Start < last.Span.End)
+                {
+                    if (token.Span.End > last.Span.End) continue;
+                    kept[^1] = new SemanticToken(TextSpan.FromBounds(last.Span.Start, token.Span.Start), last.Type, last.Modifiers);
+                    if (kept[^1].Span.Length == 0) kept.RemoveAt(kept.Count - 1);
+                }
+                kept.Add(token);
+            }
+            return kept;
         }
     }
 }

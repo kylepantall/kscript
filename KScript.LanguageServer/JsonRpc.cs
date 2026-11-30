@@ -117,5 +117,11 @@ namespace KScript.LanguageServer
         public const int InternalError = -32603;
         public const int ServerNotInitialized = -32002;
         public const int RequestFailed = -32803;
+
+        /// <summary>The editor cancelled the request ($/cancelRequest) before it was answered.</summary>
+        public const int RequestCancelled = -32800;
+
+        /// <summary>The document changed after the request was made, so its answer would be stale: the editor asks again.</summary>
+        public const int ContentModified = -32801;
     }
 }

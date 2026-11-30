@@ -90,6 +90,7 @@ namespace KScript.Runtime
                 // Numbers
                 ("number->round", "3.14159->round(digits: 2)"),
                 ("number->floor", "3.7->floor()"),
+                ("number->to_date", "1795996800->to_date()->timestamp()"),
                 ("number->ceil", "3.2->ceil()"),
                 ("number->abs", "-5->abs()"),
                 ("number->min", "12->min(10)"),
