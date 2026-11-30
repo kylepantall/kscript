@@ -455,8 +455,8 @@ namespace KScript.Language.Analysis
             }
             else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
             {
-                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, DeclaredElsewhere(TypeBase(type)) is string elsewhere ? $"Unknown type '{type}'.{elsewhere}"
-                        : $"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />.",
+                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, DeclaredElsewhere(TypeBase(type)) is string elsewhere ? Wording.Of($"Unknown type '{type}'.{elsewhere}")
+                        : Wording.Of($"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />."),
                     ImportTypeFixes(TypeBase(type), new TextSpan(typeSpan.Start, TypeBase(type).Length)));
             }
 
