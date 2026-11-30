@@ -124,5 +124,26 @@ namespace KScript.Language.Tests
             Assert.Equal(NameCase.Snake(name).TrimStart('_'), KScript.Scaffolding.StubNames.Snake(name).TrimStart('_'));
             Assert.Equal(NameCase.Pascal(name), KScript.Scaffolding.StubNames.Pascal(name));
         }
+
+        [Theory]
+        [InlineData("yes", true)]
+        [InlineData("y", true)]
+        [InlineData("true", true)]
+        [InlineData("1", true)]
+        [InlineData("on", true)]
+        [InlineData("no", false)]
+        [InlineData("n", false)]
+        [InlineData("false", false)]
+        [InlineData("0", false)]
+        [InlineData("off", false)]
+        public void Every_yes_no_word_reads_the_same_everywhere(string word, bool yes)
+        {
+            Assert.Equal(yes, FlagText.Read(word));
+            Assert.True(KScript.Syntax.Markup.CodeArguments.IsBoolWord(word));
+            // The converter writes an optional field from the same reader.
+            var doc = KScript.Syntax.Markup.MarkupParser.Parse($"<kscript><type name=\"T\"><field name=\"a\" type=\"int\" optional=\"{word}\" /></type></kscript>", KScript.Syntax.Markup.DocumentKind.Script);
+            string code = KScript.Syntax.Markup.ScriptConverter.ToCode(doc).Text;
+            Assert.Contains(yes ? "a?: int" : "a: int", code);
+        }
     }
 }
