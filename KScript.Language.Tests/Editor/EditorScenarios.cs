@@ -65,7 +65,7 @@ namespace KScript.Language.Tests.Editor
             S("enum-argument-own-function", Tests, "status: 'published')", "status: '‸')", CompletesOnly(StatusValues)).Until(ExpectedType),
             S("enum-argument-bare", Tests, "status: 'published')", "status: ‸)", CompletesFirst(StatusValues)).Until(Completion),
             S("record-keys-in-list-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ ‸ }]", CompletesOnly("name:", "pinned:")).Until(ExpectedType),
-            S("model-keys-in-list-default", Post, "comments: Comment[]", "comments: Comment[] = [{‸}]", CompletesNone("$tags", "$links", "$comments")).Until(ExpectedType),
+            S("model-keys-in-list-default", Post, "comments: Comment[]", "comments: Comment[] = [{‸}]", CompletesNone("$tags", "$links", "$comments")),
             S("record-keys-in-push", Lib, "->push({ name: $name, pinned: false })", "->push({ ‸ })", Completes("name:", "pinned:")).Until(ExpectedType),
             S("record-constructor-fields", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", CompletesOnly("id:", "label:", "url:")).Until(Completion),
             S("record-constructor-signature", Lib, "Link(id: @uuid(), label: $label->trim(), url: $url->trim())", "Link(‸)", SignatureShows("url")).Until(Completion),
@@ -99,16 +99,16 @@ namespace KScript.Language.Tests.Editor
             S("for-loop-item", Card, "@class(pinned: $t.pinned)", "@class(pinned: $t.‸)", CompletesOnly("name", "pinned")),
 
             // Errors that must be reported.
-            S("enum-field-default-wrong", Post, "status: Status = 'draft'", "status: Status = 'r‸'", Reports(DiagnosticCodes.InvalidTypedValue, DiagnosticSeverity.Error)).Until(ExpectedType),
+            S("enum-field-default-wrong", Post, "status: Status = 'draft'", "status: Status = 'r‸'", Reports(DiagnosticCodes.InvalidTypedValue, DiagnosticSeverity.Error)),
             S("number-field-default-below-min", Post, "rank: int(min: 0) = 1", "rank: int(min: 0) = -5‸", ReportsError()).Until(ExpectedType),
-            S("number-field-default-text", Post, "score: number(min: 0) = 0", "score: number(min: 0) = 'abc'‸", ReportsError()).Until(ExpectedType),
+            S("number-field-default-text", Post, "score: number(min: 0) = 0", "score: number(min: 0) = 'abc'‸", ReportsError()),
             S("record-unknown-key-in-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ nmae: 'x' }]‸", Reports(DiagnosticCodes.UnknownField, message: "Did you mean name?")).Until(ExpectedType),
             S("enum-param-default-wrong", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = drat‸)", ReportsError()).Until(ExpectedType),
             S("enum-argument-wrong", Tests, "status: 'published')", "status: 'publshed')‸", Reports(DiagnosticCodes.InvalidArgumentValue)).Until(ExpectedType),
             Script("record-for-number", "first: Tag = 5‸\necho $first", ReportsError()).Until(Typed),
             S("text-for-a-list-parameter", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  @link($author, $id, 42)\n  bad = @tag($author, $id, [1])‸\n  tags =", ReportsError()).Until(Typed),
             S("wrong-return-type", Lib, "fn score(seed: int) => ($seed * 7) % 10", "fn score(seed: int): Status => 'nope'‸", ReportsError()).Until(Typed),
-            Script("unknown-enum-member", "echo Status.publishd‸", ReportsError()).Until(Typed),
+            Script("unknown-enum-member", "echo Status.publishd‸", ReportsError()),
             S("instance-update-column", Lib, "$post->update(score: @score($post.id))", "$post->update(scor: @score($post.id))‸", Reports(DiagnosticCodes.UnknownColumn)).Until(ExpectedType),
             S("missing-view", Controller, "@view('posts',", "@view('post',‸", ReportsError()).Until(ExpectedType),
             S("route-parameter-mismatch", Routes, "Get(path: /posts/{author}/{id}, to: @posts.show)", "Get(path: /posts/{author}/{post_id}, to: @posts.show)‸", ReportsError()).Until(ExpectedType),
@@ -141,7 +141,7 @@ namespace KScript.Language.Tests.Editor
             S("definition-enum", Post, "status: Status", "status: Sta‸tus", Defines("types/status.kscript", 2)),
             Script("hover-declared-enum", "fn pick(): Status => Status.draft\nc‸ = @pick()\necho $c", Hovers("Status")).Until(Typed),
             S("hover-model-field-types", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  echo $po‸st\n  tags =", All(Hovers("status: Status"), Hovers("rank: int"))).Until(Typed),
-            S("hover-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Hovers("links: Link[]")).Until(Typed),
+            S("hover-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Hovers("links: Link[]")),
             S("definition-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Defines(Post, 15)).Until(Members),
             S("definition-query-column", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(aut‸hor: $author)->order_by(rank)", Defines(Post, 8)).Until(Members),
             S("references-model-field", Post, "  title: string(max: 200)", "  ti‸tle: string(max: 200)", FindsReferences(3)).Until(Members),
@@ -156,8 +156,8 @@ namespace KScript.Language.Tests.Editor
             S("migration-calls-coloured", Migration, "    Index(columns: [author])", "    ‸Index(columns: [author])", Colours("Index", SemanticTokenType.Function)).Until(Colours),
 
             // Inlay hints.
-            S("no-hint-on-typed-field", Post, "  tags: Tag[] = []", "  ta‸gs: Tag[] = []", HintsNothing()).Until(Typed),
-            S("hint-spells-lists-like-the-code", Lib, "  tags = $post.tags", "  ta‸gs = $post.tags", Hints(": Tag[]")).Until(Typed),
+            S("no-hint-on-typed-field", Post, "  tags: Tag[] = []", "  ta‸gs: Tag[] = []", HintsNothing()),
+            S("hint-spells-lists-like-the-code", Lib, "  tags = $post.tags", "  ta‸gs = $post.tags", Hints(": Tag[]")),
 
             // Quick fixes.
             S("fix-typo-enum", Tests, "status: 'published')", "status: 'publshed‸')", Offers("Change to published")).Until(ExpectedType),
