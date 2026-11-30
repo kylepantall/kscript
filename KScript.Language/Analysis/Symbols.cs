@@ -46,6 +46,15 @@ namespace KScript.Language.Analysis
         public string Name { get; init; }
 
         /// <summary>
+        /// The type as the source writes it when that says more than <see cref="Type"/>: <c>int</c> or <c>float</c> for
+        /// a number, an enum's name (<c>Status</c>) for its text. Shown by <see cref="Display"/> in place of the type.
+        /// </summary>
+        public string Spelling { get; init; }
+
+        /// <summary>The enum this text is a member of (<c>status: Status</c>), or null.</summary>
+        public Symbol Enum { get; init; }
+
+        /// <summary>
         /// True when the type was written (<c>person: int</c>, <c>type="string"</c>), so the value is held to it: a
         /// declared number has no string methods, though a number that merely came from somewhere may be text.
         /// </summary>
@@ -118,6 +127,10 @@ namespace KScript.Language.Analysis
             if (Name != null)
             {
                 return Type == KType.Type ? (Kind == KType.Model ? "model " : "type ") + Name : Type == KType.Query ? "query of " + Name : Name;
+            }
+            if (Spelling != null)
+            {
+                return Spelling;
             }
             if (Type == KType.List)
             {
@@ -480,14 +493,21 @@ namespace KScript.Language.Analysis
         /// <summary>The innermost scope containing the offset.</summary>
         public Scope Innermost(int offset)
         {
+            // Sibling scopes can overlap (a statement's own scope beside a lambda's, both under the function body), so
+            // the innermost is the smallest one found down any child that holds the offset.
+            Scope best = this;
             foreach (Scope child in Children)
             {
                 if (child.Span.Contains(offset))
                 {
-                    return child.Innermost(offset);
+                    Scope found = child.Innermost(offset);
+                    if (best == this || found.Span.Length < best.Span.Length)
+                    {
+                        best = found;
+                    }
                 }
             }
-            return this;
+            return best;
         }
     }
 

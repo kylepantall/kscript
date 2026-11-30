@@ -229,6 +229,12 @@ namespace KScript.Language.Analysis
             {
                 CheckLiteralFits(word, slot.Type, region.Source.ToSource(node.Span), null, 0);
             }
+            else if (slot.ScriptParameter && AssignProblem(Infer(a.Value, region), slot.Type) is string problem)
+            {
+                // @tag($author, $id, [1]) for name: string: a list never becomes the text the function expects.
+                Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"The '{slot.Name}' argument needs {slot.Type}, but {problem}.");
+            }
             else
             {
                 CheckTypedLiteral(a.Value, slot.Type, region.Source, null, 0);

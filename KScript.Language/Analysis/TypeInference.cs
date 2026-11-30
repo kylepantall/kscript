@@ -492,7 +492,8 @@ namespace KScript.Language.Analysis
             }
             TypeShape shape = t.ToLowerInvariant() switch
             {
-                "int" or "float" or "number" => new TypeShape(KType.Number) { Declared = depth == 0 },
+                "int" or "float" => new TypeShape(KType.Number) { Declared = depth == 0, Spelling = t.ToLowerInvariant() },
+                "number" => new TypeShape(KType.Number) { Declared = depth == 0 },
                 "string" => new TypeShape(KType.String) { Declared = depth == 0 },
                 KType.Markdown or KType.Latex or KType.FormattedFile or KType.Document => new TypeShape(t.ToLowerInvariant()) { Declared = depth == 0 },
                 "bool" => new TypeShape(KType.Bool) { Declared = depth == 0 },
@@ -516,7 +517,7 @@ namespace KScript.Language.Analysis
             if (shape == null && t.Length > 0)
             {
                 Symbol symbol = result.RootScope.Innermost(offset).Lookup(t, offset);
-                shape = symbol?.EnumValues != null ? new TypeShape(KType.String)
+                shape = symbol?.EnumValues != null ? EnumMember(symbol, depth == 0)
                     : symbol?.Shape.Type == KType.Type ? symbol.Shape.Instance
                     // An <enum> declared further down, or before its scope is walked, is still a string.
                     : result.Markup.DescendantElements().Any(e => e.Name == "enum" && e.GetAttributeValue("name")?.Trim() == t) ? new TypeShape(KType.String)
@@ -528,6 +529,10 @@ namespace KScript.Language.Analysis
             }
             return shape;
         }
+
+        /// <summary>A value of an enum: text that is one of its members, shown as the enum's name (<c>Status</c>).</summary>
+        internal static TypeShape EnumMember(Symbol enumSymbol, bool declared = true) =>
+            new TypeShape(KType.String) { Declared = declared, Spelling = enumSymbol.Name, Enum = enumSymbol, ValueChoices = enumSymbol.EnumValues };
 
         /// <summary>The type without the arguments given where it is used: <c>uuid(v: 4)</c> is uuid, <c>string[](max: 5)</c> is string[].</summary>
         internal static string WithoutTypeArguments(string text)
