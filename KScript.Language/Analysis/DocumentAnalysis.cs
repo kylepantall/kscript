@@ -95,6 +95,15 @@ namespace KScript.Language.Analysis
         /// </summary>
         internal List<ExpectedType> ExpectedTypes { get; } = new List<ExpectedType>();
 
+        /// <summary>What each <c>.name</c> turned out to be: an enum's value (its shape), or null for the record's own member.</summary>
+        internal Dictionary<LambdaNode, TypeShape> DotShapes { get; } = new Dictionary<LambdaNode, TypeShape>();
+
+        /// <summary>What each leading dot was read as, by where the dot is: the words, the record or the item it picks a member of. Completion offers what fits.</summary>
+        internal Dictionary<int, DotSlot> DotSlots { get; } = new Dictionary<int, DotSlot>();
+
+        /// <summary>Each <c>.red</c> that is an enum's value, with what it stands for (<c>NoteColor.red</c>), for hover.</summary>
+        internal List<(TextSpan Span, string Shown, Symbol Enum)> DotTargets { get; } = new List<(TextSpan, string, Symbol)>();
+
         /// <summary>The innermost value at the offset that has an expected type (its start or end counts), or null.</summary>
         internal ExpectedType ExpectedTypeAt(int offset) => ExpectedTypes.Where(e => e.Span.Start <= offset && offset <= e.Span.End)
             .OrderBy(e => e.Span.Length).FirstOrDefault();
@@ -250,4 +259,10 @@ namespace KScript.Language.Analysis
         public TextSpan Span { get; }
         public QuickFix Fix { get; }
     }
+
+    /// <summary>
+    /// What a leading dot picks from: an enum's <see cref="Words"/>, or the members of <see cref="Owner"/> (the record in
+    /// its own method, or each item in a function slot). Neither when nothing gives it a type.
+    /// </summary>
+    internal sealed record DotSlot(IReadOnlyList<string> Words, Symbol Enum, TypeShape Owner, bool Item = false);
 }

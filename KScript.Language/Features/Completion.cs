@@ -124,6 +124,7 @@ namespace KScript.Language.Features
                 return new List<CompletionItem>();
             }
             if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
+            if (LeadingDotCompletions(analysis, offset) is List<CompletionItem> dotMembers) return dotMembers;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
             if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
             {

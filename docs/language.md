@@ -223,10 +223,47 @@ enum Size { small, medium, large }
 const max_items = 10
 fn pack(size: Size, gift: bool = false) => 'Packing ' + $size
 
-echo "{ @pack(large) } { @pack(size: small, gift) } { Size.medium }"
+echo "{ @pack(.large) } { @pack(size: .small, gift) } { Size.medium }"
 ```
 
-A parameter typed with an enum only takes its values (`'large'` or bare `large`), and the editor suggests them. A list of an enum takes an array of bare values too: with `fn pack_all(sizes: Size[])`, write `@pack_all([large, small])`. Anywhere else, a bare word in an array is an error, because names of variables start with `$` (`[$max_items, 3]`) and functions are passed with `@` (`[@twice]`). Built-in commands have enum parameters too: `@known_folder(downloads)` takes `home`, `desktop`, `documents`, `downloads`, `music`, `pictures`, `videos`, `appdata` or `temp`. `Size` itself is a map from each name to itself, so `'large' in Size` checks a value. Top-level `<const>` and `<enum>` declarations are exported to scripts that import the file.
+Where the type is known, write an enum's value with a leading dot: `.large` is `Size.large`, because `size` is a `Size` (see [A leading dot](#a-leading-dot-name) below). Where nothing says the type, write it in full: `Size.medium`. A list of an enum takes an array of them: with `fn pack_all(sizes: Size[])`, write `@pack_all([.large, .small])`. Built-in commands have word parameters too, and those words are written bare, without the dot: `@known_folder(downloads)` takes `home`, `desktop`, `documents`, `downloads`, `music`, `pictures`, `videos`, `appdata` or `temp`. `Size` itself is a map from each name to itself, so `'large' in Size` checks a value. Top-level `<const>` and `<enum>` declarations are exported to scripts that import the file.
+
+### A leading dot: `.name`
+
+A name that starts with a dot is a member of whatever the place it is written expects. It saves writing the type's name when the code around it already says it:
+
+```kscript try
+enum NoteColor { yellow, pink, blue, red }
+
+type Note {
+  text: string
+  color: NoteColor = .yellow
+
+  fn label() => .text->upper()
+  fn urgent() => .color == .red
+  fn kind(): string => match .color {
+    .red => 'Urgent'
+    _ => 'Normal'
+  }
+}
+
+fn paint(color: NoteColor): string => "painted { $color }"
+
+note = Note(text: 'milk', color: .pink)
+echo "{ $note->label() } { $note->kind() } { $note->urgent() } { @paint(color: .blue) }"
+people = [{ name: 'Ann', age: 31 }, { name: 'Bo', age: 25 }]
+echo $people->sort(by: .age)->map(.name)
+```
+
+What the dot means is read in this order:
+
+1. **A typed slot.** An argument, a field's default, a comparison, a match arm, a list item or a typed `fn`'s return that takes an enum: `.pink` is that enum's value. A slot that takes a function, as `->map(.name)` does, reads that field of each item.
+2. **The record, inside its own methods.** In a `type`, `model`, `extend` or component method, `.text` is the record's own field and `.save()` calls its own method. `.count += 1` and `.color = .red` set its fields.
+3. **Neither.** `c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
+
+The slot is tried first. Inside a method, `@paint(color: .red)` is `NoteColor.red` even if the record has a field called `red`. A name the enum doesn't have is the record's own, so `fn current(): NoteColor => .color` returns the record's `color`. A name neither has is an error.
+
+Typing `.` where a value goes suggests exactly what fits: the enum's values in a typed slot, or the record's fields and methods inside a method. Hovering a value shows what it stands for, such as `NoteColor.pink`.
 
 ## Typed data
 

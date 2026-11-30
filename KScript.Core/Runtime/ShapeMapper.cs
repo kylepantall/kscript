@@ -66,6 +66,7 @@ namespace KScript.Runtime
         /// <summary>The value as <paramref name="type"/>, or null with a problem recorded.</summary>
         public object Convert(object value, bool present, TypeRef type, string path, string field, int depth)
         {
+            value = DotMembers.ForType(value, type, scope, module);
             if (value == null)
             {
                 if (!type.Optional) Problem(path, field, $"needs {Article(type)}, but it is {(present ? "null" : "missing")}.");

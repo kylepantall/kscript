@@ -55,6 +55,8 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void CheckComparedChoice(BinaryNode compare, ExpressionRegion region)
         {
+            // .color == .red: the other side says what .red is.
+            if (ClaimDot(compare.Right, Infer(compare.Left, region), region) || ClaimDot(compare.Left, Infer(compare.Right, region), region)) return;
             (ExprNode other, LiteralNode text) = compare.Right is LiteralNode { Kind: LiteralKind.String, Template: null } right ? (compare.Left, right)
                 : compare.Left is LiteralNode { Kind: LiteralKind.String, Template: null } left ? (compare.Right, left) : (null, null);
             if (other == null || other is LiteralNode || Infer(other, region) is not { ValueChoices: { Count: > 0 } choices } shape) return;

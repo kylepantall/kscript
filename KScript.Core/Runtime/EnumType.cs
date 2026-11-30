@@ -32,6 +32,7 @@ namespace KScript.Runtime
         /// <summary>The enum value <paramref name="value"/> names, or an error naming the allowed values.</summary>
         public object Check(object value, string what)
         {
+            if (value is DotMember { Node.IsBareDot: true } dot) value = dot.Node.DotName;
             value = KScript.Runtime.Values.Unwrap(value);
             if (value is string s)
             {

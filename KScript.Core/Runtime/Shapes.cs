@@ -55,6 +55,7 @@ namespace KScript.Runtime
 
         internal static object Convert(Interpreter interpreter, object value, TypeRef type, string what, Scope scope, Module module, bool normalize = true)
         {
+            value = DotMembers.ForType(value, type, scope, module);
             if (type.IsSimple && type.IsBuiltIn && TypeDefaults.For(module, type.Name) == null) return Values.ConvertTo(value, type.Name, what);
             var mapper = new ShapeMapper(interpreter, scope, module, normalize);
             object result = mapper.Convert(value, true, type, "$", null, 0);
@@ -199,6 +200,19 @@ namespace KScript.Runtime
             string close = Values.Closest(type.Name, known);
             throw new KScriptException(Wording.Of($"Unknown type '{type.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
                 + Wording.Of($" Declare it with <type name=\"{type.Name}\" fields=\"...\" /> or <enum name=\"{type.Name}\" values=\"...\" />, or use one of: {string.Join(", ", Values.DeclarableTypes)}."), ErrorTypes.Type);
+        }
+
+        /// <summary>As <see cref="Resolve"/>, or null when the name isn't a known type.</summary>
+        internal static object TryResolve(TypeRef type, Scope scope, Module module)
+        {
+            try
+            {
+                return scope == null ? type.Inline : Resolve(type, scope, module);
+            }
+            catch (KScriptException)
+            {
+                return null;
+            }
         }
 
         private static IEnumerable<string> KnownTypes(Scope scope)

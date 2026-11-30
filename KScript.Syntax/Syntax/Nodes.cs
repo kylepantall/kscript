@@ -266,6 +266,21 @@ namespace KScript.Syntax
 
         /// <summary>True for a short function such as <c>.price</c> or <c>->trim()</c>, whose one parameter has no name in the source.</summary>
         public bool ItemShorthand { get; internal set; }
+
+        /// <summary>
+        /// For <c>.name</c> (a short function that starts with a dot), the name: a member of whatever the place it is
+        /// written expects. In a function slot (<c>->map(.name)</c>) it reads each item's field; in a typed slot
+        /// (<c>color: .red</c>) it is that type's member; inside a type's method it is the record's own field or method
+        /// (<c>.title</c> for <c>$this.title</c>). Null for any other function, <c>->trim()</c> included.
+        /// </summary>
+        public string DotName { get; internal set; }
+
+        /// <summary>The span of <see cref="DotName"/> in the source, after the dot.</summary>
+        public TextSpan DotNameSpan { get; internal set; }
+
+        /// <summary>True when the whole function is <c>.name</c> and nothing after it, so it can stand for a single word.</summary>
+        public bool IsBareDot => DotName != null && Body is MemberNode { Target: VariableNode { Name: ExpressionParser.ItemParameter } };
+
         public override IEnumerable<ExprNode> Children => Parameters.Cast<ExprNode>().Append(Body);
     }
 

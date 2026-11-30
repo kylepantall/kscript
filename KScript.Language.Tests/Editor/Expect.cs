@@ -163,6 +163,10 @@ namespace KScript.Language.Tests.Editor
         public static EditorCheck ReportsNothing() => c =>
             c.Analysis.Diagnostics.Count == 0 ? null : $"expected no diagnostics, got {c.DescribeDiagnostics()}";
 
+        /// <summary>No errors (warnings such as an unused import are fine).</summary>
+        public static EditorCheck ReportsNoErrors() => c =>
+            c.Analysis.Diagnostics.All(d => d.Severity != DiagnosticSeverity.Error) ? null : $"expected no errors, got {c.DescribeDiagnostics()}";
+
         /// <summary>Exactly this many diagnostics: one mistake gets one report, not a cascade.</summary>
         public static EditorCheck ReportsCount(int count) => c =>
             c.Analysis.Diagnostics.Count == count ? null : $"expected {count} diagnostics, got {c.DescribeDiagnostics()}";

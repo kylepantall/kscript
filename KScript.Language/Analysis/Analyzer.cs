@@ -122,6 +122,7 @@ namespace KScript.Language.Analysis
             WalkChildren(result.Markup.Children, root, markupMode: Kind != DocumentKind.Script);
             WalkTestBodies();
             CheckRowColumns();
+            ReportUnclaimedDots();
         }
 
         private static bool IsPartialPath(string path)

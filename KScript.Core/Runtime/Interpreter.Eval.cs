@@ -616,6 +616,10 @@ namespace KScript.Runtime
                         return fallback;
                     }
 
+                case LambdaNode { DotName: not null } dot:
+                    // .name outside a call's arguments: the record's member in a type's method, else the word.
+                    return DotMembers.Resolve(this, dot, scope, ctx);
+
                 case LambdaNode lambda:
                     return new Lambda(lambda, scope, ctx, SourceOf(lambda, ctx));
 
@@ -712,7 +716,10 @@ namespace KScript.Runtime
             foreach (ArgumentNode a in arguments)
             {
                 // A bare word (downloads, recursive, not recursive) means something only to the parameter it lands on.
-                object value = TextAsWritten(a.Value, callName) ?? BareWordOf(a.Value, scope, ctx, afterNamed: named != null && a.Name == null) ?? BareListOf(a.Value, scope, ctx) ?? Evaluate(a.Value, scope, ctx);
+                object value = a.Value is LambdaNode { DotName: not null } dot
+                    // .name as an argument: the parameter it lands on says whether it is a function, a member or the record's.
+                    ? new DotMember(new Lambda(dot, scope, ctx, SourceOf(dot, ctx)), this, scope, ctx)
+                    : TextAsWritten(a.Value, callName) ?? BareWordOf(a.Value, scope, ctx, afterNamed: named != null && a.Name == null) ?? BareListOf(a.Value, scope, ctx) ?? Evaluate(a.Value, scope, ctx);
                 if (a.Name != null)
                 {
                     named ??= new Dictionary<string, object>(StringComparer.Ordinal);

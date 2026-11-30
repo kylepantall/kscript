@@ -157,6 +157,13 @@ namespace KScript.Language.Analysis
                         ? ShapeOfTypeName(nativeRange.Result)
                         : new TypeShape(KType.List) { Element = new TypeShape(KType.Number) };
 
+                case LambdaNode { DotName: not null } dot when result.DotShapes.TryGetValue(dot, out TypeShape dotShape):
+                    // .red for NoteColor is that enum's value; .title in a method is the record's field.
+                    return dotShape ?? Infer(ExpressionParser.DotMethodCalls(dot.Body), region);
+
+                case LambdaNode { DotName: not null }:
+                    return TypeShape.Unknown;
+
                 case LambdaNode _:
                     return new TypeShape(KType.Fn);
 
@@ -198,6 +205,13 @@ namespace KScript.Language.Analysis
                 case BinaryNode or MemberNode when result.PatternLiteralWords.TryGetValue(region.Source.ToSource(node.Span), out Symbol wordType):
                     // my-post, 1.4.2: words a pattern type reads.
                     return wordType.Shape.Instance;
+
+                case MemberNode { Target: IdentifierNode owner } enumValue
+                    when region.Source.ToSource(owner.Span.Start) is int ownerAt
+                    && result.RootScope.Innermost(ownerAt).Lookup(owner.Name, ownerAt) is { EnumValues: List<string> values } enumSymbol
+                    && values.Contains(enumValue.Name, StringComparer.Ordinal):
+                    // NoteColor.pink is one of NoteColor's values.
+                    return EnumMember(enumSymbol);
 
                 case MemberNode member:
                 {
