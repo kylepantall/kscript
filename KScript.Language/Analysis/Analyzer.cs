@@ -72,6 +72,7 @@ namespace KScript.Language.Analysis
             analyzer.CheckDuplicateLiteralPatterns();
             analyzer.CheckUnused(projectWide);
             analyzer.SpeakCode();
+            analyzer.OneReportPerMistake();
             return analyzer.result;
         }
 

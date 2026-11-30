@@ -158,6 +158,13 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 unused.Add(fn);
+                if (fn.DeclaringElement.Parent?.Parent == null && IsRouteHandler(fn.DeclaringElement))
+                {
+                    // A controller action no route reaches yet: it is waiting for its route, not dead code to delete.
+                    Report(fn.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedFunction,
+                        $"No route reaches {fn.Name} yet. Add a route to it, or remove it if it isn't needed.");
+                    continue;
+                }
                 string message = $"The function {fn.Name} is never called."
                     + (uses.Importers.Count > 0 ? $" {ImporterText(uses)} this script but {(uses.Importers.Count == 1 ? "doesn't" : "don't")} call it." : string.Empty);
                 Report(fn.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedFunction, message,

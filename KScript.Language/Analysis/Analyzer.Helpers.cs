@@ -527,11 +527,28 @@ namespace KScript.Language.Analysis
             {
                 result.Links.Add(new DocumentLink(span, full, kind));
             }
+            else if (kind == "import")
+            {
+                // An import that can't be found stops the script, and what it would declare is unknown: one error here,
+                // and the names it would have given aren't reported again (see OneReportPerMistake).
+                brokenImport = true;
+                string folder = System.IO.Path.GetDirectoryName(full);
+                string name = System.IO.Path.GetFileName(full);
+                string close = folder != null && files.DirectoryExists(folder)
+                    ? Suggestions.Closest(name, files.ListFiles(folder, "*").Select(System.IO.Path.GetFileName)) : null;
+                string meant = close == null ? null : relative[..(relative.Length - System.IO.Path.GetFileName(relative.TrimEnd('/')).Length)] + close;
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.ImportNotFound,
+                    $"There is no file at {relative}.{(meant != null ? $" Did you mean {meant}?" : string.Empty)}",
+                    meant != null ? new[] { new QuickFix($"Change to {meant}", new TextChange(span, meant)) } : null);
+            }
             else
             {
                 Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.InvalidAttributeValue, $"File not found: {relative}");
             }
         }
+
+        /// <summary>True when an import of this file names a file that isn't there.</summary>
+        private bool brokenImport;
 
         private static bool IsYes(string value) => FlagText.IsYes(value);
 

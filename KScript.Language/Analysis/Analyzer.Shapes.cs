@@ -872,8 +872,11 @@ namespace KScript.Language.Analysis
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{name}'.{nested}", NestedElsewhereFix(name));
                     return false;
                 }
+                // A near miss names the type it meant; otherwise say how to declare or import one, not every type there is.
+                string close = Suggestions.Closest(name, known);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
-                    $"Unknown type '{name}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />.",
+                    Wording.Of($"Unknown type '{name}'.") + (close != null ? $" Did you mean {close}?"
+                        : Wording.Of($" Declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />, or import the file that declares it.")),
                     ImportTypeFixes(name).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
                 return false;
             }
@@ -895,7 +898,7 @@ namespace KScript.Language.Analysis
             }
             TextSpan span = region.Source.ToSource(member.NameSpan);
             string close = Suggestions.Closest(member.Name, target.Fields.Keys);
-            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
                 $"{target.Name} has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", target.Fields.Keys)}."),
                 SuggestFix(span, member.Name, target.Fields.Keys, n => n));
         }

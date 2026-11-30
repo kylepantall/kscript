@@ -189,7 +189,7 @@ public sealed class DocsTests
 
         // Examples are fragments, so they may use variables and functions from around them. Everything else must be valid.
         // That goes for a package the script around them imports, and for the function a <return> is in, too.
-        string[] contextual = { DiagnosticCodes.UndefinedVariable, DiagnosticCodes.SetUndeclared, DiagnosticCodes.UndefinedFunction, DiagnosticCodes.UnknownCommand, DiagnosticCodes.MissingImport };
+        string[] contextual = { DiagnosticCodes.UndefinedVariable, DiagnosticCodes.SetUndeclared, DiagnosticCodes.UndefinedFunction, DiagnosticCodes.UnknownCommand, DiagnosticCodes.MissingImport, DiagnosticCodes.ImportNotFound };
         bool Wrong(Diagnostic d) => d.Severity == DiagnosticSeverity.Error && !contextual.Contains(d.Code)
             && !(d.Code == DiagnosticCodes.MisplacedElement && d.Message.Contains("return", StringComparison.Ordinal));
         var problems = new List<string>();

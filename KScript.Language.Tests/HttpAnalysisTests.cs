@@ -47,7 +47,7 @@ namespace KScript.Language.Tests
         [InlineData("<Get path=\"/\" to=\"people.shwo\" />", "The import 'people' has no 'shwo'.")]
         [InlineData("<Get path=\"/\" to=\"staff.show\" />", "Nothing is imported as 'staff'.")]
         [InlineData("<Get path=\"/\" to=\"missing\" />", "No function named 'missing'.")]
-        [InlineData("<Middleware use=\"lgo\" />", "No function named 'lgo'.")]
+        [InlineData("<Middleware use=\"lgo\" />", "No middleware named 'lgo'. Did you mean log?")]
         public void MistakesAreReported(string body, string message)
         {
             Diagnostic d = TestHelpers.AssertSingle(Analyze(body), DiagnosticCodes.UndefinedFunction);
@@ -81,7 +81,7 @@ namespace KScript.Language.Tests
         {
             DocumentAnalysis a = Analyzer.Analyze("import KScript.Http\n\nRoutes {\n  Middleware(use: [cors, stmap])\n}\n", Path.Combine(Site, "routes.kscript"), Files);
             Diagnostic d = TestHelpers.AssertSingle(a, DiagnosticCodes.UndefinedFunction);
-            Assert.StartsWith("No function named 'stmap'", d.Message);
+            Assert.StartsWith("No middleware named 'stmap'.", d.Message);
             Assert.Equal("stmap", a.Markup.Source.Text.Substring(d.Span.Start, d.Span.Length));
         }
 

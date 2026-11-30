@@ -145,6 +145,9 @@ namespace KScript.Syntax
         /// <summary>An import that leads back to the script that makes it: imports can't go round in a circle.</summary>
         public const string ImportCycle = "KS3011";
 
+        /// <summary>An import of a script file that isn't there: running the script stops on it.</summary>
+        public const string ImportNotFound = "KS3012";
+
         public const string UndefinedVariable = "KS4001";
         public const string SetUndeclared = "KS4002";
         public const string AssignConst = "KS4003";
