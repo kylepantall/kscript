@@ -1,3 +1,5 @@
+using System.Globalization;
+using KScript.Runtime;
 using KScript.Data;
 using KScript.Metadata;
 using KScript.Syntax;
@@ -276,6 +278,11 @@ namespace KScript.Language.Analysis
             {
                 return;
             }
+            // A default that can't be its field's type is an error at the default; a migration for it would be wrong too.
+            if (e.ChildElements.Any(HasInvalidDefault))
+            {
+                return;
+            }
             if (!KScript.Data.Migrations.Drift.Of(directory).TryGetValue(name, out string change))
             {
                 return;
@@ -284,6 +291,28 @@ namespace KScript.Language.Analysis
             TextSpan span = attribute?.Value != null ? TrimmedSpan(attribute.Value) : e.NameSpan;
             Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.ModelDrift,
                 $"The migrations don't make {name}'s table as it is now: it needs a migration to {change}. Run kscript db diff to write it.");
+        }
+
+        /// <summary>True for a field whose default="..." is a literal (or raw word) its type can't hold: <c>color: NoteColor = 'r'</c>.</summary>
+        private bool HasInvalidDefault(MarkupElement field)
+        {
+            string type = field.GetAttributeValue("type")?.Trim();
+            string text = field.GetAttributeValue("default")?.Trim();
+            if (!IsKScriptElementName(field, "field") || string.IsNullOrEmpty(type) || string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+            ParseResult parsed = ExpressionParser.ParseExpression(text);
+            string kind = RawTextKindOf(type, null, field.Span.Start);
+            object literal = kind != null && (!parsed.Success || Interpreter.IsRawWord(parsed.Root, kind, null, null, typed: true)) && !NamesDeclaredMember(parsed, null, field.Span.Start)
+                ? text
+                : parsed.Success ? parsed.Root switch
+                {
+                    LiteralNode { Template: null, Kind: LiteralKind.Number } n => double.Parse(n.Value, CultureInfo.InvariantCulture),
+                    LiteralNode { Template: null, Kind: LiteralKind.String } l => l.Value,
+                    _ => null,
+                } : null;
+            return literal != null && LiteralProblem(literal, type, null, field.Span.Start) != null;
         }
 
         /// <summary>

@@ -23,7 +23,7 @@ namespace KScript.Http
                     new ParameterInfo("locale", optional: true, type: KType.String)) })
             {
                 ReturnType = KType.List,
-                ReturnShape = "list<{ kind: string, path: string, name: string, methods: list<string>, any_method: bool, parameters: list<string>, label_key: string, label: string, data: any }>",
+                ReturnShape = "{ kind: string, path: string, name: string, methods: string[], any_method: bool, parameters: string[], label_key: string, label: string, data: any }[]",
             }, c =>
                 {
                     var (app, table) = Current(c);
