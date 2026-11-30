@@ -70,10 +70,10 @@ namespace KScript.Language.Analysis
                     // Self.fields is the type of the declaration the function is in.
                     int at = p.Type != null && KScript.Runtime.DerivedTypes.IsDerivedName(p.Type) ? fn.DeclarationSpan.Start : int.MaxValue;
                     Symbol type = p.Type != null && !KType.Declarable.Contains(p.Type) && p.Type != KType.Any
-                        ? scope?.Lookup(p.Type, at) : null;
+                        ? scope?.Lookup(p.Type, at) ?? (TypeText.ItemOf(p.Type) == null ? p.TypeSymbol : null) : null;
                     string raw = type?.EnumValues == null ? RawTextKindOf(p.Type, scope, at) : null;
                     string itemType = TypeText.ItemOf(p.Type);
-                    Symbol item = itemType != null && !KType.Declarable.Contains(itemType) ? scope?.Lookup(itemType, at) : null;
+                    Symbol item = itemType != null && !KType.Declarable.Contains(itemType) ? scope?.Lookup(itemType, at) ?? p.TypeSymbol : null;
                     return new ParameterSlot(p.Name, !p.HasDefault && !p.InGroup, false, p.Type == KType.Bool, type?.EnumValues, type?.EnumValues != null ? type.Noun ?? type.Name : item?.EnumValues != null ? item.Noun ?? item.Name : null,
                         item?.EnumValues, raw, p.Type, ScriptParameter: true, Group: p.Group, GroupOptional: p.GroupOptional);
                 }).ToList(),
@@ -137,6 +137,13 @@ namespace KScript.Language.Analysis
                 Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"'{slot.Name}' needs nonempty text, but this value is {(actual.Type == KType.String ? "empty" : actual.Type)}.");
             }
+        }
+
+        /// <summary>Adds an argument's value to the expected-type map, with its parameter's type.</summary>
+        private void NoteExpected(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        {
+            if (a.Value != null && slot.Type != null && region != null)
+                result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(a.Value.Span), slot.Type, slot.Values ?? slot.ItemValues));
         }
 
         /// <summary>An argument that reached its parameter: a waiting <c>@kyle</c> is a handle there, and a literal is checked against the type.</summary>
@@ -390,7 +397,11 @@ namespace KScript.Language.Analysis
                         break;
                     case BindingRole.Word:
                         pendingBare.Remove(a);
-                        if (slot != null) ClaimTyped(a, slot.Value, region);
+                        if (slot != null)
+                        {
+                            NoteExpected(a, slot.Value, region);
+                            ClaimTyped(a, slot.Value, region);
+                        }
                         break;
                     case BindingRole.Inferred:
                         pendingBare.Remove(a);
@@ -400,6 +411,7 @@ namespace KScript.Language.Analysis
                     default:
                         if (slot is ParameterSlot s)
                         {
+                            NoteExpected(a, s, region);
                             CheckEnumLiteral(display, a, s, region);
                             ClaimTyped(a, s, region);
                             ResolveEnumItems(display, a, s, region);

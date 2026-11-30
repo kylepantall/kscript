@@ -9,7 +9,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         // In a typed map, field values are ordinary expressions. Its text values need quotes.
-        private readonly record struct ExpectedValueSlot(string Type, bool InMap = false, bool InContainer = false, bool IsField = false, TypeShape Shape = null);
+        private readonly record struct ExpectedValueSlot(string Type, bool InMap = false, bool InContainer = false, bool IsField = false, TypeShape Shape = null, IReadOnlyList<string> Values = null);
 
         private static bool IsFiniteRefinement(DocumentAnalysis analysis, string type) =>
             FiniteValueChoices(analysis, type) != null;
@@ -63,8 +63,17 @@ namespace KScript.Language.Features
             return null;
         }
 
-        /// <summary>Resolves a value's declared type through unfinished list items, map fields and constructor arguments.</summary>
-        private ExpectedValueSlot? ExpectedSlotAt(DocumentAnalysis analysis, int start)
+        /// <summary>
+        /// The type declared where a value starts: read from the text through unfinished list items, map fields and
+        /// constructor arguments, or else from the analyzer's expected-type map (an imported function's parameter, a
+        /// field set by ->where or ->update), which also carries an enum's values when this file doesn't import it.
+        /// </summary>
+        private ExpectedValueSlot? ExpectedSlotAt(DocumentAnalysis analysis, int start) =>
+            ExpectedSlotFromText(analysis, start)
+            ?? (analysis.ExpectedTypeAt(start) is ExpectedType known && known.Span.Start == start
+                ? new ExpectedValueSlot(known.Type, InContainer: true, Shape: known.Shape, Values: known.Values) : null);
+
+        private ExpectedValueSlot? ExpectedSlotFromText(DocumentAnalysis analysis, int start)
         {
             const int maxContainerDepth = 32;
             if (XmlFieldValueAt(analysis, start) is MarkupAttribute attrValue
@@ -224,7 +233,7 @@ namespace KScript.Language.Features
             TextSpan replace = TextSpan.FromBounds(wordStart, offset);
             return record.Fields.Values.Where(f => !written.Contains(f.Name)).Select((f, i) => new CompletionItem
             {
-                Label = f.Name,
+                Label = f.Name + ":",
                 Kind = CompletionKind.Field,
                 Detail = f.DeclaredType ?? f.Shape?.Display(),
                 Documentation = f.Description ?? $"A field of {record.Name ?? type.Name}.",

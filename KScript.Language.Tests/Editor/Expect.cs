@@ -146,14 +146,19 @@ namespace KScript.Language.Tests.Editor
         public static EditorCheck Offers(string title) => c =>
         {
             int at = c.RequireCaret();
-            List<string> titles = c.Service.GetCodeActions(c.Analysis, new TextSpan(at, 0)).Select(f => f.Title).ToList();
+            List<string> titles = Actions(c, new TextSpan(at, 0));
             return titles.Contains(title) ? null : $"expected the action '{title}', got {Show(titles)}";
         };
+
+        /// <summary>What the light bulb lists for a range, as the language server builds it: quick fixes, then refactors.</summary>
+        private static List<string> Actions(EditorContext c, TextSpan span) =>
+            c.Service.GetQuickFixes(c.Analysis, span).Select(f => f.Fix.Title)
+                .Concat(c.Service.GetCodeActions(c.Analysis, span).Select(f => f.Title)).ToList();
 
         /// <summary>No quick fix with text containing this is offered on any diagnostic.</summary>
         public static EditorCheck NeverOffers(string text) => c =>
         {
-            List<string> titles = c.Analysis.Diagnostics.SelectMany(d => c.Service.GetCodeActions(c.Analysis, d.Span)).Select(f => f.Title).ToList();
+            List<string> titles = c.Analysis.Diagnostics.SelectMany(d => Actions(c, d.Span)).ToList();
             string bad = titles.FirstOrDefault(t => t.Contains(text, StringComparison.Ordinal));
             return bad == null ? null : $"shouldn't offer '{bad}'";
         };

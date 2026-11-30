@@ -33,6 +33,35 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>
+        /// <c>Get(path: /posts/{author}/{post_id}, to: @posts.show)</c> for <c>fn show(author, id)</c>: a controller
+        /// parameter with no default that neither the path nor the request gives, which the route can never fill.
+        /// </summary>
+        private void CheckRouteTarget(MarkupElement route, MarkupAttribute to, Scope scope)
+        {
+            string target = to.ValueText.Trim().TrimStart('@');
+            string[] parts = target.Split('.');
+            Symbol fn = parts.Length switch
+            {
+                1 => scope.Lookup(parts[0], route.Span.Start),
+                2 => scope.Lookup(parts[0], route.Span.Start) is { Kind: SymbolKind.Import } alias && alias.Members.TryGetValue(parts[1], out Symbol member) ? member : null,
+                _ => null,
+            };
+            if (fn is not { Kind: SymbolKind.Function }) return;
+            string path = route.GetAttributeValue("path");
+            foreach (MarkupElement group in route.Ancestors().Where(parent => ElementInfo.BareName(parent.Name) is "Routes" or "Group"))
+                path = RoutePattern.Join(group.GetAttributeValue("prefix"), path);
+            var given = System.Text.RegularExpressions.Regex.Matches(path ?? string.Empty, @"\{(\w+)[?*]?\}").Select(m => m.Groups[1].Value).ToList();
+            foreach (FunctionParameter p in fn.Parameters.Where(p => !p.HasDefault && !p.InGroup))
+            {
+                if (given.Contains(p.Name) || HttpApp.RequestParameters.Contains(p.Name)) continue;
+                string unused = given.FirstOrDefault(g => !fn.Parameters.Any(q => q.Name == g));
+                Report(TrimmedSpan(to.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"{fn.Signature} needs {p.Name}, but the path {path} doesn't give it."
+                    + (unused != null ? $" Name the path's {{{unused}}} {{{p.Name}}}, or the parameter {unused}." : $" Add {{{p.Name}}} to the path, or give {p.Name} a default."));
+            }
+        }
+
         private string RouteFilePrefix()
         {
             if (result.Path == null || ProjectFor(out _) is not ProjectConfig project) return string.Empty;

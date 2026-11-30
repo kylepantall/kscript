@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         public void ListsCanBeArrays()
         {
             DocumentAnalysis a = Analyzer.Analyze(
-                "import KScript.Http\nimport \"controllers/people.ks.xml\" as people\n\nRoutes {\n  fn stamp(request: map, next: fn) => $next($request)\n  Middleware(use: [stamp, cors, throttle:30, admin])\n  Resource(path: \"/people\", to: people, only: [index, show])\n  Route(methods: [get, post], path: \"/both\", to: @people.index)\n  Group(middleware: [auth]) {\n    Get(path: \"/\", to: @people.show)\n  }\n}\n",
+                "import KScript.Http\nimport \"controllers/people.ks.xml\" as people\n\nRoutes {\n  fn stamp(request: map, next: fn) => $next($request)\n  Middleware(use: [stamp, cors, throttle:30, admin])\n  Resource(path: \"/people\", to: people, only: [index, show])\n  Route(methods: [get, post], path: \"/both\", to: @people.index)\n  Group(middleware: [auth]) {\n    Get(path: \"/{id}\", to: @people.show)\n  }\n}\n",
                 Path.Combine(Site, "routes.kscript"), Files);
             TestHelpers.AssertClean(a);
         }

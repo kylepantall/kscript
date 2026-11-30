@@ -100,6 +100,7 @@ namespace KScript.Language.Analysis
                 {
                     AnalyzeExpr(m.Target, region, scope, ExprContext.Value);
                     TypeShape receiver = Infer(m.Target, region);
+                    NoteListItemArguments(m, receiver, region);
                     AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver));
                     if (CheckRetiredConstructor(m, receiver, region))
                     {
@@ -268,6 +269,34 @@ namespace KScript.Language.Analysis
                 "sort" => new[] { item, item },
                 _ => new[] { item },
             };
+        }
+
+        /// <summary>@view('post'): a view the project's views folder doesn't have, named with the closest one.</summary>
+        private void CheckViewName(IReadOnlyList<ArgumentNode> arguments, ExpressionRegion region)
+        {
+            if (!result.ReadsDisk || arguments.FirstOrDefault(a => a.Name is null or "name")?.Value is not LiteralNode { Kind: LiteralKind.String, Template: null } literal
+                || literal.Value.Length == 0 || directory == null || ProjectUsage.ProjectRoot(directory, files) is not string root
+                || ViewInputs.ViewNames(root, files) is not List<string> views || ViewInputs.ViewExists(root, literal.Value, files))
+            {
+                return;
+            }
+            TextSpan span = region.Source.ToSource(literal.Span);
+            string close = Suggestions.Closest(literal.Value, views);
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
+                $"There's no view '{literal.Value}' in the views folder." + (close != null ? $" Did you mean {close}?" : views.Count > 0 ? $" Its views are: {string.Join(", ", views.Take(10))}." : string.Empty),
+                close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, "'" + close + "'")) });
+        }
+
+        /// <summary>
+        /// <c>$tags->push({ ‸ })</c>: an item given to a typed list's method is one of its items, so the expected-type
+        /// map gets the item type (and completion offers a Tag's keys).
+        /// </summary>
+        private void NoteListItemArguments(MethodCallNode m, TypeShape receiver, ExpressionRegion region)
+        {
+            if (receiver.Type != KType.List || receiver.Element is not { Type: not KType.Any } item
+                || m.Name is not ("push" or "prepend" or "contains" or "index_of" or "remove")) return;
+            foreach (ArgumentNode a in m.Arguments.Where(a => a.Name == null && a.Value != null))
+                result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(a.Value.Span), item.Display(), item.ValueChoices, item));
         }
 
         private void AnalyzeArguments(IEnumerable<ArgumentNode> args, ExpressionRegion region, Scope scope, TypeShape[] lambdaParameters = null)
@@ -557,6 +586,7 @@ namespace KScript.Language.Analysis
                 ReferenceSqlValues(arguments, region, scope);
             }
             if (count < 0) return;
+            if (command.Name == "view" && command.Package == "KScript.Http") CheckViewName(arguments, region);
             if (command.Role == CallableRole.Inject) CheckInject(arguments, region, callSpan);
             if (command.Role == CallableRole.Ability) CheckAbility(arguments, region);
             // A piped value fills the first parameter: one declared as nonempty text is checked as it would be in its place.

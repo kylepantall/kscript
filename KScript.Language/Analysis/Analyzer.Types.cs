@@ -26,11 +26,11 @@ namespace KScript.Language.Analysis
         /// that many others reach (a project's native types, which every file sees) is analysed once, not once per path.
         /// </summary>
         [ThreadStatic]
-        private static Dictionary<string, Dictionary<string, (SymbolKind Kind, TypeShape Shape, IReadOnlyList<string> Errors)>> nestedImportCache;
+        private static Dictionary<string, Dictionary<string, ImportedName>> nestedImportCache;
 
         /// <summary>The exports of imported files, by path, shared by the passes of one analysis.</summary>
-        private Dictionary<string, Dictionary<string, (SymbolKind Kind, TypeShape Shape, IReadOnlyList<string> Errors)>> importCache =
-            new Dictionary<string, Dictionary<string, (SymbolKind, TypeShape, IReadOnlyList<string>)>>(StringComparer.Ordinal);
+        private Dictionary<string, Dictionary<string, ImportedName>> importCache =
+            new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
 
         /// <summary>
         /// Runs the analysis until function return types, and the parameter types calls give, stop changing. A function can be called above the line that
@@ -81,7 +81,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
 
-                Dictionary<string, (SymbolKind Kind, TypeShape Shape, IReadOnlyList<string> Errors)> exports = ImportedTypes(symbol.SourcePath);
+                Dictionary<string, ImportedName> exports = ImportedTypes(symbol.SourcePath);
                 if (exports == null || !exports.TryGetValue(symbol.Name, out var export))
                 {
                     continue;
@@ -90,6 +90,10 @@ namespace KScript.Language.Analysis
                 {
                     symbol.ReturnShape = export.Shape;
                     symbol.EscapingErrors = export.Errors;
+                    foreach (FunctionParameter parameter in symbol.Parameters)
+                    {
+                        if (export.ParameterTypes?.TryGetValue(parameter.Name, out Symbol type) == true) parameter.TypeSymbol = type;
+                    }
                 }
                 else if (symbol.Kind != SymbolKind.Function && export.Kind != SymbolKind.Function && symbol.Shape.Type == KType.Any)
                 {
@@ -98,8 +102,11 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>A name an imported file declares: its kind, its type (a function's return type), and for a function the errors it can throw and its parameters' declared types, read in that file.</summary>
+        private sealed record ImportedName(SymbolKind Kind, TypeShape Shape, IReadOnlyList<string> Errors, IReadOnlyDictionary<string, Symbol> ParameterTypes = null);
+
         /// <summary>The return types of an imported file's functions and the types of its top-level variables.</summary>
-        private Dictionary<string, (SymbolKind Kind, TypeShape Shape, IReadOnlyList<string> Errors)> ImportedTypes(string path)
+        private Dictionary<string, ImportedName> ImportedTypes(string path)
         {
             if (importCache.TryGetValue(path, out var cached))
             {
@@ -115,7 +122,7 @@ namespace KScript.Language.Analysis
             bool outermost = analysingImports.Count == 0;
             if (outermost)
             {
-                nestedImportCache = new Dictionary<string, Dictionary<string, (SymbolKind, TypeShape, IReadOnlyList<string>)>>(StringComparer.Ordinal);
+                nestedImportCache = new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
             }
             else if (nestedImportCache != null && nestedImportCache.TryGetValue(path, out var shared))
             {
@@ -130,18 +137,23 @@ namespace KScript.Language.Analysis
             {
                 // Scanning callers while their own imports are being resolved can cache incomplete method uses.
                 DocumentAnalysis other = AnalyzeFile(text, path, files, catalog);
-                Dictionary<string, (SymbolKind, TypeShape, IReadOnlyList<string>)> exports = new Dictionary<string, (SymbolKind, TypeShape, IReadOnlyList<string>)>(StringComparer.Ordinal);
+                Dictionary<string, ImportedName> exports = new Dictionary<string, ImportedName>(StringComparer.Ordinal);
                 // Top-level names live in the scope of the <kscript> element's content.
                 HashSet<Scope> topLevel = new HashSet<Scope>(other.RootScope.Children.Where(c => other.Markup.RootElements.Any(r => r.ContentSpan.Equals(c.Span)))) { other.RootScope };
                 foreach (Symbol s in other.Symbols.Where(s => s.SourcePath == null && s.DeclaringElement != null))
                 {
                     if (s.Kind == SymbolKind.Function && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
                     {
-                        exports.TryAdd(s.Name, (SymbolKind.Function, s.ReturnShape, s.EscapingErrors));
+                        // A parameter's type is named in that file: Status there, which the importing file may not import.
+                        var parameterTypes = s.Parameters.Where(p => p.Type != null)
+                            .Select(p => (p.Name, Type: other.RootScope.Lookup(TypeText.ItemOf(p.Type) ?? TypeText.WithoutOptional(p.Type).Trim(), int.MaxValue)))
+                            .Where(p => p.Type != null && TypeInference.IsTypeSymbol(p.Type))
+                            .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Type, StringComparer.Ordinal);
+                        exports.TryAdd(s.Name, new ImportedName(SymbolKind.Function, s.ReturnShape, s.EscapingErrors, parameterTypes));
                     }
                     else if ((s.Kind == SymbolKind.Constant || s.Kind == SymbolKind.Variable) && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
                     {
-                        exports.TryAdd(s.Name, (s.Kind, s.Shape, Array.Empty<string>()));
+                        exports.TryAdd(s.Name, new ImportedName(s.Kind, s.Shape, Array.Empty<string>()));
                     }
                 }
                 importCache[path] = exports;

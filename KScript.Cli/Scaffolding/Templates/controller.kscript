@@ -80,10 +80,10 @@ fn update(id: int, json: map) {
   return ${{ model | snake }}
 }
 {{else}}
-/// PUT or PATCH /{{ url }}/:{{ params ?? id }}: changes one.
-fn update({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}, json: map) {
+/// PUT or PATCH /{{ url }}{{#unless bare}}/:{{ params ?? id }}{{/unless}}: changes one.
+fn update({{#unless bare}}{{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}, {{/unless}}json: map) {
   // TODO: Change the saved one with $json, then return it.
-  return { {{#each params}}{{ item }}: ${{ item }}, {{else}}id: $id, {{/each}}changes: $json }
+  return { {{#unless bare}}{{#each params}}{{ item }}: ${{ item }}, {{else}}id: $id, {{/each}}{{/unless}}changes: $json }
 }
 {{/if}}
 
@@ -97,11 +97,11 @@ fn destroy(id: int) {
   return null
 }
 {{else}}
-/// DELETE /{{ url }}/:{{ params ?? id }}: removes one. Returning nothing
+/// DELETE /{{ url }}{{#unless bare}}/:{{ params ?? id }}{{/unless}}: removes one. Returning nothing
 /// answers 204 No Content.
-fn destroy({{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}) {
+fn destroy({{#unless bare}}{{#each params}}{{ item }}: {{#if item is id}}int{{else}}string{{/if}}{{#unless last}}, {{/unless}}{{else}}id: int{{/each}}{{/unless}}) {
   // TODO: Remove it from where it is kept.
-  log "Removed {{#each params}}{${{ item }}}{{#unless last}} {{/unless}}{{else}}{$id}{{/each}}"
+  log "Removed {{#if bare}}{{ url }}{{else}}{{#each params}}{${{ item }}}{{#unless last}} {{/unless}}{{else}}{$id}{{/each}}{{/if}}"
   return null
 }
 {{/if}}

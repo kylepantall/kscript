@@ -446,6 +446,7 @@ namespace KScript.Language.Analysis
             {
                 checkedTypes.Add(entry.TypeStart);
                 CheckMoneyRates(type, typeSpan);
+                CheckTypeArguments(type, typeSpan);
                 ReferenceTypeName(type, typeSpan);
             }
             if (checkType && KScript.Runtime.DerivedTypes.IsDerivedName(TypeBase(type)))
@@ -461,9 +462,16 @@ namespace KScript.Language.Analysis
             if (report && def != null)
             {
                 ParseResult parsed = ExpressionParser.ParseExpression(def);
-                if (!parsed.Success)
+                if (!parsed.Success && (type == null || RawTextKindOf(type, null, span.Start) == null))
                 {
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.ExpressionSyntax, $"The default for '{name}' isn't a valid expression: {parsed.Errors[0].Words}");
+                }
+                else if (type != null && entry.DefaultStart >= 0)
+                {
+                    // fn mark(status: Status = drat): a default is a value of the parameter's type, checked as a let's is.
+                    int from = entry.DefaultStart;
+                    var written = new DecodedText(def, Enumerable.Range(0, def.Length + 1).Select(i => value.ToSource(from + i)).ToArray());
+                    CheckTypedValue(written, type, null, span.Start);
                 }
             }
 

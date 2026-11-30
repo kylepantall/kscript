@@ -129,6 +129,47 @@ namespace KScript.Language.Analysis
             return names;
         }
 
+        /// <summary>The extensions a view file has, as KScript.Http looks for them.</summary>
+        internal static readonly string[] ViewExtensions = { ".html", ".htm", ".md" };
+
+        /// <summary>
+        /// The views in a project's views folder, by the name @view takes (auth/account for views/auth/account.html),
+        /// in order; null when the project has no views folder, so nothing can be said about a name.
+        /// </summary>
+        internal static List<string> ViewNames(string root, IFileSystem files)
+        {
+            string views = System.IO.Path.Combine(root, "views");
+            if (!files.DirectoryExists(views)) return null;
+            var names = new List<string>();
+            var pending = new Stack<string>();
+            pending.Push(views);
+            while (pending.Count > 0 && names.Count < 2000)
+            {
+                string dir = pending.Pop();
+                foreach (string file in files.ListFiles(dir, "*").OrderBy(f => f, StringComparer.Ordinal))
+                {
+                    string extension = System.IO.Path.GetExtension(file);
+                    if (!ViewExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase)) continue;
+                    string relative = System.IO.Path.GetRelativePath(views, file).Replace('\\', '/');
+                    names.Add(relative.Substring(0, relative.Length - extension.Length));
+                }
+                foreach (string sub in files.ListDirectories(dir).OrderByDescending(d => d, StringComparer.Ordinal))
+                {
+                    if (!System.IO.Path.GetFileName(sub).StartsWith(".", StringComparison.Ordinal)) pending.Push(sub);
+                }
+            }
+            return names;
+        }
+
+        /// <summary>True when @view('<paramref name="name"/>') finds a view or a site file, as KScript.Http looks: in the views folder, then the site.</summary>
+        internal static bool ViewExists(string root, string name, IFileSystem files)
+        {
+            name = name.Replace('\\', '/').TrimStart('/');
+            bool hasExtension = ViewExtensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+            IEnumerable<string> names = hasExtension ? new[] { name } : ViewExtensions.Select(e => name + e);
+            return names.Any(n => files.FileExists(System.IO.Path.Combine(root, "views", n)) || files.FileExists(System.IO.Path.Combine(root, n)));
+        }
+
         private static List<(string View, ViewInput Input)> CallsIn(string file, string text, IFileSystem files, LanguageCatalog catalog)
         {
             string key = System.IO.Path.GetFullPath(file);
