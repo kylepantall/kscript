@@ -336,7 +336,7 @@ namespace KScript.Docs
                 sb.Append($"<div class=\"table{formatClass}\"><table class=\"params\"><thead><tr><th>{label}</th><th>Value</th><th>Description</th></tr></thead><tbody>");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"<code>{Html.H(a.Type)}</code>" : a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : KindName(a.Kind);
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"<code>{Html.H(a.Type)}</code>" : a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : KindName(a);
                     string attrName = a.Deprecated != null ? $"<del><code>{Html.H(a.Name)}</code></del>{DeprecatedBadge}" : $"<code>{Html.H(a.Name)}</code>";
                     sb.Append($"<tr{(a.Deprecated != null ? " class=\"deprecated\"" : "")}><td>{attrName}{(a.Required ? " <span class=\"req\">required</span>" : "")}</td><td>{value}</td><td>{DeprecationNote(a.Deprecated)}{Describe(a.Description)}</td></tr>");
                 }
@@ -375,11 +375,15 @@ namespace KScript.Docs
         private string TagName(string name) =>
             Catalog.GetElement(name) is ElementInfo e ? DualName(e) : Html.Dual($"<code>&lt;{Html.H(name)}&gt;</code>", $"<code>{Html.H(name)}</code>");
 
+        /// <summary>An attribute's kind in words; a list of names (<c>values: [member, admin]</c>) is a list, not one string.</summary>
+        internal static string KindName(AttributeInfo a) =>
+            a.IsNameList && a.Kind == AttributeKind.Text ? "a list of names: <code>[a, b]</code>" : KindName(a.Kind);
+
         internal static string KindName(AttributeKind kind) => kind switch
         {
             AttributeKind.Expression => "expression",
             AttributeKind.ExpressionList => "expressions, comma separated",
-            AttributeKind.Template => "text with <code>{ }</code>",
+            AttributeKind.Template => "a <code>string</code> with <code>{ }</code>",
             AttributeKind.DeclareVariable => "a new variable's name",
             AttributeKind.DeclareVariables => "new variable names",
             AttributeKind.VariableReference => "a variable's name",
@@ -395,7 +399,7 @@ namespace KScript.Docs
             AttributeKind.TypeName => "a type",
             AttributeKind.Fields => "fields",
             AttributeKind.ErrorType => "an error type",
-            _ => "text",
+            _ => "a <code>string</code>",
         };
 
         private string CallableEntry(CallableInfo c, string path)

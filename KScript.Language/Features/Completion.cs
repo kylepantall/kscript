@@ -580,7 +580,7 @@ namespace KScript.Language.Features
                 {
                     Label = a.Name,
                     Kind = CompletionKind.Attribute,
-                    Detail = (a.Required ? "required " : string.Empty) + KindLabel(a.Kind) + (a.Deprecated != null ? " (deprecated)" : string.Empty),
+                    Detail = (a.Required ? "required " : string.Empty) + KindLabel(a) + (a.Deprecated != null ? " (deprecated)" : string.Empty),
                     Documentation = DeprecationLine(a.Deprecated, a.Name) + a.Description + OptionsLine(a),
                     Deprecated = a.Deprecated != null,
                     InsertText = !code ? a.Name + "=\"$1\"" : quoted ? a.Name + ": \"$1\"" : a.Name + ": $1",
@@ -882,11 +882,17 @@ namespace KScript.Language.Features
             }).ToList();
         }
 
+        /// <summary>
+        /// An attribute's kind as hover and completion show it, in the language's own type words: <c>string</c> (not
+        /// "text"), <c>string[]</c> for a list of names such as <c>values: [member, admin]</c>.
+        /// </summary>
+        private static string KindLabel(AttributeInfo a) => a.IsNameList && a.Kind == AttributeKind.Text ? a.Type ?? "string[]" : KindLabel(a.Kind);
+
         private static string KindLabel(AttributeKind kind) => kind switch
         {
             AttributeKind.Expression => "expression",
             AttributeKind.ExpressionList => "expressions",
-            AttributeKind.Template => "text with { }",
+            AttributeKind.Template => "string with { }",
             AttributeKind.DeclareVariable => "name (declares)",
             AttributeKind.DeclareVariables => "names (declares)",
             AttributeKind.VariableReference => "variable name",
@@ -898,7 +904,7 @@ namespace KScript.Language.Features
             AttributeKind.Selector => "CSS selector",
             AttributeKind.Enum => "one of a set",
             AttributeKind.Bool => "true/false",
-            _ => "text",
+            _ => "string",
         };
 
         private static string OptionsLine(AttributeInfo a)

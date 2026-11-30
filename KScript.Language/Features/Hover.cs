@@ -100,7 +100,7 @@ namespace KScript.Language.Features
                     a = global::KScript.Pages.LiveAttributes.Get(cursor.Attribute.Name);
                 if (a != null)
                 {
-                    return new HoverResult($"**{a.Name}** ({KindLabel(a.Kind)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}", cursor.Attribute.NameSpan);
+                    return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}", cursor.Attribute.NameSpan);
                 }
                 RetiredInfo retired = Catalog.GetRetiredAttribute(info, cursor.Attribute.Name);
                 if (retired != null)

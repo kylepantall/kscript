@@ -76,7 +76,7 @@ namespace KScript.Language.Features
             return null;
         }
 
-        /// <summary>An attribute's type as a signature shows it: <c>trace|debug|info</c>, <c>text</c>, <c>any</c>, <c>bool</c>.</summary>
+        /// <summary>An attribute's type as a signature shows it: <c>trace|debug|info</c>, <c>string</c>, <c>any</c>, <c>bool</c>.</summary>
         private static string ShortKind(AttributeInfo a) => a.Kind switch
         {
             AttributeKind.Enum when a.Type != null => a.Type,
@@ -85,9 +85,9 @@ namespace KScript.Language.Features
             // The names of fields: hidden: Self.fields[], columns: table.fields[].
             _ when FieldNameType.Of(a) != null => a.Type,
             AttributeKind.Expression => "any",
-            AttributeKind.Template => "text",
+            AttributeKind.Template => "string",
             AttributeKind.Bool => "bool",
-            _ => KindLabel(a.Kind),
+            _ => KindLabel(a),
         };
 
         /// <summary>The ')' that closes the '(' at <paramref name="open"/>, or -1 when it isn't closed.</summary>
