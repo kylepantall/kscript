@@ -16,8 +16,7 @@ namespace KScript.Runtime
                 ("map->pick", "<echo>{ { name: 'Ada', active: true }->pick(['name']) }</echo>"),
                 ("map->omit", "<echo>{ { name: 'Ada', active: true }->omit(['active']) }</echo>"),
                 ("map->deep_merge", "<echo>{ { nav: { order: 1 } }->deep_merge({ nav: { label: 'Home' } }) }</echo>"),
-                ("string->strip_prefix", "<echo>{ 'draft-notes'->strip_prefix('draft-') }</echo>"),
-                ("string->strip_suffix", "<echo>{ 'notes.md'->strip_suffix('.md') }</echo>"),
+                ("string->strip", "<echo>{ 'draft-notes.md'->strip(prefix: 'draft-', suffix: '.md') }</echo>"),
                 ("string->normalize_unicode", "<echo>{ ('e' + @char_of(769))->normalize_unicode() }</echo>"),
                 // Any value
                 ("any->type", "[1, 2]->type()"),
@@ -125,8 +124,6 @@ namespace KScript.Runtime
                 ("string->upper", "'hello'->upper()"),
                 ("string->lower", "'HELLO'->lower()"),
                 ("string->trim", "'  hello  '->trim() + '!'"),
-                ("string->trim_start", "'--draft'->trim_start('-')"),
-                ("string->trim_end", "'hello!!!'->trim_end('!')"),
                 ("string->count", "'hello'->count()"),
                 ("string->count_of", "'banana'->count_of('a')"),
                 ("string->is_empty", "''->is_empty()"),
@@ -145,8 +142,7 @@ namespace KScript.Runtime
                 ("string->last", "'Joan'->last()"),
                 ("string->slice", "'KScript'->slice(1, 4)"),
                 ("string->truncate", "'A long sentence about nothing'->truncate(12)"),
-                ("string->pad_left", "'7'->pad_left(3, '0')"),
-                ("string->pad_right", "'Name'->pad_right(8, '.') + 'Joan'"),
+                ("string->pad", "'7'->pad(3, '0', start)"),
                 ("string->capitalize", "'hello world'->capitalize()"),
                 ("string->title", "'the quick brown fox'->title()"),
                 ("string->escape", "'Say \"hi\" > 3'->escape()"),
@@ -166,7 +162,6 @@ namespace KScript.Runtime
                 ("string->sha256", "'hello'->sha256()"),
                 ("string->matches", "'2026-11-19'->matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')"),
                 ("string->find_all", "'Call 555-1234 or 555-9876'->find_all('[0-9]{3}-[0-9]{4}')"),
-                ("string->replace_pattern", "'2026-11-19'->replace_pattern('([0-9]+)-([0-9]+)-([0-9]+)', '$3/$2/$1')"),
 
                 // Types
                 ("type->check", "<type name=\"User\" fields=\"login: string, id: int\" />\n<echo>{ User->check({ login: 'joan', id: 'seven' })->map(fn(p) => $p.message) }</echo>"),

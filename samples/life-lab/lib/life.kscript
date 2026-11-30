@@ -129,15 +129,14 @@ fn random_grid(width: int, height: int, density = 30) {
 /// Reads a pattern in the plaintext .cells format: lines of O and ., with !
 /// comment lines. Any of O, o, *, # or X counts as alive.
 fn parse_cells(text: string) {
-  lines = $text->lines()->map(->trim_end())->reject(->starts_with('!'))
+  lines = $text->lines()->map(->trim(end))->reject(->starts_with('!'))
   w = $lines->map(->count())->max() ?? 0
   if $w == 0 {
     throw Pattern "That pattern has no cells in it."
   }
-  return $lines->map(->pad_right($w, char: '.')->replace_pattern(
-    pattern: '[oO*#X]',
-    replacement: $alive_cell
-  )->replace_pattern(pattern: '[^O]', replacement: $dead_cell))
+  padded = $lines->map(->pad($w, char: '.'))
+  alive = $padded->map(->replace(/[oO*#X]/, $alive_cell))
+  return $alive->map(->replace(/[^O]/, $dead_cell))
 }
 
 // The rules

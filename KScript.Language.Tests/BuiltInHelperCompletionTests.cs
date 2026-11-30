@@ -27,7 +27,7 @@ namespace KScript.Language.Tests
         public void Text_offers_its_case_hash_and_cutting_helpers(string code, string file)
         {
             List<string> offered = Labels(code, file);
-            foreach (string name in new[] { "snake_case", "camel_case", "kebab_case", "pascal_case", "hmac", "sha1", "sha512", "before", "after_last", "last_index_of", "squish", "words", "wrap", "mask", "is_numeric" })
+            foreach (string name in new[] { "snake_case", "camel_case", "kebab_case", "pascal_case", "hmac", "sha1", "sha512", "before", "after", "index_of", "squish", "words", "wrap", "mask", "is_numeric" })
                 Assert.Contains(name, offered);
             Assert.DoesNotContain("window", offered);
             Assert.DoesNotContain("map_keys", offered);

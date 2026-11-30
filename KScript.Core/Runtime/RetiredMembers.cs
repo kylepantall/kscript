@@ -60,7 +60,18 @@ namespace KScript.Runtime
             // The time between two dates is a duration from -; whole calendar units are ->since(other, in: unit).
             ("date", "duration_since", "Subtract the dates: $date - $other is a duration.", null),
             ("date", "months_since", "Use ->since(other, in: months).", null),
-            ("date", "years_since", "Use ->since(other, in: years).", null));
+            ("date", "years_since", "Use ->since(other, in: years).", null),
+            // Text: one method per action, with flags for where it applies.
+            ("string", "trim_start", "Use ->trim(start), or ->trim(characters, start).", null),
+            ("string", "trim_end", "Use ->trim(end), or ->trim(characters, end).", null),
+            ("string", "pad_left", "Use ->pad(width, char?, start).", null),
+            ("string", "pad_right", "Use ->pad(width, char?).", "pad"),
+            ("string", "strip_prefix", "Use ->strip(prefix: text).", null),
+            ("string", "strip_suffix", "Use ->strip(suffix: text).", null),
+            ("string", "before_last", "Use ->before(text, last).", null),
+            ("string", "after_last", "Use ->after(text, last).", null),
+            ("string", "last_index_of", "Use ->index_of(text, last).", null),
+            ("string", "replace_pattern", "Use ->replace(pattern, replacement): ->replace() takes a regex, /(\\d+)/, and $1 or ${name} in the replacement.", null));
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>
         public static IEnumerable<RetiredInfo> Named(string name) =>

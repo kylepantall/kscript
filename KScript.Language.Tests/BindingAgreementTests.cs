@@ -99,12 +99,12 @@ namespace KScript.Language.Tests
             !Analyze(code, "binding.kscript").Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
 
         [Theory]
-        [InlineData("echo 'ab'->pad_left(5)", true)]
-        [InlineData("echo 'ab'->pad_left(width: 5)", true)]
-        [InlineData("echo 'ab'->pad_left(5, width: 6)", false)]
-        [InlineData("echo 'ab'->pad_left(nope: 5)", false)]
-        [InlineData("echo 'ab'->pad_left(5, '-', 'x')", false)]
-        [InlineData("echo 'ab'->pad_left('wide')", false)]
+        [InlineData("echo 'ab'->pad(5)", true)]
+        [InlineData("echo 'ab'->pad(width: 5)", true)]
+        [InlineData("echo 'ab'->pad(5, width: 6)", false)]
+        [InlineData("echo 'ab'->pad(nope: 5)", false)]
+        [InlineData("echo 'ab'->pad(5, '-', start, 'x')", false)]
+        [InlineData("echo 'ab'->pad('wide')", false)]
         [InlineData("echo [1]->to_json(indented)", true)]
         [InlineData("echo [1]->to_json(indented: true)", true)]
         [InlineData("echo [1]->to_json(not indented)", true)]

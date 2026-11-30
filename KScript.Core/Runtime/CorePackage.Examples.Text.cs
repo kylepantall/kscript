@@ -26,7 +26,6 @@ namespace KScript.Runtime
                 ("map->sort_by", "{ pears: 5, apples: 3, plums: 9 }->sort_by(fn(n) => $n, 'desc')->keys()"),
 
                 // Strings
-                ("string->last_index_of", "'a/b/c'->last_index_of('/')"),
                 ("string->sha1", "'hello'->sha1()"),
                 ("string->sha512", "'hello'->sha512()->slice(0, 16)"),
                 ("string->hmac", "'{\"id\": 1}'->hmac('whsec_test')"),
@@ -36,8 +35,6 @@ namespace KScript.Runtime
                 ("string->pascal_case", "'order total'->pascal_case()"),
                 ("string->before", "'joan@example.com'->before('@')"),
                 ("string->after", "'joan@example.com'->after('@')"),
-                ("string->before_last", "'archive.tar.gz'->before_last('.')"),
-                ("string->after_last", "'archive.tar.gz'->after_last('.')"),
                 ("string->squish", "'  too   many    spaces '->squish()"),
                 ("string->words", "'Hello, world! A well-known phrase.'->words()"),
                 ("string->wrap", "'The quick brown fox jumps over the lazy dog'->wrap(width: 15)->lines()"),
