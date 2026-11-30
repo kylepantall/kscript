@@ -923,6 +923,27 @@ namespace KScript.Language.Analysis
                     $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is declared as {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
                 return;
             }
+            if (applicable.Count == 0 && receiver.Type is not (KType.String or KType.Number or KType.Any or KType.Map or KType.Record)
+                && !IsSemanticText(receiver.Type) && !IsFenceType(type))
+            {
+                // A date, list or bool is never another type at run time, so a method of another type fails when it
+                // runs. When the type has a method that starts the same way, that is what was meant: @now()->add() is ->add_days().
+                List<string> ownMethods = catalog.MethodsFor(receiver.Type).Select(m => m.Name).Concat(receiver.Methods.Keys).ToList();
+                string meant = ownMethods.FirstOrDefault(m => m.StartsWith(name + "_", StringComparison.Ordinal));
+                if (meant != null)
+                {
+                    string what = Article(type);
+                    Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
+                        $"{char.ToUpperInvariant(what[0])}{what[1..]} has no {arrow}{name}(). Did you mean {arrow}{meant}()?",
+                        new[] { new QuickFix($"Change to {meant}", new TextChange(nameSpan, meant)) });
+                }
+                else
+                {
+                    Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                        $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
+                }
+                return;
+            }
             if (applicable.Count == 0)
             {
                 // A fence's type is certain (only a fence makes one), so a method it hasn't got always fails when it runs.

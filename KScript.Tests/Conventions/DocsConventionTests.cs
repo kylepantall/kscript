@@ -86,6 +86,7 @@ public sealed class DocsConventionTests
             case DiagnosticCodes.UndefinedFunction:
             case DiagnosticCodes.OneTypePerFile:
             case DiagnosticCodes.MissingImport:
+            case DiagnosticCodes.ImportNotFound:
                 return true;
             case DiagnosticCodes.InvalidAttributeValue:
                 return d.Message.StartsWith("File not found", StringComparison.Ordinal) || Regex.IsMatch(d.Message, "^Unknown type '[A-Z]");

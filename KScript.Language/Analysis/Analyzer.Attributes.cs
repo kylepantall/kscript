@@ -96,7 +96,19 @@ namespace KScript.Language.Analysis
                             {
                                 continue;
                             }
-                            ReferenceFunction(bare, new TextSpan(span.Start, bare.Length), scope, a.FunctionSignature);
+                            TextSpan at = new TextSpan(span.Start, bare.Length);
+                            if (a.Options.Count > 0 && !bare.Contains('.') && catalog.GetCommand(bare) == null
+                                && scope.Lookup(bare, int.MaxValue, includeMethods: true)?.Kind != SymbolKind.Function)
+                            {
+                                // A middleware name that is neither a built-in, a group nor a function: most often a typo of a built-in.
+                                List<string> known = a.Options.Concat(MiddlewareGroups()).Concat(result.VisibleFunctions(at.Start).Select(s => s.Name)).Distinct().ToList();
+                                string close = Suggestions.Closest(bare, known);
+                                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction,
+                                    $"No middleware named '{bare}'.{(close != null ? $" Did you mean {close}?" : $" Use a built-in ({string.Join(", ", a.Options)}), a group, or a function taking ($request, $next).")}",
+                                    SuggestFix(at, bare, known, n => n));
+                                continue;
+                            }
+                            ReferenceFunction(bare, at, scope, a.FunctionSignature);
                         }
                     }
                     break;

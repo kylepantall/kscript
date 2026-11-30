@@ -344,7 +344,9 @@ namespace KScript.Language.Features
         internal static string CodeElementSnippet(ElementInfo e)
         {
             int n = 1;
-            List<string> required = e.Attributes.Where(a => a.Required).Select(a => $"{a.Name}: " + (a.Kind is AttributeKind.Template or AttributeKind.Path or AttributeKind.Text ? $"\"${{{n++}}}\"" : $"${{{n++}}}")).ToList();
+            // The argument a statement takes first without its name (expect($x, ...)) is written that way.
+            string positional = KScript.Syntax.Markup.CodeArguments.Positional(e.Name);
+            List<string> required = e.Attributes.Where(a => a.Required).OrderBy(a => a.Name == positional ? 0 : 1).Select(a => (a.Name == positional ? string.Empty : $"{a.Name}: ") + (a.Kind is AttributeKind.Template or AttributeKind.Path or AttributeKind.Text ? $"\"${{{n++}}}\"" : $"${{{n++}}}")).ToList();
             string args = required.Count > 0 ? "(" + string.Join(", ", required) + ")" : string.Empty;
             return e.Content switch
             {

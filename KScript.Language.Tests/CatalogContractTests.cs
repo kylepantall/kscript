@@ -269,8 +269,8 @@ namespace KScript.Language.Tests
             string path = e.Context == ElementContext.Page ? "example.html" : "example.ks.xml";
             string text = e.Context == ElementContext.Page ? e.Example : Script(ImportFor(e.Package) + e.Example);
             DocumentAnalysis a = Analyze(text, path);
-            // Examples are fragments, so they may use variables and functions from around them. Everything else must be valid.
-            string[] contextual = { DiagnosticCodes.UndefinedVariable, DiagnosticCodes.SetUndeclared, DiagnosticCodes.UndefinedFunction };
+            // Examples are fragments, so they may use variables, functions and files from around them. Everything else must be valid.
+            string[] contextual = { DiagnosticCodes.UndefinedVariable, DiagnosticCodes.SetUndeclared, DiagnosticCodes.UndefinedFunction, DiagnosticCodes.ImportNotFound };
             List<Diagnostic> errors = a.Errors.Where(d => !contextual.Contains(d.Code)).ToList();
             Assert.True(errors.Count == 0, $"The example for <{name}> has errors:\n{Describe(a)}\n{e.Example}");
         }

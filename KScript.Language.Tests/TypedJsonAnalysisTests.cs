@@ -209,11 +209,11 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
-        public void UnknownFieldsOfRecordsAreWarnings()
+        public void UnknownFieldsOfRecordsAreErrors()
         {
             Diagnostic d = AssertSingle(Open(Types + "<let name=\"r\" value=\"Repo({})\" />\n<echo>{ $r.starz }</echo>"), DiagnosticCodes.UnknownField);
             Assert.Equal("Repo has no field 'starz'. Did you mean stars?", d.Message);
-            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
             Assert.Equal("stars", d.Fixes.Single().Changes.Single().NewText);
             Assert.StartsWith("Repo has no field 'zzzzzz'. Its fields are: name, stars", AssertSingle(Open(Types + "<let name=\"r\" value=\"Repo({})\" />\n<echo>{ $r.zzzzzz }</echo>"), DiagnosticCodes.UnknownField).Message);
             AssertClean(Open("<type name=\"T\" fields=\"a\" extra=\"keep\" />\n<let name=\"r\" value=\"T({})\" />\n<echo>{ $r.b }</echo>"));

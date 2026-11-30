@@ -25,7 +25,6 @@ namespace KScript.Language.Tests.Editor
         private const string Config = "config.kscript";
         private const string Tag = "types/tag.kscript";
 
-        private const string Policy = "PR 4: diagnostic policy";
         private const string Members = "PR 5: fields as symbols";
         private const string Colours = "PR 6: colours from the analysis";
         private const string DataConfig = "PR 8: migrations and config";
@@ -86,7 +85,7 @@ namespace KScript.Language.Tests.Editor
             {
                 CompletionItem item = c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == "expect");
                 return item?.InsertText?.Contains("value:", StringComparison.Ordinal) == true ? $"the snippet names the first argument: {item.InsertText}" : null;
-            }).Until(Policy),
+            }),
 
             // Completion that already works and must keep working.
             S("field-access", Lib, "$post.links->count()", "$post.‸links->count()", Completes("title", "status", "tags", "links")),
@@ -122,16 +121,16 @@ namespace KScript.Language.Tests.Editor
             S("config-unknown-key", Controller, "  found = @posts.find($author, $id)", "  name = $config.app.nmae‸\n  echo $name\n  found = @posts.find($author, $id)", Reports(DiagnosticCodes.UnknownField)).Until(DataConfig),
 
             // No false, noisy or misleading reports.
-            S("one-severity-for-unknown-fields", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @score($post.idd))‸", Reports(DiagnosticCodes.UnknownField, DiagnosticSeverity.Error)).Until(Policy),
-            S("date-method-is-an-error", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  later = @now()->add(days: 1)‸\n  echo $later\n  tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "add_days")).Until(Policy),
-            S("middleware-typo", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)‸", ReportsError("Did you mean csrf?")).Until(Policy),
-            S("middleware-typo-wording", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)", c => c.Analysis.Diagnostics.Any(d => d.Message.Contains("Declare it with fn", StringComparison.Ordinal)) ? "suggests declaring a function for a middleware name" : null).Until(Policy),
-            S("bad-import-no-cascade", Lib, "import \"../types/link.kscript\"", "import \"../types/lnk.kscript\"", ReportsCount(1)).Until(Policy),
-            S("unknown-type-names-its-file", Post, "status: Status = 'draft'", "status: Statsu = 'draft'‸", Reports(DiagnosticCodes.InvalidAttributeValue, message: "Did you mean Status")).Until(Policy),
-            S("unknown-type-no-cascade", Post, "status: Status = 'draft'", "status: Statsu = 'draft'", ReportsCount(1)).Until(Policy),
-            S("retired-length-one-message", Lib, "$post.links->count()", "$post.links->length", ReportsCount(1)).Until(Policy),
-            S("half-typed-if-no-cascade", Lib, "  if $found != null and $found >= 0 {", "  if \n  if $found != null and $found >= 0 {", ReportsCount(1)).Until(Policy),
-            S("controller-actions-are-used", "controllers/drafts.kscript", null, "import KScript.Http\n\n/// GET /drafts\nfn index() => 'drafts'\n\n/// POST /drafts\nfn store() => 'stored'\n", All(DoesNotReport(DiagnosticCodes.UnusedFunction), NeverOffers("Remove the function"))).Until(Policy),
+            S("one-severity-for-unknown-fields", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @score($post.idd))‸", Reports(DiagnosticCodes.UnknownField, DiagnosticSeverity.Error)),
+            S("date-method-is-an-error", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  later = @now()->add(days: 1)‸\n  echo $later\n  tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "add_days")),
+            S("middleware-typo", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)‸", ReportsError("Did you mean csrf?")),
+            S("middleware-typo-wording", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)", c => c.Analysis.Diagnostics.Any(d => d.Message.Contains("Declare it with fn", StringComparison.Ordinal)) ? "suggests declaring a function for a middleware name" : null),
+            S("bad-import-no-cascade", Lib, "import \"../types/link.kscript\"", "import \"../types/lnk.kscript\"", ReportsCount(1)),
+            S("unknown-type-names-its-file", Post, "status: Status = 'draft'", "status: Statsu = 'draft'‸", Reports(DiagnosticCodes.InvalidAttributeValue, message: "Did you mean Status")),
+            S("unknown-type-no-cascade", Post, "status: Status = 'draft'", "status: Statsu = 'draft'", ReportsCount(1)),
+            S("retired-length-one-message", Lib, "$post.links->count()", "$post.links->length", ReportsCount(1)),
+            S("half-typed-if-no-cascade", Lib, "  if $found != null and $found >= 0 {", "  if \n  if $found != null and $found >= 0 {", ReportsCount(1)),
+            S("unrouted-controller-actions", "controllers/drafts.kscript", null, "import KScript.Http\n\n/// GET /drafts\nfn index() => 'drafts'\n\n/// POST /drafts\nfn store() => 'stored'\n", All(Reports(DiagnosticCodes.UnusedFunction, message: "No route reaches index yet"), NeverOffers("Remove the function"))),
 
             // Hover, definition, references and rename.
             S("hover-function", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @sc‸ore($post.id))", Hovers("@score(seed: int)")),

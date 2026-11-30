@@ -11,6 +11,13 @@ namespace KScript.Syntax.Markup
         private void ParseIf(MarkupElement parent, int start)
         {
             MarkupElement e = Begin(parent, "if", start);
+            if (LineEndsHere())
+            {
+                // A half-written if: the next line is a statement of its own, not this one's condition.
+                Error(e.NameSpan, DiagnosticCodes.MarkupSyntax, "Write a condition after if, then its block: if $ready { }.");
+                Finish(e, start);
+                return;
+            }
             AddExpressionAttribute(e, "test", Stop.Header);
             ParseBlock(e);
             Finish(e, start);
@@ -60,6 +67,24 @@ namespace KScript.Syntax.Markup
                 pos = save;
                 return;
             }
+        }
+
+        /// <summary>
+        /// True when nothing but spaces (or a comment) is left on the line and the next line starts a statement of its
+        /// own (if, echo, return...), so it can't be this line's condition. A condition may go on the next line.
+        /// </summary>
+        private bool LineEndsHere()
+        {
+            int p = pos;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            if (p < text.Length && text[p] == '/' && p + 1 < text.Length && text[p + 1] == '/')
+                while (p < text.Length && text[p] != '\n') p++;
+            if (p >= text.Length) return true;
+            if (text[p] is not ('\n' or '\r')) return false;
+            while (p < text.Length && char.IsWhiteSpace(text[p])) p++;
+            int end = p;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            return p == text.Length || end > p && DispatchedWords.Contains(text[p..end]);
         }
 
         private bool FollowedByIf()
