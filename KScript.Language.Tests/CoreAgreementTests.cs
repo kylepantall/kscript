@@ -145,5 +145,63 @@ namespace KScript.Language.Tests
             string code = KScript.Syntax.Markup.ScriptConverter.ToCode(doc).Text;
             Assert.Contains(yes ? "a?: int" : "a: int", code);
         }
+
+        [Fact]
+        public void The_editor_replays_every_migration_step_the_core_registers()
+        {
+            // A new step must be replayed by the editor, or listed here as one that leaves the columns as they are.
+            var leavesColumns = new HashSet<string>(StringComparer.Ordinal) { "AddIndex", "DropIndex", "Down" };
+            List<string> steps = KScript.Language.Catalog.LanguageCatalog.Default.Elements
+                .Where(e => e.MustBeInside != null && e.MustBeInside.Contains("Migration"))
+                .Select(e => ElementInfo.BareName(e.Name)).Distinct().ToList();
+            Assert.Contains("ChangeField", steps);
+            Assert.DoesNotContain(steps, s => !ColumnNames.ColumnSteps.Contains(s) && !leavesColumns.Contains(s));
+        }
+
+        [Fact]
+        public void A_migration_open_in_the_editor_has_the_columns_the_migrator_gives_it()
+        {
+            const string Steps = "  CreateTable(name: 'people') {\n    Field(name: 'id', type: int, key, auto)\n    Field(name: 'nick', type: string)\n    Field(name: 'age', type: int)\n    Field(name: 'gone', type: string)\n  }\n"
+                + "  AddField(table: 'people', name: 'score', type: number, optional)\n"
+                + "  RenameField(table: 'people', from: 'nick', to: 'handle')\n"
+                + "  ChangeField(table: 'people', name: 'age', type: string, optional)\n"
+                + "  DropField(table: 'people', name: 'gone')\n"
+                + "  RenameTable(from: 'people', to: 'users')\n";
+            string root = Path.Combine(Path.GetTempPath(), "kscript-agree-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string migrations = Path.Combine(root, "database", "migrations");
+                Directory.CreateDirectory(migrations);
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"agree\" }");
+                // Saved: the migrator runs it, and the next migration sees what it made.
+                File.WriteAllText(Path.Combine(migrations, "2026_01_01_000000_people.kscript"), "import KScript.Data\n\nMigration {\n" + Steps + "}\n");
+                string next = Path.Combine(migrations, "2026_01_02_000000_next.kscript");
+                const string Index = "  AddIndex(table: 'users', columns: [id])\n";
+                File.WriteAllText(next, "import KScript.Data\n\nMigration {\n" + Index + "}\n");
+                var known = KScript.Data.Migrations.KnownColumns.Before(next);
+                Assert.True(known.Complete && known.Tables.ContainsKey("users"), "The saved migration ran: " + string.Join(", ", known.Tables.Keys) + " complete=" + known.Complete);
+                string core = Describe(TablesAt("import KScript.Data\n\nMigration {\n" + Index + "}\n", next)["users"]);
+
+                // Open: the same steps above the index, in the file being edited, which the editor replays.
+                string open = Path.Combine(migrations, "2025_12_31_000000_open.kscript");
+                string editor = Describe(TablesAt("import KScript.Data\n\nMigration {\n" + Steps + Index + "}\n", open)["users"]);
+
+                Assert.Equal("id:int, handle:string, age:string, score:number", core);
+                Assert.Equal(core, editor);
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+
+            static string Describe(IEnumerable<(string Name, string Type)> columns) => string.Join(", ", columns.Select(c => c.Name + ":" + c.Type));
+        }
+
+        private static Dictionary<string, List<(string Name, string Type)>> TablesAt(string text, string path)
+        {
+            DocumentAnalysis analysis = Check(text, path);
+            KScript.Syntax.Markup.MarkupElement at = analysis.Markup.DescendantElements().Last(e => ElementInfo.BareName(e.Name) == "AddIndex");
+            return ColumnNames.TablesAt(at, path, true, out _, out _).ToDictionary(t => t.Key, t => t.Value.Select(c => (c.Name, c.Type)).ToList());
+        }
     }
 }
