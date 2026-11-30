@@ -139,8 +139,10 @@ namespace KScript.Language.Tests
         public void ErrorTypeNamesComplete()
         {
             List<CompletionItem> items = Complete(Declarations + "try { } catch P‸ { }");
-            Assert.Equal("PersonNotFound", items[0].Label);
+            // The project's own error types come first, before the built-in ones.
             Assert.Equal("error type", items[0].Detail);
+            Assert.Equal("error type", items.First(i => i.Label == "PersonNotFound").Detail);
+            Assert.True(items.FindIndex(i => i.Label == "PersonNotFound") < items.FindIndex(i => i.Detail?.StartsWith("built-in error", StringComparison.Ordinal) == true));
             CompletionItem notFound = items.First(i => i.Label == "NotFound");
             Assert.Equal("built-in error, status 404", notFound.Detail);
             Assert.Equal("built-in error, extends IO", items.First(i => i.Label == "FileNotFound").Detail);

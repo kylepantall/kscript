@@ -20,7 +20,7 @@ namespace KScript.Language.Features
             int wordStart = WordStart(text, index);
             int quote = wordStart > 0 && text[wordStart - 1] is '\'' or '"' ? 1 : 0;
             int lineStart = text.LastIndexOf('\n', Math.Max(0, wordStart - quote - 1)) + 1;
-            if (lineStart == 0 || text.Substring(lineStart, wordStart - quote - lineStart).Trim().Length > 0) return null;
+            if (lineStart == 0 || lineStart > wordStart - quote || text.Substring(lineStart, wordStart - quote - lineStart).Trim().Length > 0) return null;
             MatchNode match = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MatchNode>()
                 .Where(m => m.Subject != null && m.Subject.Span.End < lineStart && m.Span.Start < index && (index < m.Span.End || m.Span.End == text.Length))
                 .OrderBy(m => m.Span.Length).FirstOrDefault();
