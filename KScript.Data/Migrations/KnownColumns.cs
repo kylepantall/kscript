@@ -64,6 +64,9 @@ namespace KScript.Data.Migrations
                 }
             }
             var tables = schema.Tables.ToDictionary(t => t.Name, Columns, StringComparer.Ordinal);
+            var migrated = new HashSet<string>(tables.Keys, StringComparer.Ordinal);
+            var indexes = schema.Tables.ToDictionary(t => t.Name,
+                t => (IReadOnlyList<KnownIndex>)t.Indexes.Select(i => new KnownIndex(i.Columns, i.Unique)).ToList(), StringComparer.Ordinal);
             var modelTables = new Dictionary<string, string>(StringComparer.Ordinal);
             try
             {
@@ -77,7 +80,7 @@ namespace KScript.Data.Migrations
                 // Models that can't run add nothing.
                 complete = false;
             }
-            var known = new KnownTables(tables, complete) { ModelTables = modelTables };
+            var known = new KnownTables(tables, complete) { ModelTables = modelTables, Migrated = migrated, Indexes = indexes };
             Cache[key] = (stamp, known);
             return known;
         }
@@ -99,5 +102,14 @@ namespace KScript.Data.Migrations
     {
         /// <summary>The table each of the project's models keeps its records in, by model name (Post is posts).</summary>
         public IReadOnlyDictionary<string, string> ModelTables { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>The tables the earlier migrations make: the others in <see cref="Tables"/> come from the models.</summary>
+        public IReadOnlySet<string> Migrated { get; init; } = new HashSet<string>();
+
+        /// <summary>The indexes each table the earlier migrations make has, by table name.</summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<KnownIndex>> Indexes { get; init; } = new Dictionary<string, IReadOnlyList<KnownIndex>>();
     }
+
+    /// <summary>An index a table has: its columns, in order, and whether it is unique.</summary>
+    public sealed record KnownIndex(IReadOnlyList<string> Columns, bool Unique);
 }

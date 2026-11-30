@@ -160,10 +160,13 @@ namespace KScript.Data.Migrations
 
         public override string Describe() => $"add field {Table}.{Column.Name}";
 
+        /// <summary>What adding a column a table has already is told, by the migration and the editor.</summary>
+        public static string HasColumn(string table, string column) => $"Can't add {column} to {table}: it has that column already. Change it with ChangeField.";
+
         public override void Apply(Schema schema)
         {
             TableSpec t = schema.Need(Table, $"add the column {Column.Name}").Clone();
-            if (t.Column(Column.Name) != null) throw new KScriptException($"Can't add {Column.Name} to {Table}: it has that column already.", ErrorTypes.Migration);
+            if (t.Column(Column.Name) != null) throw new KScriptException(HasColumn(Table, Column.Name), ErrorTypes.Migration);
             if (Column.IsKey || Column.AutoIncrement) throw new KScriptException($"Can't add the key {Column.Name} to {Table}: a table's key is made with it.", ErrorTypes.Migration);
             t.Columns.Add(References.Resolve(schema, t, Column));
             schema.Replace(Table, t);
@@ -361,11 +364,15 @@ namespace KScript.Data.Migrations
 
         public override string Describe() => $"drop {(Unique ? "unique " : string.Empty)}index on {Table} ({string.Join(", ", Columns)})";
 
+        /// <summary>What dropping an index a table doesn't have is told, by the migration and the editor.</summary>
+        public static string NoIndex(string table, IReadOnlyList<string> columns, bool unique) =>
+            $"{table} has no {(unique ? "unique " : string.Empty)}index on ({string.Join(", ", columns)}) to drop.";
+
         public override void Apply(Schema schema)
         {
             TableSpec t = schema.Need(Table, "drop the index").Clone();
             TableIndex index = t.IndexOf(Columns, Unique)
-                ?? throw new KScriptException($"{Table} has no {(Unique ? "unique " : string.Empty)}index on ({string.Join(", ", Columns)}) to drop.", ErrorTypes.Migration);
+                ?? throw new KScriptException(NoIndex(Table, Columns, Unique), ErrorTypes.Migration);
             t.Indexes.Remove(index);
             schema.Replace(Table, t);
         }
