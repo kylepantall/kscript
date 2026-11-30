@@ -372,7 +372,7 @@ namespace KScript.Language.Analysis
             }
             ParseResult parsed = ExpressionParser.ParseExpression(value.Value);
             TextSpan span = TrimmedSpan(value);
-            if (kind != null && (!parsed.Success || Interpreter.IsRawWord(parsed.Root, kind, null, null, typed: true)))
+            if (kind != null && (!parsed.Success || Interpreter.IsRawWord(parsed.Root, kind, null, null, typed: true)) && !NamesDeclaredMember(parsed, scope, offset))
             {
                 CheckLiteralFits(value.Value.Trim(), type, span, scope, offset, raw: true);
                 return true;
@@ -380,9 +380,65 @@ namespace KScript.Language.Analysis
             if (parsed.Success)
             {
                 CheckTypedLiteral(parsed.Root, type, value, scope, offset);
+                CheckTypedContainer(parsed.Root, type, value, scope, offset);
             }
             return false;
         }
+
+        /// <summary>
+        /// <c>files: NoteFile[] = [{ name: 'a', size: 2 }]</c>: each map written for a record type has only that type's
+        /// fields, and each literal in it fits its field's type; list items are checked against the item type.
+        /// </summary>
+        private void CheckTypedContainer(ExprNode node, string type, DecodedText sourceText, Scope scope, int offset)
+        {
+            string t = TypeText.WithoutOptional(type ?? string.Empty).Trim();
+            if (node is ListNode list && TypeText.IsList(t) && TypeText.ItemOf(t) is string itemType)
+            {
+                foreach (ExprNode item in list.Items)
+                {
+                    CheckTypedLiteral(item, itemType, sourceText, scope, offset);
+                    CheckTypedContainer(item, itemType, sourceText, scope, offset);
+                }
+                return;
+            }
+            if (node is not MapNode map || TypeText.IsList(t))
+            {
+                return;
+            }
+            string name = TypeInference.WithoutTypeArguments(t);
+            Symbol symbol = scope?.Lookup(name, offset) ?? result.RootScope.Lookup(name, int.MaxValue);
+            IDictionary<string, FieldInfo> fields = symbol?.Shape.Instance?.Fields;
+            if (fields == null || fields.Count == 0 || symbol.Shape.Instance.RefinementBase != null)
+            {
+                return;
+            }
+            foreach (MapEntryNode entry in map.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Key) || entry.KeySpan.Length == 0)
+                {
+                    continue;
+                }
+                if (!fields.TryGetValue(entry.Key, out FieldInfo field))
+                {
+                    TextSpan keySpan = sourceText.ToSource(entry.KeySpan);
+                    string close = Suggestions.Closest(entry.Key, fields.Keys);
+                    Report(keySpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                        $"{name} has no field '{entry.Key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", fields.Keys)}."),
+                        close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(keySpan, close)) });
+                    continue;
+                }
+                if (field.DeclaredType is string fieldType && entry.Value != null)
+                {
+                    CheckTypedLiteral(entry.Value, fieldType, sourceText, scope, offset, $"{name}.{entry.Key} is {fieldType}.");
+                    CheckTypedContainer(entry.Value, fieldType, sourceText, scope, offset);
+                }
+            }
+        }
+
+        /// <summary><c>NoteColor.yellow</c>: a member of a declared type (an enum's word), which is evaluated, not raw text.</summary>
+        private bool NamesDeclaredMember(ParseResult parsed, Scope scope, int offset) =>
+            parsed.Success && parsed.Root is MemberNode { NullSafe: false, Target: IdentifierNode owner }
+            && ((scope?.Lookup(owner.Name, offset) ?? result.RootScope.Lookup(owner.Name, int.MaxValue))?.EnumValues != null || TypeElementNamed(owner.Name) != null);
 
         /// <summary>
         /// <c>v: semver[] = [1.0.0, 1.0.1-rc]</c>, <c>names: domain[] = [example.com]</c>: in a list of a type read from
@@ -434,21 +490,22 @@ namespace KScript.Language.Analysis
             return true;
         }
 
-        private void CheckTypedLiteral(ExprNode node, string type, DecodedText sourceText, Scope scope, int offset)
+        private void CheckTypedLiteral(ExprNode node, string type, DecodedText sourceText, Scope scope, int offset, string context = null)
         {
             if (node is LiteralNode { Template: null, Kind: LiteralKind.String or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.Duration or LiteralKind.Regex or LiteralKind.Number } literal)
             {
                 object value = literal.Kind == LiteralKind.Number ? double.Parse(literal.Value, CultureInfo.InvariantCulture) : literal.Value;
-                CheckLiteralFits(value, type, sourceText.ToSource(literal.Span), scope, offset);
+                CheckLiteralFits(value, type, sourceText.ToSource(literal.Span), scope, offset, context: context);
             }
         }
 
         /// <summary>Reports, at the literal, a value that can't be <paramref name="type"/>: a bad email, an out of range Age, a word not in an enum.</summary>
-        private void CheckLiteralFits(object literal, string type, TextSpan span, Scope scope, int offset, bool raw = false)
+        private void CheckLiteralFits(object literal, string type, TextSpan span, Scope scope, int offset, bool raw = false, string context = null)
         {
             string problem = LiteralProblem(literal, type, scope, offset);
             if (problem != null)
             {
+                if (context != null) problem += " " + context;
                 if (raw && literal is string text && text.Contains("{$", StringComparison.Ordinal))
                     problem += " Unquoted text keeps {$...} literally. Use double quotes to interpolate a variable.";
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue, problem);
@@ -501,7 +558,7 @@ namespace KScript.Language.Analysis
                     return null;
                 }
                 string close = Suggestions.Closest(word, values);
-                return $"'{word}' isn't {symbol.Noun ?? "a " + name}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", values)}.";
+                return $"'{word}' isn't {symbol.Noun ?? Article(name)}." + (close != null ? $" Did you mean {close}?" : string.Empty) + $" Use one of: {string.Join(", ", values)}.";
             }
 
             MarkupElement element = TypeElementNamed(name);
