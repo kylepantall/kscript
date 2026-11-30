@@ -14,6 +14,8 @@ namespace KScript.Runtime
         public static double Seconds(object value, string what)
         {
             if (TrySeconds(value, out double seconds)) return seconds;
+            if (Values.Unwrap(value) is NativeText { TypeName: TypeName } calendar && DurationType.Months(calendar) != 0)
+                throw new KScriptException($"{what} needs a fixed length of time, but {calendar.Text} counts calendar months, which vary in length. Use days or weeks.", ErrorTypes.Argument);
             throw new KScriptException(
                 $"{what} should be a length of time such as 30s, 5m or 1h30m (a plain number is seconds), not {(value is string s ? "'" + s + "'" : Values.Describe(value))}.", ErrorTypes.Argument);
         }
@@ -29,11 +31,11 @@ namespace KScript.Runtime
                     return true;
                 case NativeText { TypeName: TypeName } native:
                     seconds = (double)native.Part("seconds");
-                    return true;
+                    return DurationType.Months(native) == 0;
                 case string or ISemanticText:
                     if (!SemanticTypes.TryConvert(TypeName, Values.ToStr(value), out object converted, out _) || converted is not NativeText parsed) return false;
                     seconds = (double)parsed.Part("seconds");
-                    return !double.IsNaN(seconds) && !double.IsInfinity(seconds);
+                    return DurationType.Months(parsed) == 0 && !double.IsNaN(seconds) && !double.IsInfinity(seconds);
                 default:
                     return false;
             }

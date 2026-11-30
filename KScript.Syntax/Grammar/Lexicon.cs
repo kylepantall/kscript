@@ -275,6 +275,15 @@ namespace KScript.Syntax.Grammar
         };
 
         /// <summary>
+        /// The calendar units a duration literal may use (<c>1y</c>, <c>5y10mo</c>), in months. A month or a year has no
+        /// fixed length, so they move dates by the calendar and can't be used where a fixed length is needed.
+        /// </summary>
+        public static IReadOnlyList<(string Unit, int Months)> CalendarUnits { get; } = new[] { ("y", 12), ("mo", 1) };
+
+        /// <summary>Every unit word a duration literal may use: <see cref="CalendarUnits"/> and <see cref="DurationUnits"/>.</summary>
+        public static IReadOnlyList<string> DurationUnitWords { get; } = CalendarUnits.Select(u => u.Unit).Concat(DurationUnits.Select(u => u.Unit)).ToArray();
+
+        /// <summary>
         /// A model's settings besides its fields (KScript.Data's <c>model</c> attributes, checked against this table when
         /// the package registers): written as lines of its block (<c>table: people</c>, <c>unique: [email]</c>) or as
         /// options (<c>model User(timestamps, unique: [email])</c>). In a model, a line starting with one is always a

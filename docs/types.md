@@ -159,7 +159,7 @@ echo "{ $pay } { $pay.brand }"
 
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
-| `duration` | A length of time: `1h30m`, `90s`, `2d`, ISO 8601 such as `PT1H30M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.days`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->add(other)`, `->subtract(other)` |
+| `duration` | A length of time: `1h30m`, `90s`, `2d`, years and months such as `5y10mo`, ISO 8601 such as `PT1H30M` or `P1Y2M`, or a number of seconds. | The short form: `90m` is `1h30m`. | `.seconds`, `.minutes`, `.hours`, `.days`, `.ms`, `->iso()`, `->after(time?)`, `->before(time?)`, `->add(other)`, `->subtract(other)` |
 | `date_format` | How a date is written: `dd-MM-yyyy`, `d MMMM yyyy` or `HH:mm`. Every letter must mean something, so `YYYY-DD` fails with a hint. See [date formats](#date-formats). | | `.tokens`, `.has_date`, `.has_time`, `.example`, `->format(date)`, `->parse(text)` |
 | `cron` | A cron schedule of five fields, or `@daily`, `@hourly` and the like. | Lowercased. | `->next(after?)`, `->next_times(count, after?)` |
 | `color` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` or a CSS colour name. | `#rrggbb`, or `#rrggbbaa` with transparency. | `->rgb()`, `->hex()`, `->css()`, `->mix(other, amount?)`, `->lighten(amount?)`, `->darken(amount?)`, `.luminance`, `->contrast_ratio(other)` |
@@ -247,7 +247,7 @@ Text next to a native value is read as that type, so `$wait + '15m'` and `$v < '
 
 | Type | Operators | `<` `>` and sorting | `for` | False when |
 | --- | --- | --- | --- | --- |
-| `duration` | `duration + duration`, `duration - duration`, `duration * number`, `number * duration`, `duration / number` (a duration), `duration / duration` (a number), `duration % duration`, `date + duration`, `duration + date`, `date - duration`, `-duration`, `date..date step duration` | by length | | `0s` |
+| `duration` | `duration + duration`, `duration - duration`, `duration * number`, `number * duration`, `duration / number` (a duration), `duration / duration` (a number), `duration % duration`, `date + duration`, `duration + date`, `date - duration`, `-duration`, `date..date step duration` (`step 1mo` gives each month) | by length (`1mo` and `30d` have no order) | | `0s` |
 | `money` | `money + money` (mixed currencies need a directed rate), `money - money` (one currency), `money * number`, `number * money`, `money / number` (rounded to the currency's smallest unit), `money / money` (a number), `-money` | by amount, in one currency | | the amount is 0 |
 | `ip` | `ip + number`, `ip - number`, `ip - ip` (a number), `ip..ip step number` | by address, IPv4 first | | |
 | `cidr` | `ip in cidr`, `cidr in cidr` | by network, then prefix | its addresses (up to 65,536) | |

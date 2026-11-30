@@ -682,11 +682,11 @@ namespace KScript.Syntax
         }
 
         /// <summary>The units a duration literal may use, as the duration type reads them.</summary>
-        private static readonly HashSet<string> DurationUnits = Lexicon.DurationUnits.Select(u => u.Unit).ToHashSet(StringComparer.Ordinal);
+        private static readonly HashSet<string> DurationUnits = Lexicon.DurationUnitWords.ToHashSet(StringComparer.Ordinal);
 
         /// <summary>
         /// Where a duration literal starting at <paramref name="start"/> ends, or -1: one or more numbers, each with a
-        /// unit (w, d, h, m or min, s, ms), with nothing but the end of a word after the last: <c>30s</c>, <c>1.5h</c>,
+        /// unit (y, mo, w, d, h, m or min, s, ms), with nothing but the end of a word after the last: <c>30s</c>, <c>1.5h</c>,
         /// <c>1h30m</c>.
         /// </summary>
         public static int DurationEnd(string text, int start, int end)

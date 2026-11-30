@@ -429,7 +429,7 @@
           "name": "constant.language.kscript"
         },
         {
-          "match": "(?<![\\w$])(?:\\d+(?:\\.\\d+)?(?:ms|min|w|d|h|m|s))+(?![\\w-])",
+          "match": "(?<![\\w$])(?:\\d+(?:\\.\\d+)?(?:ms|min|mo|y|w|d|h|m|s))+(?![\\w-])",
           "name": "constant.numeric.duration.kscript"
         },
         {
@@ -1116,7 +1116,7 @@
       "comment": "A quoted value in a native type's literal form: 'application/octet-stream', '/docs', 'ada@example.com', '1.4.2', '2026-11-30', '#ff8800', '5m'. Coloured like a bare native (/api/health), not like text. Mirrors KScript.Language NativeLiterals.",
       "patterns": [
         {
-          "match": "(')((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|w|d|h|m|s))+))(')",
+          "match": "(')((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|mo|y|w|d|h|m|s))+))(')",
           "captures": {
             "0": {
               "name": "string.quoted.single.kscript"
@@ -1127,7 +1127,7 @@
           }
         },
         {
-          "match": "(\")((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|w|d|h|m|s))+))(\")",
+          "match": "(\")((?:(?:application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9][\\w.+-]*(?:\\s*;\\s*[\\w-]+=[\\w.-]+)*|/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\})(?:/(?:[\\w.~%-]+|\\{[A-Za-z_]\\w*[?*]?\\}))*/?|/|(?i:https?|wss?|ftp)://[^\\s'\"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d{1,2})?|\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:\\d+(?:\\.\\d+)?(?:ms|min|mo|y|w|d|h|m|s))+))(\")",
           "captures": {
             "0": {
               "name": "string.quoted.double.kscript"
