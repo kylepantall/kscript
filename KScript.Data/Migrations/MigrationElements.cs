@@ -297,7 +297,7 @@ namespace KScript.Data.Migrations
             ColumnKind kind = ColumnSpec.KindOf(word)
                 ?? throw run.Error($"'{word}' isn't a column type. Use {string.Join(", ", TypeWords)}.", "type", ErrorTypes.Migration);
             List<string> words = run.Has("values") ? ColumnWords(run) : null;
-            if (kind == ColumnKind.Enum && (words == null || words.Count == 0)) throw run.Error("An enum column needs its values: values: [member, admin].", "values", ErrorTypes.Migration);
+            if (kind == ColumnKind.Enum && (words == null || words.Count == 0)) throw run.Error(ColumnSpec.EnumNeedsValues, "values", ErrorTypes.Migration);
             int? max = run.Has("max") ? (int)run.Number("max", 0) : null;
             if (max is <= 0) throw run.Error("max should be a number of characters, more than 0.", "max", ErrorTypes.Migration);
             object fallback = run.Has("default") ? run.Eval("default") : null;
@@ -307,7 +307,7 @@ namespace KScript.Data.Migrations
                 throw run.Error($"'{fallback}' isn't one of this column's values: {string.Join(", ", words)}.", "default", ErrorTypes.Migration);
             bool key = run.Flag("key");
             bool auto = run.Flag("auto");
-            if (auto && (!key || kind != ColumnKind.Integer)) throw run.Error("auto numbers the rows of an int key: type: int, key, auto.", "auto", ErrorTypes.Migration);
+            if (auto && (!key || kind != ColumnKind.Integer)) throw run.Error(ColumnSpec.AutoNeedsIntKey, "auto", ErrorTypes.Migration);
             string references = run.Raw("references")?.Trim();
             string onDelete = run.Raw("on_delete")?.Trim().Replace('_', ' ');
             bool nullable = run.Flag("optional");
