@@ -39,7 +39,8 @@ namespace KScript.Language.Features
                         }
                     }
                 }
-                if (e.Name is "let" or "set" or "state" or "const" or "field" && e.GetAttribute("type")?.Value is DecodedText type)
+                // A migration column's type (Field(type: string), AddField(type: int)) is coloured as a type too.
+                if (e.Name is "let" or "set" or "state" or "const" or "field" or "Field" or "AddField" or "ChangeField" && e.GetAttribute("type")?.Value is DecodedText type)
                 {
                     AddTypeWords(type, IsType, tokens);
                 }
@@ -179,13 +180,20 @@ namespace KScript.Language.Features
                                 tokens.Add(new SemanticToken(span, SemanticTokenType.Number, SemanticTokenModifiers.None));
                                 break;
                             case TokenKind.String:
+                                if (!interpolated.Contains(t.Span.Start))
+                                {
+                                    // A quoted value in a native type's form ('application/octet-stream', '/docs', '1.4.2') is coloured as a native.
+                                    bool native = NativeLiterals.IsNative(t.Text); // the token's text is what is inside the quotes
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, native ? SemanticTokenModifiers.Native : SemanticTokenModifiers.None));
+                                }
+                                break;
                             case TokenKind.SlashPath:
                             case TokenKind.Email:
                             case TokenKind.Uuid:
                             case TokenKind.Url:
                                 if (!interpolated.Contains(t.Span.Start))
                                 {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.None));
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.Native));
                                 }
                                 break;
                             case TokenKind.Regex:
@@ -209,7 +217,7 @@ namespace KScript.Language.Features
                             case TokenKind.Identifier:
                                 if (references.TryGetValue(span.Start, out SymbolReference literal) && literal.IsPatternLiteral)
                                 {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.None));
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.Native));
                                 }
                                 else if (prev.Text == "as" && casts.Any(c => c.TypeSpan.Start == t.Span.Start))
                                 {

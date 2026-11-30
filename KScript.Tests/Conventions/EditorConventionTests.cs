@@ -195,6 +195,21 @@ public sealed class EditorConventionTests
         Same(Words(Match(repository.GetProperty("typeName").GetProperty("patterns")[0]), "string"), names, "type names (typeName)");
         Same(Words(repository.GetProperty("typeAnnotation").GetProperty("match").GetString(), "string"), names, "type names (typeAnnotation)");
         Same(Words(repository.GetProperty("namedArgument").GetProperty("match").GetString(), "string"), names, "type names (namedArgument)");
+        // Field(type: string): a named argument whose value is a type name.
+        string typedArgument = repository.GetProperty("element").GetProperty("patterns")[0].GetProperty("patterns")[0].GetProperty("match").GetString();
+        Same(Words(typedArgument, "string"), names, "type names (element typed argument)");
+    }
+
+    [Fact]
+    public void The_grammar_colours_quoted_natives_with_the_language_servers_pattern()
+    {
+        // 'application/octet-stream' is coloured as a native by the grammar and by the language server alike.
+        foreach (JsonElement rule in Grammar().GetProperty("repository").GetProperty("nativeString").GetProperty("patterns").EnumerateArray())
+        {
+            string match = rule.GetProperty("match").GetString();
+            string quote = match.Substring(1, 1);
+            Assert.Equal("(" + quote + ")(" + KScript.Language.Features.NativeLiterals.Pattern + ")(" + quote + ")", match);
+        }
     }
 
     [Fact]
