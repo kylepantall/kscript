@@ -43,6 +43,14 @@ types and defaults, and what functions return (`Analyzer.Types.cs`). A function'
 (at most five passes) until the return types stop changing. Imported files are analysed for their functions'
 return types and top-level variables. `<set>` fills in a variable whose type wasn't known (declared as `null`).
 
+`$config` is typed from the project's settings (`Analyzer.Config.cs`): kscript.json's `"config"` section, every
+`kscript.<env>.json` and the map `configure(environment)` returns in config.kscript, so `$config.` offers their keys.
+When every source can be read (no `<config>` in the file, no `app.user_config`, and `configure` returns one map
+written out), a key none of them sets is a KS5010 error. In config.kscript, `database.default` offers and checks the
+names under `database.connections`. A migration's columns are typed slots too (`Analyzer.Migrations.cs`): `default:`
+must fit the column's type (one of an enum's `values:`), `references:` must name a table a migration makes, and a
+CreateTable lists each column once.
+
 Shapes drive member completion, hovers (`TypeShape.Pretty`), inlay hints (`textDocument/inlayHint`) and method
 details. The server also answers `textDocument/foldingRange` and its own `kscript/blocks` request, which the VS Code
 extension uses to draw notebook-style lines between a script's top-level blocks.
@@ -167,7 +175,7 @@ always in the description the package registers.
 | KS2xxx | Expressions (syntax, assignment outside `let`/`set`/`do`, bare identifiers), KS2005 `'single quotes'` around text that names a variable (only `"double quotes"` fill it in) |
 | KS3xxx | Elements and attributes (unknown, retired, missing, invalid values, placement), imports (KS3009 missing import, KS3010 unknown package) |
 | KS4xxx | Names (undefined variables and functions, constants, duplicates) |
-| KS5xxx | Calls (unknown or retired commands and methods, argument counts, type mismatches), KS5010 a field a `<type>`'s records don't have or a misspelt field of a map, KS5011 an error type in `catch`, `throw`, `extends` or `expect_error` that isn't declared or built in, KS5012 a literal that doesn't fit its declared type (`a: Age = 200`, `e: email = bob@`), KS5013 a column a KScript.Data model doesn't have (`User->where(nmae: 'x')`), KS5014 a model the migrations don't match |
+| KS5xxx | Calls (unknown or retired commands and methods, argument counts, type mismatches), KS5010 a field a `<type>`'s records don't have, a misspelt field of a map or a `$config` key no settings file sets, KS5011 an error type in `catch`, `throw`, `extends` or `expect_error` that isn't declared or built in, KS5012 a literal that doesn't fit its declared type (`a: Age = 200`, `e: email = bob@`), KS5013 a column a KScript.Data model doesn't have (`User->where(nmae: 'x')`) or a table a migration's `references:` names that no migration makes, KS5014 a model the migrations don't match |
 | KS6xxx | Old spellings and style. An old spelling in a `.kscript` file (KS6006, KS6009 to KS6012, KS6014, KS6019) is an error with a quick fix, whatever the standard says, because the script doesn't run. The style rules keep code easy to read: they are only on when a standard turns them on; `kscript:recommended`, the default, makes them warnings. KS6001 flags `else` and `elif` in scripts, where an early `return`, `continue` or `break` reads better (see [Early returns instead of else](language.md#early-returns-instead-of-else)). KS6002 to KS6005 flag unused functions, variables, parameters and imports, counting uses from the rest of the project, and are sent with the `Unnecessary` tag so editors fade the code (see [Unused code](language.md#unused-code)). KS6006 marks a list written as one string in a `.kscript` file, with a fix that writes `[a, b]` |
 
 Every code is explained for users in [Error codes](errors.md), and the server sends that page as each diagnostic's `codeDescription`, so the code in the editor is a link. `DiagnosticCodeDocsTests` fails when a code has no section there.
