@@ -98,9 +98,13 @@ namespace KScript.Language.Analysis
         private void CheckArithmetic(BinaryNode binary, ExpressionRegion region)
         {
             string op = binary.Operator;
-            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date && Infer(binary.Right, region).Type == KType.Number)
+            // A date moves only by a duration (or a native type whose operators move it); date - date is a duration.
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date
+                && TypeInference.OperandType(Infer(binary.Right, region)) is string by && by != KType.String
+                && !(op == "-" && by == KType.Date) && NativeTypes.Operator(op, KType.Date, by) == null)
             {
-                Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, KScript.Runtime.Values.DatePlusNumber);
+                Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    by == KType.Number ? KScript.Runtime.Values.DatePlusNumber : KScript.Runtime.Values.DateMovesOnlyByDuration(Described(binary.Right, by, region)));
                 return;
             }
             if (CheckNativeArithmetic(binary, region))

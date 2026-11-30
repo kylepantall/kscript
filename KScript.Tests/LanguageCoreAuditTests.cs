@@ -212,6 +212,18 @@ public sealed class LanguageCoreAuditTests : IDisposable
         Assert.Contains("A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1))", error.Message);
     }
 
+    [Theory]
+    [InlineData("@today() + true", "not by a bool (true)")]
+    [InlineData("@today() - [1]", "not by a list")]
+    [InlineData("@today() + @today()", "not by a date")]
+    public void A_date_moves_only_by_a_duration(string expression, string says)
+    {
+        KScriptException error = Fails($"echo \"{{ {expression} }}\"");
+        Assert.Equal("Type", error.Type);
+        Assert.Contains("A date moves by a duration", error.Message);
+        Assert.Contains(says, error.Message);
+    }
+
     [Fact]
     public void A_date_moves_by_a_duration_and_a_unix_timestamp_reads_as_a_date()
     {

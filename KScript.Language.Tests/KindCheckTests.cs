@@ -130,5 +130,23 @@ namespace KScript.Language.Tests
         {
             Assert.DoesNotContain(Check(text), d => d.Code == DiagnosticCodes.TypeMismatch);
         }
+
+        [Theory]
+        [InlineData("d = @today()\necho $d + 1\n", "not by a plain number")]
+        [InlineData("d = @today()\necho $d - true\n", "not by a bool")]
+        [InlineData("d = @today()\necho $d + [1]\n", "not by a list")]
+        public void A_date_moves_only_by_a_duration(string text, string says)
+        {
+            Diagnostic d = One(text);
+            Assert.Equal(DiagnosticCodes.TypeMismatch, d.Code);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+            Assert.Contains(says, d.Message);
+        }
+
+        [Theory]
+        [InlineData("d = @today()\necho $d + 3d\n")]
+        [InlineData("d = @today()\nwait: duration = 2h\necho $d - $wait\n")]
+        [InlineData("d = @today()\necho $d - @now()\n")]
+        public void A_date_moved_by_a_duration_checks_clean(string text) => Assert.Empty(Check(text));
     }
 }
