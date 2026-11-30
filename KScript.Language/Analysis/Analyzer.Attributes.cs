@@ -102,7 +102,7 @@ namespace KScript.Language.Analysis
                             {
                                 // A middleware name that is neither a built-in, a group nor a function: most often a typo of a built-in.
                                 List<string> known = a.Options.Concat(MiddlewareGroups()).Concat(result.VisibleFunctions(at.Start).Select(s => s.Name)).Distinct().ToList();
-                                string close = Suggestions.Closest(bare, known);
+                                string close = Spelling.Closest(bare, known);
                                 Report(at, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction,
                                     $"No middleware named '{bare}'.{(close != null ? $" Did you mean {close}?" : $" Use a built-in ({string.Join(", ", a.Options)}), a group, or a function taking ($request, $next).")}",
                                     SuggestFix(at, bare, known, n => n));

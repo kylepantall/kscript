@@ -94,7 +94,7 @@ namespace KScript.Language.Analysis
             if (package == null)
             {
                 IEnumerable<string> names = catalog.Packages.Keys.Where(p => p != "KScript.Core");
-                string suggestion = Suggestions.Closest(name, names.Concat(names.Select(n => n.Substring(8))));
+                string suggestion = Spelling.Closest(name, names.Concat(names.Select(n => n.Substring(8))));
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownPackage,
                     $"There is no package called {name}." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty) + $" Packages: {string.Join(", ", names)}.",
                     SuggestFix(span, name, names, n => n));

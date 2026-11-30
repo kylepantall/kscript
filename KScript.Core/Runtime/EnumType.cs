@@ -1,3 +1,5 @@
+using KScript.Syntax.Text;
+
 namespace KScript.Runtime
 {
     /// <summary>
@@ -39,7 +41,7 @@ namespace KScript.Runtime
                 string match = Keys.FirstOrDefault(k => string.Equals(k, s.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (match != null) return match;
             }
-            string close = value is string text ? KScript.Runtime.Values.Closest(text, Keys) : null;
+            string close = value is string text ? Spelling.Closest(text, Keys) : null;
             throw new KScriptException($"{what} must be {Noun}: {string.Join(", ", Keys)}. It was {KScript.Runtime.Values.Describe(value)}." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Type);
         }
     }

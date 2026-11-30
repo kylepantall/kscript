@@ -64,7 +64,7 @@ namespace KScript.Language.Analysis
             result.ExpectedTypes.Add(new ExpectedType(span, shape.Display(), choices, shape));
             if (text.Value.Length == 0 || choices.Contains(text.Value, StringComparer.Ordinal)) return;
             string written = region.Source.Value.Substring(other.Span.Start, other.Span.Length).Trim();
-            string close = Suggestions.Closest(text.Value, choices);
+            string close = Spelling.Closest(text.Value, choices);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
                 $"'{text.Value}' isn't one of {written}'s values, so this is always {(compare.Operator is "==" or "===" ? "false" : "true")}. Use one of: {string.Join(", ", choices)}."
                 + (close != null ? $" Did you mean {close}?" : string.Empty),

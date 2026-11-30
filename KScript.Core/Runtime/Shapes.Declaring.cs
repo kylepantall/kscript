@@ -37,7 +37,7 @@ namespace KScript.Runtime
                 string baseName = TypeRef.Parse(b).Name;
                 if (!Values.IsDeclarable(baseName) && !run.Scope.TryGet(baseName, out _))
                 {
-                    string close = Values.Closest(baseName, Values.DeclarableTypes.Concat(KnownTypes(run.Scope)));
+                    string close = Spelling.Closest(baseName, Values.DeclarableTypes.Concat(KnownTypes(run.Scope)));
                     throw run.Error(Wording.Of($"Unknown type '{baseName}' in with.") + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + Wording.Of($" Build on a <type> declared before this one, or on a built-in type such as string, int or email."), "with", ErrorTypes.Type);
                 }
