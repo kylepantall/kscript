@@ -253,6 +253,11 @@ namespace KScript.Syntax
             }
 
             Advance();
+            if (target is LambdaNode { DotName: not null } dot && dot.Body is MemberNode or IndexNode)
+            {
+                // .slug = ... sets the record's own field: the same as this.slug = ...
+                target = OnThis(dot.Body, new TextSpan(dot.Span.Start, 0));
+            }
             ExprNode root = target;
             while (root is MemberNode || root is IndexNode)
             {
@@ -545,6 +550,12 @@ namespace KScript.Syntax
                     continue;
                 }
 
+                if (t.Is(".") && inMatchArms && StartsLine(t) && node is not VariableNode { Name: ItemParameter })
+                {
+                    // In a match, .red => ... on a new line starts a new arm: it doesn't read a field of the arm above.
+                    return node;
+                }
+
                 if (t.Is(".") || t.Is("?."))
                 {
                     Token name = Peek(1);
@@ -727,7 +738,8 @@ namespace KScript.Syntax
                             return new LiteralNode { Kind = LiteralKind.Null, Value = "null", Span = t.Span };
                         case "fn" when Peek(1).Is("("):
                             return ParseLambda();
-                        case "match" when Peek(1).Kind != TokenKind.Punctuation || Peek(1).Is("(") || Peek(1).Is("["):
+                        case "match" when Peek(1).Kind != TokenKind.Punctuation || Peek(1).Is("(") || Peek(1).Is("[")
+                            || (Peek(1).Is(".") && Peek(2).Kind == TokenKind.Identifier && Peek(2).Span.Start == Peek(1).Span.End):
                             return ParseMatch();
                     }
                     if (Lexer.Keywords.Contains(t.Text) && t.Text != "fn" && t.Text != "match")
@@ -854,9 +866,64 @@ namespace KScript.Syntax
             var item = new VariableNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) };
             ExprNode body = ParsePostfix(item, allowCast: false);
             var lambda = new LambdaNode { Body = body, Span = TextSpan.FromBounds(start.Span.Start, body.Span.End), ItemShorthand = true };
+            if (start.Is(".") && FirstOnItem(body) is MemberNode first)
+            {
+                lambda.DotName = first.Name;
+                lambda.DotNameSpan = first.NameSpan;
+            }
             lambda.Parameters.Add(new ParameterNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) });
             return lambda;
         }
+
+        /// <summary><c>.save()</c> calls the record's method: the call on the item's member becomes <c>->save()</c>.</summary>
+        internal static ExprNode DotMethodCalls(ExprNode body)
+        {
+            if (FirstOnItem(body) is not MemberNode first) return body;
+            return Rebuild(body);
+
+            ExprNode Rebuild(ExprNode node) => node switch
+            {
+                CallNode { Callee: MemberNode m } call when ReferenceEquals(m, first) =>
+                    new MethodCallNode { Target = m.Target, Name = m.Name, NameSpan = m.NameSpan, ArgumentList = call.ArgumentList, Span = call.Span },
+                MemberNode m when !ReferenceEquals(m, first) => new MemberNode { Target = Rebuild(m.Target), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = m.Span },
+                IndexNode i => new IndexNode { Target = Rebuild(i.Target), Index = i.Index, Span = i.Span },
+                MethodCallNode c => new MethodCallNode { Target = Rebuild(c.Target), Name = c.Name, NameSpan = c.NameSpan, ArgumentList = c.ArgumentList, Span = c.Span },
+                CallNode c => new CallNode { Callee = Rebuild(c.Callee), ArgumentList = c.ArgumentList, Span = c.Span },
+                _ => node,
+            };
+        }
+
+        /// <summary>The first step of a short function's chain: the member or call made on its item.</summary>
+        internal static ExprNode FirstOnItem(ExprNode body)
+        {
+            ExprNode node = body;
+            while (true)
+            {
+                ExprNode inner = node switch
+                {
+                    MemberNode m => m.Target,
+                    IndexNode i => i.Target,
+                    MethodCallNode c => c.Target,
+                    CallNode c => c.Callee,
+                    CastNode c => c.Value,
+                    _ => null,
+                };
+                if (inner is VariableNode { Name: ItemParameter }) return node;
+                if (inner == null) return null;
+                node = inner;
+            }
+        }
+
+        /// <summary>
+        /// <c>.slug = ...</c>: the record's own field, written as if it were <c>this.slug</c>, so the assignment sets it.
+        /// </summary>
+        private static ExprNode OnThis(ExprNode node, TextSpan at) => node switch
+        {
+            VariableNode { Name: ItemParameter } => new IdentifierNode { Name = "this", Span = at },
+            MemberNode m => new MemberNode { Target = OnThis(m.Target, at), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = m.Span },
+            IndexNode i => new IndexNode { Target = OnThis(i.Target, at), Index = i.Index, Span = i.Span },
+            _ => node,
+        };
 
         private ExprNode ParseLambda()
         {
@@ -947,6 +1014,11 @@ namespace KScript.Syntax
                 if (Peek().Is("}") || Peek().Kind == TokenKind.EndOfInput || !StartsLine(Peek()))
                 {
                     break;
+                }
+                // An arm that read nothing (a lone . being typed) skips the token, so the next arm starts after it.
+                if (Peek().Span.Start == first.Span.Start)
+                {
+                    Advance();
                 }
             }
             inMatchArms = outer;

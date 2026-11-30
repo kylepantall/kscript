@@ -25,7 +25,8 @@ namespace KScript.Syntax.Grammar
         {
             while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
             if (CastSyntax.StartsLine(text, p) || ExpressionParser.StartsArrowCatch(text, p)) return true;
-            // "..." would be a spread, but a line starting with '.' is always a continuation here.
+            // .count = 1 and .save() start statements of their own: the record's member (see LambdaNode.DotName).
+            if (p + 1 < text.Length && text[p] == '.' && Lexer.IsIdentStart(text[p + 1])) return false;
             if (Lexicon.LeadingContinuations.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0)) return true;
             foreach (string w in Lexicon.WordContinuations)
             {

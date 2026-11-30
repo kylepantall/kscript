@@ -63,6 +63,50 @@ namespace KScript.Language.Tests.Editor
         private const string ImportStatus = "import \"../types/status.kscript\"";
         private const string ImportStatusAs = "import \"../types/status.kscript\" as st\n\n";
 
+        /// <summary>
+        /// .name: a member of whatever the place expects. An enum's value in a typed slot, the record's own field or
+        /// method inside its methods, each item's field in a function slot, and an error anywhere else.
+        /// </summary>
+        private static IEnumerable<EditorScenario> DotMembers() => new[]
+        {
+            // Errors and quick fixes.
+            Script("dot-argument-is-clean", DotMark + "echo @mark(s: .published‸)", ReportsNoErrors()),
+            Script("dot-argument-typo", DotMark + "echo @mark(s: .publshed‸)", Expect.All(ReportsError("Status has no 'publshed'"), Offers("Change to published"))),
+            Script("dot-argument-hover", DotMark + "echo @mark(s: .publi‸shed)", Hovers("Status.published")),
+            Script("dot-default-is-clean", "type Note {\n  status: Status = .draft‸\n}", ReportsNoErrors()),
+            Script("dot-default-typo", "type Note {\n  status: Status = .drat‸\n}", Expect.All(ReportsError("Status has no 'drat'"), Offers("Change to draft"))),
+            Script("dot-list-default-typo", "type Note {\n  seen: Status[] = [.draft, .archivd‸]\n}", ReportsError("Status has no 'archivd'")),
+            Script("dot-compare-typo", "s = Status.draft\necho $s == .publishd‸", ReportsError("Status has no 'publishd'")),
+            Script("dot-match-arm-typo", "s = Status.draft\nx = match $s {\n  .draft => 1\n  .archivd‸ => 2\n  _ => 3\n}\necho $x", ReportsError("Status has no 'archivd'")),
+            Script("dot-return-typo", "fn first(): Status => .drfat‸\necho @first()", ReportsError("Status has no 'drfat'")),
+            Script("dot-needs-a-type", "s = .draft‸\necho $s", Expect.All(ReportsError(".draft needs a type here"), Offers("Change to Status.draft"))),
+            Script("dot-text-slot-needs-a-type", "fn shout(x: string) => $x\necho @shout(x: .draft‸)", ReportsError(".draft needs a type here")),
+            Script("dot-built-in-words-bare", "x = @known_folder(.downloads‸)\necho $x", Expect.All(ReportsError("without the dot"), Offers("Change to downloads"))),
+            Script("dot-own-members-clean", DotNote + "  fn label() => .text->upper()‸\n  fn urgent() => .status == .published\n  fn add() {\n    .count += 1\n    .status = .archived\n  }\n  fn twice() {\n    .add()\n    .add()\n    return .count\n  }\n}", ReportsNoErrors()),
+            Script("dot-own-field-missing", DotNote + "  fn label() => .titel‸\n}", ReportsError("Note has no field 'titel'")),
+            Script("dot-own-assign-typo", DotNote + "  fn reset() {\n    .status = .drat‸\n  }\n}", ReportsError("Status has no 'drat'")),
+            Script("dot-slot-wins-in-a-method", DotMark + DotNote + "  fn marked() => @mark(s: .text‸)\n}", ReportsError("Status has no 'text'")),
+            Script("dot-item-function-is-clean", "people = [{ name: 'a', age: 3 }]\necho $people->sort(by: .age)->map(.name‸)", ReportsNoErrors()),
+
+            // Suggestions after a leading dot.
+            Script("dot-argument-offers-values", DotMark + "echo @mark(s: ‸)", ShowsAfterTyping(".", StatusValues)),
+            Script("dot-argument-offers-only-values", DotMark + "echo @mark(s: .‸)", CompletesOnly(StatusValues)),
+            Script("dot-argument-partial", DotMark + "echo @mark(s: .pu‸)", ShowsFirst(null, "published")),
+            Script("dot-default-offers-values", "type Note {\n  status: Status = .‸\n}", CompletesOnly(StatusValues)),
+            Script("dot-list-default-offers-values", "type Note {\n  seen: Status[] = [.draft, .‸]\n}", CompletesOnly(StatusValues)),
+            Script("dot-compare-offers-values", "s = Status.draft\necho $s == .‸", CompletesOnly(StatusValues)),
+            Script("dot-match-arm-offers-values", "s = Status.draft\nx = match $s {\n  .‸\n}\necho $x", CompletesOnly(StatusValues)),
+            Script("dot-return-offers-values", "fn first(): Status => .‸\necho @first()", CompletesOnly(StatusValues)),
+            Script("dot-own-members-offered", DotNote + "  fn label() => .‸\n}", Expect.All(Completes("text", "status", "count", "label"), CompletesNone("draft"))),
+            Script("dot-own-field-in-statement", DotNote + "  fn add() {\n    .‸\n  }\n}", Completes("text", "status", "count", "add")),
+            Script("dot-slot-wins-when-offering", DotMark + DotNote + "  fn marked() => @mark(s: .‸)\n}", CompletesOnly(StatusValues)),
+            Script("dot-item-fields-offered", "people = [{ name: 'a', age: 3 }]\necho $people->map(.‸)", Completes("name", "age")),
+            Script("dot-after-a-value-is-a-field", "s = Status.draft\necho $s == .draft\np = { name: 'a' }\necho $p.‸", CompletesNone("draft", "published")),
+        };
+
+        private const string DotMark = "fn mark(s: Status): string => $s\n";
+        private const string DotNote = "type Note {\n  text: string = ''\n  status: Status = .draft\n  count: int = 0\n\n";
+
         /// <summary>Names from other files of the project: picking one writes its import (or uses an alias already there).</summary>
         private static IEnumerable<EditorScenario> ImportOnEnter() => new[]
         {
@@ -129,7 +173,7 @@ namespace KScript.Language.Tests.Editor
             new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
         };
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(new List<EditorScenario>
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

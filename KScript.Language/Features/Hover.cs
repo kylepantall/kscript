@@ -58,6 +58,12 @@ namespace KScript.Language.Features
             {
                 return typeName;
             }
+            // .published in a Status slot: the enum's value it stands for.
+            if (analysis.DotTargets.FirstOrDefault(t => t.Span.Start <= offset && offset <= t.Span.End) is { Shown: not null } dot)
+            {
+                string values = dot.Enum?.EnumValues is List<string> words ? $"\n\n{dot.Enum.Name} is one of: {string.Join(", ", words)}." : string.Empty;
+                return new HoverResult($"```kscript\n{dot.Shown}\n```\nThe slot takes a {dot.Shown.Substring(0, dot.Shown.IndexOf('.'))}, so .{dot.Shown.Substring(dot.Shown.IndexOf('.') + 1)} is its value.{values}", dot.Span);
+            }
             if (analysis.NamedColumnAt(offset) is NamedColumn column)
             {
                 string type = column.Type != null ? $": `{column.Type}`" : string.Empty;

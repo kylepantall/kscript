@@ -173,6 +173,10 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case LambdaNode { DotName: not null } dot:
+                    AnalyzeDot(dot, region, scope);
+                    return;
+
                 case LambdaNode lambda when NormalizerInput(lambda, region) is TypeShape input:
                     AnalyzeLambda(lambda, region, scope, new[] { input });
                     if (lambda.Parameters.Count != 1)
@@ -255,6 +259,7 @@ namespace KScript.Language.Analysis
         private void CheckMatchArmChoices(MatchNode match, ExpressionRegion region)
         {
             if (match.Subject == null || Infer(match.Subject, region) is not { ValueChoices: { Count: > 0 } choices } shape) return;
+            foreach (LambdaNode dot in match.Arms.SelectMany(a => a.Patterns).OfType<LambdaNode>()) ClaimDot(dot, shape, region);
             string written = region.Source.Value.Substring(match.Subject.Span.Start, match.Subject.Span.Length).Trim();
             foreach (LiteralNode text in match.Arms.SelectMany(a => a.Patterns).OfType<LiteralNode>().Where(l => l.Kind == LiteralKind.String && l.Template == null))
             {
@@ -422,8 +427,17 @@ namespace KScript.Language.Analysis
                     }
                     continue;
                 }
+                if (lambdaParameters == null && arg.Value is LambdaNode { DotName: not null } dot)
+                {
+                    // @paint(color: .red): what .red is waits for the call to say what the parameter is.
+                    pendingDots[arg] = (dot, scope);
+                    continue;
+                }
                 if (lambdaParameters != null && arg.Value is LambdaNode lambda)
                 {
+                    // ->map(.name): each item's field.
+                    if (lambda.DotName != null && lambdaParameters.Length > 0)
+                        result.DotSlots[region.Source.ToSource(lambda.Span.Start)] = new DotSlot(null, null, lambdaParameters[0], Item: true);
                     AnalyzeLambda(lambda, region, scope, lambdaParameters);
                     continue;
                 }

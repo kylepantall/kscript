@@ -265,6 +265,7 @@ namespace KScript.Language.Analysis
         {
             foreach (ArgumentNode a in args)
             {
+                FlushDot(a, region);
                 if (pendingHandles.Remove(a))
                 {
                     AnalyzeExpr(a.Value, region, scope, ExprContext.Argument);
@@ -385,6 +386,11 @@ namespace KScript.Language.Analysis
                 if (notAValue.Contains(b.Argument))
                 {
                     ReportNotAValue(display, a, shape, slot, signature, region);
+                    continue;
+                }
+                if (slot is ParameterSlot dotSlot && pendingDots.ContainsKey(a))
+                {
+                    ClaimDotArgument(display, a, dotSlot, region);
                     continue;
                 }
                 switch (b.Role)
@@ -559,6 +565,9 @@ namespace KScript.Language.Analysis
             }
             List<IdentifierNode> items = pendingBareItems.Remove(a, out List<IdentifierNode> pending) ? pending : new List<IdentifierNode>();
             var asItems = slot with { Values = slot.ItemValues };
+            int at = region.Source.ToSource(a.Span.Start);
+            foreach (LambdaNode dot in ((ListNode)a.Value).Items.OfType<LambdaNode>())
+                ClaimDot(dot, TypeText.ItemOf(slot.Type ?? string.Empty), region.Source, result.ScopeAt(at), at);
             foreach (IdentifierNode item in items)
             {
                 if (slot.MatchItem(item.Name) == null)

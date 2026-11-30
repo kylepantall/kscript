@@ -135,6 +135,7 @@ namespace KScript.Runtime
         // Untyped and any parameters can store or return the caller's value with its own methods.
         private static CallContext ForNativeParameters(CallContext call, Signature signature, CallableInfo info)
         {
+            call = DotArguments(call, signature);
             for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
             {
                 ParameterInfo parameter = signature.Parameters[i];
@@ -181,6 +182,28 @@ namespace KScript.Runtime
                 (raw ??= call.Args.ToArray())[i] = refined.Value;
             }
             return raw == null ? call : new CallContext(call.Interpreter, call.Name, raw, call.Named, call.Scope, call.Module, call.IsMethod, call.Skipped)
+            {
+                ParameterNames = call.ParameterNames,
+                Site = call.Site,
+            };
+        }
+
+        /// <summary>
+        /// <c>.name</c> arguments, once bound: a function for a parameter that takes one (<c>->map(.title)</c>), the word
+        /// for an enum parameter that has it, and otherwise the record's member or the word (see <see cref="DotMembers"/>).
+        /// </summary>
+        private static CallContext DotArguments(CallContext call, Signature signature)
+        {
+            if (!call.Args.Any(a => a is DotMember)) return call;
+            object[] args = call.Args.ToArray();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] is not DotMember) continue;
+                ParameterInfo p = i < signature.Parameters.Count ? signature.Parameters[i] : signature.Parameters.LastOrDefault(x => x.Variadic);
+                bool takesFunction = p == null || p.FunctionSignature != null || p.Type is null or "any" or "fn" || p.Type.StartsWith("fn", StringComparison.Ordinal);
+                args[i] = DotMembers.ForParameter(args[i], takesFunction, p?.Values);
+            }
+            return new CallContext(call.Interpreter, call.Name, args, call.Named, call.Scope, call.Module, call.IsMethod, call.Skipped)
             {
                 ParameterNames = call.ParameterNames,
                 Site = call.Site,

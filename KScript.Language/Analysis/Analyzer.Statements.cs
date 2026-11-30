@@ -128,6 +128,8 @@ namespace KScript.Language.Analysis
                     }
                     ExprNode effect = node;
                     while (effect is UnaryNode { Operator: "not" } negation) effect = negation.Operand;
+                    // .save() in a method calls the record's own method.
+                    if (effect is LambdaNode { DotName: not null } dotCall) effect = ExpressionParser.DotMethodCalls(dotCall.Body);
                     // @lib.size or @greet with no brackets names a value or a function without calling it.
                     bool isCall = effect is CommandCallNode { ArgumentList: not null } or MethodCallNode or CallNode or PipeNode;
                     if (!requireEffect || !isCall)
@@ -207,7 +209,11 @@ namespace KScript.Language.Analysis
                 {
                     CheckRecordField(record, set, region);
                     if (record.Fields.TryGetValue(set.Name, out FieldInfo written))
+                    {
                         ReferenceField(written, region.Source.ToSource(set.NameSpan), write: true);
+                        // .color = .red: the field's type says what .red is.
+                        if (assign.Operator == "=") ClaimDot(assign.Value, written.Shape, region);
+                    }
                     CheckPrivate(record, set.Name, method: false, region.Source.ToSource(set.NameSpan), region);
                 }
             }

@@ -303,6 +303,7 @@ namespace KScript.Runtime
                 else if (p.Default != null) value = interpreter.Evaluate(p.Default, scope, new EvalContext(Module, null));
                 else if (p.DefaultText != null) throw new KScriptException($"The default of '{p.Name}' in @{Name}() isn't a value or a {p.Type}: {p.DefaultText}.", ErrorTypes.Syntax);
                 else throw new KScriptException($"@{Name}() needs a value for '{p.Name}'.", ErrorTypes.Argument);
+                if (value is DotMember && p.Type != null) value = DotMembers.ForType(value, TypeRef.Parse(p.Type), Closure, Module);
                 if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
                 else if (p.Type != null) value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
                 scope.Declare(p.Name, value);
