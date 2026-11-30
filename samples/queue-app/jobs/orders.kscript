@@ -6,7 +6,7 @@ job ChargeCard(queue: "high", tries: 3, fail_on: [Validation]) {
   amount: number(min: 0.01)
 
   fn handle() {
-    echo "Charged {@format_number($amount, 2)} for order {$order_id}"
+    echo "Charged {@format_number(.amount, 2)} for order {.order_id}"
   }
 }
 
@@ -15,7 +15,7 @@ job ShipOrder(unique_for: 1h, unique_by: [order_id]) {
   order_id: int
 
   fn handle() {
-    echo "Shipping order {$order_id}"
+    echo "Shipping order {.order_id}"
   }
 }
 
@@ -24,6 +24,6 @@ job SendReceipt(queue: "mail") {
   order_id: int
 
   fn handle() {
-    echo "Receipt sent for order {$order_id}"
+    echo "Receipt sent for order {.order_id}"
   }
 }

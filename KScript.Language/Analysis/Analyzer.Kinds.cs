@@ -69,6 +69,10 @@ namespace KScript.Language.Analysis
                 case MapNode _:
                     return "this is a map";
 
+                case LambdaNode { DotName: not null }:
+                    // .count in a method is the record's field; .red is an enum's word. Neither is a function here.
+                    break;
+
                 case LambdaNode _:
                     return "this is a function";
             }

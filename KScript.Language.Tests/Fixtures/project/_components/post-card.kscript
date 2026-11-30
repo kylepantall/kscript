@@ -10,11 +10,11 @@ type PostCard extends Component {
 
   /// Changes the post's status.
   fn mark(status: Status = draft) {
-    @posts.write($author, 'New', status: $status)
+    @posts.write(.author, 'New', status: $status)
   }
 
   fn toggle() {
-    open = !$open
+    .open = !.open
   }
 
   fn render(): Component {

@@ -83,7 +83,9 @@ namespace KScript.Language.Analysis
                 case VariableNode v:
                 {
                     TextSpan span = VariableNameSpan(v, region);
-                    CheckTypeIsBare(ReferenceVariable(v.Name, span, scope, isWrite: false, mustBeMutable: false, offset: span.Start), span);
+                    Symbol read = ReferenceVariable(v.Name, span, scope, isWrite: false, mustBeMutable: false, offset: span.Start);
+                    CheckTypeIsBare(read, span);
+                    CheckOwnFieldRead(v, read, region);
                     return;
                 }
 
@@ -137,6 +139,7 @@ namespace KScript.Language.Analysis
                     else
                     {
                         AnalyzeExpr(member.Target, region, scope, ExprContext.Value);
+                        CheckThisMember(member, region, scope);
                         CheckField(member, region);
                         CheckPrivate(Infer(member.Target, region), member.Name, method: false, region.Source.ToSource(member.NameSpan), region);
                     }

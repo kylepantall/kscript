@@ -200,8 +200,9 @@ namespace KScript.Runtime
             {
                 if (args[i] is not DotMember) continue;
                 ParameterInfo p = i < signature.Parameters.Count ? signature.Parameters[i] : signature.Parameters.LastOrDefault(x => x.Variadic);
-                bool takesFunction = p == null || p.FunctionSignature != null || p.Type is null or "any" or "fn" || p.Type.StartsWith("fn", StringComparison.Ordinal);
-                args[i] = DotMembers.ForParameter(args[i], takesFunction, p?.Values);
+                bool takesFunction = p != null && (p.FunctionSignature != null || p.Type is "fn" || p.Type?.StartsWith("fn", StringComparison.Ordinal) == true);
+                bool mayTakeFunction = p == null || p.Type is null or "any";
+                args[i] = DotMembers.ForParameter(args[i], takesFunction, p?.Values, mayTakeFunction);
             }
             return new CallContext(call.Interpreter, call.Name, args, call.Named, call.Scope, call.Module, call.IsMethod, call.Skipped)
             {

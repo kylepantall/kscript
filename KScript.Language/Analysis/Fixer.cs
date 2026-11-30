@@ -77,5 +77,33 @@ namespace KScript.Language.Analysis
             }
             return (text, total);
         }
-    }
+    
+        /// <summary>
+        /// Writes a record's own fields with a dot inside its methods (<c>$title</c> is <c>.title</c>), and nothing else.
+        /// A script converted from XML, where methods read fields as <c>$title</c>, gets the .kscript spelling.
+        /// </summary>
+        public static string OwnFields(string text, string path)
+        {
+            for (int pass = 0; pass < 4; pass++)
+            {
+                var changes = new List<TextChange>();
+                foreach (Diagnostic d in Analyzer.Analyze(text, path).Diagnostics.Where(d => d.Code == DiagnosticCodes.OneSpelling && d.Fixes is { Count: > 0 }
+                    && d.Fixes[0].Title.StartsWith(Analyzer.OwnFieldFixTitle, StringComparison.Ordinal)).OrderBy(d => d.Span.Start))
+                {
+                    IReadOnlyList<TextChange> edits = d.Fixes[0].Changes;
+                    if (edits.Any(c => changes.Any(o => c.Span.Start < o.Span.End && o.Span.Start < c.Span.End))) continue;
+                    changes.AddRange(edits);
+                }
+                if (changes.Count == 0) break;
+                var sb = new System.Text.StringBuilder(text);
+                foreach (TextChange c in changes.OrderByDescending(c => c.Span.Start))
+                {
+                    sb.Remove(c.Span.Start, c.Span.Length);
+                    sb.Insert(c.Span.Start, c.NewText);
+                }
+                text = sb.ToString();
+            }
+            return text;
+        }
+}
 }

@@ -155,14 +155,14 @@ public class ScaffolderTests
         Assert.Contains("import KScript.UI", source);
         Assert.Contains("construct({ title: string, body: string })", source);
         Assert.Contains("fn render(window) {", source);
-        Assert.Contains("Text \"{$body}\"", source);
+        Assert.Contains("Text \"{.body}\"", source);
 
         var document = Make(site.Root, "component", "Finding", "--for", "document", "--props", "title");
         Assert.True(document.Code == 0, document.Err);
         string part = Read(site, "documents/components/finding.kscript");
         Assert.Contains("import KScript.Document", part);
         Assert.Contains("fn render(document) {", part);
-        Assert.Contains("Paragraph \"{$title}\"", part);
+        Assert.Contains("Paragraph \"{.title}\"", part);
 
         var terminal = Make(site.Root, "component", "Banner", "--for", "terminal");
         Assert.True(terminal.Code == 0, terminal.Err);

@@ -27,7 +27,7 @@ namespace KScript.Language.Tests
               role: Role = 'member'
               password?: password
 
-              fn label() => $name + ' <' + $email + '>'
+              fn label() => .name + ' <' + .email + '>'
             }
 
             """;

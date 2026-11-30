@@ -15,7 +15,7 @@ job SendWelcome(queue: "mail", tries: 5) {
   email: email
 
   fn handle() {
-    echo "Sending the welcome email to {$email}"
+    echo "Sending the welcome email to {.email}"
   }
 }
 ```
@@ -58,7 +58,7 @@ job SyncContacts(tries: 3) {
   account_id: int
 
   fn handle() {
-    echo "Attempt {$job.attempt} of {$job.tries} for account {$account_id}"
+    echo "Attempt {$job.attempt} of {$job.tries} for account {.account_id}"
   }
 }
 ```
@@ -76,11 +76,11 @@ job SendInvoice(tries: 3) {
   invoice_id: int
 
   fn handle() {
-    echo "Sending invoice {$invoice_id}"
+    echo "Sending invoice {.invoice_id}"
   }
 
   fn failed(err) {
-    echo "Gave up on invoice {$invoice_id}: {$err.message}"
+    echo "Gave up on invoice {.invoice_id}: {$err.message}"
   }
 }
 ```
@@ -106,7 +106,7 @@ job FetchRates(tries: 10, backoff: [10s, 1m, 5m], retry_until: 1h) {
   currency: string
 
   fn handle() {
-    echo "Fetching {$currency} rates"
+    echo "Fetching {.currency} rates"
   }
 }
 ```
@@ -122,7 +122,7 @@ job BuildReport(timeout: 5m) {
   month: string
 
   fn handle() {
-    echo "Building the report for {$month}"
+    echo "Building the report for {.month}"
   }
 }
 ```
@@ -138,7 +138,7 @@ job PostWebhook(retry_on: [Network, Timeout], fail_on: [Validation]) {
   url: url
 
   fn handle() {
-    echo "Posting to {$url}"
+    echo "Posting to {.url}"
   }
 }
 ```
@@ -154,7 +154,7 @@ job RebuildSearchIndex(unique_for: 10m, unique_by: [user_id]) {
   user_id: int
 
   fn handle() {
-    echo "Rebuilding the index for user {$user_id}"
+    echo "Rebuilding the index for user {.user_id}"
   }
 }
 ```
@@ -268,10 +268,10 @@ import KScript.Queue
 job ImportContacts {
   user_id: int
 
-  fn middleware() => [@without_overlapping("contacts-{$user_id}"), @rate_limited('crm', limit: 10, per: 1m)]
+  fn middleware() => [@without_overlapping("contacts-{.user_id}"), @rate_limited('crm', limit: 10, per: 1m)]
 
   fn handle() {
-    echo "Importing contacts for {$user_id}"
+    echo "Importing contacts for {.user_id}"
   }
 }
 ```
@@ -351,7 +351,7 @@ job SendReceipt(listens_to: OrderPlaced, queue: 'mail') {
   order_id: int
 
   fn handle() {
-    log "Sending the receipt for order {$order_id}"
+    log "Sending the receipt for order {.order_id}"
   }
 }
 
@@ -374,10 +374,10 @@ job WaitForPayment(tries: 1) {
   paid: bool
 
   fn handle() {
-    if not $paid {
+    if not .paid {
       @release_job(after: 1m)
     }
-    echo "Order {$order_id} is paid"
+    echo "Order {.order_id} is paid"
   }
 }
 ```
@@ -391,10 +391,10 @@ job ImportFile(tries: 5) {
   path: string
 
   fn handle() {
-    if not $path->ends_with('.csv') {
+    if not .path->ends_with('.csv') {
       @fail_job(Validation(message: 'Only CSV files can be imported'))
     }
-    echo "Importing {$path}"
+    echo "Importing {.path}"
   }
 }
 ```

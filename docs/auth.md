@@ -92,12 +92,12 @@ type ApiTokens extends Component {
   private shown?: string
 
   private fn make() {
-    shown = @api_token(@user(), name: $name->trim())
-    name = ''
+    .shown = @api_token(@user(), name: .name->trim())
+    .name = ''
   }
 
   private fn revoke(id: string) {
-    shown = null
+    .shown = null
     @revoke_token($id, user: @user())
   }
 

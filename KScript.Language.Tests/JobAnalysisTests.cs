@@ -36,7 +36,7 @@ namespace KScript.Language.Tests
               name?: string
 
               fn handle() {
-                echo "Hi {$name ?? 'there'} {$email} {$user_id} {$this.user_id} {$job.attempt} {$job.queue}"
+                echo "Hi {.name ?? 'there'} {.email} {.user_id} {$this.user_id} {$job.attempt} {$job.queue}"
               }
 
               fn failed(err) {

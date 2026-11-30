@@ -100,7 +100,7 @@ namespace KScript.Language.Tests
         [InlineData("type T {\n  age?: int?\n}\n", "type T {\n  age?: int\n}\n", "age?: int")]
         [InlineData("error Gone {\n  id: int?\n}\n", "error Gone {\n  id?: int\n}\n", "id?: int")]
         [InlineData("import KScript.Data\n\nmodel M {\n  bio: string?\n}\n", "import KScript.Data\n\nmodel M {\n  bio?: string\n}\n", "bio?: string")]
-        [InlineData("import KScript.Queue\n\njob J {\n  note: string?\n\n  fn handle() {\n    echo $note\n  }\n}\n", "import KScript.Queue\n\njob J {\n  note?: string\n\n  fn handle() {\n    echo $note\n  }\n}\n", "note?: string")]
+        [InlineData("import KScript.Queue\n\njob J {\n  note: string?\n\n  fn handle() {\n    echo .note\n  }\n}\n", "import KScript.Queue\n\njob J {\n  note?: string\n\n  fn handle() {\n    echo .note\n  }\n}\n", "note?: string")]
         public void AnOptionalFieldIsMarkedOnItsName(string code, string better, string form)
         {
             Diagnostic d = Assert.Single(TypeForms(code));

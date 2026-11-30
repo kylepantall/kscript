@@ -19,8 +19,8 @@ type TaskBoard extends Component {
   note: string = ''
 
   fn finish(task: string) {
-    done = $done->push($task)
-    note = "Finished {$task}"
+    .done = .done->push($task)
+    .note = "Finished {$task}"
   }
 
   fn render() => ```html

@@ -30,7 +30,7 @@ namespace KScript.Language.Tests
               record: Note
               caption?: string
               label => $record.title
-              fn caption_text(): string => $caption ?? 'Note'
+              fn caption_text(): string => .caption ?? 'Note'
               fn render(): Component {
                 return ```html
                 <section><h2>{$label}</h2><p>{$this->caption_text()}</p><p>{$record.title}</p><slot /></section>

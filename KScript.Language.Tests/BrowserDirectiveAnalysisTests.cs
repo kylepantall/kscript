@@ -21,7 +21,7 @@ namespace KScript.Language.Tests
               title: string = ''
 
               fn delete() {
-                title = ''
+                .title = ''
               }
 
               fn render() => ```html

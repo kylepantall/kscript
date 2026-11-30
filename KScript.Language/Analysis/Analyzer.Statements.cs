@@ -75,6 +75,7 @@ namespace KScript.Language.Analysis
                     else
                     {
                         Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
+                        if (assign.Target is IdentifierNode) CheckOwnFieldWrite(assign.Name, nameSpan, assigned, region);
                         if (assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode))
                         {
                             Widen(assigned, shape);
@@ -202,6 +203,7 @@ namespace KScript.Language.Analysis
             // $repo.stras = 3: a record takes only its type's fields, when it is set as when it is read.
             if (t is MemberNode set)
             {
+                CheckThisMember(set, region, scope);
                 TypeShape record = set.Target is IdentifierNode named
                     ? scope.Lookup(named.Name, region.Source.ToSource(named.Span).Start)?.Shape
                     : Infer(set.Target, region);

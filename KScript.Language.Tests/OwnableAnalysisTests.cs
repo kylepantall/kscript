@@ -99,7 +99,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void DispatchTakesADelayOrATimeNotBoth()
         {
-            const string job = "import KScript.Queue\n\njob Ping {\n  n: int\n\n  fn handle() {\n    echo $n\n  }\n}\n\n";
+            const string job = "import KScript.Queue\n\njob Ping {\n  n: int\n\n  fn handle() {\n    echo .n\n  }\n}\n\n";
             AssertClean(WithoutUnused(Check(job + "Ping(n: 1)->dispatch(delay: 5m)\nPing(n: 2)->dispatch(at: @now())\n")));
             var both = WithoutUnused(Check(job + "Ping(n: 1)->dispatch(delay: 5m, at: '2026-12-01 09:00')\n"));
             var d = Assert.Single(both.Diagnostics);

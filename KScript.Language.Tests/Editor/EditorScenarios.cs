@@ -103,6 +103,15 @@ namespace KScript.Language.Tests.Editor
             Script("dot-own-field-in-statement", DotNote + "  fn add() {\n    .‸\n  }\n}", Completes("text", "status", "count", "add")),
             Script("dot-slot-wins-when-offering", DotMark + DotNote + "  fn marked() => @mark(s: .‸)\n}", CompletesOnly(StatusValues)),
             Script("dot-item-fields-offered", "people = [{ name: 'a', age: 3 }]\necho $people->map(.‸)", Completes("name", "age")),
+
+            // Inside its methods a record's fields are .name: the older spellings are errors with a fix.
+            Script("own-field-dollar-retired", DotNote + "  fn label() => $text‸\n}", Expect.All(ReportsError("Write .text for the record's own field"), Offers("Change to .text"))),
+            Script("own-field-assign-retired", DotNote + "  fn reset() {\n    cou‸nt = 0\n  }\n}", Expect.All(ReportsError("Write .count = ..."), Offers("Change to .count"))),
+            Script("own-field-this-retired", DotNote + "  fn reset() {\n    this.count‸ = 0\n  }\n}", Expect.All(ReportsError("Write .count for the record's own field"), Offers("Change to .count"))),
+            Script("own-field-in-text-retired", DotNote + "  fn shout() => \"{$text‸}!\"\n}", Offers("Change to .text")),
+            Script("own-field-whole-record-kept", DotNote + "  fn me() => $this‸\n}", ReportsNoErrors()),
+            Script("own-field-binding-kept", "import KScript.UI\n\ntype Panel extends Component {\n  open: bool\n\n  fn render(window) {\n    Button(toggle: $open‸) \"Toggle\"\n  }\n}", DoesNotReport("KS6012")),
+            Script("own-field-outside-methods-kept", "type Span2 {\n  start: int\n  end: int\n  validate: $end > $start‸, 'ends after it starts'\n}", DoesNotReport("KS6012")),
             Script("dot-after-a-value-is-a-field", "s = Status.draft\necho $s == .draft\np = { name: 'a' }\necho $p.‸", CompletesNone("draft", "published")),
         };
 

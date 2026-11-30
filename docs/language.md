@@ -303,7 +303,7 @@ type Summary {
 
 type NoteSummary extends Summary {
   title: string
-  fn label(prefix: string): string => $prefix + $title
+  fn label(prefix: string): string => $prefix + .title
 }
 ```
 

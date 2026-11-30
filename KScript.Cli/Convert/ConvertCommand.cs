@@ -125,7 +125,10 @@ namespace KScript.Conversion
                 ConversionResult result = isCode ? ScriptConverter.ToXml(parsed, importPath, LanguageCatalog.Default.IsNameList) : ScriptConverter.ToCode(parsed, importPath, LanguageCatalog.Default.IsNameList);
                 string target = outPath ?? ScriptConverter.ConvertedPath(file);
                 // Laid out as kscript fmt would, with the project's format settings, so the new file passes fmt --check.
-                string written = KScript.Scaffolding.ScriptFormat.Tidy(target, RenameMentions(result.Text, file, toCode: !isCode, converting, roots), FormatFor(file, formats));
+                string converted = RenameMentions(result.Text, file, toCode: !isCode, converting, roots);
+                // XML methods read fields as $title; in .kscript they are .title.
+                if (!isCode && converted != null) converted = KScript.Language.Analysis.Fixer.OwnFields(converted, target);
+                string written = KScript.Scaffolding.ScriptFormat.Tidy(target, converted, FormatFor(file, formats));
                 foreach (string src in notConverted.Distinct())
                 {
                     error.WriteLine($"{file}: imports {src}, which has no {(isCode ? "XML" : ".kscript")} version yet, so the import is kept as it is. " +
