@@ -46,7 +46,7 @@ public class CalendarDurationTests
     [InlineData("echo 1y / 2", "needs a fixed length")]
     [InlineData("echo 1mo < 30d", "can't be put in order")]
     [InlineData("echo 1mo * 0.5", "isn't a whole number of months")]
-    [InlineData("echo 1y * 0.25", "isn't a whole number of months")]
+    [InlineData("echo 1y * 0.1", "isn't a whole number of months")]
     [InlineData("wait(1mo)", "needs a fixed length of time")]
     public void A_month_is_refused_where_a_fixed_length_is_needed(string code, string says) =>
         Assert.Contains(says, Fails(code).Message);
