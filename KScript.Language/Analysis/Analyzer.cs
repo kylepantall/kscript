@@ -558,8 +558,7 @@ namespace KScript.Language.Analysis
         private readonly Dictionary<(string Path, string Name), string> importedConstantValues = new Dictionary<(string Path, string Name), string>();
         private readonly Dictionary<(string Path, string Name), List<string>> importedEnums = new Dictionary<(string Path, string Name), List<string>>();
 
-        private static List<string> EnumValuesOf(MarkupElement e) =>
-            (e.GetAttributeValue("values") ?? string.Empty).Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        private static List<string> EnumValuesOf(MarkupElement e) => EnumValues.Read(e.GetAttributeValue("values"));
 
         private Symbol ImportedConstant(string name, TextSpan at, MarkupElement import, string full, string src, (ExternalLocation Location, string Description) constant)
         {
