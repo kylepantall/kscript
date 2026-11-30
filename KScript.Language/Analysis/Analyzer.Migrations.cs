@@ -80,7 +80,7 @@ namespace KScript.Language.Analysis
             {
                 List<string> values = ColumnValues.Of(e, result.RootScope) ?? new List<string>();
                 if (literal is not string word || values.Count == 0 || values.Contains(word, StringComparer.Ordinal)) return;
-                string close = Suggestions.Closest(word, values);
+                string close = Spelling.Closest(word, values);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"'{word}' isn't one of this column's values: {string.Join(", ", values)}." + (close != null ? $" Did you mean {close}?" : ""),
                     close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
@@ -138,7 +138,7 @@ namespace KScript.Language.Analysis
                 listed.Add(word);
                 if (model.Words.Contains(word, StringComparer.Ordinal)) continue;
                 TextSpan span = attr.Value.ToSource(new TextSpan(start, word.Length));
-                string close = Suggestions.Closest(word, model.Words.ToArray());
+                string close = Spelling.Closest(word, model.Words.ToArray());
                 if (close != null) suggested.Add(close);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"'{word}' isn't a {fieldType} value, so {model.Field} can't hold it. {fieldType} is: {string.Join(", ", model.Words)}."
@@ -164,7 +164,7 @@ namespace KScript.Language.Analysis
             if (!result.ReadsDisk || result.Path == null || !File.Exists(result.Path)) return;
             List<string> names = ColumnNames.TableNamesAt(e, result.Path, out bool complete);
             if (!complete || names.Count == 0 || names.Contains(table, StringComparer.Ordinal)) return;
-            string close = Suggestions.Closest(table, names);
+            string close = Spelling.Closest(table, names);
             TextSpan span = ColumnNames.Names(attr, info).First().Span;
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownColumn,
                 $"No migration makes a table '{table}'." + (close != null ? $" Did you mean {close}?" : $" The tables are: {string.Join(", ", names)}."),

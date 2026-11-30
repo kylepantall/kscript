@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using KScript.Metadata;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -353,7 +354,7 @@ namespace KScript.Runtime
                 foreach (string key in keys.Where(k => record.Type.Field(k) == null))
                 {
                     var names = record.Type.Fields.Select(f => f.Name).ToList();
-                    string close = Values.Closest(key, names);
+                    string close = Spelling.Closest(key, names);
                     throw call.Error($"{record.Type.Name} has no field '{key}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."), ErrorTypes.Argument);
                 }
             }

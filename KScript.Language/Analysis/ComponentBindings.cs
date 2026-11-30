@@ -58,7 +58,7 @@ public sealed partial class Analyzer
         var bound = writable.FirstOrDefault(s => s.Name == names[0]);
         if (bound == null)
         {
-            string suggestion = Suggestions.Closest(names[0], writable.Select(s => s.Name));
+            string suggestion = Spelling.Closest(names[0], writable.Select(s => s.Name));
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.SetUndeclared,
                 $"'{names[0]}' is not a writable field of this live component." + (suggestion == null ? "" : $" Did you mean '{suggestion}'?"),
                 SuggestFix(span, names[0], writable.Select(s => s.Name), s => s));

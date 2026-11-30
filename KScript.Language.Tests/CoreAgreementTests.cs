@@ -2,6 +2,7 @@ using System.Globalization;
 
 using KScript.Language.Analysis;
 using KScript.Runtime;
+using KScript.Syntax.Text;
 
 using static KScript.Language.Tests.AnalyzerCoverageTests;
 
@@ -75,6 +76,34 @@ namespace KScript.Language.Tests
             var doc = KScript.Syntax.Markup.MarkupParser.Parse("<kscript><enum name=\"Size\" values=\"[small, medium, large]\" /></kscript>", KScript.Syntax.Markup.DocumentKind.Script);
             string code = KScript.Syntax.Markup.ScriptConverter.ToCode(doc).Text;
             Assert.Contains("enum Size { small, medium, large }", code);
+        }
+
+        [Theory]
+        [InlineData("<let name=\"total\" value=\"1\" /><echo>{ $totla }</echo>", "total")]
+        [InlineData("<let name=\"colour\" value=\"1\" /><echo>{ $COLUOR }</echo>", "colour")]
+        [InlineData("<fn name=\"greet\" value=\"1\" /><echo>{ @gerte() }</echo>", null)]
+        [InlineData("<fn name=\"greet\" value=\"1\" /><echo>{ @geret() }</echo>", "greet")]
+        public void A_typo_gets_the_same_suggestion_in_the_runtime_and_the_editor(string body, string suggestion)
+        {
+            KScriptException error = Assert.Throws<KScriptException>(() => Run(body));
+            Diagnostic d = Assert.Single(Check(body).Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            if (suggestion == null)
+            {
+                Assert.DoesNotContain("Did you mean", error.Message);
+                Assert.DoesNotContain("Did you mean", d.Message);
+                return;
+            }
+            Assert.Contains($"Did you mean {suggestion}", error.Message.Replace("$", string.Empty).Replace("@", string.Empty));
+            Assert.Contains($"Did you mean {suggestion}", d.Message.Replace("$", string.Empty).Replace("@", string.Empty));
+        }
+
+        [Fact]
+        public void The_picker_counts_a_swap_as_one_edit_and_ignores_case()
+        {
+            Assert.Equal("echo", Spelling.Closest("ehco", new[] { "echo", "each" }));
+            Assert.Equal("Large", Spelling.Closest("LARGE", new[] { "Large" }));
+            Assert.Null(Spelling.Closest("echo", new[] { "echo" }));
+            Assert.Null(Spelling.Closest("abc", new[] { "xyz" }));
         }
     }
 }

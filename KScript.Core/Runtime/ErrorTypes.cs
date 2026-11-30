@@ -1,5 +1,6 @@
 using KScript.Syntax;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
@@ -99,7 +100,7 @@ namespace KScript.Runtime
             if (found == null)
             {
                 linked = false;
-                string close = Values.Closest(parentName, ErrorTypes.Names(Closure));
+                string close = Spelling.Closest(parentName, ErrorTypes.Names(Closure));
                 throw new KScriptException(Wording.Of($"The error {Name} extends '{parentName}', which isn't an error type.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <error name=\"{parentName}\">.")), ErrorTypes.Name);
             }
             for (ErrorType t = found; t != null; t = t.parent)

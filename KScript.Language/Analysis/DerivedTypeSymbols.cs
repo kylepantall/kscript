@@ -173,7 +173,7 @@ namespace KScript.Language.Analysis
 
         private static DerivedTypeException NoField(string type, string name, IEnumerable<string> names)
         {
-            string close = Suggestions.Closest(name, names);
+            string close = Spelling.Closest(name, names);
             return new DerivedTypeException($"{type} has no field '{name}'." + (close != null ? $" Did you mean {close}?" : $" Its fields are: {string.Join(", ", names)}."));
         }
 

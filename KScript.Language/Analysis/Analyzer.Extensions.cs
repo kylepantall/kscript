@@ -234,7 +234,7 @@ namespace KScript.Language.Analysis
             TypeShape declared = null;
             if (receiver == null)
             {
-                string close = Suggestions.Closest(type, KnownExtendableTypes().Concat(TypeNames()));
+                string close = Spelling.Closest(type, KnownExtendableTypes().Concat(TypeNames()));
                 Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"There is no type called {type} to extend." + (close != null ? $" Did you mean {close}?" : string.Empty),
                     close != null ? new[] { new QuickFix($"Change to {close}", new TextChange(typeSpan, close)) } : null);

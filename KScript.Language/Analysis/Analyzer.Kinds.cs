@@ -261,7 +261,7 @@ namespace KScript.Language.Analysis
                 return;
             }
             // Short names (x and y, a and b) are close to each other without being typos.
-            string close = member.Name.Length < 3 ? null : Suggestions.Closest(member.Name, target.Fields.Keys.Where(k => k.Length >= 3));
+            string close = member.Name.Length < 3 ? null : Spelling.Closest(member.Name, target.Fields.Keys.Where(k => k.Length >= 3));
             if (close == null)
             {
                 return;

@@ -1,5 +1,6 @@
 using KScript.Runtime;
 using KScript.Syntax.Markup;
+using KScript.Syntax.Text;
 
 namespace KScript.Data
 {
@@ -106,7 +107,7 @@ namespace KScript.Data
 
             if (scope != null && !target.IsScope(scope))
             {
-                string close = Values.Closest(scope, target.Type.OwnMethods.Keys);
+                string close = Spelling.Closest(scope, target.Type.OwnMethods.Keys);
                 throw new KScriptException($"{where} uses the scope '{scope}', but {target.Name} has no scope by that name." + (close != null ? $" Did you mean {close}?" : string.Empty)
                     + $" A scope is a fn whose first parameter is query: fn {scope}(query) => $query->where(...).", ErrorTypes.Type);
             }
@@ -131,7 +132,7 @@ namespace KScript.Data
                 FieldDefinition back = target.Type.Field(by);
                 if (back == null || !backs.Contains(back))
                 {
-                    string close = Values.Closest(by, backs.Select(b => b.Name));
+                    string close = Spelling.Closest(by, backs.Select(b => b.Name));
                     throw new KScriptException($"{where} is by {by}, but {target.Name} has no field {by} that is one {owner.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" Add {by}: {owner.Name} to {target.Name}.", ErrorTypes.Type);
                 }
@@ -198,7 +199,7 @@ namespace KScript.Data
             Relation first = Owner.Relation(ThroughName);
             if (first == null)
             {
-                string close = Values.Closest(ThroughName, Owner.Relations.Keys);
+                string close = Spelling.Closest(ThroughName, Owner.Relations.Keys);
                 throw new KScriptException($"{Where} is through {ThroughName}, but {Owner.Name} has no relation by that name." + (close != null ? $" Did you mean {close}?" : string.Empty), ErrorTypes.Type);
             }
             if (first.Kind is not (RelationKind.HasMany or RelationKind.HasOne))
@@ -585,7 +586,7 @@ namespace KScript.Data
         {
             Relation r = Relation(name);
             if (r != null) return r;
-            string close = Values.Closest(name, Relations.Keys);
+            string close = Spelling.Closest(name, Relations.Keys);
             throw new KScriptException($"{Name} has no relation '{name}'{where}." + (close != null ? $" Did you mean {close}?"
                 : Relations.Count > 0 ? $" Its relations are: {string.Join(", ", Relations.Keys)}." : $" A relation is a field whose type is a model, such as author: User."), ErrorTypes.Name);
         }
