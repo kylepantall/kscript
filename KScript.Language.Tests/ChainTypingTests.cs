@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         public void A_table_of_no_known_columns_still_gives_maps()
         {
             Assert.Empty(Complete("import KScript.Data\n@db('posts')->find(1).‸", trigger: "."));
-            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\nx = @db('posts')->find(1)->start_of(month)\n"));
+            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\nx = @db('posts')->find(1)->months_since(@today())\n"));
             Assert.Equal(DiagnosticCodes.TypeMismatch, wrong.Code);
             Assert.Contains("works on dates, but this value is a map", wrong.Message, StringComparison.Ordinal);
         }
