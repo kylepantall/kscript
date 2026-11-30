@@ -54,6 +54,41 @@ namespace KScript.Runtime
 
         internal bool HasDefault => DefaultNode != null || DefaultText != null;
 
+        /// <summary>
+        /// The field's declared default, evaluated in its owner's scope: the one place a default becomes a value, for new
+        /// records, <c>reset:</c> and the database column alike. <paramref name="declare"/> adds names the caller provides.
+        /// </summary>
+        internal object EvaluateDefault(Interpreter interpreter, RecordType type, Action<Scope> declare = null)
+        {
+            RecordType owner = Owner ?? type;
+            Scope s = owner.Closure.Child();
+            declare?.Invoke(s);
+            // Read as a value written for the field's type, so role: Role = member is the word, as the checker reads it.
+            return DefaultNode != null ? interpreter.EvaluateTyped(DefaultNode, s, new EvalContext(owner.Module, null), Type) : interpreter.EvaluateTyped(DefaultText, s, owner.Module, Type);
+        }
+
+        /// <summary>
+        /// True when the default is a value written out rather than worked out: a literal, a word, an enum member in any
+        /// spelling (<c>yellow</c>, <c>.yellow</c>, <c>NoteColor.yellow</c>, <c>colors.NoteColor.yellow</c>), a signed
+        /// number, or a list or map of those. A call such as <c>now()</c> or a variable gives a different value each time.
+        /// </summary>
+        internal bool DefaultIsWrittenOut =>
+            (DefaultNode ?? (DefaultText is DecodedText text && ExpressionParser.ParseExpression(text.Value) is { Success: true } parsed ? parsed.Root : null)) is ExprNode node
+            && WrittenOut(node);
+
+        private static bool WrittenOut(ExprNode node) => node switch
+        {
+            LiteralNode literal => literal.Template == null,
+            IdentifierNode => true,
+            MemberNode { NullSafe: false } member => member.DottedName != null,
+            LambdaNode lambda => lambda.IsBareDot,
+            UnaryNode { Operator: "-" or "+", Operand: LiteralNode { Kind: LiteralKind.Number } } => true,
+            ListNode list => list.Children.All(WrittenOut),
+            MapNode map => map.Children.All(WrittenOut),
+            MapEntryNode entry => entry.Children.All(WrittenOut),
+            _ => false,
+        };
+
         internal FieldDefinition WithType(TypeRef type, bool optional) =>
             new FieldDefinition(Name, type, From, Path, DefaultNode, DefaultText, ValueText, Description, optional) { Owner = Owner, Input = Input, Private = Private };
 
@@ -161,13 +196,36 @@ namespace KScript.Runtime
             if (Field(name) is not FieldDefinition f || f.Computed) return false;
             if (f.HasDefault)
             {
-                RecordType owner = f.Owner ?? this;
-                Scope s = owner.Closure.Child();
-                value = f.DefaultNode != null ? interpreter.Evaluate(f.DefaultNode, s, new EvalContext(owner.Module, null)) : interpreter.EvaluateText(f.DefaultText, s, owner.Module);
+                value = f.EvaluateDefault(interpreter, this);
                 return true;
             }
             value = f.Optional ? null : ShapeMapper.Initializer(f.Type)?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// A field's default as the value records are given, converted to the field's type, when it is written out
+        /// (see <see cref="FieldDefinition.DefaultIsWrittenOut"/>) so it is the same every time: what a database column can
+        /// hold as its DEFAULT. However the default is spelled, this reads it the way the language does. False otherwise.
+        /// </summary>
+        public bool TryStoredDefault(Interpreter interpreter, string name, out object value)
+        {
+            value = null;
+            if (Field(name) is not FieldDefinition f || f.Computed || !f.HasDefault || !f.DefaultIsWrittenOut) return false;
+            RecordType owner = f.Owner ?? this;
+            var mapper = new ShapeMapper(interpreter, owner.Closure, owner.Module);
+            try
+            {
+                value = mapper.Convert(f.EvaluateDefault(interpreter, this), true, f.Type, f.Name, f.Name, 0);
+            }
+            catch (KScriptException)
+            {
+                value = null;
+                return false;
+            }
+            if (mapper.Problems.Count == 0) return true;
+            value = null;
+            return false;
         }
 
         /// <summary>Adds a field at a place in the list, such as a model's key first.</summary>

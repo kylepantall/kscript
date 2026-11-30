@@ -26,13 +26,15 @@ namespace KScript.Runtime
         /// pattern), a bare word such as <c>@kyle</c>, <c>red</c> or <c>H4cmW12in</c> is taken as the text itself, the way a
         /// regex literal needs no quotes. Anything else is evaluated as usual.
         /// </summary>
-        public object EvaluateTyped(DecodedText text, Scope scope, Module module, string type)
+        public object EvaluateTyped(DecodedText text, Scope scope, Module module, string type) => EvaluateTyped(text, scope, module, TypeRef.Parse(type));
+
+        /// <inheritdoc cref="EvaluateTyped(DecodedText, Scope, Module, string)"/>
+        internal object EvaluateTyped(DecodedText text, Scope scope, Module module, TypeRef typeRef)
         {
-            TypeRef typeRef = TypeRef.Parse(type);
             string kind = Shapes.RawTextKind(typeRef, scope, module);
             // semver[] = [1.0.0, 1.0.1-rc]: in a list of a type read from text, each item may be written raw too.
             if (kind == null && typeRef is { ListDepth: 1 } && RawListItems(text.Value) is List<string> items
-                && Shapes.RawTextKind(TypeRef.Parse(type.Trim()[..^2]), scope, module) is string itemKind)
+                && Shapes.RawTextKind(typeRef.Item, scope, module) is string itemKind)
                 return items.Select(item => RawOrEvaluated(item, itemKind, text, scope, module)).ToList();
             if (kind == null) return EvaluateText(text, scope, module);
             ParseResult parsed = ExpressionParser.ParseExpression(text.Value);
@@ -45,6 +47,23 @@ namespace KScript.Runtime
             ParseResult parsed = ExpressionParser.ParseExpression(item);
             if (!parsed.Success || IsRawWord(parsed.Root, kind, scope, module, typed: true) || LooksRaw(item, kind)) return item.Trim();
             return Evaluate(parsed.Root, scope, new EvalContext(module, whole));
+        }
+
+        /// <summary>
+        /// A parsed value written for a declared type, read as <see cref="EvaluateTyped(DecodedText, Scope, Module, string)"/>
+        /// reads text: a bare word (<c>yellow</c>, <c>example.com</c>) for a type read from text is the word itself.
+        /// </summary>
+        internal object EvaluateTyped(ExprNode node, Scope scope, EvalContext ctx, TypeRef typeRef)
+        {
+            if (Shapes.RawTextKind(typeRef, scope, ctx.Module) is string kind && IsRawWord(node, kind, scope, ctx.Module, typed: true))
+            {
+                switch (node)
+                {
+                    case IdentifierNode id: return id.Name;
+                    case MemberNode { DottedName: string dotted }: return dotted;
+                }
+            }
+            return Evaluate(node, scope, ctx);
         }
 
         /// <summary>
