@@ -168,15 +168,14 @@ namespace KScript.Syntax.Markup
             {
                 yield break;
             }
-            string text = attr.ValueText.Trim();
-            if (text.Length == 0)
-            {
-                yield break;
-            }
-
             if (NameListString(e, attr, a, source) is OldSpelling list)
             {
                 yield return list;
+                yield break;
+            }
+            string text = attr.ValueText.Trim();
+            if (text.Length == 0)
+            {
                 yield break;
             }
 
@@ -253,12 +252,16 @@ namespace KScript.Syntax.Markup
         /// <summary>KS6006: a list of names written as one string, <c>use: "log, cors"</c>, is an array: <c>use: [log, cors]</c>.</summary>
         private static OldSpelling NameListString(MarkupElement e, MarkupAttribute attr, AttributeInfo a, string source)
         {
-            if (!a.IsNameList || e.Name == "import" || attr.Quote != '"' || !attr.ValueText.Contains(','))
+            // columns: "owner" or columns: '': a list is written as an array, even of one name or none.
+            // 'owner' is kept as written: its quotes are part of the value.
+            bool single = attr.Quote == '\0' && attr.ValueText.Trim() is { Length: >= 2 } raw && raw[0] == '\'' && raw[^1] == '\'';
+            if (!a.IsNameList || e.Name == "import" || attr.Quote != '"' && !attr.QuotedValue && !single)
             {
                 return null;
             }
-            List<string> names = NameList.Names(attr.ValueText);
-            if (names.Count < 2 || names.Any(n => !n.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or ':' or '-' or '$' or '@' or '/')))
+            string inside = Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string unquoted) ? unquoted : attr.ValueText;
+            List<string> names = NameList.Names(inside);
+            if (names.Any(n => !n.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or ':' or '-' or '$' or '@' or '/')))
             {
                 return null;
             }
@@ -266,10 +269,14 @@ namespace KScript.Syntax.Markup
             bool isText = a.Kind is AttributeKind.Template or AttributeKind.Path;
             string array = "[" + string.Join(", ", names.Select(n => isText && n[0] != '$' ? "'" + n + "'" : n)) + "]";
             int open = attr.Value.SourceSpan.Start - 1;
-            bool fixable = open >= 0 && source[open] == '"' && attr.Span.End > attr.Value.SourceSpan.End;
-            return new OldSpelling(TrimmedSpan(attr.Value), DiagnosticCodes.PreferArrayList,
+            // "owner" keeps its quotes outside the value; 'owner' has them inside it.
+            bool outside = open >= 0 && source[open] == '"' && attr.Span.End > attr.Value.SourceSpan.End;
+            bool fixable = outside || attr.QuotedValue || single;
+            TextSpan replace = outside ? TextSpan.FromBounds(open, attr.Span.End) : TrimmedSpan(attr.Value);
+            TextSpan at = attr.Value.SourceSpan.Length == 0 ? TextSpan.FromBounds(Math.Max(open, 0), attr.Span.End) : TrimmedSpan(attr.Value);
+            return new OldSpelling(at, DiagnosticCodes.PreferArrayList,
                 $"Write the list as an array: {attr.Name}: {array}.",
-                fixable ? $"Write {array}" : null, fixable ? new[] { new TextChange(TextSpan.FromBounds(open, attr.Span.End), array) } : null);
+                fixable ? $"Write {array}" : null, fixable ? new[] { new TextChange(replace, array) } : null);
         }
 
         /// <summary>A number, a list, a map, true, false or null: a value as it stands, never mistaken for a name.</summary>

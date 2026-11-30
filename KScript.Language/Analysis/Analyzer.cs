@@ -777,6 +777,7 @@ namespace KScript.Language.Analysis
 
             CheckAttributes(e, info);
             CheckMigrationColumn(e, info);
+            CheckMigrationStep(e, info);
             if (info.IsRouting && info.GetAttribute("where") != null
                 && e.GetAttribute("where") is { Value: not null, FormError: null } where)
             {
@@ -1213,6 +1214,35 @@ namespace KScript.Language.Analysis
             return null;
         }
 
+        /// <summary>
+        /// A list of names: a comma with no name before it (<c>[,,, id]</c>) is an error with a fix that removes it, and a
+        /// list the element needs can't be empty (<c>Index(columns: [])</c>).
+        /// </summary>
+        private void CheckNameList(MarkupAttribute attr, AttributeInfo a)
+        {
+            if (attr.Value == null) return;
+            if (a.Required && !attr.ValueText.Contains('{') && !attr.ValueText.Contains('$') && NameList.Names(Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string inside) ? inside : attr.ValueText).Count == 0)
+                Report(attr.Value.SourceSpan.Length > 0 ? TrimmedSpan(attr.Value) : attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"{attr.Name} needs at least one name: {attr.Name}: [name].");
+            // [owner, 'docxk']: names are bare, as in every list of names; quotes are for text (to: ['a.pdf']).
+            if (a.Kind is not (AttributeKind.Template or AttributeKind.Path) && NameList.IsArray(attr.ValueText))
+            {
+                foreach ((string name, int start) in NameList.Split(attr.ValueText))
+                {
+                    if (start == 0 || attr.ValueText[start - 1] is not ('\'' or '"') || !name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.')) continue;
+                    TextSpan quoted = attr.Value.ToSource(new TextSpan(start - 1, name.Length + 2));
+                    Report(quoted, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling, $"Write {name} without quotes: a list of names holds bare names, [{name}].",
+                        new[] { new QuickFix($"Write {name}", new TextChange(quoted, name)) });
+                }
+            }
+            foreach (int at in NameList.EmptySlots(attr.ValueText))
+            {
+                TextSpan span = attr.Value.ToSource(new TextSpan(at, 1));
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, Commas.Empty,
+                    new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) });
+            }
+        }
+
         private void CheckAttributes(MarkupElement e, ElementInfo info)
         {
             foreach (MarkupAttribute attr in e.Attributes)
@@ -1221,6 +1251,7 @@ namespace KScript.Language.Analysis
                 if (a != null)
                 {
                     CheckAttributeValue(attr, a);
+                    if (a.IsNameList) CheckNameList(attr, a);
                     if (FieldNameType.Of(a) is { IsSelf: false }) CheckTableColumns(e, attr, a);
                     if (TableNameType.Is(a)) CheckTableName(e, attr, a);
                     continue;

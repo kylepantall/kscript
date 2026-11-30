@@ -45,6 +45,39 @@ namespace KScript.Metadata
             }
         }
 
+        /// <summary>
+        /// The offset of each comma with no name before it (<c>[,,, id]</c>, <c>[a,, b]</c>): each is an error, as in any
+        /// other comma-separated list (<see cref="Commas.Empty"/>).
+        /// </summary>
+        public static IEnumerable<int> EmptySlots(string text)
+        {
+            if (string.IsNullOrEmpty(text)) yield break;
+            bool awaiting = true;
+            char quote = '\0';
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quote != '\0')
+                {
+                    if (Quotes.IsEscape(text, i, text.Length, quote)) i++;
+                    else if (c == quote) quote = '\0';
+                    continue;
+                }
+                if (c == ',')
+                {
+                    if (awaiting) yield return i;
+                    awaiting = true;
+                }
+                else if (c == '[') awaiting = true;
+                else if (c == ']') awaiting = false;
+                else if (!char.IsWhiteSpace(c))
+                {
+                    awaiting = false;
+                    if (c is '\'' or '"') quote = c;
+                }
+            }
+        }
+
         /// <summary>The names alone.</summary>
         public static List<string> Names(string text, bool bars = false) => Split(text, bars).Select(n => n.Name).ToList();
 

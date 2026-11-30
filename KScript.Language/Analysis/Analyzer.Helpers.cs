@@ -101,7 +101,8 @@ namespace KScript.Language.Analysis
                     // Point at something visible: the character before an "expected more" error.
                     span = span.Start > region.SourceSpan.Start ? new TextSpan(span.Start - 1, 1) : new TextSpan(span.Start, Math.Min(1, source.Length - span.Start));
                 }
-                Report(span, DiagnosticSeverity.Error, error.Code, error.Words);
+                Report(span, DiagnosticSeverity.Error, error.Code, error.Words,
+                    error.RemovesText ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) } : null);
             }
         }
 
@@ -393,7 +394,9 @@ namespace KScript.Language.Analysis
             }
             foreach (ParameterProblem problem in problems ?? Enumerable.Empty<ParameterProblem>())
             {
-                Report(value.ToSource(new TextSpan(problem.Start, Math.Max(problem.Length, 1))), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message);
+                TextSpan at = value.ToSource(new TextSpan(problem.Start, Math.Max(problem.Length, 1)));
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message,
+                    problem.Message == Commas.Empty ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(at, string.Empty)) } : null);
             }
 
             if (report)
