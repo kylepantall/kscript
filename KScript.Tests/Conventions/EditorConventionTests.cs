@@ -216,7 +216,7 @@ public sealed class EditorConventionTests
     public void The_grammar_colours_duration_units_and_rule_words_as_the_language_reads_them()
     {
         string duration = Patterns("constants").Single(p => p.GetProperty("name").GetString() == "constant.numeric.duration.kscript").GetProperty("match").GetString();
-        Same(Words(duration, "ms"), Lexicon.DurationUnits.Select(u => u.Unit), "duration units");
+        Same(Words(duration, "ms"), Lexicon.DurationUnitWords, "duration units");
         foreach ((string unit, double seconds) in Lexicon.DurationUnits)
             Assert.Equal(seconds, KScript.Runtime.Duration.Seconds("1" + unit, "x"), 6);
 

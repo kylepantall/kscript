@@ -439,6 +439,8 @@ So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and
 
 A length of time is a duration: a number and a unit with no quotes, such as `500ms`, `30s`, `10m`, `2h`, `1d` or `1w`, joined for more (`1h30m`). Everything that takes a length of time takes one: `wait(500ms)`, `@api($url, options: { timeout: 30s })`, `$cache->set(key, value, ttl: 10m)`. A plain number is always seconds.
 
+Years and months are `y` and `mo` (`m` is minutes): `1y`, `6mo`, `5y10mo`. A month or a year has no fixed length, so these move dates by the calendar (`$date + 1mo` keeps the day of the month where it can) and are refused where a fixed length is needed, such as `wait(1mo)` or `1mo.hours`.
+
 The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON, and `$text->csv(as: Row)` (or `->csv(not header)` for rows of lists) and `$rows->to_csv(headers: ['name'])` to and from CSV, reading it as `@read_csv` does.
 
 ### Dates
@@ -459,11 +461,12 @@ to = $now->end_of(month)                          // 2026-11-30 23:59:59
 monday = $now->start_of(week, week_start: monday) // 2026-11-16
 ```
 
-Calendar arithmetic counts whole units. `->add()` moves a date forward by any mix of `years:`, `months:`, `weeks:` and `days:`, and `->subtract()` moves it back. A month keeps the day of the month where it can, so 31 January plus a month is the last day of February. For hours and minutes, add or take away a duration:
+Calendar arithmetic counts whole units. `$date + 1y6mo` moves a date by years and months, and so does `->add()`, which takes any mix of `years:`, `months:`, `weeks:` and `days:` (`->subtract()` moves it back). A month keeps the day of the month where it can, so 31 January plus a month is the last day of February. For hours and minutes, add or take away a duration:
 
 ```kscript
 due = '2026-11-30'->to_date()->add(months: 1, days: 2)   // 2027-01-01
 last_week = @today()->subtract(weeks: 1)
+renewal = '2026-01-31'->to_date() + 1y1mo                // 2027-02-28
 meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
 ```
 
