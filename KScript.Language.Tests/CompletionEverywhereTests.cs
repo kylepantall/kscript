@@ -172,7 +172,7 @@ namespace KScript.Language.Tests
             {
                 CompletionItem upsert = Assert.Single(items, item => item.Label == "upsert");
                 Assert.StartsWith("upsert(", upsert.InsertText);
-                Assert.DoesNotContain(items, item => item.Label == "keys" || item.Label == "find_last");
+                Assert.DoesNotContain(items, item => item.Label == "keys" || item.Label == "partition");
                 CompletionItem latest = Assert.Single(items, item => item.Label == "latest");
                 Assert.Contains(": query", latest.Detail);
                 Assert.DoesNotContain("semver", latest.Detail);

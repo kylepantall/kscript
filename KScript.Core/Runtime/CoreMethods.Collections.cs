@@ -116,11 +116,11 @@ namespace KScript.Runtime
                 foreach (var kv in M(t)) result[Values.ToStr(c.Call(c.Fn(0), kv.Key, kv.Value))] = kv.Value;
                 return result;
             });
-            p.Method(m, "sort_by", "fn, order?: asc|desc", "A copy with its entries sorted by fn(value, key); order: desc puts the largest first.", m, (t, c) =>
+            p.Method(m, "sort", "by: fn, order?: asc|desc", "A copy with its entries sorted by by: fn(value, key), as a list's ->sort(by:) is; order: desc puts the largest first.", m, (t, c) =>
             {
                 var keyed = M(t).Select(kv => (kv, k: c.Call(c.Fn(0), kv.Value, kv.Key))).ToList();
                 bool desc = c.Str(1, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
-                var sorted = desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort_by")) : keyed.OrderBy(e => e.k, Values.Comparer("sort_by"));
+                var sorted = desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"));
                 var result = new Dictionary<string, object>(M(t).Comparer);
                 foreach (var e in sorted) result[e.kv.Key] = e.kv.Value;
                 return result;

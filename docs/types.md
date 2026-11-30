@@ -257,7 +257,7 @@ Text next to a native value is read as that type, so `$wait + '15m'` and `$v < '
 | `password` | | none, and no `==` either: use `->verify()` | | |
 | `regex`, `base64`, `jwt`, `json`, `phone`, `cron`, `color`, `iban`, `card` | | none | | |
 
-A type without an order stops `<` and `->sort()` with a message. Sort by a key instead: `$colors->sort_by(.luminance)`. A few types compare by meaning rather than spelling: `json` ignores spacing and key order, `base64` ignores padding, `cron` compares the times it runs (`@daily == '0 0 * * *'`), and `color` compares the colour (`orange == '#ffa500'`).
+A type without an order stops `<` and `->sort()` with a message. Sort by a key instead: `$colors->sort(by: .luminance)`. A few types compare by meaning rather than spelling: `json` ignores spacing and key order, `base64` ignores padding, `cron` compares the times it runs (`@daily == '0 0 * * *'`), and `color` compares the colour (`orange == '#ffa500'`).
 
 Ranges of dates step by a duration, and default to a day:
 

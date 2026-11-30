@@ -8,7 +8,7 @@ namespace KScript.Runtime
     /// <c>color</c>: a colour written as #rgb, #rrggbb, #rrggbbaa, rgb(...) or a CSS name, kept as lowercase
     /// #rrggbb (#rrggbbaa with alpha), so orange == '#ffa500'. Colours take no operators: adding two could mean
     /// adding the light or mixing the paint, so ->mix(), ->lighten() and ->darken() say which. They have no order
-    /// either (by lightness, hue or hex?): sort by a field, such as ->sort_by(fn($c) => $c.luminance).
+    /// either (by lightness, hue or hex?): sort by a field, such as ->sort(by: fn($c) => $c.luminance).
     /// </summary>
     public sealed class ColorType : NativeType
     {

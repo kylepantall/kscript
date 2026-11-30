@@ -163,7 +163,7 @@ namespace KScript.Language.Tests
         {
             DocumentAnalysis a = Analyze(Script(
                 "<let name=\"people\" value=\"[{ name: 'Joan', age: 82 }]\" />" +
-                "<let name=\"oldest\" value=\"$people->max_by(fn(p) => $p.age)\" />" +
+                "<let name=\"oldest\" value=\"$people->max(by: fn(p) => $p.age)\" />" +
                 "<let name=\"names\" value=\"$people->map(fn(p) => $p.name)->join(', ')\" />" +
                 "<let name=\"r\" value=\"0..3\" />" +
                 "<let name=\"t\" value=\"'a' + 1\" />" +

@@ -8,8 +8,8 @@ namespace KScript.Language.Analysis
     /// <summary>Works out the shape of an expression's value from the source (literals, declarations, return types).</summary>
     public sealed class TypeInference
     {
-        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "sort_by", "reverse", "slice", "unique", "unique_by", "push", "take", "skip", "only", "without" };
-        private static readonly HashSet<string> ItemListMethods = new HashSet<string> { "first", "last", "find", "find_last", "max", "min", "max_by", "min_by", "pop", "latest" };
+        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without" };
+        private static readonly HashSet<string> ItemListMethods = new HashSet<string> { "first", "last", "find", "max", "min", "pop", "latest" };
 
         private readonly LanguageCatalog catalog;
         private readonly DocumentAnalysis result;

@@ -39,7 +39,7 @@ fn score(seed: int) => ($seed * 7) % 10
 fn tag(author: string, id: any, name: string) {
   post = @find($author, $id)
   tags = $post.tags
-  found = $tags->find_index(fn(t) => $t.name == $name)
+  found = $tags->index_of(fn(t) => $t.name == $name)
   if $found != null and $found >= 0 {
     return
   }

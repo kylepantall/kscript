@@ -38,7 +38,7 @@ import KScript.Terminal
 folder = $args[0] ?? @known_folder(downloads)
 big = @files($folder, pattern: '*', recursive)
   |> filter(fn(f) => $f.size > 1000000)
-  |> sort_by(fn(f) => -$f.size)
+  |> sort(by: fn(f) => -$f.size)
 
 for f in $big {
   echo "{ @bold($f.name) }  { ($f.size / 1000000)->round(digits: 1) } MB"

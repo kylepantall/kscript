@@ -27,7 +27,7 @@ namespace KScript.Language.Tests
         public void Text_offers_its_case_hash_and_cutting_helpers(string code, string file)
         {
             List<string> offered = Labels(code, file);
-            foreach (string name in new[] { "snake_case", "camel_case", "kebab_case", "pascal_case", "hmac", "sha1", "sha512", "before", "after", "index_of", "squish", "words", "wrap", "mask", "is_numeric" })
+            foreach (string name in new[] { "case", "hmac", "sha1", "sha512", "before", "after", "index_of", "squish", "words", "wrap", "mask", "is_numeric" })
                 Assert.Contains(name, offered);
             Assert.DoesNotContain("window", offered);
             Assert.DoesNotContain("map_keys", offered);
@@ -36,8 +36,8 @@ namespace KScript.Language.Tests
         [Fact]
         public void Accepting_a_text_helper_inserts_its_call()
         {
-            CompletionItem item = Assert.Single(Complete("name = 'a'\necho $name->snake_c‸"), i => i.Label == "snake_case");
-            Assert.StartsWith("snake_case(", item.InsertText ?? item.Label + "(", StringComparison.Ordinal);
+            CompletionItem item = Assert.Single(Complete("name = 'a'\necho $name->cas‸"), i => i.Label == "case");
+            Assert.StartsWith("case(", item.InsertText ?? item.Label + "(", StringComparison.Ordinal);
         }
 
         [Fact]
@@ -46,7 +46,7 @@ namespace KScript.Language.Tests
             List<string> list = Labels("items = [1, 2]\necho $items->‸");
             foreach (string name in new[] { "difference", "intersect", "union", "count_by", "take_while", "skip_while", "window", "replace_at" })
                 Assert.Contains(name, list);
-            Assert.DoesNotContain("snake_case", list);
+            Assert.DoesNotContain("case", list);
             List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
             Assert.DoesNotContain("window", map);
             Assert.DoesNotContain("difference", map);
@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
         public void Maps_offer_the_list_callbacks()
         {
             List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
-            foreach (string name in new[] { "reject", "any", "all", "find", "reduce", "map_keys", "sort_by" })
+            foreach (string name in new[] { "reject", "any", "all", "find", "reduce", "map_keys", "sort" })
                 Assert.Contains(name, map);
         }
 

@@ -20,7 +20,7 @@ Here is a page that reads a JSON file and lists the people in it:
 <layout path="_layout.html" title="People">
   <h1>People aged {$min} and over</h1>
   <ul>
-    <for each="p" in="$people |> filter(fn(p) => $p.age ge $min) |> sort_by(.name)">
+    <for each="p" in="$people |> filter(fn(p) => $p.age ge $min) |> sort(by: .name)">
       <li class="{ $p.age ge 65 ? 'senior' : '' }">
         <a href="/people/{$p.id}">{$p.name}</a> ({$p.age})
       </li>

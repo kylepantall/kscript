@@ -6,7 +6,7 @@ layout: _layout.html
 
 # Our team ({ $people->count() } people)
 
-<for each="p" in="$people->sort_by(.name)">
+<for each="p" in="$people->sort(by: .name)">
 - **{$p.name}**, {$p.role}
 </for>
 

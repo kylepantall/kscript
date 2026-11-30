@@ -17,7 +17,7 @@ fn list(query: map) {
   min = ($query.min_age ?? '0')->to_number(default: 0)
   people = @all()
     |> filter(fn(p) => $p.age >= $min)
-    |> sort_by(.name)
+    |> sort(by: .name)
   return @view('people/index', people: $people, min: $min)
 }
 

@@ -236,7 +236,7 @@ namespace KScript.Runtime
         /// <summary>Its own order, given two values of the type, or null.</summary>
         public Func<object, object, int> Compare { get; }
 
-        /// <summary>No order: &lt; and friends are an error that says so. Sorting needs a key, such as ->sort_by(fn(x) => $x->to_string()).</summary>
+        /// <summary>No order: &lt; and friends are an error that says so. Sorting needs a key, such as ->sort(by: fn(x) => $x->to_string()).</summary>
         public static readonly Ordering None = new Ordering("none", null);
 
         /// <summary>Alphabetical by the tidied text (country codes, slugs).</summary>

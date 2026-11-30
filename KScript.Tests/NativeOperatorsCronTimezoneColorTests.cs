@@ -86,7 +86,7 @@ public class NativeOperatorsCronTimezoneColorTests
     {
         Assert.Contains("Color values have no order", Fails("a: color = red\nb: color = blue\necho $a < $b"));
         Assert.Equal("#000080, #ffa500, #ffffff",
-            Code("c: color[] = ['white', 'navy', 'orange']\necho $c->sort_by(fn(x) => $x.luminance)"));
+            Code("c: color[] = ['white', 'navy', 'orange']\necho $c->sort(by: fn(x) => $x.luminance)"));
     }
 
     [Fact]

@@ -79,8 +79,8 @@ public class PageExpressionTests
     public void Lists_maps_lambdas_and_pipes()
     {
         var people = Values.ParseJson("[{\"name\":\"Joan\",\"age\":82},{\"name\":\"Ellie\",\"age\":12},{\"name\":\"Simon\",\"age\":42}]");
-        Assert.Equal("Simon, Joan", Eval("$people->filter(fn(p) => $p.age ge 18)->sort_by(fn(p) => $p.age)->map(fn(p) => $p.name)->join(', ')", ("people", people)));
-        Assert.Equal("Joan", Eval("($people |> max_by(fn(p) => $p.age)).name", ("people", people)));
+        Assert.Equal("Simon, Joan", Eval("$people->filter(fn(p) => $p.age ge 18)->sort(by: fn(p) => $p.age)->map(fn(p) => $p.name)->join(', ')", ("people", people)));
+        Assert.Equal("Joan", Eval("($people |> max(by: fn(p) => $p.age)).name", ("people", people)));
         Assert.Equal(3d, Eval("$people |> count()", ("people", people)));
         Assert.Equal(136d, Eval("$people->sum(fn(p) => $p.age)", ("people", people)));
         Assert.Equal("Ellie", Eval("$people[1].name", ("people", people)));

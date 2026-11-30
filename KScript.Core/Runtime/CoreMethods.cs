@@ -144,20 +144,10 @@ namespace KScript.Runtime
                 return new List<object> { matching, remaining };
             });
             p.Method(l, "pluck", "key: Self.fields|Self.fields[]", "One field from each item, or a map of the selected fields for each item when given a list of keys.", l, Pluck).Info.KeepsBareWords = true;
-            p.Method(l, "find", "fn", "The first item for which fn is true, or null.", KType.Any, (t, c) => L(t).Where((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).FirstOrDefault());
-            p.Method(l, "find_last", "fn: fn", "The last item for which fn(item, index) is true, or null. Indexes refer to the original list.", KType.Any, (t, c) =>
+            p.Method(l, "find", "fn, last?: bool", "The first item for which fn(item, index) is true, or with last, the last one; null when none is.", KType.Any, (t, c) =>
             {
-                var list = L(t);
-                ICallable fn = c.Fn(0);
-                for (int i = list.Count - 1; i >= 0; i--)
-                    if (Values.Truthy(Apply(c, fn, list[i], i))) return list[i];
-                return null;
-            });
-            p.Method(l, "find_index", "fn", "The index of the first item for which fn is true, or -1.", KType.Number, (t, c) =>
-            {
-                var list = L(t);
-                for (int i = 0; i < list.Count; i++) if (Values.Truthy(Apply(c, c.Fn(0), list[i], i))) return (double)i;
-                return -1d;
+                int at = FindIndex(L(t), c, c.Fn(0), c.Bool(1));
+                return at < 0 ? null : L(t)[at];
             });
             p.Method(l, "any", "fn?", "True when fn is true for any item (or, without fn, if the list isn't empty).", KType.Bool, (t, c) =>
                 c.Has(0) ? L(t).Where((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).Any() : L(t).Count > 0);
@@ -174,26 +164,28 @@ namespace KScript.Runtime
                 foreach (object item in L(t)) acc = c.Call(c.Fn(0), acc, item);
                 return acc;
             });
-            p.Method(l, "sort", "fn?", "A sorted copy; fn(a, b) compares (negative, 0 or positive).", l, (t, c) =>
+            p.Method(l, "sort", "compare?: fn, by?: fn, order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) =>
             {
                 var copy = L(t).ToList();
-                if (c.Has(0))
+                bool desc = c.Str(2, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
+                if (c.Has(0) && c.Arg(0) != null)
                 {
+                    if (c.Has(1) && c.Arg(1) != null) throw c.Error($"{c.Display} takes a compare fn or by:, not both.", ErrorTypes.Argument);
                     ICallable cmp = c.Fn(0);
-                    return copy.OrderBy(x => x, Comparer<object>.Create((a, b) => Math.Sign(Values.ToNumber(c.Call(cmp, a, b), c.Display)))).ToList();
+                    var compare = Comparer<object>.Create((a, b) => Math.Sign(Values.ToNumber(c.Call(cmp, a, b), c.Display)));
+                    return (desc ? copy.OrderByDescending(x => x, compare) : copy.OrderBy(x => x, compare)).ToList();
                 }
-                return copy.OrderBy(x => x, Values.Comparer("sort")).ToList();
+                if (c.Has(1) && c.Arg(1) != null)
+                {
+                    var keyed = copy.Select(x => (x, k: c.Call(c.Fn(1), x))).ToList();
+                    return (desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"))).Select(e => e.x).ToList();
+                }
+                return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
             });
-            p.Method(l, "sort_by", "fn, order?: asc|desc", "A copy sorted by fn(item); order: desc sorts largest first.", l, (t, c) =>
-            {
-                var keyed = L(t).Select(x => (x, k: c.Call(c.Fn(0), x))).ToList();
-                bool desc = c.Str(1, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
-                return (desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort_by")) : keyed.OrderBy(e => e.k, Values.Comparer("sort_by"))).Select(e => e.x).ToList();
-            });
-            p.Method(l, "max_by", "fn", "The item with the largest fn(item).", KType.Any, (t, c) => ExtremeBy(t, c, max: true));
-            p.Method(l, "min_by", "fn", "The item with the smallest fn(item).", KType.Any, (t, c) => ExtremeBy(t, c, max: false));
-            p.Method(l, "max", "", "The largest item.", KType.Any, (t, c) => L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "max") >= 0 ? a : b));
-            p.Method(l, "min", "", "The smallest item.", KType.Any, (t, c) => L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "min") <= 0 ? a : b));
+            p.Method(l, "max", "by?: fn", "The largest item, or the item with the largest by: fn(item): ->max(by: .score).", KType.Any, (t, c) =>
+                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: true) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "max") >= 0 ? a : b));
+            p.Method(l, "min", "by?: fn", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>
+                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: false) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "min") <= 0 ? a : b));
             p.Method(l, "sum", "fn?", "The total of the items (or of fn for each item).", KType.Number, (t, c) =>
                 L(t).Sum(x => Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
             p.Method(l, "average", "fn?", "The mean of the items (or of fn for each item), or null when empty.", KType.Number, (t, c) =>
@@ -214,7 +206,9 @@ namespace KScript.Runtime
                 (t, c) => Csv.Write(c, L(t), c.Has(0) && c.Arg(0) != null ? c.List(0).Select(Values.ToStr).ToList() : null));
             p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => string.Join(c.Str(0, ", "), L(t).Select(Values.ToStr)));
             p.Method(l, "contains", "item", "True when the list contains the item.", KType.Bool, (t, c) => L(t).Any(x => Values.LooseEquals(x, c.Arg(0))));
-            p.Method(l, "index_of", "item", "The index of an item, or -1.", KType.Number, (t, c) => (double)L(t).FindIndex(x => Values.LooseEquals(x, c.Arg(0))));
+            p.Method(l, "index_of", "item, last?: bool", "The index of an item (compared with ==), or of the first item for which a fn(item, index) is true; with last, the last one. -1 when there is none.", KType.Number, (t, c) =>
+                (double)(Values.Unwrap(c.Arg(0)) is ICallable fn ? FindIndex(L(t), c, fn, c.Bool(1))
+                    : c.Bool(1) ? L(t).FindLastIndex(x => Values.LooseEquals(x, c.Arg(0))) : L(t).FindIndex(x => Values.LooseEquals(x, c.Arg(0)))));
             p.Method(l, "slice", "start: number, end?: number", "The items from start up to (not including) end; negative positions count from the end.", l, (t, c) =>
             {
                 var list = L(t);
@@ -224,15 +218,14 @@ namespace KScript.Runtime
             });
             p.Method(l, "take", "count: number", "The first count items.", l, (t, c) => L(t).Take(c.Int(0)).ToList());
             p.Method(l, "skip", "count: number", "All but the first count items.", l, (t, c) => L(t).Skip(c.Int(0)).ToList());
-            p.Method(l, "unique", "", "The list without duplicates, using strict equality (===).", l, (t, c) => L(t).Aggregate(new List<object>(), (acc, x) => { if (!acc.Any(y => Values.StrictEquals(x, y))) acc.Add(x); return acc; }));
-            p.Method(l, "unique_by", "fn: fn", "Keeps the first item for each key returned by fn. Keys use strict equality.", l, (t, c) =>
+            p.Method(l, "unique", "by?: fn", "The list without duplicates, using strict equality (===), or keeping the first item for each by: fn(item, index) key: ->unique(by: .email).", l, (t, c) =>
             {
                 var list = L(t);
-                ICallable fn = c.Fn(0);
+                ICallable fn = c.Has(0) && c.Arg(0) != null ? c.Fn(0) : null;
                 var keys = new List<object>();
                 return ListFilters.Where(list, (item, index) =>
                 {
-                    object key = Apply(c, fn, item, index);
+                    object key = fn == null ? item : Apply(c, fn, item, index);
                     if (keys.Any(seen => Values.StrictEquals(seen, key))) return false;
                     keys.Add(key);
                     return true;
@@ -292,6 +285,18 @@ namespace KScript.Runtime
             }
             string key = Key(selector);
             return L(target).Select(item => call.Interpreter.GetMember(item, key, call.Module)).ToList();
+        }
+
+        /// <summary>The index of the first (or last) item for which fn(item, index) is true, or -1. Indexes are the list's own.</summary>
+        private static int FindIndex(List<object> list, CallContext c, ICallable fn, bool last)
+        {
+            if (last)
+            {
+                for (int i = list.Count - 1; i >= 0; i--) if (Values.Truthy(Apply(c, fn, list[i], i))) return i;
+                return -1;
+            }
+            for (int i = 0; i < list.Count; i++) if (Values.Truthy(Apply(c, fn, list[i], i))) return i;
+            return -1;
         }
 
         private static object ExtremeBy(object t, CallContext c, bool max)

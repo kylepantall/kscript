@@ -36,10 +36,10 @@ describe(name: 'Built-in collection and text APIs') {
       same: [[1, 3], [2]]
     )
     expect(
-      ['alpha', 'apple', 'beta']->unique_by(->first()),
+      ['alpha', 'apple', 'beta']->unique(by: ->first()),
       same: ['alpha', 'beta']
     )
-    expect(['a', 'b', 'c']->find_last(fn(_x, i) => $i < 2), same: 'b')
+    expect(['a', 'b', 'c']->find(fn(_x, i) => $i < 2, last), same: 'b')
   }
 
   test(name: 'map projection and recursive merge retain intentional nulls') {
