@@ -37,6 +37,7 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 result.NamedColumns.Add(new NamedColumn(at, part.Field.Name, part.Owner, "field", part.Field.DeclaredType ?? part.Field.Shape?.Display(), part.Field.Declaration));
+                ReferenceField(part.Field, at);
             }
         }
     }
