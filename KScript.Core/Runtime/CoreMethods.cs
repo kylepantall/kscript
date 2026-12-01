@@ -23,7 +23,20 @@ namespace KScript.Runtime
         private static List<object> L(object target) => (List<object>)target;
         private static Dictionary<string, object> M(object target) => (Dictionary<string, object>)target;
         private static string S(object target) => (string)target;
-        private static double N(object target) => (double)target;
+        /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
+        private static object Fold(List<object> items, CallContext c, string op, double seed)
+        {
+            object total = seed;
+            foreach (object item in items)
+            {
+                object value = Values.Unwrap(c.Has(0) ? c.Call(c.Fn(0), item) : item);
+                if (value is not System.Numerics.BigInteger) value = Values.ToNumber(value, c.Display);
+                total = WholeNumbers.Apply(op, total, value, c.Display);
+            }
+            return total;
+        }
+
+        private static double N(object target) => target is System.Numerics.BigInteger big ? (double)big : (double)target;
         private static DateTime D(object target) => (DateTime)target;
 
         /// <summary>The .NET format for a date_format argument: a date_format value, or text that is one (checked, with the reason when it isn't).</summary>
@@ -189,7 +202,7 @@ namespace KScript.Runtime
             p.Method(l, "min", "by?: fn", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>
                 c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: false) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "min") <= 0 ? a : b));
             p.Method(l, "sum", "fn?", "The total of the items (or of fn for each item).", KType.Number, (t, c) =>
-                L(t).Sum(x => Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
+                Fold(L(t), c, "+", 0.0));
             p.Method(l, "average", "fn?", "The mean of the items (or of fn for each item), or null when empty.", KType.Number, (t, c) =>
                 L(t).Count == 0 ? null : L(t).Average(x => Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
             p.Method(l, "group_by", "fn", "A map from fn's result to the items that gave it.", KType.Map, (t, c) =>
@@ -383,10 +396,10 @@ namespace KScript.Runtime
         private static void RegisterNumberMethods(PackageBuilder p)
         {
             string n = KType.Number;
-            p.Method(n, "round", "digits?: number", "Rounded to a number of decimal places (0 by default).", n, (t, c) => Math.Round(N(t), Math.Clamp(c.Int(0, 0), 0, 15), MidpointRounding.AwayFromZero));
-            p.Method(n, "floor", "", "Rounded down.", n, (t, c) => Math.Floor(N(t)));
-            p.Method(n, "ceil", "", "Rounded up.", n, (t, c) => Math.Ceiling(N(t)));
-            p.Method(n, "abs", "", "Without its sign.", n, (t, c) => Math.Abs(N(t)));
+            p.Method(n, "round", "digits?: number", "Rounded to a number of decimal places (0 by default).", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Round(N(t), Math.Clamp(c.Int(0, 0), 0, 15), MidpointRounding.AwayFromZero));
+            p.Method(n, "floor", "", "Rounded down.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Floor(N(t)));
+            p.Method(n, "ceil", "", "Rounded up.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Ceiling(N(t)));
+            p.Method(n, "abs", "", "Without its sign.", n, (t, c) => t is System.Numerics.BigInteger big ? WholeNumbers.Settle(System.Numerics.BigInteger.Abs(big)) : Math.Abs(N(t)));
             p.Method(n, "min", "other: number", "The smaller of the two.", n, (t, c) => Math.Min(N(t), c.Num(0)));
             p.Method(n, "max", "other: number", "The larger of the two.", n, (t, c) => Math.Max(N(t), c.Num(0)));
             p.Method(n, "clamp", "min: number, max: number", "The number limited to min..max.", n, (t, c) =>
@@ -402,8 +415,8 @@ namespace KScript.Runtime
                 if (double.IsNaN(seconds) || seconds < -62_135_596_800 || seconds > 253_402_300_799) throw c.Error($"{Values.ToStr(t)} is not a Unix timestamp (seconds since 1970).", ErrorTypes.Format);
                 return DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
             });
-            p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => N(t));
-            p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => Math.Truncate(N(t)));
+            p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => t is System.Numerics.BigInteger ? t : N(t));
+            p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Truncate(N(t)));
             p.Method(n, "format", "pattern?", "Formats the number (.NET format, N0 by default: 1,234).", KType.String, (t, c) =>
             {
                 try
@@ -417,8 +430,8 @@ namespace KScript.Runtime
             });
             p.Method(n, "increment", "", "The number plus 1.", n, (t, c) => N(t) + 1);
             p.Method(n, "decrement", "", "The number minus 1.", n, (t, c) => N(t) - 1);
-            p.Method(n, "is_even", "", "True when the number is even.", KType.Bool, (t, c) => N(t) % 2 == 0);
-            p.Method(n, "is_odd", "", "True when the number is odd.", KType.Bool, (t, c) => Math.Abs(N(t) % 2) == 1);
+            p.Method(n, "is_even", "", "True when the number is even.", KType.Bool, (t, c) => t is System.Numerics.BigInteger big ? big.IsEven : N(t) % 2 == 0);
+            p.Method(n, "is_odd", "", "True when the number is odd.", KType.Bool, (t, c) => t is System.Numerics.BigInteger big ? !big.IsEven : Math.Abs(N(t) % 2) == 1);
             p.Method(n, "times", "fn", "Calls fn(i) for i from 0 up to the number, and returns the results.", KType.List, (t, c) =>
                 Enumerable.Range(0, Math.Max(0, (int)N(t))).Select(i => c.Call(c.Fn(0), (double)i)).ToList());
         }
@@ -522,9 +535,9 @@ namespace KScript.Runtime
                 p.Method(KType.Type, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((IKObject)t).TryCallMethod(c, m.Name, out object r)
                     ? r : throw c.Error($"{((IKObject)t).ToText()} is made from another type, so it has no ->{m.Name}(). It has ->check() and .name.", ErrorTypes.Name));
             p.Method(s, "to_number", "default?", "The text as a number, or default when it isn't one.", KType.Number, (t, c) =>
-                Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type));
+                WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type));
             p.Method(s, "to_int", "default?", "The text as a whole number, or default when it isn't one.", KType.Number, (t, c) =>
-                Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
+                WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
             p.Method(s, "to_bool", "", "Text such as 'true', 'false', 'yes', 'no', '1' or '0' as a bool.", KType.Bool, (t, c) =>
                 Values.ParseBool(S(t)) ?? throw c.Error($"'{S(t)}' is not a true/false value.", ErrorTypes.Type));
             p.Method(s, "to_date", "format?: date_format", "Reads the text as a date: '2026-11-22'->to_date(), or with the way it is written, '22-11-2026'->to_date(dd-MM-yyyy).", KType.Date, (t, c) =>

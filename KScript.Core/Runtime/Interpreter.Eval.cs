@@ -359,7 +359,7 @@ namespace KScript.Runtime
                     bool fits = type switch
                     {
                         KType.Bool => current is bool,
-                        KType.Number => current is double or int or long or decimal,
+                        KType.Number => current is double or int or long or decimal or System.Numerics.BigInteger,
                         KType.List => current is List<object>,
                         _ => true,
                     };
@@ -488,7 +488,7 @@ namespace KScript.Runtime
                 case LiteralNode lit:
                     return lit.Kind switch
                     {
-                        LiteralKind.Number => double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
+                        LiteralKind.Number => WholeNumbers.TryParseBig(lit.Value, out object big) ? big : double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
                         LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
                         LiteralKind.Bool => lit.Value == "true",
                         LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),
@@ -608,6 +608,7 @@ namespace KScript.Runtime
                     {
                         case "not": return !Values.Truthy(operand);
                         case "-" when NativeTypeRegistry.TryNegate(operand, out object negated): return negated;
+                        case "-" when operand is System.Numerics.BigInteger big: return WholeNumbers.Settle(-big);
                         case "-": return -Values.ToNumber(operand, $"'-'{Where(unary, ctx)}");
                         default: return Values.ToNumber(operand, $"'+'{Where(unary, ctx)}");
                     }
@@ -1001,6 +1002,7 @@ namespace KScript.Runtime
                         _ => throw Fail(node, ctx, $"'in' needs a list, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
                     };
                 case "+":
+                    if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
                     if (a is double x && b is double y) return x + y;
                     if (a is List<object> la && b is List<object> lb) return la.Concat(lb).ToList();
                     if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
@@ -1012,45 +1014,45 @@ namespace KScript.Runtime
                     if (a is string || b is string) return Values.ToStr(a) + Values.ToStr(b);
                     // A duration moved the date already (the duration type's operators); nothing else does.
                     if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
-                    return Values.ToNumber(a, $"'+'{where}") + Values.ToNumber(b, $"'+'{where}");
+                    return WholeNumbers.Apply("+", a, b, $"'+'{where}");
                 case "-":
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
-                    return Values.ToNumber(a, $"'-'{where}") - Values.ToNumber(b, $"'-'{where}");
+                    return WholeNumbers.Apply("-", a, b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
                     {
                         if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
                         return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
                     }
-                    return Values.ToNumber(a, $"'*'{where}") * Values.ToNumber(b, $"'*'{where}");
+                    return WholeNumbers.Apply("*", a, b, $"'*'{where}");
                 case "/":
                 {
                     double divisor = Values.ToNumber(b, $"'/'{where}");
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
-                    return Values.ToNumber(a, $"'/'{where}") / divisor;
+                    return WholeNumbers.Apply("/", a, b, $"'/'{where}");
                 }
                 case "%":
                 {
                     double divisor = Values.ToNumber(b, $"'%'{where}");
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
-                    return Values.ToNumber(a, $"'%'{where}") % divisor;
+                    return WholeNumbers.Apply("%", a, b, $"'%'{where}");
                 }
                 case "%%":
                 {
                     double divisor = Values.ToNumber(b, $"'%%'{where}");
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
-                    return Mod(Values.ToNumber(a, $"'%%'{where}"), divisor);
+                    return WholeNumbers.Apply("%%", a, b, $"'%%'{where}");
                 }
                 case "~/":
                 {
                     double divisor = Values.ToNumber(b, $"'~/'{where}");
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
-                    return Math.Floor(Values.ToNumber(a, $"'~/'{where}") / divisor);
+                    return WholeNumbers.Apply("~/", a, b, $"'~/'{where}");
                 }
                 case "**":
-                    return Math.Pow(Values.ToNumber(a, $"'**'{where}"), Values.ToNumber(b, $"'**'{where}"));
+                    return WholeNumbers.Apply("**", a, b, $"'**'{where}");
             }
             throw Fail(node, ctx, $"Unknown operator '{op}'.", ErrorTypes.Syntax);
         }

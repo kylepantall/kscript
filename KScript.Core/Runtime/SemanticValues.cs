@@ -43,7 +43,7 @@ namespace KScript.Runtime
                 result = value;
                 return true;
             }
-            if (value is double && native.TakesNumbers) value = Values.ToStr(value);
+            if (value is double or System.Numerics.BigInteger && native.TakesNumbers) value = Values.ToStr(value);
             string text = value switch { string str => str, ISemanticText other => other.Text, _ => null };
             if (text == null) return false;
             (result, reason) = native.Parse(text);

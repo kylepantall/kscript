@@ -64,7 +64,7 @@ namespace KScript.Runtime
             if (string.Equals(name, type, StringComparison.OrdinalIgnoreCase)) return true;
             return type switch
             {
-                "int" => value is double d && d == Math.Floor(d),
+                "int" => value is double d && d == Math.Floor(d) || value is System.Numerics.BigInteger,
                 "float" => value is double,
                 "text" => value is string,
                 _ => false,
