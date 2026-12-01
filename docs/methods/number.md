@@ -18,6 +18,8 @@ echo 0 <= $age <= 17    // false because 18 is past 17
 
 **Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)
 
+**Bits:** [bits](#-bits)
+
 **Count:** [increment](#-increment) · [decrement](#-decrement) · [times](#-times)
 
 **Turn into something else:** [format](#-format) · [to_date](#-to_date) · [to_number](#-to_number)
@@ -31,6 +33,22 @@ change = 4 - 9
 echo $change          // -5
 echo $change->abs()   // 5 because the sign is dropped
 echo -5->abs()        // 5 because -5 is one number, and its size is 5
+```
+
+## ->bits()
+
+`->bits(and|or|xor|shift: number)` or `->bits(invert)` works on the binary digits of a whole number, one step per call. It suits flags packed into one number, where each bit means one thing:
+
+```kscript
+read = 4
+write = 2
+permissions = 6                              // read and write, because 4 + 2 is 6
+echo $permissions->bits(and: $read) == $read // true because 6 has the 4 bit set
+echo $permissions->bits(or: 1)               // 7 because or: turns the 1 bit on
+echo $permissions->bits(xor: $write)         // 4 because xor: flips the 2 bit off
+echo $permissions->bits(shift: 1)            // 12 because every bit moves one place left
+echo $permissions->bits(shift: -1)           // 3 because a negative shift moves right
+echo $permissions->bits(invert)              // -7 because every bit flips
 ```
 
 ## ->ceil()
