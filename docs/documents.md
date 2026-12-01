@@ -7,19 +7,19 @@ KScript.Document writes scientific and professional documents: papers, reports, 
 ```kscript
 import KScript.Document
 
-Document(template: paper, title: "How Gliders Move", author: "Ada Lovelace", to: "gliders.pdf") {
+Document(template: paper, title: 'How Gliders Move', author: 'Ada Lovelace', to: 'gliders.pdf') {
   Abstract "A glider returns to its own shape every \( p = 4 \) generations, one cell further on."
 
-  Section(title: "Introduction") {
+  Section(title: 'Introduction') {
     Paragraph "The Game of Life [@gardner1970] is played on a square grid. Each cell has **eight neighbours**."
 
-    Math(id: "eq-speed") "v = \frac{\max(|\Delta x|, |\Delta y|)}{p} \, c"
+    Math(id: 'eq-speed') "v = \frac{\max(|\Delta x|, |\Delta y|)}{p} \, c"
 
     Paragraph "Equation [#eq-speed] gives a pattern's speed."
   }
 
   Bibliography {
-    Source(id: "gardner1970", type: "article", author: "Martin Gardner", title: "Mathematical Games", journal: "Scientific American", year: 1970)
+    Source(id: 'gardner1970', type: 'article', author: 'Martin Gardner', title: 'Mathematical Games', journal: "Scientific American", year: 1970)
   }
 }
 ```
@@ -35,7 +35,7 @@ The [samples/documents](https://github.com/kylepantall/kscript/tree/master/sampl
 ```kscript
 import KScript.Document
 
-Document(title: "Notes", to: ['notes.pdf', 'notes.docx', 'notes.tex']) {
+Document(title: 'Notes', to: ['notes.pdf', 'notes.docx', 'notes.tex']) {
   Paragraph "Saved three ways."
 }
 ```
@@ -53,7 +53,7 @@ Document(title: "Notes", to: ['notes.pdf', 'notes.docx', 'notes.tex']) {
 ```kscript
 import KScript.Document
 
-Document(title: "Report", into: doc) {
+Document(title: 'Report', into: doc) {
   Paragraph "Hello."
 }
 $doc->save('report.pdf')
@@ -150,13 +150,13 @@ A blank line in the text starts a new paragraph. `{ }` puts in a value as anywhe
 ```kscript
 import KScript.Document
 
-Document(template: report, title: "Annual Report", author: "The team", to: "report.pdf") {
+Document(template: report, title: 'Annual Report', author: 'The team', to: 'report.pdf') {
   Contents
 
-  Section(title: "Summary", id: "summary") {
+  Section(title: 'Summary', id: 'summary') {
     Paragraph "Visits rose every quarter."
 
-    Section(title: "Details") {
+    Section(title: 'Details') {
       List(style: number) {
         Item "First point."
         Item "Second point."
@@ -167,9 +167,9 @@ Document(template: report, title: "Annual Report", author: "The team", to: "repo
     }
   }
 
-  Section(title: "Appendix", numbered: false, new_page: true) {
-    Quote(by: "John Conway") "I'm not a mathematician who's interested in applications."
-    Code(language: "python") "print('hello')"
+  Section(title: 'Appendix', numbered: false, new_page: true) {
+    Quote(by: 'John Conway') "I'm not a mathematician who's interested in applications."
+    Code(language: 'python') "print('hello')"
   }
 }
 ```
@@ -195,8 +195,8 @@ Document(template: report, title: "Annual Report", author: "The team", to: "repo
 ```kscript
 import KScript.Document
 
-Document(title: "Maths", to: "maths.pdf") {
-  Math(id: "eq-gauss") "\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}"
+Document(title: 'Maths', to: 'maths.pdf') {
+  Math(id: 'eq-gauss') "\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}"
   Math(numbered: false) "\sum_{k=1}^{n} k = \frac{n(n+1)}{2}"
   Math "A = \begin{pmatrix} a & b \\\\ c & d \end{pmatrix}, \quad \det A = ad - bc"
 }
@@ -207,7 +207,7 @@ In a `"..."` string `\\` is how you write one backslash, so a LaTeX row break `\
 ```kscript
 import KScript.Document
 
-Document(title: "Cases", to: "cases.pdf") {
+Document(title: 'Cases', to: 'cases.pdf') {
   Math "|x| = \begin{cases}
     x & \text{if } x \ge 0
     -x & \text{otherwise}
@@ -236,8 +236,8 @@ people = [{ name: 'Ada', born: 1815 }, { name: 'Alan', born: 1912 }]
 
 import KScript.Document
 
-Document(title: "People", to: "people.pdf") {
-  Table(caption: "Two mathematicians.", id: "tab-people", rows: $people, columns: { Name: 'name', Born: 'born' }, align: ['left', 'right'])
+Document(title: 'People', to: 'people.pdf') {
+  Table(caption: 'Two mathematicians.', id: 'tab-people', rows: $people, columns: { Name: 'name', Born: 'born' }, align: ['left', 'right'])
 }
 ```
 
@@ -248,8 +248,8 @@ Or write the rows with `Tr`, cells separated by `|`:
 ```kscript
 import KScript.Document
 
-Document(title: "Scores", to: "scores.pdf") {
-  Table(caption: "Scores.", align: ['left', 'right', 'right'], widths: [3, 1, 1], rules: grid) {
+Document(title: 'Scores', to: 'scores.pdf') {
+  Table(caption: 'Scores.', align: ['left', 'right', 'right'], widths: [3, 1, 1], rules: grid) {
     Tr(header: true) "Team | Played | Points"
     Tr "Red | 3 | 7"
     Tr "Blue | 3 | **9**"
@@ -264,8 +264,8 @@ Document(title: "Scores", to: "scores.pdf") {
 ```kscript
 import KScript.Document
 
-Document(title: "Gliders", to: "gliders.pdf") {
-  Figure(path: "glider.png", caption: "A glider over four generations.", id: "fig-glider", width: 0.8)
+Document(title: 'Gliders', to: 'gliders.pdf') {
+  Figure(path: 'glider.png', caption: 'A glider over four generations.', id: 'fig-glider', width: 0.8)
 }
 ```
 
@@ -278,11 +278,11 @@ Cite with `[@key]`. Sources come from a BibTeX file, from `Source` elements, or 
 ```kscript
 import KScript.Document
 
-Document(template: paper, title: "Cited", to: "cited.pdf") {
+Document(template: paper, title: 'Cited', to: 'cited.pdf') {
   Paragraph "Life is universal [@berlekamp1982; @rendell2002]."
 
-  Bibliography(path: "refs.bib") {
-    Source(id: "rendell2002", type: "inproceedings", author: "Paul Rendell", title: "Turing Universality of the Game of Life", booktitle: "Collision-Based Computing", year: 2002)
+  Bibliography(path: 'refs.bib') {
+    Source(id: 'rendell2002', type: 'inproceedings', author: 'Paul Rendell', title: 'Turing Universality of the Game of Life', booktitle: "Collision-Based Computing", year: 2002)
   }
 }
 ```
@@ -302,8 +302,8 @@ A citation or cross-reference to an id that doesn't exist is an error, as is the
 ```kscript
 import KScript.Document
 
-Document(title: "From Markdown", to: "notes.pdf") {
-  Markdown(path: "chapters/introduction.md")
+Document(title: 'From Markdown', to: 'notes.pdf') {
+  Markdown(path: 'chapters/introduction.md')
   Markdown "
     ## Summary
 
@@ -350,8 +350,8 @@ A part you use in several documents, such as a finding, a method or a signature 
 ```kscript
 import KScript.Document
 
-Document(template: letter, to: "letter.pdf") {
-  Letter(from: "Life Lab\n12 Grid Street\nCambridge", to: "Dr Ada Lovelace\nExample University", subject: "Invitation to speak", opening: "Dear Dr Lovelace,", closing: "Yours sincerely,", signature: "Alan Turing") {
+Document(template: letter, to: 'letter.pdf') {
+  Letter(from: 'Life Lab\n12 Grid Street\nCambridge', to: 'Dr Ada Lovelace\nExample University', subject: 'Invitation to speak', opening: 'Dear Dr Lovelace,', closing: 'Yours sincerely,', signature: 'Alan Turing') {
     Paragraph "We would be delighted if you would give the opening talk."
   }
 }
@@ -364,8 +364,8 @@ items = [{ description: 'Consulting', quantity: 3, price: 450 }, { description: 
 
 import KScript.Document
 
-Document(template: invoice, to: "invoice.pdf") {
-  Invoice(number: "INV-042", from: "Life Lab Ltd\n12 Grid Street", to: "Example University", due: "20 December 2026", items: $items, currency: "GBP", tax: 20, notes: "Please pay within 30 days.")
+Document(template: invoice, to: 'invoice.pdf') {
+  Invoice(number: 'INV-042', from: 'Life Lab Ltd\n12 Grid Street', to: 'Example University', due: '20 December 2026', items: $items, currency: 'GBP', tax: 20, notes: 'Please pay within 30 days.')
 }
 ```
 

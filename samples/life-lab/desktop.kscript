@@ -6,11 +6,11 @@ import "lib/life.kscript"
 import "components/stat.kscript"
 
 Window(
-  title: "Life Lab",
+  title: 'Life Lab',
   width: 760,
   height: 720,
   theme: dark,
-  background: "#0f172a"
+  background: '#0f172a'
 ) {
   cols = 40
   rows = 24
@@ -32,8 +32,8 @@ Window(
   Timer(every: $speed, when: $playing, on_tick: @tick())
 
   Column(gap: 4) {
-    Text(size: 26, weight: bold, color: "#e2e8f0") "Life Lab"
-    Text(color: "#94a3b8") "Conway's Game of Life, written in KScript. Click \
+    Text(size: 26, weight: bold, color: '#e2e8f0') "Life Lab"
+    Text(color: '#94a3b8') "Conway's Game of Life, written in KScript. Click \
       cells to draw, then press Play."
   }
 
@@ -43,9 +43,9 @@ Window(
     Button(on_click: { world = @advance($world, 10) }) "+10"
     Button(on_click: { world = @advance($world, 50) }) "+50"
     Spacer(size: 8)
-    Text(color: "#94a3b8") "Speed"
+    Text(color: '#94a3b8') "Speed"
     Select(bind: speed, options: { Slow: 0.4, Normal: 0.15, Fast: 0.04 })
-    Text(color: "#94a3b8") "Pattern"
+    Text(color: '#94a3b8') "Pattern"
     Select(bind: pattern, options: $pattern_choices,
       on_change: { world = @select_pattern($pattern, $cols, $rows, $world.wrap); playing = false })
   }
@@ -62,9 +62,9 @@ Window(
       max: 80,
       step: 5,
       width: 140,
-      tooltip: "How full the soup is"
+      tooltip: 'How full the soup is'
     )
-    Text(color: "#94a3b8", width: 40) "{$soup}%"
+    Text(color: '#94a3b8', width: 40) "{$soup}%"
     CheckBox(
       bind: wrap,
       on_change: { world = $world->merge({ wrap: $event.value }) }
@@ -72,9 +72,9 @@ Window(
     Button(on_click: { world = @new_world(@blank($cols, $rows), $world.wrap); playing = false }) "Clear"
   }
 
-  Text(color: "#cbd5e1", wrap) "{ $patterns->has($world.pattern) ? $patterns[$world.pattern].about : 'Your own pattern.' }"
+  Text(color: '#cbd5e1', wrap) "{ $patterns->has($world.pattern) ? $patterns[$world.pattern].about : 'Your own pattern.' }"
 
-  Box(background: "#1e293b", padding: 6, radius: 6) {
+  Box(background: '#1e293b', padding: 6, radius: 6) {
     Grid(columns: $cols, gap: 1) {
       for row at y in $world.grid {
         for c at x in $row {
@@ -95,7 +95,7 @@ Window(
     Stat(label: 'Status', value: $s.status)
   }
 
-  Text(size: 12, color: "#64748b") "Also runs in a terminal (kscript \
+  Text(size: 12, color: '#64748b') "Also runs in a terminal (kscript \
     life.kscript) and a browser (kscript serve). Same rules, one script: \
     lib/life.kscript."
 }

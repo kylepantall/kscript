@@ -5,8 +5,8 @@ when: auth
 // @api(/api/...) sends a request to this app's own routes, without a server.
 import KScript.Net
 
-describe(name: "accounts") {
-  test(name: "signing up gives a token that signs in as the new user") {
+describe(name: 'accounts') {
+  test(name: 'signing up gives a token that signs in as the new user') {
     email = 'test-' + @uuid() + '@example.com'
     body = { name: 'Ada', email: $email, password: 'correct horse battery staple' }
     made = @api(/api/register, post: $body)
@@ -23,12 +23,12 @@ describe(name: "accounts") {
     expect(@api(/api/me, options: { headers: $me }).status, equals: 401)
   }
 
-  test(name: "a wrong password gets no token") {
+  test(name: 'a wrong password gets no token') {
     wrong = { email: 'nobody@example.com', password: 'not the password' }
     expect(@api(/api/tokens, post: $wrong).status, equals: 401)
   }
 
-  test(name: "a bad email is turned away with 422") {
+  test(name: 'a bad email is turned away with 422') {
     bad = { name: 'Ada', email: 'not an email', password: 'correct horse battery staple' }
     expect(@api(/api/register, post: $bad).status, equals: 422)
   }

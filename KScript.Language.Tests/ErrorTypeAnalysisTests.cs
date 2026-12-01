@@ -62,9 +62,9 @@ namespace KScript.Language.Tests
                 }
                 try {
                   @find(1)
-                  throw OutOfStock(item: "tea", message: "custom", cause: null)
+                  throw OutOfStock(item: 'tea', message: 'custom', cause: null)
                   throw Validation "Too short"
-                  throw Validation(field: "name")
+                  throw Validation(field: 'name')
                   throw Plain()
                 } catch PersonNotFound | OutOfStock as e {
                   echo "{ $e.id } { $e.item } { $e.left } { $e.status } { $e.cause } { $e->is(NotFound) } { $e->is(PersonNotFound) }"

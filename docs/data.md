@@ -1067,13 +1067,13 @@ Under `kscript test`, each test file that uses KScript.Data gets its own databas
 import KScript.Data
 import "../models/post.kscript"
 
-test(name: "a post starts with no views") {
+test(name: 'a post starts with no views') {
   post = Post->fake(title: 'Hello')
   expect($post.views, equals: 0)
   expect(Post->count(), equals: 1)
 }
 
-test(name: "each test starts empty") {
+test(name: 'each test starts empty') {
   expect(Post->count(), equals: 0)
 }
 ```
@@ -1096,7 +1096,7 @@ The made-up values fit each field's type and rules: a `string(min: 3, max: 12)` 
 A page that sends one query per row gets slow as the data grows. `@queries()` is the SQL sent so far in the test, each as `{ sql, bindings, database }`, so you may check how many queries a page needs:
 
 ```kscript
-test(name: "the post list loads authors at once") {
+test(name: 'the post list loads authors at once') {
   Post->fake_many(10)
   Post->with(author)->get()
   expect(@queries(), count_at_most: 2)

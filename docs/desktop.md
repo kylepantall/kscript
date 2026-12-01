@@ -9,7 +9,7 @@ To get started, import the package and write a `Window { }` block (`<KScript.Win
 ```kscript
 import KScript.UI
 
-Window(title: "Counter", width: 320, height: 200) {
+Window(title: 'Counter', width: 320, height: 200) {
   count = 0
 
   Text(size: 32) "{$count}"
@@ -33,7 +33,7 @@ After every handler runs, KScript draws the layout again from the variables. `if
 ```kscript
 import KScript.UI
 
-Window(title: "Shopping") {
+Window(title: 'Shopping') {
   items = ['Milk', 'Bread']
   item = ''
 
@@ -42,9 +42,9 @@ Window(title: "Shopping") {
       Text "{$name}"
     }
     if $items->count() == 0 {
-      Text(color: "gray") "Nothing to buy"
+      Text(color: 'gray') "Nothing to buy"
     }
-    TextBox(bind: $item, placeholder: "Add an item", on_enter: items = $items->push($item))
+    TextBox(bind: $item, placeholder: 'Add an item', on_enter: items = $items->push($item))
   }
 }
 ```
@@ -58,7 +58,7 @@ A handler holds statements, or a function to call. `on_click: $save` calls the f
 ```kscript
 import KScript.UI
 
-Window(title: "Notes") {
+Window(title: 'Notes') {
   saved = 0
 
   fn save() {
@@ -81,7 +81,7 @@ If a handler fails, the error is shown at the top of the window and the window c
 ```kscript
 import KScript.UI
 
-Window(title: "Stopwatch") {
+Window(title: 'Stopwatch') {
   seconds = 0
   running = false
 
@@ -98,14 +98,14 @@ Window(title: "Stopwatch") {
 ```kscript
 import KScript.UI
 
-Window(title: "Settings") {
+Window(title: 'Settings') {
   name = ''
   dark = false
   size = 14
   theme = 'teal'
 
   Column(gap: 8) {
-    TextBox(bind: $name, placeholder: "Your name")
+    TextBox(bind: $name, placeholder: 'Your name')
     CheckBox(bind: $dark) "Dark mode"
     Slider(bind: $size, min: 10, max: 24, step: 1)
     Select(bind: $theme, options: ['teal', 'orange', 'purple'])
@@ -120,7 +120,7 @@ A `TextBox` takes the same binding options as `@bind` on a page. `on:` is `input
 ```kscript
 import KScript.UI
 
-Window(title: "Age") {
+Window(title: 'Age') {
   age = 0
 
   TextBox(bind: $age, on: blur, trim: true, as: int)
@@ -137,10 +137,10 @@ Window(title: "Age") {
 ```kscript
 import KScript.UI
 
-Window(title: "Board", padding: 16) {
+Window(title: 'Board', padding: 16) {
   Grid(columns: 3, gap: 4) {
     for n in 1..9 {
-      Box(border: "gray", padding: 12) {
+      Box(border: 'gray', padding: 12) {
         Text(text_align: center) "{$n}"
       }
     }

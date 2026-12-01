@@ -83,9 +83,9 @@ import KScript.Http
 import "controllers/people.kscript" as people
 
 Routes {
-  Get(path: /, view: "home")
+  Get(path: /, view: 'home')
   Get(path: /people/{id}, to: @people.page)
-  Get(path: /team, redirect: "/people", status: 301)
+  Get(path: /team, redirect: '/people', status: 301)
 }
 ```
 
@@ -136,7 +136,7 @@ import KScript.Http
 import "controllers/people.kscript" as people
 
 Routes {
-  Get(path: /people/{id}, to: @people.page, name: "people.page")
+  Get(path: /people/{id}, to: @people.page, name: 'people.page')
 }
 ```
 
@@ -152,8 +152,8 @@ import KScript.Http
 import "controllers/people.kscript" as people
 
 Routes {
-  Group(prefix: /admin, middleware: auth, name: "admin.") {
-    Get(path: /people, to: @people.index, name: "people")
+  Group(prefix: /admin, middleware: auth, name: 'admin.') {
+    Get(path: /people, to: @people.index, name: 'people')
   }
 }
 ```
@@ -364,7 +364,7 @@ error PersonNotFound(message: "No person with id {$id}") extends NotFound {
   id: int
 }
 
-people = { 1: { name: "Ada" } }
+people = { 1: { name: 'Ada' } }
 
 fn show(id: int) {
   person = $people[$id]
@@ -478,7 +478,7 @@ import KScript.Http
 import "controllers/mail.kscript" as mail
 
 Routes {
-  Get(path: "/unsubscribe/{user}", to: @mail.unsubscribe, name: "unsubscribe", middleware: signed)
+  Get(path: "/unsubscribe/{user}", to: @mail.unsubscribe, name: 'unsubscribe', middleware: signed)
 }
 ```
 
@@ -538,7 +538,7 @@ import "controllers/people.kscript" as people
 
 Routes {
   Get(path: /people, to: @people.index, etag: true, cache: 60)
-  Get(path: /people/{id}, to: @people.show, etag: true, cache: "private, max-age=0, must-revalidate")
+  Get(path: /people/{id}, to: @people.show, etag: true, cache: 'private, max-age=0, must-revalidate')
 }
 ```
 

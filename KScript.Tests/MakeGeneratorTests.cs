@@ -208,7 +208,7 @@ public sealed class MakeGeneratorTests : IDisposable
             "\n" +
             "Routes {\n" +
             "  Get(path: /users, to: @users.index)\n" +
-            "  Get(path: /users/{id}, to: @users.show, where: \"id: int\")\n" +
+            "  Get(path: /users/{id}, to: @users.show, where: 'id: int')\n" +
             "  Post(path: /users, to: @users.store)\n" +
             "}\n", Read(app, "routes/web.kscript"));
 
@@ -253,11 +253,11 @@ public sealed class MakeGeneratorTests : IDisposable
         (code, output, err) = Make(app, "route", "about", "--view", "about");
         Assert.True(code == 0, err);
         Assert.Contains("Created views/about.html", output);
-        Assert.Contains("Get(path: /about, view: \"about\")", Read(app, "routes/web.kscript"));
+        Assert.Contains("Get(path: /about, view: 'about')", Read(app, "routes/web.kscript"));
 
         (code, _, err) = Make(app, "route", "reports/export", "--to", "reports.export", "--name", "reports.export");
         Assert.True(code == 0, err);
-        Assert.Contains("Get(path: /reports/export, to: @reports.export, name: \"reports.export\")", Read(app, "routes/web.kscript"));
+        Assert.Contains("Get(path: /reports/export, to: @reports.export, name: 'reports.export')", Read(app, "routes/web.kscript"));
         Assert.Contains("fn export() {", Read(app, "controllers/reports.kscript"));
 
         // A page-style [slug] works too, and the controller's function takes the parameter by its name.

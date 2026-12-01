@@ -1,30 +1,30 @@
 // Tests for the app's rules, which the web page{{#if desktop}}, the desktop app{{/if}}{{#if http}} and the API{{/if}} share. Run with: kscript test
 import "../lib/tasks{{ ext }}"
 
-describe(name: "tasks") {
-  test(name: "adding gives each task the next id") {
+describe(name: 'tasks') {
+  test(name: 'adding gives each task the next id') {
     tasks = @add_task(@add_task([], title: 'Write'), title: 'Test')
     expect($tasks->map(.id), equals: [1, 2])
     expect($tasks[1], equals: { id: 2, title: 'Test', done: false })
   }
 
   for title in ['', '   '] {
-    test(name: "a blank title adds nothing") {
+    test(name: 'a blank title adds nothing') {
       expect(@add_task([], title: $title), count: 0)
     }
   }
 
-  test(name: "titles are trimmed") {
+  test(name: 'titles are trimmed') {
     expect(@add_task([], title: '  Ship it  ')[0].title, equals: 'Ship it')
   }
 
-  test(name: "toggling ticks one task and leaves the others") {
+  test(name: 'toggling ticks one task and leaves the others') {
     tasks = @toggle_task(@starter_tasks(), id: 1)
     expect($tasks->map(.done), equals: [true, false])
     expect(@toggle_task($tasks, id: 1)[0].done, equals: false)
   }
 
-  test(name: "removing and clearing") {
+  test(name: 'removing and clearing') {
     tasks = @toggle_task(@starter_tasks(), id: 2)
     expect(@remove_task($tasks, id: 1)->map(.id), equals: [2])
     expect(@clear_done($tasks)->map(.id), equals: [1])

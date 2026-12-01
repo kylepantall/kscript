@@ -18,7 +18,7 @@ fn notes_api(path: slash_path = /, post = null, put = null, delete: bool = false
   return @api(/api/notes + $path, post: $post, put: $put, delete: $delete{{#if auth}}, options: { headers: $as }{{/if}})
 }
 
-describe(name: "notes") {
+describe(name: 'notes') {
 {{#if auth}}
   // Each test signs up someone new (in before_each), so no test sees another's
   // notes.
@@ -41,11 +41,11 @@ describe(name: "notes") {
   }
 {{/if}}
 
-  test(name: "the list starts empty") {
+  test(name: 'the list starts empty') {
     expect(@notes_api({{#if auth}}as: $me{{/if}})->json(), equals: [])
   }
 
-  test(name: "a new note is saved and listed") {
+  test(name: 'a new note is saved and listed') {
     added = @notes_api(/, post: { title: 'Write the docs' }{{#if auth}}, as: $me{{/if}})
     expect($added.status, equals: 201)
     note = $added->json()
@@ -55,11 +55,11 @@ describe(name: "notes") {
     expect(@notes_api({{#if auth}}as: $me{{/if}})->json()->map(.title), equals: ['Write the docs'])
   }
 
-  test(name: "a note without a title is turned away with 422") {
+  test(name: 'a note without a title is turned away with 422') {
     expect(@notes_api(/, post: { title: '' }{{#if auth}}, as: $me{{/if}}).status, equals: 422)
   }
 
-  test(name: "a note is changed and deleted") {
+  test(name: 'a note is changed and deleted') {
     note = @notes_api(/, post: { title: 'Ship it' }{{#if auth}}, as: $me{{/if}})->json()
     changed = @notes_api(/$note.id, put: { title: 'Ship it', done: true }{{#if auth}}, as: $me{{/if}})
     expect($changed->json().done, equals: true)
@@ -68,7 +68,7 @@ describe(name: "notes") {
   }
 {{#if auth}}
 
-  test(name: "notes need a token, and only their owner sees them") {
+  test(name: 'notes need a token, and only their owner sees them') {
     expect(@notes_api().status, equals: 401)
     note = @notes_api(/, post: { title: 'Mine' }, as: $me)->json()
     other = @sign_up()
@@ -79,7 +79,7 @@ describe(name: "notes") {
 {{/if}}
 {{#if cache}}
 
-  test(name: "a client that has the list already gets 304 Not Modified") {
+  test(name: 'a client that has the list already gets 304 Not Modified') {
     first = @notes_api({{#if auth}}as: $me{{/if}})
     tag = $first->header('ETag')
     again = @api(/api/notes, options: { headers: { 'If-None-Match': $tag{{#if auth}}, Authorization: $me.Authorization{{/if}} } })

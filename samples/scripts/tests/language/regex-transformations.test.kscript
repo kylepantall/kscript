@@ -1,5 +1,5 @@
-describe(name: "Regular expressions") {
-  test(name: "capture slots keep their positions when an optional part is absent") {
+describe(name: 'Regular expressions') {
+  test(name: 'capture slots keep their positions when an optional part is absent') {
     ticket = /^(?<project>[A-Z]+)-(\d+)(?:-(?<zone>[a-z]+))?$/
     full = $ticket->match('OPS-41-west')
     expect($full.captures, same: ['OPS', '41', 'west'])
@@ -8,7 +8,7 @@ describe(name: "Regular expressions") {
     expect($short.groups.zone, same: null)
   }
 
-  test(name: "scanning returns all matches with offsets in the original text") {
+  test(name: 'scanning returns all matches with offsets in the original text') {
     mentions = /@[a-z]+/i
     found = $mentions->match_all('ask @jo or @KAI')
     expect($found->pluck(text), same: ['@jo', '@KAI'])
@@ -16,7 +16,7 @@ describe(name: "Regular expressions") {
     expect($mentions->match_all('no mentions'), same: [])
   }
 
-  test(name: "a replacement callback can transform each captured label") {
+  test(name: 'a replacement callback can transform each captured label') {
     tag = /#(?<label>[a-z]+)/
     caps = fn(hit) => "[{ $hit.groups.label->upper() }]"
     expect(
@@ -26,7 +26,7 @@ describe(name: "Regular expressions") {
     expect($tag->replace('untagged', $caps), same: 'untagged')
   }
 
-  test(name: "splitting on different delimiters retains empty end fields") {
+  test(name: 'splitting on different delimiters retains empty end fields') {
     separators = /\s*[, ;]\s*/
     expect(
       $separators->split('tea, coffee ; milk,'),
@@ -35,7 +35,7 @@ describe(name: "Regular expressions") {
     expect($separators->split('plain'), same: ['plain'])
   }
 
-  test(name: "line anchors and case folding find only status lines") {
+  test(name: 'line anchors and case folding find only status lines') {
     report = ```text
       title
       READY 12

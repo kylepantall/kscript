@@ -4,7 +4,7 @@ when: api
 // Controllers are functions, so tests can call them directly.
 import "../controllers/hello{{ ext }}"
 
-test(name: "GET /api/hello says hello") {
+test(name: 'GET /api/hello says hello') {
   expect(@show({}), equals: { message: 'Hello, world!' })
   expect(@show({ name: 'Ellie' }).message, equals: 'Hello, Ellie!')
 }

@@ -342,7 +342,7 @@ type NoteCard extends Component {
   open: bool
 
   fn render() {
-    Box(padding: 8, border: "#334155") {
+    Box(padding: 8, border: '#334155') {
       Row(gap: 8) {
         Text(weight: bold) "{.title}"
         Button(toggle: $open) "{ .open ? 'Hide' : 'Show' }"
@@ -367,7 +367,7 @@ A script draws a component by writing it as a statement, with its inputs as argu
 import KScript.UI
 import "components/note-card.kscript"
 
-Window(title: "Notes", width: 420, height: 320) {
+Window(title: 'Notes', width: 420, height: 320) {
   notes = [
     { title: 'Milk', body: 'Two pints' },
     { title: 'Eggs', body: 'Six, free range' },
@@ -375,7 +375,7 @@ Window(title: "Notes", width: 420, height: 320) {
 
   for note in $notes {
     NoteCard(title: $note.title, body: $note.body, id: $note.title) {
-      Text(color: "#94a3b8") "From the shopping list"
+      Text(color: '#94a3b8') "From the shopping list"
     }
   }
 }

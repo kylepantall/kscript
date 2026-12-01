@@ -26,7 +26,7 @@ namespace KScript.Language.Tests
         public void Database_caches_and_per_user_throttles_check_clean()
         {
             Assert.Empty(Service.Analyze("import KScript.Cache\nshared = @cache(database, name: 'shared')\necho $shared->get('x')\n", Path.Combine(Folder, "main.kscript")).Diagnostics);
-            Assert.Empty(Service.Analyze("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\", redirect: \"/\", middleware: throttle:30:user)\n}\n", Path.Combine(Folder, "routes.kscript")).Diagnostics);
+            Assert.Empty(Service.Analyze("import KScript.Http\n\nRoutes {\n  Get(path: '/x', redirect: '/', middleware: throttle:30:user)\n}\n", Path.Combine(Folder, "routes.kscript")).Diagnostics);
         }
     }
 }

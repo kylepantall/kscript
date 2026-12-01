@@ -3,8 +3,8 @@
 // status, the headers and the JSON. Run with: kscript test
 import KScript.Net
 
-describe(name: "api") {
-  test(name: "GET /api/health says the API is up") {
+describe(name: 'api') {
+  test(name: 'GET /api/health says the API is up') {
     health = @api(/api/health)
     expect($health.status, equals: 200)
     expect($health->json().ok, equals: true)
@@ -16,7 +16,7 @@ describe(name: "api") {
     expect($sent->header('X-Request-Id'), equals: 'abc-123')
   }
 
-  test(name: "a path with no route is a JSON 404") {
+  test(name: 'a path with no route is a JSON 404') {
     missing = @api(/api/nothing-here)
     expect($missing.status, equals: 404)
     expect($missing->json().error, contains: 'No route')

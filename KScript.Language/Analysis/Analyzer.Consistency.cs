@@ -51,6 +51,28 @@ namespace KScript.Language.Analysis
             {
                 Report(found.Span, DiagnosticSeverity.Error, found.Code, found.Message, found.Fix == null ? null : new[] { found.Fix });
             }
+            if (attr.Quote == '"')
+            {
+                CheckPlainTextQuotes(written);
+            }
+        }
+
+        /// <summary>
+        /// KS6020: "text" with nothing to fill in is written 'text'. Double quotes say "something in here is filled in",
+        /// so a reader looks for it; single quotes say the text is kept as written. Style, so it still runs.
+        /// </summary>
+        private readonly HashSet<int> plainQuoteReports = new HashSet<int>();
+
+        private void CheckPlainTextQuotes(TextSpan written)
+        {
+            if (!IsCodeFile || written.Length < 2 || written.End > source.Length) return;
+            string raw = source.Text.Substring(written.Start, written.Length);
+            if (raw[0] != '"' || raw[^1] != '"' || Quotes.Close(raw, 0, raw.Length) != raw.Length - 1) return;
+            string inner = raw[1..^1];
+            if (!ScriptConverter.CanSingleQuote(inner) || inner.Contains('"') || !plainQuoteReports.Add(written.Start)) return;
+            Report(written, DiagnosticSeverity.Warning, DiagnosticCodes.PlainTextQuotes,
+                $"Nothing in {raw} is filled in, so write it in single quotes: '{inner}'. Double quotes are for text with {{ }} in it.",
+                new[] { new QuickFix($"Write '{inner}'", new TextChange(written, "'" + inner + "'")) });
         }
 
         private const string DurationType = "duration";

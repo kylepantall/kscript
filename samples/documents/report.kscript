@@ -13,15 +13,15 @@ total = $quarters->map(.signups)->sum()
 
 Document(
   template: report,
-  title: "Annual Report 2026",
-  subtitle: "Life Lab: a year in numbers",
-  author: "The Life Lab team",
-  date: "December 2026",
+  title: 'Annual Report 2026',
+  subtitle: 'Life Lab: a year in numbers',
+  author: 'The Life Lab team',
+  date: 'December 2026',
   into: report
 ) {
   Contents
 
-  Section(title: "Summary") {
+  Section(title: 'Summary') {
     Paragraph "Life Lab grew every quarter this year. **{ $total } people** \
       signed up, and visits rose by \( 72\% \) from the first quarter to the \
       last."
@@ -33,10 +33,10 @@ Document(
     }
   }
 
-  Section(title: "Growth", new_page) {
+  Section(title: 'Growth', new_page) {
     Table(
-      caption: "Visitors and sign-ups by quarter.",
-      id: "tab-growth",
+      caption: 'Visitors and sign-ups by quarter.',
+      id: 'tab-growth',
       rows: $quarters,
       columns: {
         Quarter: 'quarter',
@@ -50,7 +50,7 @@ Document(
 
     Math(numbered: false) "r = \frac{\text{sign-ups}}{\text{visitors}}"
 
-    Section(title: "By quarter") {
+    Section(title: 'By quarter') {
       for q in $quarters {
         Paragraph "**{ $q.quarter }:** { $q.visitors } visitors, \
           { $q.signups } sign-ups, a rate of \
@@ -59,7 +59,7 @@ Document(
     }
   }
 
-  Section(title: "Next year", new_page) {
+  Section(title: 'Next year', new_page) {
     Markdown "
       We plan three things for next year:
 

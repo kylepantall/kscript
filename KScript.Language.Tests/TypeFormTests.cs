@@ -141,11 +141,11 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("model Post(table: \"posts\") {\n  auto_create: yes\n  title: string\n}\n", "model Post(table: \"posts\", auto_create) {\n  title: string\n}\n")]
+        [InlineData("model Post(table: 'posts') {\n  auto_create: yes\n  title: string\n}\n", "model Post(table: 'posts', auto_create) {\n  title: string\n}\n")]
         [InlineData("model Post {\n  title: string\n  hidden: [title]\n}\n", "model Post(hidden: [title]) {\n  title: string\n}\n")]
         [InlineData("model Post {\n  auto_create: no\n  title: string\n}\n", "model Post(auto_create: false) {\n  title: string\n}\n")]
         // A retired option moves into the brackets, then becomes the mixin it is now.
-        [InlineData("model Post(table: \"posts\") {\n  soft_deletes: yes\n  title: string\n}\n", "model Post(table: \"posts\") extends SoftDeletes {\n  title: string\n}\n")]
+        [InlineData("model Post(table: 'posts') {\n  soft_deletes: yes\n  title: string\n}\n", "model Post(table: 'posts') extends SoftDeletes {\n  title: string\n}\n")]
         public void OptionLinesJoinTheOptionsAlreadyInBrackets(string code, string better)
         {
             const string import = "import KScript.Data\n\n";
@@ -187,21 +187,21 @@ namespace KScript.Language.Tests
         [Fact]
         public void APackageIsNamedOnlyInItsImport()
         {
-            const string code = "import KScript.UI\n\nKScript.Window(title: \"Hi\") {\n  Text \"Hello\"\n}\n";
+            const string code = "import KScript.UI\n\nKScript.Window(title: 'Hi') {\n  Text \"Hello\"\n}\n";
             Diagnostic d = Assert.Single(Check(code));
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
             Assert.Equal(DiagnosticCodes.MarkupSyntax, d.Code);
             Assert.Contains("Write Window, not KScript.Window", d.Message);
             string better = AfterFix(code, d);
-            Assert.Equal("import KScript.UI\n\nWindow(title: \"Hi\") {\n  Text \"Hello\"\n}\n", better);
+            Assert.Equal("import KScript.UI\n\nWindow(title: 'Hi') {\n  Text \"Hello\"\n}\n", better);
             Assert.Empty(Check(better));
         }
 
         [Theory]
-        [InlineData("Window(title: \"Hi\") {\n  Text \"Hello\"\n}\n", "Window", "KScript.UI")]
-        [InlineData("Routes {\n  Get(path: \"/\") {\n    return 'ok'\n  }\n}\n", "Routes", "KScript.Http")]
+        [InlineData("Window(title: 'Hi') {\n  Text \"Hello\"\n}\n", "Window", "KScript.UI")]
+        [InlineData("Routes {\n  Get(path: '/') {\n    return 'ok'\n  }\n}\n", "Routes", "KScript.Http")]
         [InlineData("job Ping {\n  fn handle() {\n    echo 'pong'\n  }\n}\n", "job", "KScript.Queue")]
-        [InlineData("KScript.Window(title: \"Hi\") {\n  Text \"Hello\"\n}\n", "Window", "KScript.UI")]
+        [InlineData("KScript.Window(title: 'Hi') {\n  Text \"Hello\"\n}\n", "Window", "KScript.UI")]
         public void NothingIsImportedSilently(string code, string element, string package)
         {
             Diagnostic d = Assert.Single(Check(code), x => x.Code == DiagnosticCodes.MissingImport && x.Message.StartsWith(element + " is part of", StringComparison.Ordinal));

@@ -2,7 +2,7 @@
 // kscript compile counter.kscript builds it as a program.
 import KScript.UI
 
-Window(title: "Counter", width: 320, height: 220) {
+Window(title: 'Counter', width: 320, height: 220) {
   count = 0
 
   fn reset() {
