@@ -57,7 +57,7 @@ describe(name: 'Whole numbers') {
       same: '12345678901234567890'
     )
     expect((2 ** 70)->is_even(), same: true)
-    expect((2 ** 70 + 1)->mod(7), same: 3)
+    expect((2 ** 70 + 1) % 7, same: 3)
   }
 
   test(name: 'a number too big to keep stops with Limit') {

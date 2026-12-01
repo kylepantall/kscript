@@ -44,6 +44,7 @@ public class StdlibBehaviourTests
     [InlineData("a: ip = '10.0.0.1'\necho $a->private()", "Read the field .is_private")]
     [InlineData("a: ip = '10.0.0.1'\necho $a->loopback()", "Read the field .is_loopback")]
     [InlineData("z: timezone = 'Europe/London'\necho $z->dst()", "Use ->is_dst().")]
+    [InlineData("echo [1, 1, 2]->most_common(1)", "Use ->common(count?), or ->common(count?, least) for the rarest first.")]
     public void A_renamed_method_stops_with_what_to_write_instead(string code, string expected) => Assert.Contains(expected, Fails(code));
 
     [Theory]

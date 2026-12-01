@@ -10,10 +10,10 @@ namespace KScript.Language.Analysis
     public sealed class TypeInference
     {
         private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
-            "most_common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at", "transpose" };
+            "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at", "transpose" };
 
         /// <summary>List methods that give lists of the receiver's items: [1, 2, 3]->combinations(2) is a number[][].</summary>
-        private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window" };
+        private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window", "split" };
         private static readonly HashSet<string> ItemListMethods = new HashSet<string> { "first", "last", "find", "max", "min", "pop", "latest" };
 
         private readonly LanguageCatalog catalog;

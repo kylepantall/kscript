@@ -54,9 +54,9 @@ namespace KScript.Runtime
                 }
                 return counts;
             });
-            p.Method(l, "most_common", "count?: number, by?: fn(item)", "The items that occur most often, most first, each once and as they are (numbers stay numbers): [3, 7, 7, 9, 9, 9]->most_common(2) is [9, 7]. Ties keep list order. Without count, every distinct item. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            p.Method(l, "common", "count?: number, least?: bool, by?: fn(item)", "The items that occur most often, most first, each once and as they are (numbers stay numbers): [3, 7, 7, 9, 9, 9]->common(2) is [9, 7]. With least, the rarest come first instead: ->common(1, least) is [3]. Ties keep list order. Without count, every distinct item. Items match with ==, or by what by: gives for each.", l, (t, c) =>
             {
-                Func<object, object> key = KeyOf(c, 1);
+                Func<object, object> key = KeyOf(c, 2);
                 var groups = new List<(object key, object item, int count)>();
                 foreach (object item in L(t))
                 {
@@ -69,9 +69,10 @@ namespace KScript.Runtime
                 if (c.Has(0) && c.Arg(0) != null)
                 {
                     take = c.Int(0);
-                    if (take < 0) throw c.Error($"->most_common() needs a count of 0 or more, not {take}.", ErrorTypes.Argument);
+                    if (take < 0) throw c.Error($"->common() needs a count of 0 or more, not {take}.", ErrorTypes.Argument);
                 }
-                return groups.OrderByDescending(g => g.count).Take(take).Select(g => g.item).ToList();
+                var ordered = c.Bool(1, false) ? groups.OrderBy(g => g.count) : groups.OrderByDescending(g => g.count);
+                return ordered.Take(take).Select(g => g.item).ToList();
             });
             p.Method(l, "take_while", "fn(item, index?)", "The items from the start for as long as fn(item, index) is true.", l, (t, c) =>
             {
@@ -98,6 +99,22 @@ namespace KScript.Runtime
                 var windows = new List<object>();
                 for (int start = 0; start + size <= list.Count; start += step) windows.Add(list.GetRange(start, size));
                 return windows;
+            });
+            p.Method(l, "split", "separator", "The list cut into lists at each separator item, which is dropped: ['tea', 'milk', '', 'juice']->split('') is [['tea', 'milk'], ['juice']]. The separator is a value (matched with ==) or a check such as .is_empty() or fn(item). Separators next to each other, or at the start or end, give empty lists.", l, (t, c) =>
+            {
+                object separator = Values.Unwrap(c.Arg(0));
+                ICallable check = separator as ICallable;
+                var parts = new List<object>();
+                var part = new List<object>();
+                foreach (object item in L(t))
+                {
+                    bool cut = check != null ? Values.Truthy(c.Call(check, item)) : Values.LooseEquals(item, separator);
+                    if (!cut) { part.Add(item); continue; }
+                    parts.Add(part);
+                    part = new List<object>();
+                }
+                parts.Add(part);
+                return parts;
             });
             p.Method(l, "replace_at", "index: number, item", "A new list with the item at index replaced; negative counts from the end.", l, (t, c) =>
             {

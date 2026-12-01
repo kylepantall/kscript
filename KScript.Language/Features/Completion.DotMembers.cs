@@ -1,3 +1,4 @@
+using KScript.Metadata;
 using KScript.Language.Analysis;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -55,7 +56,33 @@ namespace KScript.Language.Features
                     if (items.Any(i => i.Label == field.Name)) continue;
                     items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), ReplaceSpan = replace, SortText = $"{rank}0{field.Name}" });
                 }
-                if (!slot.Item)
+                if (slot.Item)
+                {
+                    // ->map(.‸): the item's methods too, as .lines() calls the item's method the way ->lines() does.
+                    if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
+                    {
+                        int after = wordEnd;
+                        while (after < text.Length && text[after] is ' ' or '\t') after++;
+                        bool existingArguments = after < text.Length && text[after] == '(';
+                        foreach (CompletionItem method in MethodItems(analysis, owner, replace, existingArguments))
+                        {
+                            if (method.Kind != CompletionKind.Method || items.Any(i => i.Label == method.Label)) continue;
+                            items.Add(new CompletionItem
+                            {
+                                Label = method.Label,
+                                Kind = method.Kind,
+                                Detail = method.Detail,
+                                Documentation = method.Documentation,
+                                InsertText = method.InsertText,
+                                IsSnippet = method.IsSnippet,
+                                ReplaceSpan = method.ReplaceSpan,
+                                Deprecated = method.Deprecated,
+                                SortText = $"{rank}1{method.Label}",
+                            });
+                        }
+                    }
+                }
+                else
                 {
                     IEnumerable<Symbol> methods = owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
                     foreach (Symbol method in methods.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))

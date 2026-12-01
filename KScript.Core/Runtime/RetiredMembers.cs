@@ -79,6 +79,7 @@ namespace KScript.Runtime
             ("map", "sort_by", "Use ->sort(by: fn, order?: desc).", null),
             ("list", "max_by", "Use ->max(by: fn).", null),
             ("list", "min_by", "Use ->min(by: fn).", null),
+            ("list", "most_common", "Use ->common(count?), or ->common(count?, least) for the rarest first.", "common"),
             ("list", "unique_by", "Use ->unique(by: fn).", null),
             // One method for identifier styles.
             ("string", "snake_case", "Use ->case(snake).", null),

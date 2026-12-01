@@ -700,13 +700,42 @@ people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
 kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
 ```
 
-`->count_by(fn)` counts the items for each key, `->most_common(count?, by?)` gives the items that occur most often (most first, ties in list order, numbers still numbers), `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
+`->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
 
 ```kscript
-counts = ['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first()) // { a: 2, b: 1 }
-top = [3, 7, 7, 9, 9, 9, 12]->most_common(2)                          // [9, 7]
-pairs = [1, 2, 3, 4]->window(2)                                       // [[1, 2], [2, 3], [3, 4]]
-fixed = ['a', 'x', 'c']->replace_at(1, 'b')                           // ['a', 'b', 'c']
+counts = ['apple', 'avocado', 'banana']->count_by(fn(fruit) => $fruit->first()) // { a: 2, b: 1 }
+pairs = ['mon', 'tue', 'wed', 'thu']->window(2)  // [['mon', 'tue'], ['tue', 'wed'], ['wed', 'thu']]
+fixed = ['tea', 'tae', 'milk']->replace_at(1, 'juice') // ['tea', 'juice', 'milk']
+```
+
+#### Most and least common: common
+
+`->common(count?, least, by?)` counts how often each item occurs and gives the items back in that order, each once. Without `least` the most common come first; with `least` the rarest do. `count` keeps only that many from the front, and without it you get every distinct item. Items that occur equally often stay in the order they first appear in the list, and each item comes back as it is, so numbers stay numbers:
+
+```kscript
+basket = ['apple', 'pear', 'apple', 'fig', 'fig', 'apple']
+// apple occurs 3 times, fig 2 times, pear once.
+
+echo $basket->common()          // ['apple', 'fig', 'pear'] because that is most to least
+echo $basket->common(1)         // ['apple'] because it is the 1st most common
+echo $basket->common(2)         // ['apple', 'fig'] because those are the top 2
+echo $basket->common(1, least)  // ['pear'] because it is the 1st least common
+echo $basket->common(least)     // ['pear', 'fig', 'apple'] because that is least to most
+```
+
+`by:` decides what counts as the same item. Here `'Tea'` and `'tea'` count together because both lower to `'tea'`, and the one that came first is the one you get back:
+
+```kscript
+drinks = ['Tea', 'milk', 'tea']
+echo $drinks->common(1, by: fn(drink) => $drink->lower()) // ['Tea'] because 'Tea' and 'tea' count as one, twice
+```
+
+To multiply the three most common numbers together, take them with `->common(3)` and multiply with `->product()`:
+
+```kscript
+readings = [12, 7, 12, 9, 7, 12, 3]
+top = $readings->common(3)   // [12, 7, 9] because 12 occurs 3 times, 7 twice, then 9 comes before 3
+echo $top->product()         // 756 because 12 * 7 * 9 is 756
 ```
 
 Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort(by:)` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
@@ -718,35 +747,162 @@ order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums
 renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
 
-### Puzzles and coding challenges
+### Reading structured text
 
-Puzzles such as Advent of Code give you a block of text and ask for one number. A few helpers turn the text into values you can work with, and a few more cover the maths puzzles keep coming back to.
+Data often arrives as text: one record per line, groups of lines separated by a blank line, or a picture drawn in characters. These methods turn that text into lists you can work with.
 
-`->numbers()` pulls every number out of a line, so you don't need a pattern for it. A minus counts when it sits before a number (`x=-3`), not between two (`1-3` is a range, so it gives `1` and `3`). `->blocks()` splits the text at blank lines, and `->grid()` turns a map or maze into rows of characters:
+#### Lines and blocks
 
-```kscript
-import KScript.IO
+`->lines()` gives one text per line. `->blocks()` splits the text at blank lines instead, so each block is a group of lines. A single line break stays inside a block; only an empty line starts a new one:
 
-input = @read_text('input.txt')
-moves = 'move 3 from -1 to 12'->numbers() // [3, -1, 12]
-groups = $input->blocks()                  // one text per group of lines
-maze = $input->grid()                      // $maze[row][column] is one character
+````kscript
+pantry = ```text
+tea
+milk
+
+flour
+sugar
+eggs
 ```
 
-For lists, `->product(fn?)` multiplies like `->sum()` adds, `->scan(fn, initial?)` keeps every running total of a `->reduce()`, `->combinations(size)` and `->permutations(size?)` give every pick and every ordering, `->transpose()` turns rows into columns and `->rotate(by)` moves the items round:
+shelves = $pantry->blocks()
+// ['tea\nmilk', 'flour\nsugar\neggs'] because the blank line after milk starts a second block
+
+counts = $shelves->map(.lines()->count())
+// [2, 3] because the first block has 2 lines and the second has 3
+````
+
+`.lines()` in a function's place is short for `fn(block) => $block->lines()`: the method is called on each item, as `.name` reads each item's field. It works wherever a function goes, such as `->filter(.is_empty())` or `->sort(by: .age)`.
+
+#### Splitting a list: split
+
+When you already have a list, `->split(separator)` cuts it into lists wherever the separator item appears, and drops the separator. Give a value to match with `==`, or a check that is true for the separator:
 
 ```kscript
-answer = [942, 945, 571]->product()                   // 508298490
-totals = [1, 2, 3, 4]->scan(fn(total, n) => $total + $n) // [1, 3, 6, 10]
-pairs = [1, 2, 3]->combinations(2)                     // [[1, 2], [1, 3], [2, 3]]
-routes = ['a', 'b', 'c']->permutations()               // 6 orderings
-columns = [[1, 2], [3, 4]]->transpose()                // [[1, 3], [2, 4]]
-dial = [1, 2, 3, 4]->rotate(-1)                        // [4, 1, 2, 3]
+lines = ['tea', 'milk', '', 'juice']
+
+echo $lines->split('')             // [['tea', 'milk'], ['juice']] because '' is the separator
+echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] the same, with a check
+echo [5, 0, 7, 8, 0]->split(0)     // [[5], [7, 8], []] because a separator at the end leaves an empty list after it
 ```
 
-`%` keeps the sign of the number you divide, so `-7 % 3` is `-1`. `->mod(by)` keeps the sign of `by`, which is what wrapping round a dial or a grid needs: `(-7)->mod(3)` is `2`.
+`->split()` on text cuts the text; `->split()` on a list cuts the list.
 
-Combinations and permutations grow fast, so they stop with a Limit error past a million lists rather than run out of memory.
+#### Numbers in text: numbers
+
+`->numbers()` gives every number written in the text, in order, so you don't need a pattern for it. A minus counts as a sign when it sits right before a number with nothing joined to its left, as in `x=-3`; between two numbers, as in `1-3`, it is a dash, so you get `1` and `3`:
+
+```kscript
+echo 'move 3 boxes from -1 to 12'->numbers()  // [3, -1, 12] because -1 has a space before its minus
+echo 'pages 4-9'->numbers()                   // [4, 9] because the minus joins 4 and 9, so it is a dash
+echo 'price 2.50, qty 4'->numbers()           // [2.5, 4]
+```
+
+#### Pictures in characters: grid
+
+`->grid()` turns lines of characters into rows of single characters, so `$grid[row][column]` is one character. Row 0 is the top line and column 0 the first character:
+
+````kscript
+garden = ```text
+#.#
+..#
+```
+
+plot = $garden->grid()
+// [['#', '.', '#'], ['.', '.', '#']]
+echo $plot[0][1]   // '.' because row 0 is '#.#' and column 1 is its second character
+echo $plot[1][2]   // '#' because row 1 is '..#' and column 2 is its last character
+````
+
+### Working through sequences
+
+#### Multiplying: product
+
+`->product(fn?)` multiplies the items, as `->sum()` adds them. Given a function, it multiplies what the function gives for each item. Whole numbers stay exact at any size:
+
+```kscript
+echo [2, 3, 4]->product()                              // 24 because 2 * 3 * 4 is 24
+boxes = [{ width: 2, height: 5 }, { width: 3, height: 1 }]
+echo $boxes->product(fn(box) => $box.width)            // 6 because 2 * 3 is 6
+echo [942, 945, 571]->product()                        // 508298490
+```
+
+#### Running totals: scan
+
+`->scan(fn(total, item), initial?)` works like `->reduce()` but keeps every total along the way, so you see how the result builds up. Without `initial`, the first item is the first total:
+
+```kscript
+spending = [5, 2, 8, 1]
+echo $spending->scan(fn(total, amount) => $total + $amount)
+// [5, 7, 15, 16] because 5, then 5 + 2, then 7 + 8, then 15 + 1
+
+echo $spending->scan(fn(total, amount) => $total - $amount, 20)
+// [15, 13, 5, 4] because the budget starts at 20 and each amount comes off it
+```
+
+#### Every pick: combinations
+
+`->combinations(size)` gives every way to pick `size` items from the list when the order of the picked items doesn't matter. Each pick keeps the items in list order, and no item is picked twice in the same pick.
+
+Picking 2 from `['tea', 'milk', 'juice']` works like this: start with `tea` and pair it with each item after it (`milk`, then `juice`), then start with `milk` and pair it with each item after it (`juice`). `juice` has nothing after it, so there is nothing more. `['milk', 'tea']` never appears, because it is the same pick as `['tea', 'milk']`:
+
+```kscript
+drinks = ['tea', 'milk', 'juice']
+
+echo $drinks->combinations(2)
+// [['tea', 'milk'], ['tea', 'juice'], ['milk', 'juice']] because 3 drinks give 3 ways to pick 2
+
+echo $drinks->combinations(3)
+// [['tea', 'milk', 'juice']] because there is only one way to pick all 3
+
+echo $drinks->combinations(1)
+// [['tea'], ['milk'], ['juice']]
+```
+
+A common use is checking every pair, for example finding the two prices that add up to a total:
+
+```kscript
+prices = [15, 40, 25, 60]
+pair = $prices->combinations(2)->find(fn(two) => $two->sum() == 65)
+// [40, 25] because 15 + 40, 15 + 25 and 15 + 60 aren't 65, but 40 + 25 is
+```
+
+#### Every order: permutations
+
+`->permutations(size?)` gives every ordering, where the order does matter, so `['tea', 'milk']` and `['milk', 'tea']` are both there. Without `size` each ordering uses every item:
+
+```kscript
+echo ['tea', 'milk', 'juice']->permutations()
+// 6 orderings: [['tea', 'milk', 'juice'], ['tea', 'juice', 'milk'], ['milk', 'tea', 'juice'], ...]
+// because there are 3 choices for first, 2 for second and 1 for third, and 3 * 2 * 1 is 6
+
+echo ['tea', 'milk', 'juice']->permutations(2)->count()
+// 6 because 3 choices for first and 2 for second
+```
+
+Combinations and permutations grow fast (10 items have 3,628,800 orderings), so past a million lists they stop with a Limit error rather than run out of memory.
+
+#### Rows and columns: transpose
+
+`->transpose()` turns rows into columns: the first item of every row becomes the first row, the second items the second row, and so on. Every row must be the same length:
+
+```kscript
+scores = [
+  ['ada', 'bo'],
+  [12, 9],
+]
+echo $scores->transpose()  // [['ada', 12], ['bo', 9]] because each column is now a row
+```
+
+#### Turning round: rotate
+
+`->rotate(by)` moves every item `by` places towards the start, and the ones that fall off the front go on the end. A negative `by` turns the other way:
+
+```kscript
+week = ['mon', 'tue', 'wed', 'thu']
+echo $week->rotate(1)   // ['tue', 'wed', 'thu', 'mon'] because mon moves from the front to the end
+echo $week->rotate(-1)  // ['thu', 'mon', 'tue', 'wed'] because thu moves from the end to the front
+```
 
 ### Adding methods to a type: extend
 
