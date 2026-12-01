@@ -636,7 +636,21 @@ sku: Sku = abc-1234   // ABC-1234
 fn price(of: Sku) => 10
 ```
 
-`--base` selects the base type, which defaults to `string`. It accepts native types such as `url`, `domain` and `country`, or another refinement. The rules are `--pattern`, `--min`, `--max`, `--one-of a,b`, `--not a,b`, `--normalize` and `--validate "test, 'message'"`. Declare methods with `fn` in the type body and call them with `->`. In an XML project, the file is a `<type>` element in `natives/sku.ks.xml`.
+`--base` selects the base type, which defaults to `string`. It accepts native types such as `url`, `domain` and `country`, or another refinement. The rules are `--pattern`, `--min`, `--max`, `--one-of a,b`, `--not a,b`, `--normalize` and `--validate "test, 'message'"`. Declare methods with `fn` in the type body and call them with `->`.
+
+The block holds only the rules and the `fn` methods, never statements. Code such as `echo` or `if` goes inside a method, and the editor reports it as an error anywhere else in the block, saying what the block holds:
+
+```kscript
+type Percent with [int] {
+  min: 0
+  max: 100
+
+  // A method: code goes in here. echo or if on its own line in the block is an error.
+  fn is_full() => $value == 100
+}
+```
+
+The same goes for every declaration's block: a record type holds its fields, rules, `construct` and methods; a model its fields, `validate:` rules and methods; a job its fields and its `handle`, `failed` and `middleware` functions; an error its fields; an `extend` block its methods; and an enum its values. Completion in a block suggests only what it can hold. In an XML project, the file is a `<type>` element in `natives/sku.ks.xml`.
 
 The types and enums in every file under `natives/` (subfolders too) are the project's own native types. `"natives"` in [kscript.json](projects.md#project-settings-kscriptjson) names other folders or globs, and `kscript make native` writes to the first folder it lists:
 

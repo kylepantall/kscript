@@ -1,0 +1,8 @@
+/// Line Values: a native type built on int. Its block holds only its rules and
+/// its methods, never statements.
+type LineValues with [int] {
+  min: 1
+  max: 500
+
+  fn is_long() => $value > 80
+}

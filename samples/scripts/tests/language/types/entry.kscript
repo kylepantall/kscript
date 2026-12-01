@@ -1,0 +1,9 @@
+/// A record whose fields share the names of statements: a field is a name
+/// followed by :, so value, log and config are fields here, not statements.
+type Entry {
+  value: int
+  log?: string
+  config: string = 'default'
+
+  fn describe() => "{ .value } ({ .config })"
+}

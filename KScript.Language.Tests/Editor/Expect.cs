@@ -192,6 +192,19 @@ namespace KScript.Language.Tests.Editor
         public static EditorCheck DoesNotReport(string code) => c =>
             c.Analysis.Diagnostics.Any(d => d.Code == code) ? $"should not report {code}, got {c.DescribeDiagnostics()}" : null;
 
+        /// <summary>
+        /// Hover at the caret shows <paramref name="text"/> and ends with the "Open docs" link that opens the docs on
+        /// <paramref name="search"/>, as it does in VS Code (which gives the server its docs command).
+        /// </summary>
+        public static EditorCheck HoverLinksDocs(string text, string search) => c =>
+        {
+            c.Service.DocsCommand = "kscript.openDocs";
+            HoverResult hover = c.Service.GetHover(c.Analysis, c.RequireCaret());
+            string link = "[Open docs](command:kscript.openDocs?" + Uri.EscapeDataString("[\"" + search + "\"]") + ")";
+            return hover != null && hover.Markdown.Contains(text, StringComparison.Ordinal) && hover.Markdown.TrimEnd().EndsWith(link, StringComparison.Ordinal) ? null
+                : $"expected the hover to show '{text}' and end with {link}, got {(hover == null ? "nothing" : "'" + hover.Markdown.Replace("\n", " ") + "'")}";
+        };
+
         /// <summary>Hover at the caret shows this text.</summary>
         public static EditorCheck Hovers(string text) => c =>
         {
