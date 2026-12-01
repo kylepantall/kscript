@@ -1666,8 +1666,6 @@ namespace KScript.Runtime
                 : !(ctx.Module?.Methods.ContainsKey("string:" + name) ?? false) ? string.Empty
                 : target is ISemanticText ? $" Use ->to_string()->{name}() to work on its text."
                 : !(target is DateTime or double or bool || type == KType.File) ? string.Empty
-                // ->convert(from: json) reads JSON text; a date or number is written as JSON with ->convert(to: json).
-                : string.Equals(name, "json", StringComparison.OrdinalIgnoreCase) ? " To write it as JSON text, use ->convert(to: json)."
                 : $" Use ->to_string()->{name}() to work on its text.";
             throw Fail(node, ctx, $"{noun} have no method ->{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean ->").Replace("?", "()?") + hint, ErrorTypes.Name);
         }
