@@ -415,7 +415,6 @@ namespace KScript.Runtime
                 if (double.IsNaN(seconds) || seconds < -62_135_596_800 || seconds > 253_402_300_799) throw c.Error($"{Values.ToStr(t)} is not a Unix timestamp (seconds since 1970).", ErrorTypes.Format);
                 return DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
             });
-            p.Method(n, "between", "min: number, max: number", "True when min ≤ the number ≤ max.", KType.Bool, (t, c) => N(t) >= c.Num(0) && N(t) <= c.Num(1));
             p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => t is System.Numerics.BigInteger ? t : N(t));
             p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Truncate(N(t)));
             p.Method(n, "format", "pattern?", "Formats the number (.NET format, N0 by default: 1,234).", KType.String, (t, c) =>

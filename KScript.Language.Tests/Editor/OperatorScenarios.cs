@@ -94,6 +94,24 @@ namespace KScript.Language.Tests.Editor
             }
         }
 
+        /// <summary>Chains of comparisons in every spacing: one way is clean, both ways and == chains are errors.</summary>
+        public static IEnumerable<EditorScenario> Chains()
+        {
+            foreach ((string spacing, string b, string a) in Spacings)
+            {
+                string id = "op-chain-" + spacing;
+                yield return Script($"{id}-up", $"echo 0{b}<={a}$minutes{b}<{a}200‸", ReportsNoErrors());
+                yield return Script($"{id}-down", $"echo 200{b}>{a}$minutes{b}>={a}$hours{b}>{a}0‸", ReportsNoErrors());
+                yield return Script($"{id}-hover", $"echo 0{b}<={a}$minutes{b}‸<{a}200", Hovers("Less than"));
+                yield return Script($"{id}-both-ways", $"echo 0{b}<{a}$minutes{b}>‸{a}1", ReportsError("A chain of comparisons goes one way"));
+                yield return Script($"{id}-equality", $"echo $minutes{b}=={a}$hours{b}==‸{a}true", ReportsError("'==' can't follow another comparison"));
+                if (a == " ")
+                {
+                    yield return Script($"{id}-suggests", $"echo 0{b}<={a}$minutes{b}<{a}‸", ShowsFirst(" ", "$hours", "$minutes"));
+                }
+            }
+        }
+
         /// <summary>The checks particular operators add, beyond the generated matrix.</summary>
         public static IEnumerable<EditorScenario> Particular() => new[]
         {
@@ -134,6 +152,11 @@ namespace KScript.Language.Tests.Editor
             Script("op-minus-power-keeps-spaced", "echo - ( $hours ** 2 )‸", DoesNotReport("KS6023")),
             Script("op-minus-power-flips", "echo (-$hours) ** 2‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
             Script("op-minus-power-subtracts", "echo $minutes - $hours ** 2‸", DoesNotReport("KS6023")),
+            // Chains: brackets stop one, durations chain, and ->between() names the chain to write.
+            Script("op-chain-bracketed", "echo (0 < $minutes) == true‸", ReportsNoErrors()),
+            Script("op-chain-durations", "echo 0m < 90m <= 2h‸", ReportsNoErrors()),
+            Script("op-chain-in", "echo $hours < 3 in [true]‸", ReportsNoErrors()),
+            Script("op-chain-between-gone", "echo $minutes->betw‸een(1, 200)", ReportsError("1 <= $n <= 10")),
             Script("op-minus-power-hover", "echo -$hours ‸** 2", Hovers("before a minus in front")),
         };
 

@@ -41,6 +41,7 @@ namespace KScript.Runtime
             ("string", "length", "Use ->count().", "count"),
             ("json", "parse", "Use ->json().", "json"),
             ("number", "pow", "Use the ** operator: $n ** 2.", null),
+            ("number", "between", "Write a chain of comparisons: 1 <= $n <= 10.", null),
             ("color", "contrast", "Use ->contrast_ratio(other).", "contrast_ratio"),
             // One word for the mean everywhere: $list->average(), @average() and a query's ->average(column).
             ("query", "avg", "Use ->average(column).", "average"),
