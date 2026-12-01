@@ -10,6 +10,8 @@ public class ExpressionTests
     [InlineData("(1 + 2) * 3", "9")]
     [InlineData("7 % 3", "1")]
     [InlineData("2 ** 10", "1024")]
+    // The power is worked out before the minus (KS6023 asks for brackets, but the order is fixed).
+    [InlineData("-2 ** 2", "-4")]
     [InlineData("10 / 4", "2.5")]
     [InlineData("'a' + 1", "a1")]
     [InlineData("'ab' * 3", "ababab")]
@@ -28,6 +30,17 @@ public class ExpressionTests
     public void Evaluates(string expression, string expected)
     {
         Assert.Equal(expected, Eval(expression));
+    }
+
+    [Fact]
+    public void A_chain_of_comparisons_works_out_each_value_once_and_stops_at_the_first_false()
+    {
+        string Code(string chain) => "fn middle(n) {\n  echo 'worked out'\n  return $n\n}\necho " + chain + "\n";
+        string path = Path.Combine(Path.GetTempPath(), "chain.kscript");
+        Assert.Equal("worked out\ntrue\n", ScriptRunner.Run(Code("1 < @middle(5) <= 10"), path: path));
+        // 9 < 5 is false, so the third value is never worked out.
+        Assert.Equal("worked out\nfalse\n", ScriptRunner.Run(Code("9 < @middle(5) < @middle(10)"), path: path));
+        Assert.Equal("true\n", ScriptRunner.Run("echo 10 > 7 >= 7 > 1\n", path: path));
     }
 
     [Fact]

@@ -216,6 +216,24 @@ namespace KScript.Syntax
         public override IEnumerable<ExprNode> Children => new[] { Operand };
     }
 
+    /// <summary>
+    /// <c>0 &lt;= $score &lt; 100</c>: comparisons that all point one way, read as in maths. Each value in the middle is
+    /// worked out once, and the chain stops at the first comparison that is false.
+    /// </summary>
+    public sealed class ChainNode : ExprNode
+    {
+        /// <summary>The values, left to right: one more than there are comparisons.</summary>
+        public List<ExprNode> Operands { get; } = new List<ExprNode>();
+
+        /// <summary>
+        /// Each comparison as its own node: <c>0 &lt;= $score</c>, then <c>$score &lt; 100</c>. Neighbours share the
+        /// operand between them, so the checks that read a comparison read these, and nothing is visited twice.
+        /// </summary>
+        public List<BinaryNode> Links { get; } = new List<BinaryNode>();
+
+        public override IEnumerable<ExprNode> Children => Operands;
+    }
+
     public sealed class BinaryNode : ExprNode
     {
         /// <summary>The operator in its canonical form: word operators are normalised (<c>eq</c> → <c>==</c>, <c>lt</c> → <c>&lt;</c>...).</summary>

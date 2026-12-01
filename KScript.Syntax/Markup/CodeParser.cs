@@ -557,13 +557,15 @@ namespace KScript.Syntax.Markup
                 {
                     return true;
                 }
-                // total + = 1: an assignment with a space inside its operator, which the expression parser reports.
-                int left = op.Length - 1;
-                if (string.CompareOrdinal(text, p, op, 0, left) == 0)
+                // total + = 1, total * *= 2: an assignment with a space inside its operator, which the expression parser reports.
+                for (int split = 1; split < op.Length; split++)
                 {
-                    int q = p + left;
+                    if (string.CompareOrdinal(text, p, op, 0, split) != 0) continue;
+                    int q = p + split;
                     while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
-                    if (q > p + left && q < text.Length && text[q] == '=' && (q + 1 >= text.Length || text[q + 1] is not ('=' or '>')))
+                    int rest = op.Length - split;
+                    if (q > p + split && q + rest <= text.Length && string.CompareOrdinal(text, q, op, split, rest) == 0
+                        && (q + rest >= text.Length || text[q + rest] is not ('=' or '>')))
                     {
                         return true;
                     }
