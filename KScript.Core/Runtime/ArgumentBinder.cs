@@ -145,6 +145,8 @@ namespace KScript.Runtime
         // Untyped and any parameters can store or return the caller's value with its own methods.
         private static CallContext ForNativeParameters(CallContext call, Signature signature, CallableInfo info)
         {
+            // Too many arguments: the count is the problem to report ([1]->sum(1, 2, 3)), not the first one's type.
+            if (call.Args.Count > info.MaxArgs) return call;
             call = DotArguments(call, signature);
             for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
             {
