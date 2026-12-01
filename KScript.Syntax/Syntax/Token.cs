@@ -86,11 +86,7 @@ namespace KScript.Syntax
     public sealed class Lexer
     {
         // Longest first.
-        private static readonly string[] Operators =
-        {
-            "===", "!==", "??=", "**", "==", "!=", "->", "|>", "=>", "??", "?.", "..", "+=", "-=", "*=", "/=", ">=", "<=", "&&", "||",
-            "(", ")", "[", "]", "{", "}", ",", ":", ";", ".", "?", "+", "-", "*", "/", "%", "=", ">", "<", "!", "|", "&",
-        };
+        private static readonly string[] Operators = KScript.Syntax.Grammar.OperatorTable.Symbols.ToArray();
 
         public static readonly HashSet<string> Keywords = new HashSet<string>(StringComparer.Ordinal)
         {

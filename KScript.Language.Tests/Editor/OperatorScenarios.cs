@@ -1,0 +1,109 @@
+using KScript.Syntax.Grammar;
+
+using static KScript.Language.Tests.Editor.Expect;
+
+namespace KScript.Language.Tests.Editor
+{
+    /// <summary>
+    /// The caret matrix for every operator in <see cref="OperatorTable"/>, generated so a new operator can't ship
+    /// without it. Each maths operator, comparison and assignment is written in every spacing (none, one space, a space
+    /// on one side only, several spaces, a tab, wrapped onto the next line), and at each the editor must report no
+    /// error, hover the operator, and show values after it as VS Code would. A space inside a two-character operator
+    /// (<c>* *</c>, <c>&lt; =</c>) is an error with a fix that removes it.
+    /// </summary>
+    public static class OperatorScenarios
+    {
+        private const string File = "lib/scratch.kscript";
+
+        /// <summary>Numbers and a text, so suggestions after an operator can be checked for the numbers first.</summary>
+        private const string Values = "minutes = 135\nhours = 2\nheadline = 'Hi'\n";
+
+        /// <summary>The spacings each operator is written in: a name, the text before the operator and the text after it.</summary>
+        public static readonly (string Name, string Before, string After)[] Spacings =
+        {
+            ("tight", string.Empty, string.Empty),
+            ("spaced", " ", " "),
+            ("space-before", " ", string.Empty),
+            ("space-after", string.Empty, " "),
+            ("wide", "   ", "   "),
+            ("tab", "\t", "\t"),
+            ("wrapped", " ", "\n  "),
+        };
+
+        private static EditorScenario Script(string id, string body, EditorCheck check) => new EditorScenario(id, File, null, Values + body + "\n", check);
+
+        /// <summary>The operators a value sits on each side of: maths, comparisons and equality.</summary>
+        public static IEnumerable<OperatorInfo> Binary =>
+            OperatorTable.All.Where(o => !o.Word && o.Kind is OperatorKind.Arithmetic or OperatorKind.Comparison or OperatorKind.Equality);
+
+        /// <summary>The assignments that apply an operator: <c>+= -= ...</c>.</summary>
+        public static IEnumerable<OperatorInfo> Compound => OperatorTable.All.Where(o => o.Applies != null);
+
+        private static string Name(string op) => string.Concat(op.Select(c => c switch
+        {
+            '+' => "plus", '-' => "minus", '*' => "star", '/' => "slash", '%' => "percent", '<' => "lt", '>' => "gt",
+            '=' => "eq", '!' => "bang", '?' => "q", '.' => "dot", '~' => "tilde", '&' => "amp", '|' => "bar", '^' => "caret",
+            _ => "x",
+        }));
+
+        public static IEnumerable<EditorScenario> All()
+        {
+            foreach (OperatorInfo op in Binary)
+            {
+                string id = "op-" + Name(op.Text);
+                foreach ((string spacing, string before, string after) in Spacings)
+                {
+                    string written = "$minutes" + before + op.Text + after + "$hours";
+                    yield return Script($"{id}-{spacing}-clean", $"echo {written}‸", ReportsNoErrors());
+                    // VS Code asks for the hover of the character under the pointer: the operator's first one.
+                    yield return Script($"{id}-{spacing}-hover", $"echo $minutes{before}‸{op.Text}{after}$hours", Hovers(op.Summary.Substring(0, 12)));
+                    if (after.Length > 0 && !after.Contains('\n'))
+                    {
+                        // A space or tab after the operator: VS Code asks again on the space (Ctrl+Space for a tab).
+                        string trigger = after.EndsWith(' ') ? " " : null;
+                        // Maths and comparisons list the left side's type first: the two numbers before the text.
+                        EditorCheck shows = op.Kind == OperatorKind.Equality ? ShowsAfterTyping(trigger, "$minutes", "$hours", "$headline") : ShowsFirst(trigger, "$hours", "$minutes");
+                        yield return Script($"{id}-{spacing}-suggests", $"echo $minutes{before}{op.Text}{after}‸", shows);
+                    }
+                    if (after.Length == 0)
+                    {
+                        // Ctrl+Space straight after the operator.
+                        yield return Script($"{id}-{spacing}-ctrl-space", $"echo $minutes{before}{op.Text}‸", ShowsAfterTyping(null, "$minutes", "$hours"));
+                    }
+                }
+                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"echo $minutes {left} {right}‸ $hours"))
+                {
+                    yield return split;
+                }
+            }
+
+            foreach (OperatorInfo op in Compound)
+            {
+                string id = "op-" + Name(op.Text);
+                string value = op.Text == "??=" ? "5" : "$hours";
+                foreach ((string spacing, string before, string after) in Spacings)
+                {
+                    string assign = "minutes" + before + op.Text + after + value;
+                    yield return Script($"{id}-{spacing}-clean", $"{assign}‸\necho $minutes", ReportsNoErrors());
+                    yield return Script($"{id}-{spacing}-hover", $"minutes{before}‸{op.Text}{after}{value}\necho $minutes", Hovers(op.Summary.Substring(0, 12)));
+                }
+                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"minutes {left} {right}‸ {value}\necho $minutes"))
+                {
+                    yield return split;
+                }
+            }
+        }
+
+        /// <summary>Every way a space can split the operator into two that the lexer reads: each is an error with a fix.</summary>
+        private static IEnumerable<EditorScenario> Splits(string op, Func<string, string, string> line)
+        {
+            for (int i = 1; i < op.Length; i++)
+            {
+                string left = op.Substring(0, i), right = op.Substring(i);
+                if (OperatorTable.Find(left) is not { Word: false } || OperatorTable.Find(right) is not { Word: false }) continue;
+                yield return Script($"op-{Name(op)}-split-{i}", line(left, right),
+                    Expect.All(ReportsError($"Write '{op}' without the space"), Offers("Remove the space")));
+            }
+        }
+    }
+}
