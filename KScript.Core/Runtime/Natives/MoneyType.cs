@@ -66,6 +66,7 @@ namespace KScript.Runtime
              .Binary("*", N, M, M, "The amount times a number, rounded to the currency's smallest unit: 3 * GBP 9.50 is GBP 28.50.", (a, b) => Of(Factor((double)a) * Amount(b), b))
              .Binary("/", M, N, M, "The amount divided by a number, rounded to the currency's smallest unit: GBP 10 / 4 is GBP 2.50. Use ->split(n) to share it without losing pennies.", (a, b) => Of(Amount(a) / Divisor(Factor((double)b)), a))
              .Binary("/", M, M, N, "How many times the second amount fits in the first, in one currency: GBP 10 / GBP 2.50 is 4.", (a, b) => (double)(Amount(a) / Divisor(Amount(Same(a, b, "divide")))))
+             .Binary("~/", M, M, N, "How many whole times the second amount fits in the first, in one currency: GBP 10 ~/ GBP 3 is 3.", (a, b) => (double)Math.Floor(Amount(a) / Divisor(Amount(Same(a, b, "divide")))))
              .Negate(M, "The amount with its sign turned over: -GBP 9.50 is GBP -9.50.", v => Of(-Amount(v), v))
              .Falsy("An amount of 0 (GBP 0.00) is false; every other amount is true.", v => Amount(v) == 0);
         }

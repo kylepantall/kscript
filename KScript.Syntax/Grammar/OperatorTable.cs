@@ -47,7 +47,7 @@ namespace KScript.Syntax.Grammar
         /// <summary><c>**</c>: binds tightest of the maths operators, right to left.</summary>
         public const int PowerLevel = 2;
 
-        /// <summary><c>* / % %%</c>.</summary>
+        /// <summary><c>* / % %% ~/</c>.</summary>
         public const int TermLevel = 4;
 
         /// <summary><c>+ -</c>.</summary>
@@ -62,6 +62,7 @@ namespace KScript.Syntax.Grammar
             new OperatorInfo("/", OperatorKind.Arithmetic, "Divides, keeping any fraction: `7 / 2` is 3.5.", Level: TermLevel),
             new OperatorInfo("%", OperatorKind.Arithmetic, "Remainder, which keeps the sign of the left side: `7 % 3` is 1, `-7 % 3` is -1. For wrapping round like a clock, use `%%`.", Level: TermLevel),
             new OperatorInfo("%%", OperatorKind.Arithmetic, "Mod, which wraps round like a clock: the answer has the sign of the right side, so `-3 %% 12` is 9 and `10 %% 9` is 1.", Level: TermLevel),
+            new OperatorInfo("~/", OperatorKind.Arithmetic, "Whole-number division, rounded down: `135 ~/ 60` is 2, `-7 ~/ 2` is -4. It pairs with `%%`: `($a ~/ $b) * $b + $a %% $b` is `$a`.", Level: TermLevel),
             new OperatorInfo("**", OperatorKind.Arithmetic, "Power, worked out right to left and before a minus in front: `2 ** 10` is 1024, `-2 ** 2` is -4.", Level: PowerLevel),
 
             // Comparisons.
@@ -98,6 +99,7 @@ namespace KScript.Syntax.Grammar
             new OperatorInfo("*=", OperatorKind.Assignment, "Multiplies a variable: `price *= 2` is `price = $price * 2`."),
             new OperatorInfo("/=", OperatorKind.Assignment, "Divides a variable: `share /= 4` is `share = $share / 4`."),
             new OperatorInfo("%%=", OperatorKind.Assignment, "Wraps a variable round: `hour %%= 24` is `hour = $hour %% 24`."),
+            new OperatorInfo("~/=", OperatorKind.Assignment, "Divides a variable into whole numbers: `seconds ~/= 60` is `seconds = $seconds ~/ 60`."),
             new OperatorInfo("??=", OperatorKind.Assignment, "Stores a value only when the variable is null: `name ??= 'guest'`."),
 
             // The rest.

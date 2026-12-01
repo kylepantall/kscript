@@ -349,7 +349,7 @@ The KS6xxx codes come in two kinds.
 
 **Old spellings are errors.** KS6006, KS6009, KS6010, KS6011, KS6012 and KS6014 each mark a spelling that was replaced by one that is kept. In a `.kscript` file the script doesn't run: the engine stops with the same message `kscript check` gives, and no standard or `lint.rules` setting turns it down. `kscript check --fix` rewrites every one of them. XML scripts keep the forms that are XML's own (`lt` and `ge`, a comma list in an attribute, `fields="x: int, y: int"`), and get a warning where a rule applies to both forms (KS6010).
 
-**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018, KS6020 and KS6021 can be adjusted through a [standard](standards.md).
+**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6022 can be adjusted through a [standard](standards.md).
 
 ## KS6001
 
@@ -428,3 +428,7 @@ Calling the name makes a value of every kind of type: `Repo($data)`, `Repo(name:
 ## KS6021
 
 **A number wrapped round the long way.** `($hour + 24) % 24` and `(($hour % 24) + 24) % 24` keep a number inside 0 to 23 by adding the divisor before taking the remainder. `$hour %% 24` does the same in one step, and it works for any negative number, not only those above -24. This is a warning; **Use %%** rewrites it.
+
+## KS6022
+
+**Whole-number division written as a comment.** `hours = $minutes // $per_hour` looks like division, but `//` starts a comment, so `hours` is just `$minutes` and `$per_hour` is never used. Whole-number division is `~/`: `hours = $minutes ~/ $per_hour`. The warning comes when a comment straight after a value holds only a variable, or only a number written against the slashes (`$minutes //60`). A spaced number such as `// 35` is how a comment shows a value, so it isn't flagged. **Use ~/ for whole-number division** rewrites it.
