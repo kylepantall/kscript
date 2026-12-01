@@ -264,5 +264,5 @@ namespace KScript.Language.Analysis
     /// What a leading dot picks from: an enum's <see cref="Words"/>, or the members of <see cref="Owner"/> (the record in
     /// its own method, or each item in a function slot). Neither when nothing gives it a type.
     /// </summary>
-    internal sealed record DotSlot(IReadOnlyList<string> Words, Symbol Enum, TypeShape Owner, bool Item = false);
+    internal sealed record DotSlot(IReadOnlyList<string> Words, Symbol Enum, TypeShape Owner, bool Item = false, IReadOnlyList<TypeShape> Others = null);
 }

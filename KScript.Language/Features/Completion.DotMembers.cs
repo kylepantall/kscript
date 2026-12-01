@@ -24,8 +24,10 @@ namespace KScript.Language.Features
             int before = dot;
             while (before > 0 && text[before - 1] is ' ' or '\t') before--;
             char previous = before > 0 ? text[before - 1] : '\n';
-            // $post.title, @f().x, [1].y, 'a'.b, 1..5: a dot after a value reads from that value.
-            if (Lexer.IsIdentChar(previous) || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '?' or '$' or '@') return null;
+            // $post.title, @f().x, [1].y, 'a'.b, 1..5: a dot after a value reads from that value. After a word and a
+            // space (echo .id, return .name, in .tags) it starts its own value.
+            if (Lexer.IsIdentChar(previous) && (before == dot || !AfterKeyword(text, before))
+                || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '?' or '$' or '@') return null;
             int wordEnd = offset;
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
@@ -43,18 +45,38 @@ namespace KScript.Language.Features
                 }).ToList();
             if (slot.Owner == null) return new List<CompletionItem>();
             var items = new List<CompletionItem>();
-            foreach (FieldInfo field in slot.Owner.Fields.Values)
-                items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), ReplaceSpan = replace, SortText = "0" + field.Name });
-            if (!slot.Item)
+            // In a loop: the item's members first, then the outer loops' and the record's that it hasn't (what .name would read).
+            IEnumerable<TypeShape> owners = new[] { slot.Owner }.Concat(slot.Item ? Enumerable.Empty<TypeShape>() : slot.Others ?? Array.Empty<TypeShape>());
+            int rank = 0;
+            foreach (TypeShape owner in owners)
             {
-                IEnumerable<Symbol> methods = slot.Owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(slot.Owner));
-                foreach (Symbol method in methods.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
+                foreach (FieldInfo field in owner.Fields.Values)
                 {
-                    if (items.Any(i => i.Label == method.Name)) continue;
-                    items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = "1" + method.Name });
+                    if (items.Any(i => i.Label == field.Name)) continue;
+                    items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), ReplaceSpan = replace, SortText = $"{rank}0{field.Name}" });
                 }
+                if (!slot.Item)
+                {
+                    IEnumerable<Symbol> methods = owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
+                    foreach (Symbol method in methods.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
+                    {
+                        if (items.Any(i => i.Label == method.Name)) continue;
+                        items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = $"{rank}1{method.Name}" });
+                    }
+                }
+                rank++;
             }
             return items;
+        }
+
+        /// <summary>True when the word ending at <paramref name="end"/> is a keyword (echo, return, in, and), not a value's name.</summary>
+        private static bool AfterKeyword(string text, int end)
+        {
+            int start = end;
+            while (start > 0 && Lexer.IsIdentChar(text[start - 1])) start--;
+            if (start > 0 && text[start - 1] is '$' or '@' or '.') return false;
+            return text.Substring(start, end - start) is "echo" or "return" or "in" or "and" or "or" or "not" or "if" or "elif" or "while"
+                or "log" or "throw" or "match" or "yield" or "print" or "else" or "guard";
         }
 
         /// <summary>What the checker read the dot at <paramref name="dot"/> as. With no name after it yet, the dot reads as a placeholder name would.</summary>

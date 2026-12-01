@@ -258,12 +258,35 @@ echo $people->sort(by: .age)->map(.name)
 What the dot means is read in this order:
 
 1. **A typed slot.** An argument, a field's default, a comparison, a match arm, a list item or a typed `fn`'s return that takes an enum: `.pink` is that enum's value. A slot that takes a function, as `->map(.name)` does, reads that field of each item.
-2. **The record, inside its own methods.** In a `type`, `model`, `extend` or component method, `.text` is the record's own field and `.save()` calls its own method. `.count += 1` and `.color = .red` set its fields.
-3. **Neither.** `c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
+2. **The item, inside a `for` loop.** In `for account in $accounts { ... }`, `.id` is `$account.id` and `.name = 'Ann'` sets the item's field. In nested loops the innermost item that has the name wins, so the inner loop's `.label` and the outer loop's `.id` can sit side by side. A `while` loop has no item, so it adds nothing.
+3. **The record, inside its own methods.** In a `type`, `model`, `extend` or component method, `.text` is the record's own field and `.save()` calls its own method. `.count += 1` and `.color = .red` set its fields.
+4. **None of these.** `c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
 
 The slot is tried first. Inside a method, `@paint(color: .red)` is `NoteColor.red` even if the record has a field called `red`. A name the enum doesn't have is the record's own, so `fn current(): NoteColor => .color` returns the record's `color`. A name neither has is an error.
 
-Typing `.` where a value goes suggests exactly what fits: the enum's values in a typed slot, or the record's fields and methods inside a method. Hovering a value shows what it stands for, such as `NoteColor.pink`.
+A loop's item comes before the record. In a method that loops over rows that have a `title`, `.title` is the row's, and the record's own is written `$this.title`; the checker says so and offers that fix.
+
+```kscript try
+type Tag {
+  label: string
+}
+
+type Row {
+  id: int
+  name: string
+  tags: Tag[] = []
+}
+
+rows: Row[] = [Row(id: 1, name: 'Ann', tags: [Tag(label: 'new')])]
+for row in $rows {
+  echo "{ .id } { .name->upper() }"
+  for tag in .tags {
+    echo "{ .id } { .label }"
+  }
+}
+```
+
+Typing `.` where a value goes suggests exactly what fits: the enum's values in a typed slot, the loop item's fields (then the outer loops' and the record's) inside a loop, or the record's fields and methods inside a method. Hovering a value shows what it stands for, such as `NoteColor.pink`.
 
 ## Typed data
 

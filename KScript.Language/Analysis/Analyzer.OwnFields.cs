@@ -34,23 +34,32 @@ namespace KScript.Language.Analysis
             return false;
         }
 
+        /// <summary>How the fix for an older spelling starts when a loop's item could have the same name, so <c>.title</c> would read the item's.</summary>
+        internal const string OwnFieldInLoopFixTitle = "Change to $this.";
+
+        /// <summary>The record's own field as written here: <c>.title</c>, or <c>$this.title</c> in a loop whose item may have a title too.</summary>
+        private string OwnFieldSpelling(string name, int at) =>
+            LoopItemsAt(at).Any(item => Holds(item.Shape, name) != false) ? "$this." + name : "." + name;
+
         /// <summary><c>$title</c> in a method: <c>.title</c>.</summary>
         private void CheckOwnFieldRead(VariableNode v, Symbol field, ExpressionRegion region)
         {
             if (!InOwnMethod(field, region)) return;
             TextSpan span = region.Source.ToSource(v.Span);
+            string spelling = OwnFieldSpelling(v.Name, span.Start);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling,
-                $"Write .{v.Name} for the record's own field: ${v.Name} isn't used inside its methods.",
-                new[] { new QuickFix($"{OwnFieldFixTitle}{v.Name}", new TextChange(span, "." + v.Name)) });
+                $"Write {spelling} for the record's own field: ${v.Name} isn't used inside its methods.",
+                new[] { new QuickFix($"Change to {spelling}", new TextChange(span, spelling)) });
         }
 
         /// <summary><c>title = ...</c> in a method: <c>.title = ...</c>.</summary>
         private void CheckOwnFieldWrite(string name, TextSpan nameSpan, Symbol field, ExpressionRegion region)
         {
             if (!InOwnMethod(field, region)) return;
+            string spelling = OwnFieldSpelling(name, nameSpan.Start);
             Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling,
-                $"Write .{name} = ... to set the record's own field.",
-                new[] { new QuickFix($"{OwnFieldFixTitle}{name}", new TextChange(nameSpan, "." + name)) });
+                $"Write {spelling} = ... to set the record's own field.",
+                new[] { new QuickFix($"Change to {spelling}", new TextChange(nameSpan, spelling)) });
         }
 
         /// <summary><c>this.title</c> in a method (not <c>$this</c>, and not <c>.title</c>, which is read the same way): <c>.title</c>.</summary>
@@ -61,9 +70,10 @@ namespace KScript.Language.Analysis
             if (self.Span.Start < text.Length && text[self.Span.Start] == '.') return;
             if (scope.Lookup("this", region.Source.ToSource(self.Span.Start)) == null) return;
             TextSpan span = region.Source.ToSource(TextSpan.FromBounds(self.Span.Start, member.NameSpan.End));
+            string spelling = OwnFieldSpelling(member.Name, span.Start);
             Report(span, DiagnosticSeverity.Error, DiagnosticCodes.OneSpelling,
-                $"Write .{member.Name} for the record's own field.",
-                new[] { new QuickFix($"{OwnFieldFixTitle}{member.Name}", new TextChange(span, "." + member.Name)) });
+                $"Write {spelling} for the record's own field.",
+                new[] { new QuickFix($"Change to {spelling}", new TextChange(span, spelling)) });
         }
     }
 }

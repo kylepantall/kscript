@@ -602,6 +602,8 @@ namespace KScript.Runtime
                     iteration.Declare(names[0], items[i].Item);
                 }
                 if (indexName != null) iteration.Declare(indexName, (double)i);
+                // .name in the body reads the item's member (see DotMembers).
+                iteration.Declare(DotMembers.LoopItemVariable, DotMembers.NextLoopItem(run.Scope, items[i].Item));
                 iteration.Declare("loop", new Dictionary<string, object>
                 {
                     ["index"] = (double)i,
