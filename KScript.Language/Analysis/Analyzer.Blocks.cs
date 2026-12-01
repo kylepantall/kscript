@@ -43,6 +43,8 @@ namespace KScript.Language.Analysis
                     TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type == KType.List ? KType.Number : KType.String) : TypeShape.Unknown) : itemShape;
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);
+                    // .name in a script loop's body reads the item (the value, in each="key, value").
+                    if (i == names.Count - 1 && names.Count <= 2 && Kind == DocumentKind.Script) loopItems[e] = (e.ContentSpan, symbol);
                 }
             }
 
