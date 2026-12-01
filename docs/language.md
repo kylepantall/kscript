@@ -259,6 +259,61 @@ lines = $lines->map(->trim()->upper())
 
 `.priority` is `fn(order) => $order.priority`, and `->trim()` is `fn(line) => $line->trim()`. A short function is one chain of fields and method calls. For anything more, such as `$order.price > 10`, write `fn(order) => …`.
 
+### Block functions
+
+When a function needs more than one expression, give it a block instead of `=>`. The block holds statements, just like the body of `fn name() { }`, and `return` gives the function's result:
+
+```kscript
+prices = [3, 7, 12]
+
+with_tax = $prices->map(fn(price) {
+  taxed = $price * 1.5          // 4.5 for the first price, because 3 * 1.5 is 4.5
+  return $taxed->round()        // 5, because 4.5 rounds up
+})
+// $with_tax is [5, 11, 18]: the block ran once for each price
+```
+
+The parameters get their types from the call, as they do in `fn(price) => …`: `$price` is a number here because `$prices` is a list of numbers, so the editor suggests number methods after `$price->` and shows `with_tax: number[]`.
+
+A block can decide with `if` and leave early with `return`:
+
+```kscript
+scores = [42, 97, 61, 88]
+
+passed = $scores->filter(fn(score) {
+  if $score < 60 {
+    return false                // 42 is dropped here, because it is under 60
+  }
+  return $score % 2 == 0        // 97 and 61 are dropped, because they are odd
+})
+// $passed is [88]
+```
+
+Functions that take two parameters, such as `->reduce(fn(total, item), initial?)`, take a block in the same way:
+
+```kscript
+basket = [{ name: 'apple', cost: 2 }, { name: 'melon', cost: 5 }]
+
+total = $basket->reduce(fn(sum, item) {
+  return $sum + $item.cost      // 2 after the apple, then 7, because the melon adds 5
+}, 0)
+// $total is 7
+```
+
+A block that ends without `return` gives `null`, which suits `->each()`, where only what the block does matters. The block can read and change the variables around it, and the variables it makes stay inside it:
+
+```kscript
+seen = 0
+['x', 'y', 'z']->each(fn(letter) {
+  seen = $seen + 1              // the outer $seen goes up, because the block changes the variable around it
+  shout = $letter->upper()      // $shout exists only inside the block
+  echo $shout                   // X, then Y, then Z, because the block runs once per letter
+})
+// $seen is 3
+```
+
+A block function is a value like any other function, so it can be kept in a variable and called: `greet = fn(name) { … }`, then `$greet('Ada')`. Block functions work in `.kscript` files. An XML attribute can't hold statements, so there you write `fn(n) => value`, or declare a `<fn>` and pass it as `@name`. A database query's condition (`->where(fn(u) => $u.age >= 18)`) is turned into SQL, so it must stay a single expression.
+
 A parameter declared as `any` accepts any value. A method call on it uses the value's actual type. For example, `$key->trim()` trims a string, raises an error for a number, and calls the type's own `trim()` when one exists. Write `fn trim_key(key: string) => $key->trim()` for a string normalizer. The editor can then infer a string return type.
 
 ### Named arguments

@@ -99,7 +99,33 @@ namespace KScript.Syntax.Markup
             };
 
             ParseBody(root, braced: false);
+            AttachFunctionBlocks(root);
+            PlaceRoot(root);
+        }
 
+        /// <summary>
+        /// Gives each block function's body (<c>fn(n) { ... }</c>) its statement as parent: the innermost element whose
+        /// span holds its <c>{</c>, which may be a statement inside another block function. Outer blocks come first.
+        /// </summary>
+        private void AttachFunctionBlocks(MarkupElement root)
+        {
+            foreach (KeyValuePair<int, MarkupElement> block in document.FunctionBlocks.OrderBy(b => b.Key))
+            {
+                MarkupElement owner = root;
+                while (true)
+                {
+                    MarkupElement next = owner.FunctionBlocks.Concat(owner.ChildElements)
+                        .FirstOrDefault(e => !ReferenceEquals(e, block.Value) && e.Span.Start < block.Key && block.Key < e.Span.End);
+                    if (next == null) break;
+                    owner = next;
+                }
+                block.Value.Parent = owner;
+                owner.FunctionBlocks.Add(block.Value);
+            }
+        }
+
+        private void PlaceRoot(MarkupElement root)
+        {
             // A file that is an explicit kscript { ... } uses it as the root, as an XML script would. A package's element
             // is a statement like any other (import KScript.UI, then Window { ... }): there is no KScript.Window { } root.
             List<MarkupElement> top = root.ChildElements.ToList();

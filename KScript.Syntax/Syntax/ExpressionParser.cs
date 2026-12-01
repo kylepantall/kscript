@@ -1040,10 +1040,42 @@ namespace KScript.Syntax
                 Advance();
             }
             Expect(")", "to close the lambda's parameters");
-            Expect("=>", "after fn(...)");
+            if (Peek().Is("{"))
+            {
+                // fn(n) { statements }: a block function. Its statements are the .kscript file's own (CodeParser reads them
+                // into the document's FunctionBlocks); here the block is one node that says where it is.
+                lambda.Body = SkipFunctionBlock();
+                lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
+                return lambda;
+            }
+            Expect("=>", "after fn(...), or { to start a block");
             lambda.Body = ParseExpr();
             lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
             return lambda;
+        }
+
+        /// <summary>Moves past a block function's <c>{ ... }</c>, keeping its braces balanced, and returns it as one node.</summary>
+        private FunctionBlockNode SkipFunctionBlock()
+        {
+            Token open = Peek();
+            index++;
+            int depth = 1;
+            Token last = open;
+            while (depth > 0)
+            {
+                Token t = Peek();
+                if (t.Kind == TokenKind.EndOfInput)
+                {
+                    Error(open.Span, "This fn block is missing its closing }.");
+                    break;
+                }
+                index++;
+                last = t;
+                if (t.Is("{")) depth++;
+                else if (t.Is("}")) depth--;
+            }
+            lastEnd = last.Span.End;
+            return new FunctionBlockNode { Span = TextSpan.FromBounds(open.Span.Start, last.Span.End) };
         }
 
         /// <summary>

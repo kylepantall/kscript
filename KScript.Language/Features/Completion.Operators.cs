@@ -23,7 +23,7 @@ namespace KScript.Language.Features
             string op = OperatorTable.Symbols.FirstOrDefault(s => s.Length <= at && string.CompareOrdinal(text, at - s.Length, s, 0, s.Length) == 0);
             if (OperatorTable.Find(op) is not { } info || !(info.Kind is OperatorKind.Arithmetic or OperatorKind.Comparison or OperatorKind.Equality || op == "??")) return null;
             int opStart = at - op.Length;
-            ExpressionRegion region = analysis.Regions.FirstOrDefault(r => r.SourceSpan.Start <= opStart && opStart < r.SourceSpan.End);
+            ExpressionRegion region = analysis.InnermostRegion(r => r.SourceSpan.Start <= opStart && opStart < r.SourceSpan.End, opStart);
             if (region == null || !IsOperatorToken(region, region.Source.FromSource(opStart), op)) return null;
             TextSpan replace = new TextSpan(offset, 0);
             List<CompletionItem> items = trigger == null

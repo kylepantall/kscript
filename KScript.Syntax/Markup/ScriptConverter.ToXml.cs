@@ -30,6 +30,11 @@ namespace KScript.Syntax.Markup
             public void WriteDocument(MarkupDocument document)
             {
                 source = document.Source;
+                foreach (int open in document.FunctionBlocks.Keys.Order())
+                {
+                    // XML attributes hold expressions, not statements: the block is copied, and won't run as XML.
+                    Result.Warnings.Add($"The fn block {{ }} on line {source.GetPosition(open).Line + 1} holds statements, which XML can't: {BlockFunctions.Instead}");
+                }
                 if (!WritePackageRoot(document))
                 {
                     WriteNodes(document.Children, 0);

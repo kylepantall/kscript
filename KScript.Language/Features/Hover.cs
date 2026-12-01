@@ -19,7 +19,7 @@ namespace KScript.Language.Features
             // $minutes+$hours with the pointer on +: the editor asks at the end of $minutes, but the character is the operator.
             string all = analysis.Source.Text;
             if (offset > 0 && offset < all.Length && Lexer.IsIdentChar(all[offset - 1]) && !Lexer.IsIdentChar(all[offset])
-                && analysis.Regions.FirstOrDefault(r => r.SourceSpan.Start < offset && offset < r.SourceSpan.End) is ExpressionRegion around
+                && analysis.InnermostRegion(r => r.SourceSpan.Start < offset && offset < r.SourceSpan.End, offset) is ExpressionRegion around
                 && OperatorStartingAt(around, around.Source.FromSource(offset)) is HoverResult op)
             {
                 return op;

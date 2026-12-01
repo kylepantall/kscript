@@ -120,18 +120,28 @@ namespace KScript.Language.Formatting
                         // An enum's values mean the same on one line or one per line: compare the values themselves.
                         bool same = x.Name == "description" ? Prose(x.ValueText) == Prose(y.ValueText)
                             : ea.Name == "enum" && x.Name == "values" ? string.Join(",", KScript.Metadata.EnumValues.Read(x.ValueText)) == string.Join(",", KScript.Metadata.EnumValues.Read(y.ValueText))
-                            : Normalise(x.ValueText) == Normalise(y.ValueText);
+                            : Normalise(WithoutBlocks(x.Value, ea)) == Normalise(WithoutBlocks(y.Value, eb));
                         if (x.Name != y.Name || !same)
                         {
                             difference = $"{ea.Name} {x.Name} changed at {at}";
                             return false;
                         }
                     }
+                    if (ea.FunctionBlocks.Count != eb.FunctionBlocks.Count)
+                    {
+                        difference = $"a fn block was added or removed at {at}";
+                        return false;
+                    }
+                    // The statements of each fn(n) { ... } in its expressions, compared as statements.
+                    for (int i = 0; i < ea.FunctionBlocks.Count; i++)
+                    {
+                        if (!SameNode(ea.FunctionBlocks[i], eb.FunctionBlocks[i], source, ref difference)) return false;
+                    }
                     return SameNodes(ea.Children, eb.Children, source, ref difference);
                 case MarkupText ta when b is MarkupText tb:
                     // Quoted "text" must match exactly; unquoted text is an expression (x = 1 becomes <do>x = 1</do>).
                     bool quoted = IsQuoted(source, ta);
-                    if (quoted ? Lines(ta.Value) != Lines(tb.Value) : Normalise(ta.Value) != Normalise(tb.Value))
+                    if (quoted ? Lines(ta.Value) != Lines(tb.Value) : Normalise(WithoutBlocks(ta.Content, ta.Parent)) != Normalise(WithoutBlocks(tb.Content, tb.Parent)))
                     {
                         difference = "text changed at " + at;
                         return false;
@@ -148,6 +158,24 @@ namespace KScript.Language.Formatting
                     difference = "a statement changed kind at " + at;
                     return false;
             }
+        }
+
+        /// <summary>
+        /// An expression's text with the inside of each block function's { } left out: those statements are compared
+        /// as statements (their layout is the formatter's to change), not as part of the expression.
+        /// </summary>
+        private static string WithoutBlocks(DecodedText value, MarkupElement owner)
+        {
+            if (value == null) return null;
+            string text = value.Value;
+            if (owner == null || owner.FunctionBlocks.Count == 0) return text;
+            foreach (MarkupElement block in owner.FunctionBlocks.OrderByDescending(b => b.ContentSpan.Start))
+            {
+                int start = value.FromSource(block.ContentSpan.Start), end = value.FromSource(block.ContentSpan.End);
+                if (start < 0 || end < start) continue;
+                text = text.Substring(0, start) + " … " + text.Substring(end);
+            }
+            return text;
         }
 
         private static bool IsQuoted(MarkupDocument d, MarkupText t)

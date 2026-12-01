@@ -47,6 +47,8 @@ namespace KScript.Data
         {
             if (fn is not Lambda lambda)
                 throw new KScriptException($"->{method}() needs a condition written as a lambda, such as fn(u) => $u.age >= 18, so it can run in the database. A function declared with fn name() can't be turned into SQL.", ErrorTypes.Argument);
+            if (lambda.Node.IsBlock)
+                throw new KScriptException($"->{method}() needs its condition as one expression, such as fn(u) => $u.age >= 18, so it can run in the database. A fn block {{ }} of statements can't be turned into SQL.", ErrorTypes.Argument);
             if (lambda.Node.Parameters.Count != 1)
                 throw new KScriptException($"The condition in ->{method}() takes one parameter, the row: fn(u) => $u.active.", ErrorTypes.Argument);
             return new LambdaSql(lambda, model, interpreter).Condition(lambda.Node.Body);

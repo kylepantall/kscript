@@ -142,7 +142,34 @@ namespace KScript.Runtime
             {
                 scope.Declare(Node.Parameters[i].Name, i < args.Count ? args[i] : null);
             }
+            if (Node.Body is FunctionBlockNode block)
+            {
+                return RunBlock(call.Interpreter, block, scope);
+            }
             return call.Interpreter.Evaluate(Node.Body, scope, Context);
+        }
+
+        /// <summary>
+        /// <c>fn(n) { statements }</c>: runs the block's statements in the function's own scope. Its result is what
+        /// <c>return</c> gives, or null when it ends without one.
+        /// </summary>
+        private object RunBlock(Interpreter interpreter, FunctionBlockNode block, Scope scope)
+        {
+            Module module = Context.Module;
+            int? open = Context.ToSource(block.Span.Start);
+            MarkupElement body = open is int at ? module?.Document?.FunctionBlockAt(at) : null;
+            if (body == null)
+            {
+                throw new KScriptException(BlockFunctions.OnlyInCode, ErrorTypes.Syntax);
+            }
+            try
+            {
+                interpreter.ExecuteNodes(body.Children, scope.Child(), module);
+                return null;
+            }
+            catch (ReturnSignal r) { return r.Value; }
+            // A break or continue acts on a loop in this function, never on the one that called it.
+            catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, module); }
         }
 
         public override string ToString() => Source ?? "fn(" + string.Join(", ", Parameters) + ") => …";
