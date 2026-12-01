@@ -458,9 +458,12 @@ Two fixes write the brackets: **Write -(2 ** 2)** keeps today's value and **Writ
 
 **A yes/no option given true or false by name.** An option that is only on or off reads as a flag: its name on its own means true, and `not` in front means false.
 
+```kscript wrong KS6024
+rows = $readings->cells(header: false) // the warning: header: false
+```
+
 ```kscript
-first = $readings->cells(header: false) // the warning: header: false
-first = $readings->cells(not header)    // the same call, written as a flag
+rows = $readings->cells(not header) // the same call, written as a flag
 ```
 
 The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.

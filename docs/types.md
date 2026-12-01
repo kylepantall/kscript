@@ -561,7 +561,7 @@ stored = $pw->hash()
 echo "{ $stored->starts_with('$argon2id$') } { $pw->verify($stored) }"
 
 weak: password = 'password1'
-echo "{ $weak->strength(min: 12, symbol: true).problems }"
+echo "{ $weak->strength(min: 12, symbol).problems }"
 echo "{ $weak->is_strong() }"
 ```
 
