@@ -1023,6 +1023,12 @@ namespace KScript.Runtime
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
                     return WholeNumbers.Apply("%", a, b, $"'%'{where}");
                 }
+                case "%%":
+                {
+                    double divisor = Values.ToNumber(b, $"'%%'{where}");
+                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    return Mod(Values.ToNumber(a, $"'%%'{where}"), divisor);
+                }
                 case "**":
                     return WholeNumbers.Apply("**", a, b, $"'**'{where}");
             }
@@ -1245,6 +1251,13 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>Mod, wrapping round like a clock: the answer has the sign of <paramref name="divisor"/>, so -3 %% 12 is 9.</summary>
+        internal static double Mod(double value, double divisor)
+        {
+            double r = value % divisor;
+            return r != 0 && (r < 0) != (divisor < 0) ? r + divisor : r;
+        }
+
         internal object Combine(object current, string op, object value, ExprNode node, EvalContext ctx)
         {
             switch (op)
@@ -1253,11 +1266,10 @@ namespace KScript.Runtime
                 case "+=":
                     if (Values.Unwrap(current) is List<object> list && Values.Unwrap(value) is not List<object>) return list.Append(value).ToList();
                     return Binary("+", current, value, node, ctx);
-                case "-=": return Binary("-", current, value, node, ctx);
-                case "*=": return Binary("*", current, value, node, ctx);
-                case "/=": return Binary("/", current, value, node, ctx);
                 case "=": return value;
             }
+            // -= *= /= %%= ...: the operator the table says it applies.
+            if (KScript.Syntax.Grammar.OperatorTable.Find(op)?.Applies is string applies) return Binary(applies, current, value, node, ctx);
             throw Fail(node, ctx, $"Unknown assignment operator '{op}'.", ErrorTypes.Syntax);
         }
 

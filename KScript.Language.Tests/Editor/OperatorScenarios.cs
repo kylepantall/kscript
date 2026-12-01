@@ -94,6 +94,21 @@ namespace KScript.Language.Tests.Editor
             }
         }
 
+        /// <summary>The checks particular operators add, beyond the generated matrix.</summary>
+        public static IEnumerable<EditorScenario> Particular() => new[]
+        {
+            // %% wraps round; the old ways of writing it are KS6021, with a fix.
+            Script("op-wrap-old-sum", "echo ($minutes + 24) % 2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
+            Script("op-wrap-old-sum-tight", "echo ($minutes+24)%2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
+            Script("op-wrap-old-double", "echo (($minutes % 24) + 24) % 2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
+            Script("op-wrap-old-index", "days = [1, 2, 3]\necho $days[($hours + 3) % 3‸]", Expect.All(Reports("KS6021", message: "Write $hours %% 3"), Offers("Use %%"))),
+            Script("op-wrap-different-divisor", "echo ($minutes + 12) % 2‸4", DoesNotReport("KS6021")),
+            Script("op-wrap-mod-clean", "echo $minutes %% 24‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6021"))),
+            Script("op-mod-hover-negative", "echo $minutes ‸%% 24", Hovers("`-3 %% 12` is 9")),
+            Script("op-mod-on-text", "echo $headline %% 2‸", Reports("KS5005", message: "'%%' needs a number here")),
+            Script("op-mod-durations", "spare = -15m %% 1h‸\necho $spare", ReportsNoErrors()),
+        };
+
         /// <summary>Every way a space can split the operator into two that the lexer reads: each is an error with a fix.</summary>
         private static IEnumerable<EditorScenario> Splits(string op, Func<string, string, string> line)
         {

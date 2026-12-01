@@ -217,6 +217,7 @@ namespace KScript.Language.Analysis
                     AnalyzeExpr(arithmetic.Left, region, scope, ExprContext.Value);
                     AnalyzeExpr(arithmetic.Right, region, scope, ExprContext.Value);
                     CheckArithmetic(arithmetic, region);
+                    CheckWrapAround(arithmetic, region);
                     return;
 
                 case BinaryNode { Operator: "<" or "<=" or ">" or ">=" } comparison:
