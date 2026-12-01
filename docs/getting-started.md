@@ -145,8 +145,8 @@ import KScript.IO
 
 echo "√2 is { @math.sqrt(2)->round(digits: 4) }"
 
-@write_text('notes.txt', 'Buy milk')
-echo "notes.txt says: { @read_text('notes.txt') }"
+@write_text(./notes.txt, 'Buy milk')
+echo "notes.txt says: { @read_text(./notes.txt) }"
 ```
 
 Examples in the docs run in their own empty folder, so writing files here is safe.

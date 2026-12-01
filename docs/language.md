@@ -385,7 +385,7 @@ In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" fr
 
 ```kscript
 repo = @api($url, as: Repo) // KScript.Net: ->check()->json(as: Repo)
-repos = @read_json('repos.json', as: Repo) // KScript.IO; a list maps item by item
+repos = @read_json(./repos.json, as: Repo) // KScript.IO; a list maps item by item
 user = $text->json(as: User)
 user = User($data) // a map, a list or JSON text
 repo: Repo = $data // also on const and plain assignment
@@ -505,7 +505,7 @@ A plain fact about a value is a field, read with a dot and no brackets, the same
 import KScript.IO
 
 day = '2026-11-19'->to_date()
-file = @file('notes.txt')
+file = @file(./notes.txt)
 echo "{ $day.year } { $day.weekday } { $file.name } { $file.size }"
 ```
 
@@ -1174,7 +1174,7 @@ if $log->is_enabled(debug) {
 }
 
 try {
-  @read_json('missing.json')
+  @read_json(./missing.json)
 } catch err {
   $log->error('Could not read the file', $err) // error, error_type and error_line fields
 }

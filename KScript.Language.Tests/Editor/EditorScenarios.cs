@@ -364,7 +364,60 @@ namespace KScript.Language.Tests.Editor
             };
         }
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(CommonAndSplit()).Concat(LeadingDotAudit()).Concat(new List<EditorScenario>
+        /// <summary>
+        /// File paths: ./data/input.txt is a value of its own, and where a command takes a path the editor lists the
+        /// files and folders there as it is typed (lib/data holds input.txt, rates.json and days/).
+        /// </summary>
+        private static IEnumerable<EditorScenario> FilePaths()
+        {
+            const string Io = "import KScript.IO\n";
+            return new List<EditorScenario>
+            {
+                Bare("path-offers-start", Io + "lines = @read_lines(‸)\necho $lines", ShowsAfterTyping("(", "./data/", "./posts.kscript")),
+                Bare("path-offers-start-spaced", Io + "lines = @read_lines( ‸ )\necho $lines", ShowsFirst(" ", "./data/")),
+                Bare("path-offers-start-named", Io + "lines = @read_lines(path: ‸)\necho $lines", ShowsFirst(" ", "./data/")),
+                Bare("path-dot-offers-starts", Io + "lines = @read_lines(.‸)\necho $lines", ShowsAfterTyping(".", "./", "../")),
+                Bare("path-offers-script-folder", Io + "lines = @read_lines(./‸)\necho $lines", ShowsAfterTyping("/", "./data/", "./posts.kscript")),
+                Bare("path-folders-first", Io + "lines = @read_lines(./‸)\necho $lines", ShowsFirst("/", "./data/")),
+                Bare("path-offers-folder-contents", Io + "lines = @read_lines(./data/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/", "./data/input.txt", "./data/rates.json")),
+                Bare("path-filters-by-name", Io + "lines = @read_lines(./data/in‸)\necho $lines", ShowsFirst(null, "./data/input.txt")),
+                Bare("path-folder-picks-again", Io + "lines = @read_lines(./data/‸)\necho $lines", EnterSuggestsAgain("./data/days/")),
+                Bare("path-nested-folder", Io + "lines = @read_lines(./data/days/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/day1.txt")),
+                Bare("path-up-a-folder", Io + "lines = @read_lines(../‸)\necho $lines", ShowsAfterTyping("/", "../models/", "../types/", "../kscript.json")),
+                Bare("path-spaces-inside-brackets", Io + "lines = @read_lines( ./‸ )\necho $lines", ShowsAfterTyping("/", "./data/")),
+                Bare("path-spaces-before-folder", Io + "lines = @read_lines(  ./data/‸  )\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-named-argument", Io + "text = @read_text(path: ./data/‸)\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-named-argument-spaced", Io + "text = @read_text( path:  ./data/‸ )\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-second-argument", Io + "@copy(./data/input.txt, ./data/‸)", ShowsAfterTyping("/", "./data/days/")),
+                Bare("path-typed-variable", Io + "p: file_path = ./data/‸\necho $p", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-hidden-files-later", Io + "lines = @read_lines(./‸)\necho $lines", NeverOffers("./.env")),
+                Bare("path-two-dots-offers-up", Io + "lines = @read_lines(..‸)\necho $lines", ShowsAfterTyping(".", "../")),
+                Bare("path-quoted-offers-files", Io + "lines = @read_lines('./data/‸')\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-not-offered-elsewhere", "x = 1 + ./‸", NeverOffers("./data/")),
+                Bare("path-variable-not-offered-for-text", "x: string = ./‸", NeverOffers("./data/")),
+                Bare("path-clean", Io + "lines = @read_lines(./data/input.txt)\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-spaced", Io + "lines = @read_lines( ./data/input.txt )\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-filled-in", Io + "day = 1\nlines = @read_lines(./data/days/day{ $day }.txt)\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-quoted", Io + "lines = @read_lines('./data/input.txt')\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-chained", Io + "total = @read_lines(./data/input.txt)->map(.to_number())->sum()\necho $total‸", ReportsNothing()),
+                Bare("path-hover-type", "p = ./data/inp‸ut.txt\necho $p", Hovers("file_path")),
+                Bare("path-fields", "p = ./data/input.txt\necho $p.‸", ShowsAfterTyping(".", "name", "stem", "extension", "folder")),
+                Bare("path-field-hover", "p = ./data/input.txt\necho $p.ext‸ension", Hovers("extension")),
+                Bare("path-field-typo", "p = ./data/input.txt\necho $p.extention‸", Reports("KS5010", DiagnosticSeverity.Error, "A file_path has no field 'extention'.")),
+                Bare("path-field-typo-fix", "p = ./data/input.txt\necho $p.extention‸", Offers("Change to extension")),
+                Bare("path-signature", Io + "lines = @read_lines(‸)\necho $lines", SignatureShows("file_path")),
+                Bare("path-coloured", "p = ./data/input.txt‸\necho $p", Colours("./data/input.txt", SemanticTokenType.String)),
+                Bare("path-dot-member-untouched", "type Cup {\n  size: int\n\n  fn big() => .size‸ > 3\n}", ReportsNoErrors()),
+                Bare("negative-number-method-hover", "echo -5->ab‸s()", Hovers("abs")),
+                Bare("negative-number-methods", "echo -5->‸", ShowsAfterTyping(">", "abs", "round")),
+                Bare("negative-number-methods-spaced", "echo  -2.5->‸", ShowsAfterTyping(">", "abs", "round")),
+                Bare("negative-number-clean", "echo -4->is_even()‸", ReportsNothing()),
+                Bare("negative-number-typo", "echo -4->is_evn()‸", Reports("KS5003", DiagnosticSeverity.Error, null)),
+                Bare("path-range-untouched", "nums = [1, 2, 3]\necho $nums[0..1]‸", ReportsNothing()),
+            };
+        }
+
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(FilePaths()).Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(CommonAndSplit()).Concat(LeadingDotAudit()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

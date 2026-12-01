@@ -203,51 +203,51 @@ namespace KScript.IO
             foreach (var m in FileValue.Methods)
                 p.Method(KType.File, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((FileValue)t).TryCallMethod(c, m.Name, out object r) ? r : null);
 
-            p.Command("file", "path", "A file value for a path, with fields like .name, .extension and .size, and methods like ->read_text().", KType.File, c => new FileValue(PathOf(c.Need(0), c)),
+            p.Command("file", "path: file_path", "A file value for a path, with fields like .name, .extension and .size, and methods like ->read_text().", KType.File, c => new FileValue(PathOf(c.Need(0), c)),
                 "<let name=\"report\" value=\"@file('out/report.pdf')\" />");
-            p.Command("read_text", "path", "The text of a file. Relative paths are from the script's folder.", KType.String, c => KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c)),
+            p.Command("read_text", "path: file_path", "The text of a file. Relative paths are from the script's folder.", KType.String, c => KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c)),
                 "<do>@write_text('config.json', '{ \"port\": 8080 }')</do>\n<let name=\"settings\" value=\"@read_text('config.json')->json()\" />\n<echo>$settings.port</echo>");
-            p.Command("read_lines", "path", "The lines of a file.", KType.List, c => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(PathOf(c.Need(0), c)).Cast<object>().ToList());
-            p.Command("read_json", "path, as?: type", "A JSON file read into maps and lists. With as: a <type>, the data is checked and turned into records.", KType.Any, c => Shapes.MapJson(c, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c))), 1));
-            p.Command("read_yaml", "path", "A YAML file read into maps and lists.", KType.Any, c =>
+            p.Command("read_lines", "path: file_path", "The lines of a file.", KType.List, c => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(PathOf(c.Need(0), c)).Cast<object>().ToList());
+            p.Command("read_json", "path: file_path, as?: type", "A JSON file read into maps and lists. With as: a <type>, the data is checked and turned into records.", KType.Any, c => Shapes.MapJson(c, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c))), 1));
+            p.Command("read_yaml", "path: file_path", "A YAML file read into maps and lists.", KType.Any, c =>
             {
                 string path = PathOf(c.Need(0), c);
                 return Yaml.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path), System.IO.Path.GetFileName(path));
             });
-            p.Command("read_env", "path", "A .env file (NAME=value lines) read into a map. ${NAME} uses earlier lines or the environment.", KType.Map, c =>
+            p.Command("read_env", "path: file_path", "A .env file (NAME=value lines) read into a map. ${NAME} uses earlier lines or the environment.", KType.Map, c =>
             {
                 string path = PathOf(c.Need(0), c);
                 var map = new Dictionary<string, object>();
                 foreach (var pair in DotEnv.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path), c.Host.EnvironmentVariable, System.IO.Path.GetFileName(path))) map[pair.Key] = pair.Value;
                 return map;
             });
-            p.Command("write_text", "path, text", "Writes text to a file, replacing it. Folders are created as needed.", KType.Null, c => Write(c, c.Str(1), append: false));
-            p.Command("append_text", "path, text", "Adds text to the end of a file.", KType.Null, c => Write(c, c.Str(1), append: true));
-            p.Command("write_json", "path, value", "Writes a value to a file as indented JSON.", KType.Null, c => Write(c, Values.ToJson(c.Arg(1), indented: true), append: false));
-            p.Command("write_yaml", "path, value", "Writes a value to a file as YAML.", KType.Null, c => Write(c, Yaml.Write(c.Arg(1)), append: false));
-            p.Command("exists", "path", "True if a file or folder is at the path.", KType.Bool, c =>
+            p.Command("write_text", "path: file_path, text", "Writes text to a file, replacing it. Folders are created as needed.", KType.Null, c => Write(c, c.Str(1), append: false));
+            p.Command("append_text", "path: file_path, text", "Adds text to the end of a file.", KType.Null, c => Write(c, c.Str(1), append: true));
+            p.Command("write_json", "path: file_path, value", "Writes a value to a file as indented JSON.", KType.Null, c => Write(c, Values.ToJson(c.Arg(1), indented: true), append: false));
+            p.Command("write_yaml", "path: file_path, value", "Writes a value to a file as YAML.", KType.Null, c => Write(c, Yaml.Write(c.Arg(1)), append: false));
+            p.Command("exists", "path: file_path", "True if a file or folder is at the path.", KType.Bool, c =>
             {
                 string path = PathOf(c.Need(0), c);
                 return File.Exists(path) || Directory.Exists(path);
             });
-            p.Command("is_file", "path", "True if a file is at the path.", KType.Bool, c => File.Exists(PathOf(c.Need(0), c)));
-            p.Command("is_folder", "path", "True if a folder is at the path.", KType.Bool, c => Directory.Exists(PathOf(c.Need(0), c)));
-            p.Command("files", "folder, pattern?, recursive?: bool", "The files in a folder, as file values. pattern is a wildcard like '*.txt'.", KType.List,
+            p.Command("is_file", "path: file_path", "True if a file is at the path.", KType.Bool, c => File.Exists(PathOf(c.Need(0), c)));
+            p.Command("is_folder", "path: file_path", "True if a folder is at the path.", KType.Bool, c => Directory.Exists(PathOf(c.Need(0), c)));
+            p.Command("files", "folder: file_path, pattern?, recursive?: bool", "The files in a folder, as file values. pattern is a wildcard like '*.txt'.", KType.List,
                 c => List(c, Directory.EnumerateFiles), "<for each=\"f\" in=\"@files('.', '*.log')\"><echo>{$f.name}</echo></for>");
-            p.Command("folders", "folder, pattern?, recursive?: bool", "The folders in a folder, as file values.", KType.List, c => List(c, Directory.EnumerateDirectories));
+            p.Command("folders", "folder: file_path, pattern?, recursive?: bool", "The folders in a folder, as file values.", KType.List, c => List(c, Directory.EnumerateDirectories));
             p.Command("join_path", "base, parts...", "Joins a folder and the parts below it with the right separator. Parts may be a list: @join_path(base: $folder, ['archive', $name]).", KType.String,
                 c => JoinPath(c.Args));
-            p.Command("full_path", "path", "The absolute path.", KType.String, c => PathOf(c.Need(0), c));
+            p.Command("full_path", "path: file_path", "The absolute path.", KType.String, c => PathOf(c.Need(0), c));
             p.Command("cwd", "", "The folder kscript was run from.", KType.String, c => c.Host.WorkingDirectory);
             p.Command("home", "", "The user's home folder.", KType.String, c => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             p.Command("temp_folder", "", "The folder for temporary files.", KType.String, c => System.IO.Path.GetTempPath());
             p.Command("known_folder", "name: home|desktop|documents|downloads|music|pictures|videos|appdata|temp", "A standard folder: home, desktop, documents, downloads, music, pictures, videos, appdata or temp.", KType.String, c => KnownFolder(c, c.Str(0)));
 
-            p.Command("move", "from, to, overwrite?: bool", "Moves (or renames) a file or folder, and returns it as a file value. to is a full path, or an existing folder to move it into. overwrite: true replaces a file that is already there.", KType.File,
+            p.Command("move", "from: file_path, to: file_path, overwrite?: bool", "Moves (or renames) a file or folder, and returns it as a file value. to is a full path, or an existing folder to move it into. overwrite: true replaces a file that is already there.", KType.File,
                 c => Transfer(c, move: true));
-            p.Command("copy", "from, to, overwrite?: bool", "Copies a file or folder, and returns the copy as a file value. to is a full path, or an existing folder to copy it into. overwrite: true replaces files that are already there.", KType.File,
+            p.Command("copy", "from: file_path, to: file_path, overwrite?: bool", "Copies a file or folder, and returns the copy as a file value. to is a full path, or an existing folder to copy it into. overwrite: true replaces files that are already there.", KType.File,
                 c => Transfer(c, move: false));
-            p.Command("delete", "path", "Deletes a file, or a folder and everything in it. Does nothing if it isn't there.", KType.Null, c =>
+            p.Command("delete", "path: file_path", "Deletes a file, or a folder and everything in it. Does nothing if it isn't there.", KType.Null, c =>
             {
                 c.Host.CheckWrite("@delete()");
                 string path = PathOf(c.Need(0), c);
@@ -255,7 +255,7 @@ namespace KScript.IO
                 else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
                 return null;
             });
-            p.Command("create_folder", "path", "Creates a folder (and any folders above it), and returns it as a file value. Does nothing if it is already there.", KType.File, c =>
+            p.Command("create_folder", "path: file_path", "Creates a folder (and any folders above it), and returns it as a file value. Does nothing if it is already there.", KType.File, c =>
             {
                 c.Host.CheckWrite("@create_folder()");
                 string path = PathOf(c.Need(0), c);

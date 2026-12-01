@@ -14,7 +14,7 @@ Here is a page that reads a JSON file and lists the people in it:
 
 ```html
 <!-- people.html -->
-<let name="people" value="@read_json('data/people.json')" />
+<let name="people" value="@read_json(./data/people.json)" />
 <let name="min" value="($request.query.min_age ?? '0')->to_number(default: 0)" />
 
 <layout path="_layout.html" title="People">

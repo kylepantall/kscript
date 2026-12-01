@@ -118,6 +118,13 @@ namespace KScript.Language.Formatting
                             s.States[i + 1] = State.BlockComment;
                             i++;
                         }
+                        else if (c is '.' or '~' && Lexer.RegexCanStart(text, i) && Lexer.FilePathEnd(text, i, text.Length) is int fileEnd && fileEnd > 0)
+                        {
+                            // A file path (./data/input.txt, ./days/{ $day }.txt) is one value: its / never divides
+                            // and its braces aren't a block.
+                            for (int j = i; j < fileEnd; j++) s.States[j] = State.Double;
+                            i = fileEnd - 1;
+                        }
                         else if (c == '/' && PathCanStart(text, i) && KScript.Syntax.Lexer.SlashPathLiteralEnd(text, i, text.Length) is int pathEnd && pathEnd > 0
                             && text.IndexOf('{', i, pathEnd - i) >= 0)
                         {

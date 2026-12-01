@@ -55,7 +55,7 @@ namespace KScript.Language.Features
                     Typed = typed ?? string.Empty,
                     Options = options,
                     Routes = () => ProjectRoutes(root),
-                    ListFolder = folder => Files.ListFiles(folder, "*").Concat(Files.ListDirectories(folder)),
+                    ListFolder = folder => Files.DirectoryExists(folder) ? Files.ListFiles(folder, "*").Concat(Files.ListDirectories(folder).Select(d => d.TrimEnd('/', '\\') + "/")) : Enumerable.Empty<string>(),
                 };
                 try
                 {

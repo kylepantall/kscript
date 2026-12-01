@@ -100,6 +100,15 @@ namespace KScript.Language.Tests
         // Named arguments
         [InlineData("@chat(system: 'You are a tutor.')", "@chat(system:'You are a tutor.')")]
         [InlineData("@range(1, step: 2)", "@range(1 step:2)")]
+        // A minus written straight onto a number is part of it when a method or field follows.
+        [InlineData("-5->abs()", "(-> (- 5) abs)")]
+        [InlineData("-2.5->round()->abs()", "(-> (-> (- 2.5) round) abs)")]
+        [InlineData("- 5->abs()", "(- (-> 5 abs))")]
+        [InlineData("-$x->abs()", "(- (-> $x abs))")]
+        [InlineData("-5 ** 2", "(- (** 5 2))")]
+        [InlineData("-5->abs() ** 2", "(** (-> (- 5) abs) 2)")]
+        [InlineData("3 -5->abs()", "(- 3 (-> 5 abs))")]
+        [InlineData("-5", "(- 5)")]
         // Match
         [InlineData("match $choice { 1 => 'settings', 2 => 'exit', _ => '?' }", "(match $choice 1=>'settings' 2=>'exit' _=>'?')")]
         public void ParsesWithExpectedShape(string source, string expected)

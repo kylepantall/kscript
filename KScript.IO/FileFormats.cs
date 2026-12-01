@@ -9,9 +9,9 @@ namespace KScript.IO
     {
         internal static void Register(KScriptPackage.PackageBuilder p)
         {
-            p.Command("read_bytes", "path", "Reads every byte of a file as a base64 value, including binary data.", "base64",
+            p.Command("read_bytes", "path: file_path", "Reads every byte of a file as a base64 value, including binary data.", "base64",
                 c => Base64Type.EncodeBytes(KScript.Runtime.Dependencies.DependencyTrace.ReadBytes(IOPackage.PathOf(c.Need(0), c))));
-            p.Command("write_bytes", "path, bytes: base64", "Writes the exact bytes held by a base64 value.", KType.Null, c =>
+            p.Command("write_bytes", "path: file_path, bytes: base64", "Writes the exact bytes held by a base64 value.", KType.Null, c =>
             {
                 c.Host.CheckWrite("@write_bytes()");
                 string path = IOPackage.PathOf(c.Need(0), c);
@@ -20,7 +20,7 @@ namespace KScript.IO
                 File.WriteAllBytes(path, bytes);
                 return null;
             });
-            p.Command("write_atomic", "path, value", "Replaces a file atomically with text or the bytes of a base64 value.", KType.Null, c =>
+            p.Command("write_atomic", "path: file_path, value", "Replaces a file atomically with text or the bytes of a base64 value.", KType.Null, c =>
             {
                 c.Host.CheckWrite("@write_atomic()");
                 string path = IOPackage.PathOf(c.Need(0), c);
@@ -33,8 +33,8 @@ namespace KScript.IO
                 c => WithTemporary(c, file: true));
             p.Command("with_temp_folder", "use: fn", "Calls a function with a temporary folder, then removes it when the call ends.", KType.Any,
                 c => WithTemporary(c, file: false));
-            p.Command("read_csv", "path, header?: bool, as?: type", "Reads CSV as rows of maps (or rows of lists with header: false). An optional type validates the rows.", KType.List, ReadCsv);
-            p.Command("write_csv", "path, rows: list, headers?: list", "Writes maps as CSV with a header, or lists as rows. Optional headers select and order columns.", KType.Null, WriteCsv);
+            p.Command("read_csv", "path: file_path, header?: bool, as?: type", "Reads CSV as rows of maps (or rows of lists with header: false). An optional type validates the rows.", KType.List, ReadCsv);
+            p.Command("write_csv", "path: file_path, rows: list, headers?: list", "Writes maps as CSV with a header, or lists as rows. Optional headers select and order columns.", KType.Null, WriteCsv);
             p.Examples(
                 ("@read_bytes", "<do>@write_text('sample.txt', 'Hello')</do>\n<echo>{ @read_bytes('sample.txt') }</echo>"),
                 ("@write_bytes", "<let name=\"data\" type=\"base64\" value=\"'AAE='\" />\n<do>@write_bytes('sample.bin', $data)</do>\n<echo>{ @read_bytes('sample.bin') }</echo>"),

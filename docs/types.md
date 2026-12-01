@@ -47,6 +47,7 @@ A native value is still text, and it compares equal to the same text once tidied
 | `cidr` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `mac` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `slug` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `file_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `slash_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `semver` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `mime` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
@@ -137,7 +138,8 @@ echo "{ $pay } { $pay.brand }"
 | Type | What it holds | Tidied | Methods |
 | --- | --- | --- | --- |
 | `slug` | Lowercase words joined by `-`, for URLs. `@slugify(text)` makes one. | | `.words` |
-| `slash_path` | Names joined by `/`: a page, menu or category path such as `/docs/getting-started` or `/My Apps/Notes`. It isn't a file: files are read with `@file(path)`. See [slash paths](#slash-paths). | It always starts with `/` (`home` is `/home`). Spaces around each name, empty parts (`//`), `.` and a trailing `/` are dropped; `..` goes up one. Case is kept. | `.segments`, `.name`, `.parent`, `.depth`, `.is_root`, `->join(more)`, `->is_within(other)` |
+| `file_path` | Where a file or folder is: `./data/input.txt` from the script's folder, `../shared/rates.json` from the folder above, `~/notes.md` from the home folder. Every command that reads or writes files takes one. See [file paths](#file-paths). | Kept as written. | `.name`, `.stem`, `.extension`, `.folder`, `.segments`, `+ 'name'` |
+| `slash_path` | Names joined by `/`: a page, menu or category path such as `/docs/getting-started` or `/My Apps/Notes`. It isn't a file: a file is a `file_path`. See [slash paths](#slash-paths). | It always starts with `/` (`home` is `/home`). Spaces around each name, empty parts (`//`), `.` and a trailing `/` are dropped; `..` goes up one. Case is kept. | `.segments`, `.name`, `.parent`, `.depth`, `.is_root`, `->join(more)`, `->is_within(other)` |
 | `semver` | A semantic version such as `1.4.2` or `2.0.0-beta.1`. | A leading `v` is dropped. | `.major`, `.minor`, `.patch`, `.prerelease`, `->compare(other)`, `->satisfies(range)`, `->bump(part)` |
 | `mime` | A media type such as `application/json; charset=utf-8`. | The type is lowercased. | `.main_type`, `.subtype`, `.essence`, `.params`, `->is('text/*')` |
 | `hex` | Hexadecimal digits, such as a hash. | Lowercased; `0x` is dropped. | `.bytes`, `->to_number()` |
@@ -305,6 +307,7 @@ Some values need no quotes, the same way a regex needs none in JavaScript.
 - **Durations** are literals anywhere: `30s`, `500ms`, `1h30m`. See [lengths of time](language.md#values-and-methods).
 - **Emails, URLs, UUIDs and regexes** are literals anywhere: `joan@example.com`, `https://example.com/docs`, `3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f`, `/^[a-z]+$/i`. The editor checks them as you type. A URL starts with `http://`, `https://`, `ftp://`, `ws://` or `wss://`, so its `//` is never a comment, and it ends at a space, a comma, a bracket or `->`.
 - **Slash paths** are literals anywhere when each name is letters, digits, `_`, `-`, `.`, `~` or `%`: `/docs/getting-started`, `/v1/users/12`. A slash path that is also a regex, such as `/blog/` or `/a/i`, is a regex where no type is declared, and a slash path where one is. A path with spaces in its names, such as `/My Apps/Notes`, needs quotes, except as the whole value of a declared `slash_path` (`menu: slash_path = /My Apps/Notes`). `$name` and `{ expression }` inside one are filled in.
+- **File paths** are literals anywhere when they start `./`, `../` or `~/`: `./data/input.txt`, `../shared/rates.json`, `~/notes.md`. Their names follow a slash path's rules, and `$name` and `{ expression }` inside one are filled in: `./days/day{ $n }.txt`. A path that is absolute or has spaces in it is quoted: `'/var/log/app.log'`.
 - **Handles** are written as `@joan` only where a handle is expected: a `handle` variable or parameter, a `not:` or `one_of:` list on a handle type, or next to a handle in `==`. Everywhere else, `@joan` still names the function `joan`.
 - **Words** need no quotes where the type is read from text. That covers an enum (`color: Color = red`), a type with a `pattern` (`size: Size = 1920x1080`), a refinement of text (`slug: Slug = my-post`) and the native types: `domain = example.com`, `ip = 10.0.0.1`, `cidr = 10.0.0.0/8`, `timezone = Europe/London`, `semver = 1.4.2`, `duration = 1h30m`, `color = red`, `country = GB` and the rest. Method and function arguments of those types work the same way: `$brand->contrast_ratio(white)`, `@allow(10.0.0.0/8)`, `@release(1.4.2-beta.1)`.
 
@@ -343,7 +346,7 @@ The same double-quoted expression works on the right of a typed assignment. When
 
 ## Slash paths
 
-A `slash_path` is a list of names joined by `/`: where a page sits on a site, a menu or category path, a route segment or a key in a tree. It reads like a URL path, but it never touches the disk. A file or folder is a `path:` argument and `@file(path)`, so the type has its own name.
+A `slash_path` is a list of names joined by `/`: where a page sits on a site, a menu or category path, a route segment or a key in a tree. It reads like a URL path, but it never touches the disk. A file or folder is a [`file_path`](#file-paths), so the type has its own name.
 
 ```kscript
 menu: slash_path = /My Applications/Something
@@ -387,6 +390,54 @@ The value is tidied when it is made: `' / My  Apps // Notes / '` becomes `/My Ap
 | `->is_within(other)` | True when it is the other path or under it. Names are compared exactly. |
 
 The editor checks slash paths written in code (KS5012), suggests their fields and methods, and colours `/docs/start` as a value.
+
+## File paths
+
+A `file_path` says where a file or folder is. Write it without quotes, starting from where the script is:
+
+- `./data/input.txt` is in the `data` folder next to the script, and `./` on its own is the script's folder.
+- `../shared/rates.json` goes up one folder first. Repeat it to go up further: `../../rates.json`.
+- `~/notes.md` starts from your home folder.
+
+Every command that reads or writes files takes one, so a script that reads its puzzle input or its settings needs no quotes and no joining:
+
+```kscript
+import KScript.IO
+
+lines = @read_lines(./data/input.txt)
+echo $lines->map(.to_number())->sum()
+
+day = 3
+notes = @read_text(./days/day{ $day }.txt)
+settings = @read_json(../shared/settings.json)
+@write_text(./out/report.txt, $notes)
+```
+
+As you type a path, the editor lists the files and folders that are there: after `./` it shows what is next to the script, folders first, and picking a folder such as `./data/` shows what is inside it. Names that start with a dot, such as `.env`, show once you type the dot.
+
+Quote a path that is absolute or has spaces in it: `@read_text('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
+
+A file path is kept as written, so it prints the way you wrote it. Its fields read its parts without touching the disk:
+
+```kscript
+report = ./reports/may/summary.final.pdf
+echo $report.name       // summary.final.pdf
+echo $report.stem       // summary.final
+echo $report.extension  // pdf
+echo $report.folder     // ./reports/may
+echo ./reports + 'may/summary.pdf'
+```
+
+| Field or operator | What it gives |
+| --- | --- |
+| `.name` | The last name, extension included: `summary.final.pdf`. |
+| `.stem` | The last name without its extension: `summary.final`. |
+| `.extension` | What follows the last dot, without the dot: `pdf`, or `''` when there is none. |
+| `.folder` | The folder it is in, as a `file_path`: `./reports/may`. It is null for `./` itself. |
+| `.segments` | The names as written, starting with `.`, `..` or `~`: `['.', 'reports', 'may', 'summary.final.pdf']`. |
+| `+ 'name'` | The path with more names added after a `/`: `./reports + 'may'` is `./reports/may`. |
+
+To find out about the file itself (its size, when it changed, whether it is there), use `@file(./reports/may/summary.pdf)`, `@exists(...)` and `@is_folder(...)`.
 
 ## Date formats
 

@@ -2,7 +2,7 @@
 title: Team
 layout: _layout.html
 ---
-<let name="people" value="@read_json('data/people.json')" />
+<let name="people" value="@read_json(./data/people.json)" />
 
 # Our team ({ $people->count() } people)
 

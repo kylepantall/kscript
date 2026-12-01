@@ -430,6 +430,17 @@ namespace KScript.Syntax
         private ExprNode ParseUnary()
         {
             Token t = Peek();
+            // -5->abs() is 5: a minus written straight onto a number, with a method or field after it, is part of the
+            // number. -$x->abs() and - 5->abs() still negate what the method gives, and -5 ** 2 is still -25.
+            if (t.Is("-") && Peek(1) is { Kind: TokenKind.Number } number && number.Span.Start == t.Span.End
+                && (Peek(2).Is("->") || Peek(2).Is(".") || Peek(2).Is("?.")))
+            {
+                Advance();
+                Advance();
+                var literal = new LiteralNode { Kind = LiteralKind.Number, Value = number.Text, Span = number.Span };
+                var negative = new UnaryNode { Operator = "-", Operand = literal, Span = TextSpan.FromBounds(t.Span.Start, number.Span.End) };
+                return PowerOf(ParsePostfix(negative));
+            }
             if (t.Is("-") || t.Is("+"))
             {
                 Advance();
@@ -439,9 +450,10 @@ namespace KScript.Syntax
             return ParsePower();
         }
 
-        private ExprNode ParsePower()
+        private ExprNode ParsePower() => PowerOf(ParsePostfix(ParsePrimary()));
+
+        private ExprNode PowerOf(ExprNode b)
         {
-            ExprNode b = ParsePostfix(ParsePrimary());
             if (!Peek().Is("**"))
             {
                 return b;
@@ -714,6 +726,10 @@ namespace KScript.Syntax
                 case TokenKind.SlashPath:
                     Advance();
                     return new LiteralNode { Kind = LiteralKind.SlashPath, Value = t.Text, Span = t.Span, Template = SlashPathTemplate(t) };
+
+                case TokenKind.FilePath:
+                    Advance();
+                    return new LiteralNode { Kind = LiteralKind.FilePath, Value = t.Text, Span = t.Span, Template = SlashPathTemplate(t) };
 
                 case TokenKind.Variable:
                     Advance();

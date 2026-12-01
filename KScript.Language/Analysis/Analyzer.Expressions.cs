@@ -1158,6 +1158,18 @@ namespace KScript.Language.Analysis
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
                 return;
             }
+            // $path.extention, $when.hour on a duration: a native type's fields are all it has.
+            if (member.Name.Length > 0 && !target.Fields.ContainsKey(member.Name) && KScript.Metadata.NativeTypes.Get(target.Type) is { } native
+                && catalog.FieldsOf(target.Type) is var nativeFields && !(nativeFields?.ContainsKey(member.Name) ?? false)
+                && !catalog.GetMethods(member.Name, target.Type).Any(m => m.ReceiverType == target.Type))
+            {
+                TextSpan span = region.Source.ToSource(member.NameSpan);
+                IEnumerable<string> names = nativeFields?.Keys ?? Enumerable.Empty<string>();
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
+                    $"{char.ToUpperInvariant(native.WithArticle[0])}{native.WithArticle.Substring(1)} has no field '{member.Name}'." + (names.Any() ? $" Its fields are: {string.Join(", ", names)}." : $" {native.Name} has no fields."),
+                    SuggestFix(span, member.Name, names, n => n));
+                return;
+            }
             // $response.json: a method of the value, read as a field.
             if (member.Name.Length > 0 && !target.Fields.ContainsKey(member.Name) && catalog.FieldsOf(target.Type) is { Count: > 0 } builtIn && !builtIn.ContainsKey(member.Name)
                 && target.Type != KType.Type && catalog.GetMethods(member.Name, target.Type).Any(m => m.ReceiverType == target.Type))

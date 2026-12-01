@@ -4,7 +4,7 @@ A number is written as it reads: `42`, `3.5`, `-7`. Whole numbers stay exact how
 
 Number methods give a new number and never change a variable, so keep the result: `total = $total->round(digits: 2)`.
 
-Put a negative number in brackets before a method. `-5->abs()` reads as `-(5->abs())`, which is `-5`, while `(-5)->abs()` is `5`. A variable needs no brackets: `$change->abs()`.
+A minus written straight onto a number is part of it, so `-5->abs()` is `5`. With a variable, the minus applies to the whole chain: `-$change->abs()` is minus the size of the change, and `(-$change)->abs()` brackets it first.
 
 **Round:** [round](#-round) · [floor](#-floor) · [ceil](#-ceil) · [to_int](#-to_int)
 
@@ -22,7 +22,7 @@ Put a negative number in brackets before a method. `-5->abs()` reads as `-(5->ab
 change = 4 - 9
 echo $change          // -5
 echo $change->abs()   // 5 because the sign is dropped
-echo (-5)->abs()      // 5 because the brackets make -5 the number the method is called on
+echo -5->abs()        // 5 because -5 is one number, and its size is 5
 ```
 
 ## ->between()
@@ -44,7 +44,7 @@ echo $age->between(0, 17)    // false because 18 is past 17
 people = 23
 echo ($people / 4)->ceil()   // 6 because 23 / 4 is 5.75, and 5 tables of 4 would leave 3 people standing
 echo 6->ceil()               // 6 because it is already whole
-echo (-2.5)->ceil()          // -2 because up means towards the larger number
+echo -2.5->ceil()          // -2 because up means towards the larger number
 ```
 
 ## ->clamp()
@@ -53,7 +53,7 @@ echo (-2.5)->ceil()          // -2 because up means towards the larger number
 
 ```kscript
 echo 150->clamp(0, 100)   // 100 because 150 is above the top
-echo (-20)->clamp(0, 100) // 0 because -20 is below the bottom
+echo -20->clamp(0, 100) // 0 because -20 is below the bottom
 echo 42->clamp(0, 100)    // 42 because it is already in range
 ```
 
@@ -75,7 +75,7 @@ echo $lives   // 2
 budget = 20
 echo ($budget / 3)->floor()   // 6 because 20 / 3 is 6.67, and only 6 whole tickets at £3 fit in £20
 echo 3.99->floor()            // 3 because the decimals are always dropped downwards
-echo (-2.5)->floor()          // -3 because down means towards the smaller number
+echo -2.5->floor()          // -3 because down means towards the smaller number
 ```
 
 ## ->format()
@@ -106,7 +106,7 @@ echo $visits   // 42
 ```kscript
 echo 10->is_even()        // true
 echo 7->is_even()         // false because 7 leaves 1 over when shared into twos
-echo (-4)->is_even()      // true because negative numbers can be even too
+echo -4->is_even()      // true because negative numbers can be even too
 echo 2.5->is_even()       // false because it isn't a whole number
 ```
 
@@ -147,7 +147,7 @@ echo $wanted->min($in_stock)   // 10 because you can't sell more than the 10 the
 ```kscript
 echo 3.14159->round(digits: 2)   // 3.14 because the next digit, 1, rounds down
 echo 2.5->round()                // 3 because halfway rounds away from zero
-echo (-2.5)->round()             // -3 because halfway rounds away from zero on the negative side too
+echo -2.5->round()             // -3 because halfway rounds away from zero on the negative side too
 echo 9.996->round(digits: 2)     // 10 because 9.996 is nearer 10.00 than 9.99
 ```
 
@@ -177,8 +177,8 @@ echo $sent->timestamp()             // 1795996800 because ->timestamp() reverses
 
 ```kscript
 echo 9.99->to_int()      // 9 because the .99 is dropped, not rounded
-echo (-3.7)->to_int()    // -3 because the decimals are dropped, which moves towards zero
-echo (-3.7)->floor()     // -4 because ->floor() always goes down
+echo -3.7->to_int()    // -3 because the decimals are dropped, which moves towards zero
+echo -3.7->floor()     // -4 because ->floor() always goes down
 ```
 
 ## ->to_number()

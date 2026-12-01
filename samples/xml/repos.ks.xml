@@ -3,7 +3,7 @@
   <import package="KScript.IO" />
   <import path="types/repo.ks.xml" />
 
-  <let name="repos" value="@read_json('data/repos.json', as: Repo)" />
+  <let name="repos" value="@read_json(./data/repos.json, as: Repo)" />
   <for each="repo" in="$repos">
     <echo>$repo.label by $repo.owner.login, licence: { $repo.license ?? 'none' }</echo>
   </for>
