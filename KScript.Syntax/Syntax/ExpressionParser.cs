@@ -1037,7 +1037,7 @@ namespace KScript.Syntax
                 {
                     break;
                 }
-                Advance();
+                TrailingComma(Advance(), ")");
             }
             Expect(")", "to close the lambda's parameters");
             if (Peek().Is("{"))
@@ -1164,7 +1164,7 @@ namespace KScript.Syntax
                 {
                     break;
                 }
-                Advance();
+                TrailingComma(Advance(), "]");
             }
             Token close = Expect("]", "to close the list");
             list.Span = TextSpan.FromBounds(open.Span.Start, Math.Max(close.Span.End, lastEnd));
@@ -1194,7 +1194,7 @@ namespace KScript.Syntax
                 {
                     break;
                 }
-                Advance();
+                TrailingComma(Advance(), closing);
             }
             Token close = Expect(closing, closing == "}" ? "to close the map" : "to close the type arguments");
             map.Span = TextSpan.FromBounds(open.Span.Start, Math.Max(close.Span.End, lastEnd));
@@ -1240,10 +1240,7 @@ namespace KScript.Syntax
                 {
                     break;
                 }
-                Token comma = Advance();
-                // f(a, b,) on one line: a trailing comma only follows the last argument of a list written one per line.
-                if (Peek().Is(")") && lexer.Text.IndexOf('\n', comma.Span.End, Peek().Span.Start - comma.Span.End) < 0)
-                    CommaError(comma.Span, Commas.Trailing);
+                TrailingComma(Advance(), ")");
             }
 
             Token close = Peek();
@@ -1336,6 +1333,17 @@ namespace KScript.Syntax
             {
                 index++;
             }
+        }
+
+        /// <summary>
+        /// <c>f(a, b,)</c>, <c>fn(a,) =&gt;</c>, <c>[1, 2,]</c>, <c>{ a: 1, }</c> on one line: a trailing comma only follows the
+        /// last item of a list written one per line, so before its closing bracket on the same line it is an error.
+        /// </summary>
+        private void TrailingComma(Token comma, string closing)
+        {
+            // The error runs to the bracket, so the caret after a space (fn(a, ‸)) is on it and its fix takes the space too.
+            if (Peek().Is(closing) && lexer.Text.IndexOf('\n', comma.Span.End, Peek().Span.Start - comma.Span.End) < 0)
+                CommaError(TextSpan.FromBounds(comma.Span.Start, Peek().Span.Start), Commas.Trailing);
         }
 
         /// <summary>A comma out of place: the error comes with a fix that removes it.</summary>

@@ -82,7 +82,7 @@ namespace KScript.Language.Tests
         [InlineData("1..$n + 1", "(.. 1 (+ $n 1))")]
         // Lists and maps
         [InlineData("[]", "[]")]
-        [InlineData("[1, 2, 3,]", "[1 2 3]")]
+        [InlineData("[\n  1,\n  2,\n  3,\n]", "[1 2 3]")]
         [InlineData("{ name: 'Joan', age: 82 }", "{name:'Joan' age:82}")]
         [InlineData("{ 'quoted key': 1 }", "{quoted key:1}")]
         [InlineData("[{ a: [1] }]", "[{a:[1]}]")]

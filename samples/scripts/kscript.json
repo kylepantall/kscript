@@ -1,3 +1,6 @@
 {
-  "name": "samples"
+  "name": "samples",
+  // Mistakes kept on purpose, so the tests can say what kscript check and the run report about them.
+  "lint": { "exclude": ["tests/mistakes/*.kscript"] },
+  "format": { "exclude": ["tests/mistakes/trailing-commas.kscript"] }
 }

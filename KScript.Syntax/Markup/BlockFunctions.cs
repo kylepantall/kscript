@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace KScript.Syntax.Markup
 {
     /// <summary>
@@ -12,6 +14,25 @@ namespace KScript.Syntax.Markup
 
         /// <summary>A block function written where there are no statements to read: an XML attribute or a text template.</summary>
         public const string OnlyInCode = "A fn block { } holds statements, so it works in .kscript files. Here, " + Instead;
+
+        /// <summary>
+        /// True when a block function's body gives a value: a <c>return</c> with a value somewhere in it, not counting the
+        /// returns of the block functions nested inside it, or a <c>throw</c>. <c>by: fn(item) { }</c> gives null for every item.
+        /// </summary>
+        public static bool GivesValue(MarkupElement body) =>
+            body.Children.OfType<MarkupElement>().Any(e => e.Name switch
+            {
+                "return" => !string.IsNullOrWhiteSpace(e.GetAttributeValue("value")),
+                // A block that stops with an error (fn(n) { throw ... }) never gets to give null.
+                "throw" => true,
+                "fn" => false,
+                _ => GivesValue(e),
+            });
+
+        /// <summary>The one wording for a block function that never gives a value where its call uses what it gives.</summary>
+        public static string NoValue(string parameter, MarkupElement body) =>
+            (!body.Children.OfType<MarkupElement>().Any() ? "This fn block is empty" : "This fn block never returns a value")
+            + $", so it gives null each time it is called, and '{parameter}' uses what it gives. Return a value: fn(item) {{ return ... }}, or write fn(item) => value.";
 
         /// <summary>
         /// True when the <c>{</c> at <paramref name="brace"/> opens a block function's body: <c>fn(params)</c>, on the same

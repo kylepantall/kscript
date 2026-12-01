@@ -1,0 +1,9 @@
+// A trailing comma only follows the last item of a list written one per line.
+// Each line below has one before its closing bracket on the same line.
+rolls = [4, 6, 6, 2]
+fn label(name,) => $name
+echo $rolls->common(1, by: fn(roll,) => $roll)
+echo $rolls->map(fn(roll , ) => $roll)
+echo [1, 2,]
+echo { size: 1, }
+echo $rolls->take(2,)

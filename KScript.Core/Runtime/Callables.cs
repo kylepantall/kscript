@@ -153,11 +153,14 @@ namespace KScript.Runtime
         /// <c>fn(n) { statements }</c>: runs the block's statements in the function's own scope. Its result is what
         /// <c>return</c> gives, or null when it ends without one.
         /// </summary>
+        /// <summary>The statements of a block function (<c>fn(n) { ... }</c>), or null for <c>fn(n) =&gt; value</c> or a block it can't find.</summary>
+        internal MarkupElement BlockBody =>
+            Node.Body is FunctionBlockNode block && Context.ToSource(block.Span.Start) is int at ? Context.Module?.Document?.FunctionBlockAt(at) : null;
+
         private object RunBlock(Interpreter interpreter, FunctionBlockNode block, Scope scope)
         {
             Module module = Context.Module;
-            int? open = Context.ToSource(block.Span.Start);
-            MarkupElement body = open is int at ? module?.Document?.FunctionBlockAt(at) : null;
+            MarkupElement body = BlockBody;
             if (body == null)
             {
                 throw new KScriptException(BlockFunctions.OnlyInCode, ErrorTypes.Syntax);

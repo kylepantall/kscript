@@ -68,7 +68,7 @@ public class AITests
     public void A_fake_model_needs_a_list_or_a_function_and_says_when_it_runs_out()
     {
         var error = Assert.Throws<KScriptException>(() => Run(new FakeModel(), "<do>@fake_llm('Paris')</do>"));
-        Assert.Contains("a list of answers, or a function", error.Message);
+        Assert.Contains("The 'replies' argument needs a list or a function", error.Message);
         error = Assert.Throws<KScriptException>(() => Run(new FakeModel(), "<do>@fake_llm([])</do><echo>{ @llm('Hello?') }</echo>"));
         Assert.Equal("AI", error.Type);
         Assert.Contains("The last prompt was: Hello?", error.Message);

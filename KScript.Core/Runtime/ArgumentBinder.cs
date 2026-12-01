@@ -1,5 +1,6 @@
 using KScript.Metadata;
 using KScript.Syntax.Text;
+using KScript.Syntax.Markup;
 
 namespace KScript.Runtime
 {
@@ -155,10 +156,18 @@ namespace KScript.Runtime
                 object value = Values.Unwrap(call.Args[i]);
                 if (parameter.TypeConstraint != TypeArgumentConstraint.None && (value != null || !parameter.Optional))
                     Shapes.CheckTypeArgument(call, parameter, value);
+                // least: { } for a bool, count: fn() => 1 for a number: the core's one rule, which the editor also reports.
+                if (!info.KeepsArgumentsAsGiven && !parameter.Variadic && parameter.Values.Count == 0 && parameter.FunctionSignature == null && value != null
+                    && ArgumentKinds.Problem(parameter.Type, Values.TypeOf(value), value as string) is string problem)
+                    throw call.Error(ArgumentKinds.Message(parameter.Name, problem, parameter.Type), ErrorTypes.Type);
+                // ->map(fn(n) { }) uses what the block gives, so a block that never returns a value is a mistake; ->each() doesn't.
+                if (value is Lambda { BlockBody: MarkupElement body } && info.Kind == CallableKind.Method && !info.IgnoresCallbackResult && !BlockFunctions.GivesValue(body))
+                    throw call.Error(BlockFunctions.NoValue(parameter.Name, body), ErrorTypes.Type);
                 if (parameter.FunctionSignature is Signature contract && (value != null || !parameter.Optional))
                 {
                     if (value is not ICallable handler)
-                        throw call.Error($"'{parameter.Name}' needs a function that accepts {contract.FunctionLabel}.", ErrorTypes.Type);
+                        throw call.Error(ArgumentKinds.Message(parameter.Name,
+                            ArgumentKinds.Problem(KType.Fn, Values.TypeOf(value), value as string) ?? $"a function, but got {Values.Describe(value)}", KType.Fn), ErrorTypes.Type);
                     Signature supplied = handler switch
                     {
                         UserFunction user => user.PositionalSignature,

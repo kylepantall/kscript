@@ -38,14 +38,6 @@ describe(name: 'Block functions') {
     expect($shortest_first, same: ['fig', 'pear', 'banana'])
   }
 
-  test(name: 'a block without return gives null') {
-    results = ['a']->map(fn(letter) {
-      shouted = $letter->upper()
-      echo $shouted
-    })
-    expect($results, same: [null])
-  }
-
   test(name: 'the block sees and changes the variables around it') {
     seen = 0
     ['x', 'y', 'z']->each(fn(letter) {

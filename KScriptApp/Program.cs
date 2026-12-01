@@ -505,6 +505,8 @@ namespace KScript
         /// </summary>
         public int Run(string[] args)
         {
+            // @check_script() in tests asks the same checker kscript check uses.
+            KScript.Testing.ScriptChecks.Checker = KScript.LanguageServer.ProjectChecker.ProblemsAsValues;
             GlobalOptions options;
             try
             {
