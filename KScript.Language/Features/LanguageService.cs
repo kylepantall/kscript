@@ -58,7 +58,9 @@ namespace KScript.Language.Features
             {
                 // A .kscript statement has no closing '>': a value that ends the line (a: |) is still inside it.
                 bool inStart = offset > e.StartTagSpan.Start && (offset < e.StartTagSpan.End || (offset == e.StartTagSpan.End
-                    && (!e.StartTagClosed || (code && e.Attributes.Any(a => a.Value.SourceSpan.End == offset)))));
+                    && (!e.StartTagClosed || (code && e.Attributes.Any(a => a.Value.SourceSpan.End == offset)))))
+                    // Inside a block function's { } the caret is in one of its statements, not in this one's expression.
+                    && !e.FunctionBlocks.Any(b => b.ContentSpan.Start <= offset && offset <= b.ContentSpan.End);
                 if (inStart)
                 {
                     c.TagElement = e;

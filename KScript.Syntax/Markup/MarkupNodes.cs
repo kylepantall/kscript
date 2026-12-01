@@ -171,6 +171,16 @@ namespace KScript.Syntax.Markup
         public List<MarkupAttribute> Attributes { get; } = new List<MarkupAttribute>();
         public List<MarkupNode> Children { get; } = new List<MarkupNode>();
 
+        /// <summary>
+        /// The bodies of block functions written in this element's expressions (<c>total = $nums->map(fn(n) { ... })</c>):
+        /// each a <c>&lt;fn&gt;</c> element whose parent is this one. They are not <see cref="Children"/>, so they
+        /// don't run as statements; see <see cref="MarkupDocument.FunctionBlocks"/>.
+        /// </summary>
+        public List<MarkupElement> FunctionBlocks { get; } = new List<MarkupElement>();
+
+        /// <summary>True for the body of a block function (<c>fn(n) { ... }</c>): a nameless &lt;fn&gt; in its statement's <see cref="FunctionBlocks"/>.</summary>
+        public bool IsFunctionBlock { get; internal set; }
+
         /// <summary>The start tag, from '&lt;' to '&gt;' (or as far as it got if unfinished).</summary>
         public TextSpan StartTagSpan { get; internal set; }
 
@@ -277,6 +287,22 @@ namespace KScript.Syntax.Markup
 
         public IEnumerable<MarkupElement> RootElements => Children.OfType<MarkupElement>();
 
+        /// <summary>
+        /// The bodies of the block functions written inside expressions (<c>->map(fn(n) { ... })</c>), by the offset
+        /// of their <c>{</c>. Each is a <c>&lt;fn&gt;</c> element whose children are the block's statements. It is
+        /// not one of its statement's <see cref="MarkupElement.Children"/>, so nothing runs it as a statement: it runs
+        /// when the function is called, and the analyzer walks it where the function is written. Its statement holds
+        /// it in <see cref="MarkupElement.FunctionBlocks"/>.
+        /// </summary>
+        public IReadOnlyDictionary<int, MarkupElement> FunctionBlocks => functionBlocks;
+
+        private readonly Dictionary<int, MarkupElement> functionBlocks = new Dictionary<int, MarkupElement>();
+
+        /// <summary>The block function's body whose <c>{</c> is at this offset, or null.</summary>
+        public MarkupElement FunctionBlockAt(int open) => functionBlocks.GetValueOrDefault(open);
+
+        internal void AddFunctionBlock(int open, MarkupElement block) => functionBlocks[open] = block;
+
         public IEnumerable<MarkupNode> DescendantNodes()
         {
             Stack<IEnumerator<MarkupNode>> stack = new Stack<IEnumerator<MarkupNode>>();
@@ -292,7 +318,8 @@ namespace KScript.Syntax.Markup
                 yield return it.Current;
                 if (it.Current is MarkupElement e)
                 {
-                    stack.Push(e.Children.GetEnumerator());
+                    // The bodies of block functions in its expressions come after its children.
+                    stack.Push(e.FunctionBlocks.Count == 0 ? e.Children.GetEnumerator() : e.Children.Concat(e.FunctionBlocks).GetEnumerator());
                 }
             }
         }
@@ -306,7 +333,10 @@ namespace KScript.Syntax.Markup
             IEnumerable<MarkupNode> level = Children;
             while (true)
             {
-                MarkupElement next = level.OfType<MarkupElement>().FirstOrDefault(e => offset > e.Span.Start && (offset < e.Span.End || (e.Span.End == Source.Length && offset == Source.Length)));
+                // A block function's body is inside its statement, so the innermost element can be one of its statements.
+                IEnumerable<MarkupElement> candidates = found?.FunctionBlocks.Count > 0
+                    ? found.FunctionBlocks.Concat(level.OfType<MarkupElement>()) : level.OfType<MarkupElement>();
+                MarkupElement next = candidates.FirstOrDefault(e => offset > e.Span.Start && (offset < e.Span.End || (e.Span.End == Source.Length && offset == Source.Length)));
                 if (next == null)
                 {
                     return found;

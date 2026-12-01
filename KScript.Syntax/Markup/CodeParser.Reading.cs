@@ -26,6 +26,12 @@ namespace KScript.Syntax.Markup
                     SkipQuoted(c);
                     continue;
                 }
+                if (c == 'f' && FunctionBlockAhead() is (int paramsStart, int paramsEnd, int open))
+                {
+                    // fn(n) { statements }: the block is read as statements, and the expression goes on after its }.
+                    ParseFunctionBlock(paramsStart, paramsEnd, open);
+                    continue;
+                }
                 if (c == '`' && StringBlock.Read(text, pos) is StringBlock block)
                 {
                     // A ``` block: its lines are its own; the expression lexer reads it as a string.
@@ -153,6 +159,66 @@ namespace KScript.Syntax.Markup
                 end--;
             }
             return (start, end);
+        }
+
+        /// <summary>
+        /// At <c>fn(params) {</c> inside an expression: where the parameters start and end, and where the <c>{</c> is.
+        /// Null anywhere else, <c>fn(n) =&gt;</c> included.
+        /// </summary>
+        private (int ParamsStart, int ParamsEnd, int Open)? FunctionBlockAhead()
+        {
+            if (pos + 2 >= text.Length || text[pos + 1] != 'n' || Lexer.IsIdentChar(text[pos + 2])) return null;
+            // Not part of a longer name, $fn, .fn, @fn or ->fn.
+            if (pos > 0 && (Lexer.IsIdentChar(text[pos - 1]) || text[pos - 1] is '$' or '.' or '@' || pos > 1 && text[pos - 2] == '-' && text[pos - 1] == '>')) return null;
+            int p = pos + 2;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            if (p >= text.Length || text[p] != '(') return null;
+            int paramsStart = ++p, depth = 1;
+            while (p < text.Length && depth > 0)
+            {
+                char c = text[p];
+                if (c is '\n' or '\'' or '"') return null;
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                p++;
+            }
+            if (depth > 0) return null;
+            int paramsEnd = p - 1;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            if (p >= text.Length || text[p] != '{') return null;
+            while (paramsStart < paramsEnd && char.IsWhiteSpace(text[paramsStart])) paramsStart++;
+            while (paramsEnd > paramsStart && char.IsWhiteSpace(text[paramsEnd - 1])) paramsEnd--;
+            return (paramsStart, paramsEnd, p);
+        }
+
+        /// <summary>
+        /// Reads <c>fn(params) { statements }</c> into a <c>&lt;fn&gt;</c> element kept in the document's function blocks
+        /// (<see cref="MarkupDocument.FunctionBlocks"/>), not in the tree, and leaves pos after its <c>}</c>.
+        /// </summary>
+        private void ParseFunctionBlock(int paramsStart, int paramsEnd, int open)
+        {
+            int start = pos;
+            MarkupElement e = new MarkupElement
+            {
+                Name = "fn",
+                NameSpan = new TextSpan(start, 2),
+                StartTagClosed = true,
+                Span = new TextSpan(start, 0),
+                IsFunctionBlock = true,
+            };
+            if (paramsEnd > paramsStart)
+            {
+                AddRawAttribute(e, "params", TextSpan.FromBounds(paramsStart, paramsEnd));
+            }
+            pos = open;
+            MarkupElement target = commentTarget;
+            StringBuilder doc = pendingDoc;
+            pendingDoc = null;
+            ParseBlock(e);
+            commentTarget = target;
+            pendingDoc = doc;
+            Finish(e, start);
+            document.AddFunctionBlock(open, e);
         }
 
         private bool NamedOptionAfterComma()

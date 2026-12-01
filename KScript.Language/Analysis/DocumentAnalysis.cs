@@ -216,8 +216,18 @@ namespace KScript.Language.Analysis
         public Dictionary<string, TextSpan> Inputs { get; } = new Dictionary<string, TextSpan>(StringComparer.Ordinal);
 
         /// <summary>The innermost expression region containing the offset.</summary>
-        public ExpressionRegion RegionAt(int offset) =>
-            Regions.Where(r => r.SourceSpan.Contains(offset)).OrderBy(r => r.SourceSpan.Length).FirstOrDefault();
+        public ExpressionRegion RegionAt(int offset) => InnermostRegion(r => r.SourceSpan.Contains(offset), offset);
+
+        /// <summary>
+        /// The smallest region that <paramref name="holds"/> the offset. Inside a block function's <c>{ }</c> the
+        /// region is one of its statements', never the expression the block is written in.
+        /// </summary>
+        public ExpressionRegion InnermostRegion(Func<ExpressionRegion, bool> holds, int offset) =>
+            Regions.Where(r => holds(r) && !InFunctionBlock(r, offset)).OrderBy(r => r.SourceSpan.Length).FirstOrDefault();
+
+        /// <summary>True when the offset is inside the { } of a block function written in the region's expression.</summary>
+        private static bool InFunctionBlock(ExpressionRegion region, int offset) =>
+            region.Element?.FunctionBlocks.Any(b => b.ContentSpan.Start <= offset && offset <= b.ContentSpan.End) == true;
 
         /// <summary>The symbol reference (or declaration) under the offset.</summary>
         public SymbolReference ReferenceAt(int offset)

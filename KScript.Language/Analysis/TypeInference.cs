@@ -3,6 +3,7 @@ using KScript.Language.Catalog;
 using KScript.Syntax;
 using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
+using KScript.Syntax.Markup;
 
 namespace KScript.Language.Analysis
 {
@@ -93,6 +94,24 @@ namespace KScript.Language.Analysis
         private static TextSpan VariableNameSpan(VariableNode v, ExpressionRegion region) => region.Source.ToSource(v.NameSpan);
 
         /// <summary>The shape of an expression's value, as far as it can be told from the source.</summary>
+        /// <summary>
+        /// What a function gives back: its expression's type, or for a block function (<c>fn(n) { ... }</c>) the type of
+        /// the first of its own <c>return</c> values the editor can tell.
+        /// </summary>
+        public TypeShape LambdaResult(LambdaNode lambda, ExpressionRegion region)
+        {
+            if (lambda.Body is not FunctionBlockNode block) return Infer(lambda.Body, region);
+            MarkupElement body = result.Markup.FunctionBlockAt(region.Source.ToSource(block.Span.Start));
+            if (body == null) return TypeShape.Unknown;
+            foreach (ExpressionRegion returned in result.Regions.Where(r => r.Element is { Name: "return" } e && r.Attribute?.Name == "value"
+                && ReferenceEquals(e.Ancestors().FirstOrDefault(a => a.Name == "fn"), body) && r.Parse?.Root != null))
+            {
+                TypeShape shape = Infer(returned.Parse.Root, returned);
+                if (shape.Type != KType.Any) return shape;
+            }
+            return TypeShape.Unknown;
+        }
+
         public TypeShape Infer(ExprNode node, ExpressionRegion region)
         {
             if (node is IdentifierNode or BinaryNode && result.MoneyLiterals.ContainsKey(region.Source.ToSource(node.Span)))
@@ -251,7 +270,7 @@ namespace KScript.Language.Analysis
                     // ->map(fn(p) => $p.name) is a list of whatever the lambda returns.
                     if (receiver.Type == KType.List && m.Name == "map" && m.Arguments.Count == 1 && m.Arguments[0].Value is LambdaNode lambda)
                     {
-                        TypeShape item = Infer(lambda.Body, region);
+                        TypeShape item = LambdaResult(lambda, region);
                         return item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
                     }
                     return InferMethod(m.Name, receiver, m.Arguments, region);

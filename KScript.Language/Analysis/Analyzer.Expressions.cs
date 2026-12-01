@@ -937,7 +937,28 @@ namespace KScript.Language.Analysis
                 inner.Declare(symbol, span.Start);
                 declared.Add(symbol);
             }
+            if (lambda.Body is FunctionBlockNode block)
+            {
+                AnalyzeFunctionBlock(block, region, inner);
+                return;
+            }
             AnalyzeExpr(lambda.Body, region, inner, ExprContext.Value);
+        }
+
+        /// <summary>
+        /// <c>fn(n) { statements }</c>: the block's statements are walked here, where the function is written, so they
+        /// see its parameters with the types the call gives them (<c>$n</c> is a number in <c>$nums->map(...)</c>).
+        /// </summary>
+        private void AnalyzeFunctionBlock(FunctionBlockNode block, ExpressionRegion region, Scope parameters)
+        {
+            TextSpan span = region.Source.ToSource(block.Span);
+            MarkupElement body = result.Markup.FunctionBlockAt(span.Start);
+            if (body == null)
+            {
+                Report(new TextSpan(span.Start, 1), DiagnosticSeverity.Error, DiagnosticCodes.ExpressionSyntax, BlockFunctions.OnlyInCode);
+                return;
+            }
+            WalkChildren(body.Children, new Scope(parameters, body.ContentSpan), markupMode: false);
         }
 
         private void CheckMethod(string name, TextSpan nameSpan, TypeShape receiver, int count, bool pipe, IReadOnlyList<ArgumentNode> args = null, ExpressionRegion region = null)

@@ -285,7 +285,19 @@ namespace KScript.Syntax
         /// <summary>True when the whole function is <c>.name</c> and nothing after it, so it can stand for a single word.</summary>
         public bool IsBareDot => DotName != null && Body is MemberNode { Target: VariableNode { Name: ExpressionParser.ItemParameter } };
 
+        /// <summary>True for <c>fn(n) { statements }</c>, whose body is a <see cref="FunctionBlockNode"/>.</summary>
+        public bool IsBlock => Body is FunctionBlockNode;
+
         public override IEnumerable<ExprNode> Children => Parameters.Cast<ExprNode>().Append(Body);
+    }
+
+    /// <summary>
+    /// The <c>{ ... }</c> of a block function, <c>fn(n) { doubled = $n * 2; return $doubled }</c>: the body of its
+    /// <see cref="LambdaNode"/>. Its statements are read by the .kscript parser into
+    /// <see cref="Markup.MarkupDocument.FunctionBlocks"/>, found by the source offset of this node's <c>{</c>.
+    /// </summary>
+    public sealed class FunctionBlockNode : ExprNode
+    {
     }
 
     public sealed class ListNode : ExprNode

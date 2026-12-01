@@ -67,6 +67,8 @@ namespace KScript.Language.Formatting
             State state = State.Code;
             Stack<int> open = new Stack<int>();
             int expressionDepth = 0;
+            // The expression depth outside each block function being read, put back at its }.
+            Stack<int> outerDepths = new Stack<int>();
             bool markedThrowPayloads = false;
             bool armOpen = false; // inside a match block, before the => of the arm being read
             for (int i = 0; i < text.Length; i++)
@@ -153,9 +155,16 @@ namespace KScript.Language.Formatting
                         }
                         else if (c == '(' || c == '[' || c == '{')
                         {
-                            bool block = c == '{' && expressionDepth == 0 && !s.ThrowPayload[i] && OpensBlock(s, text, i);
+                            // fn(n) { ... } inside an expression opens statements again, as a block does.
+                            bool body = c == '{' && BlockFunctions.OpensBody(text, i);
+                            bool block = c == '{' && (body || expressionDepth == 0 && !s.ThrowPayload[i] && OpensBlock(s, text, i));
                             s.IsBlock[i] = block;
-                            s.IsMatch[i] = block && OpensMatch(text, i);
+                            s.IsMatch[i] = block && !body && OpensMatch(text, i);
+                            if (body)
+                            {
+                                outerDepths.Push(expressionDepth);
+                                expressionDepth = 0;
+                            }
                             if (!block) expressionDepth++;
                             open.Push(i);
                             armOpen = s.IsMatch[i];
@@ -167,6 +176,7 @@ namespace KScript.Language.Formatting
                             s.Match[i] = o;
                             s.IsBlock[i] = s.IsBlock[o];
                             if (!s.IsBlock[o]) expressionDepth--;
+                            else if (BlockFunctions.OpensBody(text, o) && outerDepths.Count > 0) expressionDepth = outerDepths.Pop();
                             s.InExpression[i] = expressionDepth > 0;
                             if (s.IsBlock[o]) armOpen = open.Count > 0 && s.IsMatch[open.Peek()];
                         }
