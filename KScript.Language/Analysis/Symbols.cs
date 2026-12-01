@@ -336,6 +336,13 @@ namespace KScript.Language.Analysis
 
         public string Description { get; internal set; }
 
+        /// <summary>
+        /// A declared type's description: its doc text, then its body as a kscript code block, one field per line, so
+        /// hovers and suggestions show it formatted. Models, types, jobs and errors all describe themselves this way.
+        /// </summary>
+        internal static string DeclarationDescription(string description, string code) =>
+            (description != null ? description + "\n\n" : string.Empty) + "```kscript\n" + code + "\n```";
+
         /// <summary>The description read as a doc comment (summary, @param, @returns, @example, @deprecated), or null.</summary>
         public DocComment Doc => DocComment.Parse(Description);
 
