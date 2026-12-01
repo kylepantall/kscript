@@ -1,6 +1,6 @@
 // Whole scripts can be tested too: @run_script runs one on its own and returns
 // its output and exit code.
-test(name: "oldest.kscript finds Joan") {
+test(name: 'oldest.kscript finds Joan') {
   result = @run_script('../oldest.kscript')
   expect($result.code, equals: 0)
   expect(
@@ -9,13 +9,13 @@ test(name: "oldest.kscript finds Joan") {
   )
 }
 
-test(name: "imports.kscript prints the slug twice") {
+test(name: 'imports.kscript prints the slug twice') {
   result = @run_script('../imports.kscript')
   expect($result.output->lines(), count: 2)
   expect($result.output, contains: 'hello-world')
 }
 
-describe(name: "a shopping cart") {
+describe(name: 'a shopping cart') {
   cart = []
   fn add(item: string) {
     cart = $cart->push($item)
@@ -25,23 +25,23 @@ describe(name: "a shopping cart") {
     cart = ['apple']
   }
 
-  test(name: "starts with one item") {
+  test(name: 'starts with one item') {
     expect($cart, count: 1)
   }
 
-  test(name: "adds items") {
+  test(name: 'adds items') {
     @add('pear')
     expect($cart, equals: ['apple', 'pear'])
   }
 
-  test(name: "rejects an empty item") {
-    expect_error(type: Validation, contains: "empty", as: err) {
+  test(name: 'rejects an empty item') {
+    expect_error(type: Validation, contains: 'empty', as: err) {
       throw Validation "An item can't be empty"
     }
     expect($err.type, equals: 'Validation')
   }
 
-  test(name: "prints the cart") {
+  test(name: 'prints the cart') {
     capture(into: out) {
       for item in $cart {
         echo "- {$item}"

@@ -182,7 +182,7 @@ namespace KScript.Language.Tests
             const string window = """
                 import KScript.UI
 
-                Window(title: "Flip") {
+                Window(title: 'Flip') {
                   open = false
                   label = 'x'
 

@@ -2,8 +2,8 @@
 // tests/strings.test.kscript
 import "../lib/strings.kscript"
 
-describe(name: "slugify") {
-  test(name: "lower-cases and joins words with dashes") {
+describe(name: 'slugify') {
+  test(name: 'lower-cases and joins words with dashes') {
     expect(@slugify('Hello World'), equals: 'hello-world')
   }
 
@@ -19,8 +19,8 @@ describe(name: "slugify") {
 }
 
 // @titlecase is deprecated: the method it names is what new code calls.
-describe(name: "upper") {
-  test(name: "upper-cases") {
+describe(name: 'upper') {
+  test(name: 'upper-cases') {
     expect('abc'->upper(), equals: 'ABC')
   }
 }

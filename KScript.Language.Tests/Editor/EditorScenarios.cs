@@ -196,8 +196,8 @@ namespace KScript.Language.Tests.Editor
 
             // Routes, views and settings.
             S("route-path-parameter-offers", Routes, "/posts/{author}, to: @posts.index", "/posts/{‸}, to: @posts.index", ShowsAfterTyping("{", "author")),
-            S("route-methods-offer", Routes, "Get(path: /posts/{author}, to: @posts.index, name: \"posts\")", "Route(path: /p/{author}, methods: [get, ‸], to: @posts.index)", ShowsAfterTyping(" ", "post", "put")),
-            S("route-methods-check", Routes, "Get(path: /posts/{author}, to: @posts.index, name: \"posts\")", "Route(path: /p/{author}, methods: [gte‸], to: @posts.index)", ReportsError("'gte' isn't a valid methods")),
+            S("route-methods-offer", Routes, "Get(path: /posts/{author}, to: @posts.index, name: 'posts')", "Route(path: /p/{author}, methods: [get, ‸], to: @posts.index)", ShowsAfterTyping(" ", "post", "put")),
+            S("route-methods-check", Routes, "Get(path: /posts/{author}, to: @posts.index, name: 'posts')", "Route(path: /p/{author}, methods: [gte‸], to: @posts.index)", ReportsError("'gte' isn't a valid methods")),
             S("view-name-offered-bare", Controller, "@view('posts', data: { author: $author, posts: @posts.list($author) })", "@view(‸)", ShowsAfterTyping("(", "posts")),
             S("env-names-offered", Controller, "  found = @posts.find($author, $id)", "  key = @env('‸')\n  echo $key\n  found = @posts.find($author, $id)", ShowsAfterTyping("'", "DATABASE_URL", "APP_KEY")),
             Script("document-paper-in-quotes", "import KScript.Document\n\nDocument(paper: '‸', title: \"T\", to: \"a.pdf\") {\n}", ShowsAfterTyping("'", "a4", "letter")),

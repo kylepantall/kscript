@@ -237,6 +237,9 @@ namespace KScript.Syntax
         /// <summary>A reference in a .kscript double-quoted string should be enclosed in interpolation braces.</summary>
         public const string BareStringInterpolation = "KS6019";
 
+        /// <summary>Text in "double quotes" with nothing in it to fill in; text kept as written goes in 'single quotes'.</summary>
+        public const string PlainTextQuotes = "KS6020";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

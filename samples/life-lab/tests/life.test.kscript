@@ -1,14 +1,14 @@
 // Tests for the shared rules. Run with: kscript test samples/life-lab
 import "../lib/life.kscript"
 
-describe(name: "grids") {
-  test(name: "blank grids are empty") {
+describe(name: 'grids') {
+  test(name: 'blank grids are empty') {
     g = @blank(width: 4, height: 3)
     expect($g, equals: ['....', '....', '....'])
     expect(@population($g), equals: 0)
   }
 
-  test(name: "toggle flips one cell and leaves the original alone") {
+  test(name: 'toggle flips one cell and leaves the original alone') {
     g = @blank(width: 3, height: 3)
     t = @toggle($g, x: 1, y: 2)
     expect($t, equals: ['...', '...', '.O.'])
@@ -16,14 +16,14 @@ describe(name: "grids") {
     expect(@population($g), equals: 0)
   }
 
-  test(name: "patterns are centred") {
+  test(name: 'patterns are centred') {
     expect(
       @place(@blank(width: 5, height: 5), rows: ['OOO']),
       equals: ['.....', '.....', '.OOO.', '.....', '.....']
     )
   }
 
-  test(name: "cells placed off the edge are dropped") {
+  test(name: 'cells placed off the edge are dropped') {
     expect(
       @place(
         @blank(width: 3, height: 2),
@@ -35,14 +35,14 @@ describe(name: "grids") {
     )
   }
 
-  test(name: "grids print as text") {
+  test(name: 'grids print as text') {
     expect(
       @to_text(['O.', '.O'], alive: '#', dead: '-'),
       equals: '#-' + @char_of(10) + '-#'
     )
   }
 
-  test(name: "the .cells format is read, comments and all") {
+  test(name: 'the .cells format is read, comments and all') {
     nl = @char_of(10)
     expect(
       @parse_cells('!Name: glider' + $nl + '.O' + $nl + '..*' + $nl + 'ooo'),
@@ -50,21 +50,21 @@ describe(name: "grids") {
     )
   }
 
-  test(name: "an empty pattern is an error") {
+  test(name: 'an empty pattern is an error') {
     expect_error(type: Pattern) {
       @parse_cells('!just a comment')
     }
   }
 
-  test(name: "every built-in pattern fits a 40 by 24 board") {
+  test(name: 'every built-in pattern fits a 40 by 24 board') {
     for name in $patterns->keys() {
       @assert(@population(@pattern_world($name, width: 40, height: 24).grid) > 0)
     }
   }
 }
 
-describe(name: "rules") {
-  test(name: "neighbours count the 8 cells around, wrapping or not") {
+describe(name: 'rules') {
+  test(name: 'neighbours count the 8 cells around, wrapping or not') {
     g = ['O..', '...', '..O']
     expect(@neighbours($g, x: 1, y: 1), equals: 2)
     expect(@neighbours($g, x: 0, y: 0, wrap: false), equals: 0)
@@ -90,14 +90,14 @@ describe(name: "rules") {
       }
     }
 
-  test(name: "a blinker flips between a row and a column") {
+  test(name: 'a blinker flips between a row and a column') {
     row = ['.....', '.....', '.OOO.', '.....', '.....']
     col = ['.....', '..O..', '..O..', '..O..', '.....']
     expect(@next_generation($row), equals: $col)
     expect(@next_generation($col), equals: $row)
   }
 
-  test(name: "a glider moves one cell diagonally every 4 generations") {
+  test(name: 'a glider moves one cell diagonally every 4 generations') {
     w = @pattern_world('glider', width: 8, height: 8)
     moved = @advance($w, generations: 4)
     expect(
@@ -112,7 +112,7 @@ describe(name: "rules") {
     expect($moved.generation, equals: 4)
   }
 
-  test(name: "with walls, life at the edge dies instead of wrapping") {
+  test(name: 'with walls, life at the edge dies instead of wrapping') {
     g = ['O..', 'O..', 'O..']
     expect(@population(@next_generation($g, wrap: true)), equals: 9)
     expect(
@@ -122,8 +122,8 @@ describe(name: "rules") {
   }
 }
 
-describe(name: "worlds") {
-  test(name: "flip takes the column,row a board button sends") {
+describe(name: 'worlds') {
+  test(name: 'flip takes the column,row a board button sends') {
     w = @flip(@new_world(@blank(width: 3, height: 3)), where: '2,0')
     expect($w.grid, equals: ['..O', '...', '...'])
     expect(@flip($w, where: 'nonsense'), equals: $w)
@@ -131,7 +131,7 @@ describe(name: "worlds") {
     expect(@flip($w, where: null), equals: $w)
   }
 
-  test(name: "status spots still lifes, oscillators and extinction") {
+  test(name: 'status spots still lifes, oscillators and extinction') {
     expect(
       @status(@advance(
         @new_world(['....', '.OO.', '.OO.', '....']),
@@ -163,14 +163,14 @@ describe(name: "worlds") {
     )
   }
 
-  test(name: "advance counts births and deaths and stops when nothing is alive") {
+  test(name: 'advance counts births and deaths and stops when nothing is alive') {
     w = @advance(@pattern_world('blinker', width: 5, height: 5), generations: 2)
     expect([$w.births, $w.deaths], equals: [4, 4])
     dead = @advance(@new_world(['...', '.O.', '...']), generations: 10)
     expect($dead.generation, equals: 1)
   }
 
-  test(name: "summary has what both front ends show") {
+  test(name: 'summary has what both front ends show') {
     s = @summary(@pattern_world('glider', width: 10, height: 10))
     expect($s.population, equals: 5)
     expect($s.density, equals: 5)
@@ -179,27 +179,27 @@ describe(name: "worlds") {
   }
 }
 
-describe(name: "front ends") {
-  test(name: "an unknown interactive preset opens a blank board") {
+describe(name: 'front ends') {
+  test(name: 'an unknown interactive preset opens a blank board') {
     world = @select_pattern('unknown', width: 4, height: 3, wrap: false)
     expect($world.grid, equals: ['....', '....', '....'])
     expect($world.wrap, equals: false)
   }
 
-  test(name: "the terminal version plays a pattern and exits") {
+  test(name: 'the terminal version plays a pattern and exits') {
     run = @run_script('../life.kscript', options: { args: ['blinker', '3'] })
     expect($run.code, equals: 0)
     expect($run.output, contains: 'Generation 3')
     expect($run.output, contains: 'Oscillating, period 2')
   }
 
-  test(name: "the terminal version reports unknown patterns") {
+  test(name: 'the terminal version reports unknown patterns') {
     run = @run_script('../life.kscript', options: { args: ['no-such-pattern'] })
     expect($run.code, equals: 3)
     expect($run.output, contains: 'a pattern name or a file')
   }
 
-  test(name: "the menu works with typed answers") {
+  test(name: 'the menu works with typed answers') {
     run = @run_script(
       '../life.kscript',
       options: { input: '4' + @char_of(10) + '2' + @char_of(10) + '1' + @char_of(10) + '10' + @char_of(10) }

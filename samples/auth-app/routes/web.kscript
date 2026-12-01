@@ -8,27 +8,27 @@ Routes {
   // Signing in and out (kscript make auth). auth sends guests to /login; guest
   // sends people who are signed in home.
   Group(middleware: guest) {
-    Get(path: /login, to: @accounts.show_login, name: "login")
+    Get(path: /login, to: @accounts.show_login, name: 'login')
     Post(path: /login, to: @accounts.sign_in)
-    Get(path: /register, to: @accounts.show_register, name: "register")
+    Get(path: /register, to: @accounts.show_register, name: 'register')
     Post(path: /register, to: @accounts.sign_up)
     Get(
       path: /forgot-password,
       to: @accounts.show_forgot,
-      name: "password.forgot"
+      name: 'password.forgot'
     )
     Post(path: /forgot-password, to: @accounts.send_reset)
     Get(
       path: /reset-password/{token},
       to: @accounts.show_reset,
-      name: "password.reset"
+      name: 'password.reset'
     )
     Post(path: /reset-password, to: @accounts.reset)
   }
   ModelUpdate(name: edit_profile, model: Profile, owner: user_id, fields: [bio])
   Group(middleware: auth) {
     Get(path: /profile, to: @accounts.show_profile)
-    Get(path: /account, view: 'auth/account', name: "account")
-    Post(path: /logout, to: @accounts.sign_out, name: "logout")
+    Get(path: /account, view: 'auth/account', name: 'account')
+    Post(path: /logout, to: @accounts.sign_out, name: 'logout')
   }
 }

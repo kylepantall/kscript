@@ -5,13 +5,13 @@ import KScript.Document
 
 Document(template: letter, to: ['letter.pdf', 'letter.docx']) {
   Letter(
-    from: "Life Lab\n12 Grid Street\nCambridge CB1 2AB",
-    to: "Dr Ada Lovelace\nDepartment of Computing\nExample University",
-    date: "20 November 2026",
-    subject: "Invitation to speak",
-    opening: "Dear Dr Lovelace,",
-    closing: "Yours sincerely,",
-    signature: "Alan Turing\nDirector, Life Lab"
+    from: 'Life Lab\n12 Grid Street\nCambridge CB1 2AB',
+    to: 'Dr Ada Lovelace\nDepartment of Computing\nExample University',
+    date: '20 November 2026',
+    subject: 'Invitation to speak',
+    opening: 'Dear Dr Lovelace,',
+    closing: 'Yours sincerely,',
+    signature: 'Alan Turing\nDirector, Life Lab'
   ) {
     Paragraph "We would be delighted if you would give the opening talk at our \
       patterns day on 14 March 2027. Your paper on gliders has been read by \

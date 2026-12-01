@@ -10,7 +10,7 @@ A job is declared with `job`, its fields and a `handle` function that does the w
 import KScript.Queue
 
 /// Sends the welcome email to a new user.
-job SendWelcome(queue: "mail", tries: 5) {
+job SendWelcome(queue: 'mail', tries: 5) {
   user_id: int
   email: email
 

@@ -349,7 +349,7 @@ The KS6xxx codes come in two kinds.
 
 **Old spellings are errors.** KS6006, KS6009, KS6010, KS6011, KS6012 and KS6014 each mark a spelling that was replaced by one that is kept. In a `.kscript` file the script doesn't run: the engine stops with the same message `kscript check` gives, and no standard or `lint.rules` setting turns it down. `kscript check --fix` rewrites every one of them. XML scripts keep the forms that are XML's own (`lt` and `ge`, a comma list in an attribute, `fields="x: int, y: int"`), and get a warning where a rule applies to both forms (KS6010).
 
-**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013 and KS6018 can be adjusted through a [standard](standards.md).
+**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 can be adjusted through a [standard](standards.md).
 
 ## KS6001
 
@@ -420,3 +420,7 @@ Calling the name makes a value of every kind of type: `Repo($data)`, `Repo(name:
 ## KS6019
 
 **An unbraced reference inside double quotes.** This is a syntax error. In a `.kscript` file, write `"Hi { $name }"` to mark where an expression starts and ends. Use **Wrap in interpolation braces** or run `kscript check --fix` to update older scripts. Use single quotes to keep characters such as `$` literally.
+
+## KS6020
+
+**Text in double quotes with nothing to fill in.** Double quotes say that something in the text is filled in (`"Hi { $name }"`), so a reader looks for it. Text kept as written goes in single quotes: `CreateTable(name: 'orders')`, `title = 'Report'`. The script still runs, so this is a warning; **Write 'text'** or `kscript check --fix` changes the quotes. Double quotes stay where only they are read: an import's file (`import "lib/x.kscript"`), an element's text (`Paragraph "..."`) and a `throw` message.

@@ -11,7 +11,7 @@ kscript check                # then read what is left
 
 `kscript check --fix` rewrites the spellings marked **fix** below, and renames the statements and arguments that only changed their name. It works on a file that doesn't run because of them. The rest are errors whose message says what to write, and the editor offers a quick fix for most of them.
 
-What is left as a warning is style, not spelling: an `else` after a `return` (KS6001), unused code (KS6002 to KS6005), a parameter without a type (KS6007), a second type in one file (KS6008), a name that isn't `snake_case` or `PascalCase` (KS6013) and a length of time without its unit (KS6018). XML scripts keep the forms that are XML's own, such as `lt`, comma lists in attributes and `fields="x: int, y: int"`.
+What is left as a warning is style, not spelling: an `else` after a `return` (KS6001), unused code (KS6002 to KS6005), a parameter without a type (KS6007), a second type in one file (KS6008), a name that isn't `snake_case` or `PascalCase` (KS6013) a length of time without its unit (KS6018) and text in double quotes with nothing to fill in (KS6020). XML scripts keep the forms that are XML's own, such as `lt`, comma lists in attributes and `fields="x: int, y: int"`.
 
 ## Text, names and values
 

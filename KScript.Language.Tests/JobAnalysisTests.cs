@@ -21,7 +21,7 @@ namespace KScript.Language.Tests
 
         private static readonly LanguageService Service = new LanguageService(files: new FakeFiles(new Dictionary<string, string>
         {
-            ["/tmp/jobs/jobs/remind.kscript"] = "import KScript.Queue\n\njob Remind(queue: \"mail\") {\n  user_id: int\n\n  fn handle() {\n    echo $user_id\n  }\n}\n",
+            ["/tmp/jobs/jobs/remind.kscript"] = "import KScript.Queue\n\njob Remind(queue: 'mail') {\n  user_id: int\n\n  fn handle() {\n    echo $user_id\n  }\n}\n",
         }));
 
         private const string DocPath = "/tmp/jobs/main.kscript";
@@ -30,7 +30,7 @@ namespace KScript.Language.Tests
             import KScript.Queue
 
             /// Says welcome.
-            job Welcome(queue: "mail", tries: 3, backoff: ['10s', '1m'], retry_on: [Network]) {
+            job Welcome(queue: 'mail', tries: 3, backoff: ['10s', '1m'], retry_on: [Network]) {
               user_id: int
               email: email
               name?: string

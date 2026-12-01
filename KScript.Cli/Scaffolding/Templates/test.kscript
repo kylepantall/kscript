@@ -12,13 +12,13 @@ hint: Run it: kscript test {{ paths.tests }}/{{ dir }}{{ kebab }}.test{{ ext }}
 // Bring in what you're testing, e.g. import
 // "../{{ paths.lib }}/{{ kebab }}{{ ext }}"
 
-describe(name: "{{ title }}") {
+describe(name: {{ title | quoted }}) {
   // TODO: Replace these examples with tests of your own code.
-  test(name: "adds numbers") {
+  test(name: 'adds numbers') {
     expect(1 + 2, equals: 3)
   }
 
-  test(name: "joins text") {
+  test(name: 'joins text') {
     @assert(['a', 'b']->join('-') == 'a-b')
   }
 }

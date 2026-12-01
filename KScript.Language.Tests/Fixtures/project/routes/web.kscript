@@ -3,7 +3,7 @@ import KScript.Http
 import "../controllers/posts.kscript" as posts
 
 Routes {
-  Get(path: /posts/{author}, to: @posts.index, name: "posts")
+  Get(path: /posts/{author}, to: @posts.index, name: 'posts')
   Group(middleware: csrf) {
     Get(path: /posts/{author}/{id}, to: @posts.show)
   }

@@ -242,7 +242,7 @@ import "controllers/accounts.kscript" as accounts
 
 Routes {
   Group(middleware: guest) {
-    Get(path: /login, to: @accounts.show_login, name: "login")
+    Get(path: /login, to: @accounts.show_login, name: 'login')
     Post(path: /login, to: @accounts.sign_in)
   }
   Group(middleware: auth) {
@@ -424,7 +424,7 @@ import KScript.Data
 import "../models/post.kscript"
 import "../models/user.kscript"
 
-test(name: "only the author may update a post") {
+test(name: 'only the author may update a post') {
   post = Post->create(title: 'Mine', author_id: 1)
 
   @acting_as(User(id: 1))

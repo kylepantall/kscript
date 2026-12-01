@@ -154,7 +154,7 @@ After `import KScript.UI`, a `Window { }` block opens a native window on macOS, 
 ```kscript
 import KScript.UI
 
-Window(title: "Counter", width: 320, height: 200) {
+Window(title: 'Counter', width: 320, height: 200) {
   count = 0
   Text(size: 32) "{$count}"
   Button(variant: primary, on_click: count += 1) "Add one"
@@ -193,7 +193,7 @@ The editor extension shows errors as you type and gives completion, hover docs, 
 Tests are KScript too:
 
 ```kscript
-test(name: "greets by name") {
+test(name: 'greets by name') {
   expect(@greeting('Joan'), equals: 'Hello, Joan!')
 }
 ```

@@ -1,40 +1,40 @@
 // Clicks through the task board. Run with: kscript test samples/task-board
 import KScript.Web
 
-describe(name: "task board") {
-  test(name: "the page starts with two open tasks") {
+describe(name: 'task board') {
+  test(name: 'the page starts with two open tasks') {
     page = @visit('/')
     expect($page.text, contains: 'Buy milk')
     expect($page.text, contains: 'Added 0 · Showing all')
     expect($page->classes('Buy milk'), not_contains: 'done')
   }
 
-  test(name: "add: to: puts the draft on the list and set: to: clears it") {
+  test(name: 'add: to: puts the draft on the list and set: to: clears it') {
     page = @visit('/')->fill('draft', 'Walk the dog')->submit()
     expect($page.text, contains: 'Remove Walk the dog')
     expect($page.text, contains: 'Added 1')
     expect($page.html, contains: 'value=""')
   }
 
-  test(name: "call: with: runs a method, and @class marks the task done") {
+  test(name: 'call: with: runs a method, and @class marks the task done') {
     page = @visit('/')->click('Finish Buy milk')
     expect($page->classes('Buy milk'), equals: ['done', 'struck'])
     expect($page.text, contains: 'Finished Buy milk')
   }
 
-  test(name: "emit: sends an event that another block hears with @on-event") {
+  test(name: 'emit: sends an event that another block hears with @on-event') {
     page = @visit('/')
     expect($page.text, contains: 'Finished so far: 0')
     page = $page->click('Finish Buy milk')->click('Finish Call the bank')
     expect($page.text, contains: 'Finished so far: 2')
   }
 
-  test(name: "remove: from: takes a task off the list") {
+  test(name: 'remove: from: takes a task off the list') {
     page = @visit('/')->click('Remove Call the bank')
     expect($page.text, not_contains: 'Call the bank')
   }
 
-  test(name: "toggle: flips a bool, and @class follows it") {
+  test(name: 'toggle: flips a bool, and @class follows it') {
     page = @visit('/')
     expect($page.html, not_contains: 'class="compact"')
     $page->click('Compact')
@@ -43,7 +43,7 @@ describe(name: "task board") {
     expect($page.html, not_contains: 'class="compact"')
   }
 
-  test(name: "set: to: picks the filter") {
+  test(name: 'set: to: picks the filter') {
     page = @visit('/')->click('Finish Buy milk')->click('Open')
     expect($page.text, contains: 'Showing open')
     expect($page.text, not_contains: 'Remove Buy milk')
@@ -62,7 +62,7 @@ describe(name: "task board") {
     expect($page.html, contains: 'value=""')
   }
 
-  test(name: "@live-disable(while:) disables Add until there is a draft") {
+  test(name: '@live-disable(while:) disables Add until there is a draft') {
     expect(
       @visit('/').html,
       matches: '<button data-ks-live-disable disabled>Add'
@@ -76,14 +76,14 @@ describe(name: "task board") {
     expect($page.text, contains: 'Call the bank')
   }
 
-  test(name: "cycle: goes round the views") {
+  test(name: 'cycle: goes round the views') {
     page = @visit('/')->click('View')
     expect($page.text, contains: '· grid ·')
     expect($page.html, contains: 'class="grid"')
     expect($page->click('View').text, contains: '· list ·')
   }
 
-  test(name: "as: int reads the goal as a number, and refuses words") {
+  test(name: 'as: int reads the goal as a number, and refuses words') {
     expect(
       @visit('/')->fill('goal', '7')->click('Compact').text,
       contains: 'Goal 7'
@@ -94,13 +94,13 @@ describe(name: "task board") {
     )
   }
 
-  test(name: "@show hides the tips once they are dismissed") {
+  test(name: '@show hides the tips once they are dismissed') {
     page = @visit('/')
     expect($page.html, not_contains: '<p hidden>')
     expect($page->click('Hide tips').html, contains: '<p hidden>')
   }
 
-  test(name: "modifiers reach the browser") {
+  test(name: 'modifiers reach the browser') {
     html = @visit('/').html
     expect($html, contains: 'Remove this task?')
     expect($html, contains: 'data-ks-mods-click')

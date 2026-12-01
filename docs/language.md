@@ -24,7 +24,7 @@ A map, or a list of maps, on its own in `echo` prints as indented JSON, coloured
 
 Variables belong to the block they are declared in. `{{` and `}}` are literal braces.
 
-`"Double quotes"` interpolate expressions in `{ }` after `echo`, in assignments, in return values, and in call arguments. In `.kscript`, [KS6019](errors.md#ks6019) catches bare references and offers to wrap them in braces. `'Single quotes'` keep text exactly as written. Quoted text after `echo` is printed as written too, with its spaces: `echo "  - { $item }"` prints the two spaces. In XML, the text between `<echo>` and `</echo>` is trimmed and loses the indentation its lines share, and the values filled into it are left alone, except that an empty value leaves no stray space behind and the text never ends in a line break.
+`"Double quotes"` interpolate expressions in `{ }` after `echo`, in assignments, in return values, and in call arguments. In `.kscript`, [KS6019](errors.md#ks6019) catches bare references and offers to wrap them in braces. `'Single quotes'` keep text exactly as written, so text with nothing to fill in goes in them ([KS6020](errors.md#ks6020) suggests the change). Quoted text after `echo` is printed as written too, with its spaces: `echo "  - { $item }"` prints the two spaces. In XML, the text between `<echo>` and `</echo>` is trimmed and loses the indentation its lines share, and the values filled into it are left alone, except that an empty value leaves no stray space behind and the text never ends in a line break.
 
 ```kscript
 greeting = "Hello { $name }, you have { $count * 2 } points."
@@ -946,9 +946,9 @@ The layers, later ones winning: the `config` section of `kscript.json`, then `ks
 **`config`** reads settings again with other options, or reads another set of settings into a variable. Without `into`, it changes `$config`:
 
 ```kscript
-config(env: "production")
+config(env: 'production')
 config(files: ['themes/dark.json'], into: theme) // a separate set of settings in $theme
-config(files: ['settings.json', 'secrets.kscript?', '.env?'], prefix: "SHOP_", defaults: { server: { port: 8080 } }, require: ['database.host'])
+config(files: ['settings.json', 'secrets.kscript?', '.env?'], prefix: 'SHOP_', defaults: { server: { port: 8080 } }, require: ['database.host'])
 ```
 
 `files` lists other files to read instead of the project's: JSON files of settings, config scripts and `.env` files, in order, each followed by its version for the environment (`settings.staging.json`). A name without an extension means its `.json` file, and a name ending in `?` may be missing. With `prefix`, environment variables override the files and `__` nests: `SHOP_DATABASE__HOST=db.internal` sets `database.host`, and values such as `true`, `false` and `8080` become booleans and numbers. `root` is the folder the files are in, `defaults` fills in settings no file sets, `require` lists settings that must be set, and `user: true` also reads the person's own settings.
@@ -963,7 +963,7 @@ Every script has a logger. Entries at `info` and above go to the terminal (stder
 
 ```kscript
 log "Import started"
-log(level: warn, category: "payments", fields: { order: $order.id }) "Card declined for {$customer.name}"
+log(level: warn, category: 'payments', fields: { order: $order.id }) "Card declined for {$customer.name}"
 $log->info('Saved', { id: $id, size: $bytes })
 
 db = $log->named('db')->with({ host: $config.database.host })
@@ -1017,7 +1017,7 @@ cart:
 ```
 
 ```kscript
-locale(set: "fr")
+locale(set: 'fr')
 echo "{ @t('hello', { name: $user.name }) }" // Bonjour, Ann !
 echo "{ @t('cart.items', { count: $cart->count() }) }" // 3 articles
 echo "{ @format_currency($total, 'EUR') } { @format_date(@today(), 'long') }" // 9,50 € 20 novembre 2026
@@ -1126,8 +1126,8 @@ import KScript.Terminal
 
 people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 9 }]
 heading "Report"
-detail(name: "People") "{ $people->count() }"
-task(name: "Adding up") {
+detail(name: 'People') "{ $people->count() }"
+task(name: 'Adding up') {
   total = 1 + 2
 }
 table(rows: $people)
@@ -1178,7 +1178,7 @@ echo "{ @llm('Write a haiku about XML.') }"
 // A prompt written as a template, with a system prompt.
 customer = { name: 'Ann' }
 message = 'My order is late arrived.'
-llm(into: reply, system: "You answer customer emails politely and briefly.") "{$customer.name} wrote: {$message}"
+llm(into: reply, system: 'You answer customer emails politely and briefly.') "{$customer.name} wrote: {$message}"
 
 // Structured output: the answer is a map with these fields.
 report = 'The login page spins forever on Safari.'

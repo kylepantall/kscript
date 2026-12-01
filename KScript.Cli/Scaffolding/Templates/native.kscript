@@ -22,7 +22,7 @@ hint: Every script in the project can now use it like a built-in type, without a
 /// fails where it is made, and the editor checks the values written in code.
 type {{ pascal }} with [{{ base }}] {
 {{#if normalize}}
-  normalize: {{ normalize }}
+  normalize: {{ normalize | code }}
 {{/if}}
 {{#if pattern}}
   pattern: {{ pattern }}
@@ -40,7 +40,7 @@ type {{ pascal }} with [{{ base }}] {
   not: [{{#each not}}{{#if base in int, float, number, handle}}{{ item }}{{else}}'{{ item }}'{{/if}}{{#unless last}}, {{/unless}}{{/each}}]
 {{/if}}
 {{#if validate}}
-  validate: {{ validate }}
+  validate: {{ validate | code }}
 {{/if}}
   // TODO: Add the rules a value must follow: normalize, pattern, min, max,
   // one_of, not and validate. Add methods with fn.

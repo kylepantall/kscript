@@ -499,7 +499,7 @@ public class TestFrameworkTests
         var result = Scaffolder.Make(new MakeRequest { Type = "test", Name = "cart/Checkout", Root = Path.Combine(site.Root, "site") });
         Assert.Equal("tests/cart/checkout.test.kscript", result.RelativePath);
         Assert.Equal(Path.Combine(site.Root, "tests", "cart", "checkout.test.kscript"), result.FullPath);
-        Assert.Contains("describe(name: \"Checkout\")", result.Content);
+        Assert.Contains("describe(name: 'Checkout')", result.Content);
 
         TestFileResult run = TestRunner.RunFile(result.FullPath, new TestRunSettings());
         Assert.Null(run.Error);
