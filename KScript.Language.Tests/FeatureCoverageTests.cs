@@ -64,7 +64,8 @@ namespace KScript.Language.Tests
             Assert.Contains("@double", Hover("<fn name=\"double\" params=\"x\" value=\"$x * 2\" /><echo>{ 1 |> dou‸ble() }</echo>"));
             Assert.Contains("@double", Hover("<fn name=\"double\" params=\"x\" value=\"$x * 2\" /><echo>{ 1->dou‸ble() }</echo>"));
             Assert.Null(Hover("<echo>{ 'a' |> upp‸er }</echo>"));
-            Assert.Null(Hover("<let name=\"x\" value=\"@nothing()\" /><let name=\"y\" value=\"$x\" /><echo>{ $x ‸+ $y }</echo>"));
+            // An operator says what it does even when the values' types aren't known.
+            Assert.Contains("Adds numbers", Hover("<let name=\"x\" value=\"@nothing()\" /><let name=\"y\" value=\"$x\" /><echo>{ $x ‸+ $y }</echo>"));
             Assert.Null(Hover("<import package=\"KScript.Math\" /><echo>{ @round(1.5, xy‸z) }</echo>"));
             Assert.Null(Hover("<import package=\"KScript.Math\" /><echo>{ @round(1.5, no‸pe: 1) }</echo>"));
         }

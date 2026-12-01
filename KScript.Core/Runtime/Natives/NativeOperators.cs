@@ -10,7 +10,7 @@ namespace KScript.Runtime
     public sealed class NativeOperators
     {
         /// <summary>The operators a native type can declare with <see cref="Binary"/>.</summary>
-        public static readonly IReadOnlySet<string> BinaryOperators = new HashSet<string>(StringComparer.Ordinal) { "+", "-", "*", "/", "%", "**", "in" };
+        public static readonly IReadOnlySet<string> BinaryOperators = KScript.Syntax.Grammar.OperatorTable.Arithmetic.Append("in").ToHashSet(StringComparer.Ordinal);
 
         /// <summary>The type names a side can have besides native types.</summary>
         public static readonly IReadOnlySet<string> BasicTypes = new HashSet<string>(StringComparer.Ordinal) { "number", "string", "bool", "date", "list", "map" };
