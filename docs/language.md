@@ -616,6 +616,36 @@ order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums
 renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
 
+### Puzzles and coding challenges
+
+Puzzles such as Advent of Code give you a block of text and ask for one number. A few helpers turn the text into values you can work with, and a few more cover the maths puzzles keep coming back to.
+
+`->numbers()` pulls every number out of a line, so you don't need a pattern for it. A minus counts when it sits before a number (`x=-3`), not between two (`1-3` is a range, so it gives `1` and `3`). `->blocks()` splits the text at blank lines, and `->grid()` turns a map or maze into rows of characters:
+
+```kscript
+import KScript.IO
+
+input = @read_text('input.txt')
+moves = 'move 3 from -1 to 12'->numbers() // [3, -1, 12]
+groups = $input->blocks()                  // one text per group of lines
+maze = $input->grid()                      // $maze[row][column] is one character
+```
+
+For lists, `->product(fn?)` multiplies like `->sum()` adds, `->scan(fn, initial?)` keeps every running total of a `->reduce()`, `->combinations(size)` and `->permutations(size?)` give every pick and every ordering, `->transpose()` turns rows into columns and `->rotate(by)` moves the items round:
+
+```kscript
+answer = [942, 945, 571]->product()                   // 508298490
+totals = [1, 2, 3, 4]->scan(fn(total, n) => $total + $n) // [1, 3, 6, 10]
+pairs = [1, 2, 3]->combinations(2)                     // [[1, 2], [1, 3], [2, 3]]
+routes = ['a', 'b', 'c']->permutations()               // 6 orderings
+columns = [[1, 2], [3, 4]]->transpose()                // [[1, 3], [2, 4]]
+dial = [1, 2, 3, 4]->rotate(-1)                        // [4, 1, 2, 3]
+```
+
+`%` keeps the sign of the number you divide, so `-7 % 3` is `-1`. `->mod(by)` keeps the sign of `by`, which is what wrapping round a dial or a grid needs: `(-7)->mod(3)` is `2`.
+
+Combinations and permutations grow fast, so they stop with a Limit error past a million lists rather than run out of memory.
+
 ### Adding methods to a type: extend
 
 `extend` adds your own methods to a type, built-in or your own. Inside, each `fn` is a method, and `$this` is the value it is called on:
