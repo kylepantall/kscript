@@ -1,0 +1,4 @@
+/// A line longer than its limit. An error's block holds only its fields.
+error TooLong {
+  limit: int
+}

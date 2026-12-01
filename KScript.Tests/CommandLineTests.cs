@@ -97,7 +97,7 @@ public sealed class CommandLineTests : IDisposable
             foreach (string usage in command.Usage.Split('\n')) Assert.Contains("  " + usage, one.Out);
             foreach (CliOption option in command.Options) Assert.Contains(option.Name, one.Out);
         }
-        Assert.Contains("kscript [run] [--env name] <script>", Kscript("help", "run").Out);
+        Assert.Contains("kscript [run] [--env name] [script-or-folder]", Kscript("help", "run").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "--help").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "-h").Out);
         Assert.Contains("kscript make project", Kscript("help", "make").Out);
@@ -509,9 +509,19 @@ public sealed class CommandLineTests : IDisposable
         Assert.True(code == 0, error);
         Assert.Contains("hi Ann", output);
 
-        var none = Kscript("run");
-        Assert.Equal(ExitCodes.Usage, none.Code);
-        Assert.Contains("kscript run needs a script", none.Err);
+        // With no script, run looks for the main script; this test's working folder has none.
+        string previous = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(Directory.CreateDirectory(Path.Combine(dir, "no-main")).FullName);
+            var none = Kscript("run");
+            Assert.Equal(ExitCodes.Usage, none.Code);
+            Assert.Contains("There is no script to run", none.Err);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previous);
+        }
     }
 
     [Fact]

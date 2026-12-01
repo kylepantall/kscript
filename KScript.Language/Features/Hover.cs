@@ -32,6 +32,10 @@ namespace KScript.Language.Features
             {
                 return body;
             }
+            if (HeaderWordHover(analysis, offset) is HoverResult headerWord)
+            {
+                return headerWord;
+            }
             if (TypeNameHover(analysis, offset) is HoverResult typeName)
             {
                 return typeName;
@@ -58,9 +62,15 @@ namespace KScript.Language.Features
                 MarkupElement e = cursor.TagElement;
                 TextSpan span = cursor.InElementName ? e.NameSpan : e.EndNameSpan.Value;
                 ElementInfo info = Catalog.GetElement(e.Name);
+                // const x = 1 is a <let>: the hover is about the word written.
+                string written = analysis.Source.Text.Substring(span.Start, span.Length);
+                if (analysis.Markup.Syntax == SourceSyntax.Code && written != e.Name && KScript.Syntax.Grammar.Lexicon.Statement(written)?.Help is string help)
+                {
+                    return new HoverResult($"**{written}**\n\n{help}{DocsLink(written)}", span);
+                }
                 if (info != null)
                 {
-                    return new HoverResult(ElementMarkdown(info, analysis.Markup.Syntax == SourceSyntax.Code), span);
+                    return new HoverResult(ElementMarkdown(info, analysis.Markup.Syntax == SourceSyntax.Code) + (info.Planned ? string.Empty : DocsLink(info.Name)), span);
                 }
                 RetiredInfo retired = Catalog.GetRetiredElement(e.Name);
                 if (retired != null)
@@ -84,7 +94,7 @@ namespace KScript.Language.Features
                     a = global::KScript.Pages.LiveAttributes.Get(cursor.Attribute.Name);
                 if (a != null)
                 {
-                    return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}{HereLine(analysis, cursor.TagElement, a)}", cursor.Attribute.NameSpan);
+                    return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}{HereLine(analysis, cursor.TagElement, a)}{(info != null && !info.Planned ? DocsLink(info.Name) : string.Empty)}", cursor.Attribute.NameSpan);
                 }
                 RetiredInfo retired = Catalog.GetRetiredAttribute(info, cursor.Attribute.Name);
                 if (retired != null)
@@ -260,6 +270,31 @@ namespace KScript.Language.Features
         /// A native type or enum named where a type is written (<c>tz: timezone</c>, <c>fn f(size: Size)</c>,
         /// <c>type="timezone"</c>): what it is and what it accepts.
         /// </summary>
+        /// <summary>
+        /// Hover for a word of a header that isn't a statement (<see cref="KScript.Syntax.Grammar.Lexicon.HeaderWords"/>):
+        /// the <c>with</c> of <c>type Percent with [int] {</c>, <c>extends</c>, <c>override fn</c>, <c>private</c>, a for's <c>in</c>.
+        /// </summary>
+        private HoverResult HeaderWordHover(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code) return null;
+            string text = analysis.Source.Text;
+            int start = WordStart(text, offset), end = offset;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            if (start == end || (start > 0 && text[start - 1] is '$' or '@' or '.' or '>')) return null;
+            string word = text.Substring(start, end - start);
+            if (!KScript.Syntax.Grammar.Lexicon.HeaderWords.TryGetValue(word, out var help)) return null;
+            MarkupElement e = analysis.Markup.FindElementAt(start);
+            bool inHeader = e != null && start >= e.Span.Start && start < e.StartTagSpan.End && !(e.Attributes.Any(a => a.Span.Contains(start) && a.NameSpan.Length == 0 && a.Span.Length > 0));
+            bool fits = word switch
+            {
+                "with" or "extends" => inHeader && KScript.Syntax.Grammar.DeclarationBlocks.Keywords.Contains(e.Name),
+                "in" or "at" => inHeader && e.Name == "for",
+                // override fn and private x: the first word of a member's line.
+                _ => text.LastIndexOf('\n', Math.Max(0, start - 1)) is int nl && string.IsNullOrWhiteSpace(text.Substring(nl + 1, start - nl - 1)),
+            };
+            return fits ? new HoverResult($"**{word}**\n\n{help.Help}{DocsLink(help.Docs)}", TextSpan.FromBounds(start, end)) : null;
+        }
+
         private HoverResult TypeNameHover(DocumentAnalysis analysis, int offset)
         {
             string text = analysis.Source.Text;
@@ -278,9 +313,14 @@ namespace KScript.Language.Features
                 p--;
             }
             bool typePosition = (p > 0 && text[p - 1] == ':' && !(p > 1 && text[p - 2] == ':'))
-                || (p >= 6 && text.Substring(p - 6, 6) == "type=\"");
+                || (p >= 6 && text.Substring(p - 6, 6) == "type=\"")
+                // type Percent with [int]: the types it is built from.
+                || (analysis.Markup.Syntax == SourceSyntax.Code && analysis.Markup.FindElementAt(start) is { Name: "type" or "model" } declaration
+                    && declaration.GetAttribute("with") is { NameSpan.Length: 0 } with && with.Span.Contains(start));
             string name = text.Substring(start, end - start);
-            return typePosition && TypeMarkdown(analysis, name) is string markdown ? new HoverResult(markdown, TextSpan.FromBounds(start, end)) : null;
+            // A built-in type's hover links to its docs; a type of the project's own says where it is declared.
+            string docs = CoreTypes.ContainsKey(name) || NativeTypes.Get(name) != null ? DocsLink(name) : string.Empty;
+            return typePosition && TypeMarkdown(analysis, name) is string markdown ? new HoverResult(markdown + docs, TextSpan.FromBounds(start, end)) : null;
         }
 
         /// <summary>The types every value starts as, for hover where a type is written (<c>name: string(min: 1)</c>).</summary>
@@ -572,13 +612,23 @@ namespace KScript.Language.Features
             {
                 sb.Append("\n\n**Example**\n").Append(example);
             }
-            if (DocsCommand != null && !c.Planned)
+            if (!c.Planned)
             {
-                // The command's arguments as a JSON list, written by hand so nothing is serialised by reflection.
-                string search = new System.Text.Json.Nodes.JsonArray(System.Text.Json.Nodes.JsonValue.Create(c.Name)).ToJsonString();
-                sb.Append("\n\n[Open docs](command:").Append(DocsCommand).Append('?').Append(Uri.EscapeDataString(search)).Append(')');
+                sb.Append(DocsLink(c.Name));
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// The "Open docs" link at the end of a hover, which opens the docs on what they have for <paramref name="search"/>
+        /// (a keyword, element, command or method name), or empty when the editor can't run the link (<see cref="DocsCommand"/>).
+        /// </summary>
+        internal string DocsLink(string search)
+        {
+            if (DocsCommand == null || string.IsNullOrEmpty(search)) return string.Empty;
+            // The command's arguments as a JSON list, written by hand so nothing is serialised by reflection.
+            string args = new System.Text.Json.Nodes.JsonArray(System.Text.Json.Nodes.JsonValue.Create(search)).ToJsonString();
+            return "\n\n[Open docs](command:" + DocsCommand + "?" + Uri.EscapeDataString(args) + ")";
         }
 
         /// <summary>A constant's value as written, when it is short enough to show on one line of a hover.</summary>

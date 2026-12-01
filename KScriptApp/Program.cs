@@ -661,8 +661,11 @@ namespace KScript
                 return KScript.LanguageServer.FormatCommand.Run(args.Skip(1), Out);
             }
 
+            // kscript on its own runs the project's entry script (app.main, main.kscript, index.kscript); without one, the help.
             if (args.Length == 0)
             {
+                if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
+                if (entry != null) return RunScript(entry, Array.Empty<string>());
                 PrintUsage(Out);
                 return ExitCodes.Ok;
             }
@@ -755,15 +758,30 @@ namespace KScript
                 return ExitCodes.Usage;
             }
 
-            // kscript run app.kscript is kscript app.kscript.
+            // kscript run app.kscript is kscript app.kscript. kscript run on its own runs the project's entry script.
             if (args[0] == "run")
             {
                 if (args.Length < 2)
                 {
-                    new KScript.Output.CliOutput(Error).Error("kscript run needs a script, e.g. kscript run hello.kscript");
+                    if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
+                    if (entry != null) return RunScript(entry, Array.Empty<string>());
+                    new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(WorkingFolder.Current));
                     return ExitCodes.Usage;
                 }
                 args = args.Skip(1).ToArray();
+            }
+
+            // kscript run tools (or kscript .) runs the folder's entry script, with the rest as its arguments.
+            string folder = Path.GetFullPath(Path.Combine(WorkingFolder.Current, args[0]));
+            if (Directory.Exists(folder))
+            {
+                if (!TryFindEntry(folder, folderNamed: true, out string entry, out int failed)) return failed;
+                if (entry == null)
+                {
+                    new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(folder));
+                    return ExitCodes.Usage;
+                }
+                args = new[] { entry }.Concat(args.Skip(1)).ToArray();
             }
 
             string path = ResolveScriptPath(args[0]);
@@ -1020,6 +1038,32 @@ namespace KScript
         /// Resolves the script path given on the command line. Falls back to a case-insensitive
         /// lookup in the working directory, since Linux and macOS file systems are case-sensitive.
         /// </summary>
+        /// <summary>
+        /// The entry script of <paramref name="folder"/> (see <see cref="EntryScript"/>), or null when it has none. A folder
+        /// named on the command line uses only its own kscript.json; the current folder uses the nearest one above it too.
+        /// False, with the exit code, when kscript.json is broken or its app.main names a missing script.
+        /// </summary>
+        bool TryFindEntry(string folder, bool folderNamed, out string entry, out int failed)
+        {
+            entry = null;
+            failed = ExitCodes.Ok;
+            try
+            {
+                ProjectConfig project = folderNamed
+                    ? (File.Exists(Path.Combine(folder, ProjectConfig.FileName)) ? ProjectConfig.Load(Path.Combine(folder, ProjectConfig.FileName)) : null)
+                    : ProjectConfig.FindAndLoad(folder);
+                entry = EntryScript.Find(folder, project);
+                return true;
+            }
+            catch (Exception ex) when (ex is ProjectConfigException or EntryScriptException)
+            {
+                if (ex is EntryScriptException) new KScript.Output.CliOutput(Error).Error(ex.Message);
+                else ErrorReport.Write(Error, ex);
+                failed = ExitCodes.Usage;
+                return false;
+            }
+        }
+
         static string ResolveScriptPath(string arg)
         {
             if (File.Exists(arg))

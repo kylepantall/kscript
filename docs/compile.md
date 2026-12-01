@@ -14,12 +14,15 @@ To get started, compile a script:
 kscript compile hello.kscript   # dist/linux-x64/hello on Linux, dist/mac-arm64/hello on an Apple Silicon Mac
 ```
 
-In a project, `kscript compile` with no script builds the project's app, from the `app` section of `kscript.json`. `--name` names the program and `--out` chooses the folder:
+With no script, `kscript compile` builds the folder's main script, found the same way as [`kscript run`](getting-started.md#the-main-script): `app.main` in `kscript.json`, then `main.kscript`, then `index.kscript`. A script you name always wins over `app.main`. `--name` names the program and `--out` chooses the folder:
 
 ```sh
-kscript compile                                                # the project's app
+kscript compile                                                # app.main, or main.kscript, or index.kscript
+kscript compile tools/report.kscript                           # this script, whatever app.main says
 kscript compile counter.kscript --name "Counter" --out build   # a program called Counter, in build/
 ```
+
+When `app.main` names a script that doesn't exist, that's an error: `kscript compile` doesn't fall back to `main.kscript`, so a typo can't build the wrong program.
 
 Each program is one file, except a Mac desktop app, which is an `.app` folder around one file. The program holds the script, the scripts it imports and every other file in its folder or project, such as data, pages and pictures, so `import`, `@read_text` and pages work as they do with `kscript`. The arguments a program is started with are the script's `$args`.
 
@@ -109,7 +112,7 @@ Make sure the program is executable after copying it (`chmod +x`). To add a desk
 
 ## Sites
 
-A folder (or project) with no `app.main` but with an `index.html`, `index.md`, `routes.kscript` or `api.kscript` compiles to a program that serves the site, as `kscript serve` does. It takes `--port` and `--host`, and otherwise uses the `serve` settings in `kscript.json`:
+A folder (or project) with no `app.main` but with an `index.html`, `index.md`, `routes.kscript` or `api.kscript` compiles to a program that serves the site, as `kscript serve` does. The site comes before `main.kscript`, so a website with a helper script still compiles to the site; name the script (or set `app.main`) to build that instead. `index.kscript` is a script, not a page, so it never makes a folder a site. It takes `--port` and `--host`, and otherwise uses the `serve` settings in `kscript.json`:
 
 ```sh
 kscript compile "Example Sites/team"

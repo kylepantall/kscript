@@ -241,6 +241,12 @@ namespace KScript.Syntax.Markup
                         continue; // Recover at the next member even when two rules were on the same line.
                     }
                 }
+                else if (fields && StatementInBlockAhead() is string statement)
+                {
+                    // echo 'hi' in a type's block: say what the block holds, and read the statement so the block still ends at its }.
+                    Error(new TextSpan(pos, statement.Length), DiagnosticCodes.MisplacedElement, DeclarationBlocks.StatementInside(BlockOf(parent), statement));
+                    ParseStatement(new MarkupElement { Name = parent.Name, Span = new TextSpan(pos, 0) });
+                }
                 else if (fields)
                 {
                     ParseField(parent);
@@ -253,6 +259,27 @@ namespace KScript.Syntax.Markup
                 EndStatement();
             }
         }
+
+        /// <summary>
+        /// The statement word a line of a declaration's block starts with (<c>echo 'hi'</c>, <c>if $x {</c>), or null.
+        /// A field may share a statement's name (<c>value: int</c>, <c>log?: string</c>), so the word counts only when
+        /// something other than a field's <c>:</c>, <c>?</c> or <c>=</c> follows it.
+        /// </summary>
+        private string StatementInBlockAhead()
+        {
+            if (pos >= text.Length || !Lexer.IsIdentStart(text[pos])) return null;
+            int p = pos;
+            while (p < text.Length && Lexer.IsIdentChar(text[p])) p++;
+            string word = text.Substring(pos, p - pos);
+            if (!Lexicon.IsStatement(word)) return null;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            return p >= text.Length || text[p] is ':' or '?' or '=' or ';' or '}' or '\n' or '\r' ? null : word;
+        }
+
+        /// <summary>The block a declaration being parsed has, for its errors. A type made from one built-in type (with [int]) is a refinement.</summary>
+        private static DeclarationBlocks.Block BlockOf(MarkupElement declaration) =>
+            DeclarationBlocks.Of(declaration.Name, declaration.GetAttributeValue("with")?.Trim() is { Length: > 0 } with && char.IsLower(with[0]) && !with.Contains(','))
+            ?? DeclarationBlocks.Record;
 
         /// <summary>After a statement only a comment, a new line, ';' or '}' may follow on the same line.</summary>
         private void EndStatement()

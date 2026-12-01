@@ -278,7 +278,7 @@ For a direct install, `kscript lib add owner/repo` or `kscript lib add https://g
 
 Named libraries install into `lib/<library-name>/`. Direct installs use `lib/<repository-name>/` when you select a repository or `lib/<folder-name>/` when you select a folder. Set `paths.lib` in the nearest `kscript.json` to choose another folder relative to `serve.root`. Outside a project, the command installs into `lib/` in the current folder. Imports are relative to the script containing them, so a script one level down would use `../lib/isolink-connect/client.kscript`.
 
-The installer reads the selected folder's `kscript.json`, validates its library metadata, and prints an import for `library.entry`. For older libraries without a `library` section, it still prefers a root `index.kscript` or `index.ks.xml`. The generated `.kscript-lib.json` receipt inside the installed folder records the source, exact commit and entry path, plus the name, version and runtime packages when declared.
+The installer reads the selected folder's `kscript.json`, validates its library metadata, and prints an import for `library.entry`. Without `library.entry`, the entry is the library's top-level `main.kscript`, `main.ks.xml`, `index.kscript` or `index.ks.xml`, in that order (the same [main script](getting-started.md#the-main-script) rule as `kscript run`). For older libraries without a `library` section, it uses that rule too, then the shallowest script. The generated `.kscript-lib.json` receipt inside the installed folder records the source, exact commit and entry path, plus the name, version and runtime packages when declared.
 
 In VS Code, completions inside the project's `packages` array show which runtime packages the installed, pinned libraries require. Add a package there when you also want it available throughout your project. Completions under `types` use the running KScript version's built-in types and accepted options, such as `types.password.min` and `types.uuid.v`.
 
@@ -329,7 +329,7 @@ Put the manifest beside the public source. For example, `libraries/slugs/kscript
 }
 ```
 
-`library.version` is a semantic version. `library.entry` is a .kscript or .ks.xml path relative to this file and can point to a nested module. List required native runtime packages such as `KScript.Net` under `packages`, and import them in the source modules that use them. Declare public functions in the entry module. Users can then install your published library by its qualified name.
+`library.version` is a semantic version. `library.entry` is a .kscript or .ks.xml path relative to this file and can point to a nested module. Leave it out when the entry is `main.kscript` or `index.kscript` beside the manifest: `"library": { "version": "1.0.0" }` is enough. List required native runtime packages such as `KScript.Net` under `packages`, and import them in the source modules that use them. Declare public functions in the entry module. Users can then install your published library by its qualified name.
 
 A repository that publishes a single library can place the same manifest and entry script at its root. Set `name` to the library name users should install. For example, a root manifest named `slugs` in the registered repository `acme/slug-tools` can be installed as `kscript lib add acme/slug-tools@slugs`.
 
@@ -394,7 +394,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
     "exclude": ["vendor"]  // see docs/formatting.md for every format setting
   },
   "app": {
-    "main": "app.kscript",      // what `kscript compile` builds (see Programs)
+    "main": "app.kscript",      // what `kscript run` and `kscript compile` start from (default: main.kscript, then index.kscript)
     "name": "My App",           // shown in the Dock, Start menu or launcher (default: the project's name)
     "id": "com.example.myapp",  // the macOS bundle id
     "version": "1.0.0",

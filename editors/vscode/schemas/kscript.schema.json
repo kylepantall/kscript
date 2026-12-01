@@ -56,10 +56,10 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["version", "entry"],
+          "required": ["version"],
           "properties": {
             "version": { "type": "string", "description": "The library's semantic version, such as 1.0.0 or 1.1.0-beta.1." },
-            "entry": { "type": "string", "description": "The public .kscript or .ks.xml file to import, relative to this manifest." }
+            "entry": { "type": "string", "description": "The public .kscript or .ks.xml file to import, relative to this manifest. Defaults to main.kscript, main.ks.xml, index.kscript or index.ks.xml at the top of the library." }
           }
         },
         {

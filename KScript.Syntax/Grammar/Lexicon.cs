@@ -217,6 +217,21 @@ namespace KScript.Syntax.Grammar
         /// <summary>Flow words inside a statement: <c>for x in</c>, <c>for x at i in</c>, the <c>when</c> of a match arm.</summary>
         public static IReadOnlyList<string> ClauseWords { get; } = new[] { "in", "at", "when" };
 
+        /// <summary>
+        /// Words inside a declaration's or statement's header that aren't statements of their own, with what each does
+        /// and the docs entry its hover links to: the <c>with</c> of <c>type Percent with [int]</c>, <c>extends</c>,
+        /// <c>override fn</c>, <c>private</c>, and the <c>in</c>/<c>at</c> of a for loop.
+        /// </summary>
+        public static IReadOnlyDictionary<string, (string Help, string Docs)> HeaderWords { get; } = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
+        {
+            ["with"] = ("Builds this type from others. `type Percent with [int] { min: 0 }` makes a native type of your own: an int that also follows the rules in its block (min:, max:, pattern:, validate:...). `type Admin with [User, Auditable]` joins record types, so it has all their fields.", "type"),
+            ["extends"] = ("Builds on another declaration: an error extends the error type it is a kind of (`error Missing extends NotFound`), a model extends mixins (`extends Timestamps`), and a type extends a type whose method signatures it implements.", "type"),
+            ["override"] = ("Replaces a method that already exists, such as one of a built-in type's methods in an extend block: `override fn format() => ...`.", "extend"),
+            ["private"] = ("Only the type's own code can use this field or method: `private count: int`, `private fn tally() { }`.", "type"),
+            ["in"] = ("Names the list a for loop goes through: `for item in $items { }`.", "for"),
+            ["at"] = ("Names the position in a for loop, counted from 0: `for item at i in $items { }`.", "for"),
+        };
+
         /// <summary>Every word the editor colours as control flow: the flow statements, their continuations and clause words.</summary>
         public static IEnumerable<string> FlowWords =>
             Statements.Where(s => s.Kind is StatementKind.Flow or StatementKind.Continuation).Select(s => s.Word).Concat(ClauseWords);

@@ -241,6 +241,11 @@
         "icon": "$(play)"
       },
       {
+        "command": "kscript.runProject",
+        "title": "Run Project (main.kscript)",
+        "category": "KScript"
+      },
+      {
         "command": "kscript.runTests",
         "title": "Run Tests",
         "category": "KScript"

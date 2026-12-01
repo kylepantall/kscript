@@ -1,0 +1,23 @@
+import "types/line-values.kscript"
+import "types/entry.kscript"
+import "errors/too-long.kscript"
+
+describe(name: 'Declaration blocks hold members, not statements') {
+  test(name: 'a native type keeps its rules and methods') {
+    expect(LineValues(80)->is_long(), same: false)
+    expect(LineValues('81')->is_long(), same: true)
+    expect(LineValues(0), throws: Shape)
+    expect(LineValues(501), throws: Shape)
+  }
+
+  test(name: 'fields named like statements stay fields') {
+    entry = Entry({ value: 3 })
+    expect($entry.value, same: 3)
+    expect($entry.log, same: null)
+    expect($entry->describe(), same: '3 (default)')
+  }
+
+  test(name: 'an error block holds its fields') {
+    expect(TooLong(limit: 80).limit, same: 80)
+  }
+}
