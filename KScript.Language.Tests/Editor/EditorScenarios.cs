@@ -400,6 +400,7 @@ namespace KScript.Language.Tests.Editor
                 Bare("path-clean-filled-in", Io + "day = 1\nlines = @read_lines(./data/days/day{ $day }.txt)\necho $lines‸", ReportsNothing()),
                 Bare("path-clean-quoted", Io + "lines = @read_lines('./data/input.txt')\necho $lines‸", ReportsNothing()),
                 Bare("path-clean-chained", Io + "total = @read_lines(./data/input.txt)->map(.to_number())->sum()\necho $total‸", ReportsNothing()),
+                Bare("path-empty-is-an-error", Io + "lines = @read_lines('')‸\necho $lines", Reports("KS5012", DiagnosticSeverity.Error, "'' isn't a file_path: it is empty.")),
                 Bare("path-hover-type", "p = ./data/inp‸ut.txt\necho $p", Hovers("file_path")),
                 Bare("path-fields", "p = ./data/input.txt\necho $p.‸", ShowsAfterTyping(".", "name", "stem", "extension", "folder")),
                 Bare("path-field-hover", "p = ./data/input.txt\necho $p.ext‸ension", Hovers("extension")),
