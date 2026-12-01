@@ -154,8 +154,7 @@ namespace KScript.Language.Features
                     Detail = "model option",
                     Documentation = a?.Description,
                     // A flag is on by being named: model User(timestamps).
-                    InsertText = a?.Kind == AttributeKind.Bool ? name : FieldNameType.Of(a) is { IsSelf: true, IsList: true } ? name + ": [$1]"
-                        : a?.Type != null && WordUnion.Words(a.Type) is { Count: > 0 } && FieldNameType.Of(a) == null ? name + ": $1" : name + ": \"$1\"",
+                    InsertText = a == null ? name + ": $1" : FieldNameType.Of(a) is { IsSelf: true, IsList: true } ? name + ": [$1]" : ArgumentSnippets.Argument(a, 1),
                     IsSnippet = a?.Kind != AttributeKind.Bool,
                     SuggestAgain = FieldNameType.Of(a) is { IsSelf: true } || name == "extra",
                     ReplaceSpan = replace,
@@ -207,7 +206,7 @@ namespace KScript.Language.Features
                         InsertText = word switch
                         {
                             "enum" => "enum ${1:Name} { ${2:first}, ${3:second} }",
-                            "error" => "error ${1:Name}(message: \"${2:What went wrong}\")",
+                            "error" => "error ${1:Name}(message: '${2:What went wrong}')",
                             _ => word + " ${1:Name} {\n  ${2:name}: ${3:string}\n}",
                         },
                         IsSnippet = true,

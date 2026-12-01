@@ -150,7 +150,7 @@ namespace KScript.Syntax.Grammar
             },
             new Statement("throw", Flow)
             {
-                Follows = StatementFollows.Value, Snippet = "throw \"$0\"",
+                Follows = StatementFollows.Value, Snippet = "throw '$0'",
                 Help = """Raises an error when the statement runs. Use `throw Validation "Invalid age"` for a message, or `throw Error(message: 'Oops', value: $age, cause: $original)` for named fields. To throw a payload map, write `throw $payload`. Inside a catch, bare `throw` rethrows the current error. Use `throw if condition { ... }` for a conditional throw.""",
             },
             new Statement("wait", Flow) { Follows = StatementFollows.Value },

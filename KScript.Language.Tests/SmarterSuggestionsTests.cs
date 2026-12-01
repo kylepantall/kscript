@@ -109,11 +109,11 @@ namespace KScript.Language.Tests
         public void A_hover_shows_an_example_the_way_the_file_is_written()
         {
             string code = Hover(Service, "name = 'Joan'\necho $name->up‸per()", "test.kscript");
-            Assert.Contains("**Example**\n```kscript\necho ", code, StringComparison.Ordinal);
+            Assert.Contains("**Example**\n```kscript-code\necho ", code, StringComparison.Ordinal);
             Assert.DoesNotContain("Open docs", code, StringComparison.Ordinal);
 
             string xml = Hover(Service, "<kscript><let name=\"name\" value=\"'Joan'\" /><echo>{ $name->up‸per() }</echo></kscript>", "test.ks.xml");
-            Assert.Contains("**Example**\n```xml\n<echo>{ ", xml, StringComparison.Ordinal);
+            Assert.Contains("**Example**\n```kscript\n<echo>{ ", xml, StringComparison.Ordinal);
         }
 
         [Fact]

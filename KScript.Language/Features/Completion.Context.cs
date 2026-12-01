@@ -305,9 +305,11 @@ namespace KScript.Language.Features
                 {
                     continue;
                 }
-                string snippet = CodeStatementSnippet(e.Name) ?? CodeElementSnippet(e);
+                string statement = CodeStatementSnippet(e.Name);
+                string snippet = statement ?? CodeElementSnippet(e);
                 items.Add(new CompletionItem
                 {
+                    SuggestAgain = statement == null && FirstArgumentSuggests(e),
                     Label = e.Name,
                     Kind = CompletionKind.Keyword,
                     Detail = e.Deprecated != null ? "statement (deprecated)" : "statement",
@@ -340,13 +342,16 @@ namespace KScript.Language.Features
             };
         }
 
-        /// <summary>An element as a .kscript statement: <c>describe(name: "$1") { }</c>, <c>wait(duration: $1)</c>; null for a bare word.</summary>
+        /// <summary>
+        /// An element as a .kscript statement: <c>describe(name: '$1') { }</c>, <c>wait(duration: $1)</c>,
+        /// <c>Index(columns: [$1])</c>; null for a bare word. Each value is written for its type (<see cref="ArgumentSnippets"/>).
+        /// </summary>
         internal static string CodeElementSnippet(ElementInfo e)
         {
             int n = 1;
             // The argument a statement takes first without its name (expect($x, ...)) is written that way.
             string positional = KScript.Syntax.Markup.CodeArguments.Positional(e.Name);
-            List<string> required = e.Attributes.Where(a => a.Required).OrderBy(a => a.Name == positional ? 0 : 1).Select(a => (a.Name == positional ? string.Empty : $"{a.Name}: ") + (a.Kind is AttributeKind.Template or AttributeKind.Path or AttributeKind.Text ? $"\"${{{n++}}}\"" : $"${{{n++}}}")).ToList();
+            List<string> required = e.Attributes.Where(a => a.Required).OrderBy(a => a.Name == positional ? 0 : 1).Select(a => ArgumentSnippets.Argument(a, n++, named: a.Name != positional)).ToList();
             string args = required.Count > 0 ? "(" + string.Join(", ", required) + ")" : string.Empty;
             return e.Content switch
             {
@@ -354,6 +359,14 @@ namespace KScript.Language.Features
                 _ when args.Length > 0 => e.Name + args,
                 _ => null,
             };
+        }
+
+        /// <summary>True when the caret lands first in a value the editor can list (columns, a table): suggestions open straight away.</summary>
+        private static bool FirstArgumentSuggests(ElementInfo e)
+        {
+            string positional = KScript.Syntax.Markup.CodeArguments.Positional(e.Name);
+            AttributeInfo first = e.Attributes.Where(a => a.Required).OrderBy(a => a.Name == positional ? 0 : 1).FirstOrDefault();
+            return first != null && ArgumentSnippets.SuggestsValues(first);
         }
 
         /// <summary>The package elements (<c>KScript.Routes</c>, <c>KScript.Window</c>) that can be a file's root and import their package.</summary>
@@ -369,6 +382,7 @@ namespace KScript.Language.Features
                 }
                 items.Add(new CompletionItem
                 {
+                    SuggestAgain = snippets && !xml && FirstArgumentSuggests(e),
                     Label = xml ? "KScript." + e.Name : e.Name,
                     Kind = CompletionKind.Element,
                     Detail = e.Package,

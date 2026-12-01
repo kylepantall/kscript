@@ -216,7 +216,7 @@ namespace KScript.Language.Tests
             Assert.Contains("    NoteCard(title: $n, id: $n) {\n", ScriptConverter.Convert(window, "window.ks.xml").Text);
             // Text, and a value that is more than one name, stay as they are written.
             string mixed = ScriptConverter.Convert("<kscript><Card title=\"Milk\" note=\"{$a} and {$b}\" count=\"{3}\" /></kscript>", "c.ks.xml").Text;
-            Assert.Contains("Card(title: \"Milk\", note: \"{$a} and {$b}\", count: \"{3}\")", mixed);
+            Assert.Contains("Card(title: 'Milk', note: \"{$a} and {$b}\", count: \"{3}\")", mixed);
             // A surface on a function that isn't a component's render is kept in the long form.
             Assert.DoesNotContain("fn other(window)", ScriptConverter.Convert("<kscript><fn name=\"other\" surface=\"window\"><echo>x</echo></fn></kscript>", "f.ks.xml").Text);
         }

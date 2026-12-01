@@ -113,7 +113,7 @@ namespace KScript.Language.Tests
             Assert.Contains("type CommentThread extends Component {\n  model Comment extends Timestamps {\n    post_id: int\n", code);
             Assert.Contains("  /// What is being typed.\n  type Draft {\n    body: string = ''\n  }\n", code);
             Assert.Contains("  enum Order { newest, oldest }\n", code);
-            Assert.Contains("  error TooLong(message: \"That comment is too long\")\n", code);
+            Assert.Contains("  error TooLong(message: 'That comment is too long')\n", code);
             // A nested declaration the code format can't hold keeps the whole component in its long form.
             string odd = ScriptConverter.Convert("<kscript><type name=\"T\" extends=\"Component\"><enum name=\"E\" values=\"a\"><echo>x</echo></enum></type></kscript>", "t.ks.xml").Text;
             Assert.DoesNotContain("type T extends Component", odd);
