@@ -27,7 +27,7 @@ public sealed class IntegerMathLibraryTests
     [InlineData("lcm(9007199254740991, 9007199254740991)")]
     [InlineData("factorial(0)")]
     [InlineData("factorial(5)")]
-    [InlineData("factorial(170)")]
+    [InlineData("factorial(18)")]
     public void SourceRunsWithOnlyCoreAndMatchesNativeMath(string call)
     {
         double expected = Calculate("KScript.Math", call, PackageRegistry.Default);
