@@ -201,6 +201,36 @@ namespace KScript.Language.Formatting
             return s;
         }
 
+        /// <summary>
+        /// The '{' of each statement block the parser reads in <paramref name="text"/> (an if's, a fn's, a model's,
+        /// a match statement's and each arm's, an element call's), or null when the text doesn't parse. A test holds
+        /// the scan to it: the scan finds these blocks, and beyond them only a match used as a value.
+        /// </summary>
+        internal static HashSet<int> ParserBlocks(string text)
+        {
+            MarkupDocument parsed = CodeParser.Parse(text);
+            if (parsed.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return null;
+            var braces = new HashSet<int>();
+            foreach (MarkupElement e in parsed.DescendantElements())
+            {
+                if (e.Name == "enum" || e.ContentSpan.IsEmpty && e.ContentSpan.Start == 0) continue;
+                // throw if cond { type: ..., message: ... }: the braces hold the error's map, not a block.
+                if (e.Name == "if" && e.ChildElements.Any(c => c.Name == "throw" && c.NameSpan.IsEmpty)) continue;
+                // A statement's block starts after its '{'; an element call's (test(...) { }) at it.
+                int brace = e.ContentSpan.Start < text.Length && text[e.ContentSpan.Start] == '{' ? e.ContentSpan.Start : e.ContentSpan.Start - 1;
+                while (brace >= 0 && brace < text.Length && char.IsWhiteSpace(text[brace])) brace--;
+                if (brace >= 0 && brace < text.Length && text[brace] == '{' && brace >= e.Span.Start) braces.Add(brace);
+            }
+            return braces;
+        }
+
+        /// <summary>The '{' the scan reads as blocks, which <see cref="ParserBlocks"/> checks.</summary>
+        internal static HashSet<int> ScannedBlocks(string text)
+        {
+            Scan s = Read(text);
+            return Enumerable.Range(0, text.Length).Where(i => s.IsBlock[i] && text[i] == '{').ToHashSet();
+        }
+
         private static char Peek(string text, int i) => i >= 0 && i < text.Length ? text[i] : '\0';
 
         /// <summary>

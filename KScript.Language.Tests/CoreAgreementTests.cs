@@ -268,5 +268,39 @@ namespace KScript.Language.Tests
                 Directory.Delete(root, recursive: true);
             }
         }
+
+        [Fact]
+        public void The_formatter_reads_the_same_blocks_as_the_parser()
+        {
+            // The formatter scans the text to lay it out; whether a '{' opens a block or a map is the parser's call.
+            // Across every .kscript file in the repository that parses, the scan agrees: it finds each block the
+            // parser reads, and beyond them only a match used as a value (x = match $n { ... }), which it lays out as one.
+            string root = AppContext.BaseDirectory;
+            while (!File.Exists(Path.Combine(root, "KScript.sln"))) root = Path.GetDirectoryName(root);
+            var wrong = new List<string>();
+            int checkedFiles = 0;
+            foreach (string file in Directory.EnumerateFiles(root, "*.kscript", SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.Contains("node_modules")))
+            {
+                string text = File.ReadAllText(file).Replace("\r\n", "\n");
+                if (text.Contains("{{", StringComparison.Ordinal)) continue; // a stub's template, not KScript yet
+                HashSet<int> parser = KScript.Language.Formatting.CodeFormatter.ParserBlocks(text);
+                if (parser == null) continue;
+                checkedFiles++;
+                HashSet<int> scanned = KScript.Language.Formatting.CodeFormatter.ScannedBlocks(text);
+                foreach (int i in parser.Except(scanned)) wrong.Add($"{file.Substring(root.Length)}: the parser reads a block at '{LineAt(text, i)}', the formatter doesn't");
+                foreach (int i in scanned.Except(parser).Where(i => !System.Text.RegularExpressions.Regex.IsMatch(LineAt(text, i), @"\bmatch\b")))
+                    wrong.Add($"{file.Substring(root.Length)}: the formatter reads a block at '{LineAt(text, i)}', the parser doesn't");
+            }
+            Assert.True(checkedFiles > 100, $"Only {checkedFiles} files parsed: the check no longer covers the samples.");
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+
+            static string LineAt(string t, int i)
+            {
+                int start = t.LastIndexOf('\n', Math.Max(0, i - 1)) + 1;
+                int end = t.IndexOf('\n', i);
+                return t.Substring(start, (end < 0 ? t.Length : end) - start).Trim();
+            }
+        }
     }
 }
