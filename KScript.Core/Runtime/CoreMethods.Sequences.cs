@@ -15,13 +15,37 @@ namespace KScript.Runtime
 
         private static readonly Regex BlankLines = new Regex(@"\n[ \t]*\n(?:[ \t]*\n)*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+        private static IEnumerable<object> NumbersIn(string text) =>
+            NumberInText.Matches(text).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture));
+
+        private static IEnumerable<object> NumbersIn(List<object> items)
+        {
+            foreach (object item in items)
+            {
+                switch (Values.Unwrap(item))
+                {
+                    case double or System.Numerics.BigInteger:
+                        yield return Values.Unwrap(item);
+                        break;
+                    case string text:
+                        foreach (object number in NumbersIn(text)) yield return number;
+                        break;
+                    case List<object> inner:
+                        foreach (object number in NumbersIn(inner)) yield return number;
+                        break;
+                }
+            }
+        }
+
         /// <summary>Methods for reading structured text and working through sequences: numbers, blocks and grids in text; products, combinations, running totals, transposing and rotating lists; and a modulo that never goes negative.</summary>
         private static void RegisterSequenceMethods(PackageBuilder p)
         {
             string s = KType.String, l = KType.List, n = KType.Number;
 
             p.Method(s, "numbers", "", "Every number in the text, in order, as numbers: 'x=-3, y=12'->numbers() is [-3, 12]. A minus makes a number negative unless a letter or digit comes right before it, so '1-3'->numbers() is [1, 3].", "number[]", (t, c) =>
-                NumberInText.Matches(S(t)).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList());
+                NumbersIn(S(t)).ToList());
+            p.Method(l, "numbers", "", "Every number in the list, in order: numbers stay as they are, text gives the numbers in it, and lists inside are read too, so ['-3 4', 5]->numbers() is [-3, 4, 5]. Other items are skipped.", "number[]", (t, c) =>
+                NumbersIn(L(t)).ToList());
             p.Method(s, "blocks", "", "The parts of the text between blank lines, each trimmed of the line breaks around it: 'a\\nb\\n\\nc'->blocks() is ['a\\nb', 'c'].", "string[]", (t, c) =>
             {
                 string text = S(t).Replace("\r\n", "\n").Trim('\n');

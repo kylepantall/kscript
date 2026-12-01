@@ -14,7 +14,7 @@ sizes = {
 }
 echo @label(
   'Ada',
-  shout: true,
+  shout,
 )
 echo $rolls->map(fn(
   roll,

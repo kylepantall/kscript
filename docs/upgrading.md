@@ -242,6 +242,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | text, a response | `->json(as?)`, `->yaml()`, `->csv(header?, as?)`, `->markdown()` | `->convert(from: json, as?)`, `->convert(from: yaml)`, `->convert(from: csv, not header, as?)`, `->convert(from: markdown, to: html)`; `->from(type: json)` is the short form |
 | any value | `->to_json(indented?)`, `->to_yaml()`, a list's `->to_csv(headers?)` | `->convert(to: json, indented)`, `->convert(to: yaml)`, `->convert(to: csv, headers: [...])`; `->to(type: json)` is the short form |
 | a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |
+| csv | `->rows(header?, as?)`, `->column(at, header?, as?)` | `->cells(header?, as?)`, `->cells(column: at, header?, as?)`; `->cells(row: 0)` reads one row and `->cells(row: 0, column: 'price')` one cell. Cells written as numbers are numbers, and the header is worked out from the first line |
 
 ## The command line
 

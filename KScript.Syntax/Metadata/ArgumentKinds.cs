@@ -81,7 +81,7 @@ namespace KScript.Metadata
         {
             string type = Normal(TypeText.WithoutOptional(declared ?? string.Empty));
             if (problem.EndsWith(", but this is csv text", StringComparison.Ordinal))
-                return $"The '{parameter}' argument needs {problem}, not a file. Read its cells with ->rows() or ->column().";
+                return $"The '{parameter}' argument needs {problem}, not a file. Read its cells with ->cells().";
             return $"The '{parameter}' argument needs {problem}." + type switch
             {
                 KType.Bool => $" It is a flag: write {parameter} on its own for true, or not {parameter} for false.",

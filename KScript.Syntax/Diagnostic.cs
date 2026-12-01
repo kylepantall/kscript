@@ -252,6 +252,9 @@ namespace KScript.Syntax
         /// <summary><c>-2 ** 2</c>: the power is worked out before the minus, so it is -4. Brackets say which is meant.</summary>
         public const string MinusBeforePower = "KS6023";
 
+        /// <summary><c>header: false</c>: a yes/no option given true or false by name is written as a flag, <c>not header</c>.</summary>
+        public const string FlagValue = "KS6024";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

@@ -18,6 +18,32 @@ const readings = ```csv
   945
   ```
 
+const numbers = ```csv
+  -903 -642 -518 -585 446
+  200 818 657 -55 -181
+  692 853
+  ```
+
+const codes = ```csv
+  code,count
+  007,3
+  ```
+
+const tabbed = ```csv
+  fruit	price
+  apple	3
+  ```
+
+const semicolons = ```csv
+  fruit;price
+  plum;5
+  ```
+
+const names = ```csv
+  Ada Lovelace
+  Alan Turing
+  ```
+
 fn saved_fruit(folder: any) {
   $prices->save($folder->join('prices'))
   return @read_csv($folder->join('prices.csv'))->first().fruit
@@ -47,55 +73,92 @@ describe(name: 'Reading a csv') {
     expect($prices.headers, same: ['fruit', 'price'])
   }
 
-  test(name: 'rows are maps keyed by the header line') {
+  test(name: 'a first line of numbers is data, so there are no headers') {
+    expect($readings.headers, same: [])
+  }
+
+  test(name: 'every row, as maps keyed by the header line') {
     expect(
-      $prices->rows(),
-      same: [{ fruit: 'apple', price: '3' }, { fruit: 'plum', price: '5' }]
+      $prices->cells(),
+      same: [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]
     )
   }
 
-  test(name: 'not header gives every line as a list of cells') {
-    expect($readings->rows(not header), same: [['387'], ['942'], ['945']])
-  }
-
-  test(name: 'as: a type turns each row into a record') {
-    rows = $prices->rows(as: Price)
-    expect($rows->last().price, same: 5)
+  test(name: 'one row, counted from 0 or from -1 for the last') {
+    expect($prices->cells(row: 0).fruit, same: 'apple')
+    expect($prices->cells(row: -1).fruit, same: 'plum')
   }
 
   test(name: 'a column by its header name') {
-    expect($prices->column('fruit'), same: ['apple', 'plum'])
+    expect($prices->cells(column: 'fruit'), same: ['apple', 'plum'])
+  }
+
+  test(name: 'one cell, where a row meets a column') {
+    expect($prices->cells(row: 1, column: 'price'), same: 5)
+    expect($prices->cells(row: 0, column: 0), same: 'apple')
+  }
+
+  test(name: 'cells written as numbers are numbers') {
+    expect($prices->cells(column: 'price')->sum(), same: 8)
+    expect($codes->cells(row: 0).code, same: '007')
+  }
+
+  test(name: 'not header makes the first line a row too') {
+    expect($prices->cells(not header)->count(), same: 3)
+    expect($prices->cells(row: 0, not header), same: ['fruit', 'price'])
   }
 
   test(name: 'a column by its position, with no header line') {
-    expect($readings->column(0, not header), same: ['387', '942', '945'])
-    expect($readings->column(0, not header, as: int[])->sum(), same: 2274)
+    expect($readings->cells(column: 0), same: [387, 942, 945])
+    expect($readings->cells(), same: [[387], [942], [945]])
+  }
+
+  test(name: 'as: a type turns each row into a record') {
+    rows = $prices->cells(as: Price)
+    expect($rows->last().price, same: 5)
+    expect($readings->cells(column: 0, as: int[])->sum(), same: 2274)
   }
 }
 
-describe(name: 'Mistakes reading a csv') {
-  test(name: 'a header name that is not there lists the headers') {
-    expect_error(
-      type: Argument,
-      contains: "The csv has no column 'cost'. Its headers are: fruit, price."
-    ) {
-      echo $prices->column('cost')
-    }
+describe(name: 'Numbers split by spaces') {
+  test(name: 'each line is a row of numbers, whatever its length') {
+    expect($numbers->cells(row: 0), same: [-903, -642, -518, -585, 446])
+    expect($numbers->cells(row: 2), same: [692, 853])
+    expect($numbers->cells()->count(), same: 3)
   }
 
-  test(name: 'a name needs a header line') {
-    expect_error(type: Argument, contains: 'Use its position from 0') {
-      echo $readings->column('reading', not header)
-    }
+  test(name: 'the first row and the numbers in it') {
+    expect(
+      $numbers->cells()->first()->numbers(),
+      same: [-903, -642, -518, -585, 446]
+    )
+    expect($numbers->cells(row: 0)->sum(), same: -2202)
   }
 
-  test(name: 'a position past the last cell') {
+  test(name: 'one column stops at a row that is too short') {
+    expect($numbers->cells(column: 1), same: [-642, 818, 853])
     expect_error(
       type: Format,
-      contains: 'Line 2 of the csv has 2 cells, so it has no column 4.'
+      contains: 'Line 3 of the csv has 2 cells, so it has no column 2.'
     ) {
-      echo $prices->column(4)
+      echo $numbers->cells(column: 2)
     }
+  }
+
+  test(name: 'tabs and semicolons split cells too') {
+    expect($tabbed->cells(row: 0).price, same: 3)
+    expect($semicolons->cells(row: 0, column: 'fruit'), same: 'plum')
+  }
+
+  test(name: 'words split by spaces stay one cell') {
+    expect($names->cells(not header), same: [['Ada Lovelace'], ['Alan Turing']])
+  }
+}
+
+describe(name: 'Lists give the numbers in them') {
+  test(name: 'numbers stay, text gives its numbers, lists are read too') {
+    expect(['-3 4', 5, [6, 'x7']]->numbers(), same: [-3, 4, 5, 6, 7])
+    expect(['tea']->numbers(), same: [])
   }
 }
 

@@ -20,6 +20,7 @@ namespace KScript.Runtime
                 ("list->transpose", "[[1, 2, 3], [4, 5, 6]]->transpose()"),
                 ("list->rotate", "[1, 2, 3, 4]->rotate(1)"),
                 ("string->numbers", "'x=-3, y=12'->numbers()"),
+                ("list->numbers", "['-3 4', 5]->numbers()"),
                 ("string->blocks", "('a' + @char_of(10) + @char_of(10) + 'b')->blocks()"),
                 ("string->grid", "('#.' + @char_of(10) + '.#')->grid()"),
                 ("list->take_while", "[2, 4, 5, 6]->take_while(fn(n) => $n->is_even())"),

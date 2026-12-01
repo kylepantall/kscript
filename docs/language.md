@@ -380,6 +380,8 @@ fn save(path: string, overwrite: bool = false) {
 @save('out.txt', overwrite)
 ```
 
+Writing `overwrite: true` or `recursive: false` works too, but the editor suggests the flag instead ([KS6024](errors.md#ks6024)), with a fix that rewrites it as `overwrite` or `not recursive`.
+
 ### Argument types
 
 Each argument must be a value its parameter takes. One rule decides this, and the editor, `kscript check` and the run all apply it, so they report the same mistake in the same words before anything runs:

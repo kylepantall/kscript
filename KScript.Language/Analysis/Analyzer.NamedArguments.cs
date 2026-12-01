@@ -161,7 +161,7 @@ namespace KScript.Language.Analysis
                 fixes = new[] { new QuickFix($"Write {a.Name} on its own", new TextChange(region.Source.ToSource(a.Span), a.Name)) };
             // @read_csv($data) with csv in $data: the csv reads itself.
             if (shape.Type == KType.Csv && argumentCall is ("@read_csv()", TextSpan name, 1) && CallEnd(at.End) is int end)
-                fixes = new[] { new QuickFix("Read the csv with ->rows()", new TextChange(TextSpan.FromBounds(name.Start, end), source.Text.Substring(at.Start, at.Length) + "->rows()")) };
+                fixes = new[] { new QuickFix("Read the csv with ->cells()", new TextChange(TextSpan.FromBounds(name.Start, end), source.Text.Substring(at.Start, at.Length) + "->cells()")) };
             Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ArgumentKinds.Message(slot.Name, problem, slot.Type), fixes);
             return true;
         }
@@ -475,6 +475,7 @@ namespace KScript.Language.Analysis
                         if (slot is ParameterSlot s)
                         {
                             NoteExpected(a, s, region);
+                            CheckFlagLiteral(a, s, region);
                             CheckEnumLiteral(display, a, s, region);
                             ClaimTyped(a, s, region, display);
                             ResolveEnumItems(display, a, s, region);
@@ -506,6 +507,20 @@ namespace KScript.Language.Analysis
             }
             CheckGroups(display, signature, filled, region, callSpan);
             return true;
+        }
+
+        /// <summary>
+        /// KS6024: a yes/no option given true or false by name, <c>header: false</c>, is written as a bare flag:
+        /// <c>not header</c>, or <c>header</c> for true. Calls read like a sentence that way. Style, so it still runs.
+        /// </summary>
+        private void CheckFlagLiteral(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        {
+            if (!IsCodeFile || !slot.Flag || a.Name == null || a.Value is not LiteralNode { Kind: LiteralKind.Bool } literal) return;
+            string flag = literal.Value == "true" ? a.Name : "not " + a.Name;
+            TextSpan span = region.Source.ToSource(TextSpan.FromBounds(a.NameSpan.Start, a.Value.Span.End));
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.FlagValue,
+                $"'{a.Name}' is a yes/no option, so write it as a flag: {flag}. A flag on its own means true, and not in front means false.",
+                new[] { new QuickFix($"Write {flag}", new TextChange(span, flag)) });
         }
 
         /// <summary>
