@@ -2,7 +2,7 @@ import KScript.Test
 
 describe(name: 'Trailing commas') {
   test(name: 'one before the closing bracket on the same line is an error everywhere') {
-    problems = @check_script('mistakes/trailing-commas.kscript')
+    problems = @check_script('../mistakes/trailing-commas.kscript')
     trailing = $problems->filter(fn(problem) =>
       $problem.message->starts_with('Nothing follows this comma'))
     // fn label(name,), fn(roll,), fn(roll , ), [1, 2,], { size: 1, } and
@@ -18,14 +18,17 @@ describe(name: 'Trailing commas') {
   }
 
   test(name: 'the run stops on the same error before it starts') {
-    run = @run_script('mistakes/trailing-commas.kscript')
+    run = @run_script('../mistakes/trailing-commas.kscript')
     expect($run.code, equals: 3)
     expect($run.error.message, contains: 'Nothing follows this comma')
   }
 
   test(name: 'lists written one item per line may end with a comma') {
-    expect(@check_script('mistakes/trailing-commas-wrapped.kscript'), count: 0)
-    run = @run_script('mistakes/trailing-commas-wrapped.kscript')
+    expect(
+      @check_script('../mistakes/trailing-commas-wrapped.kscript'),
+      count: 0
+    )
+    run = @run_script('../mistakes/trailing-commas-wrapped.kscript')
     expect($run.output->lines(), equals: ['ADA', '12, 18'])
   }
 }
