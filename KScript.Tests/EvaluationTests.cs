@@ -117,7 +117,7 @@ public sealed class EvaluationTests : IDisposable
         Assert.Contains("Assignment isn't allowed here", Error(() => interpreter.Evaluate(new AssignmentNode { Name = "x", Target = new VariableNode { Name = "x" }, Operator = "=", Value = one }, scope, ctx)));
         Assert.Contains("This expression has a syntax error", Error(() => interpreter.Evaluate(new ErrorNode(), scope, ctx)));
         Assert.Contains("Can't evaluate StrangeNode", Error(() => interpreter.Evaluate(new StrangeNode(), scope, ctx)));
-        Assert.Contains("Unknown operator '%%'", Error(() => interpreter.Evaluate(new BinaryNode { Operator = "%%", Left = one, Right = one }, scope, ctx)));
+        Assert.Contains("Unknown operator '^'", Error(() => interpreter.Evaluate(new BinaryNode { Operator = "^", Left = one, Right = one }, scope, ctx)));
         Assert.Contains("Only a variable, a map field or a list item can be assigned to", Error(() => interpreter.Assign(new AssignmentNode { Name = "x", Target = one, Operator = "=", Value = one }, scope, ctx, declare: false)));
         Assert.Contains("Unknown assignment operator '%='", Error(() => interpreter.Combine(1.0, "%=", 1.0, one, ctx)));
         Assert.Equal(2.0, interpreter.Combine(1.0, "=", 2.0, one, ctx));

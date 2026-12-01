@@ -43,7 +43,7 @@ When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript comp
 
 ### Maths
 
-Everyday maths has its own symbol, and each works the same in a script, in a template and in a database query. `+` adds, `-` subtracts, `*` multiplies and `/` divides, keeping any fraction. `%` gives the remainder, which keeps the sign of the number on the left, and `**` raises to a power:
+Everyday maths has its own symbol, and each works the same in a script, in a template and in a database query. `+` adds, `-` subtracts, `*` multiplies and `/` divides, keeping any fraction. `%` gives the remainder, which keeps the sign of the number on the left, `%%` wraps round like a clock, and `**` raises to a power:
 
 ```kscript
 minutes = 135
@@ -61,7 +61,7 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 | 1 | `.` `->` `?.` `( )` `[ ]` | left to right |
 | 2 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9`, 512 |
 | 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first |
-| 4 | `*` `/` `%` | left to right |
+| 4 | `*` `/` `%` `%%` | left to right |
 | 5 | `+` `-` | left to right |
 | 6 | `..` `step` | one range per expression |
 | 7 | `\|>` | left to right |
@@ -69,7 +69,21 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 | 9 | `==` `!=` `===` `!==` | left to right |
 | 10 | `not`, `and`, `or`, `??`, `a ? b : c` | |
 
-`+=`, `-=`, `*=`, `/=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you (the formatter writes one on each side), but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
+`%` and `%%` only differ when a sign is negative. The remainder keeps the sign of the left side, like C# and JavaScript. Mod takes the sign of the right side, so it wraps round: an hour before midnight is 23, not -1. Use `%%` for clocks, weekdays and positions in a list that wrap at the end:
+
+```kscript
+hour = 9 - 12                // -3 because 3 hours before 9
+late = $hour % 24            // -3 because % keeps the sign of -3
+clock = $hour %% 24          // 21 because %% wraps back round the clock
+days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+today = 0                    // 'mon' is at 0
+yesterday = $days[($today - 1) %% 7] // 'sun' because -1 wraps round to the last day
+spare = -15m %% 1h           // 45m because durations wrap the same way
+```
+
+`($hour + 24) % 24` was the old way to wrap a number round. [KS6021](errors.md#ks6021) suggests `$hour %% 24`, which also works for numbers below -24.
+
+`+=`, `-=`, `*=`, `/=`, `%%=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
 
 The editor lists the variables after an operator and a space, those of the left side's type first, and hovering an operator shows what it does.
 
