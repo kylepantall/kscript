@@ -1,0 +1,59 @@
+import KScript.Test
+
+describe(name: 'Whole numbers') {
+  test(name: 'arithmetic stays exact past 2 to the power 53') {
+    expect((123456789 * 987654321)->to_string(), same: '121932631112635269')
+    expect((9007199254740993 + 1)->to_string(), same: '9007199254740994')
+    expect((2 ** 100)->to_string(), same: '1267650600228229401496703205376')
+    expect((2 ** 100) % 7, same: 2)
+    expect((2 ** 100) / 2 ** 98, same: 4)
+    expect(9007199254740993 > 9007199254740992, same: true)
+    expect(9007199254740993 == 9007199254740992, same: false)
+    expect((-9007199254740993)->to_string(), same: '-9007199254740993')
+  }
+
+  test(name: 'mod and whole division stay exact too') {
+    // -(2 ** 100) %% 7 is 5, not -2, because mod wraps round to the sign of 7
+    expect(-(2 ** 100) %% 7, same: 5)
+    expect(
+      ((2 ** 100) ~/ 3)->to_string(),
+      same: '422550200076076467165567735125'
+    )
+    // -...126, not -...125, because ~/ rounds down rather than toward zero
+    expect(
+      (-(2 ** 100) ~/ 3)->to_string(),
+      same: '-422550200076076467165567735126'
+    )
+    pence = 2 ** 100
+    pence %%= 1000
+    expect($pence, same: 376)
+  }
+
+  test(name: 'lists, text and JSON keep every digit') {
+    expect(
+      [123456789, 987654321, 1000]->product()->to_string(),
+      same: '121932631112635269000'
+    )
+    expect([9007199254740992, 1]->sum()->to_string(), same: '9007199254740993')
+    expect(
+      '12345678901234567890'->to_number()->to_string(),
+      same: '12345678901234567890'
+    )
+    expect(
+      { id: 12345678901234567890 }->to_json(),
+      same: '{"id":12345678901234567890}'
+    )
+    expect(
+      '[12345678901234567890]'->json()->first()->to_string(),
+      same: '12345678901234567890'
+    )
+    expect((2 ** 70)->is_even(), same: true)
+    expect((2 ** 70 + 1)->mod(7), same: 3)
+  }
+
+  test(name: 'a number too big to keep stops with Limit') {
+    expect_error(type: Limit) {
+      echo 2 ** 1000000
+    }
+  }
+}

@@ -36,6 +36,7 @@ namespace KScript.Runtime
             null => "null",
             bool => "bool",
             double => "number",
+            System.Numerics.BigInteger => "number",
             string => "string",
             DateTime => "date",
             List<object> => "list",
@@ -52,14 +53,15 @@ namespace KScript.Runtime
             {
                 case null: return null;
                 case string or bool or double or DateTime or ICallable or IKObject or RefinedValue: return value;
+                case System.Numerics.BigInteger big: return WholeNumbers.Settle(big);
                 case int i: return (double)i;
-                case long l: return (double)l;
+                case long l: return Math.Abs((double)l) < WholeNumbers.SafeLimit ? (double)l : WholeNumbers.Settle(l);
                 case float f: return (double)f;
                 case decimal d: return (double)d;
                 case short s: return (double)s;
                 case byte b: return (double)b;
                 case uint ui: return (double)ui;
-                case ulong ul: return (double)ul;
+                case ulong ul: return ul < (ulong)WholeNumbers.SafeLimit ? (double)ul : WholeNumbers.Settle(ul);
                 case char c: return c.ToString();
                 case DateTimeOffset dto: return dto.LocalDateTime;
                 case TimeSpan ts: return ts.TotalSeconds;
@@ -105,7 +107,7 @@ namespace KScript.Runtime
                 case JsonValueKind.Array:
                     return e.EnumerateArray().Select(FromJson).ToList();
                 case JsonValueKind.Number:
-                    return e.GetDouble();
+                    return WholeNumbers.TryParseBig(e.GetRawText(), out object big) ? big : e.GetDouble();
                 case JsonValueKind.True:
                     return true;
                 case JsonValueKind.False:
@@ -152,6 +154,7 @@ namespace KScript.Runtime
                 case double d when double.IsNaN(d) || double.IsInfinity(d): w.WriteNullValue(); break;
                 case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole: w.WriteNumberValue((long)d); break;
                 case double d: w.WriteNumberValue(d); break;
+                case System.Numerics.BigInteger big: w.WriteRawValue(WholeNumbers.Format(big), skipInputValidation: true); break;
                 case string s: CheckSize(s.Length); w.WriteStringValue(s); break;
                 case DateTime dt: w.WriteStringValue(dt.ToString("o", CultureInfo.InvariantCulture)); break;
                 case List<object> list:
@@ -190,6 +193,7 @@ namespace KScript.Runtime
             string s => s,
             bool b => b ? "true" : "false",
             double d => FormatNumber(d),
+            System.Numerics.BigInteger big => WholeNumbers.Format(big),
             DateTime dt => dt.TimeOfDay == TimeSpan.Zero ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : dt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             List<object> list => string.Join(", ", list.Select(ToStr)),
             Dictionary<string, object> map => ToJson(map),
@@ -236,6 +240,7 @@ namespace KScript.Runtime
             IKObject native when NativeTypeRegistry.TryFalsy(native, out bool falsy) => !falsy,
             bool b => b,
             double d => d != 0 && !double.IsNaN(d),
+            System.Numerics.BigInteger big => !big.IsZero,
             string s => s.Length > 0,
             List<object> list => list.Count > 0,
             Dictionary<string, object> map => map.Count > 0,
@@ -247,6 +252,7 @@ namespace KScript.Runtime
             switch (Unwrap(value))
             {
                 case double d: number = d; return true;
+                case System.Numerics.BigInteger big: number = (double)big; return true;
                 // 'NaN' and 'Infinity' are words, not numbers.
                 case string s when KScript.Syntax.Text.NumberText.TryRead(s, out double parsed):
                     number = parsed; return true;
@@ -354,6 +360,7 @@ namespace KScript.Runtime
             if (b is ISemanticText && a is string) return LooseEquals(b, a);
             if (a is List<object> || b is List<object> || a is Dictionary<string, object> || b is Dictionary<string, object> || a is ICallable || b is ICallable)
                 return StrictEquals(a, b);
+            if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa == wb;
             if ((a is double || b is double) && TryNumber(a, out double x) && TryNumber(b, out double y)) return x == y;
             // Two dates are equal when they are the same moment: their text leaves the seconds out.
             if (a is DateTime da && b is DateTime db) return da == db;
@@ -371,9 +378,10 @@ namespace KScript.Runtime
             b = Unwrap(b);
             if (a is PasswordValue || b is PasswordValue) throw PasswordValue.CompareError();
             if (NativeTypeRegistry.TryCompare(a, b, op, out int native)) return native;
+            if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa.CompareTo(wb);
             if (TryNumber(a, out double x) && TryNumber(b, out double y)) return x.CompareTo(y);
             // true < 3 is what 1 < 2 < 3 comes to: a mistake, not a comparison.
-            if (allowUnordered && ((a is bool && b is double) || (a is double && b is bool)))
+            if (allowUnordered && ((a is bool && b is double or System.Numerics.BigInteger) || (a is double or System.Numerics.BigInteger && b is bool)))
                 throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", ErrorTypes.Type);
             if (allowUnordered && ((a is double && b is string) || (a is string && b is double))) return null;
             if (a is DateTime da && b is DateTime db) return da.CompareTo(db);
@@ -412,10 +420,13 @@ namespace KScript.Runtime
                 case "string":
                     return value is string ? value : ToStr(value);
                 case "int":
+                    if (value is System.Numerics.BigInteger) return value;
+                    if (value is string bigText && WholeNumbers.TryParseBig(bigText.Trim(), out object bigInt)) return bigInt;
                     if (TryNumber(value, out double i)) return Math.Truncate(i);
                     break;
                 case "float":
                 case "number":
+                    if (value is System.Numerics.BigInteger) return value;
                     if (TryNumber(value, out double f)) return f;
                     break;
                 case "bool":
