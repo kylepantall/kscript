@@ -11,6 +11,9 @@ namespace KScript.Metadata
         /// <summary>A member of a one-of group (<c>add|remove: file</c>), which a call passes by name only.</summary>
         public bool NamedOnly { get; init; }
 
+        /// <summary>A callback written <c>fn(item)</c> in the parameter list, which a call passes in its place, never by name.</summary>
+        public bool PositionalOnly { get; init; }
+
         public bool IsEnum => Values != null && Values.Count > 0;
 
         /// <summary>The value a bare word means here: one of the enum's values (ignoring case and spaces), the word itself for raw text, or null.</summary>
@@ -22,7 +25,7 @@ namespace KScript.Metadata
 
         /// <summary>A command's or method's parameter: required unless optional, variadic or in a group.</summary>
         public static BindingSlot From(ParameterInfo p) =>
-            new BindingSlot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values.Count > 0 ? p.Values : null, p.RawText) { NamedOnly = p.InGroup };
+            new BindingSlot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values.Count > 0 ? p.Values : null, p.RawText) { NamedOnly = p.InGroup, PositionalOnly = p.PositionalOnly };
     }
 
     /// <summary>How an argument is written.</summary>
@@ -95,6 +98,9 @@ namespace KScript.Metadata
 
         /// <summary>A name the signature doesn't have.</summary>
         UnknownName,
+
+        /// <summary>A callback given by name (<c>->map(fn: ...)</c>), which is passed in its place.</summary>
+        PositionalOnly,
 
         /// <summary>A parameter given twice.</summary>
         GivenTwice,
@@ -303,6 +309,8 @@ namespace KScript.Metadata
                     continue;
                 }
                 bindings[argument] = new ArgumentBinding(argument, index, index, role, text);
+                if (slots[index].PositionalOnly && !flag)
+                    problems.Add(new BindingProblem(BindingProblemKind.PositionalOnly, argument, index, name));
                 if (filled.TryGetValue(index, out int first))
                 {
                     problems.Add(new BindingProblem(BindingProblemKind.GivenTwice, argument, index, name)

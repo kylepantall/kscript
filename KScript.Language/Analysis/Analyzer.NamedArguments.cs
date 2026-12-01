@@ -18,10 +18,10 @@ namespace KScript.Language.Analysis
         internal readonly record struct ParameterSlot(string Name, bool Required, bool Variadic, bool Flag = false, IReadOnlyList<string> Values = null, string TypeName = null,
             IReadOnlyList<string> ItemValues = null, string RawText = null, string Type = null, bool AcceptsModel = false, bool OptionalNativeCallback = false,
             bool ScriptParameter = false, TypeArgumentConstraint TypeConstraint = TypeArgumentConstraint.None, Signature FunctionSignature = null, bool NonEmptyText = false,
-            int Group = -1, bool GroupOptional = false)
+            int Group = -1, bool GroupOptional = false, bool PositionalOnly = false)
         {
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it, as the runtime binds it.</summary>
-            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = InGroup };
+            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = InGroup, PositionalOnly = PositionalOnly };
 
             /// <summary>A member of a one-of group (<c>add|remove: file</c>): passed by name, and at most one per group.</summary>
             public bool InGroup => Group >= 0;
@@ -58,7 +58,7 @@ namespace KScript.Language.Analysis
                     RawText: p.RawText,
                     Type: p.Type, AcceptsModel: knownReceiver && p.AcceptsModel, OptionalNativeCallback: p.Optional && p.Type == KType.Fn,
                     TypeConstraint: p.TypeConstraint, FunctionSignature: p.FunctionSignature,
-                    NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional)).ToList()))
+                    NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional, PositionalOnly: p.PositionalOnly)).ToList()))
                 .ToList();
 
         private List<List<ParameterSlot>> SlotsOf(Symbol fn, Scope scope) =>
@@ -147,7 +147,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>An argument that reached its parameter: a waiting <c>@kyle</c> is a handle there, and a literal is checked against the type.</summary>
-        private void ClaimTyped(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        private void ClaimTyped(ArgumentNode a, ParameterSlot slot, ExpressionRegion region, string display = null)
         {
             if (slot.TypeConstraint != TypeArgumentConstraint.None && a.Value != null)
                 CheckTypeConstraint(a.Value, slot, region);
@@ -167,9 +167,10 @@ namespace KScript.Language.Analysis
                         CommandCallNode { ArgumentList: null } command => region.Scope.Lookup(command.Name, region.Source.ToSource(command.Span.Start))?.PositionalSignature,
                         _ => null,
                     };
-                    if (actualSignature != null && !actualSignature.AcceptsPositionalCall(contract))
+                    if (actualSignature != null && (contract.IsCallback
+                        ? !ParameterInfo.FitsCallback(actualSignature, contract) : !actualSignature.AcceptsPositionalCall(contract)))
                         Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                            $"The '{slot.Name}' argument must accept {contract.FunctionLabel}.");
+                            KScript.Syntax.ParameterList.CallbackDoesNotFit(display ?? "The call", slot.PositionalOnly ? null : slot.Name, contract, actualSignature));
                 }
                 string actual = Infer(a.Value, region).Type;
                 bool acceptsNull = slot.Type == "fn?" || slot.OptionalNativeCallback;
@@ -359,6 +360,15 @@ namespace KScript.Language.Analysis
             var notAValue = plan.Problems.Where(p => p.Kind == BindingProblemKind.NotAValue).Select(p => p.Argument).ToHashSet();
             var twice = plan.Problems.Where(p => p.Kind == BindingProblemKind.GivenTwice).ToDictionary(p => p.Argument);
             var namedOnly = plan.Problems.Where(p => p.Kind == BindingProblemKind.NamedOnly).Select(p => p.Argument).ToHashSet();
+            foreach (BindingProblem byName in plan.Problems.Where(p => p.Kind == BindingProblemKind.PositionalOnly))
+            {
+                ArgumentNode a = NodeAt(byName.Argument);
+                if (a == null) continue;
+                TextSpan nameSpan = region.Source.ToSource(a.NameSpan);
+                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
+                    KScript.Syntax.ParameterList.CallbackByName(display, SlotOf(byName.Slot)?.FunctionSignature),
+                    new[] { new QuickFix("Pass the function in its place", new TextChange(region.Source.ToSource(new TextSpan(a.NameSpan.Start, a.Value.Span.Start - a.NameSpan.Start)), string.Empty)) });
+            }
             var filled = new Dictionary<int, ArgumentNode>();
             foreach (ArgumentBinding b in plan.Bindings)
             {
@@ -406,20 +416,20 @@ namespace KScript.Language.Analysis
                         if (slot != null)
                         {
                             NoteExpected(a, slot.Value, region);
-                            ClaimTyped(a, slot.Value, region);
+                            ClaimTyped(a, slot.Value, region, display);
                         }
                         break;
                     case BindingRole.Inferred:
                         pendingBare.Remove(a);
                         TryPatternLiteral((IdentifierNode)a.Value, region);
-                        if (shape.Form != ArgumentForm.Late && slot is { AcceptsModel: true } model) ClaimTyped(a, model, region);
+                        if (shape.Form != ArgumentForm.Late && slot is { AcceptsModel: true } model) ClaimTyped(a, model, region, display);
                         break;
                     default:
                         if (slot is ParameterSlot s)
                         {
                             NoteExpected(a, s, region);
                             CheckEnumLiteral(display, a, s, region);
-                            ClaimTyped(a, s, region);
+                            ClaimTyped(a, s, region, display);
                             ResolveEnumItems(display, a, s, region);
                         }
                         break;
@@ -468,7 +478,7 @@ namespace KScript.Language.Analysis
                 ResolveEnumWord(display, a, values, shape.Word, region);
                 return;
             }
-            string close = Spelling.Closest(shape.Word, signature.Where(p => !p.Variadic).Select(p => p.Name));
+            string close = Spelling.Closest(shape.Word, signature.Where(p => !p.Variadic && !p.PositionalOnly).Select(p => p.Name));
             if (close != null)
             {
                 pendingBare.Remove(a);

@@ -34,7 +34,7 @@ namespace KScript.Runtime
                 return text.Length == 0 ? new List<object>() : text.Split('\n').Select(line => (object)Characters(line).Cast<object>().ToList()).ToList();
             });
 
-            p.Method(l, "product", "fn?", "The items multiplied together (or fn for each item); 1 for an empty list: [2, 3, 4]->product() is 24.", n, (t, c) =>
+            p.Method(l, "product", "fn(item)?", "The items multiplied together (or fn for each item); 1 for an empty list: [2, 3, 4]->product() is 24.", n, (t, c) =>
                 Fold(L(t), c, "*", 1.0));
             p.Method(l, "combinations", "size: number", "Every way to pick size items, order not mattering, in list order: [1, 2, 3]->combinations(2) is [[1, 2], [1, 3], [2, 3]].", l, (t, c) =>
             {
@@ -77,7 +77,7 @@ namespace KScript.Runtime
                 Pick(0);
                 return result;
             });
-            p.Method(l, "scan", "fn, initial?", "Like ->reduce(), but keeps every running total: [1, 2, 3]->scan(fn(total, n) => $total + $n) is [1, 3, 6]. Without initial, the first item starts the total.", l, (t, c) =>
+            p.Method(l, "scan", "fn(total, item), initial?", "Like ->reduce(), but keeps every running total: [1, 2, 3]->scan(fn(total, n) => $total + $n) is [1, 3, 6]. Without initial, the first item starts the total.", l, (t, c) =>
             {
                 var items = L(t);
                 var result = new List<object>();

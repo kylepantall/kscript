@@ -206,7 +206,42 @@ namespace KScript.Language.Tests.Editor
             new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
         };
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(OperatorScenarios.Ranges()).Concat(OperatorScenarios.Foreign()).Concat(new List<EditorScenario>
+        /// <summary>
+        /// Callbacks: a built-in says what its function is called with (->reduce(fn(total, item), initial?)), the editor
+        /// shows that, offers the function itself instead of a fn: name, types its parameters from the list, and reports
+        /// a function with the wrong number of parameters or one given by name, at the caret, as VS Code shows it.
+        /// </summary>
+        private static IEnumerable<EditorScenario> Callbacks()
+        {
+            const string Nums = "nums = [3, 7, 7, 9]\n";
+            return new List<EditorScenario>
+            {
+                Bare("callback-signature-shows-the-function", Nums + "echo $nums->reduce(‸)", SignatureShows("->reduce(fn(total, item), initial?)")),
+                Bare("callback-signature-map", Nums + "echo $nums->map(‸)", SignatureShows("->map(fn(item, index?))")),
+                Bare("callback-named-callback-signature", Nums + "echo $nums->sort(by: ‸)", SignatureShows("by?: fn(item)")),
+                Bare("callback-offers-the-function-first", Nums + "echo $nums->reduce(‸)", Expect.All(ShowsFirst("(", "fn(total, item) =>"), CompletesNone("fn:"))),
+                Bare("callback-offers-the-function-while-typing", Nums + "echo $nums->map(f‸)", Expect.All(ShowsFirst(null, "fn(item) =>"), CompletesNone("fn:"))),
+                Bare("callback-enter-writes-the-function", Nums + "echo $nums->reduce(‸)", EnterWrites("(", "fn(total, item) =>", "fn(${1:total}, ${2:item}) => $0")),
+                Bare("callback-second-place-offers-names", Nums + "echo $nums->reduce(fn(t, n) => $t + $n, ‸)", Expect.All(CompletesNone("fn(total, item) =>", "fn:"), Completes("initial:"))),
+                Bare("callback-too-many-parameters", Nums + "echo $nums->reduce(fn(total, item, o‸) => $total * $item, 1)",
+                    Expect.All(Reports("KS5005", DiagnosticSeverity.Error, "->reduce()'s function is called as fn(total, item), so it gets at most 2, but this one takes 3 parameters."), ReportsCount(2))),
+                Bare("callback-too-few-parameters", Nums + "echo $nums->reduce(fn(total‸) => $total, 0)",
+                    Reports("KS5005", DiagnosticSeverity.Error, "so it needs at least 2, but this one takes 1 parameter.")),
+                Bare("callback-optional-index-is-fine", Nums + "echo $nums->map(fn(n, i‸) => $n * $i)", ReportsNothing()),
+                Bare("callback-item-only-is-fine", Nums + "echo $nums->map(fn(n‸) => $n * 2)", ReportsNothing()),
+                Bare("callback-by-name-is-an-error", Nums + "echo $nums->map(f‸n: fn(n) => $n)",
+                    Expect.All(Reports("KS5008", DiagnosticSeverity.Error, "->map() takes its function in its place, not by name: write ->map(fn(item) => ...)."), Offers("Pass the function in its place"))),
+                Bare("callback-no-fn-flag-suggestion", Nums + "echo $nums->map(f‸)", NeverOffers("Change to fn")),
+                Bare("callback-item-typed-from-the-list", Nums + "echo $nums->map(fn(n) => $n‸)", Hovers("param $n: number")),
+                Bare("callback-total-typed-from-initial", Nums + "echo $nums->reduce(fn(total, item) => $tot‸al * $item, 1)", Hovers("param $total: number")),
+                Bare("callback-item-typed-through-most-common", Nums + "top = $nums->most_common(3)\necho $top->reduce(fn(total, item) => $total * $it‸em, 1)", Hovers("param $item: number")),
+                Bare("callback-most-common-keeps-the-item-type", Nums + "to‸p = $nums->most_common(3)", Hints(": number[]")),
+                Bare("callback-combinations-are-lists-of-items", Nums + "pa‸irs = $nums->combinations(2)", Hints(": number[][]")),
+                Bare("callback-map-key-is-text", "stock = { apples: 3 }\necho $stock->map(fn(v, k) => $k‸)", Hovers("param $k: string")),
+            };
+        }
+
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(OperatorScenarios.Ranges()).Concat(OperatorScenarios.Foreign()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

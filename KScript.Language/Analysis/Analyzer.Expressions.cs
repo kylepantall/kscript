@@ -105,7 +105,7 @@ namespace KScript.Language.Analysis
                     AnalyzeExpr(m.Target, region, scope, ExprContext.Value);
                     TypeShape receiver = Infer(m.Target, region);
                     NoteListItemArguments(m, receiver, region);
-                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver));
+                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region));
                     if (CheckRetiredConstructor(m, receiver, region))
                     {
                         FlushBare(m.Arguments, region, scope);
@@ -302,24 +302,39 @@ namespace KScript.Language.Analysis
         /// The shapes of a lambda's parameters when it is passed to a list method: in
         /// <c>$people-&gt;filter(fn(p) =&gt; $p.age &gt; 18)</c>, $p is one of $people's items, so $p. completes its fields.
         /// </summary>
-        private static TypeShape[] LambdaParameterShapes(string method, TypeShape receiver)
+        private TypeShape[] LambdaParameterShapes(string method, TypeShape receiver, IReadOnlyList<ArgumentNode> args = null, ExpressionRegion region = null)
         {
             // User->where(fn(u) => u.age >= 18): u is one of the model's records.
             if (method is "where" or "or_where" or "where_not" && DataColumns.RecordOf(receiver) is TypeShape record)
             {
                 return new[] { record };
             }
-            if (receiver.Type != KType.List || receiver.Element == null || receiver.Element.Type == KType.Any)
+            if (receiver.Type is not (KType.List or KType.Map or KType.Number)) return null;
+            // The method's callback says what each parameter is given: fn(total, item), fn(value, key?), fn(i).
+            Signature callback = LanguageCatalog.Default.MethodsFor(receiver.Type)
+                .Where(c => c.Name == method)
+                .SelectMany(c => c.Signatures).SelectMany(s => s.Parameters)
+                .Select(p => p.FunctionSignature).FirstOrDefault(f => f != null && f.IsCallback);
+            TypeShape item = receiver.Element is { Type: not KType.Any } element ? element : TypeShape.Unknown;
+            // A method whose argument is a value or a function (->index_of(fn(t) => ...), ->count_of(...)): the function gets an item.
+            if (callback == null) return receiver.Type == KType.List && item.Type != KType.Any ? new[] { item } : null;
+            TypeShape initial = null;
+            if (args != null && region != null && method is "reduce" or "scan")
             {
-                return null;
+                ArgumentNode given = args.FirstOrDefault(a => a.Name == "initial") ?? args.Where(a => a.Name == null).Skip(1).FirstOrDefault();
+                if (given?.Value != null) initial = Infer(given.Value, region);
             }
-            TypeShape item = receiver.Element;
-            return method switch
+            TypeShape[] shapes = callback.Parameters.Select(p => p.Name switch
             {
-                "reduce" => new[] { TypeShape.Unknown, item },
-                "sort" => new[] { item, item },
-                _ => new[] { item },
-            };
+                "item" or "a" or "b" => item,
+                "value" => item,
+                "index" or "i" => new TypeShape(KType.Number),
+                "key" => new TypeShape(KType.String),
+                // The running total starts as initial, or as the first item when there's no initial.
+                "total" => initial is { Type: not KType.Any } start ? start : item,
+                _ => TypeShape.Unknown,
+            }).ToArray();
+            return shapes.All(s => s.Type == KType.Any) ? null : shapes;
         }
 
         /// <summary>@view('post'): a view the project's views folder doesn't have, named with the closest one.</summary>

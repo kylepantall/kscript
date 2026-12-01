@@ -193,7 +193,7 @@ namespace KScript.Language.Tests
         public void ListMethodsKeepTheItemType()
         {
             CompletionItem filter = Complete("<let name=\"xs\" value=\"[{ n: 1 }]\" />\n<echo>{ $xs->‸ }</echo>").First(i => i.Label == "filter");
-            Assert.Equal("->filter(fn): { n: number }[]", filter.Detail);
+            Assert.Equal("->filter(fn(item, index?)): { n: number }[]", filter.Detail);
         }
 
         [Fact]

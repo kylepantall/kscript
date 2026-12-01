@@ -38,6 +38,19 @@ namespace KScript.Metadata
         public TypeArgumentConstraint TypeConstraint { get; init; }
         public Signature FunctionSignature { get; init; }
 
+        /// <summary>
+        /// A callback written into the parameter list as <c>fn(item, index?)</c>: it is passed in its place, never by name
+        /// (<c>->map(fn: ...)</c> is an error), and the hint shows the function it is called with instead of a name.
+        /// </summary>
+        public bool PositionalOnly { get; init; }
+
+        /// <summary>
+        /// For a callback (<c>fn(total, item)</c>): the function a call passes takes every parameter the callback is
+        /// always given and needs no more than it can be given. Names don't matter: fn(sum, n) fits fn(total, item).
+        /// </summary>
+        public static bool FitsCallback(Signature supplied, Signature contract) =>
+            supplied.MaxArgs >= contract.MinArgs && supplied.MinArgs <= contract.MaxArgs;
+
         /// <summary>A field of the result (or its list element) populated by the type argument.</summary>
         public string ResultField { get; init; }
 
@@ -75,7 +88,8 @@ namespace KScript.Metadata
 
         public bool AcceptsModel => Type is KType.Model or ModelOrString;
 
-        public string Label => (Variadic ? Name + "..." : Optional ? Name + "?" : Name)
+        public string Label => PositionalOnly && FunctionSignature != null ? FunctionSignature.FunctionLabel + (Optional ? "?" : string.Empty)
+            : (Variadic ? Name + "..." : Optional ? Name + "?" : Name)
             + (Values.Count > 0 ? ": " + WordUnion.Write(Values) : Type != null ? ": " + (FunctionSignature?.FunctionLabel ?? Type) : string.Empty);
     }
 
@@ -107,6 +121,9 @@ namespace KScript.Metadata
 
         public string FunctionLabel => $"fn({Label})";
 
+        /// <summary>A callback's parameters, written without types (fn(total, item)): a function fits it by how many it takes, see <see cref="ParameterInfo.FitsCallback"/>.</summary>
+        public bool IsCallback => Parameters.All(p => p.Type == null && !p.InGroup);
+
         /// <summary>The parameters as written, with each one-of group as one entry: <c>url, post|put?: any</c>.</summary>
         public string Label => KScript.Syntax.ParameterList.Label(Parameters, p => p.Group, p => p.GroupOptional, p => p.Name,
             p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type, p => p.Label);
@@ -133,6 +150,13 @@ namespace KScript.Metadata
             }
             return new Signature(KScript.Syntax.Markup.ScriptConverter.SplitTopLevel(parameters).Select(p => p.Trim()).Select(p =>
             {
+                // A callback in its place: fn(item, index?), or fn(item)? when it may be left out.
+                if (p.StartsWith("fn(", StringComparison.Ordinal))
+                {
+                    bool optional = p.EndsWith(")?", StringComparison.Ordinal);
+                    string inner = p.Substring(3, p.LastIndexOf(')') - 3);
+                    return new ParameterInfo("fn", optional: optional, type: KType.Fn) { FunctionSignature = Parse(inner), PositionalOnly = true };
+                }
                 string type = null;
                 string[] values = null;
                 int colon = p.IndexOf(':');
@@ -146,6 +170,13 @@ namespace KScript.Metadata
                     {
                         values = words.ToArray();
                         type = KType.String;
+                    }
+                    else if (spec.StartsWith("fn(", StringComparison.Ordinal) && spec.EndsWith(')'))
+                    {
+                        // A named callback: by?: fn(item).
+                        Signature callback = Parse(spec.Substring(3, spec.Length - 4));
+                        return p.EndsWith("?") ? new ParameterInfo(p.Substring(0, p.Length - 1), optional: true, type: KType.Fn) { FunctionSignature = callback }
+                            : new ParameterInfo(p, type: KType.Fn) { FunctionSignature = callback };
                     }
                     else
                     {

@@ -30,21 +30,21 @@ namespace KScript.Runtime
         private static void RegisterMoreListMethods(PackageBuilder p)
         {
             string l = KType.List;
-            p.Method(l, "difference", "other: list, by?: fn", "The items that aren't in other, each once and in order. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            p.Method(l, "difference", "other: list, by?: fn(item)", "The items that aren't in other, each once and in order. Items match with ==, or by what by: gives for each.", l, (t, c) =>
             {
                 Func<object, object> key = KeyOf(c, 1);
                 var others = c.List(0).Select(key).ToList();
                 return Once(L(t), key, k => !others.Any(o => Values.LooseEquals(o, k)));
             });
-            p.Method(l, "intersect", "other: list, by?: fn", "The items that are in other too, each once and in order. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            p.Method(l, "intersect", "other: list, by?: fn(item)", "The items that are in other too, each once and in order. Items match with ==, or by what by: gives for each.", l, (t, c) =>
             {
                 Func<object, object> key = KeyOf(c, 1);
                 var others = c.List(0).Select(key).ToList();
                 return Once(L(t), key, k => others.Any(o => Values.LooseEquals(o, k)));
             });
-            p.Method(l, "union", "other: list, by?: fn", "The items of both lists, each once: this list's first, then the new ones from other. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            p.Method(l, "union", "other: list, by?: fn(item)", "The items of both lists, each once: this list's first, then the new ones from other. Items match with ==, or by what by: gives for each.", l, (t, c) =>
                 Once(L(t).Concat(c.List(0)), KeyOf(c, 1), _ => true));
-            p.Method(l, "count_by", "fn", "A map from fn's result to how many items gave it: ['a', 'bb', 'cc']->count_by(->count()) is { 1: 1, 2: 2 }.", KType.Map, (t, c) =>
+            p.Method(l, "count_by", "fn(item)", "A map from fn's result to how many items gave it: ['a', 'bb', 'cc']->count_by(->count()) is { 1: 1, 2: 2 }.", KType.Map, (t, c) =>
             {
                 var counts = new Dictionary<string, object>();
                 foreach (object item in L(t))
@@ -54,7 +54,7 @@ namespace KScript.Runtime
                 }
                 return counts;
             });
-            p.Method(l, "most_common", "count?: number, by?: fn", "The items that occur most often, most first, each once and as they are (numbers stay numbers): [3, 7, 7, 9, 9, 9]->most_common(2) is [9, 7]. Ties keep list order. Without count, every distinct item. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            p.Method(l, "most_common", "count?: number, by?: fn(item)", "The items that occur most often, most first, each once and as they are (numbers stay numbers): [3, 7, 7, 9, 9, 9]->most_common(2) is [9, 7]. Ties keep list order. Without count, every distinct item. Items match with ==, or by what by: gives for each.", l, (t, c) =>
             {
                 Func<object, object> key = KeyOf(c, 1);
                 var groups = new List<(object key, object item, int count)>();
@@ -73,7 +73,7 @@ namespace KScript.Runtime
                 }
                 return groups.OrderByDescending(g => g.count).Take(take).Select(g => g.item).ToList();
             });
-            p.Method(l, "take_while", "fn", "The items from the start for as long as fn(item, index) is true.", l, (t, c) =>
+            p.Method(l, "take_while", "fn(item, index?)", "The items from the start for as long as fn(item, index) is true.", l, (t, c) =>
             {
                 var list = L(t);
                 ICallable fn = c.Fn(0);
@@ -81,7 +81,7 @@ namespace KScript.Runtime
                 while (i < list.Count && Values.Truthy(Apply(c, fn, list[i], i))) i++;
                 return list.GetRange(0, i);
             });
-            p.Method(l, "skip_while", "fn", "The items after those at the start for which fn(item, index) is true.", l, (t, c) =>
+            p.Method(l, "skip_while", "fn(item, index?)", "The items after those at the start for which fn(item, index) is true.", l, (t, c) =>
             {
                 var list = L(t);
                 ICallable fn = c.Fn(0);
@@ -113,29 +113,29 @@ namespace KScript.Runtime
         private static void RegisterMoreMapMethods(PackageBuilder p)
         {
             string m = KType.Map;
-            p.Method(m, "reject", "fn", "The entries for which fn(value, key) is false.", m, (t, c) =>
+            p.Method(m, "reject", "fn(value, key?)", "The entries for which fn(value, key) is false.", m, (t, c) =>
                 M(t).Where(kv => !Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value, M(t).Comparer));
-            p.Method(m, "any", "fn", "True when fn(value, key) is true for any entry.", KType.Bool, (t, c) => M(t).Any(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
-            p.Method(m, "all", "fn", "True when fn(value, key) is true for every entry.", KType.Bool, (t, c) => M(t).All(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
-            p.Method(m, "find", "fn", "The first entry for which fn(value, key) is true, as { key, value }, or null.", KType.Map, (t, c) =>
+            p.Method(m, "any", "fn(value, key?)", "True when fn(value, key) is true for any entry.", KType.Bool, (t, c) => M(t).Any(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
+            p.Method(m, "all", "fn(value, key?)", "True when fn(value, key) is true for every entry.", KType.Bool, (t, c) => M(t).All(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
+            p.Method(m, "find", "fn(value, key?)", "The first entry for which fn(value, key) is true, as { key, value }, or null.", KType.Map, (t, c) =>
             {
                 foreach (var kv in M(t))
                     if (Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))) return new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value };
                 return null;
             });
-            p.Method(m, "reduce", "fn, initial?", "Combines the entries: fn(total, value, key), starting from initial.", KType.Any, (t, c) =>
+            p.Method(m, "reduce", "fn(total, value, key?), initial?", "Combines the entries: fn(total, value, key), starting from initial.", KType.Any, (t, c) =>
             {
                 object total = c.Arg(1);
                 foreach (var kv in M(t)) total = c.Call(c.Fn(0), total, kv.Value, kv.Key);
                 return total;
             });
-            p.Method(m, "map_keys", "fn", "A new map with each key replaced by fn(key, value). A later entry wins when two get the same key.", m, (t, c) =>
+            p.Method(m, "map_keys", "fn(key, value?)", "A new map with each key replaced by fn(key, value). A later entry wins when two get the same key.", m, (t, c) =>
             {
                 var result = new Dictionary<string, object>(M(t).Comparer);
                 foreach (var kv in M(t)) result[Values.ToStr(c.Call(c.Fn(0), kv.Key, kv.Value))] = kv.Value;
                 return result;
             });
-            p.Method(m, "sort", "by: fn, order?: asc|desc", "A copy with its entries sorted by by: fn(value, key), as a list's ->sort(by:) is; order: desc puts the largest first.", m, (t, c) =>
+            p.Method(m, "sort", "by: fn(value, key?), order?: asc|desc", "A copy with its entries sorted by by: fn(value, key), as a list's ->sort(by:) is; order: desc puts the largest first.", m, (t, c) =>
             {
                 var keyed = M(t).Select(kv => (kv, k: c.Call(c.Fn(0), kv.Value, kv.Key))).ToList();
                 bool desc = c.Str(1, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);

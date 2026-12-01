@@ -134,15 +134,15 @@ namespace KScript.Runtime
                 if (i < 0) i += list.Count;
                 return i >= 0 && i < list.Count ? list[i] : null;
             });
-            p.Method(l, "filter", "fn", "The items for which fn(item, index) is true.", l, (t, c) => ListFilters.Where(L(t), (x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))));
-            p.Method(l, "reject", "fn", "The items for which fn is false.", l, (t, c) => ListFilters.Where(L(t), (x, i) => !Values.Truthy(Apply(c, c.Fn(0), x, i))));
-            p.Method(l, "map", "fn", "A new list with fn(item, index) applied to each item.", l, (t, c) => L(t).Select((x, i) => Apply(c, c.Fn(0), x, i)).ToList());
-            p.Method(l, "flat_map", "fn: fn", "Maps each item, then spreads each result list by one level.", l, (t, c) =>
+            p.Method(l, "filter", "fn(item, index?)", "The items for which fn(item, index) is true.", l, (t, c) => ListFilters.Where(L(t), (x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))));
+            p.Method(l, "reject", "fn(item, index?)", "The items for which fn is false.", l, (t, c) => ListFilters.Where(L(t), (x, i) => !Values.Truthy(Apply(c, c.Fn(0), x, i))));
+            p.Method(l, "map", "fn(item, index?)", "A new list with fn(item, index) applied to each item.", l, (t, c) => L(t).Select((x, i) => Apply(c, c.Fn(0), x, i)).ToList());
+            p.Method(l, "flat_map", "fn(item, index?)", "Maps each item, then spreads each result list by one level.", l, (t, c) =>
             {
                 ICallable fn = c.Fn(0);
                 return L(t).SelectMany((item, index) => FlattenItem(Apply(c, fn, item, index))).ToList();
             });
-            p.Method(l, "partition", "fn: fn", "Returns [matching, remaining], testing each item once.", l, (t, c) =>
+            p.Method(l, "partition", "fn(item, index?)", "Returns [matching, remaining], testing each item once.", l, (t, c) =>
             {
                 var items = L(t);
                 ICallable fn = c.Fn(0);
@@ -159,27 +159,27 @@ namespace KScript.Runtime
                 return new List<object> { matching, remaining };
             });
             p.Method(l, "pluck", "key: Self.fields|Self.fields[]", "One field from each item, or a map of the selected fields for each item when given a list of keys.", l, Pluck).Info.KeepsBareWords = true;
-            p.Method(l, "find", "fn, last?: bool", "The first item for which fn(item, index) is true, or with last, the last one; null when none is.", KType.Any, (t, c) =>
+            p.Method(l, "find", "fn(item, index?), last?: bool", "The first item for which fn(item, index) is true, or with last, the last one; null when none is.", KType.Any, (t, c) =>
             {
                 int at = FindIndex(L(t), c, c.Fn(0), c.Bool(1));
                 return at < 0 ? null : L(t)[at];
             });
-            p.Method(l, "any", "fn?", "True when fn is true for any item (or, without fn, if the list isn't empty).", KType.Bool, (t, c) =>
+            p.Method(l, "any", "fn(item, index?)?", "True when fn is true for any item (or, without fn, if the list isn't empty).", KType.Bool, (t, c) =>
                 c.Has(0) ? L(t).Where((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).Any() : L(t).Count > 0);
-            p.Method(l, "all", "fn", "True when fn is true for every item.", KType.Bool, (t, c) => L(t).Select((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).All(b => b));
-            p.Method(l, "each", "fn", "Calls fn for each item and returns the list.", l, (t, c) =>
+            p.Method(l, "all", "fn(item, index?)", "True when fn is true for every item.", KType.Bool, (t, c) => L(t).Select((x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))).All(b => b));
+            p.Method(l, "each", "fn(item, index?)", "Calls fn for each item and returns the list.", l, (t, c) =>
             {
                 var list = L(t);
                 for (int i = 0; i < list.Count; i++) Apply(c, c.Fn(0), list[i], i);
                 return list;
             });
-            p.Method(l, "reduce", "fn, initial?", "Combines the items: fn(total, item), starting from initial.", KType.Any, (t, c) =>
+            p.Method(l, "reduce", "fn(total, item), initial?", "Combines the items: fn(total, item), starting from initial.", KType.Any, (t, c) =>
             {
                 object acc = c.Arg(1);
                 foreach (object item in L(t)) acc = c.Call(c.Fn(0), acc, item);
                 return acc;
             });
-            p.Method(l, "sort", "compare?: fn, by?: fn, order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) =>
+            p.Method(l, "sort", "compare?: fn(a, b), by?: fn(item), order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) =>
             {
                 var copy = L(t).ToList();
                 bool desc = c.Str(2, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
@@ -197,15 +197,15 @@ namespace KScript.Runtime
                 }
                 return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
             });
-            p.Method(l, "max", "by?: fn", "The largest item, or the item with the largest by: fn(item): ->max(by: .score).", KType.Any, (t, c) =>
+            p.Method(l, "max", "by?: fn(item)", "The largest item, or the item with the largest by: fn(item): ->max(by: .score).", KType.Any, (t, c) =>
                 c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: true) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "max") >= 0 ? a : b));
-            p.Method(l, "min", "by?: fn", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>
+            p.Method(l, "min", "by?: fn(item)", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>
                 c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: false) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "min") <= 0 ? a : b));
-            p.Method(l, "sum", "fn?", "The total of the items (or of fn for each item).", KType.Number, (t, c) =>
+            p.Method(l, "sum", "fn(item)?", "The total of the items (or of fn for each item).", KType.Number, (t, c) =>
                 Fold(L(t), c, "+", 0.0));
-            p.Method(l, "average", "fn?", "The mean of the items (or of fn for each item), or null when empty.", KType.Number, (t, c) =>
+            p.Method(l, "average", "fn(item)?", "The mean of the items (or of fn for each item), or null when empty.", KType.Number, (t, c) =>
                 L(t).Count == 0 ? null : L(t).Average(x => Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
-            p.Method(l, "group_by", "fn", "A map from fn's result to the items that gave it.", KType.Map, (t, c) =>
+            p.Method(l, "group_by", "fn(item)", "A map from fn's result to the items that gave it.", KType.Map, (t, c) =>
             {
                 var groups = new Dictionary<string, object>();
                 foreach (object item in L(t))
@@ -233,7 +233,7 @@ namespace KScript.Runtime
             });
             p.Method(l, "take", "count: number", "The first count items.", l, (t, c) => L(t).Take(c.Int(0)).ToList());
             p.Method(l, "skip", "count: number", "All but the first count items.", l, (t, c) => L(t).Skip(c.Int(0)).ToList());
-            p.Method(l, "unique", "by?: fn", "The list without duplicates, using strict equality (===), or keeping the first item for each by: fn(item, index) key: ->unique(by: .email).", l, (t, c) =>
+            p.Method(l, "unique", "by?: fn(item, index?)", "The list without duplicates, using strict equality (===), or keeping the first item for each by: fn(item, index) key: ->unique(by: .email).", l, (t, c) =>
             {
                 var list = L(t);
                 ICallable fn = c.Has(0) && c.Arg(0) != null ? c.Fn(0) : null;
@@ -271,7 +271,7 @@ namespace KScript.Runtime
                 return L(t).Select((x, i) => (x, i)).GroupBy(e => e.i / size).Select(g => (object)g.Select(e => e.x).ToList()).ToList();
             });
             p.Method(l, "zip", "other", "Pairs of items from both lists: [[a1, b1], [a2, b2]...].", l, (t, c) => L(t).Zip(c.List(0), (a, b) => (object)new List<object> { a, b }).ToList());
-            p.Method(l, "to_map", "fn", "A map with fn(item) as each item's key.", KType.Map, (t, c) =>
+            p.Method(l, "to_map", "fn(item)", "A map with fn(item) as each item's key.", KType.Map, (t, c) =>
             {
                 var map = new Dictionary<string, object>();
                 foreach (object item in L(t)) map[Values.ToStr(c.Call(c.Fn(0), item))] = item;
@@ -352,8 +352,8 @@ namespace KScript.Runtime
             p.Method(m, "deep_merge", "other: map", "Recursively merges maps. The right value replaces lists, nulls, and other leaves.", m, (t, c) => DeepMerge(M(t), c.Map(0), c, 0));
             p.Method(m, "count", "", "The number of keys.", KType.Number, (t, c) => (double)M(t).Count);
             p.Method(m, "is_empty", "", "True when the map has no keys.", KType.Bool, (t, c) => M(t).Count == 0);
-            p.Method(m, "map", "fn", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToDictionary(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
-            p.Method(m, "filter", "fn", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value));
+            p.Method(m, "map", "fn(value, key?)", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToDictionary(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
+            p.Method(m, "filter", "fn(value, key?)", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value));
         }
 
         /// <summary>
@@ -461,7 +461,7 @@ namespace KScript.Runtime
             p.Method(n, "decrement", "", "The number minus 1.", n, (t, c) => N(t) - 1);
             p.Method(n, "is_even", "", "True when the number is even.", KType.Bool, (t, c) => t is System.Numerics.BigInteger big ? big.IsEven : N(t) % 2 == 0);
             p.Method(n, "is_odd", "", "True when the number is odd.", KType.Bool, (t, c) => t is System.Numerics.BigInteger big ? !big.IsEven : Math.Abs(N(t) % 2) == 1);
-            p.Method(n, "times", "fn", "Calls fn(i) for i from 0 up to the number, and returns the results.", KType.List, (t, c) =>
+            p.Method(n, "times", "fn(i)", "Calls fn(i) for i from 0 up to the number, and returns the results.", KType.List, (t, c) =>
                 Enumerable.Range(0, Math.Max(0, (int)N(t))).Select(i => c.Call(c.Fn(0), (double)i)).ToList());
         }
 

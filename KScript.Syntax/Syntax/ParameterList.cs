@@ -52,6 +52,28 @@ namespace KScript.Syntax
     /// </summary>
     public static class ParameterList
     {
+        /// <summary>The one wording for a callback given by name (<c>->map(fn: ...)</c>), shared by the editor and the run.</summary>
+        public static string CallbackByName(string display, KScript.Metadata.Signature callback)
+        {
+            string names = callback == null ? "x" : string.Join(", ", callback.Parameters.Where(p => !p.Optional).Select(p => p.Name));
+            return $"{display} takes its function in its place, not by name: write {display.TrimEnd('(', ')')}(fn({names}) => ...).";
+        }
+
+        /// <summary>
+        /// The one wording for a function that doesn't fit its callback (<c>->reduce(fn(total, item, o) => ...)</c>), shared
+        /// by the editor and the run. <paramref name="name"/> is the parameter's name, or null for a callback in its place.
+        /// </summary>
+        public static string CallbackDoesNotFit(string display, string name, KScript.Metadata.Signature contract, KScript.Metadata.Signature supplied)
+        {
+            if (!contract.IsCallback) return $"The '{name}' argument must accept {contract.FunctionLabel}.";
+            string what = name == null ? $"{display}'s function" : $"The '{name}' function";
+            int count = supplied.Parameters.Count;
+            string takes = $"{count} parameter{(count == 1 ? string.Empty : "s")}";
+            return supplied.MinArgs > contract.MaxArgs
+                ? $"{what} is called as {contract.FunctionLabel}, so it gets at most {contract.MaxArgs}, but this one takes {takes}."
+                : $"{what} is called as {contract.FunctionLabel}, so it needs at least {contract.MinArgs}, but this one takes {takes}.";
+        }
+
         public static List<ParameterEntry> Read(string text, List<ParameterProblem> problems = null)
         {
             var entries = new List<ParameterEntry>();

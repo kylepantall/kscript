@@ -88,10 +88,19 @@ namespace KScript.Runtime
             /// <summary>A list of an enum (<c>sizes: Size[]</c>), whose items can be written bare.</summary>
             public bool IsEnumList => ItemValues != null && ItemValues.Count > 0;
 
-            public static Slot From(ParameterInfo p) => new Slot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values, RawText: p.RawText) { NamedOnly = p.InGroup };
+            public static Slot From(ParameterInfo p) => new Slot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values, RawText: p.RawText)
+            {
+                NamedOnly = p.InGroup, PositionalOnly = p.PositionalOnly, Callback = p.PositionalOnly ? p.FunctionSignature : null,
+            };
 
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it.</summary>
-            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly };
+            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly, PositionalOnly = PositionalOnly };
+
+            /// <summary>A callback passed in its place, never by name.</summary>
+            public bool PositionalOnly { get; init; }
+
+            /// <summary>For a callback, the function it is called with: fn(total, item).</summary>
+            public Signature Callback { get; init; }
         }
 
         /// <summary>
@@ -136,6 +145,8 @@ namespace KScript.Runtime
         // Untyped and any parameters can store or return the caller's value with its own methods.
         private static CallContext ForNativeParameters(CallContext call, Signature signature, CallableInfo info)
         {
+            // Too many arguments: the count is the problem to report ([1]->sum(1, 2, 3)), not the first one's type.
+            if (call.Args.Count > info.MaxArgs) return call;
             call = DotArguments(call, signature);
             for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
             {
@@ -154,8 +165,8 @@ namespace KScript.Runtime
                         Lambda lambda => new Signature(lambda.Parameters.Select(name => new ParameterInfo(name)).ToArray()),
                         _ => null,
                     };
-                    if (supplied != null && !supplied.AcceptsPositionalCall(contract))
-                        throw call.Error($"'{parameter.Name}' must accept {contract.FunctionLabel}.", ErrorTypes.Type);
+                    if (supplied != null && (contract.IsCallback ? !ParameterInfo.FitsCallback(supplied, contract) : !supplied.AcceptsPositionalCall(contract)))
+                        throw call.Error(KScript.Syntax.ParameterList.CallbackDoesNotFit(call.Display, parameter.PositionalOnly ? null : parameter.Name, contract, supplied), ErrorTypes.Type);
                 }
             }
             object[] raw = null;
@@ -464,6 +475,8 @@ namespace KScript.Runtime
                     return new KScriptException($"{call.Display} takes {Count(slots.Count)} but was given {problem.Count}.", ErrorTypes.Argument);
                 case BindingProblemKind.NamedOnly:
                     return NamedOnlyError(call, slot);
+                case BindingProblemKind.PositionalOnly:
+                    return new KScriptException(KScript.Syntax.ParameterList.CallbackByName(call.Display, slot?.Callback), ErrorTypes.Argument);
                 case BindingProblemKind.UnknownName:
                     return UnknownName(call, problem.Name, slots.Where(s => !s.Variadic).Select(s => s.Name));
                 case BindingProblemKind.GivenTwice:
@@ -494,7 +507,7 @@ namespace KScript.Runtime
             string message;
             if (bare.Negated || bare.AfterNamed)
             {
-                IEnumerable<string> names = slots?.Where(s => !s.Variadic).Select(s => s.Name) ?? Enumerable.Empty<string>();
+                IEnumerable<string> names = slots?.Where(s => !s.Variadic && !s.PositionalOnly).Select(s => s.Name) ?? Enumerable.Empty<string>();
                 message = $"{call.Display} has no flag '{bare.Name}'." + Hint(bare.Name, names)
                     + (slots != null && slots.Count > 0 ? $" Its parameters are: {string.Join(", ", names)}." : string.Empty);
             }

@@ -403,7 +403,7 @@ namespace KScript.Language.Tests
             string core = AgentDocs.Package("KScript.Core");
             Assert.Contains("Always available.", core);
             Assert.Contains("- `->push(items...): list` A new list with items added to the end.\n  - pitfall: Returns a new list", core);
-            Assert.Contains("- `->each(fn): list`", core);
+            Assert.Contains("- `->each(fn(item, index?)): list`", core);
             Assert.DoesNotContain("- `if(", core);
             Assert.Contains("- `<if test>`", AgentDocs.Package("KScript.Core", format: "xml"));
 
