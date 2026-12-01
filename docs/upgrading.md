@@ -233,6 +233,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a list | `->find_last(fn)`, `->find_index(fn)` | `->find(fn, last)`, `->index_of(fn)` (also `last`) |
 | a list, a map | `->sort_by(fn, desc)` | `->sort(by: fn, order: desc)` |
 | a list | `->max_by(fn)`, `->min_by(fn)`, `->unique_by(fn)` | `->max(by: fn)`, `->min(by: fn)`, `->unique(by: fn)` |
+| a list | `->most_common(count?)` | `->common(count?)`, or `->common(count?, least)` for the rarest first |
 | json | `->parse()` | `->json()` |
 
 ## The command line

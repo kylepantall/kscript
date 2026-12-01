@@ -871,6 +871,8 @@ namespace KScript.Syntax
             {
                 lambda.DotName = first.Name;
                 lambda.DotNameSpan = first.NameSpan;
+                // .lines() calls the item's method, as ->lines() does: the same function wherever it is written.
+                lambda.Body = DotMethodCalls(body);
             }
             lambda.Parameters.Add(new ParameterNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) });
             return lambda;

@@ -114,7 +114,7 @@ namespace KScript.Runtime
             RegisterMoreDateMethods(p);
             RegisterStringMethods(p);
             RegisterNativeMethods(p);
-            RegisterPuzzleMethods(p);
+            RegisterSequenceMethods(p);
         }
 
         private static void RegisterListMethods(PackageBuilder p)

@@ -80,18 +80,23 @@ describe(name: 'Collection helpers') {
     )
   }
 
-  test(name: 'count_by, most_common, take_while, skip_while, window and replace_at') {
+  test(name: 'count_by, common, take_while, skip_while, window and replace_at') {
     expect(
       ['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first()),
       same: { a: 2, b: 1 }
     )
-    expect([3, 7, 7, 9, 9, 9, 12]->most_common(2), same: [9, 7])
-    expect([3, 7, 7, 9, 9]->most_common(), same: [7, 9, 3])
+    expect([3, 7, 7, 9, 9, 9, 12]->common(2), same: [9, 7])
+    expect([3, 7, 7, 9, 9]->common(), same: [7, 9, 3])
     expect(
-      ['Tea', 'tea', 'milk']->most_common(1, by: fn(d) => $d->lower()),
+      ['Tea', 'tea', 'milk']->common(1, by: fn(d) => $d->lower()),
       same: ['Tea']
     )
-    expect([1, 2]->most_common(5), same: [1, 2])
+    expect([1, 2]->common(5), same: [1, 2])
+    expect(
+      ['tea', 'milk', 'tea', 'juice', 'juice', 'tea']->common(1, least),
+      same: ['milk']
+    )
+    expect([3, 7, 7, 9, 9]->common(least), same: [3, 7, 9])
     expect([2, 4, 5, 6]->take_while(fn(n) => $n->is_even()), same: [2, 4])
     expect([2, 4, 5, 6]->skip_while(fn(n) => $n->is_even()), same: [5, 6])
     expect([1, 2, 3, 4]->window(2), same: [[1, 2], [2, 3], [3, 4]])
@@ -101,6 +106,22 @@ describe(name: 'Collection helpers') {
     expect_error(type: Argument) {
       ['a']->replace_at(3, 'b')
     }
+  }
+
+  test(name: 'a list splits into lists at a separator') {
+    expect(
+      ['tea', 'milk', '', 'juice']->split(''),
+      same: [['tea', 'milk'], ['juice']]
+    )
+    expect(
+      ['tea', 'milk', '', 'juice']->split(.is_empty()),
+      same: [['tea', 'milk'], ['juice']]
+    )
+    expect([1, 2, 0, 3, 0]->split(fn(n) => $n == 0), same: [[1, 2], [3], []])
+    expect([0, 1]->split(0), same: [[], [1]])
+    expect([]->split(0), same: [[]])
+    expect(['tea', 'milk']->map(.count()), same: [3, 4])
+    expect(['tea', '', 'milk']->filter(.is_empty())->count(), same: 1)
   }
 
   test(name: 'maps have the list callbacks, given value and key') {
@@ -130,7 +151,7 @@ describe(name: 'Collection helpers') {
     expect(@percentile([1, 2, 3, 4], 100), same: 4)
   }
 
-  test(name: 'puzzle helpers') {
+  test(name: 'numbers, blocks, grids, products, combinations, scan, transpose, rotate and mod') {
     nl = @char_of(10)
     expect('x=-3, y=12 and 1-3: 4.5'->numbers(), same: [-3, 12, 1, 3, 4.5])
     expect(

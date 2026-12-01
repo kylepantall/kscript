@@ -234,14 +234,35 @@ namespace KScript.Language.Tests.Editor
                 Bare("callback-no-fn-flag-suggestion", Nums + "echo $nums->map(f‸)", NeverOffers("Change to fn")),
                 Bare("callback-item-typed-from-the-list", Nums + "echo $nums->map(fn(n) => $n‸)", Hovers("param $n: number")),
                 Bare("callback-total-typed-from-initial", Nums + "echo $nums->reduce(fn(total, item) => $tot‸al * $item, 1)", Hovers("param $total: number")),
-                Bare("callback-item-typed-through-most-common", Nums + "top = $nums->most_common(3)\necho $top->reduce(fn(total, item) => $total * $it‸em, 1)", Hovers("param $item: number")),
-                Bare("callback-most-common-keeps-the-item-type", Nums + "to‸p = $nums->most_common(3)", Hints(": number[]")),
+                Bare("callback-item-typed-through-common", Nums + "top = $nums->common(3)\necho $top->reduce(fn(total, item) => $total * $it‸em, 1)", Hovers("param $item: number")),
+                Bare("callback-common-keeps-the-item-type", Nums + "to‸p = $nums->common(3)", Hints(": number[]")),
                 Bare("callback-combinations-are-lists-of-items", Nums + "pa‸irs = $nums->combinations(2)", Hints(": number[][]")),
                 Bare("callback-map-key-is-text", "stock = { apples: 3 }\necho $stock->map(fn(v, k) => $k‸)", Hovers("param $k: string")),
             };
         }
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(new List<EditorScenario>
+        /// <summary>->common(count?, least), list ->split() and .member() calls in a function's place.</summary>
+        private static IEnumerable<EditorScenario> CommonAndSplit()
+        {
+            const string Fruit = "fruit = ['apple', 'pear', 'apple', 'fig']\n";
+            const string Rows = "rows = ['tea', 'milk', '', 'juice']\n";
+            return new List<EditorScenario>
+            {
+                Bare("common-signature", Fruit + "echo $fruit->common(‸)", SignatureShows("->common(count?: number, least?: bool, by?: fn(item))")),
+                Bare("common-least-is-a-bare-flag", Fruit + "echo $fruit->common(1, le‸ast)", ReportsNothing()),
+                Bare("common-least-offered-while-typing", Fruit + "echo $fruit->common(1, lea‸)", ShowsAfterTyping(null, "least")),
+                Bare("common-keeps-text-items", Fruit + "ra‸rest = $fruit->common(1, least)", Hints(": string[]")),
+                Bare("most-common-is-renamed", Fruit + "echo $fruit->most_co‸mmon(2)",
+                    Expect.All(Reports("KS5003", DiagnosticSeverity.Error, "->most_common() is no longer part of KScript. Use ->common(count?), or ->common(count?, least) for the rarest first."), Offers("Change to common"))),
+                Bare("split-on-a-value", Rows + "gro‸ups = $rows->split('')\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
+                Bare("split-on-a-dot-check", Rows + "gro‸ups = $rows->split(.is_empty())\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
+                Bare("split-on-a-function", Rows + "echo $rows->split(fn(row) => $ro‸w == '')", Hovers("param $row: string")),
+                Bare("dot-method-call-in-map", Rows + "si‸zes = $rows->map(.count())\necho $sizes", Expect.All(Hints(": number[]"), ReportsNothing())),
+                Bare("dot-method-call-in-filter", Rows + "echo $rows->filter(.is_em‸pty())->count()", ReportsNothing()),
+            };
+        }
+
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(CommonAndSplit()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

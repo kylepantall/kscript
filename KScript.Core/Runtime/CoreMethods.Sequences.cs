@@ -15,8 +15,8 @@ namespace KScript.Runtime
 
         private static readonly Regex BlankLines = new Regex(@"\n[ \t]*\n(?:[ \t]*\n)*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-        /// <summary>Helpers for reading puzzle input and working through sequences: numbers, blocks and grids in text; products, combinations, running totals, transposing and rotating lists; and a modulo that never goes negative.</summary>
-        private static void RegisterPuzzleMethods(PackageBuilder p)
+        /// <summary>Methods for reading structured text and working through sequences: numbers, blocks and grids in text; products, combinations, running totals, transposing and rotating lists; and a modulo that never goes negative.</summary>
+        private static void RegisterSequenceMethods(PackageBuilder p)
         {
             string s = KType.String, l = KType.List, n = KType.Number;
 
