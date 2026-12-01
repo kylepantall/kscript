@@ -292,7 +292,71 @@ namespace KScript.Language.Tests.Editor
             };
         }
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(CommonAndSplit()).Concat(new List<EditorScenario>
+        /// <summary>
+        /// A leading dot in a plain script, in every place it means something: a loop's item (records, maps, text,
+        /// numbers, dates), a type's own members, an enum slot and a callback. Each offers the members .name would
+        /// read (fields, methods and enum values), hovers and reports them, with spaces around it too.
+        /// </summary>
+        private static IEnumerable<EditorScenario> LeadingDotAudit()
+        {
+            const string Words = "words = ['tea', 'milk']\n";
+            const string Numbers = "numbers = [3, 8]\n";
+            const string Maps = "people = [{ name: 'Ada', age: 36 }]\n";
+            const string Cup = "type Cup {\n  size: int\n  owner: string\n\n  fn is_big() => .size > 3\n";
+            const string Cups = Cup + "}\n\ncups: Cup[] = [Cup(size: 2, owner: 'Ada')]\n";
+            const string Paint = "enum Color { red, blue }\n\nfn paint(color: Color) => $color\n";
+            return new List<EditorScenario>
+            {
+                // A loop over text: the item's text methods.
+                Bare("audit-loop-text-offers-methods", Words + "for word in $words {\n  echo .‸\n}", ShowsAfterTyping(".", "upper", "lower", "count", "is_empty")),
+                Bare("audit-loop-text-partial", Words + "for word in $words {\n  echo .up‸\n}", ShowsFirst(null, "upper")),
+                Bare("audit-loop-text-enter-writes-call", Words + "for word in $words {\n  echo .‸\n}", EnterWrites(".", "upper", "upper()")),
+                Bare("audit-loop-text-clean", Words + "for word in $words {\n  echo .upper()‸\n}", ReportsNothing()),
+                Bare("audit-loop-text-hover", Words + "for word in $words {\n  echo .up‸per()\n}", Hovers("upper")),
+                Bare("audit-loop-text-typo", Words + "for word in $words {\n  echo .uper‸()\n}", Reports("KS5003", DiagnosticSeverity.Error, null)),
+                Bare("audit-loop-text-chain", Words + "for word in $words {\n  echo .upper()->‸\n}", ShowsAfterTyping(">", "lower", "count")),
+                Bare("audit-loop-text-spaces", Words + "for word in $words {\n  echo   .‸\n}", ShowsAfterTyping(".", "upper", "count")),
+                Bare("audit-loop-text-in-brackets", Words + "for word in $words {\n  echo ( .‸ )\n}", ShowsAfterTyping(".", "upper", "count")),
+                Bare("audit-loop-text-in-assignment", Words + "for word in $words {\n  shout = .‸\n  echo $shout\n}", ShowsAfterTyping(".", "upper")),
+                Bare("audit-loop-text-in-if", Words + "for word in $words {\n  if .‸ {\n    echo 1\n  }\n}", ShowsAfterTyping(".", "is_empty", "contains")),
+                Bare("audit-loop-text-in-interpolation", Words + "for word in $words {\n  echo \"{ .‸ }\"\n}", ShowsAfterTyping(".", "upper")),
+
+                Bare("audit-loop-text-in-brackets-hover", Words + "for word in $words {\n  echo ( .up‸per() )\n}", Hovers("upper")),
+                Bare("audit-loop-text-in-brackets-typo", Words + "for word in $words {\n  echo ( .uper‸() )\n}", Reports("KS5003", DiagnosticSeverity.Error, null)),
+                Bare("audit-loop-map-in-brackets", Maps + "for person in $people {\n  echo ( .‸ )\n}", ShowsAfterTyping(".", "name", "age")),
+                Bare("audit-loop-map-in-brackets-hover", Maps + "for person in $people {\n  echo (.na‸me + 'x')\n}", Hovers("name")),
+                // A loop over numbers and maps.
+                Bare("audit-loop-number-offers-methods", Numbers + "for number in $numbers {\n  echo .‸\n}", ShowsAfterTyping(".", "is_even", "round", "abs")),
+                Bare("audit-loop-number-hover", Numbers + "for number in $numbers {\n  echo .is_ev‸en()\n}", Hovers("is_even")),
+                Bare("audit-loop-map-offers-fields", Maps + "for person in $people {\n  echo .‸\n}", ShowsAfterTyping(".", "name", "age")),
+                Bare("audit-loop-map-fields-first", Maps + "for person in $people {\n  echo .‸\n}", ShowsFirst(".", "age", "name")),
+                Bare("audit-loop-map-field-chain", Maps + "for person in $people {\n  echo .name->‸\n}", ShowsAfterTyping(">", "upper", "count")),
+                Bare("audit-loop-map-hover", Maps + "for person in $people {\n  echo .na‸me\n}", Hovers("name")),
+                Bare("audit-loop-map-typo", Maps + "for person in $people {\n  echo .nmae‸\n}", ReportsCount(1)),
+
+                // A loop over records: fields and the type's methods.
+                Bare("audit-loop-record-offers-fields-and-methods", Cups + "for cup in $cups {\n  echo .‸\n}", ShowsAfterTyping(".", "size", "owner", "is_big")),
+                Bare("audit-loop-record-method-clean", Cups + "for cup in $cups {\n  echo .is_big()‸\n}", ReportsNothing()),
+                Bare("audit-loop-record-method-hover", Cups + "for cup in $cups {\n  echo .is_b‸ig()\n}", Hovers("is_big")),
+
+                // Inside a type: its own fields and methods.
+                Bare("audit-own-members", Cup + "  fn label() => .‸\n}", ShowsAfterTyping(".", "size", "owner", "is_big", "label")),
+                Bare("audit-own-members-spaces", Cup + "  fn label() =>   .‸\n}", ShowsAfterTyping(".", "size", "owner")),
+                Bare("audit-own-field-chain", Cup + "  fn label() => .owner->‸\n}", ShowsAfterTyping(">", "upper", "count")),
+                Bare("audit-own-field-hover", Cup + "  fn label() => .own‸er\n}", Hovers("owner")),
+                Bare("audit-own-field-typo", Cup + "  fn label() => .ownr‸\n}", ReportsError("Cup has no field 'ownr'")),
+
+                // An enum slot.
+                Bare("audit-enum-slot-offers-values", Paint + "echo @paint(color: .‸)", CompletesOnly("red", "blue")),
+                Bare("audit-enum-slot-spaces", Paint + "echo @paint( color:  .‸ )", CompletesOnly("red", "blue")),
+                Bare("audit-enum-slot-positional", Paint + "echo @paint(.‸)", CompletesOnly("red", "blue")),
+                Bare("audit-enum-slot-hover", Paint + "echo @paint(color: .re‸d)", Hovers("Color.red")),
+                Bare("audit-enum-slot-typo", Paint + "echo @paint(color: .rd‸)", Expect.All(ReportsError("Color has no 'rd'"), Offers("Change to red"))),
+                Bare("audit-enum-variable", Paint + "chosen: Color = .‸\necho $chosen", CompletesOnly("red", "blue")),
+            };
+        }
+
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(CommonAndSplit()).Concat(LeadingDotAudit()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

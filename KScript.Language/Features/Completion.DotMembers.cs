@@ -48,6 +48,9 @@ namespace KScript.Language.Features
             var items = new List<CompletionItem>();
             // In a loop: the item's members first, then the outer loops' and the record's that it hasn't (what .name would read).
             IEnumerable<TypeShape> owners = new[] { slot.Owner }.Concat(slot.Item ? Enumerable.Empty<TypeShape>() : slot.Others ?? Array.Empty<TypeShape>());
+            int after = wordEnd;
+            while (after < text.Length && text[after] is ' ' or '\t') after++;
+            bool existingArguments = after < text.Length && text[after] == '(';
             int rank = 0;
             foreach (TypeShape owner in owners)
             {
@@ -56,39 +59,31 @@ namespace KScript.Language.Features
                     if (items.Any(i => i.Label == field.Name)) continue;
                     items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), ReplaceSpan = replace, SortText = $"{rank}0{field.Name}" });
                 }
-                if (slot.Item)
+                // Then its methods: .upper() calls the item's method as ->upper() does, so a loop over text, numbers or
+                // dates offers theirs, and a record's own methods come with the built-in ones.
+                IEnumerable<Symbol> own = slot.Item ? Enumerable.Empty<Symbol>() : owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
+                foreach (Symbol method in own.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
                 {
-                    // ->map(.‸): the item's methods too, as .lines() calls the item's method the way ->lines() does.
-                    if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
-                    {
-                        int after = wordEnd;
-                        while (after < text.Length && text[after] is ' ' or '\t') after++;
-                        bool existingArguments = after < text.Length && text[after] == '(';
-                        foreach (CompletionItem method in MethodItems(analysis, owner, replace, existingArguments))
-                        {
-                            if (method.Kind != CompletionKind.Method || items.Any(i => i.Label == method.Label)) continue;
-                            items.Add(new CompletionItem
-                            {
-                                Label = method.Label,
-                                Kind = method.Kind,
-                                Detail = method.Detail,
-                                Documentation = method.Documentation,
-                                InsertText = method.InsertText,
-                                IsSnippet = method.IsSnippet,
-                                ReplaceSpan = method.ReplaceSpan,
-                                Deprecated = method.Deprecated,
-                                SortText = $"{rank}1{method.Label}",
-                            });
-                        }
-                    }
+                    if (items.Any(i => i.Label == method.Name)) continue;
+                    items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = $"{rank}1{method.Name}" });
                 }
-                else
+                if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
                 {
-                    IEnumerable<Symbol> methods = owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
-                    foreach (Symbol method in methods.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
+                    foreach (CompletionItem method in MethodItems(analysis, owner, replace, existingArguments))
                     {
-                        if (items.Any(i => i.Label == method.Name)) continue;
-                        items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = $"{rank}1{method.Name}" });
+                        if (method.Kind != CompletionKind.Method || items.Any(i => i.Label == method.Label)) continue;
+                        items.Add(new CompletionItem
+                        {
+                            Label = method.Label,
+                            Kind = method.Kind,
+                            Detail = method.Detail,
+                            Documentation = method.Documentation,
+                            InsertText = method.InsertText,
+                            IsSnippet = method.IsSnippet,
+                            ReplaceSpan = method.ReplaceSpan,
+                            Deprecated = method.Deprecated,
+                            SortText = $"{rank}2{method.Label}",
+                        });
                     }
                 }
                 rank++;
@@ -109,12 +104,28 @@ namespace KScript.Language.Features
         /// <summary>What the checker read the dot at <paramref name="dot"/> as. With no name after it yet, the dot reads as a placeholder name would.</summary>
         private DotSlot SlotOfDot(DocumentAnalysis analysis, int dot, bool empty)
         {
-            if (analysis.DotSlots.TryGetValue(dot, out DotSlot slot)) return slot;
+            if (Slot(analysis, dot) is DotSlot slot) return slot;
             if (!empty) return null;
             const string placeholder = "dot_member_placeholder";
             string text = analysis.Source.Text.Insert(dot + 1, placeholder);
             DocumentAnalysis filled = Analyzer.Analyze(text, analysis.Path, Files, Catalog, null, projectWide: false);
-            return filled.DotSlots.GetValueOrDefault(dot);
+            return Slot(filled, dot);
+        }
+
+        /// <summary>
+        /// The slot the checker kept for the dot. A dot in brackets, ( .name ), is kept where its brackets open, as
+        /// a bracketed expression's span takes in its brackets.
+        /// </summary>
+        private static DotSlot Slot(DocumentAnalysis analysis, int dot)
+        {
+            if (analysis.DotSlots.TryGetValue(dot, out DotSlot slot)) return slot;
+            string text = analysis.Source.Text;
+            for (int at = dot; at > 0 && text[at - 1] is ' ' or '\t' or '(';)
+            {
+                at--;
+                if (text[at] == '(' && analysis.DotSlots.TryGetValue(at, out slot)) return slot;
+            }
+            return null;
         }
     }
 }
