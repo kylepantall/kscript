@@ -8,7 +8,7 @@ A minus written straight onto a number is part of it, so `-5->abs()` is `5`. Wit
 
 **Round:** [round](#-round) · [floor](#-floor) · [ceil](#-ceil) · [to_int](#-to_int)
 
-**Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [between](#-between) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)
+**Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)
 
 **Count:** [increment](#-increment) · [decrement](#-decrement) · [times](#-times)
 
@@ -23,17 +23,6 @@ change = 4 - 9
 echo $change          // -5
 echo $change->abs()   // 5 because the sign is dropped
 echo -5->abs()        // 5 because -5 is one number, and its size is 5
-```
-
-## ->between()
-
-`->between(min, max)` is true when the number is at least `min` and at most `max`. Both ends count:
-
-```kscript
-age = 18
-echo $age->between(13, 19)   // true because 18 is a teenage age
-echo $age->between(18, 65)   // true because both ends count, so 18 is in
-echo $age->between(0, 17)    // false because 18 is past 17
 ```
 
 ## ->ceil()
