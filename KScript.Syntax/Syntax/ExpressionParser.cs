@@ -23,7 +23,7 @@ namespace KScript.Syntax
     ///   pipe       := range ( '|&gt;' postfix )*
     ///   range      := additive ( '..' additive ( 'step' additive )? )?
     ///   additive   := term ( ( '+' | '-' ) term )*
-    ///   term       := unary ( ( '*' | '/' | '%' | '%%' ) unary )*
+    ///   term       := unary ( ( '*' | '/' | '%' | '%%' | '~/' ) unary )*
     ///   unary      := ( '-' | '+' ) unary | power
     ///   power      := postfix ( '**' unary )?
     ///   postfix    := primary ( '-&gt;' name args | '.' name | '?.' name | '[' expression ']' | args | 'as' type )*
@@ -43,6 +43,9 @@ namespace KScript.Syntax
         private readonly Lexer lexer;
         private readonly List<Token> buffer = new List<Token>();
         private readonly List<SyntaxError> errors = new List<SyntaxError>();
+
+        /// <summary>Expressions written in brackets: <c>(1 &lt; 2) &lt; 3</c> is not a chain.</summary>
+        private readonly HashSet<ExprNode> grouped = new HashSet<ExprNode>(ReferenceEqualityComparer.Instance);
         private bool textMode;
 
         // Inside the braces of a match, where a new line ends an arm.
@@ -371,15 +374,34 @@ namespace KScript.Syntax
             return ParseEquality();
         }
 
-        private ExprNode ParseEquality() => ParseLeftAssociative(ParseRelational, t =>
+        private ExprNode ParseEquality()
+        {
+            ExprNode left = ParseRelational();
+            Token? first = null;
+            while (EqualityOperator(Peek()) is string op)
+            {
+                Token t = Advance();
+                if (first is Token earlier)
+                {
+                    // $a == $b == $c compares true or false with $c, which is never what it reads as.
+                    Error(t.Span, $"'{Raw(t)}' can't follow another comparison: '{Raw(earlier)}' gives true or false, and '{Raw(t)}' would compare that with the next value. Join two comparisons with and.");
+                }
+                first ??= t;
+                ExprNode right = ParseRelational();
+                left = new BinaryNode { Operator = op, OperatorText = t.Text, OperatorSpan = t.Span, Left = left, Right = right, Span = TextSpan.FromBounds(left.Span.Start, right.Span.End) };
+            }
+            return left;
+        }
+
+        private static string EqualityOperator(Token t)
         {
             if (t.Kind == TokenKind.Punctuation && (t.Text == "==" || t.Text == "!=" || t.Text == "===" || t.Text == "!==")) return t.Text;
             if (t.IsWord("eq")) return "==";
             if (t.IsWord("ne")) return "!=";
             return null;
-        });
+        }
 
-        private ExprNode ParseRelational() => ParseLeftAssociative(ParsePipe, t =>
+        private static string RelationalOperator(Token t)
         {
             if (t.Kind == TokenKind.Punctuation && (t.Text == ">" || t.Text == ">=" || t.Text == "<" || t.Text == "<=")) return t.Text;
             switch (t.Kind == TokenKind.Identifier ? t.Text : null)
@@ -391,7 +413,54 @@ namespace KScript.Syntax
                 case "in": return "in";
                 default: return null;
             }
-        });
+        }
+
+        /// <summary>
+        /// <c>&lt; &lt;= &gt; &gt;= in</c>. Two or more ordering comparisons that point one way make a chain, as in maths:
+        /// <c>0 &lt;= $score &lt; 100</c>. Pointing both ways (<c>1 &lt; $n &gt; 0</c>) is an error, since it says nothing
+        /// about how 1 and 0 compare.
+        /// </summary>
+        private ExprNode ParseRelational()
+        {
+            ExprNode left = ParsePipe();
+            ChainNode chain = null;
+            while (RelationalOperator(Peek()) is string op)
+            {
+                Token t = Advance();
+                ExprNode right = ParsePipe();
+                ExprNode middle = chain?.Operands[^1] ?? (left as BinaryNode)?.Right;
+                BinaryNode link = new BinaryNode { Operator = op, OperatorText = t.Text, OperatorSpan = t.Span, Right = right };
+                if (op != "in" && (chain != null || left is BinaryNode { Operator: "<" or "<=" or ">" or ">=" } && !grouped.Contains(left)))
+                {
+                    BinaryNode previous = chain?.Links[^1] ?? (BinaryNode)left;
+                    if (Direction(previous.Operator) != Direction(op))
+                    {
+                        Error(t.Span, $"A chain of comparisons goes one way, as in 1 <= $n < 10. '{Raw(t)}' turns it round, so join two comparisons with and.");
+                    }
+                    if (chain == null)
+                    {
+                        chain = new ChainNode();
+                        chain.Operands.Add(previous.Left);
+                        chain.Operands.Add(previous.Right);
+                        chain.Links.Add(previous);
+                    }
+                    link.Left = middle;
+                    link.Span = TextSpan.FromBounds(middle.Span.Start, right.Span.End);
+                    chain.Operands.Add(right);
+                    chain.Links.Add(link);
+                    chain.Span = TextSpan.FromBounds(chain.Operands[0].Span.Start, right.Span.End);
+                    left = chain;
+                    continue;
+                }
+                link.Left = left;
+                link.Span = TextSpan.FromBounds(left.Span.Start, right.Span.End);
+                left = link;
+                chain = null;
+            }
+            return left;
+        }
+
+        private static int Direction(string op) => op is "<" or "<=" ? -1 : 1;
 
         private ExprNode ParsePipe()
         {
@@ -759,7 +828,7 @@ namespace KScript.Syntax
                         ExprNode inner = ParseExpr();
                         Token close = Expect(")", "to close the bracket");
                         // Keep the bracket in the span so ($a + $b)->round() reports sensibly.
-                        inner.Span = inner.Span;
+                        grouped.Add(inner);
                         return WithSpan(inner, t.Span.Start, Math.Max(close.Span.End, inner.Span.End));
                     }
                     if (t.Is("["))
@@ -1231,7 +1300,11 @@ namespace KScript.Syntax
         {
             if (errors.Count == 0)
             {
-                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code));
+                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code)
+                {
+                    // 2 ^ 10: power is written **.
+                    Fix = span.Length == 1 && span.End <= lexer.Text.Length && lexer.Text[span.Start] == '^' ? new SyntaxFix("Change to **", "**") : null,
+                });
             }
         }
 

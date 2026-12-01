@@ -252,6 +252,17 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void SpacesEveryAssignmentTheLexerReads()
+        {
+            Assert.Equal(Lines(
+                "seconds ~/= 60",
+                "hour %%= 24",
+                "total += 1",
+                "name ??= 'guest'",
+                "same = $a == $b"), Fmt("seconds~/=60\nhour%%=24\ntotal+=1\nname??='guest'\nsame=$a == $b\n"));
+        }
+
+        [Fact]
         public void WritesUnionsTightAndSpacesGroupMembers()
         {
             Assert.Equal(Lines(

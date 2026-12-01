@@ -243,6 +243,12 @@ namespace KScript.Syntax
         /// <summary><c>($hour + 24) % 24</c>, the old way to wrap a number round, which <c>$hour %% 24</c> does.</summary>
         public const string PreferWrapAround = "KS6021";
 
+        /// <summary><c>$minutes // 60</c>: a comment that holds only a number or a variable, straight after a value. Whole-number division is <c>~/</c>.</summary>
+        public const string CommentedDivision = "KS6022";
+
+        /// <summary><c>-2 ** 2</c>: the power is worked out before the minus, so it is -4. Brackets say which is meant.</summary>
+        public const string MinusBeforePower = "KS6023";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

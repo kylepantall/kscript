@@ -205,6 +205,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a list | `->where(fn)`, `->append(item)` | `->filter(fn)`, `->push(item)` |
 | a list | `$items->count_of($value)` to count strict matches | Use `$items->count_of(fn(x) => $x === $value)` for strict matches. Passing a value now compares with `==`. |
 | a number | `->pow(2)` | `$n ** 2` |
+| a number | `$n->between(1, 10)` | `1 <= $n <= 10`, a chain of comparisons |
 | a response | `->ok()` | `.is_ok` |
 | an ip | `->private()`, `->loopback()` | `.is_private`, `.is_loopback` |
 | a jwt | `->expired()` | `.is_expired` |

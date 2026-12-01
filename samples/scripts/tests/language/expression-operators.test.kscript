@@ -7,11 +7,27 @@ describe(name: 'Expression operators') {
     expect(($delivery + $price) * $quantity, same: 48)
   }
 
-  test(name: 'powers associate from the right and bind before a leading minus') {
+  test(name: 'powers associate from the right and brackets say what a leading minus covers') {
     expect(2 ** 3 ** 2, same: 512)
     expect((2 ** 3) ** 2, same: 64)
-    expect(-2 ** 2, same: -4)
+    expect(-(2 ** 2), same: -4)
     expect((-2) ** 2, same: 4)
+  }
+
+  test(name: 'comparisons chain one way, as in maths') {
+    score = 42
+    expect(0 <= $score < 100, same: true)
+    expect(90 <= $score <= 100, same: false)
+    expect(10 > 7 >= 7 > 1, same: true)
+  }
+
+  test(name: 'remainder and power change a variable in place') {
+    pence = 1234
+    pence %= 100
+    expect($pence, same: 34)
+    side = 3
+    side **= 2
+    expect($side, same: 9)
   }
 
   test(name: 'division keeps the fraction and both division operators reject zero') {
@@ -32,6 +48,18 @@ describe(name: 'Expression operators') {
     hour %%= 12
     expect($hour, same: 9)
     expect(-15m %% 1h, same: 45m)
+  }
+
+  test(name: 'whole-number division rounds down and pairs with mod') {
+    minutes = 135
+    expect($minutes ~/ 60, same: 2)
+    expect(-7 ~/ 2, same: -4)
+    expect((-7 ~/ 2) * 2 + -7 %% 2, same: -7)
+    expect(2h10m ~/ 25m, same: 5)
+    expect($minutes ~/ 0, throws: Math)
+    seconds = 200
+    seconds ~/= 60
+    expect($seconds, same: 3)
   }
 
   test(name: 'membership checks items in a list, keys in a map and substrings in text') {

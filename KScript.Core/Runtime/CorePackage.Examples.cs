@@ -90,7 +90,6 @@ namespace KScript.Runtime
                 ("number->min", "12->min(10)"),
                 ("number->max", "3->max(10)"),
                 ("number->clamp", "150->clamp(0, 100)"),
-                ("number->between", "7->between(1, 10)"),
                 ("number->to_number", "'42'->to_number() + 1"),
                 ("number->to_int", "9.99->to_int()"),
                 ("number->format", "1234567.891->format('N2')"),
