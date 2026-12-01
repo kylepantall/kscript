@@ -108,9 +108,10 @@ namespace KScript.Language.Tests.Editor
             yield return Script("type-min-on-record",
                 "type Repo {\n    name: string\n    min: 3‸\n}\n", Reports("KS3007", DiagnosticSeverity.Error, "put min on a field instead: name: string(min: 3)"));
 
-            // A text block is one piece of text: not one LineValues, and not a list of them.
+            // A text block is one piece of text: not one LineValues, and not a list of them. (A ```csv block says it is csv
+            // instead: see CsvScenarios.)
             yield return Script("typed-variable-text-block",
-                "type LineValues with [int] {\n    min: 0\n}\nconst data: LineValues = ```csv‸\n  387\n  942\n  ```\necho $data\n", Reports("KS5012", DiagnosticSeverity.Error, "This text block has 2 lines, so it isn't one LineValues"));
+                "type LineValues with [int] {\n    min: 0\n}\nconst data: LineValues = ```‸\n  387\n  942\n  ```\necho $data\n", Reports("KS5012", DiagnosticSeverity.Error, "This text block has 2 lines, so it isn't one LineValues"));
             yield return Script("typed-variable-text-block-list",
                 "type LineValues with [int] {\n    min: 0\n}\nconst data: LineValues[] = ```‸\n  387\n  942\n  ```\necho $data\n", Reports("KS5012", DiagnosticSeverity.Error, "not a list of LineValues"));
             yield return Script("typed-variable-text-not-a-number",
