@@ -1,5 +1,4 @@
-// {{ title }}. Run it with: kscript main{{ ext }}, or kscript main{{ ext }}
-// Ellie
+// {{ title }}. Run it with: {{#if desktop}}kscript main{{ ext }} Ellie{{else}}kscript run, or kscript . Ellie{{/if}}
 
 /// A friendly hello for someone.
 fn greeting(name: string) => 'Hello, ' + $name->trim()->title() + '!'

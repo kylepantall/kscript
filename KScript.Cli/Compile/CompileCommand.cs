@@ -199,7 +199,8 @@ namespace KScript.Compile
             output.WriteLine("  --to        exe (the default). Other languages are planned; see docs/roadmap.md.");
             output.WriteLine();
             output.WriteLine("With no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }.");
-            output.WriteLine("A project without app.main but with pages compiles to a program that serves the site.");
+            output.WriteLine("Without app.main, a project with pages compiles to a program that serves the site, and any other");
+            output.WriteLine("project compiles its main.kscript (or index.kscript).");
         }
 
         private static string Describe(ProgramKind kind) => kind switch
@@ -244,15 +245,24 @@ namespace KScript.Compile
             var plan = new ProgramPlan();
             string script = source != null && File.Exists(source) ? Path.GetFullPath(source) : null;
             if (source != null && script == null && !Directory.Exists(source)) throw new CompileException($"There is no script or folder at '{source}'.") { Usage = true };
-            if (script == null && project?.App.Main != null) script = Path.GetFullPath(Path.Combine(project.Directory, project.App.Main));
-            if (script != null && !File.Exists(script)) throw new CompileException($"app.main: there is no script at '{script}'.") { Usage = true };
+            // What the program runs: the script named, else app.main, else the site, else main.kscript or index.kscript.
+            string folder = project?.Directory ?? Path.GetFullPath(source ?? ".");
+            if (script == null && project?.App.Main != null)
+            {
+                try { script = EntryScript.Find(folder, project); }
+                catch (EntryScriptException ex) { throw new CompileException(ex.Message) { Usage = true }; }
+            }
 
             string siteRoot = null;
             if (script == null)
             {
                 siteRoot = project != null ? project.SiteRoot : Path.GetFullPath(source ?? ".");
                 if (!LooksLikeSite(siteRoot, project))
-                    throw new CompileException("Which script? Run kscript compile <script>, or add \"app\": { \"main\": \"app.kscript\" } to kscript.json.") { Usage = true };
+                {
+                    siteRoot = null;
+                    script = EntryScript.Default(folder)
+                        ?? throw new CompileException(EntryScript.Missing(folder, "compile")) { Usage = true };
+                }
             }
 
             // Everything in the project (or, without one, the script's or site's folder) goes in, so imports and data work.
@@ -327,7 +337,8 @@ namespace KScript.Compile
         internal static bool LooksLikeSite(string folder, ProjectConfig project)
         {
             if (!Directory.Exists(folder)) return false;
-            if (Directory.EnumerateFiles(folder).Select(Path.GetFileName).Any(f => f.StartsWith("index.", StringComparison.OrdinalIgnoreCase))) return true;
+            // A home page (index.html, index.md): index.kscript is an entry script, not a page.
+            if (Directory.EnumerateFiles(folder).Select(Path.GetFileName).Any(f => f.StartsWith("index.", StringComparison.OrdinalIgnoreCase) && !ScriptFiles.IsScript(f))) return true;
             IEnumerable<string> routes = project?.Http.Routes?.Select(r => Path.Combine(folder, r.File))
                 ?? HttpSettings.DefaultRouteNames.SelectMany(name => ScriptFiles.Extensions.Select(ext => Path.Combine(folder, name + ext)));
             return routes.Any(File.Exists);

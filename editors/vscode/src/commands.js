@@ -1,4 +1,4 @@
-// The commands that run kscript from the editor: Run Script, Run Tests, Serve Site, Check Project, Format Project,
+// The commands that run kscript from the editor: Run Script, Run Project, Run Tests, Serve Site, Check Project, Format Project,
 // New Project and Open Docs. Each is a VS Code task, so its output is in the terminal and can be run again.
 'use strict';
 
@@ -104,6 +104,8 @@ function registerCommands(vscode, context, server) {
   async function run(target) {
     const doc = await documentFor(target);
     if (!doc || !KSCRIPT_LANGUAGES.includes(doc.languageId)) {
+      // No script open: run the project's entry script (app.main, main.kscript or index.kscript), as `kscript run` does.
+      if (!target && vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders.length) return runProject();
       vscode.window.showInformationMessage('Open a KScript script (.kscript or .ks.xml) to run it.');
       return undefined;
     }
@@ -166,6 +168,8 @@ function registerCommands(vscode, context, server) {
   }
 
   const runProjectTests = inProject('test', 'run tests', ['test'], { group: vscode.TaskGroup.Test });
+  // `kscript run` with no script: the project's entry script (app.main in kscript.json, main.kscript or index.kscript).
+  const runProject = inProject('run', 'run the project', ['run'], { env: RUN_ENV, focus: true });
 
   /** A new, unsaved .kscript file with a short script that runs as it is, and the first thing to change selected. */
   async function newScript() {
@@ -205,6 +209,7 @@ function registerCommands(vscode, context, server) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('kscript.run', run),
+    vscode.commands.registerCommand('kscript.runProject', () => runProject()),
     vscode.commands.registerCommand('kscript.runTests', () => runTests()),
     vscode.commands.registerCommand('kscript.runTestsInFile', (target) => {
       const editor = vscode.window.activeTextEditor;

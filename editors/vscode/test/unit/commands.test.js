@@ -144,3 +144,16 @@ test('a terminal failure links to the reported source file and position, includi
   };
   await terminalLinks.handleTerminalLink(link);
 });
+
+test('Run with no script open runs the project entry with kscript run in the project folder', async () => {
+  const { folders, commands, window, tasks, messages } = setup();
+  window.activeTextEditor = undefined;
+  window.showWorkspaceFolderPick = async () => folders[0];
+  assert.equal(await commands.get('kscript.run')(), 0);
+  assert.deepEqual(tasks[0].execution.args, ['run']);
+  assert.equal(tasks[0].execution.options.cwd, folders[0].uri.fsPath);
+  assert.deepEqual(tasks[0].execution.options.env, { KSCRIPT_ERROR_PATHS: 'full' });
+  assert.equal(await commands.get('kscript.runProject')(), 0);
+  assert.deepEqual(tasks[1].execution.args, ['run']);
+  assert.equal(messages.length, 0);
+});
