@@ -231,7 +231,7 @@ namespace KScript.Runtime
         /// <c>start..end step s</c> when the ends are native values or dates with a native step. False when no type
         /// declares a range for them, so number ranges work as before.
         /// </summary>
-        public static bool TryRange(object start, object end, object step, out List<object> items)
+        public static bool TryRange(object start, object end, object step, bool inclusive, out List<object> items)
         {
             items = null;
             string type = TypeOf(start) == "string" ? TypeOf(end) : TypeOf(start);
@@ -244,7 +244,7 @@ namespace KScript.Runtime
                 if (step != null && s == null)
                     throw new KScriptException($"A range of {type} values steps by {(Get(range.Right)?.Info.WithArticle ?? "a " + range.Right)}, but got {Values.Describe(step)}.", ErrorTypes.Type);
                 items = new List<object>();
-                foreach (object item in (IEnumerable<object>)range.Run(x, y, s))
+                foreach (object item in range.Walk(x, y, s, inclusive))
                 {
                     items.Add(item);
                     if (items.Count > 10_000_000) throw new KScriptException("The range is too large (more than 10 million values).", ErrorTypes.Limit);

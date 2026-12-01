@@ -328,6 +328,13 @@ namespace KScript.Syntax
         public ExprNode Start { get; internal set; }
         public ExprNode End { get; internal set; }
         public ExprNode Step { get; internal set; }
+
+        /// <summary>True for <c>1..=10</c>, which stops on the end when a step lands on it; false for <c>0..10</c>.</summary>
+        public bool Inclusive { get; internal set; }
+
+        /// <summary>Where <c>..</c> or <c>..=</c> is written.</summary>
+        public TextSpan OperatorSpan { get; internal set; }
+
         public override IEnumerable<ExprNode> Children => new[] { Start, End, Step };
     }
 
