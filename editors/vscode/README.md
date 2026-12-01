@@ -44,12 +44,17 @@ You can also install this extension from the command line with `kscript ide inst
 | `kscript.server.path` | empty | The `kscript` executable to use, if it isn't installed in the usual place. `~` and `${env:NAME}` are expanded. |
 | `kscript.server.args` | `["lsp"]` | Arguments that start the language server. |
 | `kscript.pages.enabled` | `auto` | Check `.html` and `.md` pages: `auto` in folders that look like a `kscript serve` site (`_components/`, `_layout.html`, `_layouts/` or `kscript.json`), `always`, or `never`. |
+| `kscript.problems.workspace` | `true` | List problems for every KScript file in the project, as `kscript check` reports them, not only for open files. |
 | `kscript.codeLens.enabled` | `true` | Show **Run** above a script, **Run test** above each test and how many times each function is used. |
 | `kscript.trace.server` | `off` | Log the messages between VS Code and the language server (`messages` or `verbose`). |
 | `kscript.autoCloseTags` | `true` | Add the end tag when you finish typing a start tag in a `.ks.xml` script: `<echo>` becomes `<echo></echo>`. |
 | `kscript.blocks.dividers` | `true` | Draw a thin line between the top-level blocks of a script (functions, loops and comment-headed sections), like cells in a notebook. |
 
 In component HTML fences, completion, hover, and diagnostics use the fields declared on the component class. Use `$record.title` or `$.record.title`, and type `$.` to list the values in scope.
+
+## Problems for the whole project
+
+In a project (a folder with a `kscript.json`), the Problems panel lists every file `kscript check` covers, open or not, including migrations, components and pages. The editor and `kscript check` share one checker, so they always list the same problems, and an unsaved edit shows up straight away in the files that use it. Files are checked in the background, and only those affected by a change are analysed again. Set `kscript.problems.workspace` to `false` to list problems for open files only.
 
 ## Project settings
 
