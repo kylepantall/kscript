@@ -46,7 +46,7 @@ namespace KScript.Language.Analysis
             foreach (Symbol model in analysis.ScopeAt(offset).VisibleAt(offset))
             {
                 if (model.Shape is not { Kind: KType.Model, Instance: TypeShape record } || record.Fields.Count == 0) continue;
-                string table = ColumnNames.Unquote(model.DeclaringElement?.GetAttributeValue("table")) ?? KScript.Data.ModelInfo.TableName(model.Name);
+                string table = KScript.Data.ModelInfo.TableOf(model.DeclaringElement?.GetAttributeValue("table"), model.Name);
                 // The model as this file has it now is what the editor shows, over what the saved migrations made.
                 tables[table] = record.Fields.Values.Where(f => !DataColumns.IsRelation(f)).ToList();
             }

@@ -621,6 +621,8 @@ namespace KScript.Language.Tests
             Assert.Null(Sql("echo [1, 2]->count()", "->count"));
             Assert.Null(Sql("echo $db->tables()", "->tables"));
             Assert.Equal("SELECT * FROM posts\nWHERE … AND deleted_at IS NULL", Sql("echo Post->where(fn(p) => [1])->get()", "->get"));
+            // A model's own table: is the table the query reads, as KScript.Data reads it.
+            Assert.Equal("SELECT COUNT(*) FROM countries", Sql("model Land(table: 'countries') {\n  name: string\n}\necho Land->count()", "->count"));
         }
 
         [Fact]

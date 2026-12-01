@@ -451,9 +451,9 @@ namespace KScript.Data
 
             var model = new ModelInfo(type)
             {
-                Table = mixin ? null : run.Raw("table")?.Trim() ?? TableName(type.Name),
+                Table = mixin ? null : TableOf(run.Raw("table"), type.Name),
                 Connection = run.Raw("connection")?.Trim(),
-                Key = options.GetValueOrDefault("key")?.Trim() ?? "id",
+                Key = KeyOf(options.GetValueOrDefault("key")),
                 Timestamps = Flag(run, "timestamps", options),
                 SoftDeletes = Flag(run, "soft_deletes", options),
                 AutoCreate = !mixin && Flag(run, "auto_create"),
@@ -569,6 +569,20 @@ namespace KScript.Data
         }
 
         internal static bool IsName(string s) => s.Length > 0 && (char.IsLetter(s[0]) || s[0] == '_') && s.All(c => char.IsLetterOrDigit(c) || c == '_');
+
+        /// <summary>The key a model has when it doesn't name one: id, an int the database numbers.</summary>
+        internal const string DefaultKey = "id";
+
+        /// <summary>
+        /// The one reader of a model's table: <c>table: 'people'</c> (quoted or not) as written, else
+        /// <see cref="TableName"/>. The runtime, the editor's @db rows and SQL previews all use it.
+        /// </summary>
+        internal static string TableOf(string written, string model) =>
+            KScript.Syntax.Text.Quotes.UnquoteWhole(written) is { Length: > 0 } table ? table : TableName(model);
+
+        /// <summary>The one reader of a model's key: <c>key: 'code'</c> (quoted or not), else <see cref="DefaultKey"/>.</summary>
+        internal static string KeyOf(string written) =>
+            KScript.Syntax.Text.Quotes.UnquoteWhole(written) is { Length: > 0 } key ? key : DefaultKey;
 
         /// <summary>A model's table: the plural of its name in snake case. User is users, BlogPost blog_posts, Category categories.</summary>
         internal static string TableName(string model) => Plural(Snake(model));

@@ -285,7 +285,8 @@ namespace KScript.Language.Analysis
                     string self = e.GetAttributeValue("name")?.Trim();
                     var backs = ModelFieldTypes(target).Where(f => !(target == e && f.Name == name)
                         && TypeText.WithoutOptional(TypeInference.WithoutTypeArguments(f.Type)) == self).ToList();
-                    belongsTo = !(backs.Count == 1 && optional && !backs[0].Optional);
+                    var kind = KScript.Data.Relation.KindOf(list, !optional, by: false, through: type.Contains("through:", StringComparison.Ordinal), backs.Select(b => !b.Optional).ToList(), out _);
+                    belongsTo = kind == KScript.Data.RelationKind.BelongsTo;
                 }
                 yield return (name, target, list, belongsTo);
             }
@@ -298,12 +299,14 @@ namespace KScript.Language.Analysis
         private void FillModelFields(MarkupElement e, TypeShape shape)
         {
             var modelOptions = ModelOptions(e);
-            string key = modelOptions.GetValueOrDefault("key")?.Trim().Trim('\'', '"');
-            if (string.IsNullOrEmpty(key) && !shape.Fields.ContainsKey("id"))
+            shape.Table = KScript.Data.ModelInfo.TableOf(e.GetAttributeValue("table"), e.GetAttributeValue("name")?.Trim() ?? string.Empty);
+            string key = KScript.Data.ModelInfo.KeyOf(modelOptions.GetValueOrDefault("key"));
+            // As KScript.Data does: without a key of its own, a model has id, an int the database numbers.
+            if (!shape.Fields.ContainsKey(key) && !modelOptions.ContainsKey("key"))
             {
                 var fields = shape.Fields.ToList();
                 shape.Fields.Clear();
-                shape.Fields["id"] = new FieldInfo("id", new TypeShape(KType.Number) { Declared = true }, null, "The record's key, numbered by the database.", "int") { Generated = true };
+                shape.Fields[key] = new FieldInfo(key, new TypeShape(KType.Number) { Declared = true }, null, "The record's key, numbered by the database.", "int") { Generated = true };
                 foreach (KeyValuePair<string, FieldInfo> f in fields)
                 {
                     shape.Fields[f.Key] = f.Value;
@@ -333,8 +336,8 @@ namespace KScript.Language.Analysis
                 string targetName = target.GetAttributeValue("name")?.Trim();
                 if (belongsTo)
                 {
-                    string key = ModelOptions(target).GetValueOrDefault("key")?.Trim().Trim('\'', '"') ?? "id";
-                    string column = name + "_" + key;
+                    string key = KScript.Data.ModelInfo.KeyOf(ModelOptions(target).GetValueOrDefault("key"));
+                    string column = KScript.Data.Relation.ForeignKeyName(name, key);
                     if (!shape.Fields.ContainsKey(column))
                     {
                         // The key's type: the field the target declares for it (Guest's id: uuid), else a numbered id.

@@ -78,6 +78,20 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void A_file_that_mentions_a_type_without_declaring_it_is_not_analysed_every_time()
+        {
+            // note.kscript names NoteFile but declares Note: looking NoteFile up scans it and finds the name, not the declaration.
+            Write("models/note.kscript", "import KScript.Data\n\nmodel Note {\n  files: NoteFile[]\n}\n");
+            Write("models/note-file.kscript", "import KScript.Data\n\nmodel NoteFile {\n  note: Note\n}\n");
+            Check();
+            Assert.Contains("(5 unchanged)", Check().Output);
+
+            // A declaration added where the name was already mentioned is still noticed.
+            Write("models/note.kscript", "import KScript.Data\n\nmodel Note {\n  files: NoteFile[]\n}\n\nenum NoteFile { a, b }\n");
+            Assert.DoesNotContain("(5 unchanged)", Check().Output);
+        }
+
+        [Fact]
         public void Settings_and_damaged_caches_mean_analysing_again()
         {
             Check();
