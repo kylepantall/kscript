@@ -38,6 +38,18 @@ namespace KScript.Language.Tests
         [InlineData("enum Color {\n  red // warm\n  blue\n}\n", "enum Color {\n  red // warm\n  blue\n}\n")]
         public void EnumsFitOnOneLineOrTakeOneValuePerLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
+        [Theory]
+        // A file path is one value: its / never gets spaces, and its braces aren't a block.
+        [InlineData("lines = @read_lines(./data/input.txt)\n", "lines = @read_lines(./data/input.txt)\n")]
+        [InlineData("lines = @read_lines( ./data/input.txt )\n", "lines = @read_lines( ./data/input.txt )\n")]
+        [InlineData("p = ./data + 'input.txt'\n", "p = ./data + 'input.txt'\n")]
+        [InlineData("echo 10 / 2 + ./a.txt\n", "echo 10 / 2 + ./a.txt\n")]
+        [InlineData("rates = @read_json(../shared/rates.json)\n", "rates = @read_json(../shared/rates.json)\n")]
+        [InlineData("notes = @read_text(~/notes.md)\n", "notes = @read_text(~/notes.md)\n")]
+        [InlineData("day = @read_text(./days/day{ $n }.txt)\n", "day = @read_text(./days/day{ $n }.txt)\n")]
+        [InlineData("here = ./\n", "here = ./\n")]
+        public void FilePathsStayAsWritten(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
         [Fact]
         public void RegexFormattingPreservesQuantifiersAndLiteralSpaces()
         {

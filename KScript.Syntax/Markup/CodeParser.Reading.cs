@@ -36,6 +36,12 @@ namespace KScript.Syntax.Markup
                 {
                     break;
                 }
+                if (c is '.' or '~' && RegexCanStart(start) && Lexer.FilePathEnd(text, pos, text.Length) is int fileEnd && fileEnd > 0)
+                {
+                    // A file path literal (./data/{ $day }.txt): its braces are its own, and its // is never a comment.
+                    pos = fileEnd;
+                    continue;
+                }
                 if (c == '/' && RegexCanStart(start) && Lexer.SlashPathLiteralEnd(text, pos, text.Length) is int pathEnd && pathEnd > 0)
                 {
                     // A slash path literal (/people/{id}): its braces are its own, and /team, ... isn't a regex.

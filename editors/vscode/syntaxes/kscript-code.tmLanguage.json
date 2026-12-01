@@ -222,7 +222,7 @@
           "patterns": [
             {
               "comment": "A named argument whose value is a built-in type name, Field(type: string) or AddField(type: int[]?): the type is coloured as a type.",
-              "match": "(?:(?<=[(,])|^)\\s*([A-Za-z_][\\w-]*)\\s*(:)\\s*((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])(?:\\[\\])?\\??)(?=\\s*(?:,|\\)|$|//))",
+              "match": "(?:(?<=[(,])|^)\\s*([A-Za-z_][\\w-]*)\\s*(:)\\s*((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|file_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])(?:\\[\\])?\\??)(?=\\s*(?:,|\\)|$|//))",
               "captures": {
                 "1": {
                   "name": "entity.other.attribute-name.kscript"
@@ -545,7 +545,7 @@
     "typeName": {
       "patterns": [
         {
-          "match": "(?<![\\w$@.-])(string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])",
+          "match": "(?<![\\w$@.-])(string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|file_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])",
           "name": "support.type.builtin.kscript"
         },
         {
@@ -555,7 +555,7 @@
       ]
     },
     "typeAnnotation": {
-      "match": "(?<=[\\w?])\\s*(:)\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//))",
+      "match": "(?<=[\\w?])\\s*(:)\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|file_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//))",
       "captures": {
         "1": {
           "name": "punctuation.separator.type.kscript"
@@ -582,6 +582,11 @@
     },
     "literals": {
       "patterns": [
+        {
+          "comment": "A file path: ./data/input.txt, ../shared/rates.json, ~/notes.md, ./ on its own (the lexer's FilePathEnd).",
+          "match": "(?<![\\w)\\]$'\\\".~])(?:\\.\\.?|~)/(?:(?:\\{[^}\\n]*\\}|\\$[A-Za-z_]\\w*|(?:[\\w.~%]|-(?!>))+)(?:/(?:\\{[^}\\n]*\\}|\\$[A-Za-z_]\\w*|(?:[\\w.~%]|-(?!>))+))*/?)?",
+          "name": "string.unquoted.path.kscript"
+        },
         {
           "comment": "A path that ends at a comma or bracket, when the next / is inside a later argument's quotes: @api(/, options: { c: 'a/b' }). Not a regex (the lexer's RegexClosesInsideLaterText).",
           "match": "(?<![\\w)\\]$'\\\"./])/(?:(?:\\{[A-Za-z_]\\w*[?*]?\\}|(?:[\\w.~%]|-(?!>))+)(?:/(?:\\{[A-Za-z_]\\w*[?*]?\\}|(?:[\\w.~%]|-(?!>))+))*/?)?(?=[,)\\]}][^/'\\\"\\n]*?[:,(\\[{=]\\s*(['\\\"])(?:(?!\\1)[^\\n])*?/)",
@@ -1127,7 +1132,7 @@
     },
     "namedArgument": {
       "comment": "A named argument or map key: @range(step: 2), @on-click(call: $add, with: [...]), { name: 'x' }, or a key on its own line in a multi-line map. Not a typed parameter (a: int), which typeAnnotation colours.",
-      "match": "(?:(?<=[(,{])|^)\\s*([A-Za-z_]\\w*)\\s*(:)(?![:=])(?!\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//)))",
+      "match": "(?:(?<=[(,{])|^)\\s*([A-Za-z_]\\w*)\\s*(:)(?![:=])(?!\\s*(?!(?:not|true|false|null|yes|no)\\b)((?:string|int|float|number|bool|list|map|fn|date|any|email|password|handle|uuid|regex|url|domain|ip|cidr|mac|port|slug|slash_path|file_path|semver|mime|hex|base64|jwt|json|phone|country|currency|locale|timezone|duration|date_format|cron|color|iban|card|money|markdown|latex|formatted_file|document)(?![\\w-])|[A-Z]\\w*)(?=\\s*(?:\\(|\\[\\]|\\?|=|,|\\)|$|from\\b|=>|;|\\}|//)))",
       "captures": {
         "1": {
           "name": "entity.other.attribute-name.kscript"

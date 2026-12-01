@@ -54,6 +54,9 @@ namespace KScript.Syntax
 
         /// <summary><c>/docs/getting-started</c>, a slash path written without quotes.</summary>
         SlashPath,
+
+        /// <summary><c>./data/input.txt</c>, a file path written without quotes.</summary>
+        FilePath,
     }
 
     /// <summary>What each kind of literal is: the one map from <see cref="LiteralKind"/> to a type name.</summary>
@@ -70,6 +73,7 @@ namespace KScript.Syntax
             LiteralKind.Uuid => KScript.Metadata.KType.Uuid,
             LiteralKind.Url => "url",
             LiteralKind.SlashPath => "slash_path",
+            LiteralKind.FilePath => "file_path",
             LiteralKind.Duration => "duration",
             _ => KScript.Metadata.KType.Null,
         };

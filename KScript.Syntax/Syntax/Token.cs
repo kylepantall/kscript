@@ -39,6 +39,9 @@ namespace KScript.Syntax
 
         /// <summary>A slash path written without quotes: <c>/docs/getting-started</c>.</summary>
         SlashPath,
+
+        /// <summary>A file path written without quotes: <c>./data/input.txt</c>, <c>../shared/a.json</c>, <c>~/notes.md</c>.</summary>
+        FilePath,
     }
 
     public readonly struct Token
@@ -200,6 +203,12 @@ namespace KScript.Syntax
 
             int start = Position;
             char c = text[Position];
+
+            if (c is '.' or '~' && ValueCanStart() && FilePathEnd(text, start, end) is int fileEnd && fileEnd > 0)
+            {
+                Position = fileEnd;
+                return Make(TokenKind.FilePath, start);
+            }
 
             if (c == '/' && ValueCanStart())
             {
@@ -518,6 +527,28 @@ namespace KScript.Syntax
                 i = j;
             }
             return i;
+        }
+
+        /// <summary>
+        /// The end of a file path written without quotes at <paramref name="start"/>, or -1. It starts ./ (this
+        /// script's folder), ../ (the folder above, as many times as needed) or ~/ (the home folder), and its names
+        /// are read as a slash path's are: letters, digits, _, -, ., ~ and %, and values filled in ($day, { $day }).
+        /// ./ on its own is the script's folder. A dot or ~ followed by anything else is never a file path, so
+        /// .name and 1..5 keep their meaning. The lexer, the code parser and the formatter all ask this.
+        /// </summary>
+        public static int FilePathEnd(string text, int start, int end)
+        {
+            int slash = start;
+            if (slash < end && text[slash] == '~') slash++;
+            else
+            {
+                if (slash < end && text[slash] == '.') slash++;
+                if (slash < end && text[slash] == '.') slash++;
+            }
+            if (slash == start || slash >= end || text[slash] != '/') return -1;
+            if (slash + 1 < end && text[slash + 1] == '/') return -1;
+            int pathEnd = SlashPathEnd(text, slash, end);
+            return pathEnd < 0 ? slash + 1 : pathEnd;
         }
 
         /// <summary>True for $name at <paramref name="i"/>: a variable filled into a slash path.</summary>

@@ -3,7 +3,7 @@ import "../types/repo.kscript"
 
 describe(name: 'Repo') {
   test(name: 'maps the saved response') {
-    repos = @read_json('../data/repos.json', as: Repo)
+    repos = @read_json(../data/repos.json, as: Repo)
     expect($repos->count(), equals: 2)
     expect($repos[0].stars, equals: 12)
     expect($repos[0].license, equals: 'MIT License')

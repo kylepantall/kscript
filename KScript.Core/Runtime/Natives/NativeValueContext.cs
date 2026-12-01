@@ -18,7 +18,7 @@ namespace KScript.Runtime
         /// <summary>The project's routes, worked out only when asked for: method, path and the handler, as written.</summary>
         public Func<IReadOnlyList<(string Method, string Path, string Handler)>> Routes { get; init; } = () => Array.Empty<(string, string, string)>();
 
-        /// <summary>Reads files and folders (the editor's own copy of open files first), so suggestions can list what exists.</summary>
+        /// <summary>The full paths of the files and folders in a folder (the editor's own copy of open files first), each folder ending in /, so suggestions can list what exists.</summary>
         public Func<string, IEnumerable<string>> ListFolder { get; init; } = _ => Array.Empty<string>();
     }
 
@@ -39,5 +39,8 @@ namespace KScript.Runtime
         public string Detail { get; }
 
         public string Documentation { get; }
+
+        /// <summary>More of the value follows once it is picked (a folder, ./data/), so the editor suggests again.</summary>
+        public bool Continues { get; init; }
     }
 }

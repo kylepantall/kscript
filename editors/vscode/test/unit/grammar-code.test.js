@@ -208,6 +208,25 @@ test('types: with lists, annotations, rules and typed literals', async () => {
   assert.ok(!tokens.some((t) => /string\.regexp/.test(t.scopes) && t.text.includes('2')), 'division is not a regex');
 });
 
+test('a file path is one value, and dots that start members or ranges are not paths', async () => {
+  const grammar = await load();
+  const tokens = tokenize(grammar, [
+    'lines = @read_lines(./data/input.txt)',
+    'rates = @read_json( ../shared/rates.json )',
+    'notes = @read_text(~/notes.md)',
+    'day = @read_text(./days/day{ $n }.txt)',
+    'here = ./',
+    'for i in 0..2 {',
+    '  echo .size',
+    '}',
+  ].join('\n'));
+  for (const path of ['./data/input.txt', '../shared/rates.json', '~/notes.md', './']) {
+    assert.match(scopeOf(tokens, path), /string\.unquoted\.path\.kscript/, path);
+  }
+  assert.ok(tokens.some((t) => /string\.unquoted\.path/.test(t.scopes) && t.text.startsWith('./days/day')), 'a filled-in path');
+  assert.ok(!tokens.some((t) => /string\.unquoted\.path/.test(t.scopes) && (t.text.includes('size') || t.text.includes('0..2'))), 'members and ranges stay as they are');
+});
+
 test('every sample tokenizes without leaving a string or block open', async () => {
   const grammar = await load();
   const root = path.resolve(__dirname, '../../../../samples');

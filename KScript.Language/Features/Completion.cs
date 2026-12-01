@@ -1780,6 +1780,7 @@ namespace KScript.Language.Features
                 ReplaceSpan = replace,
                 FilterText = Bare(v.Value),
                 SortText = "000" + i.ToString("D4"),
+                SuggestAgain = v.Continues,
             }).ToList();
         }
 

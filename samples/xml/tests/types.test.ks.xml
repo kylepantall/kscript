@@ -4,7 +4,7 @@
 
   <describe name="Repo">
     <test name="maps the saved response">
-      <let name="repos" value="@read_json('../data/repos.json', as: Repo)" />
+      <let name="repos" value="@read_json(../data/repos.json, as: Repo)" />
       <expect value="$repos->count()" equals="2" />
       <expect value="$repos[0].stars" equals="12" />
       <expect value="$repos[0].license" equals="'MIT License'" />

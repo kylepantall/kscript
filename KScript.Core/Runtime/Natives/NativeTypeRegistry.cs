@@ -29,6 +29,7 @@ namespace KScript.Runtime
             new PortType(),
             new SlugType(),
             new SlashPathType(),
+            new FilePathType(),
             new SemverType(),
             new MimeType(),
             new HexType(),

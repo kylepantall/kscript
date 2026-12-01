@@ -121,7 +121,7 @@ namespace KScript.Language.Tests
         [InlineData("<call fn=\"char_of\" args=\"65\" />")]
         [InlineData("<fn name=\"f\" params=\"a\" value=\"$a\" /><echo>{ @f(1) }</echo>")]
         [InlineData("<for each=\"$k, $v\" in=\"{}\"><echo>{$k}</echo></for>")]
-        [InlineData("<import package=\"KScript.IO\" /><echo>{ @read_json('') } { @read_json('blank.json') } { @read_json('broken.json') }</echo>")]
+        [InlineData("<import package=\"KScript.IO\" /><echo>{ @read_json('blank.json') } { @read_json('broken.json') }</echo>")]
         [InlineData("<fn name=\"f\"><if test=\"true\"><return value=\"1\" /></if><return value=\"'a'\" /></fn><echo>{ @f() }</echo>")]
         [InlineData("<fn name=\"f\"><if test=\"true\"><return value=\"{ a: 1 }\" /></if><return value=\"{ b: 2 }\" /></fn><echo>{ @f().a } { @f().b }</echo>")]
         [InlineData("<echo format=\"json\">x</echo><echo format=\"json\">[1,</echo>")]

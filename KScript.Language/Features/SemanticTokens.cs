@@ -193,6 +193,7 @@ namespace KScript.Language.Features
                                 }
                                 break;
                             case TokenKind.SlashPath:
+                            case TokenKind.FilePath:
                             case TokenKind.Email:
                             case TokenKind.Uuid:
                             case TokenKind.Url:

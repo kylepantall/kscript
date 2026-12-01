@@ -493,7 +493,7 @@ namespace KScript.Language.Analysis
         private void CheckTypedLiteral(ExprNode node, string type, DecodedText sourceText, Scope scope, int offset, string context = null)
         {
             if (ClaimDot(node, type, sourceText, scope, offset, context)) return;
-            if (node is LiteralNode { Template: null, Kind: LiteralKind.String or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.Duration or LiteralKind.Regex or LiteralKind.Number } literal)
+            if (node is LiteralNode { Template: null, Kind: LiteralKind.String or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration or LiteralKind.Regex or LiteralKind.Number } literal)
             {
                 object value = literal.Kind == LiteralKind.Number ? double.Parse(literal.Value, CultureInfo.InvariantCulture) : literal.Value;
                 CheckLiteralFits(value, type, sourceText.ToSource(literal.Span), scope, offset, context: context);

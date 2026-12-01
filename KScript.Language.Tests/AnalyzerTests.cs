@@ -66,7 +66,7 @@ namespace KScript.Language.Tests
         [InlineData("<echo>@join_pth('a')</echo>", DiagnosticCodes.UnknownCommand, "@join_pth", "@join_path")]
         [InlineData("<echo>@more_less(1, 'lt', 2)</echo>", DiagnosticCodes.RetiredCommand, "@more_less", "lt")]
         [InlineData("<echo>@iftrue('yes', 'a')</echo>", DiagnosticCodes.RetiredCommand, "@iftrue", "? 'yes' : 'no'")]
-        [InlineData("<import package=\"KScript.IO\" /><echo>@read_text()</echo>", DiagnosticCodes.ArgumentCount, "@read_text", "@read_text(path)")]
+        [InlineData("<import package=\"KScript.IO\" /><echo>@read_text()</echo>", DiagnosticCodes.ArgumentCount, "@read_text", "@read_text(path: file_path)")]
         [InlineData("<fn name=\"greet\" params=\"who\" value=\"$who\" /><echo>@greet()</echo>", DiagnosticCodes.ArgumentCount, "@greet", "takes 1 argument")]
         [InlineData("<fn name=\"greet\" params=\"who, g = 'Hi'\" value=\"$who\" /><echo>@greet(1, 2, 3)</echo>", DiagnosticCodes.ArgumentCount, "@greet", "1 to 2")]
         [InlineData("<fn name=\"greet\" params=\"who\" value=\"$who\" /><call fn=\"greet\" />", DiagnosticCodes.ArgumentCount, "greet", null)]

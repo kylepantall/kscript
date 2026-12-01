@@ -237,6 +237,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a list | `->reduce(fn)` with no initial value started from `null` | the first item is the first total, as `->scan()` does: `[3, 5, 2]->reduce(fn(total, n) => $total + $n)` is `10` |
 | a map | `->reduce(fn)` with no initial value started from `null` | the first value is the first total, as for a list: `{ apples: 3, pears: 5 }->reduce(fn(total, n) => $total + $n)` is `8` |
 | a list | `->most_common(count?)` | `->common(count?)`, or `->common(count?, least)` for the rarest first |
+| a number | `-5->abs()` read as `-(5->abs())`, which is `-5` | a minus written straight onto a number is part of it, so `-5->abs()` is `5`; `-$x->abs()` still negates what `->abs()` gives |
 | json | `->parse()` | `->json()` |
 
 ## The command line
