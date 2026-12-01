@@ -6,6 +6,14 @@ Number methods give a new number and never change a variable, so keep the result
 
 A minus written straight onto a number is part of it, so `-5->abs()` is `5`. With a variable, the minus applies to the whole chain: `-$change->abs()` is minus the size of the change, and `(-$change)->abs()` brackets it first.
 
+To check that a number is inside a range, chain comparisons as you would in maths. Both ends count with `<=`:
+
+```kscript
+age = 18
+echo 13 <= $age <= 19   // true because 18 is a teenage age
+echo 0 <= $age <= 17    // false because 18 is past 17
+```
+
 **Round:** [round](#-round) · [floor](#-floor) · [ceil](#-ceil) · [to_int](#-to_int)
 
 **Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)

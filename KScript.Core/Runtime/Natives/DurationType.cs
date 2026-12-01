@@ -60,7 +60,7 @@ namespace KScript.Runtime
              .Binary("+", D, T, T, "The date this long after: 1h + @now().", (a, b) => Move((DateTime)b, a, 1))
              .Binary("-", T, D, T, "The date this long before: @now() - 1d, @today() - 1y.", (a, b) => Move((DateTime)a, b, -1))
              .Negate(D, "The same length the other way: -1h.", v => Of(-Months(v), -Seconds(v)))
-             .Range(T, D, "Dates from the start up to (not including) the end, a step apart: $monday..$saturday step 1d, or step 1mo for each month. Without a step, a day apart.", DateRange)
+             .Range(T, D, "Dates from the start up to (not including) the end, a step apart: $monday..$saturday step 1d, or step 1mo for each month. Without a step, a day apart. $monday..=$sunday takes in the end.", DateRange)
              .Falsy("0s is false; every other length is true.", v => Seconds(v) == 0 && Months(v) == 0);
         }
 
@@ -252,7 +252,7 @@ namespace KScript.Runtime
 
         private static double Divisor(double d) => d == 0 ? throw new KScriptException("Division by zero.", ErrorTypes.Math) : d;
 
-        private static IEnumerable<object> DateRange(object start, object end, object step)
+        private static IEnumerable<object> DateRange(object start, object end, object step, bool inclusive)
         {
             DateTime from = (DateTime)start, to = (DateTime)end;
             if (step != null && Months(step) != 0)
@@ -263,13 +263,13 @@ namespace KScript.Runtime
                 for (int n = 0; ; n++)
                 {
                     DateTime at = Move(from, Of(months * n, 0), 1);
-                    if (months > 0 ? at >= to : at <= to) yield break;
+                    if (months > 0 ? (inclusive ? at > to : at >= to) : (inclusive ? at < to : at <= to)) yield break;
                     yield return at;
                 }
             }
             double seconds = step == null ? (to >= from ? 86400 : -86400) : Seconds(step);
             if (seconds == 0) throw new KScriptException("A range can't have a step of 0s.", ErrorTypes.Argument);
-            for (DateTime at = from; seconds > 0 ? at < to : at > to; at = at.AddSeconds(seconds)) yield return at;
+            for (DateTime at = from; seconds > 0 ? (at < to || inclusive && at == to) : (at > to || inclusive && at == to); at = at.AddSeconds(seconds)) yield return at;
         }
     }
 }
