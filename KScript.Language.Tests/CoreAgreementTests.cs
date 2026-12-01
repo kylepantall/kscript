@@ -203,5 +203,70 @@ namespace KScript.Language.Tests
             KScript.Syntax.Markup.MarkupElement at = analysis.Markup.DescendantElements().Last(e => ElementInfo.BareName(e.Name) == "AddIndex");
             return ColumnNames.TablesAt(at, path, true, out _, out _).ToDictionary(t => t.Key, t => t.Value.Select(c => (c.Name, c.Type)).ToList());
         }
+
+        private const string Blog = """
+            import KScript.Data
+
+            model User {
+              name: string
+              posts: Post[]
+              profile?: Profile
+            }
+
+            model Profile {
+              user: User
+              bio: string
+            }
+
+            model Post {
+              author: User
+              title: string
+              tags: Tag[]
+            }
+
+            model Tag {
+              name: string
+              posts: Post[]
+            }
+
+            model Country(key: 'code', table: 'lands') {
+              code: string
+              name: string
+            }
+
+            model Office {
+              country: Country
+              city: string
+            }
+
+            """;
+
+        [Fact]
+        public void The_editor_gives_each_model_the_columns_the_ORM_gives_it()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-models-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"blog\" }");
+                string file = Path.Combine(root, "models", "blog.kscript");
+                File.WriteAllText(file, Blog);
+                var migrator = new KScript.Data.Migrations.Migrator(root, KScriptHost.ForText(new StringWriter()), KScript.Projects.ProjectConfig.FindAndLoad(root));
+                KScript.Data.Migrations.Schema core = KScript.Data.Migrations.Schema.FromModels(migrator.Models());
+
+                DocumentAnalysis analysis = Check(Blog, file);
+                Dictionary<string, List<FieldInfo>> editor = DataTables.Known(analysis, Blog.Length - 1, out _);
+                foreach (string table in new[] { "users", "profiles", "posts", "tags", "lands", "offices" })
+                {
+                    Assert.True(editor.ContainsKey(table), $"The editor knows no table {table}: {string.Join(", ", editor.Keys)}");
+                    string Columns(IEnumerable<string> names) => string.Join(", ", names.OrderBy(n => n, StringComparer.Ordinal));
+                    Assert.Equal(Columns(core.Table(table).Columns.Select(c => c.Name)), Columns(editor[table].Where(f => !f.Generated || f.Name == "id").Select(f => f.Name)));
+                }
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }

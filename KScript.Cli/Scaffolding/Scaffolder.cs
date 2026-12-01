@@ -391,7 +391,7 @@ namespace KScript.Scaffolding
             string modelName = declaration.GetAttributeValue("name").Trim();
             values["model_type"] = modelName;
             if (values["pascal"] == modelName) values["component_suffix"] = ComponentScript.Contract;
-            values["model_key"] = declaration.GetAttributeValue("key")?.Trim() ?? "id";
+            values["model_key"] = KScript.Data.ModelInfo.KeyOf(declaration.GetAttributeValue("key"));
 
             // The record is an input named after its model: construct({ post: Post }), or taken from the route
             // with --inject: construct({ post: Post = @inject(can: read) }).

@@ -48,6 +48,9 @@ namespace KScript.Language.Analysis
         /// <summary>For records made by a &lt;type&gt;, and for the type itself: the type's name, shown instead of its fields.</summary>
         public string Name { get; init; }
 
+        /// <summary>A model's table, as KScript.Data reads it (<c>table: 'people'</c>, else posts for Post); null for other shapes.</summary>
+        public string Table { get; set; }
+
         /// <summary>
         /// The type as the source writes it when that says more than <see cref="Type"/>: <c>int</c> or <c>float</c> for
         /// a number, an enum's name (<c>Status</c>) for its text. Shown by <see cref="Display"/> in place of the type.

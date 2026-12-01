@@ -92,6 +92,33 @@ namespace KScript.Data
 
         #region Working out the kind
 
+        /// <summary>
+        /// The one rule for which kind of relation a field that names another model is. The runtime builds the
+        /// relation from it and the editor's model shape (which columns and methods a model has) reads it too.
+        /// <paramref name="backsRequired"/> holds, for each field of the other model that is one record of this
+        /// model, whether it is required. <paramref name="ambiguous"/> is true when the fields don't say which
+        /// side holds the link (two required sides, or a list with more than one field pointing back).
+        /// </summary>
+        internal static RelationKind KindOf(bool list, bool required, bool by, bool through, IReadOnlyList<bool> backsRequired, out bool ambiguous)
+        {
+            ambiguous = false;
+            if (through) return RelationKind.Through;
+            if (by) return list ? RelationKind.HasMany : RelationKind.HasOne;
+            if (!list)
+            {
+                if (backsRequired.Count != 1) return RelationKind.BelongsTo;
+                // profile?: Profile here and user: User there: the profile holds user_id, so this side has one.
+                if (!required && backsRequired[0]) return RelationKind.HasOne;
+                ambiguous = required == backsRequired[0];
+                return RelationKind.BelongsTo;
+            }
+            ambiguous = backsRequired.Count > 1;
+            return backsRequired.Count == 0 ? RelationKind.ManyToMany : RelationKind.HasMany;
+        }
+
+        /// <summary>The column of a belongs-to field: the field and the other model's key, author_id.</summary>
+        internal static string ForeignKeyName(string field, string targetKey) => field + "_" + targetKey;
+
         /// <summary>The relation a field of <paramref name="owner"/> is, given the model its type names.</summary>
         public static Relation Infer(ModelInfo owner, FieldDefinition field, ModelInfo target)
         {
@@ -119,7 +146,10 @@ namespace KScript.Data
                 .Where(g => !g.Computed && g.Type.ListDepth == 0 && !(target == owner && g.Name == field.Name) && target.ModelOf(g) == owner)
                 .ToList();
 
-            if (through != null)
+            bool required = owner.DeclaredRequired(field.Name);
+            RelationKind kind = KindOf(list, required, by != null, through != null, backs.Select(b => target.DeclaredRequired(b.Name)).ToList(), out bool ambiguous);
+
+            if (kind == RelationKind.Through)
             {
                 return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.Through, ThroughName = through, Scope = scope };
             }
@@ -136,40 +166,35 @@ namespace KScript.Data
                     throw new KScriptException($"{where} is by {by}, but {target.Name} has no field {by} that is one {owner.Name}." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" Add {by}: {owner.Name} to {target.Name}.", ErrorTypes.Type);
                 }
-                return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = list ? RelationKind.HasMany : RelationKind.HasOne, ForeignKey = ForeignKeyName(by, owner), Scope = scope };
+                return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = kind, ForeignKey = ForeignKeyName(by, owner), Scope = scope };
             }
 
-            if (!list)
-            {
-                bool required = owner.DeclaredRequired(field.Name);
-                if (backs.Count == 1)
-                {
-                    bool backRequired = target.DeclaredRequired(backs[0].Name);
-                    // profile?: Profile here and user: User there: the profile holds user_id, so this side has one.
-                    if (!required && backRequired)
-                        return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasOne, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
-                    if (required == backRequired)
-                        throw new KScriptException($"{where} and {target.Name}.{backs[0].Name} point at each other, so it isn't clear which table holds the link. "
-                            + $"Make the side that has one optional, such as {field.Name}?: {target.Name}, or name the other side's field: {field.Name}?: {target.Name}(by: {backs[0].Name}).", ErrorTypes.Type);
-                }
-                return new Relation
-                {
-                    Name = field.Name,
-                    Owner = owner,
-                    Target = target,
-                    Kind = RelationKind.BelongsTo,
-                    ForeignKey = ForeignKeyName(field.Name, target),
-                    Optional = !required,
-                    OnDelete = onDelete ?? (required ? "cascade" : "set null"),
-                    Scope = scope,
-                };
-            }
-
-            if (backs.Count == 1)
-                return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasMany, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
-            if (backs.Count > 1)
+            if (ambiguous && !list)
+                throw new KScriptException($"{where} and {target.Name}.{backs[0].Name} point at each other, so it isn't clear which table holds the link. "
+                    + $"Make the side that has one optional, such as {field.Name}?: {target.Name}, or name the other side's field: {field.Name}?: {target.Name}(by: {backs[0].Name}).", ErrorTypes.Type);
+            if (ambiguous)
                 throw new KScriptException($"{where} is a list of {target.Name}, and {target.Name} has {backs.Count} fields that are a {owner.Name} ({Values.OrList(backs.Select(b => b.Name).ToList())}). "
                     + $"Say which one links them: {field.Name}: {target.Name}[](by: {backs[0].Name}).", ErrorTypes.Type);
+
+            switch (kind)
+            {
+                case RelationKind.HasOne:
+                    return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasOne, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
+                case RelationKind.BelongsTo:
+                    return new Relation
+                    {
+                        Name = field.Name,
+                        Owner = owner,
+                        Target = target,
+                        Kind = RelationKind.BelongsTo,
+                        ForeignKey = ForeignKeyName(field.Name, target),
+                        Optional = !required,
+                        OnDelete = onDelete ?? (required ? "cascade" : "set null"),
+                        Scope = scope,
+                    };
+                case RelationKind.HasMany:
+                    return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasMany, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
+            }
 
             // Nothing on the other side is one of these, so a pivot table links them.
             string ownerColumn = ModelInfo.Snake(owner.Name) + "_" + owner.Key;
@@ -192,7 +217,7 @@ namespace KScript.Data
         }
 
         /// <summary>The column of a belongs-to field: the field and the other model's key, author_id.</summary>
-        public static string ForeignKeyName(string field, ModelInfo target) => field + "_" + target.Key;
+        public static string ForeignKeyName(string field, ModelInfo target) => ForeignKeyName(field, target.Key);
 
         private Relation ResolveVia()
         {

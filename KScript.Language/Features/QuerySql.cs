@@ -29,7 +29,7 @@ namespace KScript.Language.Features
                 return null;
             }
             TypeShape record = model.Instance;
-            string table = KScript.Data.ModelInfo.TableName(record.Name);
+            string table = record.Table ?? KScript.Data.ModelInfo.TableName(record.Name);
             (string Text, int Rank) where = (null, Atom);
             var order = new List<string>();
             string select = "*";
