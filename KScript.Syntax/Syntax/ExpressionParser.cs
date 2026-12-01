@@ -23,7 +23,7 @@ namespace KScript.Syntax
     ///   pipe       := range ( '|&gt;' postfix )*
     ///   range      := additive ( '..' additive ( 'step' additive )? )?
     ///   additive   := term ( ( '+' | '-' ) term )*
-    ///   term       := unary ( ( '*' | '/' | '%' ) unary )*
+    ///   term       := unary ( ( '*' | '/' | '%' | '%%' ) unary )*
     ///   unary      := ( '-' | '+' ) unary | power
     ///   power      := postfix ( '**' unary )?
     ///   postfix    := primary ( '-&gt;' name args | '.' name | '?.' name | '[' expression ']' | args | 'as' type )*
@@ -424,9 +424,9 @@ namespace KScript.Syntax
             return new RangeNode { Start = start, End = end, Step = step, Span = TextSpan.FromBounds(start.Span.Start, (step ?? end).Span.End) };
         }
 
-        private ExprNode ParseAdditive() => ParseLeftAssociative(ParseTerm, t => t.Is("+") || t.Is("-") ? t.Text : null);
+        private ExprNode ParseAdditive() => ParseLeftAssociative(ParseTerm, t => t.Kind == TokenKind.Punctuation && OperatorTable.IsAtLevel(t.Text, OperatorTable.SumLevel) ? t.Text : null);
 
-        private ExprNode ParseTerm() => ParseLeftAssociative(ParseUnary, t => t.Is("*") || t.Is("/") || t.Is("%") ? t.Text : null);
+        private ExprNode ParseTerm() => ParseLeftAssociative(ParseUnary, t => t.Kind == TokenKind.Punctuation && OperatorTable.IsAtLevel(t.Text, OperatorTable.TermLevel) ? t.Text : null);
 
         private ExprNode ParseUnary()
         {

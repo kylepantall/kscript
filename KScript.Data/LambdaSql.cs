@@ -347,6 +347,13 @@ namespace KScript.Data
                     if (b.Operator == "/") l = new SqlBinary("*", l, new SqlRaw("1.0"));
                     return new SqlBinary(text ? "||" : b.Operator, l, r);
                 }
+                case "%%":
+                {
+                    // SQL's % keeps the sign of the left side, as a script's % does; ((a % b) + b) % b wraps round like %%.
+                    SqlExpr l = Expr(b.Left);
+                    SqlExpr r = Expr(b.Right);
+                    return new SqlBinary("%", new SqlBinary("+", new SqlBinary("%", l, r), r), r);
+                }
                 default:
                     throw Cannot(b, $"'{b.OperatorText}' has no SQL form here.");
             }
