@@ -65,8 +65,14 @@ namespace KScript.Language.Tests
             return (JsonObject)JsonNode.Parse(body);
         }
 
+        /// <summary>
+        /// Sends a request and waits for its answer. The first initialize in a run builds the catalog and warms the
+        /// analyzer while every other test class runs beside it: on a two-core Windows runner that has taken 11s and
+        /// more, so initialize gets longer than other requests.
+        /// </summary>
         private JsonObject Request(string method, JsonNode parameters = null)
         {
+            TimeSpan timeout = TimeSpan.FromSeconds(method == "initialize" ? 90 : 20);
             int id = nextId++;
             Send(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters });
             Task<JsonObject> wait = Task.Run(() =>
@@ -85,7 +91,7 @@ namespace KScript.Language.Tests
                     notifications.Add(message);
                 }
             });
-            Assert.True(wait.Wait(TimeSpan.FromSeconds(20)), method + " timed out.");
+            Assert.True(wait.Wait(timeout), method + " timed out.");
             return wait.Result;
         }
 
