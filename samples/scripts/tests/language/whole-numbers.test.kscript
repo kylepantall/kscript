@@ -29,6 +29,15 @@ describe(name: 'Whole numbers') {
     expect($pence, same: 376)
   }
 
+  test(name: '->bits() works on every bit of a big number') {
+    // 5, because the and keeps only the low three bits of 2 ** 70 + 5
+    expect((2 ** 70 + 5)->bits(and: 7), same: 5)
+    // 2 ** 100, because the shift moves the one bit up 100 places
+    expect(1->bits(shift: 100), same: 2 ** 100)
+    // 4, because shifting down 98 places leaves 2 ** 2
+    expect((2 ** 100)->bits(shift: -98), same: 4)
+  }
+
   test(name: 'lists, text and JSON keep every digit') {
     expect(
       [123456789, 987654321, 1000]->product()->to_string(),

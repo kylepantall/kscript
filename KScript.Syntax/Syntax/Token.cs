@@ -346,7 +346,7 @@ namespace KScript.Syntax
             }
             if (unexpected == "^")
             {
-                return new Token(TokenKind.Error, unexpected, new TextSpan(start, 1), "'^' isn't power in KScript. Use **, as in 2 ** 10 (1024).");
+                return new Token(TokenKind.Error, unexpected, new TextSpan(start, 1), "'^' isn't power in KScript. Use **, as in 2 ** 10 (1024). For the bits only one side has, use $a->bits(xor: $b).");
             }
             return new Token(TokenKind.Error, unexpected, new TextSpan(start, unexpected.Length), $"Unexpected character '{unexpected}'.");
         }
