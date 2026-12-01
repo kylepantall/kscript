@@ -241,7 +241,7 @@ namespace KScript.Language.Tests.Editor
             };
         }
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(new List<EditorScenario>
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(OperatorScenarios.Ranges()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

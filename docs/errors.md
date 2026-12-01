@@ -443,3 +443,4 @@ square = (-2) ** 2           // 4 because the brackets square -2
 ```
 
 Two fixes write the brackets: **Write -(2 ** 2)** keeps today's value and **Write (-2) ** 2** raises the negative number. Brackets round the whole power, as in `-($side ** 2)`, are already clear and aren't flagged.
+
