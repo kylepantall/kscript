@@ -108,7 +108,7 @@ namespace KScript.Language.Tests
             Assert.Equal("Worked out from the other fields.", repo.Shape.Instance.Fields["label"].Description);
             Assert.Equal("Free text.", repo.Shape.Instance.Fields["note"].Description);
             Assert.Equal("Optional.", a.Symbols.First(s => s.Name == "User").Shape.Instance.Fields["avatar_url"].Description);
-            Assert.StartsWith("A repository.\n\ntype Repo {\n  name: string\n  stars: int\n  owner: User\n", repo.Description);
+            Assert.StartsWith("A repository.\n\n```kscript\ntype Repo {\n  name: string\n  stars: int\n  owner: User\n", repo.Description);
             Assert.True(repo.Shape.Instance.Closed);
         }
 

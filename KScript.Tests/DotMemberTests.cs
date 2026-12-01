@@ -77,3 +77,16 @@ public sealed class DotMemberTests
     public void A_dot_with_no_type_around_it_is_an_error() =>
         Assert.Contains(".shout needs a type here", Fails("x = .shout->upper()\necho $x"));
 }
+
+/// <summary>A field's default reads every spelling of an enum's word the way the checker does.</summary>
+public sealed class EnumDefaultSpellingTests
+{
+    [Theory]
+    [InlineData("'pink'")]
+    [InlineData("pink")]
+    [InlineData(".pink")]
+    [InlineData("NoteColor.pink")]
+    public void Every_spelling_gives_the_word(string spelling) =>
+        Assert.Equal("pink\n", ScriptRunner.Run("enum NoteColor { yellow, pink }\n\ntype Note {\n  color: NoteColor = " + spelling + "\n}\n\necho Note().color",
+            path: Path.Combine(Path.GetTempPath(), "enum-defaults.kscript")));
+}
