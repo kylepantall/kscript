@@ -52,6 +52,14 @@ namespace KScript.Language.Features
         /// <summary>True for the item whose name is exactly the word typed, so Enter picks it (and anything it brings, such as its import).</summary>
         public bool Preselect { get; init; }
 
+        /// <summary>This item with <paramref name="edits"/> made too, after any it already makes.</summary>
+        public CompletionItem AlsoEditing(IReadOnlyList<TextChange> edits) => new CompletionItem
+        {
+            Label = Label, Kind = Kind, Detail = Detail, Documentation = Documentation, InsertText = InsertText, IsSnippet = IsSnippet,
+            ReplaceSpan = ReplaceSpan, SortText = SortText, FilterText = FilterText, Deprecated = Deprecated, SuggestAgain = SuggestAgain,
+            AdditionalEdits = (AdditionalEdits ?? Array.Empty<TextChange>()).Concat(edits).ToList(), Preselect = Preselect,
+        };
+
         public override string ToString() => $"{Kind} {Label}";
     }
 

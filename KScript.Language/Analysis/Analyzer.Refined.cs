@@ -524,7 +524,10 @@ namespace KScript.Language.Analysis
             string name = TypeInference.WithoutTypeArguments(t);
             if (TypeText.IsList(name))
             {
-                return null;
+                // data: LineValues[] = ```csv ... ```: a text block is one piece of text, not a list.
+                return literal is string block && TextBlockLines(block) is int count
+                    ? $"This text block is one piece of text ({count} lines), not a list of {TypeText.ItemOf(name)}. Read its rows into a list first."
+                    : null;
             }
             string shown = literal is string s ? s : Convert.ToString(literal, CultureInfo.InvariantCulture);
             if (IsBuiltInTypeName(name))
@@ -604,7 +607,21 @@ namespace KScript.Language.Analysis
             }
             else if (root is "int" or "float" or "number")
             {
-                if (!(literal is double))
+                if (literal is string text)
+                {
+                    // Quoted text that reads as a number is one ('12'), as the runtime converts it; other text isn't.
+                    if (TextBlockLines(text) is int lines)
+                        return $"This text block has {lines} lines, so it isn't one {name} (made from {root}). For a list of {name} values, declare it as {name}[] and read the block's rows into it.";
+                    try
+                    {
+                        value = Values.ConvertTo(literal, root, "This value");
+                    }
+                    catch (KScriptException)
+                    {
+                        return $"'{shown}' isn't {Article(root)}, so it doesn't fit {name}, which is made from {root}.";
+                    }
+                }
+                else if (!(literal is double))
                 {
                     return null;
                 }
@@ -615,6 +632,14 @@ namespace KScript.Language.Analysis
             }
 
             return RefinementProblem(name, shown, root, StaticRefinementRules(element, value));
+        }
+
+        /// <summary>The number of lines in text that spans more than one (a ``` text block), or null.</summary>
+        private static int? TextBlockLines(string text)
+        {
+            string trimmed = text.Trim();
+            int lines = trimmed.Length == 0 ? 0 : trimmed.Count(c => c == '\n') + 1;
+            return lines > 1 ? lines : null;
         }
 
         private IReadOnlyList<string> RefinementChoices(MarkupElement type, string root)

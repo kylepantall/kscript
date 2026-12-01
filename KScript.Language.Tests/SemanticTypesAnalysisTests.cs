@@ -111,6 +111,7 @@ namespace KScript.Language.Tests
         [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\ns: Slug = A1", "'A1' doesn't fit Slug: it must match /^[a-z]+$/.")]
         [InlineData("type Name with [handle] { not: [@admin] }\ntype Staff with [Name] { max: 5 }\nn: Staff = @admin", "'@admin' doesn't fit Staff: it is reserved ('@admin').")]
         [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\ns: Size = big", "'big' doesn't fit Size: it must match /^(?<w>\\d+)x(?<h>\\d+)$/.")]
+        [InlineData("type Age with [int] { min: 0 }\na: Age = 'x'\necho $a", "'x' isn't an int, so it doesn't fit Age, which is made from int.")]
         [InlineData("x: string(min: 3) = ab", "This doesn't fit string(min: 3): it must be at least 3 characters.")]
         [InlineData("n: int(max: 3) = 5", "This doesn't fit int(max: 3): it must be at most 3.")]
         [InlineData("h: handle = @a\nok = $h == '@'", "'@' isn't a handle")]
@@ -135,10 +136,8 @@ namespace KScript.Language.Tests
         [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\ns: Size = 3x4\necho $s.w")]
         [InlineData("type Slug with [string] { pattern: /^[a-z]+$/; normalize: $value->lower() }\ns: Slug = A1\necho $s")]
         [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\ns: Slug = 3\necho $s")]
-        [InlineData("type Name with [handle] { one_of: [$x] }\nn: Name = @admin\necho $n")]
         [InlineData("type Tags with [string[]] { max: 2 }\nt: Tags = ['a']\necho $t")]
         [InlineData("type Mail with [email] {}\nm: Mail = 4\necho $m")]
-        [InlineData("type Age with [int] { min: 0 }\na: Age = 'x'\necho $a")]
         [InlineData("type Age with [int] { min: 0 }\nfn f(a: Age = 5) => $a\necho @f()")]
         [InlineData("type Who with [handle] {}\nfn f(h: Who = @me) => $h\necho @f()")]
         [InlineData("fn who(h: handle) => $h.name\necho @who(@Sam)\necho @who(h: @Ann)")]
@@ -508,7 +507,8 @@ namespace KScript.Language.Tests
         [InlineData("<kscript><let name=\"e\" type=\"email\" value=\"4\" /><echo>$e</echo></kscript>", null)]
         [InlineData("<kscript><let name=\"x\" type=\"string(min: )\" value=\"'a'\" /><echo>$x</echo></kscript>", "*")]
         [InlineData("<kscript><let name=\"n\" value=\"2\" /><let name=\"x\" type=\"string(min: $n)\" value=\"'a'\" /><echo>$x</echo></kscript>", null)]
-        [InlineData("<kscript><type name=\"N\" with=\"handle\" not=\"[3]\" /><let name=\"n\" type=\"N\" value=\"@a\" /><echo>$n</echo></kscript>", null)]
+        [InlineData("<kscript><type name=\"N\" with=\"handle\" not=\"[3]\" /><let name=\"n\" type=\"N\" value=\"@a\" /><echo>$n</echo></kscript>", "not on N lists 3, which isn't a handle.")]
+        [InlineData("<kscript><let name=\"x\" value=\"@me\" /><type name=\"N\" with=\"handle\" one_of=\"[$x]\" /><let name=\"n\" type=\"N\" value=\"@a\" /><echo>$n</echo></kscript>", "not variables or calls")]
         [InlineData("<kscript><type name=\"S\" fields=\"a: string\" pattern=\"/^(a+)+$/\" /><let name=\"s\" type=\"S\" value=\"'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!'\" /><echo>$s</echo></kscript>", null)]
         public void TypeElementsAreChecked(string xml, string message)
         {

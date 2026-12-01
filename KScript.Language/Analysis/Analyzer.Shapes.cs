@@ -502,6 +502,10 @@ namespace KScript.Language.Analysis
                         $"construct lists what a caller may pass, so '{child.GetAttributeValue("name")?.Trim()}' can't be worked out with =>. Declare it below construct.");
                     continue;
                 }
+                if (OptionWrittenAsField(e, child, instance, refined))
+                {
+                    continue;
+                }
                 if (refined)
                 {
                     Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
@@ -528,6 +532,7 @@ namespace KScript.Language.Analysis
                 Report(TrimmedSpan(e.GetAttribute("path").Value), DiagnosticSeverity.Warning, DiagnosticCodes.InvalidAttributeValue, $"'{sample}' isn't a JSON file the editor can read, so the type's fields from it aren't known.");
             }
             CheckWithNames(e);
+            CheckTypeOptionKinds(e, instance);
             CheckInheritedMembers(e);
             if (IsModelElement(e)) CheckModelHooks(e);
             CheckMethodContract(e, instance);
@@ -584,6 +589,88 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>
+        /// The options of a type that don't suit its kind, from the one table the runtime reads (<see cref="TypeOptions"/>):
+        /// extra or path on a type made from int, min or one_of on a type with fields. On a type made from one built-in
+        /// type, its rules are checked against that base with the runtime's own checker: one_of values an int can't be,
+        /// a pattern no number's text matches, a min that isn't a number.
+        /// </summary>
+        private void CheckTypeOptionKinds(MarkupElement e, TypeShape instance)
+        {
+            if (instance == null || !IsKScriptElementName(e, "type")) return;
+            string name = instance.Name;
+            if (instance.RefinementBase != null)
+            {
+                string made = WithNames(e).FirstOrDefault() ?? RefinedRoot(e);
+                foreach (string option in TypeOptions.RecordOnly)
+                {
+                    if (e.GetAttribute(option) is MarkupAttribute attr)
+                        Report(OptionSpan(attr), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, TypeOptions.NotOnRefinement(option, name, made));
+                }
+                string root = RefinedRoot(e);
+                if (root == null) return;
+                foreach (KScript.Runtime.RuleProblem problem in KScript.Runtime.TypeRules.DeclarationProblems(rule => e.GetAttribute(rule)?.ValueText, root, name))
+                {
+                    MarkupAttribute attr = e.GetAttribute(problem.Rule);
+                    Report(attr != null ? OptionSpan(attr) : e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message);
+                }
+                return;
+            }
+            foreach (string rule in TypeOptions.RefinementOnly)
+            {
+                if (e.GetAttribute(rule) is MarkupAttribute attr)
+                    Report(OptionSpan(attr), DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.NotOnRecord(rule, name));
+            }
+        }
+
+        /// <summary>Where to mark an option: its value, or its name when it has none.</summary>
+        private TextSpan OptionSpan(MarkupAttribute attr) =>
+            attr.Value != null && attr.Value.Value.Trim().Length > 0 ? TrimmedSpan(attr.Value) : attr.NameSpan;
+
+        /// <summary>
+        /// <c>extra: error</c> as a line of a type's block, where it reads as a field named extra of a type 'error'. It
+        /// is the type's option, written in brackets after the name; a type made from int has no keys for it at all.
+        /// </summary>
+        private bool OptionWrittenAsField(MarkupElement type, MarkupElement field, TypeShape instance, bool refined)
+        {
+            if (instance == null || field.Parent != type || !IsKScriptElementName(field, "field") || !IsKScriptElementName(type, "type")) return false;
+            string option = field.GetAttributeValue("name")?.Trim();
+            if (option is not ("extra" or "path")) return false;
+            string written = field.GetAttributeValue("type")?.Trim();
+            if (string.IsNullOrEmpty(written)) return false;
+            bool quoted = written.Length >= 2 && written[0] is '\'' or '"' && written[^1] == written[0];
+            string value = quoted ? written.Substring(1, written.Length - 2) : written;
+            bool optionValue = quoted || option == "extra" && value is "drop" or "keep" or "error";
+            if (!optionValue) return false;
+            optionWrittenAsField.Add(field);
+            if (refined)
+            {
+                Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
+                    TypeOptions.NotOnRefinement(option, instance.Name, WithNames(type).FirstOrDefault() ?? RefinedRoot(type)));
+                return true;
+            }
+            string shown = option == "path" ? "\"" + value + "\"" : value;
+            QuickFix fix = null;
+            if (type.GetAttribute("name")?.Value is DecodedText typeName && !type.Attributes.Any(a => a.Name != "name" && a.Name != "description" && a.Span.Start < type.ContentSpan.Start && a.NameSpan.Length > 0))
+            {
+                string text = result.Source.Text;
+                int lineStart = field.Span.Start;
+                while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
+                int lineEnd = field.Span.End;
+                while (lineEnd < text.Length && text[lineEnd] is ' ' or '\t' or ';') lineEnd++;
+                if (lineEnd < text.Length && text[lineEnd] == '\n') lineEnd++;
+                fix = new QuickFix($"Move to type {instance.Name}({option}: {shown})",
+                    new TextChange(new TextSpan(TrimmedSpan(typeName).End, 0), $"({option}: {shown})"),
+                    new TextChange(TextSpan.FromBounds(lineStart, lineEnd), string.Empty));
+            }
+            Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.WrittenAsField(option, instance.Name, shown),
+                fix != null ? new[] { fix } : null);
+            return true;
+        }
+
+        /// <summary>Lines such as <c>extra: error</c> already reported as a type option: not checked again as fields.</summary>
+        private readonly HashSet<MarkupElement> optionWrittenAsField = new HashSet<MarkupElement>();
+
         private void CheckMethodContract(MarkupElement type, TypeShape shape)
         {
             if (type.GetAttribute("extends") is not { Value: not null } attr || shape == null) return;
@@ -592,7 +679,7 @@ namespace KScript.Language.Analysis
             TextSpan span = TrimmedSpan(attr.Value);
             if (shape.RefinementBase != null)
             {
-                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "Method signatures and extends require a record type.");
+                // CheckTypeOptionKinds says extends is for types with fields.
                 return;
             }
             IEnumerable<KScript.Runtime.MethodSignature> signatures;
@@ -753,6 +840,7 @@ namespace KScript.Language.Analysis
 
         private void AnalyzeField(MarkupElement e, ElementInfo info, Scope scope)
         {
+            if (optionWrittenAsField.Contains(e)) return;
             // default="..." is a value of the field's type: raw words (yellow for an enum) are read as the type, and a
             // literal that can't be the type (an enum word it doesn't have) is an error at the default.
             MarkupAttribute fieldDefault = e.GetAttribute("default");

@@ -451,6 +451,13 @@ namespace KScript.Language.Features
             {
                 return MethodCompletions(analysis, piped, piped.Source.FromSource(p - 2), replace, pipe: true);
             }
+            if (p >= 2 && text[p - 1] == '>' && text[p - 2] == '-')
+            {
+                // $x-> ‸: only a method goes after an arrow, never the start of a new value.
+                return analysis.Regions.FirstOrDefault(r => r.SourceSpan.Start < p - 2 && r.SourceSpan.End >= p) is ExpressionRegion arrowed
+                    ? MethodCompletions(analysis, arrowed, arrowed.Source.FromSource(p - 2), replace, pipe: false)
+                    : new List<CompletionItem>();
+            }
             int w = p;
             while (w > 0 && Lexer.IsIdentChar(text[w - 1]))
             {
