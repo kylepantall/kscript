@@ -10,17 +10,17 @@ describe(name: 'Notes') {
     first = @acting_as_guest()
     @api('/api/notes', post: { text: 'milk' })
     @api('/api/notes', post: { text: 'eggs' })
-    expect(@api('/api/notes')->json(), equals: ['milk', 'eggs'])
+    expect(@api('/api/notes')->convert(from: json), equals: ['milk', 'eggs'])
 
     @acting_as_guest()
-    expect(@api('/api/notes')->json(), equals: [])
+    expect(@api('/api/notes')->convert(from: json), equals: [])
     expect(Note->where(guest: $first)->count(), equals: 2)
   }
 
   test(name: "a note's owner is whoever made it") {
     user = @register('cy@example.test', 'correct-horse-battery-9', name: 'Cy')
     @acting_as($user)
-    note = @api('/api/notes', post: { text: 'bread' })->json()
+    note = @api('/api/notes', post: { text: 'bread' })->convert(from: json)
     expect($note.user_id, equals: $user.id)
     expect(Note->find($note.id).user.name, equals: 'Cy')
     expect(Note->find($note.id)->is_mine(), equals: true)

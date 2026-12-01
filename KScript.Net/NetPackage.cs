@@ -6,8 +6,8 @@ using KScript.Runtime;
 
 namespace KScript.Net
 {
-    /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.text</c>, <c>->json()</c>, <c>->header(name)</c>.</summary>
-    public sealed class ResponseValue : IKObject
+    /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.text</c>, <c>->convert(from: json)</c>, <c>->header(name)</c>.</summary>
+    public sealed class ResponseValue : IKObject, IConvertibleText
     {
         public ResponseValue(string url, int status, string reason, string body, Dictionary<string, object> headers, byte[] bytes = null)
         {
@@ -20,6 +20,10 @@ namespace KScript.Net
         }
 
         public string Url { get; }
+
+        string IConvertibleText.Text => Body;
+
+        string IConvertibleText.Described => $"The response from {Url}";
         public int Status { get; }
         public string Reason { get; }
         public string Body { get; }
@@ -59,19 +63,6 @@ namespace KScript.Net
                     result = Headers.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
                     // A header sent more than once (Set-Cookie) is a list in .headers; ->header() gives the first.
                     if (Values.Unwrap(result) is List<object> repeated) result = repeated.FirstOrDefault();
-                    return true;
-                case "json":
-                    object data;
-                    try
-                    {
-                        data = Values.ParseJson(Body);
-                    }
-                    catch (KScriptException ex)
-                    {
-                        throw new KScriptException($"The response from {Url} isn't JSON ({ex.Message}).", ErrorTypes.Format);
-                    }
-                    object type = call.Arg(0, "as");
-                    result = type == null ? data : Shapes.MapAs(call.Interpreter, data, type, $"The response from {Url}", call.Scope, call.Module);
                     return true;
                 case "check":
                     if (!Ok) throw new KScriptException($"{Url} answered {Status} {Reason}.", ErrorTypes.Network) { Fields = { ["status"] = (double)Status } };
@@ -135,7 +126,6 @@ namespace KScript.Net
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
-            ("json", "as?: type", "The body read as JSON. With as: a type (Repo, or Repo[] for a list), the data is checked and turned into records; a list is mapped item by item.", KType.Any),
             ("header", "name", "One response header (or null). For a header sent more than once, such as Set-Cookie, the first; .headers has them all.", KType.String),
             ("check", "", "Throws a Network error unless the status is 2xx; otherwise returns the response.", KType.Response),
         };
@@ -197,7 +187,7 @@ namespace KScript.Net
                     new ParameterInfo("bearer", optional: true, type: KType.String, description: "An Authorization: Bearer header with this token."),
                     new ParameterInfo("timeout", optional: true, type: Duration.TypeName, description: "The same as options.timeout: 5s."),
                     new ParameterInfo("retries", optional: true, type: KType.Number, description: "The same as options.retries: 3."),
-                    new ParameterInfo("as", optional: true, type: KType.Type, description: "Checks the response succeeded and reads its JSON as this type. `@api($url, as: Note)` is `@api($url)->check()->json(as: Note)`."),
+                    new ParameterInfo("as", optional: true, type: KType.Type, description: "Checks the response succeeded and reads its JSON as this type. `@api($url, as: Note)` is `@api($url)->check()->convert(from: json, as: Note)`."),
                     new ParameterInfo("encoding", optional: true, type: KType.String, values: Encodings, description: "How a map body is sent: json (the default), form (`application/x-www-form-urlencoded`, as an HTML form or an OAuth token endpoint expects) or multipart (`multipart/form-data`, where base64 values and uploaded files become file parts)."),
                     new ParameterInfo("query", optional: true, type: KType.Map, description: "Values added to the URL's query string: `query: { page: 2, tag: ['a', 'b'] }`. A list is sent once per item.")) })
             {
@@ -244,16 +234,15 @@ namespace KScript.Net
 
             p.AgentNotes(
                 ("@api", new AgentNotes(pitfall: "A 4xx or 5xx status doesn't throw: chain ->check() (throws Network) or test .is_ok.",
-                    prefer: "@api($url, as: Type) (the same as ->check()->json(as: Type)) to fail fast and check the data's shape.")));
+                    prefer: "@api($url, as: Type) (the same as ->check()->convert(from: json, as: Type)) to fail fast and check the data's shape.")));
 
             p.Examples(
-                ("response->check", "<let name=\"order\" value=\"@api('https://api.example.com/orders/42')->check()->json()\" />\n<echo>{ $order.id }</echo>"),
+                ("response->check", "<let name=\"order\" value=\"@api('https://api.example.com/orders/42')->check()->convert(from: json)\" />\n<echo>{ $order.id }</echo>"),
                 ("response->header", "<let name=\"response\" value=\"@api('https://example.com')\" />\n<echo>{ $response->header('Content-Type') }</echo>"),
-                ("response->json", "<type name=\"Todo\" fields=\"id: int, title: string, completed: bool\" />\n<let name=\"todo\" value=\"@api('https://jsonplaceholder.typicode.com/todos/1')->json(as: Todo)\" />\n<echo>{ $todo.title }</echo>"),
                 ("@parse_query", "<let name=\"query\" value=\"@parse_query('page=2&amp;tag=a&amp;tag=b')\" />\n<echo>{ $query.page } { $query.tag }</echo>"),
                 ("@query_string", "<let name=\"filters\" value=\"{ page: 2, tag: ['a', 'b'] }\" />\n<echo>{ @query_string($filters) }</echo>"),
-                ("@http_client", "<let name=\"github\" value=\"@http_client('https://api.github.com', { headers: { Accept: 'application/vnd.github+json' } })\" />\n<let name=\"repo\" value=\"$github('/repos/dotnet/runtime')->json()\" />\n<echo>{ $repo.full_name }</echo>"),
-                ("@with_http_stub", "<let name=\"name\" value=\"@with_http_stub(fn(request) => { status: 200, body: { name: 'stub' } }, fn() => @api('https://api.example.com/me')->json().name)\" />\n<echo>{ $name }</echo>"));
+                ("@http_client", "<let name=\"github\" value=\"@http_client('https://api.github.com', { headers: { Accept: 'application/vnd.github+json' } })\" />\n<let name=\"repo\" value=\"$github('/repos/dotnet/runtime')->convert(from: json)\" />\n<echo>{ $repo.full_name }</echo>"),
+                ("@with_http_stub", "<let name=\"name\" value=\"@with_http_stub(fn(request) => { status: 200, body: { name: 'stub' } }, fn() => @api('https://api.example.com/me')->convert(from: json).name)\" />\n<echo>{ $name }</echo>"));
         }
 
         /// <summary>How @api can send a map body.</summary>

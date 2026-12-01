@@ -174,10 +174,10 @@ public class StorageFileTests : StorageFixture
     {
         string output = Run("""
             <type name="Row" fields="name: string, age: int" />
-            <let name="rows" value="('name,age' + @char_of(10) + '&quot;Ann, A&quot;,36')->csv(as: Row)" />
+            <let name="rows" value="('name,age' + @char_of(10) + '&quot;Ann, A&quot;,36')->convert(from: csv, as: Row)" />
             <echo>{ $rows->first().name } { $rows->first().age + 1 }</echo>
-            <echo>{ ('a,b' + @char_of(10) + '1,2')->csv(not header)->map(fn(r) => $r->join('-'))->join(' ') }</echo>
-            <echo>{ [{ name: 'Ann', age: 36 }]->to_csv(headers: ['age'])->trim() }</echo>
+            <echo>{ ('a,b' + @char_of(10) + '1,2')->convert(from: csv, not header)->map(fn(r) => $r->join('-'))->join(' ') }</echo>
+            <echo>{ [{ name: 'Ann', age: 36 }]->convert(to: csv, headers: ['age'])->to_string()->trim() }</echo>
             """);
         Assert.Equal("Ann, A 37\na-b 1-2\n\"age\"\r\n\"36\"\n", output);
     }

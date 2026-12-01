@@ -98,13 +98,13 @@ namespace KScript.Language.Tests
                   \section{Example}
                   ```
 
-                echo @document(@paper())->latex()
+                echo @document(@paper())->convert(to: latex)
                 """;
             var analysis = service.Analyze(code, "test.kscript");
             Assert.Empty(analysis.Errors);
             Assert.DoesNotContain(analysis.Diagnostics, d => d.Code == KScript.Syntax.DiagnosticCodes.TypeMismatch);
             Assert.Equal("latex", Assert.Single(analysis.Symbols, s => s.Name == "paper").ReturnShape.Type);
-            (string text, int offset) = TestHelpers.WithCaret(code.Replace("@document(@paper())->latex()", "@paper()->‸"));
+            (string text, int offset) = TestHelpers.WithCaret(code.Replace("@document(@paper())->convert(to: latex)", "@paper()->‸"));
             var methods = service.GetCompletions(service.Analyze(text, "test.kscript"), offset).Select(item => item.Label).ToList();
             Assert.Contains("save", methods);
             Assert.Contains("replace", methods);

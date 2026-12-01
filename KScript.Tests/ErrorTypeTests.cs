@@ -136,7 +136,7 @@ public class ErrorTypeTests
                   @raise_stock()
                 }
                 if $which == 2 {
-                  x = 'nope'->json()
+                  x = 'nope'->convert(from: json)
                 }
                 @missing_file()
               } catch OutOfStock as e {
@@ -426,7 +426,7 @@ public class ErrorTypeTests
                 }
                 test(name: "throws") {
                   expect(@find(2), throws: PersonNotFound)
-                  expect('nope'->json(), throws: Format)
+                  expect('nope'->convert(from: json), throws: Format)
                 }
                 test(name: "throws the wrong type") {
                   expect(@find(3), throws: IO)

@@ -19,7 +19,7 @@ public class ComponentDocumentTests
         Document(into: doc) {
         {{body}}
         }
-        echo $doc->markdown()
+        echo $doc->convert(to: markdown)
         """).Replace("\r\n", "\n").Trim();
 
     [Fact]
@@ -129,7 +129,7 @@ public class ComponentDocumentTests
               <Document into="doc">
                 <Line text="Hello" />
               </Document>
-              <echo>{ $doc->markdown() }</echo>
+              <echo>{ $doc->convert(to: markdown) }</echo>
             </kscript>
             """);
         Assert.Equal("*Hello*", output.Trim());

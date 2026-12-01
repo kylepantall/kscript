@@ -105,14 +105,14 @@ public class MethodGuideTests
             string indent = m.Groups["indent"].Value;
             if (m.Groups["expr"].Success)
             {
-                code.Append($"{indent}claim_got_{n} = [{m.Groups["expr"].Value}]->to_json()\n");
+                code.Append($"{indent}claim_got_{n} = [{m.Groups["expr"].Value}]->convert(to: json)\n");
             }
             else
             {
                 code.Append($"{indent}{m.Groups["name"].Value} = {m.Groups["value"].Value}\n");
-                code.Append($"{indent}claim_got_{n} = [${m.Groups["name"].Value}]->to_json()\n");
+                code.Append($"{indent}claim_got_{n} = [${m.Groups["name"].Value}]->convert(to: json)\n");
             }
-            code.Append($"{indent}claim_want_{n} = [{expected}]->to_json()\n");
+            code.Append($"{indent}claim_want_{n} = [{expected}]->convert(to: json)\n");
             code.Append($"{indent}echo \"@@{n}@@{{ $claim_got_{n} }}@@{{ $claim_want_{n} }}@@\"\n");
         }
         return (code.ToString(), lines);

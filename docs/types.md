@@ -146,7 +146,7 @@ echo "{ $pay } { $pay.brand }"
 | `hex` | Hexadecimal digits, such as a hash. | Lowercased; `0x` is dropped. | `.bytes`, `->to_number()` |
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
-| `json` | Text that holds valid JSON. | | `->json()` |
+| `json` | Text that holds valid JSON. | | `->convert(from: json)` |
 | `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->rows(header?, as?)`, `->column(at, header?, as?)`, `->save(path)` |
 
 ### People and places
@@ -832,7 +832,7 @@ echo $counter->total()
 ```
 
 - Code outside the type can't read a private field (`$counter.count`), set it, pass it when a value is made, or call a private method (`$counter->doubled()`). `kscript check` reports each, and the same error stops a running script.
-- A private field is left out when a value is shown or turned into JSON, so `$counter->to_json()` is `{"start":2}`.
+- A private field is left out when a value is shown or turned into JSON, so `$counter->convert(to: json)` is `{"start":2}`.
 - A method reaches the private members of another value of its own type, such as `fn same(other: Counter) => $other.count == $count`.
 - A [joined type](#joined-types) uses the private members of the types it is built on.
 - The editor offers private members only inside the type.

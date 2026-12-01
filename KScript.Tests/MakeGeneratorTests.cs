@@ -406,17 +406,17 @@ public sealed class MakeGeneratorTests : IDisposable
     public void ExtensionsGoInTheExtensionsFolderAndApplyToTheProject()
     {
         string app = Project();
-        var (code, output, err) = Make(app, "extension", "date", "--methods", "json,is_payday");
+        var (code, output, err) = Make(app, "extension", "date", "--methods", "api_date,is_payday");
         Assert.True(code == 0, err);
         Assert.Contains("Created extensions/date.kscript", output);
-        Assert.Contains("->json(), ->is_payday()", output);
+        Assert.Contains("->api_date(), ->is_payday()", output);
         Assert.Equal(
             "/// Methods for every date in the project. $this is the date a method\n/// is called on.\n"
-            + "extend date {\n  /// What json does.\n  fn json() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n\n  /// What is_payday does.\n  fn is_payday() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n}\n",
+            + "extend date {\n  /// What api_date does.\n  fn api_date() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n\n  /// What is_payday does.\n  fn is_payday() {\n    // TODO: Work out the result from $this.\n    return $this\n  }\n}\n",
             Read(app, "extensions/date.kscript"));
         Assert.Equal(0, Make(app, "extension", "text/string").Code);
-        Assert.Contains("extend string {\n  // TODO: Add methods, e.g. fn json() => $this->to_json()\n}", Read(app, "extensions/text/string.kscript"));
-        File.WriteAllText(Path.Combine(app, "try.kscript"), "echo \"{ '2026-11-21'->to_date()->json() == '2026-11-21'->to_date() }\"\n");
+        Assert.Contains("extend string {\n  // TODO: Add methods, e.g. fn slug() => $this->lower()->replace(' ', '-')\n}", Read(app, "extensions/text/string.kscript"));
+        File.WriteAllText(Path.Combine(app, "try.kscript"), "echo \"{ '2026-11-21'->to_date()->api_date() == '2026-11-21'->to_date() }\"\n");
         AssertNoErrors(app);
         var o = new StringWriter { NewLine = "\n" };
         new KScript.Runtime.Interpreter(KScript.Runtime.KScriptHost.ForText(o, string.Empty)).RunFile(Path.Combine(app, "try.kscript"));

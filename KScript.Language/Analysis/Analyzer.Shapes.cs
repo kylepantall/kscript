@@ -7,7 +7,7 @@ namespace KScript.Language.Analysis
 {
     /// <summary>
     /// &lt;type&gt; declarations: the shape of some data, such as an API response. Each one is a constant (<c>Repo</c>)
-    /// whose records have the fields it lists, so <c>->json(as: Repo)</c>, <c>&lt;let type="Repo"&gt;</c> and
+    /// whose records have the fields it lists, so <c>->convert(from: json, as: Repo)</c>, <c>&lt;let type="Repo"&gt;</c> and
     /// <c>repo: Repo</c> parameters complete <c>$repo.</c> with them.
     /// </summary>
     public sealed partial class Analyzer

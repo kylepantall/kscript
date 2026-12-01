@@ -71,9 +71,6 @@ namespace KScript.Http
                 case "header":
                     result = Headers.TryGetValue(call.Str(0), out object h) ? (Values.Unwrap(h) is List<object> all ? all.FirstOrDefault() : h) : null;
                     return true;
-                case "json":
-                    result = Values.ParseJson(Body);
-                    return true;
                 case "with_status":
                     Status = call.Int(0);
                     result = this;
@@ -171,7 +168,6 @@ namespace KScript.Http
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
             ("header", "name", "One header (or null). For Set-Cookie set more than once, the first; .headers has them all.", KType.String),
-            ("json", "", "The body read as JSON.", KType.Any),
             ("with_status", "code", "Changes the status code and returns the response.", KType.HttpResponse),
             ("with_header", "name, value", "Sets a header and returns the response: $next($request)->with_header('X-Frame-Options', 'DENY'). Set-Cookie adds a cookie each time instead of replacing the last.", KType.HttpResponse),
             ("with_type", "type", "Changes the Content-Type and returns the response.", KType.HttpResponse),

@@ -183,7 +183,7 @@ public class ScaffolderTests
         Assert.Contains("echo \"Banner\"", Read(site, "scripts/components/banner.kscript"));
 
         site.Write("main.kscript", "import \"scripts/components/banner.kscript\"\n\nBanner()\n");
-        site.Write("documents/report.kscript", "import KScript.Document\nimport \"components/finding.kscript\"\n\nDocument(title: \"Report\", into: report) {\n  Finding(title: \"Gliders\")\n}\n\necho $report->markdown()\n");
+        site.Write("documents/report.kscript", "import KScript.Document\nimport \"components/finding.kscript\"\n\nDocument(title: \"Report\", into: report) {\n  Finding(title: \"Gliders\")\n}\n\necho $report->convert(to: markdown)\n");
         var o = new StringWriter();
         Assert.True(KScript.LanguageServer.CheckCommand.Run(new[] { site.Root }, o) == 0, o.ToString());
 

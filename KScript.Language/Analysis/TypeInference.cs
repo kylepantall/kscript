@@ -492,7 +492,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
-        /// The result of a call with an <c>as:</c> argument (<c>->json(as: Repo)</c>): records of that type, or a list
+        /// The result of a call with an <c>as:</c> argument (<c>->convert(from: json, as: Repo)</c>): records of that type, or a list
         /// of them when the type says so or the data is known to be a list. Null when the call has no type to map to.
         /// </summary>
         private TypeShape MappedShape(CallableInfo callable, IReadOnlyList<ArgumentNode> args, int piped, TypeShape data, ExpressionRegion region)

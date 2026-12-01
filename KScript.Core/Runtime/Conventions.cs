@@ -119,7 +119,7 @@ namespace KScript.Runtime
         /// work every time it is called, changes something, or gives a new value made from this one. Anything else with
         /// no arguments is a plain fact, and plain facts are fields.
         /// </summary>
-        /// <summary>The fences that are documents too: their document methods (<c>->html()</c>, <c>->pages()</c>) do the document's work.</summary>
+        /// <summary>The fences that are documents too: their document methods (<c>->pages()</c>, <c>->words()</c>) do the document's work.</summary>
         private static readonly string[] FenceTypes = { KType.Markdown, KType.Latex };
 
         public static readonly IReadOnlyDictionary<string, string> ZeroArgumentMethods = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -137,9 +137,6 @@ namespace KScript.Runtime
             ["duration->iso"] = "the length of time written as ISO 8601",
             ["iban->formatted"] = "the number written in groups of four",
             ["phone->tel"] = "the number written as a tel: link",
-            ["document->html"] = "writes the document as HTML",
-            ["document->latex"] = "writes the document as LaTeX",
-            ["document->markdown"] = "writes the document as Markdown",
             ["type->schema"] = "builds the type's JSON Schema",
             ["error->chain"] = "walks the causes into a list",
             // Work that reads a file, a database, a queue or the network.
@@ -147,7 +144,6 @@ namespace KScript.Runtime
             ["file->read_lines"] = "reads the file",
             ["file->read_bytes"] = "reads the file",
             ["file->sha256"] = "reads and hashes the file",
-            ["http_response->json"] = "parses the body",
             ["response->check"] = "throws unless the status is 2xx",
             ["document->pages"] = "lays the document out to count its pages",
             ["document->words"] = "counts the words in the text",
@@ -195,7 +191,6 @@ namespace KScript.Runtime
             ["@mix = color->mix"] = "CSS colour text in stylesheets",
 
             // KScript.Markdown: the command reads a whole document (title, front matter, html); the method gives only the HTML.
-            ["@markdown = string->markdown"] = "document map against HTML text",
         };
 
         /// <summary>
@@ -875,6 +870,8 @@ namespace KScript.Runtime
         /// </summary>
         public static IReadOnlyList<string> Tables(IReadOnlyList<KScriptPackage> packages)
         {
+            // A rename with its first arguments, "convert(from: json", names the method before the bracket.
+            static string MethodName(string rename) => rename.IndexOf('(') is int open and >= 0 ? rename.Substring(0, open) : rename;
             var problems = new List<string>();
             List<CallableInfo> methods = packages.SelectMany(p => p.Methods).Select(m => m.Info).ToList();
             List<CallableInfo> commands = packages.SelectMany(p => p.Commands.Values).Select(c => c.Info).ToList();
@@ -898,7 +895,7 @@ namespace KScript.Runtime
                 string type = r.Key.Substring(0, r.Key.IndexOf(':'));
                 bool exists = r.Value.Rename.StartsWith('.')
                     ? fields.Contains(type + r.Value.Rename)
-                    : methods.Any(m => m.Name == r.Value.Rename && KType.AcceptsMethod(m.ReceiverType, m.Name, type));
+                    : methods.Any(m => m.Name == MethodName(r.Value.Rename) && KType.AcceptsMethod(m.ReceiverType, m.Name, type));
                 if (!exists) problems.Add($"RetiredMembers.Methods: {r.Key} renames to {r.Value.Rename}, which {type} doesn't have.");
             }
             foreach (RetiredInfo r in Retired.Commands.Values)

@@ -15,7 +15,6 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("@paper()->iso()", "works on dates, but this value is a latex.")]
         [InlineData("@paper()->upper()", "Use .text->upper() to work on its source text.")]
-        [InlineData("@paper()->latex()", "It is LaTeX already: .text is its source.")]
         public void A_method_a_fence_does_not_have_is_an_error(string call, string message)
         {
             Diagnostic d = Assert.Single(Analyze("import KScript.Document\n\necho " + call + Paper).Diagnostics, x => x.Code == DiagnosticCodes.TypeMismatch);
@@ -26,7 +25,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Using_a_markdown_fence_s_document_methods_uses_the_import()
         {
-            DocumentAnalysis analysis = Analyze("import KScript.Document\n\necho @notes()->html()\necho @paper()->html()\n@paper()->save('paper.pdf')" + Paper);
+            DocumentAnalysis analysis = Analyze("import KScript.Document\n\necho @notes()->convert(to: html)\necho @paper()->convert(to: html)\n@paper()->save('paper.pdf')" + Paper);
             Assert.DoesNotContain(analysis.Diagnostics, d => d.Code is DiagnosticCodes.TypeMismatch or DiagnosticCodes.UnusedImport);
         }
     }

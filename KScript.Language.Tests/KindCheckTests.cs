@@ -40,7 +40,7 @@ namespace KScript.Language.Tests
         [InlineData("person = { name: 'Joan' }\nperson.nmae = 'x'\necho $person.nmae\n")] // the field is given a value
         [InlineData("person = { name: 'Joan' }\necho $person.nmae\nperson['nmae'] = 'x'\n")]
         [InlineData("person = { name: 'Joan' }\necho $person.name->count()\nlist = [1]\necho $list->count()\n")]
-        [InlineData("data = '{}'->json()\necho $data.nmae\n")]
+        [InlineData("data = '{}'->convert(from: json)\necho $data.nmae\n")]
         public void FieldsThatMayBeThereAreLeftAlone(string text)
         {
             Assert.DoesNotContain(Check(text), d => d.Code == DiagnosticCodes.UnknownField);

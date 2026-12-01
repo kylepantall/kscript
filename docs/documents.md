@@ -65,7 +65,7 @@ echo "{ $doc->pages() } pages, { $doc->words() } words"
 | `->save(path, as?)` | Saves in the format selected by the filename extension or by `as:`. |
 | `->pages()` | How many pages the PDF has. |
 | `->words()` | How many words the text has, not counting maths and code. |
-| `->markdown()`, `->latex()`, `->html()` | The document as text, to print, send or save yourself. |
+| `->convert(to: markdown)`, `->convert(to: latex)` and `->convert(to: html)` | The document as text, to print, send or save yourself. |
 | `->bytes(as: pdf\|docx\|html)` | The rendered file as a `base64` value, without writing a file. |
 
 `$doc.title` is the title.
@@ -101,16 +101,16 @@ fn paper() => ```latex
   \section{Draft}
   ```
 
-echo @notes()->html()
+echo @notes()->convert(to: html)
 @notes()->save('notes.pdf')
 @paper()->replace('Draft', 'Final')->save('paper')
 ````
 
 Both kinds of fence have `->find(text)` for the first source offset, `->replace(search, replacement)` for every literal match, and `->insert(content, at?)` to insert text or a same-format fence. Offsets are zero-based and an omitted offset appends. These methods return a new value for each edit. `->save(path, as?)` writes the source when the path ends in `.md` or `.tex` or has no extension.
 
-A Markdown fence is a document already. It has the document's `->html()`, `->latex()`, `->words()` and `->pages()`, and `->save()` renders it as PDF, Word, LaTeX or HTML by the path's extension or `as:`.
+A Markdown fence is a document already. It has the document's `->convert(to: html)`, `->convert(to: latex)`, `->words()` and `->pages()`, and `->save()` renders it as PDF, Word, LaTeX or HTML by the path's extension or `as:`.
 
-A LaTeX fence is a document too. It has `->html()`, `->markdown()`, `->words()` and `->pages()`, and `->save('paper.pdf')` or `->save('paper.docx')` renders it. KScript reads the LaTeX a [document part](components.md#components-in-documents) reads: sections, paragraphs, lists, maths, quotes, figures and the usual text commands. A command it doesn't read is an error that names it when the fence is rendered, and `->save('paper.tex')` keeps any LaTeX as written for a LaTeX engine such as pdflatex.
+A LaTeX fence is a document too. It has `->convert(to: html)`, `->convert(to: markdown)`, `->words()` and `->pages()`, and `->save('paper.pdf')` or `->save('paper.docx')` renders it. KScript reads the LaTeX a [document part](components.md#components-in-documents) reads: sections, paragraphs, lists, maths, quotes, figures and the usual text commands. A command it doesn't read is an error that names it when the fence is rendered, and `->save('paper.tex')` keeps any LaTeX as written for a LaTeX engine such as pdflatex.
 
 ## Templates
 

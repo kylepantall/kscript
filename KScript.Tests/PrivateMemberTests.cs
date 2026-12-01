@@ -35,7 +35,7 @@ public class PrivateMemberTests
     [Fact]
     public void A_types_own_methods_use_its_private_members()
     {
-        Assert.Equal("6\ntrue\n[3]\n", Code(Counter + "echo $c->total()\necho $c->same(Counter(start: 2))\necho $c->later()->to_json()\n"));
+        Assert.Equal("6\ntrue\n[3]\n", Code(Counter + "echo $c->total()\necho $c->same(Counter(start: 2))\necho $c->later()->convert(to: json)\n"));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class PrivateMemberTests
     public void A_private_field_cannot_be_passed_in_and_is_left_out_of_json()
     {
         Assert.Contains("$.count: is private to Counter and can't be passed in.", Fails("x = Counter(count: 4)").Message);
-        Assert.Equal("{\"start\":2}\n{\n  \"start\": 2\n}\n", Code(Counter + "echo $c->to_json()\necho $c\n"));
+        Assert.Equal("{\"start\":2}\n{\n  \"start\": 2\n}\n", Code(Counter + "echo $c->convert(to: json)\necho $c\n"));
         Assert.Equal("{}\n", Code("type Secret {\n  private key: string = 'k'\n}\n\necho Secret()\n"));
         var passed = Assert.Throws<KScriptException>(() => Code("type Secret {\n  private key: string = 'k'\n  name: string\n}\n\nx = Secret(name: 'a', key: 'b')\n"));
         Assert.Contains("$.key: is private to Secret and can't be passed in.", passed.Message);

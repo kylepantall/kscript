@@ -11,8 +11,8 @@ describe(name: 'accounts') {
     body = { name: 'Ada', email: $email, password: 'correct horse battery staple' }
     made = @api(/api/register, post: $body)
     expect($made.status, equals: 201)
-    me = { Authorization: 'Bearer ' + $made->json().token }
-    expect(@api(/api/me, options: { headers: $me })->json().email, equals: $email)
+    me = { Authorization: 'Bearer ' + $made->convert(from: json).token }
+    expect(@api(/api/me, options: { headers: $me })->convert(from: json).email, equals: $email)
 
     // The email and password trade for another token.
     again = { email: $email, password: 'correct horse battery staple' }

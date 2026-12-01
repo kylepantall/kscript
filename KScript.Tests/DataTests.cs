@@ -292,7 +292,7 @@ public sealed class DataModelTests : DataFixture
             echo $again.password->verify(42)
             echo $again.password->needs_rehash()
             echo $again.password->needs_rehash(bcrypt)
-            echo $again->to_json()->contains('password')
+            echo $again->convert(to: json)->contains('password')
             raw = @sql('select password from users where id = 4')[0].password
             echo $raw->starts_with('$argon2id$')
             again.password = 'another good password'
@@ -395,7 +395,7 @@ public sealed class DataModelTests : DataFixture
     [Fact]
     public void ModelsHideFieldsInJson()
     {
-        string json = Run(Users + "User->create(name: 'Pat', email: 'pat@example.com', password: 'correct horse battery')\necho User->find(4)->to_json()");
+        string json = Run(Users + "User->create(name: 'Pat', email: 'pat@example.com', password: 'correct horse battery')\necho User->find(4)->convert(to: json)");
         Assert.DoesNotContain("password", json);
         Assert.Contains("\"name\":\"Pat\"", json);
     }
@@ -1309,7 +1309,7 @@ public sealed class DataCoverageTests : DataFixture
             }
             $db->create_table(Holder)
             $db->sql("insert into holders (pair) values ('[1]')")
-            echo Holder->first().pair->to_json()
+            echo Holder->first().pair->convert(to: json)
             """).Trim());
     }
 

@@ -77,7 +77,7 @@ public sealed class NetTests : IDisposable
     {
         string output = Run(
             $"<let name=\"r\" value=\"@api('{server.Url}/json')\" />" +
-            "<echo>{ $r.status } { $r.is_ok } { $r.reason } { $r->json().name } { $r->json().tags[1] } { $r->header('content-type') } { $r->header('X-None') ?? 'none' }</echo>" +
+            "<echo>{ $r.status } { $r.is_ok } { $r.reason } { $r->convert(from: json).name } { $r->convert(from: json).tags[1] } { $r->header('content-type') } { $r->header('X-None') ?? 'none' }</echo>" +
             "<echo>{ $r.status } { $r.is_ok } { $r.text->count() } { $r.headers['Content-Type'] } { $r.url == $r.url } { $r.text == $r.text } { $r.headers->count() > 0 } { $r.nothing ?? 'n' }</echo>" +
             "<echo>{ $r->check().status } {$r}</echo>");
         Assert.Equal("200 true OK Ann 2 application/json none\n200 true 33 application/json true true true n\n200 { \"name\": \"Ann\", \"tags\": [1, 2] }\n", output);
@@ -131,7 +131,7 @@ public sealed class NetTests : IDisposable
         Assert.Equal("Network", missing.Type);
         Assert.Contains("answered 404 Not Found", missing.Message);
         Assert.Equal(404.0, missing.Fields["status"]);
-        Assert.Contains("isn't JSON", Fails($"<do>@api('{server.Url}/missing')->json()</do>").Message);
+        Assert.Contains("isn't JSON", Fails($"<do>@api('{server.Url}/missing')->convert(from: json)</do>").Message);
         var timeout = Fails($"<do>@api('{server.Url}/slow', options: {{ timeout: 200ms }})</do>");
         Assert.Equal("Timeout", timeout.Type);
         Assert.Contains("didn't answer within 0.2 seconds", timeout.Message);

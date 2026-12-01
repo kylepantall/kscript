@@ -27,12 +27,12 @@ public sealed class InProcessApiRequestTests : StorageFixture
             ("cookies.test.kscript", """
                 import KScript.Net
                 test(name: 'sends my cookies') {
-                  reply = @api('/api/guest', options: { headers: { Cookie: 'sb_guest=0f8f; theme="dark"' } })->json()
+                  reply = @api('/api/guest', options: { headers: { Cookie: 'sb_guest=0f8f; theme="dark"' } })->convert(from: json)
                   expect($reply.guest, equals: '0f8f')
                   expect($reply.theme, equals: 'dark')
                 }
                 test(name: 'carries nothing over') {
-                  expect(@api('/api/guest')->json().guest, equals: null)
+                  expect(@api('/api/guest')->convert(from: json).guest, equals: null)
                 }
                 """));
         AllPass(site, "cookies.test.kscript");
@@ -57,16 +57,16 @@ public sealed class InProcessApiRequestTests : StorageFixture
                 import KScript.Net
                 test(name: 'acts as the user') {
                   user = @register('ada@example.test', 'correct-horse-battery-9')
-                  expect(@api('/api/me')->json().signed_in, equals: false)
+                  expect(@api('/api/me')->convert(from: json).signed_in, equals: false)
                   @acting_as($user)
-                  expect(@api('/api/me')->json().email, equals: 'ada@example.test')
+                  expect(@api('/api/me')->convert(from: json).email, equals: 'ada@example.test')
                   expect(@api('/api/session').text, equals: 'ada@example.test')
                   expect(@api('/api/any').status, equals: 200)
                   @acting_as(null)
                   expect(@api('/api/any').status, equals: 401)
                 }
                 test(name: 'ends with the test') {
-                  expect(@api('/api/me')->json().signed_in, equals: false)
+                  expect(@api('/api/me')->convert(from: json).signed_in, equals: false)
                 }
                 """));
         AllPass(site, "acting.test.kscript");

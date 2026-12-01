@@ -175,8 +175,8 @@ public sealed class DataRelationTests : DataFixture
             }
             echo $users[0].profile.bio
             post = Post->with(author)->find($engines.id)
-            echo $post->to_json()->contains('"author"')
-            echo Post->find($engines.id)->to_json()->contains('"author"')
+            echo $post->convert(to: json)->contains('"author"')
+            echo Post->find($engines.id)->convert(to: json)->contains('"author"')
             $notes->load(tags)
             echo $notes.tags->count()
             echo User->with(posts)->where(name: 'nobody')->get()->count()

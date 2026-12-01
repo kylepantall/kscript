@@ -4,7 +4,7 @@ using static KScript.Tests.ScriptRunner;
 
 namespace KScript.Tests;
 
-/// <summary><c>extend date { fn json() => ... }</c>: methods scripts add to built-in and declared types.</summary>
+/// <summary><c>extend date { fn api_date() => ... }</c>: methods scripts add to built-in and declared types.</summary>
 public class ExtensionTests
 {
 
@@ -30,12 +30,12 @@ public class ExtensionTests
     public void ExtendAddsMethodsToBuiltInTypes()
     {
         string output = RunCode(
-            "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n"
+            "extend date {\n  /// The date for an API.\n  fn api_date() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n"
             + "extend list {\n  fn second() => $this[1]\n}\n"
             + "extend int {\n  fn double(by = 2) => $this * $by\n}\n"
             + "extend string {\n  fn slug() => $this->lower()->replace(' ', '-')\n}\n"
             + "extend map {\n  fn size() => $this->keys()->count()\n}\n"
-            + "echo \"{ '2026-11-25'->to_date()->json() } { '2026-11-25'->to_date()->is_payday() } { [1, 2, 3]->second() }\"\n"
+            + "echo \"{ '2026-11-25'->to_date()->api_date() } { '2026-11-25'->to_date()->is_payday() } { [1, 2, 3]->second() }\"\n"
             + "echo \"{ 4->double() } { 4->double(by: 3) } { 4 |> double() } { 'Hello World'->slug() } { { a: 1 }->size() }\"\n");
         Assert.Equal("2026-11-25 true 2\n8 12 8 hello-world 1\n", output);
     }
@@ -61,15 +61,15 @@ public class ExtensionTests
     [Fact]
     public void OverrideReplacesABuiltInMethod()
     {
-        Assert.Equal("D:2026 [1,2]\n", RunCode(
-            "extend date {\n  override fn to_json() => 'D:' + $this->format('yyyy')\n}\necho \"{ '2026-01-02'->to_date()->to_json() } { [1, 2]->to_json() }\"\n"));
+        Assert.Equal("D:2026 1, 2\n", RunCode(
+            "extend date {\n  override fn to_string() => 'D:' + $this->format('yyyy')\n}\necho \"{ '2026-01-02'->to_date()->to_string() } { [1, 2]->to_string() }\"\n"));
     }
 
     [Fact]
     public void ReusingABuiltInNameNeedsOverride()
     {
-        KScriptException ex = CodeFails("extend date {\n  fn to_json() => 1\n}\n");
-        Assert.Contains("A date already has ->to_json(). To replace it, write override fn to_json(...)", ex.Message);
+        KScriptException ex = CodeFails("extend date {\n  fn to_string() => 1\n}\n");
+        Assert.Contains("A date already has ->to_string(). To replace it, write override fn to_string(...)", ex.Message);
         Assert.Equal(2, ex.Line);
 
         ex = CodeFails("extend list {\n  override fn zzz() => 1\n}\n");
@@ -101,8 +101,8 @@ public class ExtensionTests
     public void XmlExtendWorksToo()
     {
         Assert.Equal("2026 x\n", RunBody(
-            "<extend type=\"date\"><fn name=\"json\" value=\"$this->format('yyyy')\" /><fn name=\"to_json\" override=\"yes\" value=\"'x'\" /></extend>"
-            + "<echo>{ '2026-11-21'->to_date()->json() } { '2026-11-21'->to_date()->to_json() }</echo>"));
+            "<extend type=\"date\"><fn name=\"api_date\" value=\"$this->format('yyyy')\" /><fn name=\"to_string\" override=\"yes\" value=\"'x'\" /></extend>"
+            + "<echo>{ '2026-11-21'->to_date()->api_date() } { '2026-11-21'->to_date()->to_string() }</echo>"));
     }
 
     [Fact]
@@ -134,13 +134,13 @@ public class ExtensionTests
     public void TheExtensionsFolderAppliesToTheWholeProject()
     {
         string dir = Project("{ \"name\": \"p\" }",
-            ("extensions/date.kscript", "extend date {\n  fn json() => $this->format('yyyy-MM-dd')\n}\n"),
+            ("extensions/date.kscript", "extend date {\n  fn api_date() => $this->format('yyyy-MM-dd')\n}\n"),
             ("extensions/text/slug.kscript", "extend string {\n  fn slug() => $this->lower()->replace(' ', '-')\n}\n"),
             ("extensions/lists.ks.xml", "<kscript><extend type=\"list\"><fn name=\"second\" value=\"$this[1]\" /></extend></kscript>"),
             ("extensions/date.test.kscript", "this isn't loaded"),
-            ("scripts/main.kscript", "echo \"{ '2026-11-21'->to_date()->json() } { 'Hello World'->slug() } { [1, 2]->second() }\"\n"));
+            ("scripts/main.kscript", "echo \"{ '2026-11-21'->to_date()->api_date() } { 'Hello World'->slug() } { [1, 2]->second() }\"\n"));
         Assert.Equal("2026-11-21 hello-world 2\n", RunFile(Path.Combine(dir, "scripts", "main.kscript")));
-        Assert.Contains("Dates have no method ->json()", Assert.Throws<KScriptException>(() =>
+        Assert.Contains("Dates have no method ->api_date()", Assert.Throws<KScriptException>(() =>
             RunFile(Path.Combine(dir, "scripts", "main.kscript"), new InterpreterOptions { ProjectExtensions = false })).Message);
     }
 

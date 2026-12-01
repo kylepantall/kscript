@@ -5,13 +5,13 @@ namespace KScript.Runtime
     /// <summary>
     /// <c>json</c>: text that holds valid JSON. Two values are == when they hold the same data, so spacing and the
     /// order of an object's keys don't matter: '{"a": 1, "b": 2}' == '{"b":2,"a":1}'. JSON text has no order and takes
-    /// no operators; ->json() gives the value, which does.
+    /// no operators; ->convert(from: json) gives the value, which does.
     /// </summary>
     public sealed class JsonType : NativeType
     {
         public override string Name => "json";
 
-        public override string Description => "Text that holds valid JSON. ->json() gives the value.";
+        public override string Description => "Text that holds valid JSON. ->convert(from: json) gives the value.";
 
         public override string Example => "'{\"a\": 1}'";
 

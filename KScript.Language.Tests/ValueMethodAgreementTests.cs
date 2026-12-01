@@ -11,7 +11,7 @@ namespace KScript.Language.Tests
 {
     /// <summary>
     /// The editor offers a date, number, bool or file only the methods the interpreter runs on it: its own and the ones
-    /// every value has (->to_string(), ->to_json()). String methods such as ->json() or ->upper() need ->to_string() first,
+    /// every value has (->to_string(), ->convert(to: json)). String methods such as ->convert(from: json) or ->upper() need ->to_string() first,
     /// since the interpreter doesn't treat these values as text.
     /// </summary>
     public class ValueMethodAgreementTests
@@ -47,9 +47,9 @@ namespace KScript.Language.Tests
 
             Assert.Contains(own, offered);
             Assert.Contains("to_string", offered);
-            Assert.Contains("to_json", offered);
+            Assert.Contains("convert", offered);
             Assert.All(offered, name => Assert.True(runs.Contains(name), $"->{name}() is offered on a {type}, which has no such method at run time."));
-            foreach (string text in new[] { "json", "upper", "count", "split", "trim" })
+            foreach (string text in new[] { "repeat", "upper", "count", "split", "trim" })
             {
                 Assert.DoesNotContain(text, offered);
             }
@@ -64,7 +64,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("echo @today()->json()", "->json() works on strings, but this value is a date. To write it as JSON text, use ->to_json().")]
+        [InlineData("echo @today()->upper()", "->upper() works on strings, but this value is a date.")]
         [InlineData("echo @today()->upper()", "->upper() works on strings, but this value is a date. Use ->to_string()->upper() to work on its text.")]
         [InlineData("n = 5\necho $n->upper()", "->upper() works on strings, but this value is a number. Use ->to_string()->upper() to work on its text.")]
         public void String_methods_on_values_that_arent_text_are_reported(string code, string message)
@@ -74,7 +74,7 @@ namespace KScript.Language.Tests
             Assert.Contains(message, d.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>A package that gives dates a ->json() of their own, as someone extending KScript could.</summary>
+        /// <summary>A package that gives dates a ->convert(from: json) of their own, as someone extending KScript could.</summary>
         internal sealed class DateJsonPackage : KScriptPackage
         {
             public override string Name => "KScript.DateJson";
@@ -82,7 +82,7 @@ namespace KScript.Language.Tests
             public override string Description => "Dates written as JSON, for tests.";
 
             protected override void Register(PackageBuilder p) =>
-                p.Method(KType.Date, "json", "indent?", "The date as a JSON string.", KType.String, (target, call) => null);
+                p.Method(KType.Date, "repeat", "times: int", "The date written out that many times.", KType.String, (target, call) => null);
         }
 
         [Fact]
@@ -95,11 +95,11 @@ namespace KScript.Language.Tests
 
             (string text, int offset) = WithCaret("import KScript.DateJson\n\necho @today()->‸");
             List<string> offered = service.GetCompletions(service.Analyze(text, "types.kscript"), offset).Select(i => i.Label).ToList();
-            Assert.Contains("json", offered);
+            Assert.Contains("repeat", offered);
             Assert.DoesNotContain("upper", offered);
-            AssertClean(service.Analyze("import KScript.DateJson\n\necho @today()->json()", "types.kscript"));
-            // Without it, the date has no ->json() and the editor says so.
-            Assert.Contains(Service.Analyze("echo @today()->json()", "types.kscript").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch);
+            AssertClean(service.Analyze("import KScript.DateJson\n\necho @today()->repeat(2)", "types.kscript"));
+            // Without it, the date has no ->repeat() and the editor says so.
+            Assert.Contains(Service.Analyze("echo @today()->repeat(2)", "types.kscript").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("echo @today()->to_json()")]
+        [InlineData("echo @today()->convert(to: json)")]
         [InlineData("echo @today()->to_string()->upper()")]
         [InlineData("echo @today()->format('d MMMM yyyy')")]
         [InlineData("n = 5\necho $n->to_string()->count()")]

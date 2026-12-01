@@ -11,7 +11,7 @@ namespace KScript.Language.Tests
     {
         private static readonly LanguageService Service = new LanguageService();
 
-        private const string Dates = "extend date {\n  /// The date for an API.\n  fn json() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n";
+        private const string Dates = "extend date {\n  /// The date for an API.\n  fn api_date() => $this->format('yyyy-MM-dd')\n  fn is_payday() => $this.day == 25\n}\n";
 
         private static string TempProject(params (string Path, string Text)[] files)
         {
@@ -37,7 +37,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ExtensionMethodsAreKnownInTheirFile()
         {
-            DocumentAnalysis a = Code(Dates + "extend list {\n  fn second() => $this[1]\n}\necho \"{ @today()->json() } { @today()->is_payday() } { [1, 2]->second() }\"\n");
+            DocumentAnalysis a = Code(Dates + "extend list {\n  fn second() => $this[1]\n}\necho \"{ @today()->api_date() } { @today()->is_payday() } { [1, 2]->second() }\"\n");
             AssertClean(a);
             Assert.Contains(a.Symbols, s => s.Name == "this");
         }
@@ -56,8 +56,8 @@ namespace KScript.Language.Tests
         {
             List<string> labels = Labels(Dates + "echo \"{ @today()->‸ }\"\n");
             Assert.Contains("is_payday", labels);
-            Assert.Contains("json", labels);
-            Assert.Single(labels, l => l == "json");
+            Assert.Contains("api_date", labels);
+            Assert.Single(labels, l => l == "api_date");
             Assert.DoesNotContain("is_payday", Labels(Dates + "echo \"{ [1]->‸ }\"\n"));
             Assert.DoesNotContain("is_payday", Labels("echo \"{ @today()->‸ }\"\n"));
         }
@@ -65,12 +65,12 @@ namespace KScript.Language.Tests
         [Fact]
         public void HoverShowsTheDocs()
         {
-            string text = Dates + "echo \"{ @today()->json() }\"\n";
+            string text = Dates + "echo \"{ @today()->api_date() }\"\n";
             DocumentAnalysis a = Service.Analyze(text, "/tmp/kscript-ext-lsp/main.kscript");
-            HoverResult hover = Service.GetHover(a, text.LastIndexOf("json", StringComparison.Ordinal) + 1);
+            HoverResult hover = Service.GetHover(a, text.LastIndexOf("api_date", StringComparison.Ordinal) + 1);
             Assert.NotNull(hover);
             Assert.Contains("The date for an API.", hover.Markdown);
-            Assert.Contains("date->json()", hover.Markdown);
+            Assert.Contains("date->api_date()", hover.Markdown);
             Assert.Contains("Added to date by `extend` in this file.", hover.Markdown);
         }
 
@@ -84,9 +84,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void OverridesAndMistakesAreReported()
         {
-            Assert.Contains("A date already has ->to_json(). To replace it, write override fn to_json(...)",
-                AssertSingle(Code("extend date {\n  fn to_json() => 1\n}\n"), DiagnosticCodes.DuplicateDeclaration).Message);
-            AssertClean(Code("extend date {\n  override fn to_json() => 1\n}\necho \"{ @today()->to_json() }\"\n"));
+            Assert.Contains("A date already has ->to_string(). To replace it, write override fn to_string(...)",
+                AssertSingle(Code("extend date {\n  fn to_string() => 1\n}\n"), DiagnosticCodes.DuplicateDeclaration).Message);
+            AssertClean(Code("extend date {\n  override fn to_string() => 1\n}\necho \"{ @today()->to_string() }\"\n"));
             Assert.Contains("has no built-in ->zzz() to override",
                 AssertSingle(Code("extend date {\n  override fn zzz() => 1\n}\n"), DiagnosticCodes.InvalidAttributeValue).Message);
             Assert.Contains("There is no type called dat to extend. Did you mean date?",
@@ -95,8 +95,8 @@ namespace KScript.Language.Tests
             Assert.Contains("already added to date", Code("extend date {\n  fn x() => 1\n}\nextend date {\n  fn x() => 2\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.DuplicateDeclaration).Message);
             Assert.Contains("top level", Code("if true {\n  extend date {\n    fn x() => 1\n  }\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.MisplacedElement).Message);
             Assert.Contains("<extend> needs the 'type' attribute", Analyze(Script("<extend><fn name=\"x\" value=\"1\" /></extend>")).Diagnostics.First(d => d.Code == DiagnosticCodes.MissingAttribute).Message);
-            Assert.Contains("override=\"true\"", Analyze(Script("<extend type=\"date\"><fn name=\"to_json\" value=\"1\" /></extend>")).Diagnostics.Single(d => d.Code == DiagnosticCodes.DuplicateDeclaration).Message);
-            AssertClean(Analyze(Script("<extend type=\"date\"><fn name=\"to_json\" override=\"yes\" value=\"1\" /></extend>")));
+            Assert.Contains("override=\"true\"", Analyze(Script("<extend type=\"date\"><fn name=\"to_string\" value=\"1\" /></extend>")).Diagnostics.Single(d => d.Code == DiagnosticCodes.DuplicateDeclaration).Message);
+            AssertClean(Analyze(Script("<extend type=\"date\"><fn name=\"to_string\" override=\"yes\" value=\"1\" /></extend>")));
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace KScript.Language.Tests
                 ("lib/lists.kscript", "extend list {\n  fn second() => $this[1]\n}\n"),
                 ("main.kscript", string.Empty));
             string main = Path.Combine(dir, "main.kscript");
-            string text = "import \"lib/lists.kscript\"\necho \"{ @today()->json() } { 'A B'->slug() } { [1, 2]->second() } { 'x'->slug(1) }\"\n";
+            string text = "import \"lib/lists.kscript\"\necho \"{ @today()->api_date() } { 'A B'->slug() } { [1, 2]->second() } { 'x'->slug(1) }\"\n";
             DocumentAnalysis a = Code(text, main);
             Assert.Equal(DiagnosticCodes.ArgumentCount, Assert.Single(a.Diagnostics).Code);
             Assert.Contains("slug", Labels("echo \"{ 'x'->‸ }\"\n", main));
@@ -125,7 +125,7 @@ namespace KScript.Language.Tests
             HoverResult hover = Service.GetHover(Service.Analyze(text, main), text.IndexOf("slug", StringComparison.Ordinal) + 1);
             Assert.Contains("A URL slug.", hover.Markdown);
             Assert.Contains("Added to string by `extend` in slug.kscript.", hover.Markdown);
-            SourceLocation definition = Assert.Single(Service.GetDefinition(Service.Analyze(text, main), text.IndexOf("json", StringComparison.Ordinal) + 1));
+            SourceLocation definition = Assert.Single(Service.GetDefinition(Service.Analyze(text, main), text.IndexOf("api_date", StringComparison.Ordinal) + 1));
             Assert.EndsWith("date.kscript", definition.Path);
 
             // Outside the project, nothing is added.
@@ -155,10 +155,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void ConvertWritesExtendBothWays()
         {
-            const string code = "/// Dates.\nextend date {\n  fn json() => $this->format('o')\n  override fn to_json() => 'x'\n}\n";
+            const string code = "/// Dates.\nextend date {\n  fn api_date() => $this->format('o')\n  override fn to_string() => 'x'\n}\n";
             string xml = KScript.Syntax.Markup.ScriptConverter.Convert(code, "a.kscript").Text;
             Assert.Contains("<extend type=\"date\" description=\"Dates.\">", xml);
-            Assert.Contains("<fn name=\"to_json\" override=\"yes\" value=\"'x'\" />", xml);
+            Assert.Contains("<fn name=\"to_string\" override=\"yes\" value=\"'x'\" />", xml);
             Assert.Equal(code, KScript.Syntax.Markup.ScriptConverter.Convert(xml, "a.ks.xml").Text);
         }
     }

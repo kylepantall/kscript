@@ -126,7 +126,7 @@ namespace KScript.Syntax.Markup
         }
 
         /// <summary>
-        /// <c>extend date { fn json() => $this->format('o') }</c>: an &lt;extend&gt; whose block holds the
+        /// <c>extend date { fn api_date() => $this->format('o') }</c>: an &lt;extend&gt; whose block holds the
         /// methods it adds to a type (built-in or declared). <c>$this</c> is the value the method is called on.
         /// </summary>
         private void ParseExtend(MarkupElement parent, int start, string doc)

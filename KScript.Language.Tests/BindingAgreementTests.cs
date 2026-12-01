@@ -105,7 +105,7 @@ namespace KScript.Language.Tests
         [InlineData("echo 'ab'->pad(nope: 5)", false)]
         [InlineData("echo 'ab'->pad(5, '-', start, 'x')", false)]
         [InlineData("echo 'ab'->pad('wide')", false)]
-        [InlineData("echo [1]->to_json(indented)", true)]
+        [InlineData("echo [1]->convert(to: json, indented)", true)]
         [InlineData("echo [1]->to_json(indented: true)", true)]
         [InlineData("echo [1]->to_json(not indented)", true)]
         public void A_call_the_editor_accepts_runs(string code, bool fits)

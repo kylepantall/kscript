@@ -5,7 +5,7 @@ using KScript.Syntax.Text;
 
 namespace KScript.Runtime
 {
-    /// <summary>A method an <c>extend</c> block adds to a type, such as <c>extend date { fn json() => ... }</c>.</summary>
+    /// <summary>A method an <c>extend</c> block adds to a type, such as <c>extend date { fn api_date() => ... }</c>.</summary>
     internal sealed class ExtensionMethod
     {
         public ExtensionMethod(string receiver, string name, MarkupElement element, Scope closure, Module module, bool isOverride)
@@ -45,7 +45,7 @@ namespace KScript.Runtime
     }
 
     /// <summary>
-    /// Extension methods: <c>extend date { fn json() => $this->to_json() }</c> adds <c>->json()</c> to every date in
+    /// Extension methods: <c>extend date { fn api_date() => $this->format('yyyy-MM-dd') }</c> adds <c>->api_date()</c> to every date in
     /// the file, in the files that import it and, for a project's extension files, in the whole project. A method
     /// can't reuse a built-in method's name unless it says <c>override fn</c>.
     /// </summary>
@@ -94,7 +94,7 @@ namespace KScript.Runtime
                 }
 
                 string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');
-                if (string.IsNullOrEmpty(name)) throw Located(run, e, code ? "Write the method's name: fn json() => ..." : "<fn> needs a name, such as <fn name=\"json\">.");
+                if (string.IsNullOrEmpty(name)) throw Located(run, e, code ? "Write the method's name: fn api_date() => ..." : "<fn> needs a name, such as <fn name=\"api_date\">.");
                 bool isOverride = Values.ParseBool(e.GetAttributeValue("override")) == true;
                 bool builtIn = HasBuiltIn(module, receiver, declared, name);
                 if (builtIn && !isOverride)

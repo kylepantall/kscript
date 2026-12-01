@@ -37,7 +37,7 @@ public sealed class TestStorageIsolationTests : StorageFixture
               user = @register('tester@example.test', 'correct-horse-battery-9')
               token = @api_token($user, name: 'test')
               @storage()->write('note.txt', 'test')
-              response = @api('/api/state', options: { headers: { authorization: "Bearer {$token}" } })->json()
+              response = @api('/api/state', options: { headers: { authorization: "Bearer {$token}" } })->convert(from: json)
               expect($response.signed_in, equals: true)
               expect($response.note, equals: 'test')
               expect(@api_tokens($user)->count(), equals: 1)
@@ -104,12 +104,12 @@ public sealed class TestStorageIsolationTests : StorageFixture
                 import "models/note.kscript"
                 test(name: 'shares the open transaction') {
                   Note->create(title: 'test')
-                  expect(@api('/api/notes')->json(), equals: 1)
+                  expect(@api('/api/notes')->convert(from: json), equals: 1)
                   expect(@api('/api/notes', post: {}).text, equals: 'route')
                   expect(Note->count(), equals: 2)
                 }
                 test(name: 'rolls back test and route writes') {
-                  expect(@api('/api/notes')->json(), equals: 0)
+                  expect(@api('/api/notes')->convert(from: json), equals: 0)
                   expect(Note->count(), equals: 0)
                 }
                 """));

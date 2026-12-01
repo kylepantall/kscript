@@ -337,7 +337,7 @@ public sealed class DatabaseServerTests : DataFixture
               note?: string
             }
             $db->create_table(Person)
-            Person->create(name: 'Ada', email: 'Ada@Example.com', note: '"two\nlines"'->json())
+            Person->create(name: 'Ada', email: 'Ada@Example.com', note: '"two\nlines"'->convert(from: json))
             echo Person->where(name: 'ada')->count()
             echo Person->where(email: 'ADA@example.com')->count()
             echo Person->where(fn(p) => $p.name->contains('AD'))->count()

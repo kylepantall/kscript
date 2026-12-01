@@ -187,7 +187,7 @@ public sealed class RefinementMethodTests
             echo $row.aliases->first_title()
             echo $row.aliases->count()
             echo @keep($row.extra)->title()
-            echo $row->to_json()
+            echo $row->convert(to: json)
             """);
         Assert.Equal("ONE\n2\nTHREE\n{\"aliases\":[\"one\",\"two\"],\"extra\":\"three\"}\n", printed);
     }

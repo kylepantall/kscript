@@ -134,11 +134,11 @@ public sealed class DataHookTests : DataFixture
               { customer: 'Ben', status: 'paid', total: 35 },
               { customer: 'Ada', status: 'paid', total: 60 },
             ])
-            echo Order->group_by(status)->count()->to_json()
-            echo Order->group_by(customer)->sum(total)->to_json()
-            echo Order->where(status: 'paid')->group_by(customer)->max(total)->to_json()
-            echo Order->group_by(status, customer)->count()->to_json()
-            echo Order->group_by(status)->average(total)->to_json()
+            echo Order->group_by(status)->count()->convert(to: json)
+            echo Order->group_by(customer)->sum(total)->convert(to: json)
+            echo Order->where(status: 'paid')->group_by(customer)->max(total)->convert(to: json)
+            echo Order->group_by(status, customer)->count()->convert(to: json)
+            echo Order->group_by(status)->average(total)->convert(to: json)
             """);
         Assert.Equal("""
             {"open":1,"paid":2}

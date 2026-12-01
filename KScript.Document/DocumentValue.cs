@@ -25,15 +25,15 @@ namespace KScript.Documents
             }
         }
 
-        /// <summary>A Markdown or LaTeX fence as a document, for the document methods a fence has itself: $notes->html().</summary>
+        /// <summary>A Markdown or LaTeX fence as a document, for the document methods a fence has itself: $notes->convert(to: html).</summary>
         internal static DocumentValue FromFence(object fence, CallContext call) =>
             new DocumentValue((FencedFile)fence, call.Module?.Directory ?? call.Host.WorkingDirectory);
 
         /// <summary>The methods a Markdown fence shares with a document. Its own source is .text, as a LaTeX fence's is.</summary>
-        internal static readonly string[] MarkdownOutputs = { "latex", "html", "pages", "words" };
+        internal static readonly string[] MarkdownOutputs = { "pages", "words" };
 
         /// <summary>The methods a LaTeX fence shares with a document: it is read as a document part is, into blocks.</summary>
-        internal static readonly string[] LatexOutputs = { "markdown", "html", "pages", "words" };
+        internal static readonly string[] LatexOutputs = { "pages", "words" };
 
         /// <summary><c>$fence->save(path, as?)</c>: the source as it is for .md or .tex (or no extension), else rendered.</summary>
         internal static object SaveFence(object fence, CallContext call)
@@ -113,10 +113,18 @@ namespace KScript.Documents
             ("replace", "search: string, replacement: string", "Returns a document made from the source with every literal match replaced.", KType.Document),
             ("insert", "content, at?: int", "Returns a document with same-format source or plain text added at the given offset.", KType.Document),
             ("pages", "", "How many pages the PDF has.", KType.Number),
-            ("markdown", "", "The document as Markdown, with maths as $...$.", KType.String),
-            ("latex", "", "The document as a LaTeX file to build with pdflatex.", KType.String),
-            ("html", "", "The document as one HTML page, with maths as MathML.", KType.String),
             ("words", "", "How many words the text has, not counting maths and code.", KType.Number),
+        };
+
+        /// <summary>
+        /// ->convert(to: markdown | latex | html) for a document, or a Markdown or LaTeX value read as one: Markdown with
+        /// maths as $...$, a LaTeX file to build with pdflatex, or one HTML page with maths as MathML. Null for other values.
+        /// </summary>
+        internal static object Convert(CallContext call, object value, string to) => Values.Unwrap(value) switch
+        {
+            DocumentValue doc => doc.Invoke(call, to),
+            FencedFile { TypeName: KType.Markdown or KType.Latex } fence => FromFence(fence, call).Invoke(call, to),
+            _ => null,
         };
 
         internal object Invoke(CallContext call, string name)

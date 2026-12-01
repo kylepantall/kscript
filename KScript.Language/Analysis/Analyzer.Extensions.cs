@@ -7,7 +7,7 @@ using KScript.Syntax.Text;
 namespace KScript.Language.Analysis
 {
     /// <summary>
-    /// <c>extend date { fn json() => ... }</c>: methods a file adds to a type. The editor offers and checks them
+    /// <c>extend date { fn api_date() => ... }</c>: methods a file adds to a type. The editor offers and checks them
     /// wherever they are in effect: in the file, in files that import it, and (for a project's extension files,
     /// the extensions folder or kscript.json's "extensions") in every file of the project.
     /// </summary>

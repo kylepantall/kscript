@@ -33,7 +33,7 @@ namespace KScript.Language.Tests
 
             Assert.Contains("keys", labels);
             Assert.Contains("has", labels);
-            Assert.Contains("to_json", labels);
+            Assert.Contains("convert", labels);
             Assert.DoesNotContain("start_of", labels);
             Assert.DoesNotContain("upper", labels);
             Assert.DoesNotContain("where", labels);
@@ -89,7 +89,7 @@ namespace KScript.Language.Tests
         {
             List<string> labels = Labels("import KScript.Data\n@sql('select 1')->‸", ">");
 
-            Assert.Contains("to_json", labels);
+            Assert.Contains("convert", labels);
             Assert.DoesNotContain("start_of", labels);
             Assert.DoesNotContain("upper", labels);
             // A variable of no known type holds whatever the script puts in it, so it keeps every method.

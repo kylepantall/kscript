@@ -46,7 +46,7 @@ namespace KScript.Documents
                 new A("date", K.Template, "The date shown under the title, such as { @now()->format('d MMMM yyyy') }."),
                 new A("keywords", K.Template, "Keywords, as a list: `['cellular automata', 'Game of Life']` (in XML, `cellular automata, Game of Life`). They are shown under the abstract and saved in the file's properties.") { NameList = true },
                 new A("to", K.Template, "Where to save it, by extension: paper.pdf, paper.tex, paper.docx, paper.md or paper.html. Save several with a list: [paper.pdf, paper.docx].") { NameList = true },
-                new A("into", K.DeclareVariable, "A variable that receives the document, for ->save(), ->pages() or ->markdown() later."),
+                new A("into", K.DeclareVariable, "A variable that receives the document, for ->save(), ->pages() or ->convert(to: markdown) later."),
                 new A("paper", K.Template, "Paper size: a4 (the default), a3, a5, b5, letter, legal, or a size such as '15cm x 20cm'.", false, "a4", "a3", "a5", "b5", "letter", "legal"),
                 new A("landscape", K.Bool, "true turns the paper sideways."),
                 new A("margin", K.Template, "Margins: one size (2.5cm), or top/right/bottom/left like CSS ('2cm 2.5cm')."),
@@ -204,7 +204,10 @@ namespace KScript.Documents
                 new A("title", K.Template, "The heading (default Invoice).")), DocumentElements.Invoice);
 
             FencedFile.RegisterDocumentMethods(p, DocumentValue.SaveFence);
-            // A Markdown fence is a document already: $notes->html() needs no @document($notes) first.
+            // ->convert(to: html | markdown | latex) on a document, or a Markdown or LaTeX fence read as one.
+            foreach (string format in new[] { "html", "markdown", "latex" })
+                Conversions.AddWriter(Name, format, (c, value) => DocumentValue.Convert(c, value, format), priority: 1);
+            // A Markdown fence is a document already: $notes->pages() needs no @document($notes) first.
             foreach (var m in DocumentValue.Methods.Where(m => DocumentValue.MarkdownOutputs.Contains(m.Name)))
             {
                 string name = m.Name;
@@ -234,27 +237,20 @@ namespace KScript.Documents
                 ("document->save", "@document('# Notes')->save('notes', as: pdf)"),
                 ("document->find", "@document('# Notes')->find('Notes')"),
                 ("document->bytes", "<echo>{ @document('# Invoice')->bytes(as: pdf).bytes > 0 }</echo>"),
-                ("document->replace", "@document('# Notes')->replace('Notes', 'Outline')->markdown()"),
-                ("document->insert", "@document('# Notes')->insert(' and ideas')->markdown()"),
+                ("document->replace", "@document('# Notes')->replace('Notes', 'Outline')->convert(to: markdown)"),
+                ("document->insert", "@document('# Notes')->insert(' and ideas')->convert(to: markdown)"),
                 ("document->pages", "<echo>{ $doc->pages() } pages</echo>"),
-                ("document->markdown", "<echo>{ $doc->markdown() }</echo>"),
-                ("document->latex", "<do>@write_text('paper.tex', $doc->latex())</do>"),
-                ("document->html", "<echo>{ $doc->html()->count() }</echo>"),
                 ("document->words", "<echo>{ $doc->words() } words</echo>"),
                 ("markdown->find", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<echo>{ $notes->find('ideas') }</echo>"),
                 ("markdown->replace", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<echo>{ $notes->replace('ideas', 'plans').text }</echo>"),
                 ("markdown->insert", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<echo>{ $notes->insert(' More soon.').text }</echo>"),
                 ("markdown->save", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<do>$notes->save('notes.pdf')</do>\n<do>$notes->save('notes.docx')</do>"),
                 ("markdown->pages", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<echo>{ $notes->pages() } pages</echo>"),
-                ("markdown->latex", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<do>@write_text('notes.tex', $notes->latex())</do>"),
-                ("markdown->html", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<do>@write_text('notes.html', $notes->html())</do>"),
                 ("markdown->words", "<let name=\"notes\" value=\"```markdown\n  # Notes\n\n  Some *ideas* for the launch.\n  ```\" />\n<echo>{ $notes->words() } words</echo>"),
                 ("latex->find", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->find('ideas') }</echo>"),
                 ("latex->replace", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->replace('ideas', 'plans').text }</echo>"),
                 ("latex->insert", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<echo>{ $paper->insert(' More soon.').text }</echo>"),
                 ("latex->save", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some ideas.\n  ```\" />\n<do>$paper->save('paper.tex')</do>"),
-                ("latex->markdown", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->markdown() }</echo>"),
-                ("latex->html", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->html() }</echo>"),
                 ("latex->pages", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->pages() } pages</echo>"),
                 ("latex->words", "<let name=\"paper\" value=\"```latex\n  \\section*{Introduction}\n  Some \\emph{ideas}.\n  ```\" />\n<echo>{ $paper->words() } words</echo>"));
         }

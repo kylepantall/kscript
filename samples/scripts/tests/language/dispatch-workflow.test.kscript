@@ -10,7 +10,7 @@ describe(name: 'Dispatching work orders') {
         { "id": 12, "team": "ops", "priority": 3 }
       ]
       ```
-    orders: WorkOrder[] = $body->json(as: WorkOrder)
+    orders: WorkOrder[] = $body->convert(from: json, as: WorkOrder)
     policy = DispatchPolicy(
       queues: { ops: 'field', qa: 'lab' },
       fallback: 'triage'

@@ -183,7 +183,7 @@ Argument names are `snake_case`. A hyphenated name is an error that says the new
 | --- | --- |
 | `@to_upper($t)`, `@to_lower($t)` | `$t->upper()`, `$t->lower()` |
 | `@string($v)`, `@number($t)`, `@date($t)`, `@type($v)` | `$v->to_string()`, `$t->to_number()`, `$t->to_date()`, `$v->type()` |
-| `@json($t)`, `@to_json($v)`, `@yaml($t)`, `@to_yaml($v)` | `$t->json()`, `$v->to_json()`, `$t->yaml()`, `$v->to_yaml()` |
+| `@json($t)`, `@to_json($v)`, `@yaml($t)`, `@to_yaml($v)` | `$t->convert(from: json)`, `$v->convert(to: json)`, `$t->convert(from: yaml)`, `$v->convert(to: yaml)` |
 | `@escape($t)`, `@base64($t)`, `@url_encode($t)`, `@url_decode($t)` | `$t->escape()`, `$t->to_base64()`, `$t->url_encode()`, `$t->url_decode()` |
 | `@pow($a, $b)` | `$a ** $b` |
 | `@guid()` | `@uuid()` |
@@ -238,7 +238,10 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a map | `->reduce(fn)` with no initial value started from `null` | the first value is the first total, as for a list: `{ apples: 3, pears: 5 }->reduce(fn(total, n) => $total + $n)` is `8` |
 | a list | `->most_common(count?)` | `->common(count?)`, or `->common(count?, least)` for the rarest first |
 | a number | `-5->abs()` read as `-(5->abs())`, which is `-5` | a minus written straight onto a number is part of it, so `-5->abs()` is `5`; `-$x->abs()` still negates what `->abs()` gives |
-| json | `->parse()` | `->json()` |
+| json | `->parse()` | `->convert(from: json)` |
+| text, a response | `->json(as?)`, `->yaml()`, `->csv(header?, as?)`, `->markdown()` | `->convert(from: json, as?)`, `->convert(from: yaml)`, `->convert(from: csv, not header, as?)`, `->convert(from: markdown, to: html)`; `->from(type: json)` is the short form |
+| any value | `->to_json(indented?)`, `->to_yaml()`, a list's `->to_csv(headers?)` | `->convert(to: json, indented)`, `->convert(to: yaml)`, `->convert(to: csv, headers: [...])`; `->to(type: json)` is the short form |
+| a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |
 
 ## The command line
 

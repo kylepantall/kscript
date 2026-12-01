@@ -15,7 +15,7 @@ fn list_notes() {
     return null
   }
 {{/if}}
-  return $answer->check()->json()
+  return $answer->check()->convert(from: json)
 }
 
 /// Adds a note. Gives what was wrong as text when the API turns it away (a

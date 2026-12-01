@@ -64,21 +64,21 @@ public sealed class OwnableTests : StorageFixture
 
             test(name: 'keeps rows to their owner') {
               first = @acting_as_guest()
-              expect(@api('/api/notes', post: { title: 'milk' })->json(), equals: { user: null, guest: "{ $first }" })
+              expect(@api('/api/notes', post: { title: 'milk' })->convert(from: json), equals: { user: null, guest: "{ $first }" })
               @api('/api/notes', post: { title: 'eggs' })
-              expect(@api('/api/notes')->json(), equals: ['milk', 'eggs'])
+              expect(@api('/api/notes')->convert(from: json), equals: ['milk', 'eggs'])
               expect(Guest->count(), equals: 1)
               expect(Note->first().guest.id, equals: $first)
 
               @acting_as_guest()
-              expect(@api('/api/notes')->json(), equals: [])
+              expect(@api('/api/notes')->convert(from: json), equals: [])
               expect(@api('/api/notes/1').status, equals: 404)
 
               ada = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
               @acting_as($ada)
               expect(@guest(), equals: null)
-              expect(@api('/api/notes')->json(), equals: [])
-              expect(@api('/api/notes', post: { title: 'bread' })->json(), equals: { user: $ada.id, guest: null })
+              expect(@api('/api/notes')->convert(from: json), equals: [])
+              expect(@api('/api/notes', post: { title: 'bread' })->convert(from: json), equals: { user: $ada.id, guest: null })
               expect(Note->mine(as: $ada)->count(), equals: 1)
               expect(Note->mine(as: $ada)->first().user.email, equals: 'ada@example.test')
               expect(Note->where(guest: $first)->count(), equals: 2)
@@ -160,17 +160,17 @@ public sealed class OwnableTests : StorageFixture
 
             test(name: 'gives a guest an id once') {
               first = @api('/api/guest')
-              guest = $first->json().guest
+              guest = $first->convert(from: json).guest
               expect($guest->is_a(uuid), equals: true)
               cookie = $first.headers['Set-Cookie']
               expect($cookie->starts_with("ks_guest={ $guest }; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"), equals: true)
 
               again = @api('/api/guest', options: { headers: { Cookie: "ks_guest={ $guest }" } })
-              expect($again->json().guest, equals: $guest)
+              expect($again->convert(from: json).guest, equals: $guest)
               expect($again.headers['Set-Cookie'], equals: null)
 
               made_up = @api('/api/guest', options: { headers: { Cookie: 'ks_guest=not-a-uuid' } })
-              expect($made_up->json().guest == 'not-a-uuid', equals: false)
+              expect($made_up->convert(from: json).guest == 'not-a-uuid', equals: false)
             }
             """);
         AllPass(site, "owned.test.kscript");
@@ -302,11 +302,11 @@ public sealed class OwnableTests : StorageFixture
               Note->create(title: 'theirs', guest: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d')
 
               reply = @api('/api/signin', post: { email: 'ada@example.test' }, options: { headers: { Cookie: "ks_guest={ $guest }" } })
-              expect($reply->json().notes, equals: ADOPTED)
+              expect($reply->convert(from: json).notes, equals: ADOPTED)
               expect(Note->with_trashed()->mine(as: $user)->count(), equals: COUNT)
               expect(Note->with_trashed()->where(guest: $guest)->count(), equals: LEFT)
               expect(Note->where(guest: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d')->count(), equals: 1)
-              cleared = $reply.headers['Set-Cookie']->to_json()->contains('ks_guest=; Path=/')
+              cleared = $reply.headers['Set-Cookie']->convert(to: json)->contains('ks_guest=; Path=/')
               expect($cleared, equals: CLEARED)
             }
             """.Replace("ADOPTED", adopt ? "['milk']" : "[]").Replace("COUNT", adopt ? "2" : "0").Replace("LEFT", adopt ? "0" : "2").Replace("CLEARED", adopt ? "true" : "false"), adopt);
@@ -325,12 +325,12 @@ public sealed class OwnableTests : StorageFixture
               @acting_as_guest(id: '0f8fad5b-d9cb-469f-a165-70867728950e')
               @api('/api/notes', post: { title: 'milk' })
               reply = @api('/api/signin', post: { email: 'bea@example.test' })
-              expect($reply->json().notes, equals: ['milk'])
+              expect($reply->convert(from: json).notes, equals: ['milk'])
               cookie = $reply.cookies.ks_session
               signed_in = { headers: { Cookie: "ks_session={ $cookie }" } }
-              expect(@api('/api/notes', options: $signed_in)->json(), equals: ['milk'])
+              expect(@api('/api/notes', options: $signed_in)->convert(from: json), equals: ['milk'])
               // Without the session, the request is still the guest's, whose rows are now Bea's.
-              expect(@api('/api/notes')->json(), equals: [])
+              expect(@api('/api/notes')->convert(from: json), equals: [])
             }
             """, adopt: true);
         AllPass(site, "owned.test.kscript");

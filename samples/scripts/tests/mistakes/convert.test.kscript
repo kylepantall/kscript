@@ -1,0 +1,56 @@
+// Every conversion mistake below is made on purpose. This folder is left out of
+// kscript check (lint.exclude in samples/scripts), so the file can run: each
+// test says what the run reports.
+import KScript.Test
+
+describe(name: 'the old one-method-per-format spellings') {
+  test(name: '->json() says to use ->convert(from: json)') {
+    expect_error(contains: '->json() is no longer part of KScript. Use ->convert(from: json)') {
+      echo '[1]'->json()
+    }
+  }
+
+  test(name: '->to_csv() says to use ->convert(to: csv)') {
+    expect_error(contains: '->to_csv() is no longer part of KScript. Use ->convert(to: csv)') {
+      echo [{ a: 1 }]->to_csv()
+    }
+  }
+}
+
+describe(name: 'options that go with the other direction') {
+  test(name: 'convert needs from: or to:') {
+    expect_error(
+      type: Argument,
+      contains: 'Say which format to convert from or to'
+    ) {
+      echo [1]->convert()
+    }
+  }
+
+  test(name: '`not header` goes with from: csv') {
+    expect_error(
+      type: Argument,
+      contains: '`not header` says a csv has no header line, so it goes with from: csv.'
+    ) {
+      echo '[1]'->convert(from: json, not header)
+    }
+  }
+
+  test(name: 'only text can be read') {
+    expect_error(
+      type: Type,
+      contains: 'Only text can be read as json, but this is a list'
+    ) {
+      echo [1]->convert(from: json)
+    }
+  }
+
+  test(name: 'only rows can be written as csv') {
+    expect_error(
+      type: Type,
+      contains: 'Only a list of rows can be written as csv'
+    ) {
+      echo 'apple'->convert(to: csv)
+    }
+  }
+}

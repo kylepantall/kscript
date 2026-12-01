@@ -27,9 +27,9 @@ namespace KScript.Language.Tests
         // Each native type written without quotes, as a literal and through a declared variable.
         public static TheoryData<string, string, string> Receivers => new TheoryData<string, string, string>
         {
-            { KType.Uuid, $"echo {Uuid}->‸", "to_json" },
-            { KType.Uuid, $"u: uuid = {Uuid}\necho $u->‸", "to_json" },
-            { KType.Uuid, $"u = {Uuid}\necho $u->‸", "to_json" },
+            { KType.Uuid, $"echo {Uuid}->‸", "convert" },
+            { KType.Uuid, $"u: uuid = {Uuid}\necho $u->‸", "convert" },
+            { KType.Uuid, $"u = {Uuid}\necho $u->‸", "convert" },
             { KType.Email, "echo joan@example.com->‸", "count" },
             { KType.Email, "e: email = joan@example.com\necho $e->‸", "count" },
             { KType.Handle, "h: handle = @joan\necho $h->‸", "count" },

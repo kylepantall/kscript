@@ -39,7 +39,22 @@ namespace KScript.Runtime
             ("list", "length", "Use ->count().", "count"),
             ("map", "length", "Use ->count().", "count"),
             ("string", "length", "Use ->count().", "count"),
-            ("json", "parse", "Use ->json().", "json"),
+            ("json", "parse", "Use ->convert(from: json).", "convert(from: json"),
+            // One method changes a value's format: ->convert(from:, to:), with ->from(type:) and ->to(type:) as shortcuts.
+            ("any", "json", "Use ->convert(from: json), or ->convert(from: json, as: Repo) to check it against a type.", "convert(from: json"),
+            ("any", "yaml", "Use ->convert(from: yaml).", "convert(from: yaml"),
+            ("any", "csv", "Use ->convert(from: csv), or ->convert(from: csv, not header, as: Row).", "convert(from: csv"),
+            ("any", "markdown", "Use ->convert(from: markdown, to: html).", "convert(from: markdown, to: html"),
+            ("any", "to_json", "Use ->convert(to: json), or ->convert(to: json, indented).", "convert(to: json"),
+            ("any", "to_yaml", "Use ->convert(to: yaml).", "convert(to: yaml"),
+            ("any", "to_csv", "Use ->convert(to: csv), or ->convert(to: csv, headers: ['name']).", "convert(to: csv"),
+            ("document", "markdown", "Use ->convert(to: markdown).", "convert(to: markdown"),
+            ("document", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
+            ("document", "html", "Use ->convert(to: html).", "convert(to: html"),
+            ("markdown", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
+            ("markdown", "html", "Use ->convert(to: html).", "convert(to: html"),
+            ("latex", "markdown", "Use ->convert(to: markdown).", "convert(to: markdown"),
+            ("latex", "html", "Use ->convert(to: html).", "convert(to: html"),
             ("number", "pow", "Use the ** operator: $n ** 2.", null),
             ("number", "between", "Write a chain of comparisons: 1 <= $n <= 10.", null),
             ("color", "contrast", "Use ->contrast_ratio(other).", "contrast_ratio"),
@@ -94,7 +109,7 @@ namespace KScript.Runtime
 
         /// <summary>The retired method called <paramref name="name"/> on values of <paramref name="receiver"/>, or null.</summary>
         public static RetiredInfo Method(string receiver, string name) =>
-            receiver != null && name != null && Methods.TryGetValue(receiver + ":" + name, out RetiredInfo info) ? info : null;
+            receiver != null && name != null && (Methods.TryGetValue(receiver + ":" + name, out RetiredInfo info) || Methods.TryGetValue("any:" + name, out info)) ? info : null;
 
         // A plain loop: every package load reads this table (Conventions), and LINQ over tuples is slow to start.
         private static IReadOnlyDictionary<string, RetiredInfo> Table(params (string Receiver, string Name, string Replacement, string Rename)[] rows)

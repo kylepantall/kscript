@@ -95,7 +95,7 @@
   <!-- Errors -->
   <let name="path" value="'data.json'" />
   <try>
-    <let name="data" value="@read_text($path) |> json()" />
+    <let name="data" value="@read_text($path) |> convert(from: json)" />
     <echo>$data</echo>
     <catch type="FileNotFound">
       <echo>No file at {$path}, using defaults.</echo>

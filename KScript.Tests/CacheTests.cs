@@ -155,7 +155,7 @@ public sealed class CacheTests : StorageFixture
     {
         string app = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(ScriptFile));
         Assert.Equal("file default\n", Run("<let name=\"c\" value=\"@cache(file)\" /><echo>{ $c.kind } { $c.name }</echo>"));
-        Assert.Equal("[1,2] true\n", Run("<let name=\"c\" value=\"@cache(file, name: 'weather')\" /><echo>{ $c->set('today', [1, 2], ttl: 1h)->to_json() } { $c->has('today') }</echo>"));
+        Assert.Equal("[1,2] true\n", Run("<let name=\"c\" value=\"@cache(file, name: 'weather')\" /><echo>{ $c->set('today', [1, 2], ttl: 1h)->convert(to: json) } { $c->has('today') }</echo>"));
         string folder = Path.Combine(AppFolder(app, "cache"), "kscript-cache", "weather");
         Assert.Single(Directory.GetFiles(folder, "*.json"));
 

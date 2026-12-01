@@ -80,7 +80,7 @@ namespace KScript.Data
             ("restore", Tasks + "<do>Task->where(done: true)->delete()</do>\n<echo>{ Task->only_trashed()->restore() } restored, { Task->count() } tasks</echo>"),
             ("insert", Tasks + "<echo>{ Task->insert([{ title: 'Plan' }, { title: 'Review', points: 2 }]) } added</echo>\n<echo>{ Task->count() } tasks</echo>"),
             ("upsert", Tasks + "<do>Task->upsert({ title: 'Ship it', points: 8 }, key: 'title'); Task->upsert({ title: 'Plan', points: 1 }, key: 'title')</do>\n<echo>{ Task->where(title: 'Ship it')->value(points) } points, { Task->count() } tasks</echo>"),
-            ("sql", Tasks + "<let name=\"query\" value=\"Task->where(done: false)->order_by(title)->sql()\" />\n<echo>{ $query.sql }</echo>\n<echo>{ $query.params->to_json() }</echo>"),
+            ("sql", Tasks + "<let name=\"query\" value=\"Task->where(done: false)->order_by(title)->sql()\" />\n<echo>{ $query.sql }</echo>\n<echo>{ $query.params->convert(to: json) }</echo>"),
             ("with", Authors + "<for each=\"post\" in=\"Post->with(author)->order_by(title)->get()\">\n  <echo>{ $post.title } by { $post.author.name }</echo>\n</for>"),
             ("with_count", Authors + "<let name=\"author\" value=\"Author->with_count(posts)->first()\" />\n<echo>{ $author.name } has { $author.posts_count } posts</echo>"),
         };

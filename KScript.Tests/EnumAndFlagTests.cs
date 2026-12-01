@@ -88,8 +88,8 @@ public class EnumAndFlagTests
     [Fact]
     public void BuiltInFlags()
     {
-        Assert.Equal("[\n  1\n]", Eval("[1]->to_json(indented)"));
-        Assert.Equal("[1]", Eval("[1]->to_json(not indented)"));
+        Assert.Equal("[\n  1\n]", Eval("[1]->convert(to: json, indented)"));
+        Assert.Equal("[1]", Eval("[1]->convert(to: json)"));
     }
 
     [Fact]

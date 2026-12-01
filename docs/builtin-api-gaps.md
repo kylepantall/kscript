@@ -125,7 +125,7 @@ A page imports the same declaration. The `data_type:` filter selects routes carr
 
 ### Type arguments and constraints
 
-Generalize the existing type-as-value pattern from calls such as `->json(as: Repo)`. A method should be able to require a type argument, constrain which types it accepts, and use that argument to check a companion value or describe its result. Requiring a declared record for route data is one use of that design.
+Generalize the existing type-as-value pattern from calls such as `->convert(from: json, as: Repo)`. A method should be able to require a type argument, constrain which types it accepts, and use that argument to check a companion value or describe its result. Requiring a declared record for route data is one use of that design.
 
 | Proposed constraint | What it would guarantee |
 | --- | --- |

@@ -455,7 +455,7 @@ kscript make document annual-report                   # documents/annual-report.
 kscript make config staging                           # kscript.staging.json, settings for the staging environment
 kscript make test checkout                            # tests/checkout.test.kscript
 kscript make error PaymentFailed --status 402 --fields "order: int"   # errors/payment-failed.kscript
-kscript make extension date --methods json,is_payday # extensions/date.kscript: extend date { fn json() … }
+kscript make extension date --methods api_date,is_payday # extensions/date.kscript: extend date { fn api_date() … }
 kscript make policy Post                              # policies/post.kscript: policy for Post { fn update(user, post) … }
 kscript make auth --api                               # sign up, sign in, resets and API tokens (see Sign-in)
 kscript make                                          # list every type

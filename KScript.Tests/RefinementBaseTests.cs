@@ -22,7 +22,7 @@ public sealed class RefinementBaseTests
             echo $scores[0]->or('fallback')
             echo $scores[1] === 7
             echo $scores->contains('7')
-            echo { scores: $scores }->to_yaml()->yaml()->to_json()
+            echo { scores: $scores }->convert(to: yaml)->convert(from: yaml)->convert(to: json)
             """);
         Assert.Equal("1\n8\n8\n14\nfallback\ntrue\ntrue\n{\"scores\":[0,7]}\n", output);
     }

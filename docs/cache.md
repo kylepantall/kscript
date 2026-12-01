@@ -10,7 +10,7 @@ To get started, import the package and use `$cache`:
 import KScript.Cache
 import KScript.Net
 
-repos = $cache->remember('repos', fn() => @api('https://api.example.com/repos')->json(), ttl: 10m)
+repos = $cache->remember('repos', fn() => @api('https://api.example.com/repos')->convert(from: json), ttl: 10m)
 echo "{ $repos->count() } repos"
 ```
 

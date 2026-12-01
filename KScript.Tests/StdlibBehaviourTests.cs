@@ -150,18 +150,18 @@ public class StdlibBehaviourTests
         Assert.Equal($"n={expected}", Code($"echo \"n={{ {expression} }}\""));
         Assert.Equal(expected, Code($"n = {expression}\necho $n->to_string()"));
         // JSON may use an exponent, but it holds the same number: reading it back prints the same digits.
-        Assert.Equal(expected, Code($"n = {expression}\necho [$n]->to_json()->json()[0]"));
-        Assert.Equal("true", Code($"n = {expression}\necho \"{{ [$n]->to_json()->json()[0] == $n }}\""));
+        Assert.Equal(expected, Code($"n = {expression}\necho [$n]->convert(to: json)->convert(from: json)[0]"));
+        Assert.Equal("true", Code($"n = {expression}\necho \"{{ [$n]->convert(to: json)->convert(from: json)[0] == $n }}\""));
     }
 
     [Fact]
     public void A_whole_number_keeps_every_digit_in_json()
     {
-        Assert.Equal("{\"id\":1234567890123457} 1234567890123457", Code("echo \"{ { id: 1234567890123457 }->to_json() } { '{\\\"id\\\": 1234567890123457}'->json().id }\""));
+        Assert.Equal("{\"id\":1234567890123457} 1234567890123457", Code("echo \"{ { id: 1234567890123457 }->convert(to: json) } { '{\\\"id\\\": 1234567890123457}'->convert(from: json).id }\""));
     }
 
     [Theory]
-    [InlineData("'👍x'->chars()->to_json()", "[\"\\uD83D\\uDC4D\",\"x\"]")]
+    [InlineData("'👍x'->chars()->convert(to: json)", "[\"\\uD83D\\uDC4D\",\"x\"]")]
     [InlineData("'👍🏽x'->chars()->count()", "2")]
     [InlineData("'e\u0301a'->chars()->count()", "2")]
     [InlineData("'👍🏽x'->reverse()", "x👍🏽")]
@@ -179,7 +179,7 @@ public class StdlibBehaviourTests
     [InlineData("'👍x'[0] + '|' + '👍x'[1] + '|' + '👍x'[2]", "👍|👍|x")]
     [InlineData("'ab'->pad(4, '👍', start) + 'ab'->pad(4, '*-')", "👍👍abab**")]
     [InlineData("'ab'->pad(-1, start) + 'ab'->pad(0)", "abab")]
-    [InlineData("'👍👎👍'->trim('👍')->to_json()", "\"\\uD83D\\uDC4E\"")]
+    [InlineData("'👍👎👍'->trim('👍')->convert(to: json)", "\"\\uD83D\\uDC4E\"")]
     [InlineData("'👍👎'->trim('👍', start) + 'x👎👍'->trim('👍', end) + '--a--'->trim('-')", "👎x👎a")]
     public void Text_methods_never_cut_a_character_in_two(string expression, string expected) => Assert.Equal(expected, Code($"echo {expression}"));
 

@@ -440,7 +440,7 @@ Document(title: "Gliders", into: report) {
   }
 }
 
-echo $report->markdown()
+echo $report->convert(to: markdown)
 ````
 
 - Inside `Document`, a component draws with its document `render`. What it adds goes where it is written, so a heading in a part that sits inside a `Section` becomes a subsection.

@@ -22,7 +22,7 @@ namespace KScript.Runtime
 
         public override string JsonFormat => "regex";
 
-        public override IReadOnlyList<string> StringMethods => new[] { "contains", "starts_with", "ends_with", "count", "escape", "markdown_escape", "json" };
+        public override IReadOnlyList<string> StringMethods => new[] { "contains", "starts_with", "ends_with", "count", "escape", "markdown_escape" };
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();
 
