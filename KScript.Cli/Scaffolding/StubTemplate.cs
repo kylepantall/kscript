@@ -18,6 +18,26 @@ namespace KScript.Scaffolding
     /// </summary>
     public static class StubTemplate
     {
+        private static readonly char[] Filled = { '\'', '"', '$', '{', '}', '\\', '\n', '\r' };
+
+        private static string Quoted(string s) =>
+            s.IndexOfAny(Filled) < 0 ? "'" + s + "'" : "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+        private static string CleanQuotes(string code)
+        {
+            var sb = new StringBuilder();
+            int at = 0;
+            foreach (KScript.Syntax.Token t in KScript.Syntax.Lexer.Tokenize(code))
+            {
+                if (t.Kind != KScript.Syntax.TokenKind.String || t.Span.Length < 2 || code[t.Span.Start] != '"' || code[t.Span.End - 1] != '"') continue;
+                string inner = code.Substring(t.Span.Start + 1, t.Span.Length - 2);
+                if (inner.IndexOfAny(Filled) >= 0) continue;
+                sb.Append(code, at, t.Span.Start - at).Append('\'').Append(inner).Append('\'');
+                at = t.Span.End;
+            }
+            return sb.Append(code, at, code.Length - at).ToString();
+        }
+
         public static readonly IReadOnlyDictionary<string, Func<string, string>> Filters = new Dictionary<string, Func<string, string>>(StringComparer.OrdinalIgnoreCase)
         {
             ["kebab"] = StubNames.Kebab,
@@ -29,6 +49,10 @@ namespace KScript.Scaffolding
             ["lower"] = s => s.ToLowerInvariant(),
             ["upper"] = s => s.ToUpperInvariant(),
             ["trim"] = s => s.Trim(),
+            // The value as a .kscript string: 'single quotes' when it reads back as written, else "double quotes".
+            ["quoted"] = Quoted,
+            // Code someone typed (--validate '$v->ends_with("x")'): "text" that fills nothing in goes in 'single quotes'.
+            ["code"] = CleanQuotes,
         };
 
         public static string Render(string template, IReadOnlyDictionary<string, string> values)

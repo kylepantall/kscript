@@ -31,7 +31,7 @@ namespace KScript.Language.Tests
 
             /// Who may do what to a post.
             policy for Post {
-              fn before(user: map?) => $user?.role == "admin" ? true : null
+              fn before(user: map?) => $user?.role == 'admin' ? true : null
 
               fn read(user: map?, post: Post) => true
               fn update(user: map, post: Post) => $user.id == $post.author_id

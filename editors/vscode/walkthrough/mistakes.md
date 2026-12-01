@@ -3,7 +3,7 @@
 Misspell a name and it is underlined before you run anything:
 
 ```kscript
-name = "Joan"
+name = 'Joan'
 echo "Hello $nmae!"
 ```
 

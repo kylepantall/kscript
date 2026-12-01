@@ -1,5 +1,5 @@
-describe(name: "Map updates") {
-  test(name: "a missing setting uses its default while null and false are preserved") {
+describe(name: 'Map updates') {
+  test(name: 'a missing setting uses its default while null and false are preserved') {
     settings = { retries: null, alerts: false }
     expect($settings->get('retries', 3), same: null)
     expect($settings->get('alerts', true), same: false)
@@ -8,7 +8,7 @@ describe(name: "Map updates") {
     expect($settings->has('limit'), same: false)
   }
 
-  test(name: "a computed key can be added and removed on separate copies") {
+  test(name: 'a computed key can be added and removed on separate copies') {
     labels = { team: 'support' }
     key = 'after-hours'
     shift = $labels->set($key, true)
@@ -18,7 +18,7 @@ describe(name: "Map updates") {
     expect($shift->has($key), same: true)
   }
 
-  test(name: "merging overrides replaces a complete nested setting") {
+  test(name: 'merging overrides replaces a complete nested setting') {
     defaults = { region: 'north', alerts: { email: true, sms: true } }
     merged = $defaults->merge({ alerts: { sms: false }, timeout: 5 })
     expect(
@@ -28,7 +28,7 @@ describe(name: "Map updates") {
     expect($defaults.alerts.email, same: true)
   }
 
-  test(name: "filtering and mapping receive both the value and its key") {
+  test(name: 'filtering and mapping receive both the value and its key') {
     stock = { tea: 4, coffee: 0, trial: 2, milk: 3 }
     available = $stock
       |> filter(fn(qty, key) => $qty > 0 and $key != 'trial')
@@ -36,7 +36,7 @@ describe(name: "Map updates") {
     expect($available, same: { tea: 'tea (4)', milk: 'milk (3)' })
   }
 
-  test(name: "entries become rows that can be sorted by value") {
+  test(name: 'entries become rows that can be sorted by value') {
     distances = { depot: 12, shop: 3, station: 7 }
     nearest = $distances->entries()->sort(by: .value)
     expect($nearest->pluck(key), same: ['shop', 'station', 'depot'])

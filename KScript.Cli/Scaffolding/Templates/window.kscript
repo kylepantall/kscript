@@ -15,7 +15,7 @@ hint: Open it: kscript {{ paths.windows }}/{{ dir }}{{ kebab }}{{ ext }}. Build 
 // it, and the script ends when the window closes.
 import KScript.UI
 
-Window(title: "{{ title }}", width: {{ width ?? 480 }}, height: {{ height ?? 360 }}, theme: system) {
+Window(title: {{ title | quoted }}, width: {{ width ?? 480 }}, height: {{ height ?? 360 }}, theme: system) {
   count = 0
 
   Text(size: 24, weight: bold) "{{ title }}"

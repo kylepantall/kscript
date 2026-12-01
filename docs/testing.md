@@ -11,8 +11,8 @@ Here is a test file for a `slugify` function:
 kscript {
   import "../lib/strings.kscript"
 
-  describe(name: "slugify") {
-    test(name: "lower-cases and joins words with dashes") {
+  describe(name: 'slugify') {
+    test(name: 'lower-cases and joins words with dashes') {
       expect(@slugify('Hello World'), equals: 'hello-world')
     }
 
@@ -73,17 +73,17 @@ What a test prints with `echo` is kept, and shown under the test only when it fa
 `before_each { }` runs before every test in its file or `describe`, in the test's own scope, and outer hooks run first. `after_each { }` runs after every test, even one that failed, and inner hooks run first. Use it to delete files a test made:
 
 ```kscript
-describe(name: "a shopping cart") {
+describe(name: 'a shopping cart') {
   cart = []
   before_each {
     cart = ['apple']
   }
 
-  test(name: "starts with one item") {
+  test(name: 'starts with one item') {
     expect($cart, count: 1)
   }
 
-  test(name: "adds items") {
+  test(name: 'adds items') {
     cart = $cart->push('pear')
     expect($cart, equals: ['apple', 'pear'])
   }
@@ -99,11 +99,11 @@ A `test` inside a `for` loop makes one test per item. The loop's variables may b
 `skip` on a `test` or `describe` doesn't run it, and it is reported as skipped, with `skip: 'reason'` giving the reason. While you work on something, `only` runs just the tests marked `only` in that file. `timeout: 30s` fails a test that runs longer than 30 seconds:
 
 ```kscript
-test(name: "imports a large file", timeout: 30s) {
+test(name: 'imports a large file', timeout: 30s) {
   expect([1, 2, 3]->sum(), equals: 6)
 }
 
-test(name: "sends the weekly email", skip: 'the mail server is down') {
+test(name: 'sends the weekly email', skip: 'the mail server is down') {
   expect(true, equals: true)
 }
 ```
@@ -150,7 +150,7 @@ Expected $order.total == 30 to be true.
 `expect_error { }` fails unless its body stops with an error. `type` checks the error type (an error type that extends it counts too), `contains` checks the message, and `as` keeps the error (`type`, `message`, `line`, `file`, `status`, `cause` and its fields) for more checks:
 
 ```kscript
-expect_error(type: Validation, contains: "positive", as: err) {
+expect_error(type: Validation, contains: 'positive', as: err) {
   @set_age(-1)
 }
 expect($err.line, type: number)
@@ -187,7 +187,7 @@ expect($out, contains: 'Welcome, Joan')
 `@run_script(path, { args, input })` runs another script on its own, as `kscript path args…` would, and returns `{ output, code, error }`: what it printed, its exit code (3 when it stopped with an error), and the error or `null`. The path is relative to the test file. The script gets the project's packages, but not KScript.Test.
 
 ```kscript
-test(name: "hello.kscript greets the name it is given") {
+test(name: 'hello.kscript greets the name it is given') {
   run = @run_script('../scripts/hello.kscript', options: { args: ['Ellie'] })
   expect($run.code, equals: 0)
   expect($run.output, equals: 'Hello, Ellie!')
@@ -213,11 +213,11 @@ A visit to a route keeps the cookies the app sets (a guest cookie, the session) 
 import KScript.Web
 import KScript.Auth
 
-test(name: "a guest is sent to sign in") {
+test(name: 'a guest is sent to sign in') {
   expect(@visit('/account').path, equals: '/login')
 }
 
-test(name: "the account page makes a token") {
+test(name: 'the account page makes a token') {
   @acting_as(@register('ada@example.test', 'correct-horse-battery-9'))
   page = @visit('/account')->fill('name', 'laptop')->submit('Make a token')
   expect($page.text, contains: 'Your new token is')
@@ -227,7 +227,7 @@ test(name: "the account page makes a token") {
 ```kscript
 import KScript.Web
 
-test(name: "adding a task clears the box") {
+test(name: 'adding a task clears the box') {
   page = @visit('/tasks')->fill('draft', 'Write the docs')->submit()
   expect($page.text, contains: 'Write the docs')
   expect($page->classes('Write the docs'), not_contains: 'done')
@@ -351,7 +351,7 @@ Each test file also gets temporary app folders for file-backed auth, including c
 ```kscript
 import KScript.Net
 
-test(name: "a note is saved") {
+test(name: 'a note is saved') {
   added = @api(/api/notes, post: { title: 'Ship it' })
   expect($added.status, equals: 201)
   expect(@api(/api/notes/$added->json().id)->json().title, equals: 'Ship it')
@@ -367,13 +367,13 @@ import KScript.AI
 
 fn triage(report: string) => @llm("Triage this report: { $report }", schema: { category: 'bug|feature|question' })
 
-test(name: "a crash report is a bug") {
+test(name: 'a crash report is a bug') {
   fake = @fake_llm([{ category: 'bug' }])
   expect(@triage('The app crashes on start'), has: { category: 'bug' })
   expect($fake->prompts(), equals: ['Triage this report: The app crashes on start'])
 }
 
-test(name: "the reply can depend on the prompt") {
+test(name: 'the reply can depend on the prompt') {
   @fake_llm(fn(prompt) => $prompt->contains('French') ? 'Bonjour' : 'Hello')
   expect(@llm('Say hello in French'), equals: 'Bonjour')
 }
@@ -389,7 +389,7 @@ test(name: "the reply can depend on the prompt") {
 import KScript.Auth
 import KScript.Net
 
-test(name: "the dashboard greets me") {
+test(name: 'the dashboard greets me') {
   @acting_as(@register('ada@example.test', 'correct-horse-battery-9'))
   expect(@api(/dashboard).status, equals: 200)
 }
@@ -403,7 +403,7 @@ import KScript.Auth
 import KScript.Data
 import "../models/post.kscript"
 
-test(name: "only the author may update a post") {
+test(name: 'only the author may update a post') {
   post = Post->create(title: 'Mine', author_id: 1)
 
   @acting_as({ id: 1 })

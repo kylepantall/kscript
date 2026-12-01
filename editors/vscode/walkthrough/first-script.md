@@ -3,7 +3,7 @@
 **New Script** opens a short script you can run straight away:
 
 ```kscript
-name = "world"
+name = 'world'
 echo "Hello $name!"
 ```
 

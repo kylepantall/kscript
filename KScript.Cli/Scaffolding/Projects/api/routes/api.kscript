@@ -20,7 +20,7 @@ Routes(middleware: [cors, request_id]) {
 
   // Sign up, then trade an email and password for a token. Send it as
   // Authorization: Bearer <token>.
-  Group(middleware: "throttle:10") {
+  Group(middleware: 'throttle:10') {
     Post(path: /register, to: @accounts.sign_up)
     Post(path: /tokens, to: @accounts.issue_token)
   }

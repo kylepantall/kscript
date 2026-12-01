@@ -47,6 +47,7 @@ namespace KScript.Language.Analysis
                         return;
                     }
                     if (literal.FenceTag == null) CheckTextIsNotATemplate(literal, region, scope);
+                    if (literal.Kind == LiteralKind.String && literal.FenceTag == null && region.Kind != RegionKind.Template) CheckPlainTextQuotes(region.Source.ToSource(literal.Span));
                     return;
 
                 case CastNode cast:

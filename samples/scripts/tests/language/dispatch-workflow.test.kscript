@@ -1,8 +1,8 @@
 import "types/dispatch-policy.kscript"
 import "types/work-order.kscript"
 
-describe(name: "Dispatching work orders") {
-  test(name: "typed JSON is normalized before priority sorting and queue lookup") {
+describe(name: 'Dispatching work orders') {
+  test(name: 'typed JSON is normalized before priority sorting and queue lookup') {
     body = ```json
       [
         { "id": "10", "team": " Ops " },
@@ -24,7 +24,7 @@ describe(name: "Dispatching work orders") {
     expect($orders->pluck(id), same: [10, 11, 12])
   }
 
-  test(name: "unmapped teams share a fallback queue while known teams keep theirs") {
+  test(name: 'unmapped teams share a fallback queue while known teams keep theirs') {
     orders: WorkOrder[] = [
       { id: 1, team: 'ops' },
       { id: 2, team: 'sales' },
@@ -36,7 +36,7 @@ describe(name: "Dispatching work orders") {
     expect($queues.triage->pluck(id), same: [2, 3])
   }
 
-  test(name: "a strict policy propagates the lookup error for a normalized team") {
+  test(name: 'a strict policy propagates the lookup error for a normalized team') {
     orders: WorkOrder[] = [{ id: 1, team: ' Sales ' }]
     policy = DispatchPolicy(queues: {}, fallback: '')
     expect_error(type: NotFound, contains: 'No queue for sales') {
@@ -44,14 +44,14 @@ describe(name: "Dispatching work orders") {
     }
   }
 
-  test(name: "malformed data fails shape validation before a fallback is considered") {
+  test(name: 'malformed data fails shape validation before a fallback is considered') {
     policy = DispatchPolicy(queues: {}, fallback: 'triage')
     expect_error(type: Shape, contains: 'priority') {
       $policy->dispatch([{ id: 1, team: 'ops', priority: 9 }])
     }
   }
 
-  test(name: "empty input succeeds even for a strict policy with no routes") {
+  test(name: 'empty input succeeds even for a strict policy with no routes') {
     policy = DispatchPolicy(queues: {}, fallback: '')
     expect($policy->dispatch([]), same: [])
   }

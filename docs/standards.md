@@ -40,7 +40,7 @@ It writes the formatter's layout out in full: `print_width` 80, `max_blank_lines
 
 The correctness checks (KS1xxx to KS5xxx: unknown elements, undefined variables, wrong argument counts and so on) are always on at their built-in severity. A standard may change them, but it doesn't have to list them.
 
-Style rules (KS6001 to KS6005, KS6007, KS6008, KS6013 and KS6018) are opinions, so they are only on when a standard turns them on. That means:
+Style rules (KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020) are opinions, so they are only on when a standard turns them on. That means:
 
 - `"standard": []` uses no standard at all: correctness checks only, style rules off, and the formatter's defaults.
 - A standard of your own with no `extends` also starts with style rules off. Add `"extends": "kscript:recommended"` to keep them.
@@ -120,7 +120,7 @@ kscript check --fix scripts/report.kscript   # one file
 kscript check --warnings-as-errors           # for CI: fail on warnings too
 ```
 
-It rewrites every old spelling, which is how a script that no longer runs is brought up to date. Text written as a bare word is put in quotes (KS6009), `yes` and `no` become `true` and `false` (KS6011), a list written as text becomes an array (KS6006), and the other old spellings are replaced by the one that is kept (KS6010, KS6012, KS6014). It also adds the unit to a length of time (KS6018).
+It rewrites every old spelling, which is how a script that no longer runs is brought up to date. Text written as a bare word is put in quotes (KS6009), `yes` and `no` become `true` and `false` (KS6011), a list written as text becomes an array (KS6006), and the other old spellings are replaced by the one that is kept (KS6010, KS6012, KS6014). It also adds the unit to a length of time (KS6018) and puts text with nothing to fill in into single quotes (KS6020).
 
 A style rule the project turned off in `lint.rules` is not fixed. Other problems keep their quick fixes in the editor and in `kscript check --output json`, where each one comes with its exact text edits.
 

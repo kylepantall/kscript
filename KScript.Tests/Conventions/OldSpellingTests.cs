@@ -18,11 +18,11 @@ public class OldSpellingTests
     {
         // else if, = between a name and its value, a comma in a catch list
         { "a = 2\nif $a == 1 {\n  echo \"1\"\n} else if $a == 2 {\n  echo \"2\"\n}\n", "Write elif", "a = 2\nif $a == 1 {\n  echo \"1\"\n} elif $a == 2 {\n  echo \"2\"\n}\n", "2\n" },
-        { "import KScript.Terminal\ndetail(name = \"A\") \"1\"\n", "Write name:", "import KScript.Terminal\ndetail(name: \"A\") \"1\"\n", null },
+        { "import KScript.Terminal\ndetail(name = 'A') \"1\"\n", "Write name:", "import KScript.Terminal\ndetail(name: 'A') \"1\"\n", null },
         { "try {\n  echo \"1\"\n} catch NotFound, Conflict as e {\n  echo $e.message\n}\n", "NotFound | Conflict", "try {\n  echo \"1\"\n} catch NotFound | Conflict as e {\n  echo $e.message\n}\n", "1\n" },
         // A list written as one string
         { "import KScript.Http\nRoutes {\n  Middleware(use: \"log, cors\")\n}\n", "use: [log, cors]", "import KScript.Http\nRoutes {\n  Middleware(use: [log, cors])\n}\n", null },
-        { "import KScript.Document\nDocument(title: \"T\", to: \"out/a.md, out/b.tex\") {\n  Paragraph \"p\"\n}\n", "to: ['out/a.md', 'out/b.tex']", "import KScript.Document\nDocument(title: \"T\", to: ['out/a.md', 'out/b.tex']) {\n  Paragraph \"p\"\n}\n", null },
+        { "import KScript.Document\nDocument(title: 'T', to: \"out/a.md, out/b.tex\") {\n  Paragraph \"p\"\n}\n", "to: ['out/a.md', 'out/b.tex']", "import KScript.Document\nDocument(title: 'T', to: ['out/a.md', 'out/b.tex']) {\n  Paragraph \"p\"\n}\n", null },
         { "type Point(fields: \"x: int, y: int\")\necho Point(x: 1, y: 2).x\n", "fields: [x: int, y: int]", "type Point(fields: [x: int, y: int])\necho Point(x: 1, y: 2).x\n", "1\n" },
         // Names are declared bare
         { "x = 1\n$x += 1\necho $x\n", "Assign to x, without $", "x = 1\nx += 1\necho $x\n", "2\n" },

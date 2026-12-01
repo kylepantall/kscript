@@ -137,7 +137,7 @@ public sealed class AuthKitTests : AuthSiteFixture
         Assert.Contains("import KScript.Auth", web);
         Assert.Contains("import \"../controllers/accounts.kscript\" as accounts", web);
         Assert.Contains("Group(middleware: guest) {", web);
-        Assert.Contains("Post(path: /logout, to: @accounts.sign_out, name: \"logout\")", web);
+        Assert.Contains("Post(path: /logout, to: @accounts.sign_out, name: 'logout')", web);
         Assert.Contains("Post(path: /tokens, to: @accounts.issue_token)", Read("routes/api.kscript"));
         Assert.Contains("fn issue_token(json: map)", Read("controllers/accounts.kscript"));
         Assert.Contains("import \"../requests/sign-up.kscript\"", Read("controllers/accounts.kscript"));
@@ -146,7 +146,7 @@ public sealed class AuthKitTests : AuthSiteFixture
         Assert.Contains("<sign-in-form ", Read("views/auth/login.html"));
         Assert.Contains("{! @csrf_field() }", Read("_components/sign-in-form.kscript"));
         Assert.Contains("type ApiTokens extends Component", Read("_components/api-tokens.kscript"));
-        Assert.Contains("Get(path: /account, view: 'auth/account', name: \"account\")", web);
+        Assert.Contains("Get(path: /account, view: 'auth/account', name: 'account')", web);
         Assert.Contains("\"types\": { \"password\": { \"min\": 10 } }", Read("kscript.json"));
         Assert.True(File.Exists(Path.Combine(Dir, "_layout.html")));
 

@@ -81,7 +81,7 @@ type {{ pascal }}{{ component_suffix }} extends Component {
 {{/if}}
 {{#if for is document}}
   fn render(document) {
-    Section(title: "{{ title }}") {
+    Section(title: {{ title | quoted }}) {
 {{#if record_input}}
 {{#each fields}}
       Paragraph "{.{{ record_var }}.{{ item }}}"

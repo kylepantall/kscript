@@ -57,7 +57,7 @@ namespace KScript.Language.Tests
             import KScript.UI
             import "components/note-card.kscript"
 
-            Window(title: "Notes") {
+            Window(title: 'Notes') {
               notes = ['Milk', 'Eggs']
 
               for n in $notes {
@@ -112,7 +112,7 @@ namespace KScript.Language.Tests
               construct({ name: string })
 
               fn render() {
-                note = "50% & more"
+                note = '50% & more'
                 return ```latex
                   \section{Method: {.name}}
                   We used \textbf{.name} with { $note } and $x^{2}$ {as written}, {$open and {@name(.
@@ -168,9 +168,9 @@ namespace KScript.Language.Tests
         {
             const string only = "import KScript.UI\n\ntype Tag extends Component {\n  label: string\n\n  fn render() {\n    Text \"{.label}\"\n  }\n}\n\n";
             Assert.Contains("KS3006 Tag has no render for the terminal. Add one to the component: fn render(terminal) { }.", Messages(Check("tag.kscript", only + "Tag(label: 'x')\n")));
-            Assert.Equal(string.Empty, Messages(Check("tag.kscript", only + "Window(title: \"T\") {\n  Tag(label: 'x')\n}\n")));
+            Assert.Equal(string.Empty, Messages(Check("tag.kscript", only + "Window(title: 'T') {\n  Tag(label: 'x')\n}\n")));
             // A function draws wherever it is called from, and a render draws where it says.
-            Assert.Equal(string.Empty, Messages(Check("tag.kscript", only + "fn row() {\n  Tag(label: 'x')\n}\n\nWindow(title: \"T\") {\n  @row()\n}\n")));
+            Assert.Equal(string.Empty, Messages(Check("tag.kscript", only + "fn row() {\n  Tag(label: 'x')\n}\n\nWindow(title: 'T') {\n  @row()\n}\n")));
             string nested = only + "type Tags extends Component {\n  fn render(terminal) {\n    Tag(label: 'x')\n  }\n}\n";
             Assert.Contains("Tag has no render for the terminal", Messages(Check("tag.kscript", nested)));
             Assert.Equal(string.Empty, Messages(Check("tag.kscript", nested.Replace("render(terminal)", "render(window)"))));

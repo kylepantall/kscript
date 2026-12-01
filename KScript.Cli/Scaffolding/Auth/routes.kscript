@@ -7,27 +7,27 @@ import "{{ controller_import }}" as accounts
 // Signing in and out (kscript make auth). auth sends guests to /login; guest
 // sends people who are signed in home.
 Group(middleware: guest) {
-  Get(path: /login, to: @accounts.show_login, name: "login")
-  Get(path: /register, to: @accounts.show_register, name: "register")
+  Get(path: /login, to: @accounts.show_login, name: 'login')
+  Get(path: /register, to: @accounts.show_register, name: 'register')
 {{#unless passkeys}}
   Post(path: /login, to: @accounts.sign_in)
   Post(path: /register, to: @accounts.sign_up)
-  Get(path: /forgot-password, to: @accounts.show_forgot, name: "password.forgot")
+  Get(path: /forgot-password, to: @accounts.show_forgot, name: 'password.forgot')
   Post(path: /forgot-password, to: @accounts.send_reset)
-  Get(path: /reset-password/{token}, to: @accounts.show_reset, name: "password.reset")
+  Get(path: /reset-password/{token}, to: @accounts.show_reset, name: 'password.reset')
   Post(path: /reset-password, to: @accounts.reset)
 {{/unless}}
 }
 {{#unless passkeys}}
 // The link in the verify-your-email message. Add verified to a route's
 // middleware to let only people who followed it through.
-Get(path: /email/verify/{token}, to: @accounts.verify, name: "verification.verify")
+Get(path: /email/verify/{token}, to: @accounts.verify, name: 'verification.verify')
 {{/unless}}
 Group(middleware: auth) {
-  Get(path: /account, view: 'auth/account', name: "account")
+  Get(path: /account, view: 'auth/account', name: 'account')
 {{#unless passkeys}}
-  Get(path: /email/verify, to: @accounts.show_verify_notice, name: "verification.notice")
+  Get(path: /email/verify, to: @accounts.show_verify_notice, name: 'verification.notice')
   Post(path: /email/verification-notification, to: @accounts.resend_verification, middleware: throttle:6)
 {{/unless}}
-  Post(path: /logout, to: @accounts.sign_out, name: "logout")
+  Post(path: /logout, to: @accounts.sign_out, name: 'logout')
 }

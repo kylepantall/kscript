@@ -405,7 +405,7 @@ public class ScaffolderTests
         using var site = new TempSite();
         Assert.Equal(0, Make(site.Root, "document", "annual_report").Code);
         string script = Read(site, "documents/annual-report.kscript");
-        Assert.Contains("template: paper,\n  title: \"Annual Report\"", script);
+        Assert.Contains("template: paper,\n  title: 'Annual Report'", script);
         new KScript.Runtime.Interpreter(KScript.Runtime.KScriptHost.ForText(new StringWriter(), "")).RunFile(Path.Combine(site.Root, "documents", "annual-report.kscript"));
         Assert.StartsWith("%PDF-", File.ReadAllText(Path.Combine(site.Root, "documents", "annual-report.pdf")));
         Assert.True(File.Exists(Path.Combine(site.Root, "documents", "annual-report.docx")));
@@ -425,7 +425,7 @@ public class ScaffolderTests
         Assert.Equal("/// Payment Failed.\nerror PaymentFailed(status: 402, message: \"Order {$order} could not be paid\") extends Validation {\n  order: int\n  reason?: string\n}\n",
             Read(site, "errors/payment-failed.kscript"));
         Assert.Equal(0, Make(site.Root, "error", "Gone").Code);
-        Assert.Equal("/// Gone.\nerror Gone(message: \"Gone\")\n", Read(site, "errors/gone.kscript"));
+        Assert.Equal("/// Gone.\nerror Gone(message: 'Gone')\n", Read(site, "errors/gone.kscript"));
 
         site.Write("main.kscript", "import \"errors/payment-failed.kscript\"\ntry {\n  throw PaymentFailed(order: 7)\n} catch Validation as e {\n  echo \"{ $e.message } { $e.status }\"\n}\n");
         var output = new StringWriter();

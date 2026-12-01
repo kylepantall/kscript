@@ -5,19 +5,19 @@ when: examples
 import "../lib/notes-client{{ ext }}"
 {{#if auth}}
 
-test(name: "the list is null when nobody is signed in, so the page asks them to sign in") {
+test(name: 'the list is null when nobody is signed in, so the page asks them to sign in') {
   expect(@list_notes(), equals: null)
 }
 {{else}}
 
-describe(name: "notes client") {
+describe(name: 'notes client') {
   before_each {
     for note in @list_notes() {
       @delete_note($note.id)
     }
   }
 
-  test(name: "adding, ticking and deleting a note") {
+  test(name: 'adding, ticking and deleting a note') {
     expect(@add_note('  Buy milk  '), equals: null)
     notes = @list_notes()
     expect($notes->map(.title), equals: ['Buy milk'])
@@ -27,7 +27,7 @@ describe(name: "notes client") {
     expect(@list_notes(), equals: [])
   }
 
-  test(name: "a blank title gives a problem to show") {
+  test(name: 'a blank title gives a problem to show') {
     expect(@add_note('   '), equals: 'Give the note a title.')
   }
 }

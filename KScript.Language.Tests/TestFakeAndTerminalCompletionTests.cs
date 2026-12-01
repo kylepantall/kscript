@@ -22,7 +22,7 @@ namespace KScript.Language.Tests
         private static List<string> Labels(string marked, string file) => Complete(marked, file).Select(i => i.Label).ToList();
 
         [Theory]
-        [InlineData("test(name: \"t\") {\n  expect(0.1 + 0.2, ‸)\n}\n", "a.test.kscript")]
+        [InlineData("test(name: 't') {\n  expect(0.1 + 0.2, ‸)\n}\n", "a.test.kscript")]
         [InlineData("<test name=\"t\">\n  <expect value=\"0.1 + 0.2\" ‸ />\n</test>", "a.test.ks.xml")]
         public void Expect_offers_close_to_within_and_has(string code, string file)
         {
@@ -35,7 +35,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Expect_checks_stay_out_of_other_calls()
         {
-            List<string> offered = Labels("test(name: \"t\") {\n  echo @format_list(['a'], ‸)\n}\n", "a.test.kscript").Select(l => l.TrimEnd(':', '=')).ToList();
+            List<string> offered = Labels("test(name: 't') {\n  echo @format_list(['a'], ‸)\n}\n", "a.test.kscript").Select(l => l.TrimEnd(':', '=')).ToList();
             Assert.DoesNotContain("close_to", offered);
             Assert.DoesNotContain("has", offered);
         }
@@ -68,7 +68,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("test(name: \"t\") {\n  expect(0.1 + 0.2, close_to: 0.3, within: 0.01)\n  expect({ a: 1, b: 2 }, has: { a: 1 })\n}\n", "a.test.kscript")]
+        [InlineData("test(name: 't') {\n  expect(0.1 + 0.2, close_to: 0.3, within: 0.01)\n  expect({ a: 1, b: 2 }, has: { a: 1 })\n}\n", "a.test.kscript")]
         [InlineData("import KScript.AI\n\nfake = @fake_llm(fn(prompt) => $prompt)\necho $fake->prompts()\n", "main.kscript")]
         [InlineData("import KScript.Terminal\n\nprogress(into: bar, total: 3) \"Importing\"\n$bar->advance(2)\necho $bar.current\nmenu(into: picks, options: ['a', 'b'], multiple: true) \"Pick\"\necho $picks\n", "main.kscript")]
         public void The_new_checks_fakes_and_prompts_check_clean(string code, string file) => AssertClean(Analyze(code, file));

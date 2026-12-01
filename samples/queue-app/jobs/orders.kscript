@@ -1,7 +1,7 @@
 import KScript.Queue
 
 /// Takes the payment for an order.
-job ChargeCard(queue: "high", tries: 3, fail_on: [Validation]) {
+job ChargeCard(queue: 'high', tries: 3, fail_on: [Validation]) {
   order_id: int
   amount: number(min: 0.01)
 
@@ -20,7 +20,7 @@ job ShipOrder(unique_for: 1h, unique_by: [order_id]) {
 }
 
 /// Emails the receipt.
-job SendReceipt(queue: "mail") {
+job SendReceipt(queue: 'mail') {
   order_id: int
 
   fn handle() {

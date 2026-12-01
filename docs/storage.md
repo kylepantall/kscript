@@ -103,7 +103,7 @@ import KScript.Storage
 
 @storage(data)->write('notes/today.txt', 'Buy milk')
 @storage(data)->write_json('counter.json', { count: 1 })
-@storage(logs)->append('app.log', "Started\n")
+@storage(logs)->append('app.log', 'Started\n')
 ```
 
 ### Binary files, moving and copying
