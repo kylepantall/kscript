@@ -680,7 +680,7 @@ When you already have a list, `->split(separator)` cuts it into lists wherever t
 lines = ['tea', 'milk', '', 'juice']
 
 echo $lines->split('')             // [['tea', 'milk'], ['juice']] because '' is the separator
-echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] the same, with a check
+echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] because the check is true for ''
 echo [5, 0, 7, 8, 0]->split(0)     // [[5], [7, 8], []] because a separator at the end leaves an empty list after it
 ```
 

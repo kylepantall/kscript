@@ -173,11 +173,16 @@ namespace KScript.Runtime
                 for (int i = 0; i < list.Count; i++) Apply(c, c.Fn(0), list[i], i);
                 return list;
             });
-            p.Method(l, "reduce", "fn(total, item), initial?", "Combines the items: fn(total, item), starting from initial.", KType.Any, (t, c) =>
+            p.Method(l, "reduce", "fn(total, item), initial?", "Combines the items into one value: fn(total, item) gives the next total from the last one and the next item, starting from initial: [1, 2, 3]->reduce(fn(total, n) => $total + $n, 10) is 16. Without initial, the first item is the first total, as ->scan() does; an empty list then gives null.", KType.Any, (t, c) =>
             {
-                object acc = c.Arg(1);
-                foreach (object item in L(t)) acc = c.Call(c.Fn(0), acc, item);
-                return acc;
+                bool started = c.Has(1);
+                object total = started ? c.Arg(1) : null;
+                foreach (object item in L(t))
+                {
+                    total = started ? c.Call(c.Fn(0), total, item) : item;
+                    started = true;
+                }
+                return total;
             });
             p.Method(l, "sort", "compare?: fn(a, b), by?: fn(item), order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) =>
             {

@@ -217,6 +217,7 @@ namespace KScript.Docs
             var sb = new StringBuilder();
             sb.Append($"<h1>{Html.H(type)} fields and methods</h1>");
             if (TypeDescriptions.TryGetValue(type, out string description)) sb.Append($"<p class=\"lead\">{Html.Inline(description)}</p>");
+            if (MethodGuide.For(type) is MethodGuide intro && intro.Intro.Length > 0) sb.Append(RenderMarkdown(intro.Intro, "kscript"));
             sb.Append("<p>A field is a plain fact about the value, read with a dot and no brackets: <code>$value.name</code>. A method takes arguments or does work, and is called with <code>-&gt;</code>: <code>$value-&gt;name(arguments)</code>, or with the value piped in: <code>$value |&gt; name(arguments)</code>.</p>");
             var fields = Catalog.FieldsOf(type);
             if (fields.Count > 0)
@@ -424,6 +425,8 @@ namespace KScript.Docs
             sb.Append("</h3>");
             sb.Append(DeprecationNote(c.Deprecated));
             sb.Append($"<div class=\"desc\">{Describe(c.Description)}</div>");
+            if (method && MethodGuide.For(c.ReceiverType)?.Sections.GetValueOrDefault(c.Name) is string guide)
+                sb.Append($"<div class=\"guide\">{RenderMarkdown(guide, "kscript")}</div>");
 
             var parametersList = c.Signatures.SelectMany(s => s.Parameters).GroupBy(p => p.Name).Select(g => g.First()).ToList();
             // Parameters only get a table when there is more to say than the signature shows: a type, the values
