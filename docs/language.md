@@ -117,7 +117,7 @@ monday = '2026-11-30'->to_date()
 week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
 ```
 
-`1..$count + 1` was the old way to take in the end. [KS6024](errors.md#ks6024) suggests `1..=$count`.
+Like `..`, a range counts down when its end is below its start, so `3..=1` is `[3, 2, 1]` and `1..=0` is `[1, 0]`. To count up to a value that may be 0, as in `1..($count + 1)`, keep `..`, which gives no values when `$count` is 0.
 
 `^` isn't power in KScript (in C# and JavaScript it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
 
