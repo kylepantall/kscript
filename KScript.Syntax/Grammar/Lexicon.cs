@@ -338,11 +338,11 @@ namespace KScript.Syntax.Grammar
         public static IReadOnlyList<string> FenceLanguages { get; } = new[]
         {
             "text", "sql", "html", "css", "js", "javascript", "json", "md", "markdown", "latex", "tex", "yaml", "yml", "xml",
-            "string", "kscript", "scss", "ks.css", "ks.scss", "ts", "typescript", "jsonc", "ps1",
+            "string", "kscript", "scss", "ks.css", "ks.scss", "ts", "typescript", "jsonc", "ps1", "csv",
         };
 
         /// <summary>Fence languages that are plain text, which the editor shows without another language's colours.</summary>
-        public static IReadOnlyList<string> PlainFenceLanguages { get; } = new[] { "text", "string" };
+        public static IReadOnlyList<string> PlainFenceLanguages { get; } = new[] { "text", "string", "csv" };
 
         #endregion
     }

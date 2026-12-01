@@ -134,11 +134,23 @@ namespace KScript.Language.Analysis
         /// declared) that its parameter's type never takes, by the core's one rule (<see cref="ArgumentKinds"/>), which
         /// the run's binder also applies. True when it was reported.
         /// </summary>
+        /// <summary>The call whose arguments are being checked: what it is called, where it is and how many arguments it has.</summary>
+        private (string Display, TextSpan Span, int Count) argumentCall;
+
+        /// <summary>Just past the ) that closes a call whose last argument ends at <paramref name="from"/>, or null.</summary>
+        private int? CallEnd(int from)
+        {
+            int i = from;
+            while (i < source.Text.Length && char.IsWhiteSpace(source.Text[i])) i++;
+            return i < source.Text.Length && source.Text[i] == ')' ? i + 1 : null;
+        }
+
         private bool CheckArgumentKind(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
         {
             if (a.Value == null || slot.Type == null || slot.IsEnum) return false;
             TypeShape shape = Infer(a.Value, region);
-            bool certain = a.Value is LiteralNode or ListNode or MapNode or LambdaNode || shape.Declared;
+            // Content (csv, json, Markdown) only comes from a fence or a declaration, so its type is certain too.
+            bool certain = a.Value is LiteralNode or ListNode or MapNode or LambdaNode || shape.Declared || ArgumentKinds.IsContent(shape.Type);
             if (!certain) return false;
             string text = a.Value is LiteralNode { Kind: LiteralKind.String, Template: null, FenceTag: null } literal ? literal.Value : null;
             if (ArgumentKinds.Problem(slot.Type, shape.Type, text) is not string problem) return false;
@@ -147,6 +159,9 @@ namespace KScript.Language.Analysis
             // least: { } for a flag: the flag on its own says true.
             if (slot.Flag && a.Name != null)
                 fixes = new[] { new QuickFix($"Write {a.Name} on its own", new TextChange(region.Source.ToSource(a.Span), a.Name)) };
+            // @read_csv($data) with csv in $data: the csv reads itself.
+            if (shape.Type == KType.Csv && argumentCall is ("@read_csv()", TextSpan name, 1) && CallEnd(at.End) is int end)
+                fixes = new[] { new QuickFix("Read the csv with ->rows()", new TextChange(TextSpan.FromBounds(name.Start, end), source.Text.Substring(at.Start, at.Length) + "->rows()")) };
             Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ArgumentKinds.Message(slot.Name, problem, slot.Type), fixes);
             return true;
         }
@@ -337,6 +352,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckNamedArguments(string display, IReadOnlyList<ArgumentNode> args, int piped, List<List<ParameterSlot>> signatures, ExpressionRegion region, TextSpan callSpan)
         {
+            argumentCall = (display, callSpan, args.Count);
             // Every command, method and function has at least one signature.
             bool special = args.Any(a => a.Name != null || BareWord(a) != null || pendingRaw.Contains(a))
                 || signatures.Any(s => s.Any(p => p.InGroup));

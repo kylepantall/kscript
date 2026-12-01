@@ -197,6 +197,7 @@ namespace KScript.Syntax.Text
             "" or "md" or "markdown" => KType.Markdown,
             "latex" or "tex" => KType.Latex,
             "kscript" => KType.FormattedFile,
+            "csv" => KType.Csv,
             null => KType.String,
             string language when Languages.Contains(language, StringComparer.Ordinal) && language != "ps1" => KType.String,
             _ => KType.FormattedFile,

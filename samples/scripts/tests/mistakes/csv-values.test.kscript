@@ -1,0 +1,44 @@
+// Every csv mistake below is made on purpose. This folder is left out of
+// kscript check (lint.exclude in samples/scripts), so the file can run: each
+// test says what the run reports, and the last group asks kscript check about
+// this same file, which reports the same mistakes.
+import KScript.IO
+import KScript.Test
+
+const readings = ```csv
+  387
+  942
+  ```
+
+describe(name: 'csv text is not a file') {
+  test(name: '@read_csv takes a path, not csv text') {
+    expect_error(
+      type: Type,
+      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->rows() or ->column()."
+    ) {
+      echo @read_csv($readings)
+    }
+  }
+
+  test(name: 'quoted text that is not csv') {
+    expect_error(contains: 'it is malformed CSV near line 1.') {
+      broken: csv = 'a,"b'
+      echo $broken
+    }
+  }
+}
+
+describe(name: 'kscript check reports the same mistakes') {
+  test(name: 'the path and the quoted text') {
+    messages = @check_script('csv-values.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->rows() or ->column()."
+    )
+    expect(
+      $messages,
+      contains: "'a,\"b' isn't valid csv: it is malformed CSV near line 1."
+    )
+  }
+}

@@ -49,6 +49,9 @@ namespace KScript.Metadata
         public const string Latex = "latex";
         public const string FormattedFile = "formatted_file";
 
+        /// <summary>Text that holds valid CSV: a <c>```csv</c> block or <c>data: csv = '...'</c>.</summary>
+        public const string Csv = "csv";
+
         // KScript.Data: a model (<c>User</c>), one of its records, a query, and a database connection.
         public const string Model = "model";
         public const string Record = "record";

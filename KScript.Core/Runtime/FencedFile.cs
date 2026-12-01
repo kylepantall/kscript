@@ -115,14 +115,17 @@ namespace KScript.Runtime
             return new FencedFile(tag, text.Insert((int)offset, content));
         }
 
-        public void Save(KScriptHost host, string path, string baseDirectory)
+        public void Save(KScriptHost host, string path, string baseDirectory) => Write(host, path, baseDirectory, Extension, text);
+
+        /// <summary>Writes source text to a file, adding <paramref name="extension"/> when the path has none.</summary>
+        internal static void Write(KScriptHost host, string path, string baseDirectory, string extension, string text)
         {
             host.CheckWrite("Saving fenced source");
             if (string.IsNullOrWhiteSpace(path))
                 throw new KScriptException("Give the file a name to save it.", ErrorTypes.Argument);
             if (Path.EndsInDirectorySeparator(path))
                 throw new KScriptException("Give the file a name inside the folder.", ErrorTypes.Argument);
-            if (Path.GetExtension(path).Length == 0) path += "." + Extension;
+            if (Path.GetExtension(path).Length == 0) path += "." + extension;
             string full = host.ResolvePath(path, baseDirectory);
             Directory.CreateDirectory(Path.GetDirectoryName(full));
             File.WriteAllText(full, text);

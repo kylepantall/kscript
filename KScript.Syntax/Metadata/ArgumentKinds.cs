@@ -34,6 +34,7 @@ namespace KScript.Metadata
         public static string Problem(string declared, string kind, string text = null)
         {
             if (string.IsNullOrWhiteSpace(declared) || kind is null or KType.Any or KType.Null) return null;
+            if (ContentProblem(declared, kind) is string content) return content;
             List<string> members = TypeText.Members(TypeText.WithoutOptional(declared)).Select(TypeText.WithoutOptional).ToList();
             List<string> judged = new List<string>();
             foreach (string member in members)
@@ -48,12 +49,39 @@ namespace KScript.Metadata
         }
 
         /// <summary>
+        /// Text that is content already (a <c>```csv</c> block, json, Markdown, a fenced file) where a parameter wants a
+        /// different native type, such as a file path: <c>@read_csv($data)</c> with csv in $data. Its text would be read
+        /// as a path, so it is an error rather than a file that can't be found. Null when it fits.
+        /// </summary>
+        private static string ContentProblem(string declared, string kind)
+        {
+            if (!IsContent(kind)) return null;
+            List<string> members = TypeText.Members(TypeText.WithoutOptional(declared)).Select(m => TypeText.WithoutArguments(TypeText.WithoutOptional(m))?.Trim()).ToList();
+            if (members.Count == 0 || members.Any(m => string.IsNullOrEmpty(m) || m == kind || NativeTypes.Get(m) == null || IsContent(m))) return null;
+            return $"{string.Join(" or ", members.Select(m => NativeTypes.Get(m).WithArticle).Distinct())}, but this is {Content(kind)}";
+        }
+
+        private static string Content(string kind) => kind switch
+        {
+            KType.Csv => "csv text",
+            "json" => "json text",
+            KType.Markdown => "Markdown text",
+            KType.Latex => "LaTeX source",
+            _ => "fenced source",
+        };
+
+        /// <summary>Values that hold a document's text rather than name something: csv, json, Markdown, LaTeX and fenced files.</summary>
+        public static bool IsContent(string kind) => kind is KType.Csv or "json" or KType.Markdown or KType.Latex or KType.FormattedFile;
+
+        /// <summary>
         /// The whole message for an argument: <c>The 'least' argument needs true or false, but this is a map.</c>, with how
         /// to write a flag or a function when <paramref name="declared"/> is one.
         /// </summary>
         public static string Message(string parameter, string problem, string declared = null)
         {
             string type = Normal(TypeText.WithoutOptional(declared ?? string.Empty));
+            if (problem.EndsWith(", but this is csv text", StringComparison.Ordinal))
+                return $"The '{parameter}' argument needs {problem}, not a file. Read its cells with ->rows() or ->column().";
             return $"The '{parameter}' argument needs {problem}." + type switch
             {
                 KType.Bool => $" It is a flag: write {parameter} on its own for true, or not {parameter} for false.",

@@ -23,7 +23,7 @@ namespace KScript.Runtime
             {
                 string[] names = header && !parser.EndOfData ? parser.ReadFields() : null;
                 if (names != null && (names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
-                    throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Format);
+                    throw Fail(call, "CSV headers must be nonempty and unique.");
                 while (!parser.EndOfData)
                 {
                     long line = parser.LineNumber;
@@ -34,16 +34,44 @@ namespace KScript.Runtime
                         continue;
                     }
                     if (fields.Length != names.Length)
-                        throw call.Error($"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.", ErrorTypes.Format);
+                        throw Fail(call, $"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.");
                     rows.Add(names.Zip(fields).ToDictionary(field => field.First, field => (object)field.Second, StringComparer.Ordinal));
                 }
             }
             catch (MalformedLineException ex)
             {
-                throw call.Error($"Malformed CSV near line {ex.LineNumber}.", ErrorTypes.Format);
+                throw Fail(call, $"Malformed CSV near line {ex.LineNumber}.");
             }
             return rows;
         }
+
+        /// <summary>
+        /// Why <paramref name="text"/> isn't CSV, in words that follow "isn't csv: ", or null when every line reads.
+        /// Rows may have different numbers of cells: only a header line makes them match.
+        /// </summary>
+        public static string Problem(string text) => Problem(text, out _);
+
+        /// <summary>As <see cref="Problem(string)"/>, with the line (from 1) the problem is on, so the editor can mark it.</summary>
+        public static string Problem(string text, out int line)
+        {
+            line = 1;
+            if (string.IsNullOrWhiteSpace(text)) return "it has no lines";
+            using var parser = new TextFieldParser(new StringReader(text)) { HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
+            parser.SetDelimiters(",");
+            try
+            {
+                while (!parser.EndOfData) parser.ReadFields();
+                return null;
+            }
+            catch (MalformedLineException ex)
+            {
+                line = (int)Math.Max(1, ex.LineNumber);
+                return $"it is malformed CSV near line {ex.LineNumber}";
+            }
+        }
+
+        private static KScriptException Fail(CallContext call, string message) =>
+            call?.Error(message, ErrorTypes.Format) ?? new KScriptException(message, ErrorTypes.Format);
 
         /// <summary>
         /// CSV text for rows: maps under a header line (their first row's keys, or the headers given, which also pick

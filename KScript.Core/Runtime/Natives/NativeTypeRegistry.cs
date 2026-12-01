@@ -36,6 +36,7 @@ namespace KScript.Runtime
             new Base64Type(),
             new JwtType(),
             new JsonType(),
+            new CsvType(),
             new PhoneType(),
             new CountryType(),
             new CurrencyType(),
