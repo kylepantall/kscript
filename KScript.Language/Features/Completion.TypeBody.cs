@@ -5,6 +5,7 @@ using KScript.Syntax;
 using KScript.Syntax.Markup;
 using KScript.Metadata;
 using KScript.Syntax.Text;
+using KScript.Syntax.Grammar;
 
 namespace KScript.Language.Features
 {
@@ -25,43 +26,111 @@ namespace KScript.Language.Features
         private const RegexOptions RestrictOptions = RegexOptions.Compiled | RegexOptions.CultureInvariant;
 
         /// <summary>The type or model whose block holds this offset directly (not inside one of its fns). Callers check the file is .kscript.</summary>
-        private static MarkupElement BlockOwnerAt(DocumentAnalysis analysis, int offset)
+        private static MarkupElement BlockOwnerAt(DocumentAnalysis analysis, int offset) =>
+            DeclarationBlockAt(analysis, offset) is { Name: "type" or "model" } owner ? owner : null;
+
+        /// <summary>
+        /// The declaration (<see cref="DeclarationBlocks.Keywords"/>: type, model, job, error, extend, enum) whose block
+        /// holds this offset directly, from just after its <c>{</c> to its <c>}</c>, and not inside one of its fns.
+        /// </summary>
+        private static MarkupElement DeclarationBlockAt(DocumentAnalysis analysis, int offset)
         {
             MarkupElement e = analysis.Markup.FindElementAt(offset);
             if (e?.Name is "field" or "validate" or "normalize")
             {
                 e = e.Parent;
             }
-            return e?.Name is "type" or "model" && offset > e.ContentSpan.Start && offset <= e.ContentSpan.End && offset >= e.StartTagSpan.End ? e : null;
+            if (e == null || !DeclarationBlocks.Keywords.Contains(e.Name) || offset < e.StartTagSpan.End)
+            {
+                return null;
+            }
+            // An enum's values are one attribute, so its block is the text between its braces.
+            (int open, int close) = e.Name == "enum" ? EnumBraces(analysis.Source.Text, e) : (e.ContentSpan.Start - 1, e.ContentSpan.End);
+            return open >= 0 && offset > open && offset <= close ? e : null;
         }
 
-        /// <summary>Completions for a line of a type or model block, or null when the offset isn't one this handles.</summary>
+        /// <summary>Where an enum's { and } are (the } is the end of the text when it isn't closed yet).</summary>
+        private static (int Open, int Close) EnumBraces(string text, MarkupElement e)
+        {
+            int open = text.IndexOf('{', e.StartTagSpan.End);
+            if (open < 0 || open >= e.Span.End) return (-1, -1);
+            int close = text.LastIndexOf('}', Math.Max(open, e.Span.End - 1));
+            return (open, close > open ? close : e.Span.End);
+        }
+
+        /// <summary>Completions for a line of a declaration's block, or null when the offset isn't one this handles.</summary>
         private List<CompletionItem> TypeBodyCompletions(DocumentAnalysis analysis, int offset)
         {
             string text = analysis.Source.Text;
             int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
-            string before = text.Substring(lineStart, offset - lineStart);
 
             if (TypeArgumentAt(analysis, offset) is (string typeName, TextSpan replace, HashSet<string> written))
             {
                 return TypeArgumentCompletions(typeName, replace, written);
             }
 
-            MarkupElement owner = BlockOwnerAt(analysis, offset);
+            MarkupElement owner = DeclarationBlockAt(analysis, offset);
             if (owner == null)
             {
                 return null;
             }
+            if (owner.Name == "enum")
+            {
+                // An enum's block holds the names of its values, which are new words: nothing to suggest, and no statements.
+                return new List<CompletionItem>();
+            }
 
+            // On the line of the { (type X {‸), what counts is what follows it.
+            int brace = owner.ContentSpan.Start - 1;
+            string before = text.Substring(Math.Max(lineStart, brace + 1), offset - Math.Max(lineStart, brace + 1));
             if (BodyWordLine.Match(before) is { Success: true } word)
             {
                 TextSpan span = TextSpan.FromBounds(offset - word.Groups[1].Length, offset);
-                return owner.Name == "model" ? ModelLineCompletions(analysis, owner, span)
-                    : TypeLineCompletions(owner, span, analysis.DeclaredTypes.GetValueOrDefault(owner)?.RefinementBase != null);
+                return owner.Name switch
+                {
+                    "model" => ModelLineCompletions(analysis, owner, span),
+                    "type" => TypeLineCompletions(owner, span, analysis.DeclaredTypes.GetValueOrDefault(owner)?.RefinementBase != null),
+                    "job" => JobLineCompletions(owner, span),
+                    "extend" => new List<CompletionItem> { BodyFnItem(span), OverrideFnItem(span) },
+                    // An error's block holds its fields, whose names are new words.
+                    _ => new List<CompletionItem>(),
+                };
             }
 
             return null;
         }
+
+        /// <summary>A new line in a job: the functions it may declare and doesn't have yet (handle, failed, middleware).</summary>
+        private static List<CompletionItem> JobLineCompletions(MarkupElement job, TextSpan replace)
+        {
+            var declared = job.ChildElements.Where(c => c.Name == "fn").Select(c => c.GetAttributeValue("name")?.Trim()).ToHashSet(StringComparer.Ordinal);
+            return KScript.Queueing.QueuePackage.JobFunctionHelp.Where(f => !declared.Contains(f.Name)).Select(f => new CompletionItem
+            {
+                Label = "fn " + f.Name,
+                Kind = CompletionKind.Function,
+                Detail = "job function",
+                Documentation = f.Description,
+                InsertText = f.Snippet,
+                IsSnippet = true,
+                ReplaceSpan = replace,
+                FilterText = f.Name,
+                SortText = "0" + f.Name,
+            }).ToList();
+        }
+
+        /// <summary><c>override fn</c> in an extend block: replaces a built-in method of the type.</summary>
+        private static CompletionItem OverrideFnItem(TextSpan replace) => new CompletionItem
+        {
+            Label = "override fn",
+            Kind = CompletionKind.Keyword,
+            Detail = "replace a built-in method",
+            Documentation = "Replaces one of the type's built-in methods with your own: `override fn format() => ...`.",
+            InsertText = "override fn ${1:name}() => $0",
+            IsSnippet = true,
+            ReplaceSpan = replace,
+            FilterText = "override",
+            SortText = "3override",
+        };
 
         /// <summary>
         /// A new line in a model: validate and fn. Its options (table, timestamps, unique...) go in the brackets,
@@ -458,7 +527,7 @@ namespace KScript.Language.Features
             if (line != null && Catalog.GetElement(owner.Name)?.GetAttribute(line.Name) is AttributeInfo a)
             {
                 string what = owner.Name == "model" && KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(line.Name) ? "model setting" : "rule";
-                return new HoverResult($"**{a.Name}** ({what})\n\n{a.Description}{OptionsLine(a)}", line.NameSpan);
+                return new HoverResult($"**{a.Name}** ({what})\n\n{a.Description}{OptionsLine(a)}{DocsLink(owner.Name)}", line.NameSpan);
             }
 
             string text = analysis.Source.Text;
@@ -481,7 +550,7 @@ namespace KScript.Language.Features
             TextSpan span = TextSpan.FromBounds(start, end);
             if (KScript.Runtime.TypeRules.Attributes.Contains(name))
             {
-                return new HoverResult($"**{name}** (rule)\n\n{Catalog.GetElement("field")?.GetAttribute(name)?.Description}", span);
+                return new HoverResult($"**{name}** (rule)\n\n{Catalog.GetElement("field")?.GetAttribute(name)?.Description}{DocsLink("type")}", span);
             }
             return NativeTypes.Get(type)?.Options.Contains(name) == true ? new HoverResult($"**{name}** ({type} option)", span) : null;
         }
