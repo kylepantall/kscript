@@ -11,6 +11,7 @@ namespace KScript.Runtime
                 ("list->intersect", "['tea', 'coffee', 'milk']->intersect(['milk', 'tea'])"),
                 ("list->union", "[1, 2, 3]->union([3, 4])"),
                 ("list->count_by", "['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first())"),
+                ("list->most_common", "[3, 7, 7, 9, 9, 9]->most_common(2)"),
                 ("list->take_while", "[2, 4, 5, 6]->take_while(fn(n) => $n->is_even())"),
                 ("list->skip_while", "[2, 4, 5, 6]->skip_while(fn(n) => $n->is_even())"),
                 ("list->window", "[1, 2, 3, 4]->window(2)"),

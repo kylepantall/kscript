@@ -54,6 +54,25 @@ namespace KScript.Runtime
                 }
                 return counts;
             });
+            p.Method(l, "most_common", "count?: number, by?: fn", "The items that occur most often, most first, each once and as they are (numbers stay numbers): [3, 7, 7, 9, 9, 9]->most_common(2) is [9, 7]. Ties keep list order. Without count, every distinct item. Items match with ==, or by what by: gives for each.", l, (t, c) =>
+            {
+                Func<object, object> key = KeyOf(c, 1);
+                var groups = new List<(object key, object item, int count)>();
+                foreach (object item in L(t))
+                {
+                    object k = key(item);
+                    int at = groups.FindIndex(g => Values.LooseEquals(g.key, k));
+                    if (at < 0) groups.Add((k, item, 1));
+                    else groups[at] = (groups[at].key, groups[at].item, groups[at].count + 1);
+                }
+                int take = groups.Count;
+                if (c.Has(0) && c.Arg(0) != null)
+                {
+                    take = c.Int(0);
+                    if (take < 0) throw c.Error($"->most_common() needs a count of 0 or more, not {take}.", ErrorTypes.Argument);
+                }
+                return groups.OrderByDescending(g => g.count).Take(take).Select(g => g.item).ToList();
+            });
             p.Method(l, "take_while", "fn", "The items from the start for as long as fn(item, index) is true.", l, (t, c) =>
             {
                 var list = L(t);

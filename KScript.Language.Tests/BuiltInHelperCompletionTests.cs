@@ -44,7 +44,7 @@ namespace KScript.Language.Tests
         public void Lists_offer_set_operations_and_windows_but_text_and_maps_do_not()
         {
             List<string> list = Labels("items = [1, 2]\necho $items->‸");
-            foreach (string name in new[] { "difference", "intersect", "union", "count_by", "take_while", "skip_while", "window", "replace_at" })
+            foreach (string name in new[] { "difference", "intersect", "union", "count_by", "most_common", "take_while", "skip_while", "window", "replace_at" })
                 Assert.Contains(name, list);
             Assert.DoesNotContain("case", list);
             List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
