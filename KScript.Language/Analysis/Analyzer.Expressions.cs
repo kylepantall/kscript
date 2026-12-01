@@ -231,6 +231,13 @@ namespace KScript.Language.Analysis
                     CheckNativeOrdering(comparison, region);
                     return;
 
+                case RangeNode range:
+                    foreach (ExprNode part in range.Children.Where(c => c != null))
+                    {
+                        AnalyzeExpr(part, region, scope, ExprContext.Value);
+                    }
+                    return;
+
                 case ChainNode chain:
                     // 0 <= $score < 100: each value once, then each comparison as if written on its own.
                     foreach (ExprNode operand in chain.Operands)

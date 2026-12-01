@@ -478,11 +478,11 @@ namespace KScript.Syntax
         private ExprNode ParseRange()
         {
             ExprNode start = ParseAdditive();
-            if (!Peek().Is(".."))
+            if (!Peek().Is("..") && !Peek().Is("..="))
             {
                 return start;
             }
-            Advance();
+            Token dots = Advance();
             ExprNode end = ParseAdditive();
             ExprNode step = null;
             if (Peek().IsWord("step"))
@@ -490,7 +490,7 @@ namespace KScript.Syntax
                 Advance();
                 step = ParseAdditive();
             }
-            return new RangeNode { Start = start, End = end, Step = step, Span = TextSpan.FromBounds(start.Span.Start, (step ?? end).Span.End) };
+            return new RangeNode { Start = start, End = end, Step = step, Inclusive = dots.Text == "..=", OperatorSpan = dots.Span, Span = TextSpan.FromBounds(start.Span.Start, (step ?? end).Span.End) };
         }
 
         private ExprNode ParseAdditive() => ParseLeftAssociative(ParseTerm, t => t.Kind == TokenKind.Punctuation && OperatorTable.IsAtLevel(t.Text, OperatorTable.SumLevel) ? t.Text : null);
