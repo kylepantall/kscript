@@ -1238,7 +1238,7 @@ public sealed class QueueTests : StorageFixture
         Assert.Contains("<job name=\"Hello\" queue=\"mail\" tries=\"2\" description=\"Says hello.\">", xml);
         Assert.Contains("<do>Hello(who: 'Joan')->dispatch()</do>", xml);
         string back = ScriptConverter.ToCode(MarkupParser.Parse(new SourceText(xml), DocumentKind.Script, "x.ks.xml")).Text;
-        Assert.Contains("job Hello(queue: \"mail\", tries: 2) {", back);
+        Assert.Contains("job Hello(queue: 'mail', tries: 2) {", back);
         Assert.Contains("Hello(who: 'Joan')->dispatch()", back);
         Assert.Contains("Hello(who: 'Ann')->run()", back);
 

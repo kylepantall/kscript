@@ -92,7 +92,7 @@ public sealed class ConvertCommandTests : IDisposable
 
         string named = Path.Combine(dir, "named.kscript");
         Assert.Equal(0, Run(xml, "--out", named).Code);
-        Assert.Equal("echo \"hi\"\n", File.ReadAllText(named));
+        Assert.Equal("echo 'hi'\n", File.ReadAllText(named));
         Assert.Equal(1, Run(xml, "--out", named).Code);
         Assert.Equal(0, Run(xml, "--out", named, "--force").Code);
         Assert.Equal(0, Run(xml, "--out", named, "-f").Code);
@@ -100,7 +100,7 @@ public sealed class ConvertCommandTests : IDisposable
         // --syntax kscript converts only the XML scripts in a folder (tests too); --syntax xml only the .kscript files.
         var toCode = Run(dir, "--syntax", "kscript", "--stdout");
         Assert.Equal(0, toCode.Code);
-        Assert.Equal("echo \"hi\"\necho \"t\"\n", toCode.Out);
+        Assert.Equal("echo 'hi'\necho 't'\n", toCode.Out);
         var toXml = Run(dir, "--syntax", "xml", "--stdout");
         Assert.Contains("<echo>b</echo>", toXml.Out);
         Assert.Contains("<echo>hi</echo>", toXml.Out);

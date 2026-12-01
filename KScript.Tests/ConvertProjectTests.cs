@@ -142,7 +142,7 @@ public sealed class ConvertProjectTests : IDisposable
         Assert.Contains("only=\"index, show\"", back);
 
         // An element nothing is known about: its values are text.
-        Assert.Contains("use: \"log, cors, throttle:30\"", ScriptConverter.Convert(xml, "routes.ks.xml", elements: _ => null).Text);
+        Assert.Contains("use: 'log, cors, throttle:30'", ScriptConverter.Convert(xml, "routes.ks.xml", elements: _ => null).Text);
     }
 
     [Theory]
@@ -168,7 +168,7 @@ public sealed class ConvertProjectTests : IDisposable
     public void EndOfLineCommentsStayOnTheirLine()
     {
         var code = ScriptConverter.Convert("<kscript>\n  <let name=\"count\" value=\"0\" />   <!-- declare -->\n  <!-- own line -->\n  <echo>x</echo>\n</kscript>", "x.ks.xml");
-        Assert.Equal("count = 0 // declare\n// own line\necho \"x\"\n", code.Text);
+        Assert.Equal("count = 0 // declare\n// own line\necho 'x'\n", code.Text);
 
         var xml = ScriptConverter.Convert("count = 0 // declare\nif true {\n  echo \"x\" // a -- b\n} // end\n// own line\necho \"y\"\n", "x.kscript");
         Assert.Equal("<kscript>\n  <let name=\"count\" value=\"0\" /> <!-- declare -->\n  <if true>\n    <echo>x</echo> <!-- a - - b -->\n  </if> <!-- end -->\n  <!-- own line -->\n  <echo>y</echo>\n</kscript>\n", xml.Text);
@@ -181,7 +181,7 @@ public sealed class ConvertProjectTests : IDisposable
         Write("tests/m.test.ks.xml", "<kscript>\n  <import path=\"../lib/m.ks.xml\" />\n  <describe name=\"double\">\n    <test name=\"doubles\">\n      <expect value=\"@double(2)\" equals=\"4\" />\n    </test>\n  </describe>\n</kscript>");
         Assert.Equal(0, Convert(dir).Code);
         string test = Read("tests/m.test.kscript");
-        Assert.Contains("describe(name: \"double\") {", test);
+        Assert.Contains("describe(name: 'double') {", test);
 
         File.Delete(Path.Combine(dir, "tests", "m.test.ks.xml"));
         var output = new StringWriter();

@@ -42,7 +42,7 @@ public class OldSpellingTests
         // Timestamps and soft deletes are mixins
         { "import KScript.Data\nmodel User(timestamps, soft_deletes) {\n  name: string\n}\necho \"ok\"\n", "is now the Timestamps mixin", "import KScript.Data\nmodel User extends [Timestamps, SoftDeletes] {\n  name: string\n}\necho \"ok\"\n", "ok\n" },
         // Text is quoted, and a function is @name
-        { "import KScript.Terminal\ndetail(name: People) \"2\"\n", "name: \"People\"", "import KScript.Terminal\ndetail(name: \"People\") \"2\"\n", null },
+        { "import KScript.Terminal\ndetail(name: People) \"2\"\n", "name: 'People'", "import KScript.Terminal\ndetail(name: 'People') \"2\"\n", null },
         { "fn job() {\n  echo \"x\"\n}\nspawn(fn: job)\n", "Write @job", "fn job() {\n  echo \"x\"\n}\nspawn(fn: @job)\n", null },
     };
 
