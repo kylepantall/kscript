@@ -69,6 +69,17 @@ public sealed class DotMemberTests
     [InlineData("echo '2026-01-01'->to_date()->is_new_year()", "true\n")]
     public void Inside_a_method_the_dot_is_the_records_own_member(string code, string output) => Assert.Equal(output, Run(code));
 
+    [Theory]
+    [InlineData("rows = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }]\nfor account in $rows {\n  echo \"{.id} {.name->upper()}\"\n}", "1 A\n2 B\n")]
+    [InlineData("rows = [{ id: 1, tags: ['x', 'y'] }]\nfor row in $rows {\n  for tag in .tags {\n    echo \"{.id} {$tag}\"\n  }\n}", "1 x\n1 y\n")]
+    [InlineData("rows = [{ id: 1, tags: [{ label: 'x' }] }]\nfor row in $rows {\n  for tag in .tags {\n    echo \"{.id} {.label}\"\n  }\n}", "1 x\n")]
+    [InlineData("rows = [{ name: 'a' }]\nfor row in $rows {\n  .name = 'b'\n  .seen = true\n}\necho \"{$rows[0].name} {$rows[0].seen}\"", "b true\n")]
+    [InlineData("rows = [{ id: 1 }]\nfor row in $rows {\n  echo @paint(color: .red)\n}", "painted red\n")]
+    [InlineData("rows = [{ name: 'a' }, { name: 'b' }]\nfor row in $rows {\n  echo $rows->map(.name)\n}", "a, b\na, b\n")]
+    [InlineData("for d in ['2026-01-05'->to_date()] {\n  echo .year\n}", "2026\n")]
+    [InlineData("type Shelf {\n  title: string\n  books: list = [{ name: 'b1' }]\n  fn show() {\n    for book in .books {\n      echo \"{.name} on {.title}\"\n    }\n  }\n}\nShelf(title: 'S')->show()", "b1 on S\n")]
+    public void In_a_for_loop_the_dot_reads_the_innermost_item_that_has_it(string code, string output) => Assert.Equal(output, Run(code));
+
     [Fact]
     public void A_function_slot_reads_each_items_field() =>
         Assert.Equal("b, a\n", Run("people = [{ name: 'a', age: 3 }, { name: 'b', age: 1 }]\necho $people->sort(by: .age)->map(.name)"));

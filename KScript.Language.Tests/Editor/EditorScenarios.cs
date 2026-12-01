@@ -112,9 +112,31 @@ namespace KScript.Language.Tests.Editor
             Script("own-field-whole-record-kept", DotNote + "  fn me() => $this‸\n}", ReportsNoErrors()),
             Script("own-field-binding-kept", "import KScript.UI\n\ntype Panel extends Component {\n  open: bool\n\n  fn render(window) {\n    Button(toggle: $open‸) \"Toggle\"\n  }\n}", DoesNotReport("KS6012")),
             Script("own-field-outside-methods-kept", "type Span2 {\n  start: int\n  end: int\n  validate: $end > $start‸, 'ends after it starts'\n}", DoesNotReport("KS6012")),
+            // In a for loop .name reads the item: the innermost that has it, then the record. The slot is still tried first.
+            Script("dot-loop-item-is-clean", DotRows + "for row in $rows {\n  echo .id‸\n}", Expect.All(ReportsNoErrors(), DoesNotReport("KS6003"))),
+            Script("dot-loop-item-typo", DotRows + "for row in $rows {\n  echo .nmae‸\n}", ReportsError("Row has no field 'nmae'")),
+            Script("dot-loop-item-chain-typo", DotRows + "for row in $rows {\n  echo .nmae‸->upper()\n}", ReportsError("Row has no field 'nmae'")),
+            Script("dot-loop-item-offered", DotRows + "for row in $rows {\n  echo .‸\n}", Expect.All(Completes("id", "name", "tags"), CompletesNone("draft"))),
+            Script("dot-loop-item-after-typing", DotRows + "for row in $rows {\n  echo .‸\n}", ShowsAfterTyping(".", "id", "name", "tags")),
+            Script("dot-loop-item-partial", DotRows + "for row in $rows {\n  echo .na‸\n}", ShowsFirst(null, "name")),
+            Script("dot-loop-item-set", DotRows + "for row in $rows {\n  .name = 'b'‸\n}", ReportsNoErrors()),
+            Script("dot-loop-item-set-typo", DotRows + "for row in $rows {\n  .nmae‸ = 'b'\n}", ReportsError("Row has no field 'nmae'")),
+            Script("dot-loop-item-in-a-map", DotRows + "fn keep(m: map) => $m\nfor row in $rows {\n  echo @keep({ id: .id‸, name: .name })\n}", ReportsNoErrors()),
+            Script("dot-nested-loop-outer-item", DotRows + "for row in $rows {\n  for tag in .tags {\n    echo \"{.label} {.id‸}\"\n  }\n}", ReportsNoErrors()),
+            Script("dot-nested-loop-offers-inner-first", DotRows + "for row in $rows {\n  for tag in .tags {\n    echo .‸\n  }\n}", Expect.All(ShowsFirst(null, "label"), Completes("label", "id", "name"))),
+            Script("dot-nested-loop-typo", DotRows + "for row in $rows {\n  for tag in .tags {\n    echo .lable‸\n  }\n}", ReportsError("Tag has no field 'lable'")),
+            Script("dot-loop-slot-first", DotMark + DotRows + "for row in $rows {\n  echo @mark(s: .draft‸)\n}", Expect.All(ReportsNoErrors(), Hovers("Status.draft"))),
+            Script("dot-loop-slot-offers-values", DotMark + DotRows + "for row in $rows {\n  echo @mark(s: .‸)\n}", CompletesOnly(StatusValues)),
+            Script("dot-loop-item-function-slot", DotRows + "for row in $rows {\n  echo .tags->map(.label‸)\n}", ReportsNoErrors()),
+            Script("dot-loop-in-a-method-item-then-record", DotRows + DotNote + "  fn list(rows: Row[]) {\n    for row in $rows {\n      echo \"{.id} {.text‸}\"\n    }\n  }\n}", ReportsNoErrors()),
+            Script("dot-loop-in-a-method-offers-both", DotRows + DotNote + "  fn list(rows: Row[]) {\n    for row in $rows {\n      echo .‸\n    }\n  }\n}", Expect.All(ShowsFirst(null, "id"), Completes("id", "name", "text", "status", "list"))),
+            Script("own-field-in-loop-with-the-same-name", DotRows + "type Board {\n  name: string\n\n  fn list(rows: Row[]) {\n    for row in $rows {\n      echo $name‸\n    }\n  }\n}", Expect.All(ReportsError("Write $this.name for the record's own field"), Offers("Change to $this.name"))),
+            Script("own-field-in-loop-without-the-name", DotRows + DotNote + "  fn list(rows: Row[]) {\n    for row in $rows {\n      echo $text‸\n    }\n  }\n}", Offers("Change to .text")),
+            Script("dot-while-loop-has-no-item", "n = 0\nwhile $n < 3 {\n  echo .id‸\n  n += 1\n}", ReportsError("Write it on a value, such as $row.id")),
             Script("dot-after-a-value-is-a-field", "s = Status.draft\necho $s == .draft\np = { name: 'a' }\necho $p.‸", CompletesNone("draft", "published")),
         };
 
+        private const string DotRows = "type Tag {\n  label: string\n}\n\ntype Row {\n  id: int\n  name: string\n  tags: Tag[] = []\n}\n\nrows: Row[] = [Row(id: 1, name: 'a')]\n";
         private const string DotMark = "fn mark(s: Status): string => $s\n";
         private const string DotNote = "type Note {\n  text: string = ''\n  status: Status = .draft\n  count: int = 0\n\n";
 
