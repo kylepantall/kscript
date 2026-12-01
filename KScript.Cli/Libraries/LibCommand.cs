@@ -503,7 +503,7 @@ namespace KScript.Cli
 
         private static string EntryFor(string stage, List<string> scripts, LibraryManifest manifest)
         {
-            if (manifest != null)
+            if (manifest?.Entry != null)
             {
                 // Match the archive spelling even when the current filesystem ignores case.
                 if (!scripts.Contains(manifest.Entry, StringComparer.Ordinal))
@@ -511,7 +511,12 @@ namespace KScript.Cli
                 CheckDestination(stage, Path.Combine(stage, manifest.Entry));
                 return manifest.Entry;
             }
-            return scripts.OrderBy(s => s == "index.kscript" ? 0 : s == "index.ks.xml" ? 1 : 2).ThenBy(s => s.Count(c => c == '/')).ThenBy(s => s, StringComparer.Ordinal).FirstOrDefault()
+            // No library.entry: main.kscript or index.kscript at the top, as for every entry script.
+            if (EntryScript.Pick(scripts) is string named) return named;
+            if (manifest != null)
+                throw new InvalidDataException($"kscript.json: the library has no library.entry and no {EntryScript.NamesText} at its top level.");
+            // An older library with no manifest: its shallowest script.
+            return scripts.OrderBy(s => s.Count(c => c == '/')).ThenBy(s => s, StringComparer.Ordinal).FirstOrDefault()
                 ?? throw new InvalidDataException("The selected library contains no .kscript or .ks.xml files.");
         }
     }

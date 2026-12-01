@@ -179,6 +179,29 @@ public sealed class LibraryRestoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData(new[] { "main.kscript", "index.kscript", "src/other.kscript" }, "main.kscript")]
+    [InlineData(new[] { "index.kscript", "src/main.kscript" }, "index.kscript")]
+    [InlineData(new[] { "src/main.kscript" }, null)]
+    public void A_manifest_without_library_entry_installs_its_main_or_index_script(string[] scripts, string expected)
+    {
+        const string source = "https://github.com/orimovo/client-suite";
+        File.WriteAllText(Config(root), JsonSerializer.Serialize(new { libraries = new { roots = new { source, commit = Pin } } }));
+        string archive = $"https://codeload.github.com/orimovo/client-suite/zip/{Pin}";
+        github.Routes[archive] = Archive(new[] { ("kscript.json", """{"name":"roots","library":{"version":"1.0.0"}}""") }
+            .Concat(scripts.Select(s => (s, "fn root() => 7"))).ToArray());
+        var result = Run(root, "restore");
+        if (expected == null)
+        {
+            Assert.NotEqual(0, result.Code);
+            Assert.Contains("no library.entry and no main.kscript", result.Error);
+            return;
+        }
+        Assert.True(result.Code == 0, result.Error);
+        var receipt = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "lib", "roots", ".kscript-lib.json")));
+        Assert.Equal(expected, (string)receipt["entry"]);
+    }
+
+    [Theory]
     [InlineData("orimovo/publisher-tools", false)]
     [InlineData("another-owner/publisher-tools", true)]
     public void TheQualifiedNameOfAManifestBackedRootCanBeInstalledAndReused(string repository, bool register)

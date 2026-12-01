@@ -659,11 +659,11 @@ public sealed class CompileTests : IDisposable
         string runtime = RuntimeFile("kscript", ElfHost());
         Write("empty/notes.txt", "");
         Directory.SetCurrentDirectory(Path.Combine(dir, "empty"));
-        Assert.Contains("Which script?", Compile(Env(current: runtime)).Err);
+        Assert.Contains("There is no script to compile", Compile(Env(current: runtime)).Err);
         Assert.Contains("no script or folder", Compile(Env(current: runtime), "missing.ks.xml").Err);
 
         Write("p1/kscript.json", """{ "app": { "main": "gone.ks.xml" } }""");
-        Assert.Contains("app.main: there is no script", Compile(Env(current: runtime), Path.Combine(dir, "p1")).Err);
+        Assert.Contains("app.main in kscript.json names gone.ks.xml", Compile(Env(current: runtime), Path.Combine(dir, "p1")).Err);
 
         Write("p2/kscript.json", """{ "app": { "main": "a.ks.xml", "icon": "gone.png" }, "nonsense": 1 }""");
         Write("p2/a.ks.xml", "<kscript />");

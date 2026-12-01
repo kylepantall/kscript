@@ -60,14 +60,14 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] <script> [script arguments]",
-                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out.",
+            new CliCommand("run", "kscript [run] [--env name] [script-or-folder] [script arguments]",
+                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript.",
                 new[]
                 {
                     O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
                     O("--debug", "Show the .NET exception and stack trace behind an error (also KSCRIPT_DEBUG=1). Works with every command."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging).")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging).")), "language") { Group = "run" },
             new CliCommand("check", "kscript check [file-or-folder]... [--fix] [--all] [--warnings-as-errors] [--output text|json]",
                 "Check scripts and pages without running them (no path: the current project).",
                 new[]
@@ -265,7 +265,7 @@ namespace KScript
                     O("--runtime file", "A kscript release binary or archive for the target, instead of downloading one."),
                     O("--to exe", "What to make: exe, a program, is the default and the only choice so far."),
                 },
-                Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. A project without app.main but with pages compiles to a program that serves the site." },
+                Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. Without app.main, a project with pages compiles to a program that serves the site, and any other compiles its main.kscript (or index.kscript)." },
             new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list",
                 "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, mail, page, component, stylesheet, model, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
                 new[]

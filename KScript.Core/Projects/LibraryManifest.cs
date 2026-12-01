@@ -4,7 +4,8 @@ using KScript.Runtime;
 
 namespace KScript.Projects;
 
-/// <summary>The installable library declared by a kscript.json, independent of the consuming project's settings.</summary>
+/// <summary>The installable library declared by a kscript.json, independent of the consuming project's settings.
+/// <see cref="Entry"/> is null when kscript.json leaves it out: the library's main.kscript or index.kscript is then its entry.</summary>
 public sealed record LibraryManifest(string Name, string Version, string Entry, IReadOnlyList<string> Packages)
 {
     public static LibraryManifest Load(string path)
@@ -37,7 +38,7 @@ public sealed record LibraryManifest(string Name, string Version, string Entry, 
             throw new ProjectConfigException("kscript.json must contain an object.");
         if (!root.TryGetProperty("library", out var library)) return null;
         if (library.ValueKind != JsonValueKind.Object)
-            throw new ProjectConfigException("library must contain an entry and a version.");
+            throw new ProjectConfigException("library must contain a version, and an entry unless it is main.kscript or index.kscript.");
         foreach (var property in library.EnumerateObject())
             if (property.Name is not ("entry" or "version"))
                 throw new ProjectConfigException($"Unknown library setting '{property.Name}'. Expected entry or version.");
@@ -46,9 +47,10 @@ public sealed record LibraryManifest(string Name, string Version, string Entry, 
         if (!Regex.IsMatch(name, @"\A[A-Za-z0-9][A-Za-z0-9._-]*\z") || !LibraryDependency.IsSafePathComponent(name))
             throw new ProjectConfigException("A library name must be a portable folder name starting with a letter or digit and using only letters, digits, dots, hyphens and underscores.");
 
-        string entry = Required(library, "entry", "library.entry");
-        if (!entry.Split('/').All(LibraryDependency.IsSafePathComponent) ||
-            !(entry.EndsWith(".kscript", StringComparison.OrdinalIgnoreCase) || entry.EndsWith(".ks.xml", StringComparison.OrdinalIgnoreCase)))
+        // Without library.entry, the library's main.kscript or index.kscript is its entry (EntryScript.Pick, when installed).
+        string entry = library.TryGetProperty("entry", out _) ? Required(library, "entry", "library.entry") : null;
+        if (entry != null && (!entry.Split('/').All(LibraryDependency.IsSafePathComponent) ||
+            !(entry.EndsWith(".kscript", StringComparison.OrdinalIgnoreCase) || entry.EndsWith(".ks.xml", StringComparison.OrdinalIgnoreCase))))
             throw new ProjectConfigException("library.entry must be a relative .kscript or .ks.xml path inside the library.");
 
         string version = Required(library, "version", "library.version");
