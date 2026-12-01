@@ -72,7 +72,7 @@ public sealed class EntryScriptTests : IDisposable
 
         string tool = Write("tools/report.kscript", "echo 'report'");
         var project = ProjectConfig.Parse("""{ "app": { "main": "tools/report.kscript" } }""", Path.Combine(dir, "kscript.json"));
-        Assert.Equal(tool, EntryScript.Find(Path.Combine(dir, "tools"), project));
+        Assert.Equal(Path.GetFullPath(tool), EntryScript.Find(Path.Combine(dir, "tools"), project));
 
         var broken = ProjectConfig.Parse("""{ "app": { "main": "tools/typo.kscript" } }""", Path.Combine(dir, "kscript.json"));
         var error = Assert.Throws<EntryScriptException>(() => EntryScript.Find(dir, broken));
