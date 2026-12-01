@@ -542,7 +542,7 @@ namespace KScript.Syntax.Markup
             string doc = TakeDoc();
             if (!Lexer.IsIdentStart(text[pos]))
             {
-                Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, "A type holds one field per line, such as name: string.");
+                Error(new TextSpan(pos, 1), DiagnosticCodes.MarkupSyntax, DeclarationBlocks.NotAMember(BlockOf(parent)));
                 while (pos < text.Length && text[pos] != '\n' && text[pos] != ';' && text[pos] != '}')
                 {
                     pos++;

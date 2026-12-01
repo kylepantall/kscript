@@ -261,7 +261,15 @@ namespace KScript.Queueing
         }
 
         /// <summary>The functions a job may declare: handle does the work, failed runs when it gives up, middleware runs around each attempt.</summary>
-        public static readonly IReadOnlyList<string> JobFunctions = new[] { "handle", "failed", "middleware" };
+        public static readonly IReadOnlyList<(string Name, string Snippet, string Description)> JobFunctionHelp = new[]
+        {
+            ("handle", "fn handle() {\n\t$0\n}", "Does the job's work, with its fields as variables. An error makes the queue try it again, up to its tries."),
+            ("failed", "fn failed(err) {\n\t$0\n}", "Runs once, after the last try has failed, with a JobFailed error whose cause is what the last try threw."),
+            ("middleware", "fn middleware() => [$0]", "Lists the middleware that runs around each attempt, such as @rate_limited('crm', limit: 10, per: 1m)."),
+        };
+
+        /// <summary>The names of <see cref="JobFunctionHelp"/>.</summary>
+        public static readonly IReadOnlyList<string> JobFunctions = JobFunctionHelp.Select(f => f.Name).ToArray();
 
         /// <summary>The words for any other function inside a job.</summary>
         public static string NotAJobFunction(string name) => $"A job has three functions, handle, failed and middleware, not {name}. Put helpers outside the job.";
