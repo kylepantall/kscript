@@ -234,6 +234,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a list, a map | `->sort_by(fn, desc)` | `->sort(by: fn, order: desc)` |
 | a list | `->max_by(fn)`, `->min_by(fn)`, `->unique_by(fn)` | `->max(by: fn)`, `->min(by: fn)`, `->unique(by: fn)` |
 | a list | `->reduce(fn)` with no initial value started from `null` | the first item is the first total, as `->scan()` does: `[3, 5, 2]->reduce(fn(total, n) => $total + $n)` is `10` |
+| a map | `->reduce(fn)` with no initial value started from `null` | the first value is the first total, as for a list: `{ apples: 3, pears: 5 }->reduce(fn(total, n) => $total + $n)` is `8` |
 | a list | `->most_common(count?)` | `->common(count?)`, or `->common(count?, least)` for the rarest first |
 | json | `->parse()` | `->json()` |
 

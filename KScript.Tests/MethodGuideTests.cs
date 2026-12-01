@@ -16,7 +16,7 @@ namespace KScript.Tests;
 public class MethodGuideTests
 {
     /// <summary>The types whose guide must cover every built-in method.</summary>
-    public static readonly string[] Covered = { "list", "string" };
+    public static readonly string[] Covered = { "list", "map", "number", "string" };
 
     public static IEnumerable<object[]> Types() => Covered.Select(t => new object[] { t });
 
