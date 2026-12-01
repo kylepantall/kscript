@@ -236,7 +236,6 @@ namespace KScript.Language.Analysis
                     {
                         AnalyzeExpr(part, region, scope, ExprContext.Value);
                     }
-                    CheckInclusiveRange(range, region);
                     return;
 
                 case ChainNode chain:

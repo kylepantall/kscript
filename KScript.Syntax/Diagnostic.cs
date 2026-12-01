@@ -249,9 +249,6 @@ namespace KScript.Syntax
         /// <summary><c>-2 ** 2</c>: the power is worked out before the minus, so it is -4. Brackets say which is meant.</summary>
         public const string MinusBeforePower = "KS6023";
 
-        /// <summary><c>1..$count + 1</c>, a range that adds one to its end to take it in, which <c>1..=$count</c> says.</summary>
-        public const string PreferInclusiveRange = "KS6024";
-
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

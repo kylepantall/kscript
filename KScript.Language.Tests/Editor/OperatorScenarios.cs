@@ -121,8 +121,6 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-inclusive-clean", $"for day in 1{b}..={a}$hours {{\n  echo $day\n}}‸", ReportsNoErrors());
                 yield return Script($"{id}-inclusive-hover", $"echo 1{b}‸..={a}10 step 3", Hovers("Here: 1 to 10, 4 values"));
                 yield return Script($"{id}-exclusive-hover", $"echo 1{b}‸..{a}10 step 3", Hovers("Here: 1 to 7, 3 values"));
-                yield return Script($"{id}-plus-one", $"for day in 1{b}..‸{a}$hours + 1 {{\n  echo $day\n}}",
-                    Expect.All(Reports("KS6024", message: $"Write 1{b}..={a}$hours"), Offers("Use ..=")));
             }
             foreach (EditorScenario split in Splits("..=", (left, right) => $"echo 1 {left} {right}‸ 10"))
             {
@@ -193,15 +191,12 @@ namespace KScript.Language.Tests.Editor
             Script("op-chain-durations", "echo 0m < 90m <= 2h‸", ReportsNoErrors()),
             Script("op-chain-in", "echo $hours < 3 in [true]‸", ReportsNoErrors()),
             Script("op-chain-between-gone", "echo $minutes->betw‸een(1, 200)", ReportsError("1 <= $n <= 10")),
-            // ..= takes in the end; the + 1 way of writing it is KS6024, but only where the two agree.
+            // ..= takes in the end; like .., it counts down when the end is below the start.
             Script("op-range-hover-empty", "echo 5 ‸..= 1 step 1", Hovers("This range is empty")),
             Script("op-range-hover-one", "echo 3 ‸..= 3", Hovers("Here: just 3")),
             Script("op-range-hover-down", "echo 5 ‸..= 1", Hovers("Here: 5 to 1, 5 values")),
+            Script("op-range-hover-down-to-zero", "echo 1 ‸..= 0", Hovers("Here: 1 to 0, 2 values")),
             Script("op-range-hover-fraction", "echo 0 ‸..= 1 step 0.1", Hovers("Here: 0 to 1, 11 values")),
-            Script("op-range-plus-one-bracketed", "echo 0..($hours + 1)‸", Expect.All(Reports("KS6024", message: "Write 0..=$hours"), Offers("Use ..="))),
-            Script("op-range-plus-one-step", "echo 0..$hours + 1 step 2‸", DoesNotReport("KS6024")),
-            Script("op-range-plus-one-fraction", "echo 0.5..$hours + 1‸", DoesNotReport("KS6024")),
-            Script("op-range-plus-two", "echo 0..$hours + 2‸", DoesNotReport("KS6024")),
             Script("op-range-dates", "start = '2026-12-01'->to_date()\nweek = $start..=$start + 6d\necho $week->count()‸", ReportsNoErrors()),
             // ->bits(): one step on a whole number's bits.
             Script("op-bits-clean", "mask = $minutes->bits(and: 12)\nflags = $mask->bits(shift: -2)->bits(invert)\necho $flags‸", ReportsNoErrors()),
