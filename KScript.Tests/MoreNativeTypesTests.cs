@@ -116,7 +116,7 @@ public class MoreNativeTypesTests
     [InlineData("m: mime = 'application/vnd.api+json; charset=utf-8'\necho \"{ $m.main_type } { $m.subtype } { $m.essence } { $m.params.charset } { $m->is('application/*') } { $m->is('text/*') }\"", "application vnd.api+json application/vnd.api+json utf-8 true false")]
     [InlineData("h: hex = 'ff80'\necho \"{ $h.bytes } { $h->to_number() } { $h->upper() }\"", "2 65408 FF80")]
     [InlineData("b = 'hello world'->to_base64()\necho \"{ $b } { $b->decode() } { $b.bytes } { '??>'->to_base64(url: true) }\"", "aGVsbG8gd29ybGQ= hello world 11 Pz8-")]
-    [InlineData("j: json = '{ \"a\": [1, 2] }'\necho \"{ $j->json().a[1] }\"", "2")]
+    [InlineData("j: json = '{ \"a\": [1, 2] }'\necho \"{ $j->convert(from: json).a[1] }\"", "2")]
     [InlineData("p: phone = '+44 7700 900123'\necho \"{ $p.country_code } { $p.national } { $p->tel() }\"", "44 7700900123 tel:+447700900123")]
     [InlineData("c: country = 'de'\necho \"{ $c.name } { $c.alpha3 } { $c.currency } { $c.flag }\"", "Germany DEU EUR 🇩🇪")]
     [InlineData("c: currency = 'GBP'\necho \"{ $c.name } { $c.symbol } { $c.digits } { $c->format(1234.5) }\"", "British Pound £ 2 £1,234.50")]
@@ -129,7 +129,7 @@ public class MoreNativeTypesTests
     [InlineData("c: color = '#ff8800'\necho \"{ $c->rgb().g } { $c->mix('#0000ff') } { $c->lighten(0.5) } { $c->darken() } { $c.luminance } { $c->contrast_ratio('white') }\"", "136 #804480 #ffc480 #cc6d00 0.3887 2.39")]
     [InlineData("c: color = 'rgb(255 0 0 / 0.5)'\necho \"{ $c } { $c->hex() } { $c->css() } { $c->rgb().a }\"", "#ff000080 #ff0000 rgb(255 0 0 / 0.5) 0.5")]
     [InlineData("i: iban = 'GB82WEST12345698765432'\necho \"{ $i.country } { $i.country.name } { $i->formatted() } { $i.bban }\"", "GB United Kingdom GB82 WEST 1234 5698 7654 32 WEST12345698765432")]
-    [InlineData("c: card = '5555 5555 5555 4444'\necho \"{ $c } { $c.last4 } { $c.brand } { $c->reveal() } { { card: $c }->to_json() }\"", "•••• 4444 4444 mastercard 5555555555554444 {\"card\":\"•••• 4444\"}")]
+    [InlineData("c: card = '5555 5555 5555 4444'\necho \"{ $c } { $c.last4 } { $c.brand } { $c->reveal() } { { card: $c }->convert(to: json) }\"", "•••• 4444 4444 mastercard 5555555555554444 {\"card\":\"•••• 4444\"}")]
     public void EachTypeHasMethodsOfItsOwn(string code, string expected)
     {
         Assert.Equal(expected, Code(code));
@@ -226,7 +226,7 @@ public class MoreNativeTypesTests
     {
         Assert.Equal("example.com", Code("type Link { href: url }\nl = Link({ href: 'https://example.com' })\necho $l.href.host"));
         Assert.Contains("$.href: needs a url", Fails("type Link { href: url }\nl = Link({ href: 'nope' })\necho 1"));
-        Assert.Equal("\"https://example.com/\"", Code("u: url = 'https://example.com/'\necho $u->to_json()"));
+        Assert.Equal("\"https://example.com/\"", Code("u: url = 'https://example.com/'\necho $u->convert(to: json)"));
     }
 
     [Fact]

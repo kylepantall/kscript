@@ -376,7 +376,7 @@ public class CodeFormatTests
         Assert.Equal("kscript has 12 stars, size m\n", Run(
             "enum Size { s, m }\n"
             + "type Repo {\n  name: string\n  stars: int from stargazers_count\n  size: Size = 'm'\n}\n"
-            + "r = '{\"name\": \"kscript\", \"stargazers_count\": 12}'->json(as: Repo)\n"
+            + "r = '{\"name\": \"kscript\", \"stargazers_count\": 12}'->convert(from: json, as: Repo)\n"
             + "echo \"{ $r.name } has { $r.stars } stars, size { $r.size }\""));
     }
 

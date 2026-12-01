@@ -128,7 +128,7 @@ repo = ```<Repo>
 - `csv` produces a `csv` value: CSV text that is checked where it is written, read with `->rows()` and `->column()`. See [CSV](types.md#csv).
 - `text` and `string` produce plain strings. Existing `html`, `xml`, `css`, `scss`, `ks.css`, `ks.scss`, `js`, `javascript`, `ts`, `typescript`, `json`, `jsonc`, `sql`, `yaml` and `yml` fences also produce strings in expressions. A typed component return uses the tag to choose its renderer.
 - VS Code highlights known fence languages in place. A compatible editor formatter can format a fence during **Format Document**. Use `text` or `string` for literal text that should keep its spacing.
-- A type in angle brackets parses the block: `` ```<json> `` is the parsed JSON, and `` ```<Repo> `` maps it onto a `type`, with the same checks (and `Shape` errors) as `->json(as: Repo)`.
+- A type in angle brackets parses the block: `` ```<json> `` is the parsed JSON, and `` ```<Repo> `` maps it onto a `type`, with the same checks (and `Shape` errors) as `->convert(from: json, as: Repo)`.
 - As an element's text (after `echo`, `Paragraph`, `Math`, ...) a block is the same as `"text"`: `{ }` interpolates where the element interpolates, and `Math` keeps its braces. No escapes apply inside a block.
 - Code can carry on after the closing fence on the same line: `` ``` ) `` or `` ```->trim() ``.
 

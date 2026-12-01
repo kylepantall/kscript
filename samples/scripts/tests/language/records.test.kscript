@@ -45,7 +45,8 @@ test(name: 'assigning a convertible field keeps the declared field type') {
 }
 
 test(name: 'mapping a list checks every row and preserves its order') {
-  people: Account[] = '[{"name":"Lin"},{"name":"Bo"}]'->json(as: Account)
+  people: Account[] = '[{"name":"Lin"},{"name":"Bo"}]'
+    ->convert(from: json, as: Account)
   expect($people->map(->label()), equals: ['LIN', 'BO'])
 }
 

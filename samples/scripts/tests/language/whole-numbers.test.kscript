@@ -49,11 +49,11 @@ describe(name: 'Whole numbers') {
       same: '12345678901234567890'
     )
     expect(
-      { id: 12345678901234567890 }->to_json(),
+      { id: 12345678901234567890 }->convert(to: json)->to_string(),
       same: '{"id":12345678901234567890}'
     )
     expect(
-      '[12345678901234567890]'->json()->first()->to_string(),
+      '[12345678901234567890]'->convert(from: json)->first()->to_string(),
       same: '12345678901234567890'
     )
     expect((2 ** 70)->is_even(), same: true)

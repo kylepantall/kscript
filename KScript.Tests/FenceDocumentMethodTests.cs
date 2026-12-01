@@ -18,8 +18,8 @@ public sealed class FenceDocumentMethodTests : DocumentFixture
     public void A_markdown_fence_renders_like_a_document()
     {
         string output = Run(Fences + """
-            echo @notes()->html()->contains('<em>soon</em>')
-            echo @notes()->latex()->contains('\emph{soon}')
+            echo @notes()->convert(to: html)->contains('<em>soon</em>')
+            echo @notes()->convert(to: latex)->contains('\emph{soon}')
             echo @notes()->words()
             echo @notes()->pages()
             @notes()->save('notes.pdf')
@@ -41,8 +41,8 @@ public sealed class FenceDocumentMethodTests : DocumentFixture
         Assert.Equal("\\section{Final}", Read("paper.tex"));
         Assert.Equal("\\section{Draft}", Read("copy.tex"));
         string output = Run(Fences + """
-            echo @paper()->html()->contains('Draft')
-            echo @paper()->markdown()
+            echo @paper()->convert(to: html)->contains('Draft')
+            echo @paper()->convert(to: markdown)
             echo @paper()->words()
             @paper()->save('paper.pdf')
             @paper()->save('paper.docx')
@@ -75,7 +75,7 @@ public sealed class FenceDocumentMethodTests : DocumentFixture
                 ```
             }
 
-            echo $doc->markdown()
+            echo $doc->convert(to: markdown)
             """);
         Assert.Contains("Draft", output);
         Assert.Contains("From a file", output);

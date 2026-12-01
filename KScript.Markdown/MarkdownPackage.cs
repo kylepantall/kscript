@@ -88,7 +88,7 @@ namespace KScript.Markdown
         }
     }
 
-    /// <summary>KScript.Markdown: <c>@markdown(text)</c>, <c>@read_markdown(path)</c> and <c>->markdown()</c>.</summary>
+    /// <summary>KScript.Markdown: <c>@markdown(text)</c>, <c>@read_markdown(path)</c> and <c>->convert(from: markdown, to: html)</c>.</summary>
     public sealed class MarkdownPackage : KScriptPackage
     {
         public override string Name => "KScript.Markdown";
@@ -102,7 +102,8 @@ namespace KScript.Markdown
             p.Command("read_markdown", "path", "Reads a Markdown file: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Relative paths are from the script's folder.", KType.Map,
                 c => MarkdownText.Document(KScript.Runtime.Dependencies.DependencyTrace.ReadText(c.Host.ResolvePath(c.Str(0), c.Module?.Directory ?? c.Host.WorkingDirectory))),
                 "<let name=\"post\" value=\"@read_markdown('posts/hello.md')\" />");
-            p.Method(KType.String, "markdown", "", "The text rendered from Markdown to HTML.", KType.String, (t, c) => MarkdownText.ToHtml((string)t));
+            // ->convert(from: markdown, to: html). KScript.Document writes it too, with maths, and comes first when loaded.
+            KScript.Runtime.Conversions.AddWriter(Name, "html", (c, value) => KScript.Runtime.Values.Unwrap(value) is KScript.Runtime.FencedFile { TypeName: KType.Markdown } doc ? MarkdownText.ToHtml(doc.ToText()) : null);
             p.Method(KType.String, "markdown_escape", "", "The text escaped so Markdown shows it as written.", KType.String, (t, c) => MarkdownText.Escape((string)t));
             RegisterExamples(p);
         }
@@ -111,7 +112,6 @@ namespace KScript.Markdown
         private static void RegisterExamples(PackageBuilder p)
         {
             p.Examples(
-                ("string->markdown", "'Some **bold** text'->markdown()"),
                 ("string->markdown_escape", "'2 * 3 = 6'->markdown_escape()"));
         }
     }

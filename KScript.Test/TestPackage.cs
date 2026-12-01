@@ -82,7 +82,7 @@ namespace KScript.Testing
                 new A("message", K.Template, "What to say when it fails, instead of the usual message."))
             {
                 Context = ElementContext.Script,
-                Example = "<expect value=\"2 + 3\" equals=\"5\" />\n<expect value=\"$names\" contains=\"'Joan'\" />\n<expect value=\"$id\" matches=\"'^[a-z0-9-]+$'\" />\n<expect value=\"'nope'->json()\" throws=\"Json\" />",
+                Example = "<expect value=\"2 + 3\" equals=\"5\" />\n<expect value=\"$names\" contains=\"'Joan'\" />\n<expect value=\"$id\" matches=\"'^[a-z0-9-]+$'\" />\n<expect value=\"'nope'->convert(from: json)\" throws=\"Json\" />",
             }, Expect);
 
             p.Element(new ElementInfo("expect_error", "Fails the test unless its body stops with an error. `type` and `contains` check which error; `as` keeps it for more checks.", ContentKind.Statements,

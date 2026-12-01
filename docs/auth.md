@@ -614,7 +614,7 @@ test(name: 'a guest keeps their notes when they sign in') {
   @api('/api/notes', post: { title: 'milk' })
   signed_in = @api('/api/signin', post: { email: 'bea@example.test' }).cookies.ks_session
   notes = @api('/api/notes', options: { headers: { Cookie: "ks_session={ $signed_in }" } })
-  expect($notes->json(), equals: ['milk'])
+  expect($notes->convert(from: json), equals: ['milk'])
 }
 ```
 
@@ -626,7 +626,7 @@ test(name: 'guests see only their own notes') {
   @acting_as_guest()
   @api('/api/notes', post: { title: 'milk' })
   @acting_as_guest()
-  expect(@api('/api/notes')->json(), equals: [])
+  expect(@api('/api/notes')->convert(from: json), equals: [])
 }
 ```
 

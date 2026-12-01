@@ -97,7 +97,7 @@ namespace KScript.Language.Tests
                 "fn show(u: User, all: User[] = []): User => $u",
                 "users: User[] = [{ login: 'a' }]",
                 "w: User? = null",
-                "v = '{\"login\":\"x\"}'->json(as: User)",
+                "v = '{\"login\":\"x\"}'->convert(from: json, as: User)",
                 "echo \"{ @show($v).login } { $users->count() } { $w } { User.fields->count() }\""));
             LanguageService service = new LanguageService(files: new MemoryFiles());
             DocumentAnalysis a = service.Analyze(text, At("types.kscript"));

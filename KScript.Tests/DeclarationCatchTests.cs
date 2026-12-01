@@ -62,7 +62,7 @@ public sealed class DeclarationCatchTests
     {
         string output = Run("""
             fn recover(fallback) { throw Network "offline" } catch Network { return $fallback }
-            for fallback in [false, 0, '', [], {}] { echo @recover($fallback)->to_json() }
+            for fallback in [false, 0, '', [], {}] { echo @recover($fallback)->convert(to: json) }
             fn nullable() {
               try { throw Network "offline" } catch Network { return null }
             }

@@ -19,7 +19,7 @@ public class PrivateModelTests : DataFixture
             a = Account->create(name: 'Ada')
             found = Account->find($a.id)
             echo $found->hint()
-            echo $found->to_json()
+            echo $found->convert(to: json)
             try {
               echo $found.token
             } catch e {

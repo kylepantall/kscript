@@ -81,12 +81,12 @@ public class ExpressionTests
     [InlineData("[1, 2, 2, 3]->unique()->count()", "3")]
     [InlineData("[1, '1', 2]->count_of(1)", "2")]
     [InlineData("[1, '1', 2]->count_of(fn(x, i) => $i > 0 and $x === '1')", "1")]
-    [InlineData("[1, '1', 1]->unique()->to_json()", "[1,\"1\"]")]
+    [InlineData("[1, '1', 1]->unique()->convert(to: json)", "[1,\"1\"]")]
     [InlineData("{ a: 1, b: 2 }->keys()->join(',')", "a,b")]
-    [InlineData("{ a: 1 }->merge({ b: 2 })->to_json()", "{\"a\":1,\"b\":2}")]
+    [InlineData("{ a: 1 }->merge({ b: 2 })->convert(to: json)", "{\"a\":1,\"b\":2}")]
     [InlineData("3.14159->round(digits: 2)", "3.14")]
     [InlineData("1234567->format(pattern: 'N0')", "1,234,567")]
-    [InlineData("'{\"a\": [1, 2]}'->json().a[1]", "2")]
+    [InlineData("'{\"a\": [1, 2]}'->convert(from: json).a[1]", "2")]
     [InlineData("[]->type()", "any[]")]
     [InlineData("[1, 2]->type()", "number[]")]
     [InlineData("[1, 'two']->type()", "any[]")]
@@ -163,6 +163,6 @@ public class ExpressionTests
     [Fact]
     public void MembersAndIndexesCanBeAssigned()
     {
-        Assert.Equal("{\"a\":5,\"list\":[1,9]}\n", RunBody("<let name=\"m\" value=\"{ a: 1, list: [1, 2] }\" /><do>m.a = 5; m.list[1] = 9</do><echo>{ $m->to_json() }</echo>"));
+        Assert.Equal("{\"a\":5,\"list\":[1,9]}\n", RunBody("<let name=\"m\" value=\"{ a: 1, list: [1, 2] }\" /><do>m.a = 5; m.list[1] = 9</do><echo>{ $m->convert(to: json) }</echo>"));
     }
 }

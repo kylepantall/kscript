@@ -166,7 +166,7 @@ fn find_person(id: int) {
 }
 
 expect(@find_person(99), throws: PersonNotFound)
-expect('nope'->json(), throws: Format) // Json extends Format
+expect('nope'->convert(from: json), throws: Format) // Json extends Format
 ```
 
 A failed check inside the body is still reported as a failure, not taken as the expected error.
@@ -365,7 +365,7 @@ import KScript.Net
 test(name: 'a note is saved') {
   added = @api(/api/notes, post: { title: 'Ship it' })
   expect($added.status, equals: 201)
-  expect(@api(/api/notes/$added->json().id)->json().title, equals: 'Ship it')
+  expect(@api(/api/notes/$added->convert(from: json).id)->convert(from: json).title, equals: 'Ship it')
 }
 ```
 

@@ -37,17 +37,17 @@ public sealed class ApiShorthandTests : StorageFixture
     {
         using var site = Site("""
             test(name: 'post') {
-              reply = @api('/api/echo', post: { title: 'Hi' }, bearer: 'tok')->json()
+              reply = @api('/api/echo', post: { title: 'Hi' }, bearer: 'tok')->convert(from: json)
               expect($reply.method, equals: 'POST')
               expect($reply.body, equals: '{"title":"Hi"}')
               expect($reply.auth, equals: 'Bearer tok')
             }
             test(name: 'put and patch') {
-              expect(@api('/api/echo', put: { a: 1 })->json().method, equals: 'PUT')
-              expect(@api('/api/echo', patch: { a: 1 })->json().method, equals: 'PATCH')
+              expect(@api('/api/echo', put: { a: 1 })->convert(from: json).method, equals: 'PUT')
+              expect(@api('/api/echo', patch: { a: 1 })->convert(from: json).method, equals: 'PATCH')
             }
             test(name: 'delete sends no body') {
-              reply = @api('/api/echo', delete: true)->json()
+              reply = @api('/api/echo', delete: true)->convert(from: json)
               expect($reply.method, equals: 'DELETE')
               expect($reply.body, equals: '')
             }

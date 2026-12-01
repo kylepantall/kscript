@@ -650,7 +650,7 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 
 `@response()`, `@view()` and `@redirect()` give a response value, and middleware gets one back from `$next($request)`. You may read it and change it:
 
-- Read it with `.status`, `.body`, `.type`, `.headers`, `->header(name)`, `.is_ok` and `->json()`.
+- Read it with `.status`, `.body`, `.type`, `.headers`, `->header(name)`, `.is_ok` and `->convert(from: json)`.
 - Change it with `->with_status(code)`, `->with_header(name, value)`, `->with_type(type)`, `->with_etag(value)` and `->with_cache(directives)`. Each returns the response, so the calls chain.
 - `->with_cookie(name, value)` sets a cookie, and `->without_cookie(name)` deletes one. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with_cookie('theme', 'dark', expires: 30d, not http_only)`. `path:`, `domain:`, `secure` and `same_site: lax|strict|none` are there too.
 - `->with_header('Set-Cookie', ...)` adds a raw cookie header each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
@@ -665,12 +665,12 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 ```kscript
 import KScript.Net
 
-notes = @api(/api/notes)->check()->json()
+notes = @api(/api/notes)->check()->convert(from: json)
 added = @api(/api/notes, post: { title: 'Ship it' })
 echo $added.status   // 201
 ```
 
-It works from pages, tests and scripts in the project (the folder with `kscript.json`), and from routes. The arguments and the response are the same as for an address: `post:` and the other methods, `options: { headers: … }`, then `.status`, `->json()`, `->header(name)` and the rest. A path with no route is a `404`.
+It works from pages, tests and scripts in the project (the folder with `kscript.json`), and from routes. The arguments and the response are the same as for an address: `post:` and the other methods, `options: { headers: … }`, then `.status`, `->convert(from: json)`, `->header(name)` and the rest. A path with no route is a `404`.
 
 The method and its body are one named argument, and the options people set most have one too:
 
@@ -689,7 +689,7 @@ Many APIs want a form rather than JSON, such as an OAuth token endpoint, and fil
 ```kscript
 import KScript.Net
 
-token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->json()
+token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->convert(from: json)
 @api('https://files.example.com/upload', post: { title: 'Avatar', file: $files.avatar[0] }, encoding: multipart, bearer: $token.access_token)
 @api('https://api.example.com/search', query: { q: 'cats', tag: ['a', 'b'] })
 ```

@@ -97,7 +97,7 @@ namespace KScript.Runtime
                 return null;
             });
 
-            p.Element(new ElementInfo("type", "Declares the shape of some data, such as an API response. `->json(as: Repo)`, `Repo($data)`, `<let type=\"Repo\">` and `repo: Repo` parameters check data against it and turn it into a record: a map whose fields the editor knows. Every problem is reported at once, with its JSON path.",
+            p.Element(new ElementInfo("type", "Declares the shape of some data, such as an API response. `->convert(from: json, as: Repo)`, `Repo($data)`, `<let type=\"Repo\">` and `repo: Repo` parameters check data against it and turn it into a record: a map whose fields the editor knows. Every problem is reported at once, with its JSON path.",
                 ContentKind.Statements,
                 new A("name", K.DeclareVariable, "The type's name, used as `type=\"Repo\"`, `as: Repo` and Repo.", true),
                 new A("fields", K.Fields, "A short type's fields on one line, like fn params: `login: string, id: int, avatar_url?: string`. Bigger types list their fields one per line instead (<field> elements).") { For = TypeOptions.For("fields") },
@@ -315,7 +315,7 @@ namespace KScript.Runtime
                 MustBeInside = new[] { "match" },
             }, run => throw run.Error($"<default> must be directly inside <match>.", null, ErrorTypes.Syntax));
 
-            p.Element(new ElementInfo("extend", "Adds methods to a type: a built-in one such as date, string or list, a package's (file, response), or a <type>. Each <fn> inside becomes a method, with the value it is called on as $this: `extend date { fn json() => $this->to_json() }` makes `@today()->json()` work. Scripts that import the file get the methods too, and in a project every file in the extensions folder applies everywhere.",
+            p.Element(new ElementInfo("extend", "Adds methods to a type: a built-in one such as date, string or list, a package's (file, response), or a <type>. Each <fn> inside becomes a method, with the value it is called on as $this: `extend date { fn api_date() => $this->format('yyyy-MM-dd') }` makes `@today()->api_date()` work. Scripts that import the file get the methods too, and in a project every file in the extensions folder applies everywhere.",
                 ContentKind.Statements,
                 new A("type", K.Text, "The type to add methods to: date, string, number, bool, list, map, fn, email, handle, uuid, regex, password, a package's type such as file or response, or a <type>'s name.", true),
                 new A("description", K.Text, "What the methods are for, shown on hover."))
@@ -390,7 +390,7 @@ namespace KScript.Runtime
 
             p.Element(new ElementInfo("try", "Runs its body, handing errors to its <catch> elements. <finally> always runs.", ContentKind.Statements)
             {
-                Example = "<let name=\"text\" value=\"'not json'\" />\n<try>\n  <let name=\"data\" value=\"$text->json()\" />\n  <catch as=\"err\" when=\"$err.type eq 'Json'\">\n    <echo>That isn't JSON: {$err.message}</echo>\n  </catch>\n  <finally><echo>done</echo></finally>\n</try>",
+                Example = "<let name=\"text\" value=\"'not json'\" />\n<try>\n  <let name=\"data\" value=\"$text->convert(from: json)\" />\n  <catch as=\"err\" when=\"$err.type eq 'Json'\">\n    <echo>That isn't JSON: {$err.message}</echo>\n  </catch>\n  <finally><echo>done</echo></finally>\n</try>",
             }, Try);
 
             p.Element(new ElementInfo("catch", "Handles matching errors in a try block, a function call, or calls to methods of a type or model. The nearest matching handler runs first. The bound error exposes its type, message, location, status, cause and custom fields. A bare throw passes it to the next enclosing handler.", ContentKind.Statements,

@@ -1,9 +1,9 @@
 --- make
 description: Methods added to a type, such as date or list, in extensions/: every script in the project gets them
 category: Scripts and data
-usage: <type> [--methods json,is_payday]
+usage: <type> [--methods api_date,is_payday]
 --methods: The methods to start with, comma separated. Each returns $this until you fill it in
-example: kscript make extension date --methods json,is_payday
+example: kscript make extension date --methods api_date,is_payday
 example: kscript make extension text/string --methods slug
 example: kscript make extension list --methods second
 to: {{ paths.extensions }}/{{ dir }}{{ name }}{{ ext }}
@@ -22,6 +22,6 @@ extend {{ name }} {
 
 {{/unless}}
 {{else}}
-  // TODO: Add methods, e.g. fn json() => $this->to_json()
+  // TODO: Add methods, e.g. fn slug() => $this->lower()->replace(' ', '-')
 {{/each}}
 }

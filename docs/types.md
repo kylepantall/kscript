@@ -37,35 +37,35 @@ A native value is still text, and it compares equal to the same text once tidied
 
 | Type | String methods it keeps |
 | --- | --- |
-| `email` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `lower`, `upper`, `slice`, `split`, `replace`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `handle` | `contains`, `starts_with`, `ends_with`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `uuid` | `contains`, `starts_with`, `ends_with`, `upper`, `slice`, `split`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `regex` | `contains`, `starts_with`, `ends_with`, `count`, `escape`, `markdown_escape`, `json` |
-| `url` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `domain` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `ip` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `cidr` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `mac` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `slug` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `file_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `slash_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `semver` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `mime` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `hex` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `base64` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `jwt` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `json` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `csv` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `phone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `country` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `currency` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `locale` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `timezone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `duration` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `date_format` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `cron` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `color` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
-| `iban` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `email` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `lower`, `upper`, `slice`, `split`, `replace`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `handle` | `contains`, `starts_with`, `ends_with`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `uuid` | `contains`, `starts_with`, `ends_with`, `upper`, `slice`, `split`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `regex` | `contains`, `starts_with`, `ends_with`, `count`, `escape`, `markdown_escape` |
+| `url` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `domain` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `ip` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `cidr` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `mac` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `slug` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `file_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `slash_path` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `lower`, `upper`, `replace`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `semver` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `mime` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `hex` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `base64` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `jwt` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `json` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `csv` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `phone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `country` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `currency` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `locale` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `timezone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `split`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `duration` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `date_format` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `cron` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `color` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `upper`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
+| `iban` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape` |
 
 A `port`, `card` or `password` keeps none. The rest, such as `->to_date()` on a uuid, are reported in the editor and fail when the script runs. To use one on the text anyway, call `->to_string()` first: `$id->to_string()->to_date()`.
 
@@ -146,7 +146,7 @@ echo "{ $pay } { $pay.brand }"
 | `hex` | Hexadecimal digits, such as a hash. | Lowercased; `0x` is dropped. | `.bytes`, `->to_number()` |
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
-| `json` | Text that holds valid JSON. | | `->json()` |
+| `json` | Text that holds valid JSON. | | `->convert(from: json)` |
 | `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->rows(header?, as?)`, `->column(at, header?, as?)`, `->save(path)` |
 
 ### People and places
@@ -832,7 +832,7 @@ echo $counter->total()
 ```
 
 - Code outside the type can't read a private field (`$counter.count`), set it, pass it when a value is made, or call a private method (`$counter->doubled()`). `kscript check` reports each, and the same error stops a running script.
-- A private field is left out when a value is shown or turned into JSON, so `$counter->to_json()` is `{"start":2}`.
+- A private field is left out when a value is shown or turned into JSON, so `$counter->convert(to: json)` is `{"start":2}`.
 - A method reaches the private members of another value of its own type, such as `fn same(other: Counter) => $other.count == $count`.
 - A [joined type](#joined-types) uses the private members of the types it is built on.
 - The editor offers private members only inside the type.

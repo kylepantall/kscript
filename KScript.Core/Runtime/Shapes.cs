@@ -75,7 +75,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>
-        /// For commands and methods that read JSON (<c>@json</c>, <c>->json()</c>, <c>@read_json</c>): maps the data
+        /// For commands and methods that read JSON (<c>@json</c>, <c>->convert(from: json)</c>, <c>@read_json</c>): maps the data
         /// when the call has an <c>as</c> argument at <paramref name="index"/>, otherwise returns it as it is.
         /// </summary>
         public static object MapJson(CallContext call, object data, int index)

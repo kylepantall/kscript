@@ -13,13 +13,13 @@ public class NamedArgumentTests
     public void CommandsTakeNamedArguments()
     {
         Assert.Equal(Eval("@known_folder('downloads')", "KScript.IO"), Eval("@known_folder(name: 'downloads')", "KScript.IO"));
-        Assert.Equal("[1,3]", Eval("@range(start: 1, end: 5, step: 2)->to_json()"));
+        Assert.Equal("[1,3]", Eval("@range(start: 1, end: 5, step: 2)->convert(to: json)"));
     }
 
     [Fact]
     public void NamedArgumentsMixWithPositionalOnes()
     {
-        Assert.Equal("[1,3]", Eval("@range(1, step: 2, end: 5)->to_json()"));
+        Assert.Equal("[1,3]", Eval("@range(1, step: 2, end: 5)->convert(to: json)"));
     }
 
     [Fact]

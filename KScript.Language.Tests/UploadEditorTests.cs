@@ -42,9 +42,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void Text_and_lists_offer_csv()
         {
-            Assert.Contains("csv", Complete("x = 'a,b'\ny = $x->‸"));
-            Assert.Contains("to_csv", Complete("x = [1]\ny = $x->‸"));
-            Assert.DoesNotContain("to_csv", Complete("x = 'a,b'\ny = $x->‸"));
+            Assert.Contains("convert", Complete("x = 'a,b'\ny = $x->‸"));
+            Assert.Contains("convert", Complete("x = [1]\ny = $x->‸"));
+            Assert.DoesNotContain("to_csv", Complete("x = [1]\ny = $x->‸"));
         }
 
         [Fact]

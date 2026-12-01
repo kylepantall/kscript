@@ -37,8 +37,8 @@ public sealed class TypeConstructionTests : DataFixture
     [InlineData("r = { name: 'p' } |> Repo()\necho $r.name", "p\n")]
     [InlineData("echo Age('7') + 1", "8\n")]
     [InlineData("echo Size('small')", "small\n")]
-    [InlineData("t = Repo\necho $t.name\necho '{\"name\": \"v\"}'->json(as: $t).name", "Repo\nv\n")]
-    [InlineData("echo '{\"name\": \"x\"}'->json(as: Repo).name", "x\n")]
+    [InlineData("t = Repo\necho $t.name\necho '{\"name\": \"v\"}'->convert(from: json, as: $t).name", "Repo\nv\n")]
+    [InlineData("echo '{\"name\": \"x\"}'->convert(from: json, as: Repo).name", "x\n")]
     [InlineData("try {\n  throw Missing(what: 'key')\n} catch Missing as e {\n  echo $e.what\n}", "key\n")]
     public void CallingATypeMakesAValue(string code, string printed)
     {
@@ -212,7 +212,7 @@ public sealed class TypeConstructionTests : DataFixture
             m = Member->create(email: 'joan@example.com')
             echo $db->tables()->contains('people')
             echo $m.created_at != null
-            echo $m->to_json()->contains('secret')
+            echo $m->convert(to: json)->contains('secret')
             try {
               Member->create(email: 'joan@example.com')
             } catch e {

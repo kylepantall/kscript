@@ -126,7 +126,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_render_that_returns_markdown_or_latex_draws_in_a_document()
         {
-            const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->markdown()\n";
+            const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->convert(to: markdown)\n";
             // The values in both blocks are read, so $note counts as used and nothing is unknown.
             Assert.Equal(string.Empty, Messages(Check("report.kscript", Parts + document)));
             Assert.Contains("KS3006 Finding has no render for the terminal.", Messages(Check("report.kscript", Parts + "Finding(title: 'Gliders', count: 3)\n")));
@@ -143,7 +143,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_latex_command_a_document_part_does_not_read_is_reported_where_it_is_written()
         {
-            const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->markdown()\n";
+            const string document = "Document(into: doc) {\n  Finding(title: 'Gliders', count: 3)\n  Method(name: 'counting')\n}\necho $doc->convert(to: markdown)\n";
             string source = Parts.Replace("\\section{Method: {.name}}", "\\chapter{Method: {.name}} \\begin{tabular}{ll} a \\end{tabular} $\\alpha$ \\ldots") + document;
             DocumentAnalysis analysis = Check("report.kscript", source);
             var problems = analysis.Diagnostics.Where(d => d.Code == DiagnosticCodes.InvalidAttributeValue).ToList();

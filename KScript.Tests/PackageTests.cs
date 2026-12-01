@@ -292,7 +292,7 @@ public class PackageTests
     public void MarkdownToHtml()
     {
         Assert.Equal("Hi|<h1 id=\"hi\">Hi</h1>", Eval("@markdown('# Hi').title + '|' + @markdown('# Hi').html->trim()", "KScript.Markdown"));
-        Assert.Equal("<p><em>x</em></p>", Eval("'*x*'->markdown()->trim()", "KScript.Markdown"));
+        Assert.Equal("<p><em>x</em></p>", Eval("'*x*'->convert(from: markdown, to: html)->trim()", "KScript.Markdown"));
     }
 
     [Fact]

@@ -454,9 +454,9 @@ public sealed class ProjectTemplateApiTests : IDisposable
                 """),
             ("ask.kscript", """
                 import KScript.Net
-                echo @api('/api/agent')->json().agent
-                echo @api('/api/agent', options: { headers: { 'User-Agent': 'example-app/1.0' } })->json().agent
-                echo @api('/api/agent')->json().agent
+                echo @api('/api/agent')->convert(from: json).agent
+                echo @api('/api/agent', options: { headers: { 'User-Agent': 'example-app/1.0' } })->convert(from: json).agent
+                echo @api('/api/agent')->convert(from: json).agent
                 echo @api('/api/agent')->header('server')
                 echo @api('/missing')->header('Server')
                 echo @api('/api/custom')->header('Server')
@@ -471,8 +471,8 @@ public sealed class ProjectTemplateApiTests : IDisposable
     {
         using var site = new TempSite(
             ("kscript.json", "{ \"name\": \"local\" }"),
-            ("routes/api.kscript", "import KScript.Http\n\nRoutes {\n  Get(path: \"/echo\") {\n    return { query: $request.query, auth: $request.headers.authorization ?? '', cookie: $request.cookies.sid ?? '' }\n  }\n  Post(path: \"/echo\") {\n    return @response({ body: $request.body, type: $request.headers['content-type'] }, status: 201)\n  }\n  Get(path: \"/loop\") {\n    return @api('/api/loop')->json()\n  }\n  Get(path: \"/again\") {\n    return @api('/api/echo')->json()\n  }\n}\n"),
-            ("scripts/ask.kscript", "import KScript.Net\nr = @api('/api/echo?a=1&b=two+words&flag')\necho $r.status\necho $r->json().query\necho @api('/api/echo', post: 'plain')->json()\necho @api('/api/echo', post: { x: 1 }, options: { headers: { 'Content-Type': 'application/merge+json' } })->json().type\necho @api('/nothing').status\necho @api('/api/missing').status\n"),
+            ("routes/api.kscript", "import KScript.Http\n\nRoutes {\n  Get(path: \"/echo\") {\n    return { query: $request.query, auth: $request.headers.authorization ?? '', cookie: $request.cookies.sid ?? '' }\n  }\n  Post(path: \"/echo\") {\n    return @response({ body: $request.body, type: $request.headers['content-type'] }, status: 201)\n  }\n  Get(path: \"/loop\") {\n    return @api('/api/loop')->convert(from: json)\n  }\n  Get(path: \"/again\") {\n    return @api('/api/echo')->convert(from: json)\n  }\n}\n"),
+            ("scripts/ask.kscript", "import KScript.Net\nr = @api('/api/echo?a=1&b=two+words&flag')\necho $r.status\necho $r->convert(from: json).query\necho @api('/api/echo', post: 'plain')->convert(from: json)\necho @api('/api/echo', post: { x: 1 }, options: { headers: { 'Content-Type': 'application/merge+json' } })->convert(from: json).type\necho @api('/nothing').status\necho @api('/api/missing').status\n"),
             ("scripts/loop.kscript", "import KScript.Net\necho @api('/api/loop').status\n"));
         var (output, error) = RunScript(Path.Combine(site.Root, "scripts", "ask.kscript"));
         Assert.Null(error);
@@ -495,8 +495,8 @@ public sealed class ProjectTemplateApiTests : IDisposable
     {
         using var site = new TempSite(
             ("kscript.json", "{ \"name\": \"fwd\" }"),
-            ("routes/api.kscript", "import KScript.Http\nimport KScript.Net\n\nRoutes {\n  Get(path: \"/who\") {\n    return { auth: $request.headers.authorization ?? '', sid: $request.cookies.sid ?? '' }\n  }\n  Get(path: \"/relay\") {\n    return @api('/api/who')->json()\n  }\n  Get(path: \"/own\") {\n    return @api('/api/who', options: { headers: { Cookie: 'sid=mine' } })->json()\n  }\n}\n"),
-            ("page.html", "<import package=\"KScript.Net\" />\n<p>{ @api('/api/who')->json().sid }</p>\n"));
+            ("routes/api.kscript", "import KScript.Http\nimport KScript.Net\n\nRoutes {\n  Get(path: \"/who\") {\n    return { auth: $request.headers.authorization ?? '', sid: $request.cookies.sid ?? '' }\n  }\n  Get(path: \"/relay\") {\n    return @api('/api/who')->convert(from: json)\n  }\n  Get(path: \"/own\") {\n    return @api('/api/who', options: { headers: { Cookie: 'sid=mine' } })->convert(from: json)\n  }\n}\n"),
+            ("page.html", "<import package=\"KScript.Net\" />\n<p>{ @api('/api/who')->convert(from: json).sid }</p>\n"));
         var app = new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")));
         var request = new Dictionary<string, object>
         {

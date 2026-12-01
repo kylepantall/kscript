@@ -14,7 +14,7 @@ public class SemanticTypesTests
     [InlineData("e: email = ' Joan.Smith@Example.COM '\necho \"{ $e } { $e.local } { $e.domain } { $e->type() }\"", "Joan.Smith@example.com Joan.Smith example.com email")]
     [InlineData("e = joan@example.com\necho \"{ $e->upper() } { $e == 'joan@EXAMPLE.com' } { $e == 'x' } { $e->starts_with('jo') }\"", "JOAN@EXAMPLE.COM true false true")]
     [InlineData("e: email = 'joan@bücher.example'\necho $e", "joan@bücher.example")]
-    [InlineData("echo \"{ { e: joan@example.com }->to_json() }\"", "{\"e\":\"joan@example.com\"}")]
+    [InlineData("echo \"{ { e: joan@example.com }->convert(to: json) }\"", "{\"e\":\"joan@example.com\"}")]
     // handle
     [InlineData("h: handle = @Joan_S\necho \"{ $h } { $h.name } { $h == @joan_s } { $h != @sam } { @joan_s == $h }\"", "@joan_s joan_s true true true")]
     [InlineData("h: handle = '@a.b-c'\necho $h->count()", "6")]
@@ -36,7 +36,7 @@ public class SemanticTypesTests
     [InlineData("echo \"{ 10 / 2 / 5 }\"", "1")]
     [InlineData("a = 10\nb = 2\necho \"{ $a / $b }\"", "5")]
     // password
-    [InlineData("p: password = 'correct horse battery staple'\necho \"{ $p } { { p: $p }->to_json() } { $p->type() } { $p->reveal()->count() }\"", "******** {\"p\":\"********\"} password 28")]
+    [InlineData("p: password = 'correct horse battery staple'\necho \"{ $p } { { p: $p }->convert(to: json) } { $p->type() } { $p->reveal()->count() }\"", "******** {\"p\":\"********\"} password 28")]
     [InlineData("p: password = 'correct horse battery staple'\nh = $p->hash(algorithm: 'bcrypt')\necho \"{ $p->verify($h) } { $h->starts_with('$2') } { $p->needs_rehash($h) }\"", "true true true")]
     [InlineData("p: password = 'correct horse battery staple'\nh = $p->hash()\nq: password = 'Correct horse battery staple'\necho \"{ $q->verify($h) } { $p->needs_rehash($h) }\"", "false false")]
     [InlineData("p: password = 'password1'\ns = $p->strength(min: 12, upper: true, symbol: true, not: ['pass'])\necho \"{ $s.ok } { $s.label } { $s.problems->count() }\"", "false very weak 5")]
@@ -99,8 +99,8 @@ public class SemanticTypesTests
     [InlineData("type Even with [int] { validate: $value % 2 == 0 }\necho Even->check(3)[0].message", "doesn't pass the rule $value % 2 == 0.")]
     [InlineData("/// A short code.\ntype Code with [string] { max: 3 }\necho \"{ Code.description } { Code->type() }\"", "A short code. type")]
     [InlineData("type Work with [email] { validate: $value.domain == 'example.com', 'must be at example.com' }\nfn f(e: Work) => $e.local\necho @f('Joan@example.com')", "Joan")]
-    [InlineData("type Tiny with [int] { max: 3 }\ntype T { n: Tiny; m: int(min: 1) = 1 }\necho T->schema().properties->to_json()", "{\"n\":{\"type\":\"integer\",\"maximum\":3},\"m\":{\"type\":\"integer\",\"minimum\":1}}")]
-    [InlineData("type Mail with [email] {}\ntype T { e: Mail; u: uuid; p: password; h: handle; r: regex }\necho T->schema().properties->to_json()", "{\"e\":{\"type\":\"string\",\"format\":\"email\"},\"u\":{\"type\":\"string\",\"format\":\"uuid\"},\"p\":{\"type\":\"string\",\"format\":\"password\",\"writeOnly\":true},\"h\":{\"type\":\"string\",\"pattern\":\"^@[A-Za-z0-9_][A-Za-z0-9_.-]{0,29}$\"},\"r\":{\"type\":\"string\",\"format\":\"regex\"}}")]
+    [InlineData("type Tiny with [int] { max: 3 }\ntype T { n: Tiny; m: int(min: 1) = 1 }\necho T->schema().properties->convert(to: json)", "{\"n\":{\"type\":\"integer\",\"maximum\":3},\"m\":{\"type\":\"integer\",\"minimum\":1}}")]
+    [InlineData("type Mail with [email] {}\ntype T { e: Mail; u: uuid; p: password; h: handle; r: regex }\necho T->schema().properties->convert(to: json)", "{\"e\":{\"type\":\"string\",\"format\":\"email\"},\"u\":{\"type\":\"string\",\"format\":\"uuid\"},\"p\":{\"type\":\"string\",\"format\":\"password\",\"writeOnly\":true},\"h\":{\"type\":\"string\",\"pattern\":\"^@[A-Za-z0-9_][A-Za-z0-9_.-]{0,29}$\"},\"r\":{\"type\":\"string\",\"format\":\"regex\"}}")]
     public void RefinementTypes(string code, string expected) => Assert.Equal(expected, Code(code));
 
     [Theory]

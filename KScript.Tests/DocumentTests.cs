@@ -268,9 +268,9 @@ $doc->save('out/sink.md')
 $doc->save('out/sink.markdown')
 $doc->save('out/sink.html')
 $doc->save('out/sink.htm')
-echo $doc->latex()->count() > 0
-echo $doc->markdown()->count() > 0
-echo $doc->html()->count() > 0
+echo $doc->convert(to: latex)->count() > 0
+echo $doc->convert(to: markdown)->count() > 0
+echo $doc->convert(to: html)->count() > 0
 ");
         Assert.StartsWith("Kitchen Sink | 7 | ", output);
         Assert.Contains("| document | document 'Kitchen Sink'", output);

@@ -10,7 +10,7 @@ fn read_manifest(lines: string[]) {
   for raw at index in $lines {
     row = $index + 1
     try {
-      entry: ManifestLine = $raw->json(as: ManifestLine)
+      entry: ManifestLine = $raw->convert(from: json, as: ManifestLine)
       throw if $entry.lot in $seen {
         type: 'Conflict'
         message: "Duplicate lot {$entry.lot}"

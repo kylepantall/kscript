@@ -242,7 +242,6 @@ namespace KScript.Http
                 p.Method(KType.HttpResponse, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((HttpResponse)t).TryCallMethod(c, m.Name, out object r) ? r : null);
             p.Examples(
                 ("http_response->header", "<let name=\"response\" value=\"@redirect('/login')\" />\n<echo>{ $response.status } { $response->header('Location') }</echo>"),
-                ("http_response->json", "<let name=\"response\" value=\"@response({ saved: true }, status: 201)\" />\n<echo>{ $response->json().saved }</echo>"),
                 ("http_response->with_status", "<fn name=\"store\" params=\"request\">\n  <return value=\"@response({ saved: true })->with_status(201)\" />\n</fn>"),
                 ("http_response->with_header", "<fn name=\"secure_headers\" params=\"request, next\">\n  <return value=\"$next($request)->with_header('X-Frame-Options', 'DENY')\" />\n</fn>"),
                 ("http_response->with_cookie", "<fn name=\"remember_theme\" params=\"request\">\n  <return value=\"@redirect('/')->with_cookie('theme', 'dark', expires: 30d)\" />\n</fn>"),

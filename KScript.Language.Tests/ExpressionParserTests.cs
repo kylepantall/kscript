@@ -96,7 +96,7 @@ namespace KScript.Language.Tests
         [InlineData("$a + 1 |> round()", "(|> (+ $a 1) (call round))")]
         [InlineData("$x |> f() == 3", "(== (|> $x (call f)) 3)")]
         [InlineData("$x |> fn(v) => $v + 1", "(|> $x (fn [v] (+ $v 1)))")]
-        [InlineData("@read_text($path) |> json()", "(|> @read_text($path) (call json))")]
+        [InlineData("@read_text($path) |> convert(from: json)", "(|> @read_text($path) (call convert from:json))")]
         // Named arguments
         [InlineData("@chat(system: 'You are a tutor.')", "@chat(system:'You are a tutor.')")]
         [InlineData("@range(1, step: 2)", "@range(1 step:2)")]

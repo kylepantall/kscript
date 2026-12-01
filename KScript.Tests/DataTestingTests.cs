@@ -166,16 +166,16 @@ public sealed class DataTestingTests : DataFixture
 
         test(name: 'the API sees what the test made') {
           Post->fake(title: 'By the test')
-          expect(@api(/api/posts)->json().titles, equals: ['By the test'])
+          expect(@api(/api/posts)->convert(from: json).titles, equals: ['By the test'])
         }
 
         test(name: 'the test sees what the API made') {
-          expect(@api(/api/posts, put: {})->json().count, equals: 1)
+          expect(@api(/api/posts, put: {})->convert(from: json).count, equals: 1)
           expect(Post->pluck(title), equals: ['By the API'])
         }
 
         test(name: 'and each test starts with neither') {
-          expect(@api(/api/posts)->json().titles, equals: [])
+          expect(@api(/api/posts)->convert(from: json).titles, equals: [])
           expect(Post->count(), equals: 0)
         }
         """;

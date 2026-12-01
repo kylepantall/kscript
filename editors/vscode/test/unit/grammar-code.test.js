@@ -415,7 +415,7 @@ test('variables have their own colour in every theme, a darker one in light them
 test('named arguments, column types, flags, text and natives each get their own scope', async () => {
   const tokens = tokenize(await load(), [
     'test(name: "GET /api/health says the API is up") {',
-    '  expect(@api(/api/health)->json().ok, equals: true)',
+    '  expect(@api(/api/health)->convert(from: json).ok, equals: true)',
     '}',
     'Field(name: \'id\', type: int, key, auto)',
     'Field(name: \'type\', type: string, default: \'application/octet-stream\')',

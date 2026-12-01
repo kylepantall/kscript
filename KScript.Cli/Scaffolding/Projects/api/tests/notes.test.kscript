@@ -8,7 +8,7 @@ import KScript.Net
 fn sign_up() {
   email = 'test-' + @uuid() + '@example.com'
   body = { name: 'Test', email: $email, password: 'correct horse battery staple' }
-  account = @api(/api/register, post: $body)->check()->json()
+  account = @api(/api/register, post: $body)->check()->convert(from: json)
   return { Authorization: 'Bearer ' + $account.token }
 }
 {{/if}}
@@ -29,7 +29,7 @@ describe(name: 'notes') {
 {{#if auth}}
     me = @sign_up()
 {{else}}
-    for note in @notes_api()->json() {
+    for note in @notes_api()->convert(from: json) {
       @notes_api(/$note.id, delete: true)
     }
 {{/if}}
@@ -42,17 +42,17 @@ describe(name: 'notes') {
 {{/if}}
 
   test(name: 'the list starts empty') {
-    expect(@notes_api({{#if auth}}as: $me{{/if}})->json(), equals: [])
+    expect(@notes_api({{#if auth}}as: $me{{/if}})->convert(from: json), equals: [])
   }
 
   test(name: 'a new note is saved and listed') {
     added = @notes_api(/, post: { title: 'Write the docs' }{{#if auth}}, as: $me{{/if}})
     expect($added.status, equals: 201)
-    note = $added->json()
+    note = $added->convert(from: json)
     expect($note.title, equals: 'Write the docs')
     expect($note.done, equals: false)
-    expect(@notes_api(/$note.id{{#if auth}}, as: $me{{/if}})->json().title, equals: 'Write the docs')
-    expect(@notes_api({{#if auth}}as: $me{{/if}})->json()->map(.title), equals: ['Write the docs'])
+    expect(@notes_api(/$note.id{{#if auth}}, as: $me{{/if}})->convert(from: json).title, equals: 'Write the docs')
+    expect(@notes_api({{#if auth}}as: $me{{/if}})->convert(from: json)->map(.title), equals: ['Write the docs'])
   }
 
   test(name: 'a note without a title is turned away with 422') {
@@ -60,9 +60,9 @@ describe(name: 'notes') {
   }
 
   test(name: 'a note is changed and deleted') {
-    note = @notes_api(/, post: { title: 'Ship it' }{{#if auth}}, as: $me{{/if}})->json()
+    note = @notes_api(/, post: { title: 'Ship it' }{{#if auth}}, as: $me{{/if}})->convert(from: json)
     changed = @notes_api(/$note.id, put: { title: 'Ship it', done: true }{{#if auth}}, as: $me{{/if}})
-    expect($changed->json().done, equals: true)
+    expect($changed->convert(from: json).done, equals: true)
     expect(@notes_api(/$note.id, delete: true{{#if auth}}, as: $me{{/if}}).status, equals: 204)
     expect(@notes_api(/$note.id{{#if auth}}, as: $me{{/if}}).status, equals: 404)
   }
@@ -70,10 +70,10 @@ describe(name: 'notes') {
 
   test(name: 'notes need a token, and only their owner sees them') {
     expect(@notes_api().status, equals: 401)
-    note = @notes_api(/, post: { title: 'Mine' }, as: $me)->json()
+    note = @notes_api(/, post: { title: 'Mine' }, as: $me)->convert(from: json)
     other = @sign_up()
     expect(@notes_api(/$note.id, as: $other).status, equals: 404)
-    expect(@notes_api(/, as: $other)->json(), equals: [])
+    expect(@notes_api(/, as: $other)->convert(from: json), equals: [])
     @api(/api/me, delete: true, options: { headers: $other })
   }
 {{/if}}

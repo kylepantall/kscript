@@ -206,7 +206,7 @@ namespace KScript.IO
             p.Command("file", "path: file_path", "A file value for a path, with fields like .name, .extension and .size, and methods like ->read_text().", KType.File, c => new FileValue(PathOf(c.Need(0), c)),
                 "<let name=\"report\" value=\"@file('out/report.pdf')\" />");
             p.Command("read_text", "path: file_path", "The text of a file. Relative paths are from the script's folder.", KType.String, c => KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c)),
-                "<do>@write_text('config.json', '{ \"port\": 8080 }')</do>\n<let name=\"settings\" value=\"@read_text('config.json')->json()\" />\n<echo>$settings.port</echo>");
+                "<do>@write_text('config.json', '{ \"port\": 8080 }')</do>\n<let name=\"settings\" value=\"@read_text('config.json')->convert(from: json)\" />\n<echo>$settings.port</echo>");
             p.Command("read_lines", "path: file_path", "The lines of a file.", KType.List, c => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(PathOf(c.Need(0), c)).Cast<object>().ToList());
             p.Command("read_json", "path: file_path, as?: type", "A JSON file read into maps and lists. With as: a <type>, the data is checked and turned into records.", KType.Any, c => Shapes.MapJson(c, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c))), 1));
             p.Command("read_yaml", "path: file_path", "A YAML file read into maps and lists.", KType.Any, c =>

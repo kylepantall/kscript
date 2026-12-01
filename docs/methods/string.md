@@ -21,7 +21,7 @@ Positions count from 0, and a negative position counts from the end. A character
 
 **Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid)
 
-**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date) · [json](#-json) · [yaml](#-yaml) · [csv](#-csv)
+**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../language.md#converting-between-formats-convert)
 
 **Make it safe to send:** [escape](#-escape) · [url_encode](#-url_encode) · [url_decode](#-url_decode) · [to_base64](#-to_base64) · [from_base64](#-from_base64) · [md5](#-md5) · [sha1](#-sha1) · [sha256](#-sha256) · [sha512](#-sha512) · [hmac](#-hmac)
 
@@ -121,20 +121,6 @@ echo ''->count()      // 0
 echo 'banana'->count_of('an')   // 2 because b-an-an-a has two
 echo 'banana'->count_of('x')    // 0
 ```
-
-## ->csv()
-
-`->csv(header?, as?)` reads CSV text into rows. With a header line (the default), each row is a map keyed by the header; with `not header`, each row is a list of cells. Cells are text unless `as:` gives a type that says otherwise:
-
-````kscript
-sheet = ```text
-name,age
-Ada,36
-```
-
-echo $sheet->csv()               // [{ name: 'Ada', age: '36' }] because the first line names the columns
-echo $sheet->csv(not header)     // [['name', 'age'], ['Ada', '36']] because every line is a row
-````
 
 ## ->ends_with()
 
@@ -246,17 +232,6 @@ echo '   '->is_empty()   // false because it has three spaces
 echo '42'->is_numeric()      // true
 echo ' -3.5 '->is_numeric()  // true because the spaces around it are fine
 echo '42 cats'->is_numeric() // false because cats isn't part of a number
-```
-
-## ->json()
-
-`->json(as?)` reads JSON text into values: objects become maps, arrays become lists. With `as:` a type, the data is checked against it and turned into records:
-
-```kscript
-reply = '{"name": "Ada", "tags": ["admin"]}'
-data = $reply->json()
-echo $data.name       // 'Ada'
-echo $data.tags[0]    // 'admin'
 ```
 
 ## ->last()
@@ -572,17 +547,3 @@ lines = 'Ann went home early'->wrap(width: 9)->lines()
 echo $lines   // ['Ann went', 'home', 'early'] because home early would be 10 characters
 ```
 
-## ->yaml()
-
-`->yaml()` reads YAML text into values: mappings become maps, sequences become lists:
-
-````kscript
-config = ```text
-name: Ada
-age: 36
-```
-
-settings = $config->yaml()
-echo $settings.name   // 'Ada'
-echo $settings.age    // 36 because YAML reads 36 as a number
-````

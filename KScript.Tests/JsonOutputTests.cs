@@ -27,7 +27,7 @@ public class JsonOutputTests
     {
         Assert.Equal("Person: {\"name\":\"Joan\"}\n", RunBody("<let name=\"p\" value=\"{ name: 'Joan' }\" /><echo>Person: $p</echo>"));
         Assert.Equal("1, 2\n", RunBody("<echo>{ [1, 2] }</echo>"));
-        Assert.Equal("{\"a\":1}\n", RunBody("<echo>{ { a: 1 }->to_json() }</echo>"));
+        Assert.Equal("{\"a\":1}\n", RunBody("<echo>{ { a: 1 }->convert(to: json) }</echo>"));
     }
 
     [Fact]

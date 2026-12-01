@@ -1599,7 +1599,7 @@ namespace KScript.Runtime
                     return Call(BindRefinedMethod(refined, declaringType, declaration), args, named, scope, ctx.Module);
                 target = refined.Value;
             }
-            // extend date { fn json() => ... }: methods the script (its imports, its project) adds to the type come first.
+            // extend date { fn api_date() => ... }: methods the script (its imports, its project) adds to the type come first.
             if (Extensions.TryFind(target, name, ctx.Module, out ExtensionMethod extension))
             {
                 return Extensions.Call(this, extension, target, args, named, scope, ctx.Module);
@@ -1630,6 +1630,10 @@ namespace KScript.Runtime
             if (defined && target is IKObject && method.Receiver != "any") return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
             // A NativeText has no methods of its own, so an any-method (->is_a(semver)) binds its bare words as declared.
             if (defined && target is NativeText) return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
+            // So does an any-method given bare words on an object, such as $response->convert(from: json): the object has no
+            // method of that name (its own would have been found first), and its words need the declared parameters.
+            if (defined && target is IKObject && args.Concat(named?.Values ?? Enumerable.Empty<object>()).Any(a => a is BareWord or BareList))
+                return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
             if (target is IKObject obj && obj.TryCallMethod(ArgumentBinder.Plain(new CallContext(this, name, args, named, scope, ctx.Module, isMethod: true)), name, out object result))
             {
                 return result;
@@ -1662,8 +1666,6 @@ namespace KScript.Runtime
                 : !(ctx.Module?.Methods.ContainsKey("string:" + name) ?? false) ? string.Empty
                 : target is ISemanticText ? $" Use ->to_string()->{name}() to work on its text."
                 : !(target is DateTime or double or bool || type == KType.File) ? string.Empty
-                // ->json() reads JSON text; a date or number is written as JSON with ->to_json().
-                : string.Equals(name, "json", StringComparison.OrdinalIgnoreCase) ? " To write it as JSON text, use ->to_json()."
                 : $" Use ->to_string()->{name}() to work on its text.";
             throw Fail(node, ctx, $"{noun} have no method ->{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean ->").Replace("?", "()?") + hint, ErrorTypes.Name);
         }

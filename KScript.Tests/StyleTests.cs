@@ -210,7 +210,7 @@ public sealed class StyleTests : IDisposable
         Assert.Contains("isn't a stylesheet", Assert.Throws<KScriptException>(() => Stylesheets.OutputPath("a.css")).Message);
         Assert.Equal("a.scss", Stylesheets.OutputPath("a.ks.scss"));
         Assert.Equal("a.sass", Stylesheets.OutputPath("a.KS.SASS"));
-        Assert.Equal("{}", Stylesheets.CompileText("{ $vars->to_json() }", null));
+        Assert.Equal("{}", Stylesheets.CompileText("{ $vars->convert(to: json) }", null));
         Assert.Equal("--a-b: 1;", Stylesheets.CompileText("{ @css_vars({ a: { b: 1 } }) }", null));
         Assert.NotEmpty(new StylePackage().Description);
     }

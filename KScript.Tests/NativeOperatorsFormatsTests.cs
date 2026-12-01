@@ -68,7 +68,7 @@ public class NativeOperatorsFormatsTests
     [InlineData("v: semver[] = []\necho $v->latest() == null", "true")]
     [InlineData("type Version with [semver] {}\nv: Version[] = []\necho $v->latest() == null", "true")]
     [InlineData("v: semver[] = []\necho $v === []", "true")]
-    [InlineData("mixed = ['hello', 3]\necho $mixed->only(semver)->only(releases)->to_json()", "[]")]
+    [InlineData("mixed = ['hello', 3]\necho $mixed->only(semver)->only(releases)->convert(to: json)", "[]")]
     [InlineData(Versions + "echo $versions->only(alphas)->without(betas)->latest() == null", "true")]
     [InlineData(Versions + "echo $versions->filter(fn(v) => false)->latest() == null", "true")]
     [InlineData(Versions + "echo $versions->reject(fn(v) => true)->only(releases) === []", "true")]

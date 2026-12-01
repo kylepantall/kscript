@@ -3,7 +3,7 @@ import "types/key-batch.kscript"
 describe(name: 'Typed keys in incoming JSON') {
   test(name: 'each key in a row is normalized independently') {
     body = '{"active":" key_Alpha ","candidates":[" key_alpha ","key_beta "]}'
-    batch = $body->json(as: KeyBatch)
+    batch = $body->convert(from: json, as: KeyBatch)
     expect($batch.active, same: 'key_Alpha')
     expect($batch.candidates, same: ['key_alpha', 'key_beta'])
   }
@@ -50,8 +50,9 @@ describe(name: 'Typed keys in incoming JSON') {
 
   test(name: 'a missing required array is distinct from an empty array') {
     input = '{"active":"key_Alpha"}'
-    expect($input->json(as: KeyBatch), throws: Shape)
-    empty = '{"active":"key_Alpha","candidates":[]}'->json(as: KeyBatch)
+    expect($input->convert(from: json, as: KeyBatch), throws: Shape)
+    empty = '{"active":"key_Alpha","candidates":[]}'
+      ->convert(from: json, as: KeyBatch)
     expect($empty.candidates, same: [])
   }
 }

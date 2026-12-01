@@ -1284,8 +1284,8 @@ namespace KScript.Syntax
         }
 
         /// <summary>
-        /// A ``` block tagged with a type parses its text: <c>```&lt;json&gt;</c> is <c>'...'-&gt;json()</c> and
-        /// <c>```&lt;Repo&gt;</c> is <c>'...'-&gt;json(as: Repo)</c>. Document and file fences keep their language tag.
+        /// A ``` block tagged with a type parses its text: <c>```&lt;json&gt;</c> is <c>'...'-&gt;convert(from: json)</c> and
+        /// <c>```&lt;Repo&gt;</c> is <c>'...'-&gt;convert(from: json, as: Repo)</c>. Document and file fences keep their language tag.
         /// </summary>
         private static ExprNode TypedBlock(Token t, LiteralNode literal)
         {
@@ -1302,11 +1302,12 @@ namespace KScript.Syntax
             }
             TextSpan at = new TextSpan(t.Span.Start, 0);
             ArgumentList args = new ArgumentList { Span = at, Closed = true };
+            args.Arguments.Add(new ArgumentNode { Name = "from", NameSpan = at, Value = new IdentifierNode { Name = "json", Span = at }, Span = at });
             if (type != "json")
             {
                 args.Arguments.Add(new ArgumentNode { Name = "as", NameSpan = at, Value = new VariableNode { Name = type, Span = at }, Span = at });
             }
-            return new MethodCallNode { Target = literal, Name = "json", NameSpan = at, ArgumentList = args, Span = t.Span };
+            return new MethodCallNode { Target = literal, Name = "convert", NameSpan = at, ArgumentList = args, Span = t.Span };
         }
 
         private Token Advance()

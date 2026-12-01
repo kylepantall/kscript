@@ -7,7 +7,7 @@ describe(name: 'api') {
   test(name: 'GET /api/health says the API is up') {
     health = @api(/api/health)
     expect($health.status, equals: 200)
-    expect($health->json().ok, equals: true)
+    expect($health->convert(from: json).ok, equals: true)
   }
 
   test(name: "every response has a request id, the caller's own when it sends one") {
@@ -19,6 +19,6 @@ describe(name: 'api') {
   test(name: 'a path with no route is a JSON 404') {
     missing = @api(/api/nothing-here)
     expect($missing.status, equals: 404)
-    expect($missing->json().error, contains: 'No route')
+    expect($missing->convert(from: json).error, contains: 'No route')
   }
 }

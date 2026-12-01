@@ -98,10 +98,10 @@ public sealed class BuiltInTests : IDisposable
     [InlineData("{ [1, 2, 3]->at(-1) } { [1, 2, 3]->at(5) ?? 'none' }", "3 none")]
     [InlineData("{ [1, 2, 3]->index_of(fn(x) => $x > 1) } { [1]->index_of(fn(x) => $x > 5) }", "1 -1")]
     [InlineData("{ [1, 2]->each(fn(x, i) => $x)->count() }", "2")]
-    [InlineData("{ ['ab', 'ac', 'b']->group_by(fn(x) => $x[0])->to_json() }", "{\"a\":[\"ab\",\"ac\"],\"b\":[\"b\"]}")]
+    [InlineData("{ ['ab', 'ac', 'b']->group_by(fn(x) => $x[0])->convert(to: json) }", "{\"a\":[\"ab\",\"ac\"],\"b\":[\"b\"]}")]
     [InlineData("{ [1, 2, 3, 4]->slice(1, -1) } { [1, 2, 3]->slice(-2) } { [1, 2]->slice(5, 1)->count() }", "2, 3 2, 3 0")]
     [InlineData("{ [1, 3]->insert(1, 2) } { [1, 2, 3]->remove_at(-1) } { [1]->remove_at(9) }", "1, 2, 3 1, 2 1")]
-    [InlineData("{ [1, 2, 3]->chunk(2)->to_json() } { [1]->chunk(0)->count() }", "[[1,2],[3]] 1")]
+    [InlineData("{ [1, 2, 3]->chunk(2)->convert(to: json) } { [1]->chunk(0)->count() }", "[[1,2],[3]] 1")]
     [InlineData("{ [{ id: 'a' }, { id: 'b' }]->to_map(fn(x) => $x.id)->keys() }", "a, b")]
     [InlineData("{ 'hello'->slice(1, -1) } { 'hello'->slice(-3) } { 'hello world'->truncate(5) } { 'hi'->truncate(5) } { 'abcdef'->truncate(3, '...') }", "ell llo hello… hi abc...")]
     public void List_and_text_methods(string expression, string expected)
@@ -121,11 +121,11 @@ public sealed class BuiltInTests : IDisposable
             """.ReplaceLineEndings("\n") + "\n";
         string[] expressions =
         [
-            "$rows->pluck($key)->to_json()",
-            "$rows->pluck([age, $key, age])->to_json()",
-            "$rows |> pluck(['name']) |> to_json()",
-            "$rows->pluck([])->to_json()",
-            "[]->pluck(name)->to_json()",
+            "$rows->pluck($key)->convert(to: json)",
+            "$rows->pluck([age, $key, age])->convert(to: json)",
+            "$rows |> pluck(['name']) |> convert(to: json)",
+            "$rows->pluck([])->convert(to: json)",
+            "[]->pluck(name)->convert(to: json)",
         ];
         const string rows = "[{ name: 'Joan', age: 82 }, { age: 0 }]";
         string xml = $"<let name=\"rows\" value=\"{rows}\" /><let name=\"key\" value=\"'name'\" />" +
@@ -377,7 +377,7 @@ public sealed class BuiltInTests : IDisposable
         public override string Description => "Dates written as JSON, for tests.";
 
         protected override void Register(PackageBuilder p) =>
-            p.Method(KType.Date, "json", "indent?", "The date as a JSON string.", KType.String, (target, call) => "\"" + ((DateTime)target).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\"");
+            p.Method(KType.Date, "repeat", "times: int", "The date written out that many times.", KType.String, (target, call) => "\"" + ((DateTime)target).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\"");
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public sealed class BuiltInTests : IDisposable
         var registry = new PackageRegistry();
         registry.Register(new DateJsonPackage());
         var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
-        new Interpreter(KScriptHost.ForText(output), registry).RunText("<kscript><import package=\"KScript.DateJson\" /><echo>{ '2026-11-21'->to_date()->json() }</echo></kscript>");
+        new Interpreter(KScriptHost.ForText(output), registry).RunText("<kscript><import package=\"KScript.DateJson\" /><echo>{ '2026-11-21'->to_date()->repeat(1) }</echo></kscript>");
         Assert.Equal("\"2026-11-21\"\n", output.ToString());
     }
 

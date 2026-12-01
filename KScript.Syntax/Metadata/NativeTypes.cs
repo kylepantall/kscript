@@ -117,7 +117,7 @@ namespace KScript.Metadata
         public static readonly string[] Searchable =
         {
             "contains", "starts_with", "ends_with", "index_of", "count", "slice", "matches", "truncate",
-            "pad", "escape", "url_encode", "markdown_escape", "json",
+            "pad", "escape", "url_encode", "markdown_escape",
         };
 
         /// <summary>

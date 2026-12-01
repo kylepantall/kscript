@@ -54,15 +54,15 @@ public class TypedJsonTests
     [InlineData("Repo(" + Good + ") == Repo(" + Good + ")", "true")]
     [InlineData("Repo(" + Good + ").owner == { login: 'kyle', id: 1, avatar_url: null }", "true")]
     [InlineData("User('{\"login\": \"kyle\", \"id\": 7}').id", "7")]
-    [InlineData("'{\"login\": \"kyle\", \"id\": 7}'->json(as: User).login", "kyle")]
-    [InlineData("('{\"login\": \"kyle\", \"id\": 7}' |> json(as: User)).login", "kyle")]
-    [InlineData("('{\"login\": \"kyle\", \"id\": 7}' |> json(as: 'User')).login", "kyle")]
-    [InlineData("'[{\"login\": \"kyle\", \"id\": 7}]'->json(User)[0].login", "kyle")]
-    [InlineData("'[{\"login\": \"kyle\", \"id\": 7}]'->json(as: 'User[]')->count()", "1")]
-    [InlineData("'[1, 2]'->json(as: 'int[]')->count()", "2")]
-    [InlineData("'\"public\"'->json(as: Visibility)", "public")]
-    [InlineData("'{\"a\": 1}'->json().a", "1")]
-    [InlineData("('{\"a\": 1}' |> json()).a", "1")]
+    [InlineData("'{\"login\": \"kyle\", \"id\": 7}'->convert(from: json, as: User).login", "kyle")]
+    [InlineData("('{\"login\": \"kyle\", \"id\": 7}' |> convert(from: json, as: User)).login", "kyle")]
+    [InlineData("('{\"login\": \"kyle\", \"id\": 7}' |> convert(from: json, as: 'User')).login", "kyle")]
+    [InlineData("'[{\"login\": \"kyle\", \"id\": 7}]'->convert(from: json, as: User[])[0].login", "kyle")]
+    [InlineData("'[{\"login\": \"kyle\", \"id\": 7}]'->convert(from: json, as: User[])->count()", "1")]
+    [InlineData("'[1, 2]'->convert(from: json, as: int[])->count()", "2")]
+    [InlineData("'\"public\"'->convert(from: json, as: Visibility)", "public")]
+    [InlineData("'{\"a\": 1}'->convert(from: json).a", "1")]
+    [InlineData("('{\"a\": 1}' |> convert(from: json)).a", "1")]
     [InlineData("(" + Good + " |> Repo()).stars", "12")]
     [InlineData("User.description ?? 'none'", "none")]
     [InlineData("Repo(" + Good + ") === 'x'", "false")]
@@ -140,8 +140,8 @@ public class TypedJsonTests
     [InlineData("<fn name=\"f\" params=\"repo: Rpo\" value=\"1\" /><echo>{ @f({}) }</echo>", "Unknown type 'Rpo' for a parameter of @f(). Did you mean Repo?")]
     [InlineData("<let name=\"r\" type=\"Nope\" value=\"1\" />", "Unknown type 'Nope'. Declare it with <type name=\"Nope\"")]
     [InlineData("<let name=\"r\" type=\"[]\" value=\"1\" />", "'[]' isn't a type.")]
-    [InlineData("<echo>{ '{}'->json(as: 'Nope[') }</echo>", "'Nope[' isn't a type.")]
-    [InlineData("<echo>{ '{}'->json(as: 3) }</echo>", "as: needs a type, such as int, Repo or Repo[], but got a number (3).")]
+    [InlineData("<echo>{ '{}'->convert(from: json, as: 'Nope[') }</echo>", "'Nope[' isn't a type.")]
+    [InlineData("<echo>{ '{}'->convert(from: json, as: 3) }</echo>", "as: needs a type, such as int, Repo or Repo[], but got a number (3).")]
     [InlineData("<echo>{ Repo('[1, 2]') }</echo>", "$[0]: needs a Repo (a map), but got a number (1).")]
     [InlineData("<let name=\"rs\" type=\"Repo[]\" value=\"3\" />", "$rs doesn't fit Repo[]: needs a list of Repo, but got a number (3).")]
     [InlineData("<let name=\"r\" type=\"Repo\" value=\"null\" />", "$r doesn't fit Repo: needs a Repo, but it is null.")]
@@ -389,7 +389,7 @@ public class TypedJsonTests
         {
             File.WriteAllText(Path.Combine(dir, "lib.ks.xml"), "<kscript><type name=\"User\" fields=\"login: string\" /></kscript>");
             string script = Path.Combine(dir, "t.ks.xml");
-            File.WriteAllText(script, "<kscript><import path=\"lib.ks.xml\" /><echo>{ '{\"login\": \"k\"}'->json(as: User)->type() }</echo></kscript>");
+            File.WriteAllText(script, "<kscript><import path=\"lib.ks.xml\" /><echo>{ '{\"login\": \"k\"}'->convert(from: json, as: User)->type() }</echo></kscript>");
             Assert.Equal("User\n", RunScriptFile(script));
         }
         finally
@@ -403,7 +403,7 @@ public class TypedJsonTests
     {
         string json = RunBody(Types + "<type name=\"Node\" fields=\"name: string, next?: Node, any?: any, f?: fn, ok: bool, n: number, x: float, d: date, l: list, m: map, gone?: Gone\" extra=\"keep\" />"
             + "<type name=\"Holder\" fields=\"node: Node, nodes: Node[]\" />"
-            + "<echo value=\"Repo->schema()->to_json()\" /><echo value=\"Node->schema()->to_json()\" /><echo value=\"Holder->schema()->to_json()\" />");
+            + "<echo value=\"Repo->schema()->convert(to: json)\" /><echo value=\"Node->schema()->convert(to: json)\" /><echo value=\"Holder->schema()->convert(to: json)\" />");
         string[] lines = json.Split('\n');
         Assert.Equal("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"title\":\"Repo\",\"description\":\"A repository.\",\"properties\":{"
             + "\"name\":{\"type\":\"string\"},\"stars\":{\"type\":\"integer\",\"description\":\"Stars.\"},\"owner\":{\"$ref\":\"#/$defs/User\"},\"owner_name\":{\"type\":\"string\"},"
@@ -466,9 +466,9 @@ public class TypedJsonTests
         {
             string url = $"http://127.0.0.1:{port}";
             string output = RunBody($"<type name=\"User\" fields=\"login: string, id: int\" />"
-                + $"<echo>{{ @api('{url}/list')->json(as: User)->map(fn(u) => $u.login)->join(',') }}</echo>"
-                + $"<echo>{{ @api('{url}/one')->json().login }}</echo>"
-                + $"<try><echo>{{ @api('{url}/one')->json(as: User) }}</echo><catch as=\"err\"><echo>{{ $err.message->split('\n')[0] }}</echo></catch></try>", "", "KScript.Net");
+                + $"<echo>{{ @api('{url}/list')->convert(from: json, as: User)->map(fn(u) => $u.login)->join(',') }}</echo>"
+                + $"<echo>{{ @api('{url}/one')->convert(from: json).login }}</echo>"
+                + $"<try><echo>{{ @api('{url}/one')->convert(from: json, as: User) }}</echo><catch as=\"err\"><echo>{{ $err.message->split('\n')[0] }}</echo></catch></try>", "", "KScript.Net");
             Assert.Equal($"a,b\nkyle\nThe response from {url}/one doesn't fit User (1 problem):\n", output);
             await served.WaitAsync(TimeSpan.FromSeconds(10));
         }

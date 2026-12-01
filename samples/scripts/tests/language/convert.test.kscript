@@ -1,0 +1,83 @@
+import KScript.Test
+
+type Fruit {
+  fruit: string
+  price: int
+}
+
+const basket = [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]
+
+const settings = ```yaml
+  theme: dark
+  size: 12
+  ```
+
+const prices = ```csv
+  fruit,price
+  apple,3
+  plum,5
+  ```
+
+describe(name: '->convert(from:) reads text') {
+  test(name: 'json text becomes maps and lists') {
+    order = '{"fruit": "apple", "price": 3}'->convert(from: json)
+    expect($order.price, same: 3)
+  }
+
+  test(name: 'a yaml block becomes a map') {
+    expect($settings->convert(from: yaml).size, same: 12)
+  }
+
+  test(name: 'csv rows are keyed by the header line') {
+    expect($prices->convert(from: csv)[1].fruit, same: 'plum')
+  }
+
+  test(name: '`not header` makes the first line a row of cells') {
+    expect($prices->convert(from: csv, not header)[0], same: ['fruit', 'price'])
+  }
+
+  test(name: 'as: checks the data and turns it into records') {
+    fruits = $prices->convert(from: csv, as: Fruit[])
+    expect($fruits[0].price + 1, same: 4)
+  }
+}
+
+describe(name: '->convert(to:) writes a value') {
+  test(name: 'json on one line, or indented') {
+    expect(
+      $basket->convert(to: json)->to_string(),
+      same: '[{"fruit":"apple","price":3},{"fruit":"plum","price":5}]'
+    )
+    expect(
+      $basket->convert(to: json, indented)->to_string()->lines()->count(),
+      same: 10
+    )
+  }
+
+  test(name: 'csv writes a csv value, with only the headers asked for') {
+    written = $basket->convert(to: csv, headers: ['price'])
+    expect($written->type(), same: 'csv')
+    expect($written->column('price'), same: ['3', '5'])
+  }
+
+  test(name: 'yaml writes text') {
+    expect({ theme: 'dark' }->convert(to: yaml)->trim(), same: 'theme: dark')
+  }
+}
+
+describe(name: 'from and to together, and the shortcuts') {
+  test(name: 'yaml straight to json') {
+    expect(
+      $settings->convert(from: yaml, to: json)->to_string(),
+      same: '{"theme":"dark","size":12}'
+    )
+  }
+
+  test(name: '->from(type:) is ->convert(from:)') {
+    expect('{"fruit": "plum"}'->from(type: json).fruit, same: 'plum')
+  }
+
+  test(name: '->to(type:) is ->convert(to:)') {
+    expect([1, 2]->to(type: json)->to_string(), same: '[1,2]')
+  }
+}

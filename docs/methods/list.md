@@ -25,7 +25,7 @@ Methods that take a function call it once for each item. The function gets the i
 
 **Combine into one value:** [sum](#-sum) · [product](#-product) · [average](#-average) · [reduce](#-reduce) · [scan](#-scan) · [join](#-join) · [common](#-common) · [count_by](#-count_by)
 
-**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [transpose](#-transpose) · [combinations](#-combinations) · [permutations](#-permutations) · [to_csv](#-to_csv)
+**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [transpose](#-transpose) · [combinations](#-combinations) · [permutations](#-permutations)
 
 ## ->all()
 
@@ -588,18 +588,6 @@ echo $podium->take(9)   // ['ada', 'bo', 'cy', 'di'] because there are only 4
 ```kscript
 temperatures = [12, 14, 17, 9, 18]
 echo $temperatures->take_while(fn(degrees) => $degrees >= 10)   // [12, 14, 17] because 9 stops it, even though 18 comes after
-```
-
-## ->to_csv()
-
-`->to_csv(headers?)` writes the list as CSV text. A list of maps gets a header line of their keys, or of the `headers` given, which also pick and order the columns. A list of lists is written row by row as it is:
-
-```kscript
-people = [{ name: 'Ada', age: 36 }]
-csv = $people->to_csv()
-// "name","age"
-// "Ada","36"
-echo $csv->lines()->first()   // '"name","age"' because the header line comes from the keys
 ```
 
 ## ->to_map()

@@ -194,7 +194,7 @@ public sealed class MultilineDocumentTests : DocumentFixture
               ```
             echo @paper()->type()
             doc = @document(@paper())
-            echo $doc->latex()
+            echo $doc->convert(to: latex)
             echo $doc->find('Before')
             $doc->replace('Before', 'After')->save('paper', as: latex)
 

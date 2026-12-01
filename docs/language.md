@@ -20,7 +20,7 @@ echo "{ $person.name } is { $person.age }"
 echo "{ $people }" // a map or list of maps prints as indented JSON
 ```
 
-A map, or a list of maps, on its own in `echo` prints as indented JSON, coloured in a terminal (unless `NO_COLOR` is set). Inside text it stays on one line. `echo(format: json)` reformats JSON text, and `->to_json()` gives compact JSON.
+A map, or a list of maps, on its own in `echo` prints as indented JSON, coloured in a terminal (unless `NO_COLOR` is set). Inside text it stays on one line. `echo(format: json)` reformats JSON text, and `->convert(to: json)` gives compact JSON.
 
 Variables belong to the block they are declared in. `{{` and `}}` are literal braces.
 
@@ -373,7 +373,7 @@ A true/false parameter can be written as a bare word: `recursive` sets it to tru
 
 ```kscript
 all = @files($folder, pattern: '*.txt', recursive)
-echo "{ $data->to_json(not indented) }"
+echo "{ $data->convert(to: json, indented) }"
 fn save(path: string, overwrite: bool = false) {
   // …
 }
@@ -595,9 +595,9 @@ In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" fr
 ### Where data meets a type
 
 ```kscript
-repo = @api($url, as: Repo) // KScript.Net: ->check()->json(as: Repo)
+repo = @api($url, as: Repo) // KScript.Net: ->check()->convert(from: json, as: Repo)
 repos = @read_json(./repos.json, as: Repo) // KScript.IO; a list maps item by item
-user = $text->json(as: User)
+user = $text->convert(from: json, as: User)
 user = User($data) // a map, a list or JSON text
 repo: Repo = $data // also on const and plain assignment
 fn show(repo: Repo, tags: string[]) {
@@ -720,13 +720,13 @@ file = @file(./notes.txt)
 echo "{ $day.year } { $day.weekday } { $file.name } { $file.size }"
 ```
 
-So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and anything that takes arguments or does work is a method: `$response->json()`, `$file->read_text()`, `$day->format('yyyy')`. A name that answers true or false starts with `is_` or `has_`: `$response.is_ok`, `$ip.is_private`, `$list->is_empty()`, `$map->has(key)`.
+So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and anything that takes arguments or does work is a method: `$response->convert(from: json)`, `$file->read_text()`, `$day->format('yyyy')`. A name that answers true or false starts with `is_` or `has_`: `$response.is_ok`, `$ip.is_private`, `$list->is_empty()`, `$map->has(key)`.
 
 A length of time is a duration: a number and a unit with no quotes, such as `500ms`, `30s`, `10m`, `2h`, `1d` or `1w`, joined for more (`1h30m`). Everything that takes a length of time takes one: `wait(500ms)`, `@api($url, options: { timeout: 30s })`, `$cache->set(key, value, ttl: 10m)`. A plain number is always seconds.
 
 Years and months are `y` and `mo` (`m` is minutes): `1y`, `6mo`, `5y10mo`. A month or a year has no fixed length, so these move dates by the calendar (`$date + 1mo` keeps the day of the month where it can) and are refused where a fixed length is needed, such as `wait(1mo)` or `1mo.hours`.
 
-The editor completes the fields and methods for each type and shows what they do. `$text->json()` and `$value->to_json()` convert to and from JSON, and `$text->csv(as: Row)` (or `->csv(not header)` for rows of lists) and `$rows->to_csv(headers: ['name'])` to and from CSV, reading it as `@read_csv` does.
+The editor completes the fields and methods for each type and shows what they do. To change a value's format, such as reading JSON text or writing rows as CSV, use `->convert()`: see [Converting between formats](#converting-between-formats-convert).
 
 ### Dates
 
@@ -869,6 +869,102 @@ empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
 order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
 renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
+
+### Converting between formats: convert
+
+Data moves between formats all the time: an API answers in JSON, a settings file is YAML, a spreadsheet is saved as CSV. Every value has one method for all of it, `->convert()`, and it reads like a sentence: convert *from* this format, *to* that one.
+
+`from:` reads text written in a format and gives you the values in it. `to:` writes a value in a format. Give both to turn one format straight into another.
+
+| Format | `from:` reads it | `to:` writes it |
+|---|---|---|
+| `json` | maps, lists, text, numbers | json text |
+| `yaml` | maps, lists, text, numbers | yaml text |
+| `csv` | a list of rows | csv text |
+| `markdown`, `latex` | a document | with KScript.Document |
+| `html` | | from Markdown with KScript.Markdown, from documents with KScript.Document |
+
+#### Reading text: from
+
+`from:` takes text, a text block such as a ```` ```yaml ```` or ```` ```csv ```` block, a `json` or `csv` value, or an HTTP response (its body):
+
+````kscript
+order = '{"fruit": "apple", "count": 3}'->convert(from: json)
+echo $order.count   // 3 because the json text is now a map with a count key
+
+settings = ```yaml
+theme: dark
+size: 12
+```
+echo $settings->convert(from: yaml).size   // 12 because the yaml is read into a map
+````
+
+CSV has a header line by default, which names each row's keys. Write `not header` when every line is data, and each row is then a list of its cells:
+
+````kscript
+prices = ```csv
+fruit,price
+apple,3
+plum,5
+```
+echo $prices->convert(from: csv)[0].fruit       // 'apple' because the header line names the fruit column
+echo $prices->convert(from: csv, not header)[0] // ['fruit', 'price'] because without a header the first line is a row too
+````
+
+#### Checking it against a type: as
+
+`as:` checks what was read against a type and turns it into records, so a missing or wrong field is an error on the line that read it, not a surprise later. A list of records is written as a declaration writes it, `Fruit[]`:
+
+````kscript
+type Fruit {
+  fruit: string
+  price: int
+}
+
+prices = ```csv
+fruit,price
+apple,3
+plum,5
+```
+fruits = $prices->convert(from: csv, as: Fruit[])
+echo $fruits[0].price + 1   // 4 because as: Fruit[] turned the '3' cell into the int 3
+````
+
+#### Writing a format: to
+
+`to:` writes any value: maps and lists as JSON or YAML, and a list of rows as CSV. `indented` spreads JSON over lines, and `headers:` picks and orders the CSV columns:
+
+```kscript
+basket = [{ fruit: 'apple', count: 3 }, { fruit: 'plum', count: 5 }]
+
+echo $basket->convert(to: json)                       // [{"fruit":"apple","count":3},{"fruit":"plum","count":5}] on one line
+echo $basket->convert(to: json, indented)             // the same json, one key a line, for people to read
+echo $basket->convert(to: csv, headers: ['count'])    // "count", then "3" and "5" because only the count column is asked for
+```
+
+#### Both at once
+
+Give `from:` and `to:` together to change one format into another without handling the values in between:
+
+````kscript
+settings = ```yaml
+theme: dark
+size: 12
+```
+echo $settings->convert(from: yaml, to: json)   // {"theme":"dark","size":12} because the yaml is read, then written as json
+````
+
+#### Shortcuts: from and to
+
+When you only read or only write, `->from(type: json)` and `->to(type: csv)` say the same thing in fewer words. They take the same options as `->convert()`:
+
+```kscript
+order = '{"fruit": "apple"}'->from(type: json)
+echo $order.fruit                        // 'apple' because ->from(type: json) is ->convert(from: json)
+echo [{ fruit: 'plum' }]->to(type: json) // [{"fruit":"plum"}] because ->to(type: json) is ->convert(to: json)
+```
+
+`->convert()` is the only way to change a format, so the older one-method-per-format spellings (`->json()`, `->yaml()`, `->csv()`, `->markdown()`, `->to_json()`, `->to_yaml()`, `->to_csv()`, and a document's `->html()`, `->latex()` and `->markdown()`) are errors that show the `->convert()` to write instead, with a fix in the editor.
 
 ### Reading structured text
 
@@ -1034,7 +1130,7 @@ echo $week->rotate(-1)  // ['thu', 'mon', 'tue', 'wed'] because thu moves from t
 ```kscript try
 extend date {
   /// The date as text for an API: 2026-11-21.
-  fn json() => $this->format('yyyy-MM-dd')
+  fn api_date() => $this->format('yyyy-MM-dd')
   fn is_payday() => $this.day == 25
 }
 
@@ -1046,7 +1142,7 @@ extend string {
   fn slug() => $this->lower()->trim()->replace(' ', '-')
 }
 
-echo "{ '2026-11-25'->to_date()->json() } { '2026-11-25'->to_date()->is_payday() }"
+echo "{ '2026-11-25'->to_date()->api_date() } { '2026-11-25'->to_date()->is_payday() }"
 echo "{ ['a', 'b', 'c']->second() } { 'Hello World'->slug() } { 'Hello World' |> slug() }"
 ```
 
@@ -1056,7 +1152,7 @@ A method can't take the name of one the type already has, so a typo or a clash n
 
 ```kscript
 extend date {
-  override fn to_json() => '"' + $this->format('yyyy-MM-dd') + '"'
+  override fn to_string() => $this->format('d MMMM yyyy')
 }
 ```
 
@@ -1072,9 +1168,9 @@ extensions/
     slug.kscript      extend string { … }
 ```
 
-`kscript make extension date --methods json,is_payday` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
+`kscript make extension date --methods api_date,is_payday` writes `extensions/date.kscript` to start from. To keep them elsewhere, list folders or globs in `kscript.json`, which replaces the default folder: `"extensions": ["extensions", "shared/**/*.kscript"]`. Two extension files adding the same method to the same type is an error that names both. A script's own `extend` (or an import's) wins over the project's.
 
-The editor completes and checks extension methods only where they apply: in a file that neither declares, imports nor (through the project) gets `->json()` on dates, `@today()->json()` is still an unknown method. Hover shows the method's `///` docs and which file adds it, and go to definition opens that file.
+The editor completes and checks extension methods only where they apply: in a file that neither declares, imports nor (through the project) gets `->api_date()` on dates, `@today()->api_date()` is still an unknown method. Hover shows the method's `///` docs and which file adds it, and go to definition opens that file.
 
 ## Errors
 
@@ -1381,7 +1477,7 @@ $log->info('Saved', { id: $id, size: $bytes })
 db = $log->named('db')->with({ host: $config.database.host })
 $db->debug('Connected') // category db, with a host field
 if $log->is_enabled(debug) {
-  $log->debug($everything->to_json())
+  $log->debug($everything->convert(to: json))
 }
 
 try {
@@ -1479,8 +1575,8 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options, multiple)`, `progress(into, total)` with `->advance()`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
 | `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
 | `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.mime` `.size` `.modified`… and the methods `->read_text()` `->read_bytes()` `->read_json(as:)` `->sha256()` `->write_text(text)` `->copy_to(path)` `->move_to(path)` `->delete()`. |
-| `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:`, `as:`, `encoding:` (json, form or multipart) and `query:`. The response has `.status`, `.is_ok`, `.text`, `->json()` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
-| `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->markdown()` |
+| `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:`, `as:`, `encoding:` (json, form or multipart) and `query:`. The response has `.status`, `.is_ok`, `.text`, `->convert(from: json)` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
+| `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->convert(from: markdown, to: html)` |
 | `KScript.Web` | Renders pages with layouts, components and live blocks for `kscript serve`. Pages have KScript.IO, KScript.Markdown and KScript.Web without importing them. |
 | `KScript.AI` | `@llm(prompt, system, schema, tools, model, max_tokens)`, `llm(into, system, schema, tools, model, max_tokens)`, `@chat(system)` with `->ask()` `.history` `->reset()`, and `@fake_llm(replies)` for tests. Claude, with the key from `ANTHROPIC_API_KEY` (see [Language models](#language-models-kscriptai)). |
 | `KScript.Style` | Stylesheets written in KScript (`.ks.css`, `.ks.scss`, `.ks.sass`); `@up`, `@down`, `@between`, `@rem`, `@fluid`, `@adjust_lightness`, `@lighten`, `@darken`, `@mix`, `@alpha`, `@contrast_color`, `@css_var`, `@css_vars`; `@stylesheet(path, vars)` (see [Stylesheets](stylesheets.md)). |

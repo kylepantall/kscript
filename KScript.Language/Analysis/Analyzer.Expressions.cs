@@ -123,6 +123,7 @@ namespace KScript.Language.Analysis
                         ReferenceSqlValues(m.Arguments, region, scope);
                     }
                     FlushBare(m.Arguments, region, scope);
+                    ForgetBareWordsOfRetiredCall(region.Source.ToSource(m.NameSpan), m.Arguments, region);
                     return;
                 }
 
@@ -578,6 +579,13 @@ namespace KScript.Language.Analysis
                 fixes.Add(new QuickFix($"Change to @{id.Name}", new TextChange(span, "@" + id.Name)));
                 hint = $" To pass the function, write @{id.Name}.";
             }
+            else if (id.Name.EndsWith("[]", StringComparison.Ordinal))
+            {
+                // int[] is a list type: quoting it would make text, so it only belongs where a type is asked for.
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.BareIdentifier,
+                    $"{id.Name} is a list type, not a value. A type goes where one is asked for, such as ->convert(from: json, as: {id.Name}).");
+                return;
+            }
             else
             {
                 fixes.Add(new QuickFix($"Quote as '{id.Name}'", new TextChange(span, "'" + id.Name + "'")));
@@ -926,7 +934,7 @@ namespace KScript.Language.Analysis
 
                 default:
                     Report(region.Source.ToSource(pipe.Right.Span), DiagnosticSeverity.Error, DiagnosticCodes.ExpressionSyntax,
-                        "A pipe needs a method, function, command or lambda on its right, as in |> upper() or |> json().");
+                        "A pipe needs a method, function, command or lambda on its right, as in |> upper() or |> convert(from: json).");
                     return;
             }
         }
@@ -1154,10 +1162,26 @@ namespace KScript.Language.Analysis
                 return false;
             }
             QuickFix fix = retired.Rename == null ? null
+                : retired.Rename.Contains('(') ? RetiredCallFix(nameSpan, retired.Rename)
                 : retired.Rename.StartsWith('.') ? (CallToField(nameSpan, retired.Rename.Substring(1)) is TextChange toField ? new QuickFix($"Change to {retired.Rename}", toField) : null)
                 : new QuickFix($"Change to {retired.Rename}", new TextChange(nameSpan, retired.Rename));
             Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod, $"->{name}() is no longer part of KScript. {Wording.Prose(retired.Replacement)}", fix != null ? new[] { fix } : null);
             return true;
+        }
+
+        /// <summary>
+        /// A retired call's arguments were written for its old parameters: <c>->json(as: Price[])</c> or
+        /// <c>->csv(not header)</c>. Its fix writes them into the <c>->convert()</c> that takes them, so the bare words in
+        /// them aren't reported as well.
+        /// </summary>
+        private void ForgetBareWordsOfRetiredCall(TextSpan nameSpan, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            if (args.Count == 0 || !result.Diagnostics.Any(d => d.Span.Equals(nameSpan) && d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains("is no longer part of KScript", StringComparison.Ordinal)))
+            {
+                return;
+            }
+            int start = region.Source.ToSource(args[0].Span).Start, end = region.Source.ToSource(args[args.Count - 1].Span).End;
+            result.Diagnostics.RemoveAll(d => d.Code == DiagnosticCodes.BareIdentifier && d.Span.Start >= start && d.Span.End <= end);
         }
 
         /// <summary>The edit that turns <c>->name()</c> at <paramref name="nameSpan"/> into <c>.field</c>, or null when it has arguments.</summary>
@@ -1242,9 +1266,26 @@ namespace KScript.Language.Analysis
 
         /// <summary>
         /// For a string method on a value that isn't a string (a uuid, a date, a number): how to call it on the text anyway.
-        /// <c>->json()</c> reads JSON text, so a value that isn't text is pointed at <c>->to_json()</c> instead.
+        /// <c>->convert(from: json)</c> reads JSON text, so a value that isn't text is pointed at <c>->convert(to: json)</c> instead.
         /// </summary>
         /// <summary>The types a fence makes: Markdown, LaTeX and other formatted source. Nothing else has them.</summary>
+        /// <summary>
+        /// The fix for a method retired into another with arguments of its own: <c>->json(as: Repo)</c> becomes
+        /// <c>->convert(from: json, as: Repo)</c>, given the rename <c>convert(from: json</c>. Null when no ( follows the name.
+        /// </summary>
+        private QuickFix RetiredCallFix(TextSpan nameSpan, string rename)
+        {
+            string text = source.Text;
+            int open = nameSpan.End;
+            while (open < text.Length && text[open] is ' ' or '\t') open++;
+            if (open >= text.Length || text[open] != '(') return null;
+            int next = open + 1;
+            while (next < text.Length && char.IsWhiteSpace(text[next])) next++;
+            bool none = next < text.Length && text[next] == ')';
+            string written = rename + (none ? string.Empty : ", ");
+            return new QuickFix($"Change to ->{rename}{(none ? ")" : ", ...)")}", new TextChange(TextSpan.FromBounds(nameSpan.Start, none ? next : next), written));
+        }
+
         /// <summary>The source of a fence's line <paramref name="line"/> (from 1, the line after the opening ```), without its indent.</summary>
         private TextSpan FenceLine(TextSpan fence, int line)
         {
@@ -1269,17 +1310,14 @@ namespace KScript.Language.Analysis
         {
             if (IsFenceType(type))
             {
-                if (method.ReceiverType == KType.String) return $" Use .text{arrow}{name}() to work on its source text.";
-                if ((type == KType.Latex && name == "latex") || (type == KType.Markdown && name == "markdown"))
-                    return $" It is {(type == KType.Latex ? "LaTeX" : "Markdown")} already: .text is its source.";
-                return string.Empty;
+                return method.ReceiverType == KType.String ? $" Use .text{arrow}{name}() to work on its source text." : string.Empty;
             }
             if (method.ReceiverType != KType.String || !(IsSemanticText(type) || HasTextForm(type)))
             {
                 return string.Empty;
             }
             return string.Equals(name, "json", StringComparison.OrdinalIgnoreCase) && !IsSemanticText(type)
-                ? " To write it as JSON text, use ->to_json()."
+                ? " To write it as JSON text, use ->convert(to: json)."
                 : $" Use ->to_string(){arrow}{name}() to work on its text.";
         }
 

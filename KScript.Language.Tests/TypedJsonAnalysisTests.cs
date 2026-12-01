@@ -115,15 +115,15 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("<let name=\"r\" value=\"Repo({})\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"Repo([{}])\" />", "Repo[]")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json(as: Repo)\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json(Repo)\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"'{}' |> json(as: Repo)\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: Repo[])\" />", "Repo[]")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "int[][]")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json(as: User)\" />", "User")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json(as: 'Nope')\" />", "any")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json()\" />", "any")]
-        [InlineData("<let name=\"r\" value=\"'{}'->json(as: 3)\" />", "any")]
+        [InlineData("<let name=\"r\" value=\"'{}'->convert(from: json, as: Repo)\" />", "Repo")]
+        [InlineData("<let name=\"r\" value=\"'{}'->from(type: json, as: Repo)\" />", "Repo")]
+        [InlineData("<let name=\"r\" value=\"'{}' |> convert(from: json, as: Repo)\" />", "Repo")]
+        [InlineData("<let name=\"r\" value=\"'[]'->convert(from: json, as: Repo[])\" />", "Repo[]")]
+        [InlineData("<let name=\"r\" value=\"'[]'->convert(from: json, as: 'int[][]?')\" />", "int[][]")]
+        [InlineData("<let name=\"r\" value=\"'{}'->convert(from: json, as: User)\" />", "User")]
+        [InlineData("<let name=\"r\" value=\"'{}'->convert(from: json, as: 'Nope')\" />", "any")]
+        [InlineData("<let name=\"r\" value=\"'{}'->convert(from: json)\" />", "any")]
+        [InlineData("<let name=\"r\" value=\"'{}'->convert(from: json, as: 3)\" />", "any")]
         [InlineData("<let name=\"r\" type=\"Repo\" value=\"{}\" />", "Repo")]
         [InlineData("<let name=\"r\" type=\"Repo[]?\" value=\"[]\" />", "Repo[]")]
         [InlineData("<let name=\"r\" type=\"Visibility\" value=\"'public'\" />", "Visibility")]
@@ -136,7 +136,6 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"r\" value=\"Repo({}).owner\" />", "User")]
         [InlineData("<let name=\"r\" value=\"Repo([{}])->first()\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"Repo()\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"[1]->json(as: Repo)\" />", "any")]
         public void CallsAndDeclarationsGiveRecords(string body, string expected)
         {
             Assert.Equal(expected, Show(Open(Types + body), "r"));
@@ -145,11 +144,11 @@ namespace KScript.Language.Tests
         [Fact]
         public void ResponsesAndFilesMapToTypes()
         {
-            Assert.Equal("User", Show(Open("<import package=\"KScript.Net\" />\n" + Types + "<let name=\"r\" value=\"@api('https://x')->json(as: User)\" />"), "r"));
+            Assert.Equal("User", Show(Open("<import package=\"KScript.Net\" />\n" + Types + "<let name=\"r\" value=\"@api('https://x')->convert(from: json, as: User)\" />"), "r"));
             Assert.Equal("User[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json', as: User)\" />"), "r"));
             Assert.Equal("User", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json($path, as: User)\" />"), "r"));
             Assert.Equal("{ login: string, id: number }[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json')\" />"), "r"));
-            Assert.Equal("User", Show(Open(Types + "<let name=\"r\" value=\"'{}' |> json(as: User)\" />"), "r"));
+            Assert.Equal("User", Show(Open(Types + "<let name=\"r\" value=\"'{}' |> convert(from: json, as: User)\" />"), "r"));
         }
 
         [Fact]
@@ -170,7 +169,6 @@ namespace KScript.Language.Tests
             Assert.Contains("login", Labels(Types + "<fn name=\"f\" params=\"repo: Repo\"><echo>{ $repo.owner.‸ }</echo></fn>"));
             Assert.Contains("stars", Labels(Types + "<let name=\"rs\" type=\"Repo[]\" value=\"[]\" />\n<for each=\"r\" in=\"$rs\"><echo>{ $r.‸ }</echo></for>"));
             Assert.Contains("check", Labels(Types + "<echo>{ Repo->‸ }</echo>"));
-            Assert.DoesNotContain("from", Labels(Types + "<echo>{ Repo->‸ }</echo>"));
         }
 
         [Fact]
@@ -181,8 +179,8 @@ namespace KScript.Language.Tests
             Assert.Contains("Visibility", types);
             Assert.Contains("number", types);
             Assert.Contains("Repo", Labels(Types + "<type name=\"T\"><field name=\"a\" type=\"‸\" /></type>"));
-            Assert.Contains("Repo", Labels(Types + "<echo>{ '{}'->json(as: ‸) }</echo>"));
-            Assert.Contains("User", Labels(Types + "<echo>{ '{}'->json(‸) }</echo>"));
+            Assert.Contains("Repo", Labels(Types + "<echo>{ '{}'->convert(from: json, as: ‸) }</echo>"));
+            Assert.Contains("User", Labels(Types + "<echo>{ '{}'->from(type: json, as: ‸) }</echo>"));
         }
 
         [Fact]
@@ -194,7 +192,7 @@ namespace KScript.Language.Tests
             DocumentAnalysis a = Open(Types + "<let name=\"r\" value=\"Repo({})\" />");
             Assert.Contains(Service.GetInlayHints(a), h => h.Label == ": Repo");
 
-            (text, offset) = WithCaret(Script(Types + "<echo>{ '{}'->json(as: Re‸po) }</echo>"));
+            (text, offset) = WithCaret(Script(Types + "<echo>{ '{}'->convert(from: json, as: Re‸po) }</echo>"));
             DocumentAnalysis b = Service.Analyze(text, DocPath);
             AssertClean(b);
             Assert.NotEmpty(Service.GetDefinition(b, offset));
@@ -203,7 +201,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void BareTypeNamesAreValues()
         {
-            AssertClean(Open(Types + "<let name=\"t\" value=\"Repo\" />\n<echo>{ '{}'->json(User) } { '{}'->json(as: Repo) }</echo>"));
+            AssertClean(Open(Types + "<let name=\"t\" value=\"Repo\" />\n<echo>{ '{}'->convert(from: json, as: User) } { '{}'->convert(from: json, as: Repo) }</echo>"));
             AssertSingle(Open(Types + "<let name=\"t\" value=\"Nope\" />"), DiagnosticCodes.UndefinedVariable);
             AssertSingle(Open(Types + "<let name=\"t\" value=\"nope\" />"), DiagnosticCodes.BareIdentifier);
         }

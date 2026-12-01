@@ -31,7 +31,7 @@ The generated `AGENTS.md` gives coding agents required project conventions and a
 | --- | --- |
 | An email address, UUID, duration or URL | Give the parameter or field its built-in type. Its constructor and methods implement the format. |
 | A value with an application-specific rule | Use `kscript make native` for a project-wide refinement. Define its normalization, validation and value-specific methods once. Project natives load automatically. |
-| A known group of fields | Use `kscript make type`, import the record, and accept it at the function boundary. For external JSON use `->json(as: Type)`. Keep `map` for data with genuinely open keys. |
+| A known group of fields | Use `kscript make type`, import the record, and accept it at the function boundary. For external JSON use `->convert(from: json, as: Type)`. Keep `map` for data with genuinely open keys. |
 | A route that accepts a JSON body | Use `kscript make route` and `kscript make request`. The route selects the controller. The controller receives `json: RequestType` and the framework validates the body. |
 | Persistent data | Use a model and the project's migrations. Keep shared domain behavior with the type or in a library module. Put rendering in a view or page component. |
 
@@ -154,7 +154,7 @@ Packages add the same kind of notes to their commands, methods and elements, nex
   - e.g. `[1, 2]->push(3, 4)`
 - `@api(url: string, options?: map): response` Makes an HTTP request and returns the response.
   - `options.timeout: duration` Maximum wait for an outbound HTTP(S) request. Example `30s`.
-  - prefer: @api($url, as: Type) (the same as ->check()->json(as: Type)) to fail fast and check the data's shape.
+  - prefer: @api($url, as: Type) (the same as ->check()->convert(from: json, as: Type)) to fail fast and check the data's shape.
   - pitfall: A 4xx or 5xx status doesn't throw: chain ->check() (throws Network) or test .is_ok.
 ```
 
