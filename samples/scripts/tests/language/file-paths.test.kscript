@@ -64,5 +64,6 @@ describe(name: 'Negative numbers') {
     expect(-$change->abs(), same: -5)
     expect(- 5->abs(), same: -5)
     expect(-(5 ** 2), same: -25)
+    expect((-5) ** 2, same: 25)
   }
 }
