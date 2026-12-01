@@ -145,6 +145,8 @@ namespace KScript.Language.Features
                     return PageAttributePosition(analysis.Source.Text, offset)
                         ? AttributeCompletions(analysis, cursor.TagElement, offset) : new List<CompletionItem>();
             }
+            // $minutes + ‸: the values that fit on the right.
+            if (declarationOptions == null && AfterOperatorCompletions(analysis, offset, trigger) is List<CompletionItem> afterOperator) return afterOperator;
             // f(a, ‸ and f( ‸: a space after the comma or bracket shows what the comma or bracket would.
             char? separator = trigger == " " ? SeparatorBeforeSpaces(analysis.Source.Text, offset) : null;
             if (separator is ',' or '(') trigger = separator.ToString();

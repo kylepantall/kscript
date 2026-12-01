@@ -1,6 +1,7 @@
 using KScript.Metadata;
 using KScript.Language.Catalog;
 using KScript.Syntax;
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
 
 namespace KScript.Language.Analysis
@@ -389,7 +390,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>The operators a native type can declare: the arithmetic ones and in.</summary>
-        internal static bool IsNativeOperator(string op) => op is "+" or "-" or "*" or "/" or "%" or "**" or "in";
+        internal static bool IsNativeOperator(string op) => OperatorTable.IsArithmetic(op) || op == "in";
 
         /// <summary>Unary - as the operand's native type declares it, or null.</summary>
         internal static NativeOperatorInfo NativeNegation(TypeShape operand)
@@ -424,7 +425,7 @@ namespace KScript.Language.Analysis
                     return !result.MoneyLiterals.ContainsKey(region.Source.ToSource(id.Span))
                         && !result.PatternLiteralTypes.ContainsKey(offset) && result.RootScope?.Innermost(offset).Lookup(id.Name, offset) == null;
                 }
-                case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } b:
+                case BinaryNode b when OperatorTable.IsArithmetic(b.Operator):
                     return IsBareWord(b.Left, region) || IsBareWord(b.Right, region);
                 default:
                     return false;

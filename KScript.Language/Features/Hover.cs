@@ -11,41 +11,19 @@ namespace KScript.Language.Features
 {
     public sealed partial class LanguageService
     {
-        private static readonly Dictionary<string, string> OperatorDocs = new Dictionary<string, string>
-        {
-            ["=="] = "Loose equality: compares after conversion, so `'3' == 3` is true. In XML, also written `eq`.",
-            ["eq"] = "Loose equality: compares after conversion, so `'3' eq 3` is true. The XML spelling of `==`.",
-            ["!="] = "Loose inequality. In XML, also written `ne`.",
-            ["ne"] = "Loose inequality. The XML spelling of `!=`.",
-            ["==="] = "Strict equality: type and value must both match, so `'3' === 3` is false.",
-            ["!=="] = "Strict inequality: true if the type or the value differs.",
-            ["lt"] = "Less than. The XML spelling of `<` (XML doesn't allow a raw `<` in attributes).",
-            ["le"] = "Less than or equal. The XML spelling of `<=`.",
-            ["gt"] = "Greater than. The XML spelling of `>`.",
-            ["ge"] = "Greater than or equal. The XML spelling of `>=`.",
-            ["and"] = "True if both sides are true.",
-            ["or"] = "True if either side is true.",
-            ["not"] = "Negates a condition.",
-            ["!"] = "Negates a condition like `not`. After a method arrow, `->!method()` negates the result of that call.",
-            ["in"] = "Membership: true if the left value is in the list (or a key of the map, or a substring) on the right.",
-            ["??"] = "The left value, or the right value if the left is null: `$user.name ?? 'guest'`.",
-            ["?."] = "Field access that gives null instead of an error when the value is null.",
-            ["|>"] = "Pipe: `a |> f(b)` calls `f(a, b)`, so steps read left to right.",
-            ["->"] = "Method call on a value: `$name->upper()`.",
-            ["=>"] = "Separates a lambda's parameters from its body: `fn(x) => $x * 2`.",
-            [".."] = "Range, end exclusive: `0..10`, or `0..100 step 5`.",
-            ["step"] = "The step of a range: `0..100 step 5`.",
-            ["**"] = "Power: `2 ** 10` is 1024.",
-            ["%"] = "Remainder: `7 % 3` is 1.",
-            ["fn"] = "A lambda: `fn(a, b) => $a + $b`. Lambdas are values; store them, pass them, pipe into them.",
-            ["match"] = "Picks a result by value: `match $x { 1 => 'one', 2 => 'two', _ => 'other' }`.",
-            ["true"] = "The boolean true.",
-            ["false"] = "The boolean false.",
-            ["null"] = "No value.",
-        };
+        private static readonly Dictionary<string, string> OperatorDocs = KScript.Syntax.Grammar.OperatorTable.All
+            .Where(o => o.Summary != null).ToDictionary(o => o.Text, o => o.Summary, StringComparer.Ordinal);
 
         public HoverResult GetHover(DocumentAnalysis analysis, int offset)
         {
+            // $minutes+$hours with the pointer on +: the editor asks at the end of $minutes, but the character is the operator.
+            string all = analysis.Source.Text;
+            if (offset > 0 && offset < all.Length && Lexer.IsIdentChar(all[offset - 1]) && !Lexer.IsIdentChar(all[offset])
+                && analysis.Regions.FirstOrDefault(r => r.SourceSpan.Start < offset && offset < r.SourceSpan.End) is ExpressionRegion around
+                && OperatorStartingAt(around, around.Source.FromSource(offset)) is HoverResult op)
+            {
+                return op;
+            }
             if (DocCommentAt(analysis, offset) is DocCommentSpot docComment)
             {
                 return DocCommentHover(analysis, offset, docComment);
@@ -229,6 +207,22 @@ namespace KScript.Language.Features
                 if (shape.Type != KType.Any)
                 {
                     return new HoverResult($"```kscript-code\n{shape}\n```", region.Source.ToSource(node.Span));
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The hover of an operator whose first character is at <paramref name="index"/>, or null.</summary>
+        private static HoverResult OperatorStartingAt(ExpressionRegion region, int index)
+        {
+            foreach (TextSpan code in region.CodeSpans)
+            {
+                foreach (Token token in Lexer.Tokenize(region.Source.Value, code.Start, Math.Min(code.End, region.Source.Value.Length)))
+                {
+                    if (token.Span.Start == index && token.Kind == TokenKind.Punctuation && OperatorDocs.TryGetValue(token.Text, out string doc))
+                    {
+                        return new HoverResult($"**{token.Text}**\n\n{doc}", region.Source.ToSource(token.Span));
+                    }
                 }
             }
             return null;

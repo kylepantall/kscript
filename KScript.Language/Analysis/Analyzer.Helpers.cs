@@ -101,8 +101,12 @@ namespace KScript.Language.Analysis
                     // Point at something visible: the character before an "expected more" error.
                     span = span.Start > region.SourceSpan.Start ? new TextSpan(span.Start - 1, 1) : new TextSpan(span.Start, Math.Min(1, source.Length - span.Start));
                 }
-                Report(span, DiagnosticSeverity.Error, error.Code, error.Words,
-                    error.RemovesText ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) } : null);
+                QuickFix[] fixes = error.RemovesText ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(span, string.Empty)) }
+                    // In an XML attribute the source may spell the text differently (&lt;), so the fix is only offered where it is written as parsed.
+                    : error.Fix != null && span.End <= source.Length && region.Source.Value.Length >= error.Span.End
+                        && source[span] == region.Source.Value.Substring(error.Span.Start, error.Span.Length)
+                        ? new[] { new QuickFix(error.Fix.Title, new TextChange(span, error.Fix.Text)) } : null;
+                Report(span, DiagnosticSeverity.Error, error.Code, error.Words, fixes);
             }
         }
 
