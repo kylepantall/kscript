@@ -74,8 +74,8 @@ namespace KScript.Language.Analysis
             {
                 Symbol symbol = result.Symbols.First(s => s.DeclaringElement == type.Key && s.Shape.Instance == type.Value);
                 string description = type.Key.GetAttributeValue("description");
-                symbol.Description = (description != null ? description + "\n\n" : string.Empty)
-                    + (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}";
+                symbol.Description = Symbol.DeclarationDescription(description,
+                    (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
             }
         }
 
