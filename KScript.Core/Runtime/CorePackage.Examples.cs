@@ -86,7 +86,7 @@ namespace KScript.Runtime
                 ("number->floor", "3.7->floor()"),
                 ("number->to_date", "1795996800->to_date()->timestamp()"),
                 ("number->ceil", "3.2->ceil()"),
-                ("number->abs", "(-5)->abs()"),
+                ("number->abs", "-5->abs()"),
                 ("number->min", "12->min(10)"),
                 ("number->max", "3->max(10)"),
                 ("number->clamp", "150->clamp(0, 100)"),
