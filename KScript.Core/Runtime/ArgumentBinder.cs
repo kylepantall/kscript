@@ -91,11 +91,15 @@ namespace KScript.Runtime
 
             public static Slot From(ParameterInfo p) => new Slot(p.Name, !p.Optional && !p.Variadic && !p.InGroup, p.Variadic, p.Values, RawText: p.RawText)
             {
+                IsType = p.Type == KType.Type,
                 NamedOnly = p.InGroup, PositionalOnly = p.PositionalOnly, Callback = p.PositionalOnly ? p.FunctionSignature : null,
             };
 
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it.</summary>
             public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly, PositionalOnly = PositionalOnly };
+
+            /// <summary>Takes a type (<c>as: int</c>, <c>as: [int]</c>), so a bare word in it is a type's name.</summary>
+            public bool IsType { get; init; }
 
             /// <summary>A callback passed in its place, never by name.</summary>
             public bool PositionalOnly { get; init; }
@@ -409,7 +413,9 @@ namespace KScript.Runtime
                         continue;
                     }
                     object value;
-                    if (slot?.IsEnumList == true)
+                    if (slot?.IsType == true && !word.Negated)
+                        value = word.Name;
+                    else if (slot?.IsEnumList == true)
                         value = word.Negated ? null : slot.ItemValues.FirstOrDefault(v => string.Equals(v, word.Name.Trim(), StringComparison.OrdinalIgnoreCase));
                     else if (slot?.RawItemText != null && !word.Negated && (slot.RawItemText == "handle" || !word.Name.StartsWith('@')))
                         value = word.Name;

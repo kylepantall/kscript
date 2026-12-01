@@ -23,6 +23,10 @@ namespace KScript.Language.Tests.Editor
 
         private static EditorScenario Script(string id, string body, EditorCheck check) => new EditorScenario(id, File, null, Prices + body + "\n", check);
 
+        /// <summary>A script with the prices csv and no imports, so nothing else is reported.</summary>
+        private static EditorScenario Typed(string id, string body, EditorCheck check) =>
+            new EditorScenario(id, File, null, Prices.Substring("import KScript.IO\n\n".Length) + body + "\n", check);
+
         /// <summary>Each caret position in <paramref name="text"/> marked with |, as a separate case.</summary>
         private static IEnumerable<(int Index, string Text)> Carets(string text)
         {
@@ -73,19 +77,39 @@ namespace KScript.Language.Tests.Editor
             const string Readings = "```csv\n  387\n  942\n  ```";
             foreach ((string spacing, string colon) in new[] { ("tight", ":"), ("spaced", ": "), ("wide", ":   "), ("space-before", " : ") })
             {
-                const string Read = "Read the cells with ->column(0, not header, as: 'LineValues[]')";
+                const string Read = "Read the cells with ->column(0, not header, as: LineValues[])";
                 // The opening ```csv carries the error: before it, inside its tag and at the end of its line.
                 foreach ((int at, string text) in Carets($"const data{colon}LineValues = |```c|sv|{Readings.Substring(6)}\necho $data"))
                     yield return new EditorScenario($"csv-declared-type-{spacing}-{at}", File, null, Numbers + text + "\n",
-                        Expect.All(Expect.Reports("KS5005", DiagnosticSeverity.Error, "This ```csv block is csv text, not LineValues: its 2 lines are rows of text cells. Read them with ->column(0, not header, as: 'LineValues[]'), or declare it as csv."),
+                        Expect.All(Expect.Reports("KS5005", DiagnosticSeverity.Error, "This ```csv block is csv text, not LineValues: its 2 lines are rows of text cells. Read them with ->column(0, not header, as: LineValues[]), or declare it as csv."),
                             Expect.Offers(Read), Expect.ReportsCount(1)));
                 yield return new EditorScenario($"csv-declared-type-fix-{spacing}", File, null, Numbers + $"const data{colon}LineValues = {Readings}‸\necho $data\n",
-                    FixWrites("Read the cells with ->column(0, not header, as: 'LineValues[]')", "  ```->column(0, not header, as: 'LineValues[]')\n"));
+                    FixWrites("Read the cells with ->column(0, not header, as: LineValues[])", "  ```->column(0, not header, as: LineValues[])\n"));
                 yield return new EditorScenario($"csv-declared-csv-{spacing}", File, null, $"const data{colon}csv = {Readings}‸\necho $data\n", Expect.ReportsNothing());
                 yield return new EditorScenario($"csv-declared-records-{spacing}", File, null,
                     $"type Price {{\n  fruit: string\n  price: int\n}}\n\nconst data{colon}Price[] = ```csv‸\n  fruit,price\n  apple,3\n  ```\necho $data\n",
                     Expect.All(Expect.Reports("KS5005", DiagnosticSeverity.Error, "Read them with ->rows(as: Price), or declare it as csv."), Expect.Offers("Read the cells with ->rows(as: Price)")));
             }
+            // as: takes a type as a declaration writes it: int, Price, int[], Price[].
+            const string Price = "type Price {\n  fruit: string\n  price: int\n}\n\n";
+            foreach ((string spacing, string colon) in new[] { ("tight", ":"), ("spaced", ": "), ("wide", ":   "), ("space-before", " : ") })
+            {
+                string id = "type-argument-" + spacing;
+                foreach (string type in new[] { "int", "int[]", "Price", "Price[]", "int[][]" })
+                    yield return Typed($"{id}-{type.Replace("[]", "-list")}", Price + $"echo $prices->rows(as{colon}{type}‸)", Expect.ReportsNoErrors());
+                foreach ((int at, string text) in Carets($"echo $prices->rows(as{colon}|'Pr|ice[]'|)"))
+                    yield return Typed($"{id}-quoted-{at}", Price + text, Expect.All(
+                        Expect.Reports("KS5005", DiagnosticSeverity.Error, "A type is written without quotes: as: Price[]."), Expect.Offers("Change to Price[]"), Expect.ReportsCount(1),
+                        FixWrites("Change to Price[]", "->rows(as" + colon + "Price[])")));
+                foreach ((int at, string text) in Carets($"echo $prices->rows(as{colon}|[Pr|ice]|)"))
+                    yield return Typed($"{id}-brackets-{at}", Price + text, Expect.All(
+                        Expect.Reports("KS5005", DiagnosticSeverity.Error, "A list type is written as a declaration writes it: as: Price[]."), Expect.Offers("Change to Price[]"), Expect.ReportsCount(1)));
+                foreach ((int at, string text) in Carets($"echo $prices->rows(as{colon}|Pri|cey|[]|)"))
+                    yield return Typed($"{id}-unknown-{at}", Price + text,
+                        Expect.All(Expect.Reports("KS3006", DiagnosticSeverity.Error, "Unknown type 'Pricey[]'."), Expect.ReportsCount(1)));
+                yield return Typed($"{id}-completes", Price + $"echo $prices->rows(as{colon}Pr‸)", Expect.ShowsAfterTyping("r", "Price"));
+            }
+            yield return Typed("type-argument-hover", Price + "x = $prices->rows(as: Price[])\necho $x->first().fr‸uit", Expect.ReportsNoErrors());
             foreach ((string spacing, string open, string close) in Spacings)
                 yield return Script($"csv-quoted-not-csv-{spacing}", $"broken: csv = 'a,\"b'‸\necho $broken->rows{open}{close}",
                     Expect.Reports("KS5012", DiagnosticSeverity.Error, "isn't valid csv: it is malformed CSV near line 1."));

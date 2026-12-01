@@ -494,7 +494,7 @@ const readings = ```csv
   ```
 
 echo $prices->column('price') // ['3', '5']: the cells under the price header
-echo $readings->column(0, not header, as: 'int[]')->sum() // 2274: the three readings added up
+echo $readings->column(0, not header, as: int[])->sum() // 2274: the three readings added up
 ````
 
 ### It isn't a file

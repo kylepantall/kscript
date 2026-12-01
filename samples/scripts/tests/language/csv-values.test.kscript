@@ -69,7 +69,7 @@ describe(name: 'Reading a csv') {
 
   test(name: 'a column by its position, with no header line') {
     expect($readings->column(0, not header), same: ['387', '942', '945'])
-    expect($readings->column(0, not header, as: 'int[]')->sum(), same: 2274)
+    expect($readings->column(0, not header, as: int[])->sum(), same: 2274)
   }
 }
 

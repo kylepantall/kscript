@@ -605,7 +605,7 @@ fn show(repo: Repo, tags: string[]) {
 }
 ```
 
-`as:` takes the type as a value (`as: Repo`) or as text (`as: 'Repo[]'`). `$repo->type()` is `'Repo'`. A record still works everywhere a map does, but reading or setting a field the type doesn't have is an error, and setting a field converts the value to the field's type.
+`as:` takes a type: `as: Repo`, `as: int`, or `as: Repo[]` for a list of them, written as a declaration writes it. `$repo->type()` is `'Repo'`. A record still works everywhere a map does, but reading or setting a field the type doesn't have is an error, and setting a field converts the value to the field's type.
 
 `->type()` reports a list's element type. `[1, 2]->type()` returns `'number[]'`, and a list of `Repo` records returns `'Repo[]'`. Mixed lists and untyped empty lists return `'any[]'`. Use `->is_a(list)` to test whether a value is any kind of list.
 

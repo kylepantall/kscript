@@ -835,7 +835,17 @@ namespace KScript.Syntax
                         return new ErrorNode { Span = t.Span };
                     }
                     Advance();
-                    return new IdentifierNode { Name = t.Text, Span = t.Span };
+                    // int[], Repo[][]: a list type, written as a declaration writes it (as: int[]). Empty brackets
+                    // straight after a name index nothing, so they can only be this.
+                    string name = t.Text;
+                    int end = t.Span.End;
+                    while (Peek().Is("[") && Peek().Span.Start == end && Peek(1).Is("]") && Peek(1).Span.Start == Peek().Span.End)
+                    {
+                        Advance();
+                        end = Advance().Span.End;
+                        name += "[]";
+                    }
+                    return new IdentifierNode { Name = name, Span = TextSpan.FromBounds(t.Span.Start, end) };
 
                 case TokenKind.Punctuation:
                     if (t.Is("("))

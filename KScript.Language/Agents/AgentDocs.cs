@@ -528,7 +528,7 @@ namespace KScript.Language.Agents
               return $tasks->filter(fn(t) => not $t.done)->take($limit)
             }
 
-            tasks = @exists('tasks.json') ? @read_json('tasks.json', as: 'Task[]') : []
+            tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
             count = 0 // declare or change: no $ on the left
             for task in @open_tasks($tasks) {
               count += 1

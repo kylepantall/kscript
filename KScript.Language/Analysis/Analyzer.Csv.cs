@@ -27,7 +27,7 @@ namespace KScript.Language.Analysis
             string flag = header ? string.Empty : "not header, ";
             // One cell a line is a list of values; more are rows, each a record of a type such as Price.
             string read = oneColumn || !char.IsUpper(item[0])
-                ? $"->column(0, {flag}as: '{item}[]')"
+                ? $"->column(0, {flag}as: {item}[])"
                 : $"->rows({flag}as: {item})";
             TextSpan at = sourceText.ToSource(block.Span);
             // The opening ```csv is marked, not every line of data under it.

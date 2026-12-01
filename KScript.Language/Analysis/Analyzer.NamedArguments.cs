@@ -462,6 +462,7 @@ namespace KScript.Language.Analysis
                         if (slot != null)
                         {
                             NoteExpected(a, slot.Value, region);
+                            if (CheckTypeWords(a, slot.Value, region)) break;
                             ClaimTyped(a, slot.Value, region, display);
                         }
                         break;
@@ -595,6 +596,45 @@ namespace KScript.Language.Analysis
             ReportBadValue(display, slot, word, span, quoted: false);
         }
 
+        /// <summary>
+        /// <c>as: int</c>, <c>as: Price[]</c>: a type parameter reads a bare name as a type, written as a declaration
+        /// writes it, as the run does. The name must be a type here; a quoted type or [Price] is an error with a fix.
+        /// True when it was a type argument.
+        /// </summary>
+        private bool CheckTypeWords(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        {
+            if (slot.Type != KType.Type || a.Value == null) return false;
+            int offset = region.Source.ToSource(a.Span.Start);
+            pendingBareItems.Remove(a);
+            pendingBare.Remove(a);
+            TextSpan at = region.Source.ToSource(a.Value.Span);
+            // as: 'Price[]' is written as: Price[]: a type is a type, not text.
+            if (a.Value is LiteralNode { Kind: LiteralKind.String, Template: null, FenceTag: null } quoted
+                && System.Text.RegularExpressions.Regex.IsMatch(quoted.Value.Trim(), @"^[A-Za-z_]\w*(?:\[\])*$"))
+            {
+                string written = quoted.Value.Trim();
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"A type is written without quotes: {slot.Name}: {written}.", new[] { new QuickFix($"Change to {written}", new TextChange(at, written)) });
+                return true;
+            }
+            // as: [Price] is a list holding the type, not the type of a list.
+            if (a.Value is ListNode list)
+            {
+                string written = list.Items.Count == 1 && list.Items[0] is IdentifierNode only ? only.Name + "[]" : null;
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"A list type is written as a declaration writes it: {slot.Name}: {written ?? "Price[]"}.",
+                    written == null ? null : new[] { new QuickFix($"Change to {written}", new TextChange(at, written)) });
+                return true;
+            }
+            if (a.Value is IdentifierNode word && Infer(word, region) is not { Type: KType.Type }
+                && (types ??= new TypeInference(catalog, result)).TypeNamed(word.Name, offset) == null)
+            {
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"Unknown type '{word.Name}'. Write a type such as string, int or one you declared, with [] for a list: int[].");
+            }
+            return true;
+        }
+
         private void ClaimRawListItems(ArgumentNode argument, string type, ExpressionRegion region, Scope scope, int offset)
         {
             if (TypeText.ItemOf(type) is not string itemType || !pendingBareItems.ContainsKey(argument)) return;
@@ -612,6 +652,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ResolveEnumItems(string display, ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
         {
+            if (CheckTypeWords(a, slot, region)) return;
             if (a.Value is not ListNode) return;
             if (!slot.IsEnumList)
             {

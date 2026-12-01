@@ -65,7 +65,7 @@ namespace KScript.Runtime
 
         /// <summary>
         /// Maps data to a type given as an argument (<c>as: Repo</c>, <c>Repo()</c>): a type value, or a type
-        /// written as text ('Repo[]'). A list given to a record type is mapped item by item.
+        /// written with [] for a list (Repo[]). A list given to a record type is mapped item by item.
         /// </summary>
         public static object MapAs(Interpreter interpreter, object value, object type, string what, Scope scope = null, Module module = null)
         {
@@ -143,10 +143,12 @@ namespace KScript.Runtime
                     resolveIn = refined.Closure;
                     resolveModule = refined.Module;
                     return TypeRef.Of(refined);
+                case List<object>:
+                    throw new KScriptException("A list type is written as a declaration writes it: as: int[] or as: Repo[].", ErrorTypes.Type);
                 case string text:
                     return TypeRef.Parse(text) ?? throw new KScriptException($"'{text}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                 default:
-                    throw new KScriptException($"as: needs a type, such as Repo or 'Repo[]', but got {Values.Describe(type)}.", ErrorTypes.Type);
+                    throw new KScriptException($"as: needs a type, such as int, Repo or Repo[], but got {Values.Describe(type)}.", ErrorTypes.Type);
             }
         }
 

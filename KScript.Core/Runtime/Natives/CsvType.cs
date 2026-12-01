@@ -57,10 +57,10 @@ namespace KScript.Runtime
                 Let + "<!-- 'apple': the header line names each row's keys -->\n<echo>{ $prices->rows()->first().fruit }</echo>\n"
                     + "<!-- 3: without a header, the first line is a row too -->\n<echo>{ $prices->rows(not header)->count() }</echo>");
             m.Method("column", "at, header?: bool, as?: type",
-                "One column's cells, top to bottom: by its header name, or by its position from 0. With `not header`, the first line is a row too. With as: a type, the cells are checked and turned into it, such as as: 'int[]'.",
+                "One column's cells, top to bottom: by its header name, or by its position from 0. With `not header`, the first line is a row too. With as: a type, the cells are checked and turned into it, such as as: int[].",
                 L, (t, c) => Shapes.MapJson(c, Column(c, (NativeText)t, c.Arg(0), c.Bool(1, true)), 2),
                 Let + "<!-- ['3', '5']: the cells under the price header -->\n<echo>{ $prices->column('price') }</echo>\n"
-                    + Numbers + "<!-- 2274: every line is a number, so there's no header -->\n<echo>{ $readings->column(0, not header, as: 'int[]')->sum() }</echo>");
+                    + Numbers + "<!-- 2274: every line is a number, so there's no header -->\n<echo>{ $readings->column(0, not header, as: int[])->sum() }</echo>");
             m.Method("save", "path: string",
                 "Writes the CSV to a file. Adds .csv when the path has no extension.", KType.Null, (t, c) =>
                 {
