@@ -840,7 +840,7 @@ namespace KScript.Runtime
             // A range of a native type's values, or of dates by a duration, is declared by the type.
             try
             {
-                if (NativeTypeRegistry.TryRange(from, to, by, out List<object> values)) return values;
+                if (NativeTypeRegistry.TryRange(from, to, by, range.Inclusive, out List<object> values)) return values;
             }
             catch (KScriptException ex) when (ex.Line == 0)
             {
@@ -853,7 +853,10 @@ namespace KScript.Runtime
             var list = new List<object>();
             // Each number is worked out from the start, so a step such as 0.1 doesn't drift past the end.
             double span = (end - start) / step;
-            double count = Math.Ceiling(span - Math.Abs(span) * 1e-12);
+            // 1..=10 also takes the end when a step lands on it (within rounding, so 0..=1 step 0.1 ends on 1).
+            double count = range.Inclusive
+                ? (span < -Math.Abs(span) * 1e-12 ? 0 : Math.Floor(span + Math.Max(Math.Abs(span), 1) * 1e-12) + 1)
+                : Math.Ceiling(span - Math.Abs(span) * 1e-12);
             if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
             for (int i = 0; i < count; i++) list.Add(start + i * step);
             return list;

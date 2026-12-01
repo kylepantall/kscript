@@ -196,7 +196,7 @@ namespace KScript.Language.Features
                     if (token.Span.Start <= index && index <= token.Span.End
                         && (token.Kind == TokenKind.Punctuation || token.Kind == TokenKind.Identifier) && OperatorDocs.TryGetValue(token.Text, out string doc))
                     {
-                        return new HoverResult($"**{token.Text}**\n\n{doc}", region.Source.ToSource(token.Span));
+                        return new HoverResult($"**{token.Text}**\n\n{doc}{RangeNote(region, token.Span)}", region.Source.ToSource(token.Span));
                     }
                 }
             }
@@ -212,6 +212,34 @@ namespace KScript.Language.Features
             return null;
         }
 
+        /// <summary>
+        /// For <c>..</c> or <c>..=</c> between numbers written out (<c>1..=10 step 3</c>), the first and last values and how
+        /// many there are, so whether the end is taken in can be seen without running it. Empty otherwise.
+        /// </summary>
+        private static string RangeNote(ExpressionRegion region, TextSpan operatorSpan)
+        {
+            IEnumerable<ExprNode> roots = region.Parse != null ? region.Parse.Nodes : region.Template?.Expressions.Select(s => s.Node) ?? Enumerable.Empty<ExprNode>();
+            RangeNode range = roots.Where(r => r != null).SelectMany(r => r.DescendantsAndSelf()).OfType<RangeNode>().FirstOrDefault(r => r.OperatorSpan.Start == operatorSpan.Start && r.OperatorSpan.Length == operatorSpan.Length);
+            if (range == null || Number(range.Start) is not double start || Number(range.End) is not double end) return string.Empty;
+            double step = range.Step == null ? (end >= start ? 1 : -1) : Number(range.Step) ?? 0;
+            if (step == 0) return string.Empty;
+            double span = (end - start) / step;
+            double count = range.Inclusive
+                ? (span < -Math.Abs(span) * 1e-12 ? 0 : Math.Floor(span + Math.Max(Math.Abs(span), 1) * 1e-12) + 1)
+                : Math.Ceiling(span - Math.Abs(span) * 1e-12);
+            if (count <= 0) return "\n\nThis range is empty.";
+            string Show(double n) => Math.Round(n, 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string last = Show(start + (count - 1) * step);
+            return count == 1 ? $"\n\nHere: just {Show(start)}." : $"\n\nHere: {Show(start)} to {last}, {Show(count)} values.";
+        }
+
+        private static double? Number(ExprNode node) => node switch
+        {
+            LiteralNode { Kind: LiteralKind.Number } literal when double.TryParse(literal.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value) => value,
+            UnaryNode { Operator: "-" } minus when Number(minus.Operand) is double inner => -inner,
+            _ => null,
+        };
+
         /// <summary>The hover of an operator whose first character is at <paramref name="index"/>, or null.</summary>
         private static HoverResult OperatorStartingAt(ExpressionRegion region, int index)
         {
@@ -221,7 +249,7 @@ namespace KScript.Language.Features
                 {
                     if (token.Span.Start == index && token.Kind == TokenKind.Punctuation && OperatorDocs.TryGetValue(token.Text, out string doc))
                     {
-                        return new HoverResult($"**{token.Text}**\n\n{doc}", region.Source.ToSource(token.Span));
+                        return new HoverResult($"**{token.Text}**\n\n{doc}{RangeNote(region, token.Span)}", region.Source.ToSource(token.Span));
                     }
                 }
             }

@@ -71,6 +71,27 @@ namespace KScript.Language.Analysis
                 });
         }
 
+        /// <summary>
+        /// KS6024: <c>1..$count + 1</c> adds one to the end so the range takes it in, which <c>1..=$count</c> says. Only
+        /// for whole numbers a step of 1 apart: with a fraction at the start, or a step, the two can differ.
+        /// </summary>
+        private void CheckInclusiveRange(RangeNode range, ExpressionRegion region)
+        {
+            if (range.Inclusive || range.Step != null || range.End is not BinaryNode { Operator: "+", Right: LiteralNode { Kind: LiteralKind.Number, Value: "1" } } plusOne) return;
+            bool counting = range.Start is LiteralNode { Kind: LiteralKind.Number } number && !number.Value.Contains('.')
+                || range.Start is UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } negative } && !negative.Value.Contains('.')
+                || Infer(range.Start, region).Type == "int";
+            if (!counting) return;
+            string text = region.Source.Value;
+            string gap = text.Substring(range.OperatorSpan.End, Math.Max(0, plusOne.Left.Span.Start - range.OperatorSpan.End)).Replace("(", string.Empty);
+            string end = text.Substring(plusOne.Left.Span.Start, plusOne.Left.Span.Length);
+            TextSpan whole = region.Source.ToSource(TextSpan.FromBounds(range.OperatorSpan.Start, range.End.Span.End));
+            string fix = "..=" + gap + end;
+            Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.PreferInclusiveRange,
+                $"Write {text.Substring(range.Start.Span.Start, range.OperatorSpan.Start - range.Start.Span.Start)}{fix}: ..= takes in the end, so the + 1 isn't needed.",
+                new[] { new QuickFix("Use ..=", new TextChange(whole, fix)) });
+        }
+
         /// <summary>Where the bracket opened at <paramref name="open"/> closes, or -1 when it doesn't.</summary>
         private static int ClosingBracket(string text, int open)
         {

@@ -37,7 +37,7 @@ A `{ }` in double quotes always holds an expression, whatever it opens with: a v
 
 ## Expressions
 
-`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals, `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
+`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals, `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
 
 When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript compares numerically if the string can be parsed as a number. If parsing fails, the comparison returns `false`. Comparisons chain as in maths, which the [Maths](#maths) section shows. Two dates are equal with `==` only when they are the same moment, seconds included.
 
@@ -64,7 +64,7 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 | 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first, so write `-(2 ** 2)` or `(-2) ** 2` ([KS6023](errors.md#ks6023)) |
 | 4 | `*` `/` `~/` `%` `%%` | left to right |
 | 5 | `+` `-` | left to right |
-| 6 | `..` `step` | one range per expression |
+| 6 | `..` `..=` `step` | one range per expression |
 | 7 | `\|>` | left to right |
 | 8 | `<` `<=` `>` `>=` `in` | a chain in one direction: `0 <= $n < 10` |
 | 9 | `==` `!=` `===` `!==` | one per comparison: join more with `and` |
@@ -105,6 +105,19 @@ falling = 10 > 7 >= 7 > 1    // true because each step goes down or stays the sa
 ```
 
 A chain goes one way. `1 < $n > 0` is an error because it says nothing about how 1 and 0 compare, so write `1 < $n and $n > 0`. `==` and `!=` don't chain either: `$a == $b == $c` would compare true or false with `$c`, so write `$a == $b and $b == $c`. Brackets stop a chain, so `(1 < $n) == true` compares the result. A chain works in a database query too: `Person->where(fn(person) => 18 <= $person.age < 65)` asks for `age >= 18 AND age < 65`. `->between()` is gone, and its error names the chain to write instead.
+
+`..` makes a range that stops before its end, which suits counting from 0 and positions in a list. `..=` takes in the end as well, which suits counting from 1. Hovering either one shows where the range starts and stops:
+
+```kscript
+positions = 0..3             // [0, 1, 2] because .. stops before 3
+places = 1..=3               // [1, 2, 3] because ..= takes in 3
+quarters = 0..=1 step 0.25   // [0, 0.25, 0.5, 0.75, 1] because a step lands on 1
+odd = 1..=10 step 2          // [1, 3, 5, 7, 9] because no step lands on 10
+monday = '2026-11-30'->to_date()
+week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
+```
+
+`1..$count + 1` was the old way to take in the end. [KS6024](errors.md#ks6024) suggests `1..=$count`.
 
 `^` isn't power in KScript (in C# and JavaScript it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
 
