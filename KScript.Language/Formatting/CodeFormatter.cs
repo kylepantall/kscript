@@ -97,6 +97,10 @@ namespace KScript.Language.Formatting
             {
                 text = Space(text);
             }
+            if (full)
+            {
+                text = LayOutEnums(text, options);
+            }
             text = Layout(text, options);
             if (full && (options.WrapAttributes || options.WrapStrings || options.WrapChains || options.WrapBodies || options.WrapComments || rules.HasDeclarationRules))
             {
@@ -113,6 +117,43 @@ namespace KScript.Language.Formatting
                     text = wrapped;
                 }
             }
+            return text;
+        }
+
+        /// <summary>
+        /// An enum's values on one line when they fit in the print width, <c>enum Size { small, medium, large }</c>, and
+        /// otherwise one value per line with no commas, as a type holds one field per line. Values with a comment
+        /// among them, or that don't read as values, are left as written.
+        /// </summary>
+        private static string LayOutEnums(string text, FormatOptions options)
+        {
+            MarkupDocument parsed = CodeParser.Parse(text);
+            if (parsed.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return text;
+            var edits = new List<(int Start, int End, string With)>();
+            foreach (MarkupElement e in parsed.DescendantElements().Where(e => e.Name == "enum"))
+            {
+                MarkupAttribute values = e.Attributes.FirstOrDefault(a => a.Name == "values");
+                if (values == null) continue;
+                int open = e.StartTagSpan.End;
+                if (open >= text.Length || text[open] != '{') continue;
+                int close = text.IndexOf('}', open);
+                if (close < 0) continue;
+                string inside = text.Substring(open + 1, close - open - 1);
+                if (inside.Contains("//", StringComparison.Ordinal) || inside.Contains("/*", StringComparison.Ordinal)) continue;
+                if (KScript.Metadata.EnumValues.Problem("x", values.ValueText) != null) continue;
+                List<string> words = KScript.Metadata.EnumValues.Read(values.ValueText);
+                int lineStart = text.LastIndexOf('\n', Math.Max(0, e.Span.Start - 1)) + 1;
+                string indent = text.Substring(lineStart, e.Span.Start - lineStart);
+                if (indent.Any(c => !char.IsWhiteSpace(c))) continue;
+                string oneLine = "{ " + string.Join(", ", words) + " }";
+                int width = indent.Replace("\t", new string(' ', options.IndentSize)).Length + (open - e.Span.Start) + oneLine.Length;
+                string unit = options.UseTabs ? "\t" : new string(' ', options.IndentSize);
+                string laidOut = width <= options.PrintWidth ? oneLine
+                    : "{\n" + string.Concat(words.Select(w => indent + unit + w + "\n")) + indent + "}";
+                if (text.Substring(open, close + 1 - open) != laidOut) edits.Add((open, close + 1, laidOut));
+            }
+            for (int i = edits.Count - 1; i >= 0; i--)
+                text = text.Substring(0, edits[i].Start) + edits[i].With + text.Substring(edits[i].End);
             return text;
         }
 

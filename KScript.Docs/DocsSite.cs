@@ -218,14 +218,18 @@ namespace KScript.Docs
             return $"{Repository}/{(isFile ? "blob" : "tree")}/master/{path.TrimEnd('/')}{anchor}";
         }
 
-        internal void AddGuide(Guide guide, string markdown)
+        /// <summary>
+        /// Markdown from docs/ as HTML: fenced code coloured (and runnable when marked try), links to other guides kept
+        /// on the site, and tables wrapped so they scroll.
+        /// </summary>
+        internal string RenderMarkdown(string markdown, string fenceLanguage)
         {
             var blocks = new List<string>();
             string withPlaceholders = Fence.Replace(markdown.Replace("\r\n", "\n"), m =>
             {
                 string[] info = m.Groups[2].Value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                string language = info.Length > 0 ? info[0] : guide.FenceLanguage;
-                if (language == "try") language = guide.FenceLanguage;
+                string language = info.Length > 0 ? info[0] : fenceLanguage;
+                if (language == "try") language = fenceLanguage;
                 bool runnable = info.Contains("try") && (language == "xml" || language == "kscript");
                 string code = m.Groups[3].Value;
                 blocks.Add(runnable ? Html.Try(code, language) : (language == "sh" ? Html.CommandTable(code) : null) ?? Html.Code(code, language));
@@ -237,7 +241,12 @@ namespace KScript.Docs
             html = Href.Replace(html, m => $"href=\"{Html.H(LinkTarget(m.Groups[1].Value, m.Groups[2].Value, includeInstallGuide))}\"");
             html = Regex.Replace(html, "<table>", "<div class=\"table\"><table>").Replace("</table>", "</table></div>");
             // In a table, `a\|b` keeps the bar from ending the cell. Markdig leaves the backslash in a code span; GitHub doesn't.
-            html = TableCodeSpan.Replace(html, m => m.Value.Replace("\\|", "|", StringComparison.Ordinal));
+            return TableCodeSpan.Replace(html, m => m.Value.Replace("\\|", "|", StringComparison.Ordinal));
+        }
+
+        internal void AddGuide(Guide guide, string markdown)
+        {
+            string html = RenderMarkdown(markdown, guide.FenceLanguage);
 
             string title = guide.NavTitle;
             Match h1 = Heading.Match(html);

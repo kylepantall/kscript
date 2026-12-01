@@ -328,6 +328,20 @@ fn pack(size: Size, gift: bool = false) => 'Packing ' + $size
 echo "{ @pack(.large) } { @pack(size: .small, gift) } { Size.medium }"
 ```
 
+A long enum can hold one value per line, with no commas, the way a type holds one field per line. `kscript fmt` puts an enum that fits in the line width on one line, and a longer one one value per line:
+
+```kscript
+enum Topping {
+  mozzarella
+  pepperoni
+  mushrooms
+  green_peppers
+  black_olives
+  pineapple
+  jalapenos
+}
+```
+
 Where the type is known, write an enum's value with a leading dot: `.large` is `Size.large`, because `size` is a `Size` (see [A leading dot](#a-leading-dot-name) below). Where nothing says the type, write it in full: `Size.medium`. A list of an enum takes an array of them: with `fn pack_all(sizes: Size[])`, write `@pack_all([.large, .small])`. Built-in commands have word parameters too, and those words are written bare, without the dot: `@known_folder(downloads)` takes `home`, `desktop`, `documents`, `downloads`, `music`, `pictures`, `videos`, `appdata` or `temp`. `Size` itself is a map from each name to itself, so `'large' in Size` checks a value. Top-level `<const>` and `<enum>` declarations are exported to scripts that import the file.
 
 ### A leading dot: `.name`
@@ -782,7 +796,7 @@ When you already have a list, `->split(separator)` cuts it into lists wherever t
 lines = ['tea', 'milk', '', 'juice']
 
 echo $lines->split('')             // [['tea', 'milk'], ['juice']] because '' is the separator
-echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] the same, with a check
+echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] because the check is true for ''
 echo [5, 0, 7, 8, 0]->split(0)     // [[5], [7, 8], []] because a separator at the end leaves an empty list after it
 ```
 

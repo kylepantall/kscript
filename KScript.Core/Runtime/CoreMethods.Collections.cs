@@ -140,10 +140,15 @@ namespace KScript.Runtime
                     if (Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))) return new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value };
                 return null;
             });
-            p.Method(m, "reduce", "fn(total, value, key?), initial?", "Combines the entries: fn(total, value, key), starting from initial.", KType.Any, (t, c) =>
+            p.Method(m, "reduce", "fn(total, value, key?), initial?", "Combines the entries into one value: fn(total, value, key) gives the next total, starting from initial. Without initial, the first value is the first total, as a list's ->reduce() does; an empty map then gives null.", KType.Any, (t, c) =>
             {
-                object total = c.Arg(1);
-                foreach (var kv in M(t)) total = c.Call(c.Fn(0), total, kv.Value, kv.Key);
+                bool started = c.Has(1);
+                object total = started ? c.Arg(1) : null;
+                foreach (var kv in M(t))
+                {
+                    total = started ? c.Call(c.Fn(0), total, kv.Value, kv.Key) : kv.Value;
+                    started = true;
+                }
                 return total;
             });
             p.Method(m, "map_keys", "fn(key, value?)", "A new map with each key replaced by fn(key, value). A later entry wins when two get the same key.", m, (t, c) =>

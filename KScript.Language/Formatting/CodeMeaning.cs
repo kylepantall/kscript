@@ -117,7 +117,11 @@ namespace KScript.Language.Formatting
                     for (int i = 0; i < ea.Attributes.Count; i++)
                     {
                         MarkupAttribute x = ea.Attributes[i], y = eb.Attributes[i];
-                        if (x.Name != y.Name || (x.Name == "description" ? Prose(x.ValueText) != Prose(y.ValueText) : Normalise(x.ValueText) != Normalise(y.ValueText)))
+                        // An enum's values mean the same on one line or one per line: compare the values themselves.
+                        bool same = x.Name == "description" ? Prose(x.ValueText) == Prose(y.ValueText)
+                            : ea.Name == "enum" && x.Name == "values" ? string.Join(",", KScript.Metadata.EnumValues.Read(x.ValueText)) == string.Join(",", KScript.Metadata.EnumValues.Read(y.ValueText))
+                            : Normalise(x.ValueText) == Normalise(y.ValueText);
+                        if (x.Name != y.Name || !same)
                         {
                             difference = $"{ea.Name} {x.Name} changed at {at}";
                             return false;
