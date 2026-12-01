@@ -316,10 +316,8 @@ namespace KScript.Runtime
                 if (raw == null && f.HasDefault)
                 {
                     RecordType owner = f.Owner ?? type;
-                    Scope s = owner.Closure.Child();
                     // @inject() as the default reads the input it is filling from here.
-                    s.Declare(Injection.InputVariable, new Injection.Input(owner, f));
-                    raw = f.DefaultNode != null ? interpreter.Evaluate(f.DefaultNode, s, new EvalContext(owner.Module, null)) : interpreter.EvaluateText(f.DefaultText, s, owner.Module);
+                    raw = f.EvaluateDefault(interpreter, type, s => s.Declare(Injection.InputVariable, new Injection.Input(owner, f)));
                 }
                 else if (!found && !f.Optional && missingField != null)
                     raw = missingField(f);

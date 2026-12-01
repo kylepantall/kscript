@@ -62,8 +62,8 @@ namespace KScript.Language.Analysis
                     Symbol = NewVariable(name, span, e, SymbolKind.Constant, new TypeShape(KType.JobType) { Name = name, Instance = instance }),
                 };
                 string description = e.GetAttributeValue("description");
-                declared.Symbol.Description = (description != null ? description + "\n\n" : string.Empty) + "job " + name + " {\n"
-                    + string.Concat(instance.Fields.Values.Where(f => !BaseJobMembers.Contains(f.Name)).Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}";
+                declared.Symbol.Description = Symbol.DeclarationDescription(description, "job " + name + " {\n"
+                    + string.Concat(instance.Fields.Values.Where(f => !BaseJobMembers.Contains(f.Name)).Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
                 root.Declare(declared.Symbol, 0);
                 declaredJobs[name] = declared;
                 NoteRequiredJobFields(declared);

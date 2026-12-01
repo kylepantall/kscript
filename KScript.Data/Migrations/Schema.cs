@@ -82,7 +82,10 @@ namespace KScript.Data.Migrations
         };
 
         /// <summary>The type word a migration file writes: string, int, number, bool, date, email, handle, uuid, password, json or enum.</summary>
-        public string TypeWord => TypeWords.First(t => t.Kind == Kind).Word;
+        public string TypeWord => WordOf(Kind);
+
+        /// <summary>The word a column type is written as: Text is string, Integer is int.</summary>
+        public static string WordOf(ColumnKind kind) => TypeWords.First(t => t.Kind == kind).Word;
 
         public static readonly (string Word, ColumnKind Kind)[] TypeWords =
         {
@@ -192,7 +195,7 @@ namespace KScript.Data.Migrations
                 foreach (Column c in model.Columns)
                 {
                     Relation r = c.References;
-                    object fallback = r == null && !c.IsKey ? DefaultOf(c) : null;
+                    object fallback = r == null && !c.IsKey ? DefaultOf(model, c) : null;
                     table.Columns.Add(new ColumnSpec
                     {
                         Name = c.Name, Kind = c.Kind, Length = c.Length, Words = c.Words, IsKey = c.IsKey, AutoIncrement = c.AutoIncrement,
@@ -235,37 +238,20 @@ namespace KScript.Data.Migrations
         }
 
         /// <summary>
-        /// A field's default the database can hold: a literal (<c>= 0</c>, <c>= -1</c>, <c>= 'member'</c>, <c>= false</c>) on a column
-        /// that isn't a date, JSON or a password, or one of an enum's words however it is written (<c>= 'yellow'</c>,
-        /// <c>= yellow</c>, <c>= NoteColor.yellow</c>). Other defaults are only filled in by KScript when records are made.
+        /// A field's default the database can hold: the value records are given (<see cref="RecordType.TryStoredDefault"/>,
+        /// which reads every spelling the language does), when it is written out and the column isn't a date, JSON, a
+        /// password or a uuid. Other defaults are only filled in by KScript when records are made.
         /// </summary>
-        private static object DefaultOf(Column c)
+        private static object DefaultOf(ModelInfo model, Column c)
         {
-            ExprNode node = c.Field?.DefaultNode ?? (c.Field?.DefaultText is DecodedText text ? ExpressionParser.ParseExpression(text.Value) is { Success: true } parsed ? parsed.Root : null : null);
-            if (c.Kind == ColumnKind.Enum && c.Words != null)
-            {
-                string word = node switch
-                {
-                    IdentifierNode id => id.Name,
-                    MemberNode { NullSafe: false, Target: IdentifierNode } member => member.Name,
-                    _ => null,
-                };
-                if (word != null) return c.Words.Contains(word, StringComparer.Ordinal) ? word : null;
-            }
-            bool negative = false;
-            if (node is UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } operand })
-            {
-                negative = true;
-                node = operand;
-            }
-            if (node is not LiteralNode { Template: null } literal) return null;
+            if (c.Field == null || model.Interpreter == null) return null;
             if (c.Kind is ColumnKind.Date or ColumnKind.Json or ColumnKind.Password or ColumnKind.Uuid) return null;
-            return literal.Kind switch
+            if (!model.Type.TryStoredDefault(model.Interpreter, c.Field.Name, out object value)) return null;
+            return value switch
             {
-                LiteralKind.Number when c.Kind is ColumnKind.Integer or ColumnKind.Real
-                    && double.TryParse(literal.Value.Replace("_", string.Empty), NumberStyles.Float, CultureInfo.InvariantCulture, out double n) => negative ? -n : n,
-                LiteralKind.Bool when c.Kind == ColumnKind.Bool => literal.Value == "true",
-                LiteralKind.String when c.Kind is ColumnKind.Text or ColumnKind.Enum or ColumnKind.Handle or ColumnKind.Email => literal.Value,
+                bool b when c.Kind == ColumnKind.Bool => b,
+                int or long or double or decimal or float when c.Kind is ColumnKind.Integer or ColumnKind.Real => System.Convert.ToDouble(value, CultureInfo.InvariantCulture),
+                string or ISemanticText when c.Kind is ColumnKind.Text or ColumnKind.Enum or ColumnKind.Handle or ColumnKind.Email => Values.ToStr(value),
                 _ => null,
             };
         }

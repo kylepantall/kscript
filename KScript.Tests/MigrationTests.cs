@@ -320,22 +320,33 @@ public sealed class MigrationTests : DataFixture
     }
 
     [Fact]
-    public void AnEnumDefaultWrittenAsAWordOrMemberIsTheSameDefault()
+    public void AnEnumDefaultIsTheSameDefaultHoweverItIsSpelled()
     {
-        Models(post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        string rank = "  views: int = 0\n  rank: int = -1\n";
+        Models(post: Post.Replace("  views: int = 0\n", rank));
         Ok("diff");
         Assert.Contains("Field(name: 'rank', type: int, default: -1)", Migration("create_"));
         Ok("migrate");
 
-        // 'member', member and Role.member all name the same word, so the column hasn't changed.
-        Models(user: User.Replace("role: Role = 'member'", "role: Role = Role.member"), post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
-        Assert.Contains("Nothing to write", Ok("diff"));
-        Models(user: User.Replace("role: Role = 'member'", "role: Role = member"), post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
-        Assert.Contains("Nothing to write", Ok("diff"));
+        // Every spelling of the word reads as the language reads it, so the column hasn't changed.
+        foreach (string spelling in new[] { "Role.member", ".member", "member", "\"member\"" })
+        {
+            Models(user: User.Replace("role: Role = 'member'", "role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
+            Assert.True(Ok("diff").Contains("Nothing to write", StringComparison.Ordinal), spelling);
+        }
+
+        // The enum from another file, as BoardNote imports NoteColor.
+        FileOf("types/role.kscript", "enum Role { member, admin }\n");
+        string imported = User.Replace("enum Role { member, admin }", "import \"../types/role.kscript\"");
+        foreach (string spelling in new[] { "Role.member", ".member", "member" })
+        {
+            Models(user: imported.Replace("role: Role = 'member'", "role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
+            Assert.True(Ok("diff").Contains("Nothing to write", StringComparison.Ordinal), "imported " + spelling);
+        }
 
         // A real change keeps the default.
-        Models(user: User.Replace("role: Role = 'member'", "role: Role = Role.member").Replace("enum Role { member, admin }", "enum Role { member, editor, admin }"),
-            post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  rank: int = -1\n"));
+        Models(user: User.Replace("role: Role = 'member'", "role: Role = .member").Replace("enum Role { member, admin }", "enum Role { member, editor, admin }"),
+            post: Post.Replace("  views: int = 0\n", rank));
         Ok("diff", "add_editor");
         Assert.Contains("ChangeField(table: 'users', name: 'role', type: enum, values: [member, editor, admin], default: 'member')", Migration("add_editor"));
     }

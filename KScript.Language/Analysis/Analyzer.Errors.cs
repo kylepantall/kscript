@@ -98,10 +98,10 @@ namespace KScript.Language.Analysis
                 int? status = chain.Select(d => int.TryParse(d.Element.GetAttributeValue("status")?.Trim(), out int s) ? s : (int?)null).FirstOrDefault(s => s != null)
                     ?? (chain.Count > 0 && chain[chain.Count - 1].Parent is string top && ErrorTypes.BuiltIn.TryGetValue(top, out ErrorType b) ? b.Status : null);
                 string description = declared.Element.GetAttributeValue("description");
-                declared.Symbol.Description = (description != null ? description + "\n\n" : string.Empty)
-                    + "error " + declared.Symbol.Name + (parent != null ? " extends " + parent : string.Empty) + (status != null ? $" (status {status})" : string.Empty)
+                declared.Symbol.Description = Symbol.DeclarationDescription(description,
+                    "error " + declared.Symbol.Name + (parent != null ? " extends " + parent : string.Empty) + (status != null ? $" (status {status})" : string.Empty)
                     + (declared.Own.Fields.Count == 0 && chain.Count == 1 ? string.Empty
-                        : " {\n" + string.Concat(instance.Fields.Values.Where(f => !BaseErrorFields.Contains(f.Name)).Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
+                        : " {\n" + string.Concat(instance.Fields.Values.Where(f => !BaseErrorFields.Contains(f.Name)).Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}"));
             }
         }
 
