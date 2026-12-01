@@ -196,6 +196,17 @@ test(name: 'hello.kscript greets the name it is given') {
 
 Use it for scripts that do their work at the top level or call `exit`. A test that calls `exit` itself fails.
 
+`@check_script(path)` checks another script as `kscript check` does, without running it, and returns its problems in the order they appear: a list of `{ line, column, severity, code, message }`. Use it to say which mistakes the editor and `kscript check` catch. Keep scripts with mistakes made on purpose in a folder that `lint.exclude` leaves out (see [Projects](projects.md)), so `kscript check` on the project stays clean. `@check_script()` checks the file anyway:
+
+```kscript
+test(name: 'a map is not a flag') {
+  problems = @check_script('mistakes/flags.kscript')
+  expect($problems, count: 1)       // one mistake gets one report
+  expect($problems[0].line, equals: 2)
+  expect($problems[0].message, contains: 'needs true or false, but this is a map')
+}
+```
+
 ### Pages
 
 `@visit(path)` (from KScript.Web) renders a page of the project as a browser gets it, the way `kscript serve` answers it: the project's routes first (a `view:` route, or a controller that returns `@view(...)`, with their middleware), then the file pages under `serve.root` in the nearest kscript.json. Its live handlers run on the server as they would in a browser, so a test can click through a page:

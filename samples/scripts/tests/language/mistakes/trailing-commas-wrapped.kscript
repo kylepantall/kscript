@@ -1,0 +1,21 @@
+// Lists written one item per line may end with a comma.
+fn label(
+  name: string,
+  shout: bool,
+) => $shout ? $name->upper() : $name
+
+rolls = [
+  4,
+  6,
+]
+sizes = {
+  small: 1,
+  large: 3,
+}
+echo @label(
+  'Ada',
+  shout: true,
+)
+echo $rolls->map(fn(
+  roll,
+) => $roll * $sizes.large)

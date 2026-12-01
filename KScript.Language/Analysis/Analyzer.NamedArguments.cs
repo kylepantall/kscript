@@ -3,6 +3,7 @@ using KScript.Language.Catalog;
 using KScript.Runtime;
 using KScript.Syntax;
 using KScript.Syntax.Text;
+using KScript.Syntax.Markup;
 
 namespace KScript.Language.Analysis
 {
@@ -18,7 +19,7 @@ namespace KScript.Language.Analysis
         internal readonly record struct ParameterSlot(string Name, bool Required, bool Variadic, bool Flag = false, IReadOnlyList<string> Values = null, string TypeName = null,
             IReadOnlyList<string> ItemValues = null, string RawText = null, string Type = null, bool AcceptsModel = false, bool OptionalNativeCallback = false,
             bool ScriptParameter = false, TypeArgumentConstraint TypeConstraint = TypeArgumentConstraint.None, Signature FunctionSignature = null, bool NonEmptyText = false,
-            int Group = -1, bool GroupOptional = false, bool PositionalOnly = false)
+            int Group = -1, bool GroupOptional = false, bool PositionalOnly = false, bool UsesResult = false)
         {
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it, as the runtime binds it.</summary>
             public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = InGroup, PositionalOnly = PositionalOnly };
@@ -58,7 +59,8 @@ namespace KScript.Language.Analysis
                     RawText: p.RawText,
                     Type: p.Type, AcceptsModel: knownReceiver && p.AcceptsModel, OptionalNativeCallback: p.Optional && p.Type == KType.Fn,
                     TypeConstraint: p.TypeConstraint, FunctionSignature: p.FunctionSignature,
-                    NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional, PositionalOnly: p.PositionalOnly)).ToList()))
+                    NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional, PositionalOnly: p.PositionalOnly,
+                    UsesResult: c.Kind == CallableKind.Method && !c.IgnoresCallbackResult)).ToList()))
                 .ToList();
 
         private List<List<ParameterSlot>> SlotsOf(Symbol fn, Scope scope) =>
@@ -127,6 +129,28 @@ namespace KScript.Language.Analysis
                     $"The '{slot.Name}' argument requires a type with the {slot.TypeConstraint} constraint.");
         }
 
+        /// <summary>
+        /// <c>least: { }</c>, <c>count: fn() => 1</c>, <c>by: 5</c>: a value whose kind is certain (written right here, or
+        /// declared) that its parameter's type never takes, by the core's one rule (<see cref="ArgumentKinds"/>), which
+        /// the run's binder also applies. True when it was reported.
+        /// </summary>
+        private bool CheckArgumentKind(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        {
+            if (a.Value == null || slot.Type == null || slot.IsEnum) return false;
+            TypeShape shape = Infer(a.Value, region);
+            bool certain = a.Value is LiteralNode or ListNode or MapNode or LambdaNode || shape.Declared;
+            if (!certain) return false;
+            string text = a.Value is LiteralNode { Kind: LiteralKind.String, Template: null, FenceTag: null } literal ? literal.Value : null;
+            if (ArgumentKinds.Problem(slot.Type, shape.Type, text) is not string problem) return false;
+            TextSpan at = region.Source.ToSource(a.Value.Span);
+            QuickFix[] fixes = null;
+            // least: { } for a flag: the flag on its own says true.
+            if (slot.Flag && a.Name != null)
+                fixes = new[] { new QuickFix($"Write {a.Name} on its own", new TextChange(region.Source.ToSource(a.Span), a.Name)) };
+            Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ArgumentKinds.Message(slot.Name, problem, slot.Type), fixes);
+            return true;
+        }
+
         /// <summary>A parameter declared <c>string(min: 1)</c>: text with something in it, as the binder requires at run time.</summary>
         private void CheckNonEmptyText(ExprNode value, ParameterSlot slot, ExpressionRegion region)
         {
@@ -152,6 +176,8 @@ namespace KScript.Language.Analysis
             if (slot.TypeConstraint != TypeArgumentConstraint.None && a.Value != null)
                 CheckTypeConstraint(a.Value, slot, region);
 
+            if (CheckArgumentKind(a, slot, region)) return;
+
             if (slot.NonEmptyText && a.Value != null)
             {
                 CheckNonEmptyText(a.Value, slot, region);
@@ -172,11 +198,15 @@ namespace KScript.Language.Analysis
                         Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                             KScript.Syntax.ParameterList.CallbackDoesNotFit(display ?? "The call", slot.PositionalOnly ? null : slot.Name, contract, actualSignature));
                 }
+                if (slot.UsesResult && a.Value is LambdaNode { Body: FunctionBlockNode block }
+                    && result.Markup.FunctionBlockAt(region.Source.ToSource(block.Span.Start)) is MarkupElement body && !BlockFunctions.GivesValue(body))
+                    Report(region.Source.ToSource(new TextSpan(block.Span.Start, 1)), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                        BlockFunctions.NoValue(slot.Name, body));
                 string actual = Infer(a.Value, region).Type;
                 bool acceptsNull = slot.Type == "fn?" || slot.OptionalNativeCallback;
                 if (actual is not (KType.Any or KType.Fn) && !(actual == KType.Null && acceptsNull))
                     Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                        $"The '{slot.Name}' argument needs a function, but this value is {actual}. Pass a function reference such as @handler or an inline fn.");
+                        ArgumentKinds.Message(slot.Name, ArgumentKinds.Problem(KType.Fn, actual) ?? $"a function, but this value is {actual}", KType.Fn));
                 return;
             }
             if (slot.AcceptsModel)

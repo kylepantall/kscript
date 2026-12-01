@@ -300,7 +300,16 @@ total = $basket->reduce(fn(sum, item) {
 // $total is 7
 ```
 
-A block that ends without `return` gives `null`, which suits `->each()`, where only what the block does matters. The block can read and change the variables around it, and the variables it makes stay inside it:
+A block that ends without `return` gives `null`, which suits `->each()`, where only what the block does matters. Everywhere else the call uses what the block gives, so a block that is empty or never returns a value is an error, in the editor, in `kscript check` and when it runs:
+
+```kscript wrong KS5005
+words = ['fig', 'kiwi']
+longest = $words->common(1, by: fn(word) {
+})
+// Error: This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives.
+```
+
+The block can read and change the variables around it, and the variables it makes stay inside it:
 
 ```kscript
 seen = 0
@@ -369,6 +378,51 @@ fn save(path: string, overwrite: bool = false) {
   // …
 }
 @save('out.txt', overwrite)
+```
+
+### Argument types
+
+Each argument must be a value its parameter takes. One rule decides this, and the editor, `kscript check` and the run all apply it, so they report the same mistake in the same words before anything runs:
+
+```kscript wrong KS5005
+rolls = [4, 6, 6, 2]
+
+$rolls->common(1, least)            // [2]: least on its own is true
+$rolls->common(1, not least)        // [6]: not least is false
+$rolls->common(1, least: 'yes')     // [2]: text that reads as true or false is converted
+$rolls->common('1')                 // [6]: text that reads as a number is converted
+
+$rolls->common(1, least: {})
+// Error: The 'least' argument needs true or false, but this is a map. It is a flag: write least on its own for true, or not least for false.
+$rolls->common(fn() => 2)
+// Error: The 'count' argument needs a number, but this is a function.
+$rolls->common(1, by: 3)
+// Error: The 'by' argument needs a function, but this is a number.
+['fig']->union('fig')
+// Error: The 'other' argument needs a list, but 'fig' is text.
+```
+
+| The parameter takes | It also takes | It never takes |
+| --- | --- | --- |
+| text (`string`) | a number or true/false, written as text | a list, a map or a function |
+| a number (`number`, `int`, `float`) | text that reads as a number, such as `'3'` | other text, true/false, a list, a map or a function |
+| true or false (`bool`) | text that reads as true or false, such as `'yes'` | a number, a list, a map or a function |
+| a list, a map or a function | | anything else |
+
+A `{ }` is always a map, even when it is written over two lines after an argument's name, so `least: {` and `}` on the next line is a map, not a block. The editor offers to replace `least: { }` with `least`.
+
+### Trailing commas
+
+A comma goes between items. After the last item, a comma is allowed only when the list is written one item per line, so adding an item changes one line. Before the closing bracket on the same line it is an error, in every kind of list:
+
+```kscript wrong KS2001
+label = fn(name,) => $name          // Error: Nothing follows this comma.
+sizes = [1, 2,]                     // Error, and the same for { size: 1, } and ->take(2,)
+
+sizes = [
+  1,
+  2,                                // fine: the list is written one per line
+]
 ```
 
 ### Enums and consts
@@ -1439,7 +1493,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | `KScript.Auth` | Sign-in for `kscript serve` apps: `@register`, `@attempt`, `@login`, `@logout`, `@user()`, `@is_signed_in()`, `$session` (`->get` `->set` `->flash` …), `@users()`, `@csrf_field()`, `@reset_token`, `@reset_password`, `@api_token`, and the `auth` and `guest` middleware. See [Sign-in](auth.md). |
 | `KScript.Document` | `Document(template: paper, to: "paper.pdf") { }` with `Section`, `Paragraph`, `List`, `Table`, `Figure`, `Math`, `Bibliography` and more; `Letter` and `Invoice`; `->save` `->pages` `->words` `->markdown` `->latex` `->html`. See [Documents](documents.md). |
 | `KScript.UI` | Desktop windows: a `Window { }` block opens one. `Column` `Row` `Grid` `Text` `Button` `TextBox` `CheckBox` `Select` `Slider` `Box` `Spacer` `Timer`, `@close_window()`. See [Desktop apps](desktop.md). |
-| `KScript.Test` | `test`, `describe`, `before_each`, `after_each`, `expect`, `expect_error`, `capture`, `@assert`, `@fail`, `@run_script`. Test files import it on their own (see [Testing scripts](testing.md)). |
+| `KScript.Test` | `test`, `describe`, `before_each`, `after_each`, `expect`, `expect_error`, `capture`, `@assert`, `@fail`, `@run_script`, `@check_script`. Test files import it on their own (see [Testing scripts](testing.md)). |
 
 Using something from a package that isn't imported stops with `input is part of KScript.Terminal. Add import KScript.Terminal at the top of the script.`, and the editor offers to add the import. A package is named only in an `import`: a statement is never written with the `KScript.` prefix (`input`, not `KScript.input`), and nothing is imported silently, `job` and `dispatch` included (`import KScript.Queue`). A project can import packages for every script in `kscript.json` (below).
 

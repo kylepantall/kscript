@@ -125,6 +125,13 @@ namespace KScript.Testing
                 ReturnType = KType.Map,
                 Example = "<let name=\"result\" value=\"@run_script('../scripts/hello.ks.xml', { args: ['Joan'], input: ['yes'] })\" />\n<expect value=\"$result.output\" contains=\"'Hello, Joan'\" />\n<expect value=\"$result.code\" equals=\"0\" />",
             }, RunScript);
+
+            p.Command(new CallableInfo(CallableKind.Command, "check_script", "Checks another script as kscript check does, without running it, and returns its problems: a list of { line, column, severity, code, message }, in the order they appear. The path is relative to the test file. The script is checked even when lint.exclude leaves it out, so mistakes kept on purpose for a test can sit in an excluded folder.",
+                new[] { Signature.Parse("path: string") })
+            {
+                ReturnType = KType.List,
+                Example = "<let name=\"problems\" value=\"@check_script('mistakes/flags.kscript')\" />\n<expect value=\"$problems[0].message\" contains=\"'needs true or false'\" />",
+            }, ScriptChecks.Check);
         }
 
         #region Collecting tests

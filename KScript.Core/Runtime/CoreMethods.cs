@@ -172,7 +172,7 @@ namespace KScript.Runtime
                 var list = L(t);
                 for (int i = 0; i < list.Count; i++) Apply(c, c.Fn(0), list[i], i);
                 return list;
-            });
+            }).Info.IgnoresCallbackResult = true;
             p.Method(l, "reduce", "fn(total, item), initial?", "Combines the items into one value: fn(total, item) gives the next total from the last one and the next item, starting from initial: [1, 2, 3]->reduce(fn(total, n) => $total + $n, 10) is 16. Without initial, the first item is the first total, as ->scan() does; an empty list then gives null.", KType.Any, (t, c) =>
             {
                 bool started = c.Has(1);

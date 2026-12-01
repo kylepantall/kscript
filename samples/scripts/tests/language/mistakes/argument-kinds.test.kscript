@@ -1,0 +1,266 @@
+// Every call below passes a value its parameter never takes, on purpose. This
+// folder is left out of kscript check (lint.exclude in samples/scripts), so the
+// file can run: each test says what the run reports, and the last group asks
+// kscript check about this same file, which reports the same words.
+import KScript.Test
+
+describe(name: 'A flag takes true or false') {
+  test(name: 'least on its own is true, and not least is false') {
+    rolls = [4, 6, 6, 2, 6, 4]
+    expect($rolls->common(1, least), same: [2])
+    expect($rolls->common(1, not least), same: [6])
+  }
+
+  test(name: '{ } for a flag is a map, not true') {
+    rolls = [4, 6, 6]
+    expect_error(
+      type: Type,
+      contains: "The 'least' argument needs true or false, but this is a map."
+    ) {
+      echo $rolls->common(count: 1, least: {})
+    }
+  }
+
+  test(name: 'a { } written over two lines is still a map') {
+    rolls = [4, 6, 6]
+    expect_error(
+      type: Type,
+      contains: 'write least on its own for true, or not least for false'
+    ) {
+      echo $rolls->common(count: 1, least: {
+      })
+    }
+  }
+
+  test(name: 'a number is not true or false') {
+    rolls = [4, 6, 6]
+    expect_error(
+      type: Type,
+      contains: "The 'least' argument needs true or false, but this is a number."
+    ) {
+      echo $rolls->common(count: 1, least: 1)
+    }
+  }
+
+  test(name: 'a function is not true or false') {
+    rolls = [4, 6, 6]
+    expect_error(
+      type: Type,
+      contains: "The 'least' argument needs true or false, but this is a function."
+    ) {
+      echo $rolls->common(count: 1, least: fn() => true)
+    }
+  }
+
+  test(name: 'text that reads as true or false is converted') {
+    rolls = [4, 6, 6, 2]
+    expect($rolls->common(1, least: 'yes'), same: [4])
+  }
+}
+
+describe(name: 'A number takes a number') {
+  test(name: 'text that reads as a number is converted') {
+    expect([3, 1, 3]->common('1'), same: [3])
+  }
+
+  test(name: 'other text is not a number') {
+    expect_error(
+      type: Type,
+      contains: "The 'count' argument needs a number, but 'two' is text."
+    ) {
+      echo [3, 1, 3]->common('two')
+    }
+  }
+
+  test(name: 'a list, a map, a block function and fn => are not numbers') {
+    expect_error(
+      type: Type,
+      contains: "The 'count' argument needs a number, but this is a list."
+    ) {
+      echo [3, 1, 3]->common([1, 2])
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'count' argument needs a number, but this is a map."
+    ) {
+      echo [3, 1, 3]->common({ count: 2 })
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'count' argument needs a number, but this is a function."
+    ) {
+      echo [3, 1, 3]->common(fn() => 2)
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'count' argument needs a number, but this is a function."
+    ) {
+      echo [3, 1, 3]->common(fn() {
+        return 2
+      })
+    }
+  }
+}
+
+describe(name: 'A function takes a function') {
+  test(name: 'fn => and a block that returns both work') {
+    words = ['fig', 'kiwi', 'plum']
+    expect($words->common(1, by: fn(word) => $word->count()), same: ['kiwi'])
+    expect(
+      $words->common(1, by: fn(word) {
+        return $word->count()
+      }),
+      same: ['kiwi']
+    )
+  }
+
+  test(name: 'a map, a number and text are not functions') {
+    expect_error(
+      type: Type,
+      contains: "The 'by' argument needs a function, but this is a map."
+    ) {
+      echo ['fig']->common(by: {})
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'by' argument needs a function, but this is a number."
+    ) {
+      echo ['fig']->common(by: 3)
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'fn' argument needs a function, but 'count' is text."
+    ) {
+      echo ['fig']->map('count')
+    }
+  }
+
+  test(name: 'an empty block gives nothing for by: to use') {
+    expect_error(
+      type: Type,
+      contains: "This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives."
+    ) {
+      echo ['fig', 'kiwi']->common(count: 3, by: fn(word) {
+      })
+    }
+  }
+
+  test(name: 'a block that never returns gives nothing for map to use') {
+    expect_error(
+      type: Type,
+      contains: "This fn block never returns a value, so it gives null each time it is called, and 'fn' uses what it gives."
+    ) {
+      echo ['fig']->map(fn(word) {
+        shouted = $word->upper()
+      })
+    }
+  }
+
+  test(name: 'each ignores what its block gives, so a block without return is fine') {
+    seen = 0
+    ['fig', 'kiwi']->each(fn(word) {
+      seen = $seen + 1
+    })
+    expect($seen, same: 2)
+  }
+}
+
+describe(name: 'A list takes a list') {
+  test(name: 'text, a number and a map are not lists') {
+    expect_error(
+      type: Type,
+      contains: "The 'other' argument needs a list, but 'fig' is text."
+    ) {
+      echo ['fig']->union('fig')
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'other' argument needs a list, but this is a number."
+    ) {
+      echo ['fig']->union(3)
+    }
+    expect_error(
+      type: Type,
+      contains: "The 'other' argument needs a list, but this is a map."
+    ) {
+      echo ['fig']->union({})
+    }
+  }
+}
+
+describe(name: 'kscript check says the same as the run') {
+  test(name: 'every mistake above is an error in the editor and in kscript check') {
+    messages = @check_script('argument-kinds.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "The 'least' argument needs true or false, but this is a map. It is a flag: write least on its own for true, or not least for false."
+    )
+    expect(
+      $messages,
+      contains: "The 'least' argument needs true or false, but this is a number. It is a flag: write least on its own for true, or not least for false."
+    )
+    expect(
+      $messages,
+      contains: "The 'least' argument needs true or false, but this is a function. It is a flag: write least on its own for true, or not least for false."
+    )
+    expect(
+      $messages,
+      contains: "The 'count' argument needs a number, but 'two' is text."
+    )
+    expect(
+      $messages,
+      contains: "The 'count' argument needs a number, but this is a list."
+    )
+    expect(
+      $messages,
+      contains: "The 'count' argument needs a number, but this is a map."
+    )
+    expect(
+      $messages,
+      contains: "The 'count' argument needs a number, but this is a function."
+    )
+    expect(
+      $messages,
+      contains: "The 'by' argument needs a function, but this is a map. Pass a function such as fn(item) => ..., or a function reference such as @handler."
+    )
+    expect(
+      $messages,
+      contains: "The 'by' argument needs a function, but this is a number. Pass a function such as fn(item) => ..., or a function reference such as @handler."
+    )
+    expect(
+      $messages,
+      contains: "The 'fn' argument needs a function, but 'count' is text. Pass a function such as fn(item) => ..., or a function reference such as @handler."
+    )
+    expect(
+      $messages,
+      contains: "This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives. Return a value: fn(item) {{ return ... }}, or write fn(item) => value."
+    )
+    expect(
+      $messages,
+      contains: "This fn block never returns a value, so it gives null each time it is called, and 'fn' uses what it gives. Return a value: fn(item) {{ return ... }}, or write fn(item) => value."
+    )
+    expect(
+      $messages,
+      contains: "The 'other' argument needs a list, but 'fig' is text."
+    )
+    expect(
+      $messages,
+      contains: "The 'other' argument needs a list, but this is a number."
+    )
+    expect(
+      $messages,
+      contains: "The 'other' argument needs a list, but this is a map."
+    )
+  }
+
+  test(name: 'the right kinds are not reported') {
+    problems = @check_script('argument-kinds.test.kscript')
+    lines = $problems
+      ->filter(fn(problem) => $problem.severity == 'error')
+      ->map(fn(problem) => $problem.line)
+    // The first group's first test passes least and not least, lines 10 and 11.
+    expect($lines, not_contains: 10)
+    expect($lines, not_contains: 11)
+  }
+}

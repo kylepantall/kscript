@@ -399,8 +399,15 @@ namespace KScript.Language.Analysis
             foreach (ParameterProblem problem in problems ?? Enumerable.Empty<ParameterProblem>())
             {
                 TextSpan at = value.ToSource(new TextSpan(problem.Start, Math.Max(problem.Length, 1)));
+                // fn label(name ,  ): the error runs to the bracket, so the caret after the space is on it and its fix takes the space too.
+                if (problem.Message == Commas.Trailing)
+                {
+                    int end = at.End;
+                    while (end < source.Text.Length && source.Text[end] is ' ' or '\t') end++;
+                    at = TextSpan.FromBounds(at.Start, end);
+                }
                 Report(at, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message,
-                    problem.Message == Commas.Empty ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(at, string.Empty)) } : null);
+                    problem.Message is Commas.Empty or Commas.Trailing ? new[] { new QuickFix(Commas.RemoveFix, new TextChange(at, string.Empty)) } : null);
             }
 
             if (report)

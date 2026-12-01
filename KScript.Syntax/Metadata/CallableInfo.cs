@@ -247,6 +247,12 @@ namespace KScript.Metadata
         /// </summary>
         public bool KeepsArgumentsAsGiven { get; set; }
 
+        /// <summary>
+        /// The call runs its function arguments for what they do and ignores what they give (<c>->each(fn(item) { ... })</c>),
+        /// so a block function without a <c>return</c> is fine there. Everywhere else, the call uses the value.
+        /// </summary>
+        public bool IgnoresCallbackResult { get; set; }
+
         /// <summary>What the command or method is to the editor (SQL, a policy question), declared where it is registered; see <see cref="CallableRole"/>.</summary>
         public CallableRole Role { get; set; }
 

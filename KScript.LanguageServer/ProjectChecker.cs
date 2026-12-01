@@ -3,6 +3,7 @@ using KScript.Language.Catalog;
 using KScript.Language.Rules;
 using KScript.Projects;
 using KScript.Syntax;
+using KScript.Syntax.Text;
 using KScript.Syntax.Markup;
 
 namespace KScript.LanguageServer
@@ -29,6 +30,31 @@ namespace KScript.LanguageServer
             this.files = files ?? DiskFileSystem.Instance;
             this.catalog = catalog ?? LanguageCatalog.Default;
             this.all = all;
+        }
+
+        /// <summary>
+        /// A file's problems as plain values for <c>@check_script()</c> in KScript.Test: checked with its project's
+        /// settings, even when lint.exclude leaves it out, and never through the cache.
+        /// </summary>
+        public static IReadOnlyList<Dictionary<string, object>> ProblemsAsValues(string path)
+        {
+            string text = File.ReadAllText(path);
+            ProjectConfig config = ProjectConfig.FindAndLoad(Path.GetDirectoryName(path));
+            var source = new SourceText(text);
+            return new ProjectChecker(all: true).Analyze(text, path, config, lintPath: null).Diagnostics
+                .OrderBy(d => d.Span.Start)
+                .Select(d =>
+                {
+                    LinePosition at = source.GetPosition(d.Span.Start);
+                    return new Dictionary<string, object>
+                    {
+                        ["line"] = (double)(at.Line + 1),
+                        ["column"] = (double)(at.Character + 1),
+                        ["severity"] = d.Severity.ToString().ToLowerInvariant(),
+                        ["code"] = d.Code,
+                        ["message"] = (string)d.Message,
+                    };
+                }).ToList();
         }
 
         /// <summary>How many files came from the cache in this check.</summary>

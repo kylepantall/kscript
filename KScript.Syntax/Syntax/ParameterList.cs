@@ -88,6 +88,10 @@ namespace KScript.Syntax
                 // a,, b or (, a): the comma after an empty part has nothing before it. The last part may be empty: a
                 // list written one per line ends with a comma.
                 if (s >= e && index < parts.Count - 1) problems?.Add(new ParameterProblem(end, 1, Commas.Empty));
+                // fn tag(name,) on one line: the trailing comma goes only after the last of parameters written one per line (the
+                // list's text may end at that comma, so a list over several lines is taken as written one per line).
+                else if (s >= e && index > 0 && index == parts.Count - 1 && text.IndexOf('\n') < 0)
+                    problems?.Add(new ParameterProblem(start - 1, end - start + 1, Commas.Trailing));
                 if (s >= e) continue;
                 if (text[s] == '(')
                 {
