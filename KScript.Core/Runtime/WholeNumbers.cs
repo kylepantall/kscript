@@ -58,7 +58,7 @@ namespace KScript.Runtime
             {
                 double x = (double)a, y = (double)b;
                 double plain = op switch { "+" => x + y, "-" => x - y, "*" => x * y, "**" => Math.Pow(x, y), _ => 0 };
-                if (op is "%" or "/" || !Inexact(plain)) return false;
+                if (op is "%" or "%%" or "~/" or "/" || !Inexact(plain)) return false;
             }
             if (!TryWhole(a, out BigInteger p) || !TryWhole(b, out BigInteger q)) return false;
             switch (op)
@@ -71,6 +71,20 @@ namespace KScript.Runtime
                 case "%":
                     if (q.IsZero) return false;
                     result = Settle(BigInteger.Remainder(p, q)); return true;
+                case "%%":
+                {
+                    // Mod takes the sign of the right side: -3 %% 12 is 9.
+                    if (q.IsZero) return false;
+                    BigInteger r = BigInteger.Remainder(p, q);
+                    result = Settle(!r.IsZero && r.Sign != q.Sign ? r + q : r); return true;
+                }
+                case "~/":
+                {
+                    // Rounded down, not toward zero: -7 ~/ 2 is -4.
+                    if (q.IsZero) return false;
+                    BigInteger d = BigInteger.DivRem(p, q, out BigInteger r);
+                    result = Settle(!r.IsZero && r.Sign != q.Sign ? d - 1 : d); return true;
+                }
                 case "/":
                     if (q.IsZero || !BigInteger.Remainder(p, q).IsZero) return false;
                     result = Settle(BigInteger.Divide(p, q)); return true;
@@ -94,6 +108,8 @@ namespace KScript.Runtime
                 "*" => x * y,
                 "**" => Math.Pow(x, y),
                 "%" => x % y,
+                "%%" => x % y is double r && r != 0 && (r < 0) != (y < 0) ? r + y : x % y,
+                "~/" => Math.Floor(x / y),
                 _ => x / y,
             };
         }

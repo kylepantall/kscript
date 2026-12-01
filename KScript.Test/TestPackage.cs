@@ -227,6 +227,7 @@ namespace KScript.Testing
             var lines = new List<string> { $"Expected {source} to be true." };
 
             IEnumerable<ExprNode> sides = condition is BinaryNode b && Comparisons.Contains(b.Operator) ? new[] { b.Left, b.Right }
+                : condition is ChainNode chain ? chain.Operands.ToArray()
                 : condition is UnaryNode u ? new[] { u.Operand }
                 : condition is BinaryNode logical && (logical.Operator == "and" || logical.Operator == "&&" || logical.Operator == "or" || logical.Operator == "||") ? new[] { logical.Left, logical.Right }
                 : new[] { condition };

@@ -220,15 +220,26 @@ namespace KScript.Language.Analysis
                     CheckWrapAround(arithmetic, region);
                     return;
 
+                case UnaryNode { Operator: "-", Operand: BinaryNode { Operator: "**" } power } minus:
+                    AnalyzeExpr(power, region, scope, ExprContext.Value);
+                    CheckMinusBeforePower(minus, power, region);
+                    return;
+
                 case BinaryNode { Operator: "<" or "<=" or ">" or ">=" } comparison:
                     AnalyzeExpr(comparison.Left, region, scope, ExprContext.Value);
                     AnalyzeExpr(comparison.Right, region, scope, ExprContext.Value);
                     CheckNativeOrdering(comparison, region);
-                    if (comparison.Left is BinaryNode { Operator: "<" or "<=" or ">" or ">=" } first && !InBrackets(first, region))
+                    return;
+
+                case ChainNode chain:
+                    // 0 <= $score < 100: each value once, then each comparison as if written on its own.
+                    foreach (ExprNode operand in chain.Operands)
                     {
-                        // 1 < $n < 10 compares true or false with 10, which the runtime refuses.
-                        Report(region.Source.ToSource(comparison.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                            $"Comparisons can't be chained: '{first.Operator}' gives true or false, which '{comparison.Operator}' can't compare with a number. Join two comparisons with and.");
+                        AnalyzeExpr(operand, region, scope, ExprContext.Value);
+                    }
+                    foreach (BinaryNode link in chain.Links)
+                    {
+                        CheckNativeOrdering(link, region);
                     }
                     return;
 

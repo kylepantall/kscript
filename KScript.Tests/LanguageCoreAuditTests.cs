@@ -237,9 +237,9 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void A_comparison_error_names_the_symbol_and_a_bool_is_not_compared_with_a_number()
     {
         Assert.Contains("using '<'", Fails("echo \"{ null < 1 }\"").Message);
-        KScriptException chained = Fails("echo \"{ 1 < 2 < 3 }\"");
-        Assert.Equal("Type", chained.Type);
-        Assert.Contains("Can't compare a bool (true) with a number (3) using '<'", chained.Message);
+        KScriptException bracketed = Fails("echo \"{ (1 < 2) < 3 }\"");
+        Assert.Equal("Type", bracketed.Type);
+        Assert.Contains("Can't compare a bool (true) with a number (3) using '<'", bracketed.Message);
     }
 
     [Fact]

@@ -301,6 +301,9 @@ namespace KScript.Language.Analysis
                     }
                     return unary.Operator == "not" ? new TypeShape(KType.Bool) : new TypeShape(KType.Number);
 
+                case ChainNode:
+                    return new TypeShape(KType.Bool);
+
                 case BinaryNode binary:
                     switch (binary.Operator)
                     {

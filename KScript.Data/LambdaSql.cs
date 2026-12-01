@@ -142,6 +142,10 @@ namespace KScript.Data
                 case BinaryNode b:
                     return Binary(b);
 
+                case ChainNode chain:
+                    // 18 <= $u.age < 65 is age >= 18 AND age < 65.
+                    return chain.Links.Skip(1).Aggregate(Binary(chain.Links[0]), (all, link) => new SqlBinary("AND", all, Binary(link)));
+
                 case UnaryNode u when u.Operator == "not":
                     // A condition on an empty column is unknown to the database, and not true to KScript.
                     return new SqlUnary("IS NOT TRUE", Condition(u.Operand));
@@ -348,6 +352,14 @@ namespace KScript.Data
                     // 3 / 2 is 1.5, as it is in a script: databases divide two whole numbers into a whole number.
                     if (b.Operator == "/") l = new SqlBinary("*", l, new SqlRaw("1.0"));
                     return new SqlBinary(text ? "||" : b.Operator, l, r);
+                }
+                case "~/":
+                {
+                    // Rounded down, as in a script: (a - a %% b) / b, with %% written as below.
+                    SqlExpr l = Expr(b.Left);
+                    SqlExpr r = Expr(b.Right);
+                    SqlExpr mod = new SqlBinary("%", new SqlBinary("+", new SqlBinary("%", l, r), r), r);
+                    return new SqlBinary("/", new SqlBinary("*", new SqlBinary("-", l, mod), new SqlRaw("1.0")), r);
                 }
                 case "%%":
                 {

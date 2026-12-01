@@ -7,8 +7,8 @@ describe(name: 'File paths') {
     expect($lines, same: ['3', '7'])
     expect(@read_lines( ./data/input.txt )->map(.to_number())->sum(), same: 10)
     expect(
-      @read_text(path: ./data/input.txt)->trim(),
-      same: "3{ @char_of(10) }7"
+      @read_text(path: ./data/input.txt)->trim()->lines(),
+      same: ['3', '7']
     )
   }
 

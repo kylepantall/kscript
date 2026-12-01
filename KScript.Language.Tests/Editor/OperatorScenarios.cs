@@ -94,6 +94,24 @@ namespace KScript.Language.Tests.Editor
             }
         }
 
+        /// <summary>Chains of comparisons in every spacing: one way is clean, both ways and == chains are errors.</summary>
+        public static IEnumerable<EditorScenario> Chains()
+        {
+            foreach ((string spacing, string b, string a) in Spacings)
+            {
+                string id = "op-chain-" + spacing;
+                yield return Script($"{id}-up", $"echo 0{b}<={a}$minutes{b}<{a}200‸", ReportsNoErrors());
+                yield return Script($"{id}-down", $"echo 200{b}>{a}$minutes{b}>={a}$hours{b}>{a}0‸", ReportsNoErrors());
+                yield return Script($"{id}-hover", $"echo 0{b}<={a}$minutes{b}‸<{a}200", Hovers("Less than"));
+                yield return Script($"{id}-both-ways", $"echo 0{b}<{a}$minutes{b}>‸{a}1", ReportsError("A chain of comparisons goes one way"));
+                yield return Script($"{id}-equality", $"echo $minutes{b}=={a}$hours{b}==‸{a}true", ReportsError("'==' can't follow another comparison"));
+                if (a == " ")
+                {
+                    yield return Script($"{id}-suggests", $"echo 0{b}<={a}$minutes{b}<{a}‸", ShowsFirst(" ", "$hours", "$minutes"));
+                }
+            }
+        }
+
         /// <summary>The checks particular operators add, beyond the generated matrix.</summary>
         public static IEnumerable<EditorScenario> Particular() => new[]
         {
@@ -107,6 +125,39 @@ namespace KScript.Language.Tests.Editor
             Script("op-mod-hover-negative", "echo $minutes ‸%% 24", Hovers("`-3 %% 12` is 9")),
             Script("op-mod-on-text", "echo $headline %% 2‸", Reports("KS5005", message: "'%%' needs a number here")),
             Script("op-mod-durations", "spare = -15m %% 1h‸\necho $spare", ReportsNoErrors()),
+            // ~/ divides into whole numbers; // after a value is a comment (KS6022), with a fix.
+            Script("op-div-hover", "echo $minutes ‸~/ 60", Hovers("`-7 ~/ 2` is -4")),
+            Script("op-div-lone-tilde", "echo $minutes ~‸ 60", ReportsError("Did you mean ~/")),
+            Script("op-div-comment-trap", "whole = $minutes /‸/ $hours\necho $whole", Expect.All(Reports("KS6022", message: "so $hours is never used"), Offers("Use ~/ for whole-number division"))),
+            Script("op-div-comment-trap-tight", "whole = $minutes//60‸\necho $whole", Reports("KS6022", message: "so 60 is never used")),
+            Script("op-div-comment-trap-tight-after", "whole = $minutes //60‸\necho $whole", Reports("KS6022")),
+            Script("op-div-comment-trap-echo", "echo $minutes // $hou‸rs", Reports("KS6022")),
+            Script("op-div-comment-shows-value", "whole = $minutes ~/ 60 // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-explains", "whole = $minutes ~/ 60 // 2 because 60 fits twice‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-aligned", "whole = $minutes ~/ 60       // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-own-line", "// 60‸\necho $minutes", DoesNotReport("KS6022")),
+            Script("op-div-on-text", "echo $headline ~/ 2‸", Reports("KS5005", message: "'~/' needs a number here")),
+            Script("op-div-durations", "episodes = 2h10m ~/ 25m\necho $episodes + 1‸", ReportsNoErrors()),
+            // ^ isn't power: an error with a fix that writes **.
+            Script("op-caret-power", "echo $hours ^‸ 10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
+            Script("op-caret-power-tight", "echo $hours^‸10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
+            // A minus before a power is KS6023, with a fix for each meaning, in every spacing.
+            Script("op-minus-power", "echo -$hours ** 2‸", Expect.All(Reports("KS6023", message: "so this is -($hours ** 2)"), Offers("Write -($hours ** 2)"), Offers("Write (-$hours) ** 2"))),
+            Script("op-minus-power-tight", "echo -$hours**2‸", Expect.All(Reports("KS6023", message: "so this is -($hours ** 2)"), Offers("Write (-$hours) ** 2"))),
+            Script("op-minus-power-spaced-minus", "echo - $hours ** 2‸", Reports("KS6023")),
+            Script("op-minus-power-tab", "echo -$hours\t**\t2‸", Reports("KS6023")),
+            Script("op-minus-power-number", "loss = -2 ** 2‸\necho $loss", Expect.All(Reports("KS6023", message: "so this is -(2 ** 2)"), Offers("Write (-2) ** 2"))),
+            Script("op-minus-power-in-brackets", "echo (-$hours ** 2)‸", Reports("KS6023")),
+            Script("op-minus-power-keeps", "echo -($hours ** 2)‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
+            Script("op-minus-power-keeps-spaced", "echo - ( $hours ** 2 )‸", DoesNotReport("KS6023")),
+            Script("op-minus-power-flips", "echo (-$hours) ** 2‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
+            Script("op-minus-power-subtracts", "echo $minutes - $hours ** 2‸", DoesNotReport("KS6023")),
+            // Chains: brackets stop one, durations chain, and ->between() names the chain to write.
+            Script("op-chain-bracketed", "echo (0 < $minutes) == true‸", ReportsNoErrors()),
+            Script("op-chain-durations", "echo 0m < 90m <= 2h‸", ReportsNoErrors()),
+            Script("op-chain-in", "echo $hours < 3 in [true]‸", ReportsNoErrors()),
+            Script("op-chain-between-gone", "echo $minutes->betw‸een(1, 200)", ReportsError("1 <= $n <= 10")),
+            Script("op-minus-power-hover", "echo -$hours ‸** 2", Hovers("before a minus in front")),
         };
 
         /// <summary>Every way a space can split the operator into two that the lexer reads: each is an error with a fix.</summary>

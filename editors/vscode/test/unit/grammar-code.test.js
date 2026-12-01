@@ -318,12 +318,12 @@ test('only the operators the language has are coloured as operators', async () =
     'total %= 3',
     'done = yes',
   ].join('\n'));
-  for (const op of ['+=', '%', '===', '??', '?.', '**']) assert.match(scopeOf(tokens, op), /keyword\.operator\.kscript/, op);
+  for (const op of ['+=', '%', '===', '??', '?.', '**', '%=']) assert.match(scopeOf(tokens, op), /keyword\.operator\.kscript/, op);
   assert.match(scopeOf(tokens, 'and'), /keyword\.operator\.word\.kscript/);
   // Not in the language (the parser reports them): never an operator, a word operator or a constant.
   // 'is' is the word of a match arm (case is ...), so it is coloured as a word, never as a symbol operator.
   assert.doesNotMatch(scopeOf(tokens, 'is'), /keyword\.operator\.kscript/);
-  assert.ok(!tokens.some((t) => (t.text === '++' || t.text === '%=' || t.text === '--') && /keyword\.operator/.test(t.scopes)));
+  assert.ok(!tokens.some((t) => (t.text === '++' || t.text === '--') && /keyword\.operator/.test(t.scopes)));
   assert.doesNotMatch(scopeOf(tokens, 'yes'), /constant\.language/);
 });
 
