@@ -105,7 +105,11 @@ async function startClient(context) {
     },
     // The server only offers the Run and Run test lenses to an editor that says it can run them.
     // docsCommand lets a hover end with an "Open docs" link, which only this command may run.
-    initializationOptions: { codeLens: config().get('codeLens.enabled', true), docsCommand: 'kscript.openDocs' },
+    initializationOptions: {
+      codeLens: config().get('codeLens.enabled', true),
+      workspaceDiagnostics: config().get('problems.workspace', true),
+      docsCommand: 'kscript.openDocs',
+    },
     markdown: { isTrusted: { enabledCommands: ['kscript.openDocs'] } },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{xml,ks,kscript,html,md,json}') },
   });
@@ -193,7 +197,7 @@ async function activate(context) {
     }),
     vscode.commands.registerCommand('kscript.showSetup', () => vscode.env.openExternal(vscode.Uri.parse(INSTALL_URL))),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration('kscript.server') || e.affectsConfiguration('kscript.pages') || e.affectsConfiguration('kscript.codeLens')) {
+      if (e.affectsConfiguration('kscript.server') || e.affectsConfiguration('kscript.pages') || e.affectsConfiguration('kscript.codeLens') || e.affectsConfiguration('kscript.problems')) {
         await stopClient();
         await startClient(context);
       }

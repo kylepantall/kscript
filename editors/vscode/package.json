@@ -201,6 +201,11 @@
           "default": true,
           "markdownDescription": "Draw a thin line between the top-level blocks of a script (functions, loops and comment-headed sections), like cells in a notebook."
         },
+        "kscript.problems.workspace": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "List problems for every KScript file in the project, as `kscript check` reports them, not only for open files."
+        },
         "kscript.codeLens.enabled": {
           "type": "boolean",
           "default": true,

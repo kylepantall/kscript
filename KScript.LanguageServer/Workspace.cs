@@ -51,6 +51,9 @@ namespace KScript.LanguageServer
 
         public void Close(string uri) => documents.Remove(uri);
 
+        /// <summary>True when the file at a path is open in the editor (its text here may not be saved yet).</summary>
+        public bool IsOpen(string path) => ByPath(path) != null;
+
         private OpenDocument ByPath(string path) =>
             path == null ? null : documents.Values.FirstOrDefault(d => d.Path != null && string.Equals(System.IO.Path.GetFullPath(d.Path), System.IO.Path.GetFullPath(path), PathComparison));
 
