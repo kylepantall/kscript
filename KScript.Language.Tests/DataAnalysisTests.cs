@@ -216,7 +216,7 @@ namespace KScript.Language.Tests
             Assert.Contains("<model name=\"Post\" table=\"posts\" auto_create=\"yes\" unique=\"[slug, [team, slug]]\" index=\"[team]\" guarded=\"[team]\">", xml);
             string back = ScriptConverter.Convert(xml, "post.ks.xml").Text;
             // Options go in the brackets, whichever way the file was written.
-            Assert.Contains("model Post(table: \"posts\", auto_create, unique: [slug, [team, slug]], index: [team], guarded: [team]) {\n  slug: string", back);
+            Assert.Contains("model Post(table: 'posts', auto_create, unique: [slug, [team, slug]], index: [team], guarded: [team]) {\n  slug: string", back);
             Assert.Contains("model User(hidden: [password]) {\n  name: string", ScriptConverter.Convert("<kscript><import package=\"KScript.Data\" /><model name=\"User\" hidden=\"password\" fields=\"name: string, password: password\" /></kscript>", "u.ks.xml").Text);
 
             MarkupDocument twice = CodeParser.Parse("model A {\n  auto_create: yes\n  auto_create: no\n  name: string\n}\n");
