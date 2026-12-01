@@ -106,9 +106,30 @@ public sealed class DocsTests
             bool exits = code.Contains("exit", StringComparison.Ordinal);
             if (result.Error != null || (result.ExitCode != 0 && !exits))
                 failures.Add($"{page} ({format}):\n{code}\n=> {result.Error ?? "exit " + result.ExitCode}\n{result.Output}");
+            else if (PrintsItsOwnCode(code, result.Output) is string echoed)
+                failures.Add($"{page} ({format}):\n{code}\n=> printed its own code instead of a result: {echoed}");
         }
         Assert.True(count > 500, $"Only {count} examples were found.");
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} examples failed:\n\n" + string.Join("\n\n", failures));
+    }
+
+    /// <summary>
+    /// An output line that is the code of something the example echoes (<c>fn(a, b) =&gt; $a * $b |&gt; call(6, 7)</c>,
+    /// printed because nothing called the fn), or null. Only code-like lines count: <c>echo 42</c> printing 42 is fine.
+    /// </summary>
+    internal static string PrintsItsOwnCode(string code, string output) =>
+        (output ?? string.Empty).Split('\n').Select(line => line.Trim())
+            .Where(line => line.Length > 0 && (line.Contains("=>") || line.Contains("->") || line.Contains("|>") || line.Contains('$')))
+            .FirstOrDefault(line => code.Contains("{ " + line + " }", StringComparison.Ordinal)
+                || code.Split('\n').Any(statement => statement.Trim() == "echo " + line));
+
+    [Fact]
+    public void An_example_that_prints_its_own_code_is_caught()
+    {
+        Assert.Equal("fn(a, b) => $a * $b |> call(6, 7)", PrintsItsOwnCode("<echo>{ fn(a, b) => $a * $b |> call(6, 7) }</echo>", "fn(a, b) => $a * $b |> call(6, 7)\n"));
+        Assert.Equal("fn(a, b) => $a * $b |> call(6, 7)", PrintsItsOwnCode("echo fn(a, b) => $a * $b |> call(6, 7)\n", "fn(a, b) => $a * $b |> call(6, 7)\n"));
+        Assert.Null(PrintsItsOwnCode("<echo>{ (fn(a, b) => $a * $b)->call(6, 7) }</echo>", "42\n"));
+        Assert.Null(PrintsItsOwnCode("echo 42\n", "42\n"));
     }
 
     [Fact]
@@ -954,7 +975,7 @@ public sealed class DocsTests
     [Fact]
     public void Playground_converts_between_xml_and_kscript()
     {
-        Assert.Equal("x = 1\necho \"{ $x }\"\n", Playground.Convert("<let name=\"x\" value=\"1\" />\n<echo>$x</echo>", "kscript"));
+        Assert.Equal("x = 1\necho $x\n", Playground.Convert("<let name=\"x\" value=\"1\" />\n<echo>$x</echo>", "kscript"));
         Assert.Equal("<let name=\"x\" value=\"1\" />\n<echo>{ $x }</echo>\n", Playground.Convert("x = 1\necho \"{ $x }\"", "xml"));
         Assert.Equal("const max = 10\n", Playground.Convert("<const name=\"max\" value=\"10\" />", "kscript"));
         Assert.Null(Playground.Convert("<echo>", "kscript"));

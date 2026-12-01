@@ -459,7 +459,7 @@ public class SyntaxConventionTests
         string code = ScriptConverter.Convert(xml, "a.ks.xml").Text;
         Assert.Contains("if $n < 10 and $n != 4 {", code);
         Assert.Contains("fn(x) => $x >= $n", code);
-        Assert.Contains("{ $n <= 3 ? 'small' : 'big' }", code);
+        Assert.Contains("echo $n <= 3 ? 'small' : 'big'", code);
         Assert.Empty(Lint(code));
     }
 

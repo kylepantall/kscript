@@ -44,6 +44,7 @@ namespace KScript.Language.Analysis
                             if (literal.Kind == LiteralKind.String)
                                 CheckQuotedInterpolation(region, part);
                             AnalyzeExpr(part.Node, region, scope, ExprContext.Value);
+                            CheckFunctionIsCalled(part.Node, region);
                         }
                         return;
                     }

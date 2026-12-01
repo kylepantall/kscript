@@ -131,6 +131,9 @@ namespace KScript.Syntax
         /// <summary>A 'single quoted' string that holds <c>$name</c> or <c>{ }</c>: single quotes keep text as written, double quotes fill it in.</summary>
         public const string TextNotFilledIn = "KS2005";
 
+        /// <summary>A fn printed or filled into text as it is (<c>echo fn(a, b) =&gt; $a * $b |&gt; call(6, 7)</c>): nothing calls it, so its own code is printed.</summary>
+        public const string FunctionNotCalled = "KS2006";
+
         public const string UnknownElement = "KS3001";
         public const string RetiredElement = "KS3002";
         public const string UnknownAttribute = "KS3003";

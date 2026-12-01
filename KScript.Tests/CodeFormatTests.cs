@@ -188,7 +188,7 @@ public class CodeFormatTests
             var output = new StringWriter();
             var error = new StringWriter();
             Assert.Equal(0, KScript.Conversion.ConvertCommand.Run(new[] { dir }, output, error));
-            Assert.Equal("x = 1\necho \"{ $x }\"\n", File.ReadAllText(Path.Combine(dir, "a.kscript")));
+            Assert.Equal("x = 1\necho $x\n", File.ReadAllText(Path.Combine(dir, "a.kscript")));
 
             Assert.Equal(1, KScript.Conversion.ConvertCommand.Run(new[] { Path.Combine(dir, "a.ks.xml") }, output, error));
             Assert.Contains("already exists", error.ToString());

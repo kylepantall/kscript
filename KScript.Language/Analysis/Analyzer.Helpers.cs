@@ -48,6 +48,7 @@ namespace KScript.Language.Analysis
             foreach (ExprNode node in parse.Nodes)
             {
                 AnalyzeExpr(node, region, scope, ExprContext.Value);
+                if (element?.Name == "echo" && attribute?.Name == "value") CheckFunctionIsCalled(node, region);
             }
             return region;
         }
@@ -76,6 +77,7 @@ namespace KScript.Language.Analysis
                 if (segment.Node != null)
                 {
                     AnalyzeExpr(segment.Node, region, scope, ExprContext.Value);
+                    if (attribute == null) CheckFunctionIsCalled(segment.Node, region);
                 }
             }
         }

@@ -337,6 +337,11 @@ namespace KScript.Syntax.Markup
                             {
                                 sb.Append(' ').Append(Reindent(v.Trim(), Pad(indent)));
                             }
+                            else if (EchoedValue(text) is string value)
+                            {
+                                // <echo>{ $total * 2 }</echo> prints one value: echo $total * 2, not text that fills it in.
+                                sb.Append(' ').Append(Reindent(value, Pad(indent)));
+                            }
                             else if (!string.IsNullOrEmpty(text))
                             {
                                 sb.Append(' ').Append(Quote(text));
@@ -1204,6 +1209,29 @@ namespace KScript.Syntax.Markup
         /// is filled in and it holds no quote, line break or line-join backslash; otherwise "double quotes" with the
         /// parser's two escapes, \" and \\.
         /// </summary>
+        /// <summary>
+        /// The expression of element text that is one <c>{ expr }</c> and nothing else, or null. It is echoed as a value
+        /// (<c>echo [1, 2]-&gt;count()</c>), which prints the same as the text that fills it in.
+        /// </summary>
+        internal static string EchoedValue(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Contains('\n'))
+            {
+                return null;
+            }
+            // Element text reads $name and @call() bare too: <echo>$total</echo> is echo $total.
+            Template template = TemplateParser.Parse(text, allowBareReferences: true);
+            List<TemplateSegment> parts = template.Segments.Where(s => !(s.Kind == TemplateSegmentKind.Text && string.IsNullOrWhiteSpace(s.Text))).ToList();
+            if (parts.Count != 1 || parts[0] is not { Expression.Success: true } segment
+                || segment.Kind is not (TemplateSegmentKind.Interpolation or TemplateSegmentKind.Reference))
+            {
+                return null;
+            }
+            string written = text.Substring(segment.Span.Start, segment.Span.Length);
+            string inside = (segment.Kind == TemplateSegmentKind.Interpolation ? written.Substring(1, written.Length - 2) : written).Trim();
+            return inside.Length == 0 ? null : inside;
+        }
+
         internal static string Quote(string text)
         {
             return CanSingleQuote(text) ? "'" + text + "'" : DoubleQuote(text);

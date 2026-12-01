@@ -23,7 +23,7 @@ namespace KScript.Runtime
                 ("any->to_yaml", "{ name: 'Joan', tags: ['admin', 'staff'] }->to_yaml()"),
                 ("any->is_null", "null->is_null()"),
                 ("any->or", "''->or('nobody')"),
-                ("fn->call", "fn(a, b) => $a * $b |> call(6, 7)"),
+                ("fn->call", "<let name=\"area\" value=\"fn(width, height) => $width * $height\" />\n<!-- 42, because call gives 6 to width and 7 to height. -->\n<echo>{ $area->call(6, 7) }</echo>\n<!-- 'Hello Ada'. The brackets end the fn: without them, |> call('Ada') would be part of its body, and nothing would call it. -->\n<echo>{ (fn(name) => 'Hello ' + $name) |> call('Ada') }</echo>"),
                 ("bool->not", "true->not()"),
 
                 // Lists
