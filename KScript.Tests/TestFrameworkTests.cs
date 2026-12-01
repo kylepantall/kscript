@@ -481,6 +481,9 @@ public class TestFrameworkTests
     [Fact]
     public void TheSampleTestsPass()
     {
+        // The samples' @check_script() asks the checker the kscript command hands over when it starts. Hand it over here
+        // too, so this test doesn't depend on another test having run a command first.
+        KScript.Testing.ScriptChecks.Checker = KScript.LanguageServer.ProjectChecker.ProblemsAsValues;
         foreach (string samples in new[] { ScriptRunner.RepoFile("samples", "scripts"), ScriptRunner.RepoFile("samples", "xml") })
         foreach (string f in TestRunner.Discover(new[] { samples }).DefaultIfEmpty(null))
         {

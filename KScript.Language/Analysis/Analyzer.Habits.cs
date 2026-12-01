@@ -140,6 +140,34 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// KS2006: <c>echo fn(a, b) =&gt; $a * $b |&gt; call(6, 7)</c> prints the fn's own code. A fn's body runs to the end
+        /// of the expression, so <c>|&gt; call(6, 7)</c> became part of the body and nothing calls the fn. Printed or filled
+        /// into text, a fn is never what was meant: it is called with <c>(fn(...) =&gt; ...)-&gt;call(...)</c>.
+        /// </summary>
+        private void CheckFunctionIsCalled(ExprNode node, ExpressionRegion region)
+        {
+            if (node is not LambdaNode { DotName: null } lambda)
+            {
+                return;
+            }
+            TextSpan span = region.Source.ToSource(lambda.Span);
+            if (lambda.Body is PipeNode { Right: CallNode { Callee: IdentifierNode { Name: "call" } } call } pipe
+                && call.ArgumentList is { Closed: true } arguments)
+            {
+                // fn(a, b) => $a * $b |> call(6, 7): the fn is everything before the pipe, and call(6, 7) was meant for it.
+                string fn = source[TextSpan.FromBounds(span.Start, region.Source.ToSource(pipe.Left.Span).End)];
+                string args = source[region.Source.ToSource(arguments.Span)];
+                string called = "(" + fn + ")->call" + args;
+                Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.FunctionNotCalled,
+                    $"This prints the fn's own code, because nothing calls it: a fn's body runs to the end, so |> call{args} is part of the body. Write {called}.",
+                    new[] { new QuickFix($"Change to {called}", new TextChange(span, called)) });
+                return;
+            }
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.FunctionNotCalled,
+                "This prints the fn's own code, because nothing calls it. To print what it returns, call it: (fn(...) => ...)->call(...).");
+        }
+
+        /// <summary>
         /// <c>query = "... where id = {$id}"</c> then <c>@sql($query)</c>: the text was filled in when it was assigned, so
         /// the value is pasted into the SQL instead of being sent as a parameter. Written inside <c>@sql(...)</c>, or in
         /// single quotes, it reaches @sql as written and each { } is a parameter.

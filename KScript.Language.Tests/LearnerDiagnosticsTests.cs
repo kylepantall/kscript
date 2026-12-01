@@ -266,6 +266,52 @@ namespace KScript.Language.Tests
             Assert.Contains(Service.GetCompletions(Analyze(text), offset), i => i.Label.TrimStart('$') == "name");
         }
 
+        [Theory]
+        [InlineData("echo fn(width, height) => $width * $height |> call(6, 7)\n")]
+        [InlineData("echo \"{ fn(width, height) => $width * $height |> call(6, 7) }\"\n")]
+        [InlineData("echo fn(width,height)=>$width*$height|>call(6,7)\n")]
+        [InlineData("echo   fn(width,   height)   =>   $width   *   $height   |>   call(6,   7)\n")]
+        [InlineData("echo\tfn(width,\theight)\t=>\t$width\t*\t$height\t|>\tcall(6,\t7)\n")]
+        public void APipedCallInsideAFnBodyIsCaughtAndBracketed(string text)
+        {
+            // The fn's body runs to the end, so |> call(6, 7) belongs to it and the fn itself is printed.
+            Diagnostic d = Assert.Single(Analyze(text).Diagnostics);
+            Assert.Equal(DiagnosticCodes.FunctionNotCalled, d.Code);
+            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
+            Assert.StartsWith("This prints the fn's own code, because nothing calls it: a fn's body runs to the end", d.Message);
+            string fixedText = Fixed(text, d);
+            Assert.Contains(")->call(", fixedText);
+            Assert.Empty(Analyze(fixedText).Diagnostics);
+        }
+
+        [Fact]
+        public void PrintingAFnInXmlIsCaughtToo()
+        {
+            const string text = "<kscript><echo>{ fn(width, height) => $width * $height |> call(6, 7) }</echo></kscript>";
+            Diagnostic d = Assert.Single(Analyze(text, "a.ks.xml").Diagnostics);
+            Assert.Equal(DiagnosticCodes.FunctionNotCalled, d.Code);
+            Assert.Equal("<kscript><echo>{ (fn(width, height) => $width * $height)->call(6, 7) }</echo></kscript>", Fixed(text, d));
+        }
+
+        [Theory]
+        [InlineData("echo fn(name) => 'Hello ' + $name\n")]
+        [InlineData("echo \"Greeter: { fn(name) => 'Hello ' + $name }\"\n")]
+        public void PrintingAnyFnWarns(string text)
+        {
+            Diagnostic d = Assert.Single(Analyze(text).Diagnostics);
+            Assert.Equal(DiagnosticCodes.FunctionNotCalled, d.Code);
+            Assert.Empty(d.Fixes);
+        }
+
+        [Theory]
+        [InlineData("echo (fn(width, height) => $width * $height)->call(6, 7)\n")]
+        [InlineData("echo (fn(width, height) => $width * $height) |> call(6, 7)\n")]
+        [InlineData("area = fn(width, height) => $width * $height\necho $area->call(6, 7)\n")]
+        [InlineData("run = fn(callback) => $callback |> call(5)\necho $run->call(fn(n) => $n * 2)\n")]
+        [InlineData("echo [1, 2]->map(fn(n) => $n * 2)\n")]
+        public void CallingAFnIsFine(string text) =>
+            Assert.DoesNotContain(Analyze(text).Diagnostics, d => d.Code == DiagnosticCodes.FunctionNotCalled);
+
         [Fact]
         public void TextThatCannotBeRewrittenGetsNoFix()
         {

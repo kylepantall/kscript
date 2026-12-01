@@ -148,5 +148,17 @@ namespace KScript.Language.Tests
             Assert.Contains("\"multi\nline { 1 + 1 }\n  indented\"", xml);
             Assert.Contains("c = \"multi\nline { 1 + 1 }\n  indented\"", ToCode(xml).Text);
         }
+
+        [Theory]
+        [InlineData("<echo>{ [1, 2]->count() }</echo>", "echo [1, 2]->count()")]
+        [InlineData("<echo>{ (fn(width, height) => $width * $height)->call(6, 7) }</echo>", "echo (fn(width, height) => $width * $height)->call(6, 7)")]
+        [InlineData("<echo>{ 'Ada' }</echo>", "echo 'Ada'")]
+        [InlineData("<echo>$total</echo>", "echo $total")]
+        [InlineData("<echo>@slugify($title)</echo>", "echo @slugify($title)")]
+        [InlineData("<echo>Total: { 4 }</echo>", "echo \"Total: { 4 }\"")]
+        [InlineData("<echo>{ 1 } { 2 }</echo>", "echo \"{ 1 } { 2 }\"")]
+        public void TextThatIsOneValueIsEchoedAsTheValue(string xml, string code) =>
+            // One { expr } prints the same as the value itself, so it is written as the value, not as text that fills it in.
+            Assert.Equal(code, ToCode("<kscript>\n" + xml + "\n</kscript>").Text.Trim());
     }
 }
