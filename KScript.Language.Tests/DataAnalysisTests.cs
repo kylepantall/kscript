@@ -624,6 +624,43 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AModelsHoverShowsItsFieldsAsACodeBlock()
+        {
+            const string text = "import KScript.Data\n\n/// A sticky note.\nmodel BoardNote {\n  x: number = 40\n  title: string(max: 200) = ''\n}\n";
+            string hover = Service.GetHover(Service.Analyze(text, Path.Combine(Folder, "main.kscript")), text.IndexOf("BoardNote", StringComparison.Ordinal) + 2).Markdown;
+            Assert.Contains("A sticky note.\n\n```kscript\nmodel BoardNote {\n  id: number\n  x: number\n  title: string\n}\n```", hover);
+        }
+
+        [Fact]
+        public void AnEnumDefaultInAnySpellingMatchesItsMigration()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "kscript-drift-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "models"));
+                Directory.CreateDirectory(Path.Combine(root, "types"));
+                Directory.CreateDirectory(Path.Combine(root, "database", "migrations"));
+                File.WriteAllText(Path.Combine(root, "kscript.json"), "{ \"name\": \"drift\" }");
+                File.WriteAllText(Path.Combine(root, "types", "note-color.kscript"), "enum NoteColor { yellow, pink, blue }\n");
+                File.WriteAllText(Path.Combine(root, "database", "migrations", "2026_01_01_000000_notes.kscript"),
+                    "import KScript.Data\n\nMigration {\n  CreateTable(name: 'board_notes') {\n    Field(name: 'id', type: int, key, auto)\n"
+                    + "    Field(name: 'color', type: enum, values: [yellow, pink, blue], default: 'yellow')\n    Field(name: 'rotation', type: number, default: -1)\n  }\n}\n");
+                string path = Path.Combine(root, "models", "board-note.kscript");
+                foreach (string spelling in new[] { ".yellow", "NoteColor.yellow", "yellow", "'yellow'" })
+                {
+                    string model = "import KScript.Data\nimport \"../types/note-color.kscript\"\n\nmodel BoardNote {\n  color: NoteColor = " + spelling + "\n  rotation: number = -1\n}\n";
+                    File.WriteAllText(path, model);
+                    DocumentAnalysis analysis = Analyzer.Analyze(model, path, DiskFileSystem.Instance);
+                    Assert.True(!analysis.Diagnostics.Any(d => d.Code == "KS5014"), spelling + ": " + string.Join("; ", analysis.Diagnostics.Select(d => d.Message)));
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch (IOException) { }
+            }
+        }
+
+        [Fact]
         public void AModelTheMigrationsDontMakeIsFlagged()
         {
             string root = Path.Combine(Path.GetTempPath(), "kscript-drift-" + Guid.NewGuid().ToString("N"));
