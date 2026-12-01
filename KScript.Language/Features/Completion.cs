@@ -38,6 +38,14 @@ namespace KScript.Language.Features
             return at < offset && at > 0 && text[at - 1] is ',' or '(' or ':' or '=' ? text[at - 1] : null;
         }
 
+        /// <summary>True when the spaces that end at <paramref name="offset"/> follow an arrow: <c>$x-&gt; ‸</c>.</summary>
+        private static bool ArrowBeforeSpaces(string text, int offset)
+        {
+            int at = offset;
+            while (at > 0 && text[at - 1] is ' ' or '\t') at--;
+            return at < offset && at >= 2 && text[at - 1] == '>' && text[at - 2] == '-';
+        }
+
         /// <summary>True when the word before the spaces that end at <paramref name="offset"/> names a type next: extends, as, catch.</summary>
         private static bool TypeKeywordBeforeSpaces(string text, int offset)
         {
@@ -153,6 +161,9 @@ namespace KScript.Language.Features
             // name: ‸ where only some values fit (type: string|int, on_delete:, a table's name): those values.
             // extends ‸, as ‸, catch ‸: the types that fit.
             if (trigger == " " && separator == null && declarationOptions == null && TypeKeywordBeforeSpaces(analysis.Source.Text, offset))
+                return GetCompletionsAt(analysis, offset);
+            // $x-> ‸: a space after an arrow still asks for the value's methods.
+            if (trigger == " " && separator == null && declarationOptions == null && ArrowBeforeSpaces(analysis.Source.Text, offset))
                 return GetCompletionsAt(analysis, offset);
             if (separator is ':' or '=' && declarationOptions == null && !(separator == '=' && ExpectedSlotAt(analysis, offset) is { IsField: true }))
             {
@@ -1197,6 +1208,11 @@ namespace KScript.Language.Features
             {
                 return MethodCompletions(analysis, region, p - 2, replace, pipe: true);
             }
+            if (p < wordStart && p >= 2 && text[p - 1] == '>' && text[p - 2] == '-')
+            {
+                // $x -> ‸: spaces after the arrow still ask for a method, never for the start of a new value.
+                return MethodCompletions(analysis, region, p - 2, replace, pipe: false);
+            }
 
             if (AfterWord(text, wordStart, "catch"))
             {
@@ -1391,16 +1407,31 @@ namespace KScript.Language.Features
                 target = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
                     .FirstOrDefault(m => m.NameSpan.Start >= operatorIndex + 2 && m.Target.Span.End <= operatorIndex
                         && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim().IsEmpty)?.Target;
-                int nameEnd = region.Source.FromSource(replace.End);
-                while (nameEnd < text.Length && Lexer.IsIdentChar(text[nameEnd])) nameEnd++;
-                replace = TextSpan.FromBounds(replace.Start, region.Source.ToSource(nameEnd));
-                int arguments = nameEnd;
-                while (arguments < text.Length && text[arguments] is ' ' or '\t') arguments++;
-                existingArguments = arguments < text.Length && text[arguments] == '(';
+                // $x -> ‸ past the region's end: nothing of the name is written yet, so the replace span stays as it is.
+                if (replace.End <= region.SourceSpan.End)
+                {
+                    int nameEnd = region.Source.FromSource(replace.End);
+                    while (nameEnd < text.Length && Lexer.IsIdentChar(text[nameEnd])) nameEnd++;
+                    replace = TextSpan.FromBounds(replace.Start, region.Source.ToSource(nameEnd));
+                    int arguments = nameEnd;
+                    while (arguments < text.Length && text[arguments] is ' ' or '\t') arguments++;
+                    existingArguments = arguments < text.Length && text[arguments] == '(';
+                }
             }
 
             TypeShape receiver = target == null ? TypeShape.Unknown : InferAt(analysis, region, target);
+            TextChange sigil = null;
+            if (target is IdentifierNode bare && BareVariable(analysis, region, bare) is Symbol variable)
+            {
+                // x->‸ with a variable $x: x's methods, and taking one writes the $ the name is missing.
+                receiver = variable.Shape ?? TypeShape.Unknown;
+                sigil = new TextChange(new TextSpan(region.Source.ToSource(bare.Span.Start), 0), "$");
+            }
             List<CompletionItem> items = MethodItems(analysis, receiver, replace, existingArguments);
+            if (sigil != null)
+            {
+                items = items.Select(i => i.AlsoEditing(new[] { sigil })).ToList();
+            }
             if (UntypedResult(target, receiver))
             {
                 // A call whose result the editor can't type (@sql(...), $x->first()): only the methods every value
@@ -1431,6 +1462,18 @@ namespace KScript.Language.Features
                 items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
             }
             return items;
+        }
+
+        /// <summary>
+        /// The variable a bare word names, as <c>x</c> in <c>x-&gt;</c> when <c>$x</c> is in scope; null for a word that
+        /// is a type, function or import, or names nothing here.
+        /// </summary>
+        private static Symbol BareVariable(DocumentAnalysis analysis, ExpressionRegion region, IdentifierNode id)
+        {
+            int offset = region.Source.ToSource(id.Span.Start);
+            Symbol symbol = analysis.ScopeAt(offset).Lookup(id.Name, offset);
+            return symbol != null && symbol.Kind is not (SymbolKind.Function or SymbolKind.Import or SymbolKind.Field) && symbol.EnumValues == null
+                && symbol.Shape?.Type is not (KType.Type or KType.ErrorType or KType.JobType) ? symbol : null;
         }
 
         /// <summary>The map methods an enum doesn't offer: each builds a changed map, and an enum's values are fixed.</summary>

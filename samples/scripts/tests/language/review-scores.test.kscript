@@ -41,6 +41,8 @@ describe(name: 'Review score refinements') {
     zero = 0 as ReviewScore?
     expect($absent, same: null)
     expect($zero->passes(), same: false)
-    expect('absent' as ReviewScore?, throws: Shape)
+    // Text that isn't a number fails when it runs.
+    word = 'absent'
+    expect($word as ReviewScore?, throws: Shape)
   }
 }
