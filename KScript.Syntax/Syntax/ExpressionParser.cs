@@ -1348,11 +1348,48 @@ namespace KScript.Syntax
         {
             if (errors.Count == 0)
             {
-                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code)
+                errors.Add(SplitOperator(span) ?? ForeignOperator(span) ?? new SyntaxError(span, message, code));
+            }
+        }
+
+        /// <summary>
+        /// An operator from C#, JavaScript or Python that KScript writes another way: <c>^</c> (power is <c>**</c>),
+        /// <c>&amp;</c> and a lone <c>|</c> (<c>and</c>, <c>or</c>, or <c>->bits()</c>), <c>&lt;&lt;</c> and <c>&gt;&gt;</c>
+        /// (<c>->bits(shift:)</c>). The error names what to write, with a fix where one word replaces it. Null for anything else.
+        /// </summary>
+        private SyntaxError ForeignOperator(TextSpan span)
+        {
+            string text = lexer.Text;
+            int at = span.Start;
+            if (at < 0 || at >= text.Length) return null;
+            char Char(int i) => i >= 0 && i < text.Length ? text[i] : '\0';
+            string Spaced(string word) => (Char(at - 1) is ' ' or '\t' ? string.Empty : " ") + word + (Char(at + 1) is ' ' or '\t' ? string.Empty : " ");
+            switch (text[at])
+            {
+                case '^':
+                    return new SyntaxError(new TextSpan(at, 1), "'^' isn't power in KScript. Use **, as in 2 ** 10 (1024). For the bits only one side has, use $a->bits(xor: $b).")
+                    {
+                        Fix = new SyntaxFix("Change to **", "**"),
+                    };
+                case '&' when Char(at + 1) != '&' && Char(at - 1) != '&':
+                    return new SyntaxError(new TextSpan(at, 1), "'&' isn't an operator in KScript. Join two conditions with and, or keep the bits both numbers have with $a->bits(and: $b).")
+                    {
+                        Fix = new SyntaxFix("Change to and", Spaced("and")),
+                    };
+                case '|' when Char(at + 1) is not ('|' or '>') && Char(at - 1) != '|':
+                    return new SyntaxError(new TextSpan(at, 1), "'|' isn't an operator between two values. Join two conditions with or, or keep the bits either number has with $a->bits(or: $b).")
+                    {
+                        Fix = new SyntaxFix("Change to or", Spaced("or")),
+                    };
+                case '<' or '>' when Char(at - 1) == text[at] || Char(at + 1) == text[at]:
                 {
-                    // 2 ^ 10: power is written **.
-                    Fix = span.Length == 1 && span.End <= lexer.Text.Length && lexer.Text[span.Start] == '^' ? new SyntaxFix("Change to **", "**") : null,
-                });
+                    int start = Char(at - 1) == text[at] ? at - 1 : at;
+                    string shift = text[at] == '<' ? "2" : "-2";
+                    string way = text[at] == '<' ? "left" : "right";
+                    return new SyntaxError(new TextSpan(start, 2), $"'{text[at]}{text[at]}' isn't an operator in KScript. Move the bits {way} with $a->bits(shift: {shift}).");
+                }
+                default:
+                    return null;
             }
         }
 

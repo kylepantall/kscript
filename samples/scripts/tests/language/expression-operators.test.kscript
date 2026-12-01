@@ -33,6 +33,16 @@ describe(name: 'Expression operators') {
     expect(($monday..=$monday + 6d)->count(), same: 7)
   }
 
+  test(name: 'bits are worked on one step at a time') {
+    permissions = 6
+    expect($permissions->bits(and: 4), same: 4)
+    expect($permissions->bits(or: 1), same: 7)
+    expect($permissions->bits(xor: 2), same: 4)
+    expect($permissions->bits(shift: 1), same: 12)
+    expect($permissions->bits(shift: -1), same: 3)
+    expect($permissions->bits(invert), same: -7)
+  }
+
   test(name: 'remainder and power change a variable in place') {
     pence = 1234
     pence %= 100
