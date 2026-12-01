@@ -617,6 +617,19 @@ namespace KScript.Runtime
                 case BinaryNode binary:
                     return EvaluateBinary(binary, scope, ctx);
 
+                case ChainNode chain:
+                {
+                    // 0 <= $score < 100: each value once, stopping at the first comparison that is false.
+                    object left = Evaluate(chain.Operands[0], scope, ctx);
+                    for (int i = 0; i < chain.Links.Count; i++)
+                    {
+                        object right = Evaluate(chain.Operands[i + 1], scope, ctx);
+                        if (!Values.Truthy(Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx))) return false;
+                        left = right;
+                    }
+                    return true;
+                }
+
                 case ConditionalNode conditional:
                     return Values.Truthy(Evaluate(conditional.Condition, scope, ctx))
                         ? Evaluate(conditional.WhenTrue, scope, ctx)

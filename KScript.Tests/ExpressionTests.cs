@@ -33,6 +33,17 @@ public class ExpressionTests
     }
 
     [Fact]
+    public void A_chain_of_comparisons_works_out_each_value_once_and_stops_at_the_first_false()
+    {
+        string Code(string chain) => "fn middle(n) {\n  echo 'worked out'\n  return $n\n}\necho " + chain + "\n";
+        string path = Path.Combine(Path.GetTempPath(), "chain.kscript");
+        Assert.Equal("worked out\ntrue\n", ScriptRunner.Run(Code("1 < @middle(5) <= 10"), path: path));
+        // 9 < 5 is false, so the third value is never worked out.
+        Assert.Equal("worked out\nfalse\n", ScriptRunner.Run(Code("9 < @middle(5) < @middle(10)"), path: path));
+        Assert.Equal("true\n", ScriptRunner.Run("echo 10 > 7 >= 7 > 1\n", path: path));
+    }
+
+    [Fact]
     public void NullSafeMembers()
     {
         Assert.Equal("guest\n", RunBody("<let name=\"user\" value=\"null\" /><echo>{ $user?.name ?? 'guest' }</echo>"));

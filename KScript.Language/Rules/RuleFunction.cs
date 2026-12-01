@@ -38,6 +38,7 @@ namespace KScript.Language.Rules
             VariableNode variable => variable.Name == parameter,
             MethodCallNode method => Methods.Contains(method.Name),
             BinaryNode binary => binary.Operator is "==" or "!=" or "===" or "!==" or "<" or ">" or "<=" or ">=" or "and" or "or" or "??" or "+",
+            ChainNode => true,
             UnaryNode unary => unary.Operator is "not" or "!",
             MemberNode or IndexNode or ConditionalNode or ArgumentNode => true,
             _ => false,

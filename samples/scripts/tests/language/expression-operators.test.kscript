@@ -14,6 +14,13 @@ describe(name: 'Expression operators') {
     expect((-2) ** 2, same: 4)
   }
 
+  test(name: 'comparisons chain one way, as in maths') {
+    score = 42
+    expect(0 <= $score < 100, same: true)
+    expect(90 <= $score <= 100, same: false)
+    expect(10 > 7 >= 7 > 1, same: true)
+  }
+
   test(name: 'remainder and power change a variable in place') {
     pence = 1234
     pence %= 100

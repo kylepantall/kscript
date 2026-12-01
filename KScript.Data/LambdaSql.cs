@@ -140,6 +140,10 @@ namespace KScript.Data
                 case BinaryNode b:
                     return Binary(b);
 
+                case ChainNode chain:
+                    // 18 <= $u.age < 65 is age >= 18 AND age < 65.
+                    return chain.Links.Skip(1).Aggregate(Binary(chain.Links[0]), (all, link) => new SqlBinary("AND", all, Binary(link)));
+
                 case UnaryNode u when u.Operator == "not":
                     // A condition on an empty column is unknown to the database, and not true to KScript.
                     return new SqlUnary("IS NOT TRUE", Condition(u.Operand));

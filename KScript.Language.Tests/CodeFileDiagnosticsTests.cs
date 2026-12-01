@@ -83,11 +83,12 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
-        public void ChainedComparisonsAreReported()
+        public void ComparisonsChainOneWayOnly()
         {
-            Diagnostic d = Analyze("n = 5\necho 1 < $n < 10\n", "a.kscript").Diagnostics.Single(x => x.Code == DiagnosticCodes.TypeMismatch);
-            Assert.Contains("Comparisons can't be chained", d.Message);
-            Assert.DoesNotContain(Analyze("n = 5\necho 1 < $n and $n < 10\necho (1 < $n) == true\n", "a.kscript").Diagnostics, x => x.Code == DiagnosticCodes.TypeMismatch);
+            Assert.DoesNotContain(Analyze("n = 5\necho 1 < $n < 10\necho 10 >= $n > 1\necho (1 < $n) == true\n", "a.kscript").Diagnostics, x => x.Severity == DiagnosticSeverity.Error);
+            Diagnostic d = Analyze("n = 5\necho 1 < $n > 0\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error);
+            Assert.Contains("A chain of comparisons goes one way", d.Message);
+            Assert.Contains("can't follow another comparison", Analyze("n = 5\necho $n == 5 == true\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error).Message);
         }
 
         [Fact]

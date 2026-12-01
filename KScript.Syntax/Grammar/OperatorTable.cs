@@ -66,10 +66,10 @@ namespace KScript.Syntax.Grammar
             new OperatorInfo("**", OperatorKind.Arithmetic, "Power, worked out right to left and before a minus in front: `2 ** 10` is 1024, `-2 ** 2` is -4.", Level: PowerLevel),
 
             // Comparisons.
-            new OperatorInfo("<", OperatorKind.Comparison, "Less than: `2 < 3` is true. In XML, also written `lt`."),
-            new OperatorInfo("<=", OperatorKind.Comparison, "Less than or equal: `3 <= 3` is true. In XML, also written `le`."),
-            new OperatorInfo(">", OperatorKind.Comparison, "Greater than: `3 > 2` is true. In XML, also written `gt`."),
-            new OperatorInfo(">=", OperatorKind.Comparison, "Greater than or equal: `3 >= 3` is true. In XML, also written `ge`."),
+            new OperatorInfo("<", OperatorKind.Comparison, "Less than: `2 < 3` is true. Chains as in maths: `0 <= $n < 10`. In XML, also written `lt`."),
+            new OperatorInfo("<=", OperatorKind.Comparison, "Less than or equal: `3 <= 3` is true. Chains as in maths: `1 <= $n <= 10`. In XML, also written `le`."),
+            new OperatorInfo(">", OperatorKind.Comparison, "Greater than: `3 > 2` is true. Chains as in maths: `10 > $n > 0`. In XML, also written `gt`."),
+            new OperatorInfo(">=", OperatorKind.Comparison, "Greater than or equal: `3 >= 3` is true. Chains as in maths: `10 >= $n >= 1`. In XML, also written `ge`."),
             new OperatorInfo("lt", OperatorKind.Comparison, "Less than. The XML spelling of `<` (XML doesn't allow a raw `<` in attributes).", Word: true),
             new OperatorInfo("le", OperatorKind.Comparison, "Less than or equal. The XML spelling of `<=`.", Word: true),
             new OperatorInfo("gt", OperatorKind.Comparison, "Greater than. The XML spelling of `>`.", Word: true),
