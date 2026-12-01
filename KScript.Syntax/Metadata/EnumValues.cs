@@ -20,13 +20,36 @@ namespace KScript.Metadata
         public static IEnumerable<Written> Check(string text)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach ((string name, int start) in NameList.Split(text))
+            foreach ((string name, int start) in NameList.Split(OnePerLine(text)))
             {
                 Wording problem = !IsWord(name) ? BadWord(name)
                     : !seen.Add(name) ? Twice(name)
                     : null;
                 yield return new Written(name, start, problem);
             }
+        }
+
+        /// <summary>
+        /// The values with each line break that ends a value read as a comma, so an enum can hold one value per line,
+        /// as a type holds one field per line: <c>enum Size {⏎ small⏎ large⏎ }</c>. The text keeps its length, so
+        /// every value keeps its offset.
+        /// </summary>
+        private static string OnePerLine(string text)
+        {
+            if (text == null || text.IndexOf('\n') < 0) return text;
+            char[] chars = text.ToCharArray();
+            char last = ',';
+            for (int i = 0; i < chars.Length; i++)
+            {
+                if (chars[i] == '\r') chars[i] = ' ';
+                else if (chars[i] == '\n')
+                {
+                    if (last != ',' && last != '[') chars[i] = ',';
+                    last = ',';
+                }
+                else if (!char.IsWhiteSpace(chars[i])) last = chars[i];
+            }
+            return new string(chars);
         }
 
         /// <summary>The enum's values: each word written once, in order, leaving out ones that can't be values.</summary>

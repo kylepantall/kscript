@@ -117,4 +117,16 @@ public class EnumAndFlagTests
     {
         Assert.Contains(expected, Fails(body).Message);
     }
+
+    [Theory]
+    [InlineData("enum Shade {\n  light\n  dark\n}\necho Shade->keys()->join(',')", "light,dark")]
+    [InlineData("enum Shade {\n  light,\n  dark,\n}\necho Shade->keys()->join(',')", "light,dark")]
+    [InlineData("enum Shade {\r\n  light\r\n  dark\r\n}\necho Shade.dark", "dark")]
+    [InlineData("enum Shade { light,\n  dark\n  dim }\necho Shade->keys()->join(',')", "light,dark,dim")]
+    public void An_enum_holds_one_value_per_line(string code, string expected) =>
+        Assert.Equal(expected, ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), "enum-lines.kscript")).TrimEnd('\n'));
+
+    [Fact]
+    public void An_enum_value_per_line_is_still_checked() =>
+        Assert.Contains("'light' is listed twice", Assert.Throws<KScriptException>(() => ScriptRunner.Run("enum Shade {\n  light\n  light\n}\necho 1", path: Path.Combine(Path.GetTempPath(), "enum-lines.kscript"))).Message);
 }

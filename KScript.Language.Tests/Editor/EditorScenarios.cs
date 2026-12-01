@@ -352,6 +352,14 @@ namespace KScript.Language.Tests.Editor
                 Bare("audit-enum-slot-positional", Paint + "echo @paint(.‸)", CompletesOnly("red", "blue")),
                 Bare("audit-enum-slot-hover", Paint + "echo @paint(color: .re‸d)", Hovers("Color.red")),
                 Bare("audit-enum-slot-typo", Paint + "echo @paint(color: .rd‸)", Expect.All(ReportsError("Color has no 'rd'"), Offers("Change to red"))),
+                // An enum with one value per line reads the same.
+                Bare("audit-enum-per-line-offers-values", "enum Shade {\n  light\n  dark\n}\n\nfn tint(shade: Shade) => $shade\necho @tint(shade: .‸)", CompletesOnly("light", "dark")),
+                Bare("audit-enum-per-line-clean", "enum Shade {\n  light\n  dark\n}\n\nfn tint(shade: Shade) => $shade\necho @tint(shade: .dark‸)", ReportsNoErrors()),
+                Bare("audit-enum-per-line-typo", "enum Shade {\n  light\n  dark\n}\n\nfn tint(shade: Shade) => $shade\necho @tint(shade: .drak‸)", Expect.All(ReportsError("Shade has no 'drak'"), Offers("Change to dark"))),
+                Bare("audit-enum-per-line-hover", "enum Shade {\n  light\n  dark\n}\n\nfn tint(shade: Shade) => $shade\necho @tint(shade: .da‸rk)", Hovers("Shade.dark")),
+                Bare("audit-enum-per-line-twice", "enum Shade {\n  light\n  li‸ght\n}\necho Shade.light", ReportsError("'light' is listed twice")),
+                Bare("audit-enum-per-line-bad-word", "enum Shade {\n  light\n  2d‸ark\n}\necho Shade.light", ReportsError("'2dark' can't be an enum value")),
+                Bare("audit-enum-per-line-dot-access", "enum Shade {\n  light\n  dark\n}\necho Shade.‸", CompletesOnly("light", "dark")),
                 Bare("audit-enum-variable", Paint + "chosen: Color = .‸\necho $chosen", CompletesOnly("red", "blue")),
             };
         }

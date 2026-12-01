@@ -23,6 +23,21 @@ namespace KScript.Language.Tests
             return result.Text;
         }
 
+        [Theory]
+        // Short enums go on one line, with commas, however they were written.
+        [InlineData("enum Color {\n  red\n  blue\n}\n", "enum Color { red, blue }\n")]
+        [InlineData("enum Color {\n  red,\n  blue,\n}\n", "enum Color { red, blue }\n")]
+        [InlineData("enum Color {red,blue}\n", "enum Color { red, blue }\n")]
+        // Past the print width: one value per line, no commas, as a type's fields are.
+        [InlineData("enum Phonetic { alpha, bravo, charlie, delta, echo_value, foxtrot, golf, hotel, india, juliet }\n",
+            "enum Phonetic {\n  alpha\n  bravo\n  charlie\n  delta\n  echo_value\n  foxtrot\n  golf\n  hotel\n  india\n  juliet\n}\n")]
+        // Indented inside a block, the values indent one more level.
+        [InlineData("if true {\n  enum Size { small, medium, large, extra_large, extra_extra_large, the_largest_one_of_all }\n}\n",
+            "if true {\n  enum Size {\n    small\n    medium\n    large\n    extra_large\n    extra_extra_large\n    the_largest_one_of_all\n  }\n}\n")]
+        // A comment among the values keeps them as written.
+        [InlineData("enum Color {\n  red // warm\n  blue\n}\n", "enum Color {\n  red // warm\n  blue\n}\n")]
+        public void EnumsFitOnOneLineOrTakeOneValuePerLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
         [Fact]
         public void RegexFormattingPreservesQuantifiersAndLiteralSpaces()
         {
