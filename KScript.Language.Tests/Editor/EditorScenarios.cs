@@ -355,6 +355,27 @@ namespace KScript.Language.Tests.Editor
             S("hover-native-type", Tag, "name: string(min: 1", "name: str‸ing(min: 1", Hovers("string")),
             S("rename-function", Lib, "fn score(seed: int)", "fn sc‸ore(seed: int)", Renames(2)),
 
+            // Enter writes each argument in the form its type takes (30 November 2026: Index wrote columns: "").
+            S("enter-index-writes-a-list", Migration, "    Index(columns: [author])\n", "    Index(columns: [author])\n    Inde‸\n", Expect.All(EnterWrites(null, "Index", "Index(columns: [$1])"), EnterSuggestsAgain("Index"))),
+            S("enter-key-writes-a-list", Migration, "    Index(columns: [author])\n", "    Index(columns: [author])\n    Ke‸\n", EnterWrites(null, "Key", "Key(columns: [$1])")),
+            S("enter-field-writes-text-and-type-choice", Migration, "    Index(columns: [author])\n", "    Index(columns: [author])\n    Fiel‸\n",
+                EnterWrites(null, "Field", "Field(name: '$1', type: ${2|string,int,number,bool,date,email,handle,uuid,password,json,enum|})")),
+            S("enter-drop-table-writes-single-quotes", Migration, "  CreateTable(name: 'comments') {", "  DropT‸\n  CreateTable(name: 'comments') {", EnterWrites(null, "DropTable", "DropTable(name: '$1')")),
+            S("enter-columns-argument-writes-a-list", Migration, "    Index(columns: [author])", "    Index(col‸)", Expect.All(EnterWrites(null, "columns", "columns: [$1]"), EnterSuggestsAgain("columns"))),
+            S("enter-columns-argument-after-paren", Migration, "    Index(columns: [author])", "    Index(‸)", EnterWrites("(", "columns", "columns: [$1]")),
+            S("enter-unique-flag-is-bare", Migration, "    Index(columns: [author])", "    Index(columns: [author], ‸)", EnterWrites(" ", "unique", "unique")),
+            S("enter-unique-flag-while-typing", Migration, "    Index(columns: [author])", "    Index(columns: [author], uni‸)", EnterWrites(null, "unique", "unique")),
+            S("enter-type-argument-offers-a-choice", Migration, "Field(name: 'rank', type: int, default: 1)", "Field(name: 'rank', ty‸)", EnterWrites(null, "type", "type: ${1|string,int,number,bool,date,email,handle,uuid,password,json,enum|}")),
+            S("enter-references-argument-single-quotes", Migration, "Field(name: 'likes', type: int, default: 0)", "Field(name: 'likes', type: int, refer‸)", Expect.All(EnterWrites(null, "references", "references: '$1'"), EnterSuggestsAgain("references"))),
+            S("enter-route-path-is-a-slash-path", Routes, "  Group(middleware: csrf) {", "  Ge‸\n  Group(middleware: csrf) {", EnterWrites(null, "Get", "Get(path: /$1) {\n\t$0\n}")),
+
+            // Hover examples are written as the file is, and highlighted by the file's own grammar.
+            S("hover-index-example-is-current-code", Migration, "    Index(columns: [author])", "    Ind‸ex(columns: [author])",
+                Expect.All(Hovers("```kscript-code\nimport KScript.Data\n\nMigration {\n  CreateTable(name: 'orders') {"), Hovers("Field(name: 'status', type: string)"), HoverOmits("\"orders\""), HoverOmits("```kscript\n"))),
+            new EditorScenario("hover-index-example-in-xml-is-xml", "lib/scratch.ks.xml", null,
+                "<kscript>\n  <import package=\"KScript.Data\" />\n  <KScript.Migration>\n    <CreateTable name=\"a\">\n      <Field name=\"id\" type=\"int\" />\n      <Ind‸ex columns=\"id\" />\n    </CreateTable>\n  </KScript.Migration>\n</kscript>\n",
+                Expect.All(Hovers("```kscript\n<KScript.Migration>"), HoverOmits("```xml"))),
+
             // Colours.
             S("named-argument-colour", Lib, "fn list(author: string) => Post->where(author: $author)", "fn list(author: string) => Post->where(‸author: $author)", Colours("author: $author", SemanticTokenType.Property)),
             S("model-receiver-colour", Lib, "fn list(author: string) => Post->where", "fn list(author: string) => ‸Post->where", Colours("Post", SemanticTokenType.Type)),

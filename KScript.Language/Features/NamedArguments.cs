@@ -767,7 +767,7 @@ namespace KScript.Language.Features
                     {
                         if (ParameterName(label) == arg.Name)
                         {
-                            return new HoverResult($"```kscript\n{label}\n```\n\nParameter of `{signature.Label}`" + (doc != null ? "\n\n" + doc : string.Empty),
+                            return new HoverResult($"```kscript-code\n{label}\n```\n\nParameter of `{signature.Label}`" + (doc != null ? "\n\n" + doc : string.Empty),
                                 region.Source.ToSource(arg.NameSpan));
                         }
                     }

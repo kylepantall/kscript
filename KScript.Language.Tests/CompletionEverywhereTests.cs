@@ -235,13 +235,13 @@ namespace KScript.Language.Tests
             List<CompletionItem> code = Complete("‸", Code);
             Assert.Equal("type ${1:Name} {\n\t${2:field}: ${3:string}\n}", Assert.Single(code, i => i.Label == "type").InsertText);
             Assert.Equal("enum ${1:Name} { ${2:a}, ${3:b} }", Assert.Single(code, i => i.Label == "enum").InsertText);
-            Assert.StartsWith("describe(name: \"${1}\") {", Assert.Single(Complete("import KScript.Test\n‸", Code), i => i.Label == "describe").InsertText, StringComparison.Ordinal);
+            Assert.StartsWith("describe(name: '$1') {", Assert.Single(Complete("import KScript.Test\n‸", Code), i => i.Label == "describe").InsertText, StringComparison.Ordinal);
 
             List<CompletionItem> routes = Complete("import KScript.Http\n‸", Code);
             Assert.Equal("Routes {\n\t$0\n}", Assert.Single(routes, i => i.Label == "Routes").InsertText);
             Assert.Equal("statement", Assert.Single(routes, i => i.Label == "Routes").Detail);
             Assert.DoesNotContain(routes, i => i.Label == "Get");
-            Assert.StartsWith("Get(path: \"${1}\") {", Assert.Single(Complete("import KScript.Http\n\nRoutes {\n  ‸\n}", Code), i => i.Label == "Get").InsertText, StringComparison.Ordinal);
+            Assert.StartsWith("Get(path: /$1) {", Assert.Single(Complete("import KScript.Http\n\nRoutes {\n  ‸\n}", Code), i => i.Label == "Get").InsertText, StringComparison.Ordinal);
             Assert.Equal("KScript.Routes>\n\t$0\n</KScript.Routes>", Assert.Single(Complete("<KScript.‸", Xml), i => i.Label == "KScript.Routes").InsertText);
             Assert.Null(Assert.Single(Complete("<KScript.R‸ a=\"1\">", Xml), i => i.Label == "KScript.Routes").InsertText);
 
@@ -270,16 +270,16 @@ namespace KScript.Language.Tests
             CompletionItem code = Assert.Single(Complete("import KScript.Test\n‸", Code), i => i.Label == "after_each");
             Assert.StartsWith("**after_each**", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("in its file or `describe`, even", code.Documentation, StringComparison.Ordinal);
-            Assert.Contains("```kscript\nafter_each {\n  cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
+            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {\n  cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("| Argument |", Assert.Single(Complete("import KScript.Terminal\n‸", Code), i => i.Label == "input").Documentation, StringComparison.Ordinal);
 
             CompletionItem xml = Assert.Single(Complete("<kscript>\n<import package=\"KScript.Test\" />\n<‸\n</kscript>", Xml), i => i.Label == "after_each");
             Assert.StartsWith("**<after_each>**", xml.Documentation, StringComparison.Ordinal);
             Assert.Contains("in its file or `<describe>`, even", xml.Documentation, StringComparison.Ordinal);
-            Assert.Contains("```xml\n<after_each>", xml.Documentation, StringComparison.Ordinal);
+            Assert.Contains("```kscript\n<after_each>", xml.Documentation, StringComparison.Ordinal);
 
             (string text, int offset) = TestHelpers.WithCaret("import KScript.Test\nafter_ea‸ch {\n}");
-            Assert.Contains("```kscript\nafter_each {", Service.GetHover(Service.Analyze(text, Path.Combine(Folder, Code)), offset).Markdown, StringComparison.Ordinal);
+            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {", Service.GetHover(Service.Analyze(text, Path.Combine(Folder, Code)), offset).Markdown, StringComparison.Ordinal);
 
             // Text already in backticks stays as it is; an example that isn't a script stays XML.
             Assert.Equal("`<if $x>` or `else`", LanguageService.TagsAsCode("`<if $x>` or <else />", code: true));

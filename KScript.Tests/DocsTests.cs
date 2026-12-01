@@ -1016,7 +1016,7 @@ public sealed class DocsTests
 
         var (s2, j2) = Api(Request("POST", "/api/convert", "{\"code\":\"<echo>hi</echo>\",\"to\":\"kscript\"}"));
         Assert.Equal(200, s2);
-        Assert.Equal("echo \"hi\"\n", j2.GetProperty("code").GetString());
+        Assert.Equal("echo 'hi'\n", j2.GetProperty("code").GetString());
 
         var (s3, j3) = Api(Request("POST", "/api/convert", "{\"code\":\"if {\",\"to\":\"xml\"}"));
         Assert.Equal(422, s3);
@@ -1032,7 +1032,7 @@ public sealed class DocsTests
         Assert.StartsWith("<div class=\"code-pair\">", pair);
         Assert.Contains("data-lang=\"xml\"", pair);
         Assert.Contains("data-lang=\"kscript\"", pair);
-        Assert.Contains("echo \"Hi\"", WebUtility.HtmlDecode(pair));
+        Assert.Contains("echo 'Hi'", WebUtility.HtmlDecode(pair));
         Assert.Equal(2, Regex.Matches(pair, "class=\"fmt-tabs\"").Count);
         Assert.StartsWith("<div class=\"code-pair\">", Html.Code("x = 1\n", "kscript"));
         Assert.DoesNotContain("code-pair", Html.Code("<echo>unclosed", "xml"));

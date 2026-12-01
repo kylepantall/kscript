@@ -433,7 +433,7 @@ public sealed class DiagnosticConventionTests
         Assert.Equal("Unknown statement nope. Did you mean <b>?", (Wording.Of($"Unknown element <{"nope"}>.") + " Did you mean <b>?").Code);
         // Text written elsewhere in XML terms, and a line of XML script.
         Assert.Equal("The message, instead of the statement's text.", Wording.Prose("The message, instead of the element's text.").Code);
-        Assert.Equal("echo \"Hello\"", Wording.Snippet("<echo>Hello</echo>").Code);
+        Assert.Equal("echo 'Hello'", Wording.Snippet("<echo>Hello</echo>").Code);
         // An aside for XML scripts is left out of a .kscript file's message.
         Assert.Equal("Write a for loop round the test.", Wording.Prose("Write a for loop round the test (in XML, <for each=\"n\" in=\"$list\">).").Code);
     }

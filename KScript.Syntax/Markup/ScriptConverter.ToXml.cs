@@ -210,6 +210,14 @@ namespace KScript.Syntax.Markup
 
                 // A long value reads better as element text: <let name="people">[ ... ]</let>.
                 string textValue = null;
+                // echo 'hi' prints the text as written: <echo>hi</echo>, as echo "hi" does.
+                if (e.Name == "echo" && attributes.Count == 1 && attributes[0].Name == "value" && !e.Children.Any()
+                    && attributes[0].ValueText.Trim() is string said && said.Length >= 2 && said[0] == '\'' && Quotes.Close(said, 0, said.Length) == said.Length - 1
+                    && said[1..^1] is string plain && ScriptConverter.CanSingleQuote(plain) && plain.Length > 0 && ElementText.Tidy(plain) == plain)
+                {
+                    attributes.Clear();
+                    textValue = plain;
+                }
                 if (e.Name is "let" or "set" or "const" && e.GetAttributeValue("value") is string v && v.Contains('\n') && !e.Children.Any())
                 {
                     attributes.RemoveAll(a => a.Name == "value");

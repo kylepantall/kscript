@@ -54,7 +54,7 @@ namespace KScript.Data.Migrations
         {
             table ? new A("table", K.Text, "The table.", true) { Literal = true, Type = TableNameType.Name } : null,
             new A("columns", K.Text, "The columns, in order: [status, created_at].", true) { NameList = true, Type = table ? "table.fields[]" : "CreateTable.fields[]" },
-            new A("unique", K.Bool, "true stops two rows from having the same values."),
+            new A("unique", K.Bool, "Stops two rows from having the same values: Index(columns: [email], unique)."),
         }.Where(a => a != null).ToArray();
 
         private static ElementInfo Step(string name, string description, ContentKind content, string example, params A[] attributes) =>

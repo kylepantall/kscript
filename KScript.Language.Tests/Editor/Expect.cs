@@ -108,6 +108,23 @@ namespace KScript.Language.Tests.Editor
             return got.Take(labels.Length).SequenceEqual(labels) ? null : $"expected [{string.Join(", ", labels)}] first, got {Show(got)}";
         };
 
+        /// <summary>
+        /// VS Code shows the item labelled <paramref name="label"/> after typing <paramref name="trigger"/>, and Enter on
+        /// it writes exactly <paramref name="snippet"/> (a snippet: $1 is where the caret lands).
+        /// </summary>
+        public static EditorCheck EnterWrites(string trigger, string label, string snippet) => c =>
+        {
+            if (!ShownInEditor(c, trigger).Contains(label)) return $"after typing '{trigger}', VS Code doesn't show '{label}'";
+            CompletionItem item = c.Service.GetCompletions(c.Analysis, c.RequireCaret(), trigger).First(i => i.Label == label);
+            string written = item.InsertText ?? item.Label;
+            return written == snippet ? null : $"Enter on '{label}' writes '{written}', expected '{snippet}'";
+        };
+
+        /// <summary>After Enter on <paramref name="label"/>, the editor opens suggestions again for the value (columns, a table).</summary>
+        public static EditorCheck EnterSuggestsAgain(string label) => c =>
+            c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == label) is { SuggestAgain: true } ? null
+                : $"Enter on '{label}' should open suggestions for its value";
+
         /// <summary>Picking the item labelled <paramref name="label"/> also makes an edit with this text, such as the import it needs.</summary>
         public static EditorCheck PickAdds(string label, string text) => c =>
         {

@@ -70,7 +70,7 @@ namespace KScript.Language.Features
                         // fn name(a, b) =>: after the ')', so it reads as the signature's result: (a, b) → bool.
                         at = AfterParameterList(analysis.Source.Text, at);
                     }
-                    Add(at, " → " + s.ReturnShape.Brief(), $"`@{s.Name}` returns\n\n```kscript\n{s.ReturnShape.Pretty()}\n```");
+                    Add(at, " → " + s.ReturnShape.Brief(), $"`@{s.Name}` returns\n\n```kscript-code\n{s.ReturnShape.Pretty()}\n```");
                     continue;
                 }
 
@@ -84,7 +84,7 @@ namespace KScript.Language.Features
                 {
                     continue;
                 }
-                Add(s.DeclarationSpan.End, ": " + s.Shape.Brief(), $"```kscript\n${s.Name}: {s.Shape.Pretty()}\n```" + (s.TypeFromCalls ? "\n\nWhat every call in this file passes." : string.Empty));
+                Add(s.DeclarationSpan.End, ": " + s.Shape.Brief(), $"```kscript-code\n${s.Name}: {s.Shape.Pretty()}\n```" + (s.TypeFromCalls ? "\n\nWhat every call in this file passes." : string.Empty));
             }
 
             AddParameterNames(analysis, Add);
