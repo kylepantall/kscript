@@ -344,6 +344,10 @@ namespace KScript.Syntax
             {
                 return new Token(TokenKind.Error, unexpected, new TextSpan(start, 1), "'~' on its own isn't an operator. Did you mean ~/ (whole-number division)?");
             }
+            if (unexpected == "^")
+            {
+                return new Token(TokenKind.Error, unexpected, new TextSpan(start, 1), "'^' isn't power in KScript. Use **, as in 2 ** 10 (1024).");
+            }
             return new Token(TokenKind.Error, unexpected, new TextSpan(start, unexpected.Length), $"Unexpected character '{unexpected}'.");
         }
 

@@ -10,6 +10,8 @@ public class ExpressionTests
     [InlineData("(1 + 2) * 3", "9")]
     [InlineData("7 % 3", "1")]
     [InlineData("2 ** 10", "1024")]
+    // The power is worked out before the minus (KS6023 asks for brackets, but the order is fixed).
+    [InlineData("-2 ** 2", "-4")]
     [InlineData("10 / 4", "2.5")]
     [InlineData("'a' + 1", "a1")]
     [InlineData("'ab' * 3", "ababab")]

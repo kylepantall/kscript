@@ -1229,7 +1229,11 @@ namespace KScript.Syntax
         {
             if (errors.Count == 0)
             {
-                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code));
+                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code)
+                {
+                    // 2 ^ 10: power is written **.
+                    Fix = span.Length == 1 && span.End <= lexer.Text.Length && lexer.Text[span.Start] == '^' ? new SyntaxFix("Change to **", "**") : null,
+                });
             }
         }
 

@@ -61,7 +61,7 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 | - | - | - |
 | 1 | `.` `->` `?.` `( )` `[ ]` | left to right |
 | 2 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9`, 512 |
-| 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first |
+| 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first, so write `-(2 ** 2)` or `(-2) ** 2` ([KS6023](errors.md#ks6023)) |
 | 4 | `*` `/` `~/` `%` `%%` | left to right |
 | 5 | `+` `-` | left to right |
 | 6 | `..` `step` | one range per expression |
@@ -95,9 +95,11 @@ spare = $runtime %% 25m      // 5m because 2h10m - 5 * 25m leaves 5m
 
 `//` starts a comment, so it can't be whole-number division. `hours = $minutes // $per_hour` leaves `$minutes` alone, and [KS6022](errors.md#ks6022) points it out with a fix that writes `~/`.
 
+`^` isn't power in KScript (in C# and JavaScript it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
+
 `($hour + 24) % 24` was the old way to wrap a number round. [KS6021](errors.md#ks6021) suggests `$hour %% 24`, which also works for numbers below -24.
 
-`+=`, `-=`, `*=`, `/=`, `~/=`, `%%=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
+`+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `%%=`, `**=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
 
 The editor lists the variables after an operator and a space, those of the left side's type first, and hovering an operator shows what it does.
 
