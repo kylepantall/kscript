@@ -41,6 +41,38 @@ A `{ }` in double quotes always holds an expression, whatever it opens with: a v
 
 When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript compares numerically if the string can be parsed as a number. If parsing fails, the comparison returns `false`. Comparisons can't be chained: `1 < $n < 10` is an error, so write `1 < $n and $n < 10`. Two dates are equal with `==` only when they are the same moment, seconds included.
 
+### Maths
+
+Everyday maths has its own symbol, and each works the same in a script, in a template and in a database query. `+` adds, `-` subtracts, `*` multiplies and `/` divides, keeping any fraction. `%` gives the remainder, which keeps the sign of the number on the left, and `**` raises to a power:
+
+```kscript
+minutes = 135
+hours = $minutes / 60        // 2.25 because / keeps the fraction
+left = $minutes % 60         // 15 because 135 - 2 * 60 leaves 15
+behind = -7 % 3              // -1 because % keeps the sign of -7
+area = 4 ** 2                // 16 because 4 * 4 is 16
+kilobyte = 2 ** 10           // 1024 because ten 2s are multiplied
+```
+
+Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` binds before `+`:
+
+| Level | Operators | Grouping |
+| - | - | - |
+| 1 | `.` `->` `?.` `( )` `[ ]` | left to right |
+| 2 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9`, 512 |
+| 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first |
+| 4 | `*` `/` `%` | left to right |
+| 5 | `+` `-` | left to right |
+| 6 | `..` `step` | one range per expression |
+| 7 | `\|>` | left to right |
+| 8 | `<` `<=` `>` `>=` `in` | left to right |
+| 9 | `==` `!=` `===` `!==` | left to right |
+| 10 | `not`, `and`, `or`, `??`, `a ? b : c` | |
+
+`+=`, `-=`, `*=`, `/=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you (the formatter writes one on each side), but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
+
+The editor lists the variables after an operator and a space, those of the left side's type first, and hovering an operator shows what it does.
+
 Use `expression as Type` for a checked conversion, for example `$text as int`. The target can also be a declared record, enum or refinement type. [Checked conversions](types.md#checked-conversions-with-as)
 
 ## Control flow

@@ -4,6 +4,7 @@ using KScript.Language.Catalog;
 using KScript.Runtime;
 using KScript.Syntax.Markup;
 using KScript.Syntax;
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
 
 namespace KScript.Language.Analysis
@@ -208,11 +209,11 @@ namespace KScript.Language.Analysis
                     CheckEqualityKinds(equality, region);
                     return;
 
-                case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } unquoted when UnquotedWords(unquoted, region, scope) is List<IdentifierNode> words:
+                case BinaryNode unquoted when OperatorTable.IsArithmetic(unquoted.Operator) && UnquotedWords(unquoted, region, scope) is List<IdentifierNode> words:
                     ReportUnquotedText(unquoted, words, region);
                     return;
 
-                case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } arithmetic:
+                case BinaryNode arithmetic when OperatorTable.IsArithmetic(arithmetic.Operator):
                     AnalyzeExpr(arithmetic.Left, region, scope, ExprContext.Value);
                     AnalyzeExpr(arithmetic.Right, region, scope, ExprContext.Value);
                     CheckArithmetic(arithmetic, region);
@@ -460,7 +461,7 @@ namespace KScript.Language.Analysis
             {
                 switch (n)
                 {
-                    case BinaryNode { Operator: "+" or "-" or "*" or "/" or "%" or "**" } b:
+                    case BinaryNode b when OperatorTable.IsArithmetic(b.Operator):
                         return Collect(b.Left) && Collect(b.Right);
                     case LiteralNode { Kind: LiteralKind.Number }:
                         return true;
