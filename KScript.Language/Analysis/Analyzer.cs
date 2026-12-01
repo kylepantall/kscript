@@ -116,6 +116,7 @@ namespace KScript.Language.Analysis
             HoistJobs(root);
             CheckScriptRoot();
             CheckOneTypePerFile();
+            CheckCommentedDivision();
             CheckPolicies();
             CheckListeners();
 
