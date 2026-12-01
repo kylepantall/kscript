@@ -72,6 +72,7 @@ namespace KScript.Language.Analysis
             analyzer.CheckNamingStyle();
             analyzer.CheckDuplicateLiteralPatterns();
             analyzer.CheckUnused(projectWide);
+            analyzer.LinkDocMentions();
             analyzer.SpeakCode();
             analyzer.OneReportPerMistake();
             return analyzer.result;
