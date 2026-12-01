@@ -89,7 +89,7 @@ namespace KScript.Language.Analysis
             {
                 var changes = new List<TextChange>();
                 foreach (Diagnostic d in Analyzer.Analyze(text, path).Diagnostics.Where(d => d.Code == DiagnosticCodes.OneSpelling && d.Fixes is { Count: > 0 }
-                    && d.Fixes[0].Title.StartsWith(Analyzer.OwnFieldFixTitle, StringComparison.Ordinal)).OrderBy(d => d.Span.Start))
+                    && (d.Fixes[0].Title.StartsWith(Analyzer.OwnFieldFixTitle, StringComparison.Ordinal) || d.Fixes[0].Title.StartsWith(Analyzer.OwnFieldInLoopFixTitle, StringComparison.Ordinal))).OrderBy(d => d.Span.Start))
                 {
                     IReadOnlyList<TextChange> edits = d.Fixes[0].Changes;
                     if (edits.Any(c => changes.Any(o => c.Span.Start < o.Span.End && o.Span.Start < c.Span.End))) continue;
