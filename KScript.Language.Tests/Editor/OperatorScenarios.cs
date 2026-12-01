@@ -120,6 +120,21 @@ namespace KScript.Language.Tests.Editor
             Script("op-div-comment-own-line", "// 60‸\necho $minutes", DoesNotReport("KS6022")),
             Script("op-div-on-text", "echo $headline ~/ 2‸", Reports("KS5005", message: "'~/' needs a number here")),
             Script("op-div-durations", "episodes = 2h10m ~/ 25m\necho $episodes + 1‸", ReportsNoErrors()),
+            // ^ isn't power: an error with a fix that writes **.
+            Script("op-caret-power", "echo $hours ^‸ 10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
+            Script("op-caret-power-tight", "echo $hours^‸10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
+            // A minus before a power is KS6023, with a fix for each meaning, in every spacing.
+            Script("op-minus-power", "echo -$hours ** 2‸", Expect.All(Reports("KS6023", message: "so this is -($hours ** 2)"), Offers("Write -($hours ** 2)"), Offers("Write (-$hours) ** 2"))),
+            Script("op-minus-power-tight", "echo -$hours**2‸", Expect.All(Reports("KS6023", message: "so this is -($hours ** 2)"), Offers("Write (-$hours) ** 2"))),
+            Script("op-minus-power-spaced-minus", "echo - $hours ** 2‸", Reports("KS6023")),
+            Script("op-minus-power-tab", "echo -$hours\t**\t2‸", Reports("KS6023")),
+            Script("op-minus-power-number", "loss = -2 ** 2‸\necho $loss", Expect.All(Reports("KS6023", message: "so this is -(2 ** 2)"), Offers("Write (-2) ** 2"))),
+            Script("op-minus-power-in-brackets", "echo (-$hours ** 2)‸", Reports("KS6023")),
+            Script("op-minus-power-keeps", "echo -($hours ** 2)‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
+            Script("op-minus-power-keeps-spaced", "echo - ( $hours ** 2 )‸", DoesNotReport("KS6023")),
+            Script("op-minus-power-flips", "echo (-$hours) ** 2‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
+            Script("op-minus-power-subtracts", "echo $minutes - $hours ** 2‸", DoesNotReport("KS6023")),
+            Script("op-minus-power-hover", "echo -$hours ‸** 2", Hovers("before a minus in front")),
         };
 
         /// <summary>Every way a space can split the operator into two that the lexer reads: each is an error with a fix.</summary>

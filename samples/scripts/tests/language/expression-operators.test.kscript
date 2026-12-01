@@ -7,11 +7,20 @@ describe(name: 'Expression operators') {
     expect(($delivery + $price) * $quantity, same: 48)
   }
 
-  test(name: 'powers associate from the right and bind before a leading minus') {
+  test(name: 'powers associate from the right and brackets say what a leading minus covers') {
     expect(2 ** 3 ** 2, same: 512)
     expect((2 ** 3) ** 2, same: 64)
-    expect(-2 ** 2, same: -4)
+    expect(-(2 ** 2), same: -4)
     expect((-2) ** 2, same: 4)
+  }
+
+  test(name: 'remainder and power change a variable in place') {
+    pence = 1234
+    pence %= 100
+    expect($pence, same: 34)
+    side = 3
+    side **= 2
+    expect($side, same: 9)
   }
 
   test(name: 'division keeps the fraction and both division operators reject zero') {

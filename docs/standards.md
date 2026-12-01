@@ -40,7 +40,7 @@ It writes the formatter's layout out in full: `print_width` 80, `max_blank_lines
 
 The correctness checks (KS1xxx to KS5xxx: unknown elements, undefined variables, wrong argument counts and so on) are always on at their built-in severity. A standard may change them, but it doesn't have to list them.
 
-Style rules (KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6022) are opinions, so they are only on when a standard turns them on. That means:
+Style rules (KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6023) are opinions, so they are only on when a standard turns them on. That means:
 
 - `"standard": []` uses no standard at all: correctness checks only, style rules off, and the formatter's defaults.
 - A standard of your own with no `extends` also starts with style rules off. Add `"extends": "kscript:recommended"` to keep them.
