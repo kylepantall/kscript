@@ -598,10 +598,11 @@ people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
 kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
 ```
 
-`->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
+`->count_by(fn)` counts the items for each key, `->most_common(count?, by?)` gives the items that occur most often (most first, ties in list order, numbers still numbers), `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
 
 ```kscript
 counts = ['apple', 'avocado', 'banana']->count_by(fn(f) => $f->first()) // { a: 2, b: 1 }
+top = [3, 7, 7, 9, 9, 9, 12]->most_common(2)                          // [9, 7]
 pairs = [1, 2, 3, 4]->window(2)                                       // [[1, 2], [2, 3], [3, 4]]
 fixed = ['a', 'x', 'c']->replace_at(1, 'b')                           // ['a', 'b', 'c']
 ```
