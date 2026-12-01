@@ -129,4 +129,35 @@ describe(name: 'Collection helpers') {
     expect(@percentile([1, 2, 3, 4], 50), same: 2.5)
     expect(@percentile([1, 2, 3, 4], 100), same: 4)
   }
+
+  test(name: 'puzzle helpers') {
+    nl = @char_of(10)
+    expect('x=-3, y=12 and 1-3: 4.5'->numbers(), same: [-3, 12, 1, 3, 4.5])
+    expect(
+      ('a' + $nl + 'b' + $nl + $nl + $nl + 'c' + $nl)->blocks(),
+      same: ['a' + $nl + 'b', 'c']
+    )
+    expect(''->blocks(), same: [])
+    expect(('#.' + $nl + '.#' + $nl)->grid(), same: [['#', '.'], ['.', '#']])
+    expect([2, 3, 4]->product(), same: 24)
+    expect([]->product(), same: 1)
+    expect([1, 2]->product(fn(n) => $n + 1), same: 6)
+    expect([1, 2, 3]->combinations(2), same: [[1, 2], [1, 3], [2, 3]])
+    expect([1, 2]->combinations(3), same: [])
+    expect([1, 2, 3]->permutations()->count(), same: 6)
+    expect([1, 2, 3]->permutations(2)->first(), same: [1, 2])
+    expect([1, 2, 3]->scan(fn(total, n) => $total + $n), same: [1, 3, 6])
+    expect([1, 2, 3]->scan(fn(total, n) => $total * $n, 10), same: [10, 20, 60])
+    expect([[1, 2], [3, 4]]->transpose(), same: [[1, 3], [2, 4]])
+    expect([1, 2, 3, 4]->rotate(1), same: [2, 3, 4, 1])
+    expect([1, 2, 3, 4]->rotate(-1), same: [4, 1, 2, 3])
+    expect((-7)->mod(3), same: 2)
+    expect(7->mod(-3), same: -2)
+    expect_error(type: Limit) {
+      (1..20)->permutations()
+    }
+    expect_error(type: Argument) {
+      [[1, 2], [3]]->transpose()
+    }
+  }
 }
