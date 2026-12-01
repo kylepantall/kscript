@@ -69,7 +69,7 @@ public class SemanticTypesTests
     [InlineData("p: password = 'x'\nok = $p < 'y'", "can't be compared")]
     [InlineData("p: password = 'x'\nok = $p === 'x'", "can't be compared")]
     [InlineData("p: password = 'x'\necho $p->hash(algorithm: 'md5')", "isn't a valid algorithm")]
-    [InlineData("p: password = 'x'\necho $p->strength(min: 'a')", "'min' of ->strength() must be an int")]
+    [InlineData("p: password = 'x'\necho $p->strength(min: 'a')", "The 'min' argument needs a number, but 'a' is text.")]
     [InlineData("ok = 'x' == @nobody", "Unknown command @nobody()")]
     [InlineData("echo { @bad name == 1 }", "")]
     public void MistakesAreExplained(string code, string expected)

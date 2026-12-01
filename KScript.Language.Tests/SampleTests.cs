@@ -8,6 +8,8 @@ namespace KScript.Language.Tests
         public static IEnumerable<object[]> Samples() =>
             Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "samples"), "*.*", SearchOption.AllDirectories)
                 .Where(f => f.EndsWith(".xml") || f.EndsWith(".kscript") || f.EndsWith(".html") || f.EndsWith(".md"))
+                // Mistakes kept on purpose, which tests check with @check_script() (lint.exclude in samples/scripts/kscript.json).
+                .Where(f => !f.Replace('\\', '/').Contains("/tests/language/mistakes/", StringComparison.Ordinal))
                 .Select(f => new object[] { Path.GetRelativePath(Path.Combine(AppContext.BaseDirectory, "samples"), f) });
 
         [Theory]

@@ -9,7 +9,7 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class PasswordType : NativeType
     {
-        private const string StrengthRules = "min?: int, max?: int, upper?: bool, lower?: bool, digit?: bool, symbol?: bool, common?: bool, not?: list, score?: int";
+        private const string StrengthRules = "min?: int, max?: int, upper?: bool, lower?: bool, digit?: bool, symbol?: bool, common?: bool, not?: string|string[], score?: int";
 
         public override string Name => KType.Password;
 

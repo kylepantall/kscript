@@ -142,7 +142,7 @@ public sealed class I18nTests : IDisposable
         Assert.Equal("1 234,5|2,00|25,6 %|9,50 €|¥1,000|XYZ3.00", lines[0].Replace('\u202f', ' ').Replace('\u00a0', ' '));
         Assert.Equal("1/2/2026|January 2, 2026|Jan 2, 2026|2 January 2026|1", lines[1]);
         Assert.Contains("isn't a currency code", ScriptRunner.Fails("<echo>{ @format_currency(1, 'EURO') }</echo>").Message);
-        Assert.Contains("'date' of @format_date() must be a date", ScriptRunner.Fails("<echo>{ @format_date(3) }</echo>").Message);
+        Assert.Contains("The 'date' argument needs a date, but this is a number.", ScriptRunner.Fails("<echo>{ @format_date(3) }</echo>").Message);
         Assert.Contains("'date' of @format_date() must be a date", ScriptRunner.Fails("<echo>{ @format_date('not a date') }</echo>").Message);
         Assert.NotEmpty(Formats.Date(new DateTime(2026, 1, 2, 13, 5, 0), "full", "en"));
         Assert.Equal("13:05", Formats.Date(new DateTime(2026, 1, 2, 13, 5, 0), "time", "fr"));
