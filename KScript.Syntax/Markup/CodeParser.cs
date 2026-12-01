@@ -334,6 +334,14 @@ namespace KScript.Syntax.Markup
                 return;
             }
 
+            // x->round(), x |> @f: a value's methods, written without its $. The expression is read whole, so the
+            // editor can say to write $x and still suggest the methods of x's type after the arrow.
+            if (!char.IsUpper(word[0]) && ArrowAfterName(pos + word.Length))
+            {
+                ParseDo(parent, start);
+                return;
+            }
+
             switch (word)
             {
                 case "import": ParseImport(parent, start); return;

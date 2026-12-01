@@ -40,6 +40,15 @@ namespace KScript.Metadata
         /// </summary>
         public string Type { get; init; }
 
+        /// <summary>
+        /// What the value is, in words for the docs (markdown), when the attribute's kind alone would only say "a string":
+        /// "a number, a date or a length".
+        /// </summary>
+        public string ValueHint { get; init; }
+
+        /// <summary>For an option of <c>type</c>: the kinds of type it goes on (see <see cref="TypeOptions"/>).</summary>
+        public TypeKinds For { get; init; }
+
         /// <summary>The fixed arguments passed to a function reference, or null for an unrestricted reference.</summary>
         public Signature FunctionSignature { get; init; }
         public bool RequiresDeclaredRecord { get; init; }

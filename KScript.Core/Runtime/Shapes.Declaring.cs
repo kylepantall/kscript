@@ -43,9 +43,9 @@ namespace KScript.Runtime
                 }
             }
 
-            string rule = TypeRules.Attributes.FirstOrDefault(a => a != "pattern" && run.Has(a));
+            string rule = TypeOptions.RefinementOnly.FirstOrDefault(run.Has);
             if (rule != null)
-                throw run.Error($"{rule} only goes on a type made from one other type, such as <type name=\"Slug\" with=\"string\" {rule}=\"...\">, or on a field.", rule, ErrorTypes.Syntax);
+                throw run.Error(TypeOptions.NotOnRecord(rule, name), rule, ErrorTypes.Syntax);
 
             string extraText = run.Raw("extra")?.Trim().ToLowerInvariant() ?? "drop";
             // The loader has already checked extra is one of drop, keep and error.
@@ -212,8 +212,8 @@ namespace KScript.Runtime
         {
             TypeRef baseType = TypeRef.Parse(baseName);
             if (baseType.Optional) throw run.Error($"with=\"{baseName}\": a type's base can't allow null. Write {name}? where the type is used instead.", "with", ErrorTypes.Syntax);
-            if (run.Has("fields") || run.Has("path"))
-                throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it has rules (min, max, pattern, validate...) rather than fields.", run.Has("fields") ? "fields" : "path", ErrorTypes.Syntax);
+            if (TypeOptions.RecordOnly.FirstOrDefault(run.Has) is string recordOption)
+                throw run.Error(TypeOptions.NotOnRefinement(recordOption, name, baseName), recordOption, ErrorTypes.Syntax);
             if (!baseType.IsBuiltIn && baseType.Args == null && baseType.ListDepth == 0 && run.Scope.TryGet(baseType.Name, out object found) && found is RefinedType inner) baseType = TypeRef.Of(inner);
             TypeRules rules = TypeRules.Read(run.Element, run);
             Dictionary<string, MarkupElement> methods = null;
@@ -233,7 +233,9 @@ namespace KScript.Runtime
             }
             var type = new RefinedType(name, baseType, rules, run.Raw("description"), run.Scope, run.Module, methods) { DeclarationOffset = run.Element.NameSpan.Start };
             type.Catches = TypeCatch.Collect(run, type.BaseRefinement?.Catches ?? Array.Empty<TypeCatch>(), recordFields: false);
-            if (rules.ProblemFor(type.Root(), $"<type name=\"{name}\">") is string problem) throw run.Error(problem, null, ErrorTypes.Syntax);
+            // The same check the editor makes: each rule against the type's base, such as one_of values an int can't be.
+            if (TypeRules.DeclarationProblems(run.Raw, type.Root(), name).FirstOrDefault() is { Message: not null } problem)
+                throw run.Error(problem.Message, run.Has(problem.Rule) ? problem.Rule : null, ErrorTypes.Syntax);
             return type;
         }
 

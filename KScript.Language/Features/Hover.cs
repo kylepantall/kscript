@@ -437,7 +437,8 @@ namespace KScript.Language.Features
                 foreach (AttributeInfo a in options)
                 {
                     sb.Append("| ").Append(a.Deprecated != null ? "~~`" + a.Name + "`~~" : "`" + a.Name + "`").Append(a.Required ? " (required)" : string.Empty).Append(" | ")
-                      .Append((DeprecationLine(a.Deprecated, a.Name).Trim() + " " + TagsAsCode(a.Description, code)).Trim().Replace("|", "\\|").Replace("\n", " ")).Append(" |\n");
+                      .Append((DeprecationLine(a.Deprecated, a.Name).Trim() + " " + TagsAsCode(a.Description, code)
+                          + (a.For != TypeKinds.Any ? " For " + TypeOptions.Describe(a.For) + " only." : string.Empty)).Trim().Replace("|", "\\|").Replace("\n", " ")).Append(" |\n");
                 }
             }
             // A page element's example is a page: HTML, highlighted as the editor highlights a page.

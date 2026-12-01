@@ -195,6 +195,22 @@ namespace KScript.Syntax.Markup
             return p + 1 < text.Length && text[p] == '-' && text[p + 1] == '>';
         }
 
+        /// <summary>
+        /// True when a name (with any <c>.field</c>s after it) ending at <paramref name="at"/> is followed, past spaces,
+        /// by <c>-&gt;</c> or <c>|&gt;</c>: <c>x-&gt;round()</c>, <c>x.items |&gt; @f</c>.
+        /// </summary>
+        private bool ArrowAfterName(int at)
+        {
+            int p = at;
+            while (p + 1 < text.Length && text[p] == '.' && Lexer.IsIdentStart(text[p + 1]))
+            {
+                p++;
+                while (p < text.Length && Lexer.IsIdentChar(text[p])) p++;
+            }
+            while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
+            return p + 1 < text.Length && text[p] is ('-' or '|') && text[p + 1] == '>';
+        }
+
         /// <summary>True at <c>Name(</c>: a call such as <c>NotFound(id: 42)</c> rather than a bare type name.</summary>
         private bool LooksLikeCall()
         {
