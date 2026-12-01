@@ -55,7 +55,7 @@ namespace KScript.Language.Tests
             Assert.Contains("Greets someone politely.", hover);
             Assert.Contains("- `who`: The person to greet.", hover);
             Assert.Contains("**Returns** The greeting, ending with '!'.", hover);
-            Assert.Contains("```kscript\n@greet('Kyle')   // Hello, Kyle!\n```", hover);
+            Assert.Contains("```kscript-code\n@greet('Kyle')   // Hello, Kyle!\n```", hover);
         }
 
         [Fact]

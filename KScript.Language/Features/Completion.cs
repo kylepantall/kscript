@@ -703,7 +703,6 @@ namespace KScript.Language.Features
                 {
                     continue;
                 }
-                bool quoted = a.Kind is AttributeKind.Template or AttributeKind.Path or AttributeKind.Text;
                 items.Add(new CompletionItem
                 {
                     Label = a.Name,
@@ -711,8 +710,9 @@ namespace KScript.Language.Features
                     Detail = (a.Required ? "required " : string.Empty) + KindLabel(a) + (a.Deprecated != null ? " (deprecated)" : string.Empty),
                     Documentation = DeprecationLine(a.Deprecated, a.Name) + a.Description + OptionsLine(a),
                     Deprecated = a.Deprecated != null,
-                    InsertText = !code ? a.Name + "=\"$1\"" : quoted ? a.Name + ": \"$1\"" : a.Name + ": $1",
+                    InsertText = !code ? a.Name + "=\"$1\"" : ArgumentSnippets.Argument(a, 1),
                     IsSnippet = true,
+                    SuggestAgain = code && ArgumentSnippets.SuggestsValues(a),
                     ReplaceSpan = TextSpan.FromBounds(start, offset),
                     SortText = (a.Deprecated != null ? "9" : a.Required ? "0" : "1") + a.Name,
                 });

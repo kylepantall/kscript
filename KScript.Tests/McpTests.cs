@@ -190,8 +190,8 @@ public sealed class McpTests : IDisposable
         Assert.NotEqual(kscript, xml);
 
         string guide = DocsMarkdown.Guide("```\n<echo>a</echo>\n```\n```try\n<echo>b</echo>\n```\n```sh\nkscript x\n```\n```xml\n<echo>unclosed\n```\n```kscript\necho \"c\"\n```\n", "xml", "kscript");
-        Assert.Contains("```kscript\necho \"a\"\n```", guide);
-        Assert.Contains("```kscript\necho \"b\"\n```", guide);
+        Assert.Contains("```kscript\necho 'a'\n```", guide);
+        Assert.Contains("```kscript\necho 'b'\n```", guide);
         Assert.Contains("```sh\nkscript x\n```", guide);
         Assert.Contains("```xml\n<echo>unclosed\n```", guide);
         Assert.Contains("```kscript\necho \"c\"\n```", guide);
