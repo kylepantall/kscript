@@ -99,8 +99,7 @@ namespace KScript.Runtime
                 object value = attr.ValueText;
                 if (name is "one_of" or "not")
                 {
-                    value = PlainItems(attr.ValueText)
-                        ?? throw run.Error($"{name}=\"{attr.ValueText.Trim()}\" must list plain values, such as {name}=\"a, b\" or {name}=\"['a', 'b']\".", name, ErrorTypes.Syntax);
+                    value = PlainItems(attr.ValueText) ?? throw run.Error(ListProblem(name, attr.ValueText), name, ErrorTypes.Syntax);
                 }
                 options.Add(new KeyValuePair<string, object>(name, value));
             }
@@ -347,14 +346,20 @@ namespace KScript.Runtime
         /// Why these rules don't suit a type whose built-in root is <paramref name="root"/> (a min that isn't a
         /// number, an option the type doesn't have), or null. <paramref name="owner"/> names the type in the message.
         /// </summary>
-        public string ProblemFor(string root, string owner)
+        public string ProblemFor(string root, string owner) => Problems(root, owner).Select(p => p.Message).FirstOrDefault();
+
+        /// <summary>
+        /// Every reason these rules don't suit a type whose built-in root is <paramref name="root"/>, each with the rule
+        /// it is about, so the editor can mark that rule. The runtime stops at the first; the editor shows them all.
+        /// </summary>
+        public IEnumerable<RuleProblem> Problems(string root, string owner)
         {
             bool numeric = root is "int" or "float" or "number";
             IReadOnlyList<string> options = SemanticTypes.OptionsOf(root);
             foreach (string key in Options.Keys)
             {
                 if (!Attributes.Contains(key) && !DatabaseRules.Contains(key) && !options.Contains(key))
-                    return $"{owner} has no rule or option '{key}'. Use {string.Join(", ", Attributes.Concat(options))}.";
+                    yield return new RuleProblem(key, $"{owner} has no rule or option '{key}'. Use {string.Join(", ", Attributes.Concat(options))}.");
             }
             foreach (string key in new[] { "min", "max" })
             {
@@ -362,21 +367,157 @@ namespace KScript.Runtime
                 if (text == null) continue;
                 if (root == "date")
                 {
-                    if (!Dates.TryRead(text, out _)) return $"{key} on {owner} must be a date, such as 2020-01-01.";
+                    if (!Dates.TryRead(text, out _)) yield return new RuleProblem(key, $"{key} on {owner} must be a date, such as 2020-01-01.");
                     continue;
                 }
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || (!numeric && (n < 0 || n != Math.Floor(n))))
-                    return $"{key} on {owner} must be {(numeric ? "a number" : "a whole number (a length or a count)")}.";
+                    yield return new RuleProblem(key, $"{key} on {owner} must be {(numeric ? "a number" : "a whole number (a length or a count)")}, such as {key}: {(key == "min" ? 0 : 100)}.");
             }
-            if (root == "password" && (OneOf != null || Not != null)) return $"{owner} is a password, so it can't list values with one_of or not: a password is never compared with other values.";
+            if (root == "password" && (OneOf != null || Not != null))
+            {
+                yield return new RuleProblem(OneOf != null ? "one_of" : "not", $"{owner} is a password, so it can't list values with one_of or not: a password is never compared with other values.");
+            }
+            else
+            {
+                foreach (string key in new[] { "one_of", "not" })
+                {
+                    if (!(Options.TryGetValue(key, out object listed) && listed is List<object> items)) continue;
+                    List<string> wrong = items.Where(item => !ItemFits(root, item)).Select(item => item is string t ? "'" + t + "'" : Values.ToStr(item)).ToList();
+                    if (wrong.Count == 0) continue;
+                    yield return new RuleProblem(key, $"{key} on {owner} lists {Join(wrong)}, which {(wrong.Count == 1 ? "isn't" : "aren't")} {ValueWords(root, wrong.Count)}. "
+                        + $"{owner} is made from {root}, so every value in {key} must be one.");
+                }
+            }
+            if (Pattern != null && numeric && !PatternCanMatchNumber(Pattern, root))
+                yield return new RuleProblem("pattern", $"pattern {PatternText} on {owner} never matches {ValueWords(root, 1)}'s text (digits, with - for a negative number), so no {owner} could be made.");
             if (Text("v") is string v && v is not ("4" or "8" or "any") && !(int.TryParse(v, out int version) && version is >= 1 and <= 8))
-                return $"v on {owner} must be a UUID version from 1 to 8, or any.";
-            if (Text("algorithm") is string a && a.ToLowerInvariant() is not ("argon2id" or "bcrypt")) return $"algorithm on {owner} must be argon2id or bcrypt.";
-            if (Options.TryGetValue("domains", out object d) && d is not List<object>) return $"domains on {owner} must be a list, such as domains: ['example.com'].";
-            if (root == "money" && Options.TryGetValue("rates", out object rates)) return MoneyType.RatesProblem(rates);
-            return null;
+                yield return new RuleProblem("v", $"v on {owner} must be a UUID version from 1 to 8, or any.");
+            if (Text("algorithm") is string a && a.ToLowerInvariant() is not ("argon2id" or "bcrypt")) yield return new RuleProblem("algorithm", $"algorithm on {owner} must be argon2id or bcrypt.");
+            if (Options.TryGetValue("domains", out object d) && d is not List<object>) yield return new RuleProblem("domains", $"domains on {owner} must be a list, such as domains: ['example.com'].");
+            if (root == "money" && Options.TryGetValue("rates", out object rates) && MoneyType.RatesProblem(rates) is string ratesProblem) yield return new RuleProblem("rates", ratesProblem);
+        }
+
+        /// <summary>
+        /// Every problem with the rules written on a type made from one built-in type whose root is <paramref name="root"/>:
+        /// one_of and not lists that aren't plain values, a pattern that isn't a regular expression, and then
+        /// <see cref="Problems"/>. <paramref name="raw"/> gives a rule's written text, or null. The runtime and the editor
+        /// both check a declaration with this.
+        /// </summary>
+        public static IEnumerable<RuleProblem> DeclarationProblems(Func<string, string> raw, string root, string owner)
+        {
+            var options = new List<KeyValuePair<string, object>>();
+            var problems = new List<RuleProblem>();
+            foreach (string name in Attributes)
+            {
+                string text = raw(name);
+                if (text == null) continue;
+                if (name is "one_of" or "not")
+                {
+                    if (PlainItems(text) is not List<object> items)
+                    {
+                        problems.Add(new RuleProblem(name, ListProblem(name, text)));
+                        continue;
+                    }
+                    options.Add(new KeyValuePair<string, object>(name, items));
+                    continue;
+                }
+                options.Add(new KeyValuePair<string, object>(name, text));
+            }
+            TypeRules rules = FromOptions(options, out string error);
+            if (error != null) problems.Add(new RuleProblem("pattern", error));
+            if (rules != null) problems.AddRange(rules.Problems(root, owner));
+            return problems;
+        }
+
+        /// <summary>Why a one_of or not list can't be read: the parser's reason, such as a missing comma.</summary>
+        internal static string ListProblem(string name, string text)
+        {
+            ParseResult parsed = ExpressionParser.ParseExpression((text ?? string.Empty).Trim());
+            if (parsed.Success)
+                return $"{name} must list plain values (numbers, text and words), not variables or calls, such as {name}: [a, b].";
+            string reason = parsed.Errors.FirstOrDefault() is { } first ? " " + first.Message : string.Empty;
+            return $"{name} must list plain values, separated by commas: {name}: [a, b].{reason}";
+        }
+
+        private static string Join(List<string> items) =>
+            items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
+
+        /// <summary>A value of the root type, in words: "an int", "dates".</summary>
+        private static string ValueWords(string root, int count)
+        {
+            string word = root switch { "number" or "float" => "number", _ => root };
+            if (count != 1) return word + "s";
+            return ("aeiou".Contains(word[0]) ? "an " : "a ") + word;
+        }
+
+        /// <summary>
+        /// True when a one_of or not item can be a value of the root type. Quoted text counts when it reads as one
+        /// ('42' for an int, 'gb' for a country), as it does when a value is made.
+        /// </summary>
+        internal static bool ItemFits(string root, object item)
+        {
+            // null is listed to allow (or rule out) a missing value: one_of: [1, null].
+            if (item == null) return true;
+            switch (root)
+            {
+                case "int" or "float" or "number":
+                {
+                    double n;
+                    if (item is double number) n = number;
+                    else if (item is string text && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)) n = parsed;
+                    else return false;
+                    return root != "int" || n == Math.Floor(n);
+                }
+                case "bool":
+                    return item is bool || item is string b && b.Trim() is "true" or "false";
+                case "date":
+                    return item is string date && Dates.TryRead(date, out _);
+                default:
+                    return !KScript.Metadata.NativeTypes.IsNative(root) || root == "password" || SemanticTypes.TryConvert(root, item, out _, out _);
+            }
+        }
+
+        /// <summary>
+        /// True when a pattern matches the text of some number: a regex the value's text must match, on a number
+        /// type, that only matches letters makes a type no value fits. Tries digits of every length with each leading
+        /// digit, signed and not, and decimals for numbers that aren't ints.
+        /// </summary>
+        private static bool PatternCanMatchNumber(RegexValue pattern, string root)
+        {
+            IEnumerable<string> Samples()
+            {
+                yield return "0";
+                for (int length = 1; length <= 19; length++)
+                {
+                    for (char lead = '0'; lead <= '9'; lead++)
+                    {
+                        foreach (char rest in "019")
+                        {
+                            string digits = lead + new string(rest, length - 1);
+                            yield return digits;
+                            yield return "-" + digits;
+                            if (root != "int")
+                            {
+                                yield return digits + ".5";
+                                yield return digits + ".25";
+                            }
+                        }
+                    }
+                }
+            }
+            try
+            {
+                return Samples().Any(sample => pattern.Regex.IsMatch(sample));
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return true;
+            }
         }
     }
+
+    /// <summary>A problem with one rule of a type, such as a one_of value that isn't of the type's base.</summary>
+    public readonly record struct RuleProblem(string Rule, string Message);
 
     /// <summary>
     /// A type made from one other type plus rules: <c>type Age with [int] { min: 0; max: 150 }</c>. Its values are
