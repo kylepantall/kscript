@@ -65,6 +65,16 @@ namespace KScript.Language.Analysis
             return found;
         }
 
+        /// <summary>
+        /// Forgets what files held when last looked at, for a cache kept between checks (the editor's): the next
+        /// <see cref="Check"/> reads them again.
+        /// </summary>
+        public void Refresh()
+        {
+            readNow.Clear();
+            textNow.Clear();
+        }
+
         /// <summary>True when everything a recorded analysis looked at is as it was.</summary>
         private bool Unchanged(RecordingFileSystem inputs)
         {

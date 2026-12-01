@@ -18,6 +18,8 @@ Both follow the project's `kscript.json` (see [Project settings](projects.md#pro
 files and folders, and `lint.include` chooses what a folder check covers. The server re-reads `kscript.json` and its standard files when they change, using the open (unsaved) text of either.
 The rules are applied in `LintRules.Apply` (KScript.Language), after analysis, so the analyzer itself never needs to know about them.
 
+`kscript check` and the server share one checker, `ProjectChecker` (KScript.LanguageServer): it picks the files a project covers, analyses each with the project's rules, applies the lint settings and keeps the check cache (`.kscript/cache/check.json`). So the editor's problems for a file are always the ones `kscript check` prints. The server publishes problems for every file of the projects in the editor's folders, not only the open ones (the folder's own project, or the projects found a few folders below it). Closed files are checked one at a time whenever no message is waiting, again after every change, and the cache means only the files a change reaches are analysed again. A setting in `kscript.json` that stops every script (an unknown package) is shown on `kscript.json`. Clients that want open files only pass `"workspaceDiagnostics": false` in `initializationOptions` (VS Code: `kscript.problems.workspace`).
+
 The VS Code extension is in [`editors/vscode`](../editors/vscode). It starts the installed `kscript lsp` (found
 through `kscript.server.path`, then the installers' folders, then `PATH`) and adds a TextMate grammar, plus an injection
 grammar for `{ expressions }` in pages. In that folder: `npm test` runs the unit tests, `npm run package` builds

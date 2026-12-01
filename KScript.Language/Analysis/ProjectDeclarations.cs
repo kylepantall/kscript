@@ -43,9 +43,13 @@ namespace KScript.Language.Analysis
                         if (text == null) continue;
                         if (name != null)
                         {
-                            bool found = text.Contains(name, StringComparison.Ordinal) && Declaration.Matches(text).Any(m => m.Groups[2].Value == name);
-                            files.Scanned(path, name, found);
-                            if (found) yield return (name, path);
+                            // The scan records whether the name is in the file at all, as the check cache tests it again.
+                            // Where it is, whether the file declares it depends on the whole text, so that is recorded too.
+                            bool mentioned = text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
+                            files.Scanned(path, name, mentioned);
+                            if (!mentioned) continue;
+                            files.Used(path, text);
+                            if (Declaration.Matches(text).Any(m => m.Groups[2].Value == name)) yield return (name, path);
                             continue;
                         }
                         foreach (Match m in Declaration.Matches(text)) yield return (m.Groups[2].Value, path);

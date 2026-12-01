@@ -28,6 +28,7 @@ namespace KScript.LanguageServer
         private bool initialized;
         private bool shutdownRequested;
         private Task diagnosticsDelay;
+        private Task<bool> pendingMessage;
 
         // kscript.json files by path, re-parsed when their text or the text of a standard they use changes.
         private readonly Dictionary<string, (string Text, ProjectConfig Config, Dictionary<string, string> Standards)> projectConfigs =
@@ -41,6 +42,7 @@ namespace KScript.LanguageServer
             connection = new JsonRpcConnection(input, output);
             workspace = new Workspace(disk);
             service = new LanguageService(LanguageCatalog.Default, workspace);
+            checker = new ProjectChecker(workspace, service.Catalog);
         }
 
         /// <summary>Runs on stdin/stdout until the client sends exit. Returns the process exit code.</summary>
@@ -95,20 +97,40 @@ namespace KScript.LanguageServer
                     while (inbox.Reader.TryRead(out Incoming waiting)) received.Add(waiting);
                     if (received.Count == 0)
                     {
-                        Task<bool> ready = inbox.Reader.WaitToReadAsync(cancellation).AsTask();
-                        if (diagnosticsDelay != null && await Task.WhenAny(ready, diagnosticsDelay).ConfigureAwait(false) == diagnosticsDelay)
+                        // One wait for the next message, kept across turns of the loop that do other work meanwhile.
+                        pendingMessage ??= inbox.Reader.WaitToReadAsync(cancellation).AsTask();
+                        if (diagnosticsDelay != null)
                         {
-                            // Only the message loop touches the workspace. Messages keep arriving while this publishes.
+                            if (await Task.WhenAny(pendingMessage, diagnosticsDelay).ConfigureAwait(false) == diagnosticsDelay)
+                            {
+                                // Only the message loop touches the workspace. Messages keep arriving while this publishes.
+                                try
+                                {
+                                    PublishDiagnostics();
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log($"Error publishing diagnostics: {ex}");
+                                }
+                                continue;
+                            }
+                        }
+                        else if (toCheck.Count > 0 && !pendingMessage.IsCompleted)
+                        {
+                            // Nothing to answer: check one more of the project's closed files, then look for messages again.
                             try
                             {
-                                PublishDiagnostics();
+                                CheckNextFile();
                             }
                             catch (Exception ex)
                             {
-                                Log($"Error publishing diagnostics: {ex}");
+                                Log($"Error checking a file: {ex}");
                             }
+                            continue;
                         }
-                        if (!await ready.ConfigureAwait(false))
+                        bool more = await pendingMessage.ConfigureAwait(false);
+                        pendingMessage = null;
+                        if (!more)
                         {
                             return shutdownRequested ? 0 : 1;
                         }
@@ -244,8 +266,11 @@ namespace KScript.LanguageServer
                     service.DocsCommand = p?["initializationOptions"]?["docsCommand"]?.GetValue<string>();
                     RememberFolders(p);
                     RememberClientCapabilities(p);
+                    workspaceProblems = p?["initializationOptions"]?["workspaceDiagnostics"]?.GetValue<bool>() != false;
                     return Initialize(p?["initializationOptions"]?["codeLens"]?.GetValue<bool>() == true);
                 case "initialized":
+                    CheckWorkspace();
+                    return null;
                 case "$/cancelRequest":
                 case "$/setTrace":
                 case "workspace/didChangeConfiguration":
@@ -253,6 +278,7 @@ namespace KScript.LanguageServer
                 case "shutdown":
                     shutdownRequested = true;
                     diagnosticsDelay = null;
+                    toCheck.Clear();
                     return null;
 
                 case "textDocument/didOpen":
@@ -282,9 +308,8 @@ namespace KScript.LanguageServer
                 }
                 case "textDocument/didClose":
                 {
-                    string uri = p["textDocument"]["uri"].GetValue<string>();
-                    workspace.Close(uri);
-                    connection.SendNotification("textDocument/publishDiagnostics", new JsonObject { ["uri"] = uri, ["diagnostics"] = new JsonArray() });
+                    // A project's file keeps its problems once closed, as kscript check reports them; others lose theirs.
+                    workspace.Close(p["textDocument"]["uri"].GetValue<string>());
                     RefreshAll();
                     return null;
                 }
@@ -300,6 +325,7 @@ namespace KScript.LanguageServer
                     folders.ExceptWith(FolderPaths(folderEvent?["removed"]));
                     folders.UnionWith(FolderPaths(folderEvent?["added"]));
                     symbolCache.Clear();
+                    CheckWorkspace();
                     return null;
 
                 case "textDocument/completion": return Completion(p);
@@ -405,10 +431,8 @@ namespace KScript.LanguageServer
         /// <summary>Analyzes a document and applies its project's kscript.json lint settings (rule severities, excluded paths).</summary>
         private DocumentAnalysis Analyze(OpenDocument doc)
         {
-            ProjectConfig project = ProjectFor(doc.Path);
-            DocumentAnalysis analysis = service.Analyze(doc.Text, doc.AnalysisPath, doc.Kind, DocumentRules.ForProject(project?.Directory, workspace));
-            LintRules.Apply(analysis.Diagnostics, project, doc.Path);
-            return analysis;
+            // The same checker as kscript check, so an open file shows what the check reports for it.
+            return checker.Analyze(doc.Text, doc.AnalysisPath, ProjectFor(doc.Path), doc.Kind, doc.Path);
         }
 
         /// <summary>The nearest kscript.json above a file, or null. A file that doesn't parse is reported once and ignored.</summary>
@@ -532,24 +556,19 @@ namespace KScript.LanguageServer
             }
         }
 
+        /// <summary>
+        /// Publishes the problems of every open document, then starts checking the project's other files in the
+        /// background (an edit here can change what a file that imports it reports).
+        /// </summary>
         private void PublishDiagnostics()
         {
             diagnosticsDelay = null;
             foreach (OpenDocument doc in workspace.Documents)
             {
                 doc.Analysis ??= Analyze(doc);
-                JsonArray diagnostics = new JsonArray();
-                foreach (Diagnostic d in doc.Analysis.Diagnostics)
-                {
-                    diagnostics.Add((JsonNode)DiagnosticJson(doc.Analysis.Source, d));
-                }
-                connection.SendNotification("textDocument/publishDiagnostics", new JsonObject
-                {
-                    ["uri"] = doc.Uri,
-                    ["version"] = doc.Version,
-                    ["diagnostics"] = diagnostics,
-                });
+                Publish(doc.Uri, doc.Analysis.Source, doc.Analysis.Diagnostics, doc.Version);
             }
+            CheckWorkspace();
         }
 
         #endregion
