@@ -6,9 +6,17 @@ Number methods give a new number and never change a variable, so keep the result
 
 Put a negative number in brackets before a method. `-5->abs()` reads as `-(5->abs())`, which is `-5`, while `(-5)->abs()` is `5`. A variable needs no brackets: `$change->abs()`.
 
+To check that a number is inside a range, chain comparisons as you would in maths. Both ends count with `<=`:
+
+```kscript
+age = 18
+echo 13 <= $age <= 19   // true because 18 is a teenage age
+echo 0 <= $age <= 17    // false because 18 is past 17
+```
+
 **Round:** [round](#-round) · [floor](#-floor) · [ceil](#-ceil) · [to_int](#-to_int)
 
-**Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [between](#-between) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)
+**Compare and limit:** [min](#-min) · [max](#-max) · [clamp](#-clamp) · [abs](#-abs) · [is_even](#-is_even) · [is_odd](#-is_odd)
 
 **Count:** [increment](#-increment) · [decrement](#-decrement) · [times](#-times)
 
@@ -23,17 +31,6 @@ change = 4 - 9
 echo $change          // -5
 echo $change->abs()   // 5 because the sign is dropped
 echo (-5)->abs()      // 5 because the brackets make -5 the number the method is called on
-```
-
-## ->between()
-
-`->between(min, max)` is true when the number is at least `min` and at most `max`. Both ends count:
-
-```kscript
-age = 18
-echo $age->between(13, 19)   // true because 18 is a teenage age
-echo $age->between(18, 65)   // true because both ends count, so 18 is in
-echo $age->between(0, 17)    // false because 18 is past 17
 ```
 
 ## ->ceil()
