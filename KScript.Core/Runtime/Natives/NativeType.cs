@@ -175,7 +175,7 @@ namespace KScript.Runtime
         {
             value = Values.Unwrap(value);
             if (value is IKObject k && k.TypeName == Name) return value;
-            if (value is double && TakesNumbers) value = Values.ToStr(value);
+            if (value is double or System.Numerics.BigInteger && TakesNumbers) value = Values.ToStr(value);
             string text = value switch { string s => s, ISemanticText other => other.Text, _ => null };
             return text == null ? null : Parse(text).Value;
         }

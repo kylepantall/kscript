@@ -21,7 +21,7 @@ namespace KScript.Runtime
             string s = KType.String, l = KType.List, n = KType.Number;
 
             p.Method(s, "numbers", "", "Every number in the text, in order, as numbers: 'x=-3, y=12'->numbers() is [-3, 12]. A minus makes a number negative unless a letter or digit comes right before it, so '1-3'->numbers() is [1, 3].", l, (t, c) =>
-                NumberInText.Matches(S(t)).Select(m => (object)double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList());
+                NumberInText.Matches(S(t)).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList());
             p.Method(s, "blocks", "", "The parts of the text between blank lines, each trimmed of the line breaks around it: 'a\\nb\\n\\nc'->blocks() is ['a\\nb', 'c'].", l, (t, c) =>
             {
                 string text = S(t).Replace("\r\n", "\n").Trim('\n');
@@ -35,7 +35,7 @@ namespace KScript.Runtime
             });
 
             p.Method(l, "product", "fn?", "The items multiplied together (or fn for each item); 1 for an empty list: [2, 3, 4]->product() is 24.", n, (t, c) =>
-                L(t).Aggregate(1.0, (total, x) => total * Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
+                Fold(L(t), c, "*", 1.0));
             p.Method(l, "combinations", "size: number", "Every way to pick size items, order not mattering, in list order: [1, 2, 3]->combinations(2) is [[1, 2], [1, 3], [2, 3]].", l, (t, c) =>
             {
                 var items = L(t);
@@ -112,6 +112,13 @@ namespace KScript.Runtime
             {
                 double by = c.Num(0);
                 if (by == 0) throw c.Error("->mod() can't divide by 0.", ErrorTypes.Argument);
+                if (Values.Unwrap(t) is System.Numerics.BigInteger || Values.Unwrap(c.Arg(0)) is System.Numerics.BigInteger)
+                {
+                    WholeNumbers.TryWhole(t, out var p);
+                    if (!WholeNumbers.TryWhole(c.Arg(0), out var q)) throw c.Error("->mod() of a whole number this big needs a whole number to divide by.", ErrorTypes.Argument);
+                    var r = System.Numerics.BigInteger.Remainder(p, q);
+                    return WholeNumbers.Settle(!r.IsZero && (r.Sign < 0) != (q.Sign < 0) ? r + q : r);
+                }
                 return FloorMod(N(t), by);
             });
         }

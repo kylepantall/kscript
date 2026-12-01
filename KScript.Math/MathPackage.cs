@@ -24,6 +24,11 @@ namespace KScript.Mathematics
         private static Random Rng(CallContext c) => c.Host.Items.GetValueOrDefault(SeededKey) as Random ?? Random.Shared;
 
         /// <summary>A whole number argument (a fraction is dropped), refused when it is too large to be held exactly.</summary>
+        private static System.Numerics.BigInteger BigWhole(CallContext c, int index) =>
+            WholeNumbers.TryWhole(c.Arg(index), out System.Numerics.BigInteger whole) ? whole
+                : double.IsFinite(c.Num(index)) ? new System.Numerics.BigInteger(M.Truncate(c.Num(index)))
+                : throw c.Error($"{c.Display} works with whole numbers, but got {Values.Describe(c.Arg(index))}.", ErrorTypes.Argument);
+
         private static long Whole(CallContext c, int index)
         {
             double value = c.Num(index);
@@ -74,22 +79,21 @@ namespace KScript.Mathematics
                 if (min > max) throw c.Error($"@clamp() needs min ({min}) to be at most max ({max}).", ErrorTypes.Argument);
                 return M.Clamp(c.Num(0), min, max);
             });
-            p.Command("gcd", "a, b", "The greatest common divisor of two whole numbers.", KType.Number, c => (double)Gcd(Whole(c, 0), Whole(c, 1)));
-            p.Command("lcm", "a, b", "The least common multiple of two whole numbers.", KType.Number, c =>
+            p.Command("gcd", "a, b", "The greatest common divisor of two whole numbers, exact at any size.", KType.Number, c =>
+                WholeNumbers.Settle(System.Numerics.BigInteger.GreatestCommonDivisor(BigWhole(c, 0), BigWhole(c, 1))));
+            p.Command("lcm", "a, b", "The least common multiple of two whole numbers, exact at any size: @lcm(4, 6) is 12.", KType.Number, c =>
             {
-                long a = Whole(c, 0), b = Whole(c, 1);
-                if (a == 0 || b == 0) return 0d;
-                double multiple = M.Abs((double)(a / Gcd(a, b)) * b);
-                if (multiple > LargestWhole) throw c.Error($"The least common multiple of {a} and {b} is too large to hold exactly.", ErrorTypes.Math);
-                return multiple;
+                System.Numerics.BigInteger a = BigWhole(c, 0), b = BigWhole(c, 1);
+                if (a.IsZero || b.IsZero) return 0d;
+                return WholeNumbers.Settle(System.Numerics.BigInteger.Abs(a / System.Numerics.BigInteger.GreatestCommonDivisor(a, b) * b));
             });
-            p.Command("factorial", "n", "n! for a whole number from 0 to 170.", KType.Number, c =>
+            p.Command("factorial", "n", "n! for a whole number from 0 to 5000, exact.", KType.Number, c =>
             {
                 int n = c.Int(0);
-                if (n < 0 || n > 170) throw c.Error($"@factorial() needs a whole number from 0 to 170, but got {n}.", ErrorTypes.Argument);
-                double result = 1;
+                if (n < 0 || n > 5000) throw c.Error($"@factorial() needs a whole number from 0 to 5000, but got {n}.", ErrorTypes.Argument);
+                System.Numerics.BigInteger result = System.Numerics.BigInteger.One;
                 for (int i = 2; i <= n; i++) result *= i;
-                return result;
+                return WholeNumbers.Settle(result);
             });
 
             p.Command("random", "low?, high?", "A random number: from 0 up to 1 with no arguments, or a whole number from low to high (both included).", KType.Number, c =>
@@ -207,14 +211,6 @@ namespace KScript.Mathematics
             byte[] bytes = RandomNumberGenerator.GetBytes((int)count);
             return format == "hex" ? Convert.ToHexString(bytes).ToLowerInvariant()
                 : Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        }
-
-        private static long Gcd(long a, long b)
-        {
-            a = M.Abs(a);
-            b = M.Abs(b);
-            while (b != 0) (a, b) = (b, a % b);
-            return a;
         }
 
         private static List<double> Numbers(CallContext c, List<object> list = null)

@@ -192,14 +192,14 @@ public class PackageTests
     }
 
     [Fact]
-    public void MathRefusesNumbersItCannotHoldExactly()
+    public void MathKeepsWholeNumbersExactAtAnySize()
     {
         Assert.Equal("NaN 6 12 0", Eval("[@sign(@sqrt(-1)), @gcd(12, 18), @lcm(4, 6), @lcm(0, 5)]->join(' ')", "KScript.Math"));
-        Assert.Contains("@gcd() works with whole numbers up to 9007199254740992", Fails("<echo>{ @gcd(-9223372036854775808, 1) }</echo>", "KScript.Math").Message);
+        Assert.Equal("2", Eval("@gcd(-9223372036854775808, 2)", "KScript.Math"));
+        Assert.Equal("12000000028000000000", Eval("@lcm(4000000000, 3000000007)", "KScript.Math"));
+        Assert.Equal("51090942171709440000", Eval("@factorial(21)", "KScript.Math"));
+        Assert.Equal("6", Eval("@gcd(12.9, -18.4)", "KScript.Math"));
         Assert.Contains("@random() works with whole numbers up to 9007199254740992", Fails("<echo>{ @random(1, 9223372036854775807) }</echo>", "KScript.Math").Message);
-        KScriptException large = Fails("<echo>{ @lcm(4000000000, 3000000007) }</echo>", "KScript.Math");
-        Assert.Equal("Math", large.Type);
-        Assert.Contains("too large to hold exactly", large.Message);
     }
 
     [Fact]
