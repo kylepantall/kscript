@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace KScript.Syntax.Markup
 {
@@ -222,17 +223,131 @@ namespace KScript.Syntax.Markup
             return lines.Select(l => l.Length >= indent ? l.Substring(indent) : l.TrimStart());
         }
 
-        public static string ThrowsMarkdown(IEnumerable<(string Name, string Text)> documented, IEnumerable<string> inferred)
+        /// <summary>
+        /// <c>@welcome</c> or <c>@accounts.sign_in</c> in doc text: a function (or constant, type or import member)
+        /// the text points at. An email address (<c>kyle@example.com</c>) is not one.
+        /// </summary>
+        private static readonly Regex Mention = new Regex(@"(?<![\w@.$-])@([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?", RegexOptions.CultureInvariant);
+
+        /// <summary>The word that starts the text of @see and @throws: <c>@see welcome</c>, <c>@throws NotFound</c>.</summary>
+        private static readonly Regex BareName = new Regex(@"^([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?(?![\w.:/(-])", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The names one line of doc text points at, with their offsets in the line: every <c>@name</c> that isn't the
+        /// line's own tag (so <c>@see @welcome</c>, <c>Use @welcome instead.</c> and the call in an example line
+        /// <c>@greet('Kyle')</c>), and the bare word that starts a <c>@see</c> or <c>@throws</c> (<c>@see welcome</c>).
+        /// This is the one reader of names in doc comments: the editor makes them links (go to definition, find
+        /// references, rename) and <see cref="ToMarkdown"/> links them in hovers.
+        /// </summary>
+        public static IEnumerable<DocMention> Mentions(string line)
+        {
+            int content = 0;
+            while (content < line.Length && char.IsWhiteSpace(line[content])) content++;
+            int skip = content;
+            if (content < line.Length && line[content] == '@' && Tags.FirstOrDefault(t => string.CompareOrdinal(line, content + 1, t, 0, t.Length) == 0
+                && (content + 1 + t.Length == line.Length || char.IsWhiteSpace(line[content + 1 + t.Length]))) is string tag)
+            {
+                skip = content + 1 + tag.Length;
+                string meaning = FindTag(tag).AliasOf ?? tag;
+                int rest = skip;
+                while (rest < line.Length && char.IsWhiteSpace(line[rest])) rest++;
+                if ((meaning == "see" || meaning == "throws") && BareName.Match(line.Substring(rest)) is { Success: true } bare)
+                {
+                    yield return Found(bare, rest, bare: true);
+                }
+            }
+            foreach (Match m in Mention.Matches(line))
+            {
+                if (m.Index >= skip) yield return Found(m, 0, bare: false);
+            }
+        }
+
+        private static DocMention Found(Match m, int offset, bool bare)
+        {
+            int start = offset + m.Groups[1].Index;
+            return new DocMention(start, m.Groups[1].Value, m.Groups[2].Success ? m.Groups[2].Value : null, m.Groups[2].Success ? offset + m.Groups[2].Index : -1, bare);
+        }
+
+        /// <summary>
+        /// Every name the doc comments of a file point at (<see cref="Mentions"/>), with offsets in
+        /// <paramref name="source"/>: <c>///</c> lines in a .kscript file (<paramref name="code"/>), or the text of each
+        /// <c>&lt;!--- ... --&gt;</c> in XML.
+        /// </summary>
+        public static IEnumerable<DocMention> MentionsIn(string source, bool code)
+        {
+            if (code)
+            {
+                for (int lineStart = 0; lineStart < source.Length;)
+                {
+                    int newline = source.IndexOf('\n', lineStart);
+                    int lineEnd = newline < 0 ? source.Length : newline;
+                    int at = lineStart;
+                    while (at < lineEnd && (source[at] == ' ' || source[at] == '\t')) at++;
+                    if (string.CompareOrdinal(source, at, "///", 0, 3) == 0 && at + 3 <= lineEnd)
+                    {
+                        int from = at + 3;
+                        foreach (DocMention m in Mentions(source.Substring(from, lineEnd - from).TrimEnd('\r')))
+                            yield return m.Shift(from);
+                    }
+                    lineStart = lineEnd + 1;
+                }
+                yield break;
+            }
+            for (int open = source.IndexOf("<!---", StringComparison.Ordinal); open >= 0; open = source.IndexOf("<!---", open + 5, StringComparison.Ordinal))
+            {
+                if (open + 5 < source.Length && source[open + 5] == '-') continue;
+                int close = source.IndexOf("-->", open + 5, StringComparison.Ordinal);
+                int end = close < 0 ? source.Length : close;
+                for (int from = open + 5; from < end;)
+                {
+                    int newline = source.IndexOf('\n', from, end - from);
+                    int lineEnd = newline < 0 ? end : newline;
+                    foreach (DocMention m in Mentions(source.Substring(from, lineEnd - from).TrimEnd('\r')))
+                        yield return m.Shift(from);
+                    from = lineEnd + 1;
+                }
+                if (close < 0) yield break;
+            }
+        }
+
+        /// <summary>
+        /// Doc text as Markdown with each name it mentions that <paramref name="link"/> finds turned into a link:
+        /// <c>[@welcome](file:///...#L14,4)</c>. Text in `backticks` is left alone.
+        /// </summary>
+        private static string Linked(string text, DocLinker link, bool bareFirst = false)
+        {
+            if (link == null || string.IsNullOrEmpty(text)) return text;
+            string[] parts = text.Split('`');
+            for (int i = 0; i < parts.Length; i += 2)
+            {
+                parts[i] = Mention.Replace(parts[i], m => link(m.Groups[1].Value, m.Groups[2].Success ? m.Groups[2].Value : null) is string target
+                    ? "[" + m.Value + "](" + target + ")" : m.Value);
+            }
+            string linked = string.Join("`", parts);
+            if (bareFirst && BareName.Match(linked) is { Success: true } bare
+                && link(bare.Groups[1].Value, bare.Groups[2].Success ? bare.Groups[2].Value : null) is string first)
+            {
+                linked = "[" + bare.Value + "](" + first + ")" + linked.Substring(bare.Length);
+            }
+            return linked;
+        }
+
+        public static string ThrowsMarkdown(IEnumerable<(string Name, string Text)> documented, IEnumerable<string> inferred, DocLinker link = null)
         {
             var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in documented ?? Array.Empty<(string, string)>()) entries[item.Name] = item.Text;
             foreach (string name in inferred ?? Array.Empty<string>()) entries.TryAdd(name, "");
             return entries.Count == 0 ? "" : "**May throw**\n\n" + string.Join("\n", entries.Select(item =>
-                "- `" + item.Key + "`" + (string.IsNullOrEmpty(item.Value) ? "" : " — " + item.Value)));
+                (link?.Invoke(item.Key, null) is string target ? "- [`" + item.Key + "`](" + target + ")" : "- `" + item.Key + "`")
+                + (string.IsNullOrEmpty(item.Value) ? "" : " — " + Linked(item.Value, link))));
         }
 
-        /// <summary>The whole comment as Markdown for a hover: deprecation, summary, parameters, result, examples.</summary>
-        public string ToMarkdown(bool includeParams = true, IEnumerable<string> inferredThrows = null)
+        /// <summary>
+        /// The whole comment as Markdown for a hover: deprecation, summary, parameters, result, examples. With
+        /// <paramref name="link"/>, each name the text mentions (<see cref="Mentions"/>) that it can find becomes a link
+        /// to where that name is declared, so "See also @welcome" opens welcome. Example code stays plain code.
+        /// </summary>
+        public string ToMarkdown(bool includeParams = true, IEnumerable<string> inferredThrows = null, DocLinker link = null)
         {
             StringBuilder sb = new StringBuilder();
             void Block(string s)
@@ -246,21 +361,21 @@ namespace KScript.Syntax.Markup
 
             if (Deprecated != null)
             {
-                Block("**Deprecated.**" + (Deprecated.Length > 0 ? " " + Deprecated : string.Empty));
+                Block("**Deprecated.**" + (Deprecated.Length > 0 ? " " + Linked(Deprecated, link) : string.Empty));
             }
             if (Summary.Length > 0)
             {
-                Block(Summary);
+                Block(Linked(Summary, link));
             }
             if (includeParams && paramList.Count > 0)
             {
-                Block("**Parameters**\n" + string.Join("\n", paramList.Select(p => $"- `{p.Item1}`" + (p.Item2.Length > 0 ? ": " + p.Item2.Replace("\n", " ") : string.Empty))));
+                Block("**Parameters**\n" + string.Join("\n", paramList.Select(p => $"- `{p.Item1}`" + (p.Item2.Length > 0 ? ": " + Linked(p.Item2.Replace("\n", " "), link) : string.Empty))));
             }
             if (Returns != null)
             {
-                Block("**Returns** " + Returns);
+                Block("**Returns** " + Linked(Returns, link));
             }
-            string errors = ThrowsMarkdown(Throws, inferredThrows);
+            string errors = ThrowsMarkdown(Throws, inferredThrows, link);
             if (errors.Length > 0) Block(errors);
             foreach (string example in examples)
             {
@@ -268,22 +383,38 @@ namespace KScript.Syntax.Markup
             }
             if (prefer.Count > 0)
             {
-                Block(string.Join("\n", prefer.Select(p => "**Prefer** " + p)));
+                Block(string.Join("\n", prefer.Select(p => "**Prefer** " + Linked(p, link))));
             }
             if (avoid.Count > 0)
             {
-                Block(string.Join("\n", avoid.Select(p => "**Avoid** " + p)));
+                Block(string.Join("\n", avoid.Select(p => "**Avoid** " + Linked(p, link))));
             }
             if (pitfalls.Count > 0)
             {
-                Block(string.Join("\n", pitfalls.Select(p => "**Pitfall** " + p)));
+                Block(string.Join("\n", pitfalls.Select(p => "**Pitfall** " + Linked(p, link))));
             }
             if (see.Count > 0)
             {
-                Block("**See also** " + string.Join(", ", see));
+                Block("**See also** " + string.Join(", ", see.Select(entry => Linked(entry, link, bareFirst: true))));
             }
             return sb.ToString();
         }
+    }
+
+    /// <summary>
+    /// Where a name a doc comment mentions is declared, as a link target for a hover (a file URI with its line), or
+    /// null when it can't be found. <paramref name="member"/> is the part after a dot: <c>@accounts.sign_in</c>.
+    /// </summary>
+    public delegate string DocLinker(string name, string member);
+
+    /// <summary>
+    /// A name a doc comment points at (<see cref="DocComment.Mentions"/>): <paramref name="Start"/> is where the name
+    /// starts (after its @), and <paramref name="MemberStart"/> where the part after a dot starts, or -1.
+    /// <paramref name="Bare"/> is true for a name written without @, after @see or @throws.
+    /// </summary>
+    public readonly record struct DocMention(int Start, string Name, string Member, int MemberStart, bool Bare)
+    {
+        internal DocMention Shift(int by) => this with { Start = Start + by, MemberStart = MemberStart < 0 ? -1 : MemberStart + by };
     }
 
     /// <summary>A tag a doc comment understands, such as <c>@param</c>.</summary>

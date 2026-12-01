@@ -26,7 +26,9 @@ namespace KScript.Language.Features
             }
             if (DocCommentAt(analysis, offset) is DocCommentSpot docComment)
             {
-                return DocCommentHover(analysis, offset, docComment);
+                // A name the comment points at (@see @welcome) hovers as the symbol it links to.
+                return DocCommentHover(analysis, offset, docComment)
+                    ?? (analysis.ReferenceAt(offset) is { InDocComment: true } mention ? new HoverResult(SymbolMarkdown(analysis, mention.Symbol), mention.Span) : null);
             }
             if (TypeBodyHover(analysis, offset) is HoverResult body)
             {
@@ -704,13 +706,14 @@ namespace KScript.Language.Features
             // "Imported as" line below says already.
             bool standIn = ImportedFrom(s) != null && s.Description?.StartsWith("Imported from ", StringComparison.Ordinal) == true;
             DocComment doc = !standIn && s.Kind is SymbolKind.Function or SymbolKind.Constant or SymbolKind.Variable ? s.Doc : null;
-            if (!standIn && s.Kind == SymbolKind.Function && s.DocumentationWithErrors() is { Length: > 0 } functionDoc)
+            DocLinker link = DocLinks(analysis, s);
+            if (!standIn && s.Kind == SymbolKind.Function && s.DocumentationWithErrors(link: link) is { Length: > 0 } functionDoc)
             {
                 sb.Append("\n\n").Append(functionDoc);
             }
             else if (doc != null)
             {
-                sb.Append("\n\n").Append(doc.ToMarkdown());
+                sb.Append("\n\n").Append(doc.ToMarkdown(link: link));
             }
             else if (!string.IsNullOrEmpty(s.Description) && !standIn)
             {

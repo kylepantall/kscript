@@ -232,11 +232,11 @@ namespace KScript.Language.Analysis
         /// <summary>The symbol reference (or declaration) under the offset.</summary>
         public SymbolReference ReferenceAt(int offset)
         {
-            // The editable name excludes its sigil. Clicking the sigil should still navigate to that name.
+            // The editable name excludes its sigil. Clicking the sigil ($name, @name) should still navigate to that name.
             if (offset >= 0 && offset < Source.Length)
             {
                 string text = Source.Text;
-                int nameStart = text[offset] == '$' ? offset + 1 : offset;
+                int nameStart = text[offset] is '$' or '@' ? offset + 1 : offset;
                 if (nameStart < text.Length && text[nameStart] == '.' && nameStart > 0 && text[nameStart - 1] == '$') nameStart++;
                 if (nameStart != offset && References.FirstOrDefault(r => r.Span.Start == nameStart) is SymbolReference variable)
                     return variable;
