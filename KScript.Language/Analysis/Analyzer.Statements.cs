@@ -40,8 +40,9 @@ namespace KScript.Language.Analysis
             ExpressionRegion region = NewRegion(RegionKind.Statements, content, e, attr, scope, ExpressionParser.ParseStatements(content.Value));
             ReportSyntaxErrors(region, region.Parse.Errors);
 
-            foreach (ExprNode node in region.Parse.Nodes)
+            foreach (ExprNode statement in region.Parse.Nodes)
             {
+                ExprNode node = OnLoopItem(statement as AssignmentNode, region, scope) ?? statement;
                 if (node is AssignmentNode assign)
                 {
                     if (assign.Name != null && assign.Value is LiteralNode { Template: not null })

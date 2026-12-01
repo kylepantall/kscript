@@ -1115,6 +1115,28 @@ namespace KScript.Runtime
 
         #region Assignment
 
+        /// <summary>
+        /// <c>.id = ...</c> sets the member of whatever <c>.id</c> reads (see <see cref="DotMembers"/>): in a <c>for</c> loop
+        /// whose item has it, the item's, otherwise the record's own.
+        /// </summary>
+        private Scope DotAssignmentScope(ExprNode target, Scope scope)
+        {
+            ExprNode root = target;
+            string first = null;
+            while (root is MemberNode or IndexNode)
+            {
+                if (root is MemberNode m) first = m.Name;
+                root = root is MemberNode mm ? mm.Target : ((IndexNode)root).Target;
+            }
+            if (root is not IdentifierNode { Name: "this", Span.Length: 0 } || first == null) return scope;
+            // A new key on a loop's item that no one has yet is set on the item too.
+            if (!DotMembers.Owner(this, scope, first, out object owner) && !DotMembers.InnermostLoopItem(scope, out owner)) return scope;
+            if (scope.TryGet("this", out object self) && ReferenceEquals(self, owner)) return scope;
+            Scope onOwner = scope.Child();
+            onOwner.Declare("this", owner);
+            return onOwner;
+        }
+
         internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare)
         {
             object value = Evaluate(node.Value, scope, ctx);
@@ -1136,6 +1158,7 @@ namespace KScript.Runtime
             }
 
             if (scope.IsConst(node.Name)) throw Fail(target, ctx, $"${node.Name} is const, so it can't be changed.", ErrorTypes.Const);
+            scope = DotAssignmentScope(target, scope);
 
             switch (target)
             {
