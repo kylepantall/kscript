@@ -107,6 +107,19 @@ namespace KScript.Language.Tests.Editor
             Script("op-mod-hover-negative", "echo $minutes ‸%% 24", Hovers("`-3 %% 12` is 9")),
             Script("op-mod-on-text", "echo $headline %% 2‸", Reports("KS5005", message: "'%%' needs a number here")),
             Script("op-mod-durations", "spare = -15m %% 1h‸\necho $spare", ReportsNoErrors()),
+            // ~/ divides into whole numbers; // after a value is a comment (KS6022), with a fix.
+            Script("op-div-hover", "echo $minutes ‸~/ 60", Hovers("`-7 ~/ 2` is -4")),
+            Script("op-div-lone-tilde", "echo $minutes ~‸ 60", ReportsError("Did you mean ~/")),
+            Script("op-div-comment-trap", "whole = $minutes /‸/ $hours\necho $whole", Expect.All(Reports("KS6022", message: "so $hours is never used"), Offers("Use ~/ for whole-number division"))),
+            Script("op-div-comment-trap-tight", "whole = $minutes//60‸\necho $whole", Reports("KS6022", message: "so 60 is never used")),
+            Script("op-div-comment-trap-tight-after", "whole = $minutes //60‸\necho $whole", Reports("KS6022")),
+            Script("op-div-comment-trap-echo", "echo $minutes // $hou‸rs", Reports("KS6022")),
+            Script("op-div-comment-shows-value", "whole = $minutes ~/ 60 // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-explains", "whole = $minutes ~/ 60 // 2 because 60 fits twice‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-aligned", "whole = $minutes ~/ 60       // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-own-line", "// 60‸\necho $minutes", DoesNotReport("KS6022")),
+            Script("op-div-on-text", "echo $headline ~/ 2‸", Reports("KS5005", message: "'~/' needs a number here")),
+            Script("op-div-durations", "episodes = 2h10m ~/ 25m\necho $episodes + 1‸", ReportsNoErrors()),
         };
 
         /// <summary>Every way a space can split the operator into two that the lexer reads: each is an error with a fix.</summary>

@@ -347,6 +347,14 @@ namespace KScript.Data
                     if (b.Operator == "/") l = new SqlBinary("*", l, new SqlRaw("1.0"));
                     return new SqlBinary(text ? "||" : b.Operator, l, r);
                 }
+                case "~/":
+                {
+                    // Rounded down, as in a script: (a - a %% b) / b, with %% written as below.
+                    SqlExpr l = Expr(b.Left);
+                    SqlExpr r = Expr(b.Right);
+                    SqlExpr mod = new SqlBinary("%", new SqlBinary("+", new SqlBinary("%", l, r), r), r);
+                    return new SqlBinary("/", new SqlBinary("*", new SqlBinary("-", l, mod), new SqlRaw("1.0")), r);
+                }
                 case "%%":
                 {
                     // SQL's % keeps the sign of the left side, as a script's % does; ((a % b) + b) % b wraps round like %%.

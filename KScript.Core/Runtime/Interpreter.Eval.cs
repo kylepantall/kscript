@@ -1027,6 +1027,12 @@ namespace KScript.Runtime
                     if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
                     return Mod(Values.ToNumber(a, $"'%%'{where}"), divisor);
                 }
+                case "~/":
+                {
+                    double divisor = Values.ToNumber(b, $"'~/'{where}");
+                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    return Math.Floor(Values.ToNumber(a, $"'~/'{where}") / divisor);
+                }
                 case "**":
                     return Math.Pow(Values.ToNumber(a, $"'**'{where}"), Values.ToNumber(b, $"'**'{where}"));
             }

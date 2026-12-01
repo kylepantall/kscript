@@ -23,7 +23,7 @@ namespace KScript.Syntax
     ///   pipe       := range ( '|&gt;' postfix )*
     ///   range      := additive ( '..' additive ( 'step' additive )? )?
     ///   additive   := term ( ( '+' | '-' ) term )*
-    ///   term       := unary ( ( '*' | '/' | '%' | '%%' ) unary )*
+    ///   term       := unary ( ( '*' | '/' | '%' | '%%' | '~/' ) unary )*
     ///   unary      := ( '-' | '+' ) unary | power
     ///   power      := postfix ( '**' unary )?
     ///   postfix    := primary ( '-&gt;' name args | '.' name | '?.' name | '[' expression ']' | args | 'as' type )*

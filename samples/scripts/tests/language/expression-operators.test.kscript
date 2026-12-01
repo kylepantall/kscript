@@ -34,6 +34,18 @@ describe(name: 'Expression operators') {
     expect(-15m %% 1h, same: 45m)
   }
 
+  test(name: 'whole-number division rounds down and pairs with mod') {
+    minutes = 135
+    expect($minutes ~/ 60, same: 2)
+    expect(-7 ~/ 2, same: -4)
+    expect((-7 ~/ 2) * 2 + -7 %% 2, same: -7)
+    expect(2h10m ~/ 25m, same: 5)
+    expect($minutes ~/ 0, throws: Math)
+    seconds = 200
+    seconds ~/= 60
+    expect($seconds, same: 3)
+  }
+
   test(name: 'membership checks items in a list, keys in a map and substrings in text') {
     colors = { accent: 'blue', border: 'grey' }
     expect('07' in [5, 7, 9], same: true)
