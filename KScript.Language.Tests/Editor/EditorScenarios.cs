@@ -206,7 +206,7 @@ namespace KScript.Language.Tests.Editor
             new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
         };
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(new List<EditorScenario>
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(ImportOnEnter()).Concat(DotMembers()).Concat(OperatorScenarios.All()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

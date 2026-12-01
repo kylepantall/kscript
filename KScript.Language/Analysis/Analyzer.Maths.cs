@@ -52,12 +52,15 @@ namespace KScript.Language.Analysis
         private void CheckMinusBeforePower(UnaryNode minus, BinaryNode power, ExpressionRegion region)
         {
             string text = region.Source.Value;
-            int open = minus.Span.Start + 1;
+            // In brackets the span starts at the bracket: (-2 ** 2).
+            int dash = minus.Span.Start;
+            while (dash < power.Span.Start && text[dash] != '-') dash++;
+            int open = dash + 1;
             while (open < text.Length && text[open] is ' ' or '\t') open++;
             if (open < text.Length && text[open] == '(' && ClosingBracket(text, open) >= power.Span.End - 1) return;
             string Written(ExprNode node) => text.Substring(node.Span.Start, node.Span.Length);
             string baseText = Written(power.Left), exponent = Written(power.Right);
-            TextSpan whole = region.Source.ToSource(TextSpan.FromBounds(minus.Span.Start, power.Span.End));
+            TextSpan whole = region.Source.ToSource(TextSpan.FromBounds(dash, power.Span.End));
             string keep = $"-({baseText} ** {exponent})", flip = $"(-{baseText}) ** {exponent}";
             Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.MinusBeforePower,
                 $"The power is worked out before the minus, so this is {keep}. Add brackets to say which you mean: {keep}, or {flip} to raise the negative number.",

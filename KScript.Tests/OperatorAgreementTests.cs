@@ -37,4 +37,26 @@ public sealed class OperatorAgreementTests : DataFixture
         }
         Assert.Equal(Run(models + script), Run(models + query));
     }
+
+    [Theory]
+    [InlineData("-10 <= {0} < 20")]
+    [InlineData("50 > {0} >= 3")]
+    [InlineData("-12 < {0} <= 5 < 100")]
+    public void A_query_and_a_script_agree_on_a_chain_of_comparisons(string chain)
+    {
+        string models = """
+            model Reading {
+              level: int = 0
+            }
+
+            $db->create_table(Reading)
+            for level in [50, 5, 20, -7, -12, 3] {
+              Reading->create(level: $level)
+            }
+
+            """;
+        string script = "echo [50, 5, 20, -7, -12, 3]->filter(fn(level) => " + string.Format(chain, "$level") + ")->count()";
+        string query = "echo Reading->where(fn(r) => " + string.Format(chain, "$r.level") + ")->count()";
+        Assert.Equal(Run(models + script), Run(models + query));
+    }
 }

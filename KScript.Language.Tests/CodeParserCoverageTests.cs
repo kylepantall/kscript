@@ -105,7 +105,7 @@ namespace KScript.Language.Tests
         [InlineData("one_of: one,\n two")]
         [InlineData("one_of: https://a.example, https://b.example")]
         [InlineData("pattern: /a{1,3}[,]/; normalize: @join([$value, ','], ',')")]
-        [InlineData("validate: $value->between(1, 3), 'Needs 1, 2, or 3'")]
+        [InlineData("validate: [1, 2, 3]->contains($value), 'Needs 1, 2, or 3'")]
         [InlineData("validate: $value > 0,\n 'Too small'; min: 1")]
         [InlineData("min: 8 // keep this comma,\n max: 12")]
         public void CommasInsideRuleValuesKeepTheirMeaning(string rules)

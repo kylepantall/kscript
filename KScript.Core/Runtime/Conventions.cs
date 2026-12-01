@@ -63,7 +63,6 @@ namespace KScript.Runtime
             "contains", "starts_with", "ends_with", "matches", // text and lists: does it contain, start with, end with, match this?
             "exists",                                          // @exists(path), $storage->exists(name), $query->exists(): is it there?
             "route_is",                                        // @route_is(name or pattern)
-            "between",                                         // $n->between(1, 10)
             "any", "all",                                      // $list->any(fn), $list->all(fn)
             "in",                                              // $ip->in(block)
             "is",                                              // $error->is(NotFound), $mime->is('text/*'), Type->is(value)
