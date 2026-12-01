@@ -551,11 +551,22 @@ namespace KScript.Syntax.Markup
                 while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
                 return q > typeStart && q < text.Length && text[q] == '=' && (q + 1 >= text.Length || (text[q + 1] != '=' && text[q + 1] != '>'));
             }
-            foreach (string op in new[] { "??=", "+=", "-=", "*=", "/=" })
+            foreach (string op in KScript.Syntax.Grammar.OperatorTable.CompoundAssignments)
             {
                 if (string.CompareOrdinal(text, p, op, 0, op.Length) == 0)
                 {
                     return true;
+                }
+                // total + = 1: an assignment with a space inside its operator, which the expression parser reports.
+                int left = op.Length - 1;
+                if (string.CompareOrdinal(text, p, op, 0, left) == 0)
+                {
+                    int q = p + left;
+                    while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
+                    if (q > p + left && q < text.Length && text[q] == '=' && (q + 1 >= text.Length || text[q + 1] is not ('=' or '>')))
+                    {
+                        return true;
+                    }
                 }
             }
             return text[p] == '=' && (p + 1 >= text.Length || (text[p + 1] != '=' && text[p + 1] != '>'));

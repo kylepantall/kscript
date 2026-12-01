@@ -1,4 +1,5 @@
 using KScript.Metadata;
+using KScript.Syntax.Grammar;
 using KScript.Syntax.Text;
 
 namespace KScript.Syntax
@@ -37,7 +38,7 @@ namespace KScript.Syntax
     /// </summary>
     public sealed class ExpressionParser
     {
-        private static readonly HashSet<string> AssignmentOperators = new HashSet<string> { "=", "+=", "-=", "*=", "/=", "??=" };
+        private static readonly IReadOnlySet<string> AssignmentOperators = KScript.Syntax.Grammar.OperatorTable.Assignments;
 
         private readonly Lexer lexer;
         private readonly List<Token> buffer = new List<Token>();
@@ -1230,8 +1231,35 @@ namespace KScript.Syntax
         {
             if (errors.Count == 0)
             {
-                errors.Add(new SyntaxError(span, message, code));
+                errors.Add(SplitOperator(span) ?? new SyntaxError(span, message, code));
             }
+        }
+
+        /// <summary>
+        /// <c>2 * * 10</c>, <c>1 &lt; = 2</c>: a space splits one operator into two that never follow each other. The
+        /// error, at either half, names the operator and comes with a fix that removes the space.
+        /// </summary>
+        private SyntaxError SplitOperator(TextSpan span)
+        {
+            int at = buffer.FindIndex(t => t.Span.Start == span.Start && t.Kind == TokenKind.Punctuation);
+            if (at < 0) return null;
+            foreach (int first in new[] { at - 1, at })
+            {
+                if (first < 0) continue;
+                while (buffer.Count <= first + 1 && buffer[^1].Kind != TokenKind.EndOfInput) buffer.Add(lexer.Next());
+                if (first + 1 >= buffer.Count) continue;
+                Token a = buffer[first], b = buffer[first + 1];
+                if (a.Kind != TokenKind.Punctuation || b.Kind != TokenKind.Punctuation || b.Span.Start <= a.Span.End) continue;
+                string gap = lexer.Text.Substring(a.Span.End, b.Span.Start - a.Span.End);
+                if (gap.Any(c => c != ' ' && c != '\t')) continue;
+                string joined = OperatorTable.Joined(a.Text, b.Text);
+                if (joined == null) continue;
+                return new SyntaxError(TextSpan.FromBounds(a.Span.Start, b.Span.End), $"Write '{joined}' without the space inside it.")
+                {
+                    Fix = new SyntaxFix("Remove the space", joined),
+                };
+            }
+            return null;
         }
 
         #endregion
