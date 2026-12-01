@@ -240,6 +240,9 @@ namespace KScript.Syntax
         /// <summary>Text in "double quotes" with nothing in it to fill in; text kept as written goes in 'single quotes'.</summary>
         public const string PlainTextQuotes = "KS6020";
 
+        /// <summary><c>($hour + 24) % 24</c>, the old way to wrap a number round, which <c>$hour %% 24</c> does.</summary>
+        public const string PreferWrapAround = "KS6021";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

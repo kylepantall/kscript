@@ -30,7 +30,8 @@ namespace KScript.Syntax.Grammar
     /// <param name="Kind">What it does.</param>
     /// <param name="Summary">The hover text, with an example. Null for punctuation.</param>
     /// <param name="Word">True for words (<c>and</c>, <c>eq</c>), which the lexer reads as names.</param>
-    public sealed record OperatorInfo(string Text, OperatorKind Kind, string Summary, bool Word = false)
+    /// <param name="Level">For a maths operator, how tightly it binds: <see cref="OperatorTable.PowerLevel"/>, <see cref="OperatorTable.TermLevel"/> or <see cref="OperatorTable.SumLevel"/>.</param>
+    public sealed record OperatorInfo(string Text, OperatorKind Kind, string Summary, bool Word = false, int Level = 0)
     {
         /// <summary>For an assignment such as <c>+=</c>, the operator it applies (<c>+</c>); null otherwise.</summary>
         public string Applies => Kind == OperatorKind.Assignment && Text.Length > 1 ? Text.Substring(0, Text.Length - 1) : null;
@@ -43,15 +44,25 @@ namespace KScript.Syntax.Grammar
     /// </summary>
     public static class OperatorTable
     {
+        /// <summary><c>**</c>: binds tightest of the maths operators, right to left.</summary>
+        public const int PowerLevel = 2;
+
+        /// <summary><c>* / % %%</c>.</summary>
+        public const int TermLevel = 4;
+
+        /// <summary><c>+ -</c>.</summary>
+        public const int SumLevel = 5;
+
         public static IReadOnlyList<OperatorInfo> All { get; } = new[]
         {
             // Maths.
-            new OperatorInfo("+", OperatorKind.Arithmetic, "Adds numbers, joins text and lists, merges maps: `2 + 3` is 5, `'a' + 'b'` is 'ab'."),
-            new OperatorInfo("-", OperatorKind.Arithmetic, "Subtracts, or negates one value: `10 - 4` is 6, `-$n` flips its sign."),
-            new OperatorInfo("*", OperatorKind.Arithmetic, "Multiplies: `6 * 7` is 42. Text times a number repeats it: `'ab' * 3` is 'ababab'."),
-            new OperatorInfo("/", OperatorKind.Arithmetic, "Divides, keeping any fraction: `7 / 2` is 3.5."),
-            new OperatorInfo("%", OperatorKind.Arithmetic, "Remainder, which keeps the sign of the left side: `7 % 3` is 1, `-7 % 3` is -1."),
-            new OperatorInfo("**", OperatorKind.Arithmetic, "Power, worked out right to left and before a minus in front: `2 ** 10` is 1024, `-2 ** 2` is -4."),
+            new OperatorInfo("+", OperatorKind.Arithmetic, "Adds numbers, joins text and lists, merges maps: `2 + 3` is 5, `'a' + 'b'` is 'ab'.", Level: SumLevel),
+            new OperatorInfo("-", OperatorKind.Arithmetic, "Subtracts, or negates one value: `10 - 4` is 6, `-$n` flips its sign.", Level: SumLevel),
+            new OperatorInfo("*", OperatorKind.Arithmetic, "Multiplies: `6 * 7` is 42. Text times a number repeats it: `'ab' * 3` is 'ababab'.", Level: TermLevel),
+            new OperatorInfo("/", OperatorKind.Arithmetic, "Divides, keeping any fraction: `7 / 2` is 3.5.", Level: TermLevel),
+            new OperatorInfo("%", OperatorKind.Arithmetic, "Remainder, which keeps the sign of the left side: `7 % 3` is 1, `-7 % 3` is -1. For wrapping round like a clock, use `%%`.", Level: TermLevel),
+            new OperatorInfo("%%", OperatorKind.Arithmetic, "Mod, which wraps round like a clock: the answer has the sign of the right side, so `-3 %% 12` is 9 and `10 %% 9` is 1.", Level: TermLevel),
+            new OperatorInfo("**", OperatorKind.Arithmetic, "Power, worked out right to left and before a minus in front: `2 ** 10` is 1024, `-2 ** 2` is -4.", Level: PowerLevel),
 
             // Comparisons.
             new OperatorInfo("<", OperatorKind.Comparison, "Less than: `2 < 3` is true. In XML, also written `lt`."),
@@ -86,6 +97,7 @@ namespace KScript.Syntax.Grammar
             new OperatorInfo("-=", OperatorKind.Assignment, "Subtracts from a variable: `stock -= 1` is `stock = $stock - 1`."),
             new OperatorInfo("*=", OperatorKind.Assignment, "Multiplies a variable: `price *= 2` is `price = $price * 2`."),
             new OperatorInfo("/=", OperatorKind.Assignment, "Divides a variable: `share /= 4` is `share = $share / 4`."),
+            new OperatorInfo("%%=", OperatorKind.Assignment, "Wraps a variable round: `hour %%= 24` is `hour = $hour %% 24`."),
             new OperatorInfo("??=", OperatorKind.Assignment, "Stores a value only when the variable is null: `name ??= 'guest'`."),
 
             // The rest.
@@ -128,6 +140,9 @@ namespace KScript.Syntax.Grammar
         /// <summary>The assignments that apply an operator, longest first: <c>??= += -= ...</c>.</summary>
         public static IReadOnlyList<string> CompoundAssignments { get; } =
             All.Where(o => o.Applies != null).Select(o => o.Text).OrderByDescending(t => t.Length).ToArray();
+
+        /// <summary>True for a maths operator of <paramref name="level"/>, written as a symbol.</summary>
+        public static bool IsAtLevel(string text, int level) => Find(text) is { Word: false, Kind: OperatorKind.Arithmetic } info && info.Level == level;
 
         public static OperatorInfo Find(string text) => text != null && ByText.TryGetValue(text, out OperatorInfo info) ? info : null;
 
