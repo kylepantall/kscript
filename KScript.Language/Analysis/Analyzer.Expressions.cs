@@ -220,6 +220,11 @@ namespace KScript.Language.Analysis
                     CheckWrapAround(arithmetic, region);
                     return;
 
+                case UnaryNode { Operator: "-", Operand: BinaryNode { Operator: "**" } power } minus:
+                    AnalyzeExpr(power, region, scope, ExprContext.Value);
+                    CheckMinusBeforePower(minus, power, region);
+                    return;
+
                 case BinaryNode { Operator: "<" or "<=" or ">" or ">=" } comparison:
                     AnalyzeExpr(comparison.Left, region, scope, ExprContext.Value);
                     AnalyzeExpr(comparison.Right, region, scope, ExprContext.Value);

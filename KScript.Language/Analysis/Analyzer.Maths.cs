@@ -45,6 +45,42 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// KS6023: <c>-2 ** 2</c> is -4, because the power is worked out before the minus (as in maths and Python), but
+        /// many readers expect 4. Brackets say which is meant, and the two fixes write them: <c>-(2 ** 2)</c> keeps the
+        /// value, <c>(-2) ** 2</c> squares the negative number. Brackets round the whole power are already clear.
+        /// </summary>
+        private void CheckMinusBeforePower(UnaryNode minus, BinaryNode power, ExpressionRegion region)
+        {
+            string text = region.Source.Value;
+            int open = minus.Span.Start + 1;
+            while (open < text.Length && text[open] is ' ' or '\t') open++;
+            if (open < text.Length && text[open] == '(' && ClosingBracket(text, open) >= power.Span.End - 1) return;
+            string Written(ExprNode node) => text.Substring(node.Span.Start, node.Span.Length);
+            string baseText = Written(power.Left), exponent = Written(power.Right);
+            TextSpan whole = region.Source.ToSource(TextSpan.FromBounds(minus.Span.Start, power.Span.End));
+            string keep = $"-({baseText} ** {exponent})", flip = $"(-{baseText}) ** {exponent}";
+            Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.MinusBeforePower,
+                $"The power is worked out before the minus, so this is {keep}. Add brackets to say which you mean: {keep}, or {flip} to raise the negative number.",
+                new[]
+                {
+                    new QuickFix($"Write {keep}", new TextChange(whole, keep)),
+                    new QuickFix($"Write {flip}", new TextChange(whole, flip)),
+                });
+        }
+
+        /// <summary>Where the bracket opened at <paramref name="open"/> closes, or -1 when it doesn't.</summary>
+        private static int ClosingBracket(string text, int open)
+        {
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == '(') depth++;
+                else if (text[i] == ')' && --depth == 0) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
         /// KS6021: <c>($hour + 24) % 24</c> and <c>(($hour % 24) + 24) % 24</c> are the old ways of wrapping a number
         /// round, which <c>$hour %% 24</c> does in one step (and for numbers below -24 too).
         /// </summary>

@@ -98,8 +98,10 @@ namespace KScript.Syntax.Grammar
             new OperatorInfo("-=", OperatorKind.Assignment, "Subtracts from a variable: `stock -= 1` is `stock = $stock - 1`."),
             new OperatorInfo("*=", OperatorKind.Assignment, "Multiplies a variable: `price *= 2` is `price = $price * 2`."),
             new OperatorInfo("/=", OperatorKind.Assignment, "Divides a variable: `share /= 4` is `share = $share / 4`."),
+            new OperatorInfo("%=", OperatorKind.Assignment, "Keeps the remainder in a variable: `pence %= 100` is `pence = $pence % 100`."),
             new OperatorInfo("%%=", OperatorKind.Assignment, "Wraps a variable round: `hour %%= 24` is `hour = $hour %% 24`."),
             new OperatorInfo("~/=", OperatorKind.Assignment, "Divides a variable into whole numbers: `seconds ~/= 60` is `seconds = $seconds ~/ 60`."),
+            new OperatorInfo("**=", OperatorKind.Assignment, "Raises a variable to a power: `area **= 2` is `area = $area ** 2`."),
             new OperatorInfo("??=", OperatorKind.Assignment, "Stores a value only when the variable is null: `name ??= 'guest'`."),
 
             // The rest.
