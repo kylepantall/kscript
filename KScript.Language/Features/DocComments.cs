@@ -8,7 +8,8 @@ namespace KScript.Language.Features
     /// <summary>
     /// The editor inside a doc comment (<c>///</c> lines in a .kscript file, <c>&lt;!--- --&gt;</c> in XML): tags such
     /// as <c>@param</c> and <c>@returns</c> are completed after <c>@</c>, parameter names after <c>@param</c> (or
-    /// <c>@arg</c>), and hovering a tag explains it. Nothing else is offered in a doc comment.
+    /// <c>@arg</c>), the functions the file can call after an <c>@</c> later in a line (<c>@see @wel‸</c>), and
+    /// hovering a tag explains it. Nothing else is offered in a doc comment.
     /// </summary>
     public sealed partial class LanguageService
     {
@@ -17,6 +18,7 @@ namespace KScript.Language.Features
 
         private static readonly Regex TagTyped = new Regex(@"^\s*@([A-Za-z]*)$", RegexOptions.CultureInvariant);
         private static readonly Regex ParamNameTyped = new Regex(@"^\s*@([A-Za-z]+)\s+\$?([\w-]*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex MentionTyped = new Regex(@"(?<![\w@.$-])@([A-Za-z_]\w*)?$", RegexOptions.CultureInvariant);
         private static readonly Regex TagsWritten = new Regex(@"(?m)^(?:\s*///)?\s*(?:<!---)?\s*@([A-Za-z]+)(?:[ \t]+\$?([\w-]+))?", RegexOptions.CultureInvariant);
 
         /// <summary>The doc comment the offset is in, or null.</summary>
@@ -167,6 +169,27 @@ namespace KScript.Language.Features
                             });
                         }
                     }
+                }
+                return items;
+            }
+
+            if (MentionTyped.Match(typed) is Match mentionMatch && mentionMatch.Success)
+            {
+                // @see @wel‸ or "Use @wel‸ instead": the functions it can name, which become links (DocComment.Mentions).
+                TextSpan replace = TextSpan.FromBounds(offset - mentionMatch.Groups[1].Length, offset);
+                foreach (Symbol named in analysis.VisibleFunctions(offset).GroupBy(s => s.Name).Select(g => g.First()))
+                {
+                    items.Add(new CompletionItem
+                    {
+                        Label = "@" + named.Name,
+                        Kind = CompletionKind.Function,
+                        Detail = named.Signature,
+                        Documentation = named.Doc?.Summary,
+                        InsertText = named.Name,
+                        FilterText = named.Name,
+                        SortText = named.Name,
+                        ReplaceSpan = replace,
+                    });
                 }
                 return items;
             }

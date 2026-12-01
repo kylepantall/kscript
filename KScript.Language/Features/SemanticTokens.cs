@@ -130,7 +130,7 @@ namespace KScript.Language.Features
                 tokens.Add(new SemanticToken(column.Span, SemanticTokenType.Property, SemanticTokenModifiers.None));
             var money = analysis.MoneyLiterals.Values.Distinct().ToDictionary(span => span.Start);
             Dictionary<int, SymbolReference> references = new Dictionary<int, SymbolReference>();
-            foreach (SymbolReference r in analysis.References)
+            foreach (SymbolReference r in analysis.References.Where(reference => !reference.InDocComment))
             {
                 references.TryAdd(r.Span.Start, r);
             }
@@ -277,7 +277,7 @@ namespace KScript.Language.Features
             HashSet<int> covered = new HashSet<int>(tokens.Select(t => t.Span.Start));
             TextSpan[] suppressed = bareQuoted.OrderBy(span => span.Start).ToArray();
             int suppressedIndex = 0;
-            foreach (SymbolReference r in analysis.References.OrderBy(reference => reference.Span.Start))
+            foreach (SymbolReference r in analysis.References.Where(reference => !reference.InDocComment).OrderBy(reference => reference.Span.Start))
             {
                 while (suppressedIndex < suppressed.Length && suppressed[suppressedIndex].End <= r.Span.Start)
                     suppressedIndex++;

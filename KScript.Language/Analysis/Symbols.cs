@@ -330,10 +330,10 @@ namespace KScript.Language.Analysis
         public TypeShape ReturnShape { get; internal set; } = TypeShape.Unknown;
 
         internal IReadOnlyList<string> EscapingErrors { get; set; } = Array.Empty<string>();
-        internal string DocumentationWithErrors(bool includeParams = true)
+        internal string DocumentationWithErrors(bool includeParams = true, DocLinker link = null)
         {
-            if (Doc is DocComment doc) return doc.ToMarkdown(includeParams, EscapingErrors);
-            string errors = DocComment.ThrowsMarkdown(null, EscapingErrors);
+            if (Doc is DocComment doc) return doc.ToMarkdown(includeParams, EscapingErrors, link);
+            string errors = DocComment.ThrowsMarkdown(null, EscapingErrors, link);
             return errors.Length == 0 ? Description : string.IsNullOrEmpty(Description) ? errors : Description + "\n\n" + errors;
         }
 
@@ -451,6 +451,12 @@ namespace KScript.Language.Analysis
 
         /// <summary>The value depends on this type, but the use contains the literal's spelling, not the type's name.</summary>
         public bool IsPatternLiteral { get; init; }
+
+        /// <summary>
+        /// A name a doc comment points at (<c>@see @welcome</c>, an example's <c>@greet('Kyle')</c>): a link to the
+        /// symbol for go to definition, references and rename, but not a use, so it doesn't stop KS6002.
+        /// </summary>
+        public bool InDocComment { get; init; }
     }
 
     /// <summary>A region of a scope in which some names are visible.</summary>

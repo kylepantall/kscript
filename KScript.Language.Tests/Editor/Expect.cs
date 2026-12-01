@@ -235,6 +235,24 @@ namespace KScript.Language.Tests.Editor
             return new SourceText(text).GetPosition(Math.Min(l.Span.Start, text.Length)).Line + 1;
         }
 
+        /// <summary>Go to definition (Cmd+click) at the caret finds nothing: the text there is not a link.</summary>
+        public static EditorCheck DefinesNothing() => c =>
+        {
+            List<SourceLocation> found = c.Service.GetDefinition(c.Analysis, c.RequireCaret());
+            return found.Count == 0 ? null : $"expected no definition, got {found.Count}";
+        };
+
+        /// <summary>Rename at the caret to <paramref name="newName"/> leaves this whole line in the file.</summary>
+        public static EditorCheck RenameRewrites(string newName, string line) => c =>
+        {
+            RenameResult rename = c.Service.Rename(c.Analysis, c.RequireCaret(), newName);
+            if (rename.Error != null) return $"rename refused: {rename.Error}";
+            string text = c.Text;
+            foreach (TextChange change in rename.Changes.OrderByDescending(ch => ch.Span.Start))
+                text = text.Substring(0, change.Span.Start) + change.NewText + text.Substring(change.Span.End);
+            return text.Split('\n').Contains(line) ? null : $"expected the line '{line}' after the rename, got:\n{text}";
+        };
+
         /// <summary>Find references at the caret, the declaration included, finds at least this many places in the project, as the editor's search does.</summary>
         public static EditorCheck FindsReferences(int atLeast) => c =>
         {

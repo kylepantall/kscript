@@ -259,26 +259,9 @@ namespace KScript.Language.Features
             SymbolReference reference = analysis.ReferenceAt(offset);
             if (reference != null)
             {
-                Symbol s = reference.Symbol;
-                if (analysis.ExternalDeclarations.TryGetValue(s, out ExternalLocation external) && reference.IsDeclaration)
+                if (DeclarationOf(analysis, reference.Symbol, reference.IsDeclaration) is SourceLocation declaration)
                 {
-                    locations.Add(new SourceLocation(external.Path, external.Start, external.End));
-                }
-                else if (analysis.ExternalDeclarations.TryGetValue(s, out external))
-                {
-                    locations.Add(new SourceLocation(external.Path, external.Start, external.End));
-                }
-                else if (s.Kind == SymbolKind.Import && reference.IsDeclaration && s.SourcePath != null)
-                {
-                    locations.Add(new SourceLocation(s.SourcePath, new LinePosition(0, 0), new LinePosition(0, 0)));
-                }
-                else if (s.MethodLocation is ExternalLocation method && method.Path != analysis.Path)
-                {
-                    locations.Add(new SourceLocation(method.Path, method.Start, method.End));
-                }
-                else if (s.Kind != SymbolKind.BuiltIn)
-                {
-                    locations.Add(new SourceLocation(null, s.DeclarationSpan));
+                    locations.Add(declaration);
                 }
                 return locations;
             }
@@ -318,6 +301,76 @@ namespace KScript.Language.Features
             }
             return locations;
         }
+
+        /// <summary>Where a symbol is declared, as go to definition finds it; null for a built-in. In this document when the path is null.</summary>
+        private static SourceLocation DeclarationOf(DocumentAnalysis analysis, Symbol s, bool fromDeclaration = false)
+        {
+            if (analysis.ExternalDeclarations.TryGetValue(s, out ExternalLocation external))
+            {
+                return new SourceLocation(external.Path, external.Start, external.End);
+            }
+            if (s.Kind == SymbolKind.Import && fromDeclaration && s.SourcePath != null)
+            {
+                return new SourceLocation(s.SourcePath, new LinePosition(0, 0), new LinePosition(0, 0));
+            }
+            if (s.MethodLocation is ExternalLocation method && method.Path != analysis.Path)
+            {
+                return new SourceLocation(method.Path, method.Start, method.End);
+            }
+            return s.Kind != SymbolKind.BuiltIn ? new SourceLocation(null, s.DeclarationSpan) : null;
+        }
+
+        /// <summary>
+        /// The links a hover puts on the names a symbol's doc comment mentions (<c>See also @welcome</c>): each name is
+        /// found where the symbol is declared (or, for a member of an import, among the import's other members) and
+        /// links to its declaration as a file URI with its line and column (<c>file:///.../main.kscript#L14,4</c>),
+        /// which VS Code opens at that place. Null when the document has no path to link to.
+        /// </summary>
+        internal static DocLinker DocLinks(DocumentAnalysis analysis, Symbol documented)
+        {
+            if (analysis.Path == null)
+            {
+                return null;
+            }
+            Symbol Find(string name)
+            {
+                if (documented.Alias != null)
+                {
+                    return documented.Alias.Members.TryGetValue(name, out Symbol sibling) ? sibling : null;
+                }
+                if (documented.SourcePath != null || documented.DeclarationSpan.Length == 0)
+                {
+                    return null;
+                }
+                int at = documented.DeclarationSpan.Start;
+                return analysis.ScopeAt(at).Lookup(name, at, includeMethods: true);
+            }
+            return (name, member) =>
+            {
+                Symbol target = Find(name);
+                if (target == null || target.Kind is not (SymbolKind.Function or SymbolKind.Constant or SymbolKind.Import))
+                {
+                    return null;
+                }
+                if (member != null && (target.Kind != SymbolKind.Import || !target.Members.TryGetValue(member, out target)))
+                {
+                    return null;
+                }
+                if (target.Kind == SymbolKind.Import && member == null)
+                {
+                    return target.SourcePath != null ? FileLink(target.SourcePath, new LinePosition(0, 0)) : null;
+                }
+                if (DeclarationOf(analysis, target) is not SourceLocation location)
+                {
+                    return null;
+                }
+                return FileLink(location.Path ?? analysis.Path, location.HasLinePositions ? location.Start : analysis.Source.GetPosition(location.Span.Start));
+            };
+        }
+
+        /// <summary>A file URI that opens at a line and column (from 1), as VS Code reads <c>#L14,4</c>.</summary>
+        private static string FileLink(string path, LinePosition at) =>
+            new Uri(System.IO.Path.GetFullPath(path)).AbsoluteUri + "#L" + (at.Line + 1) + "," + (at.Character + 1);
 
         public List<SymbolReference> GetReferences(DocumentAnalysis analysis, int offset, bool includeDeclaration)
         {
