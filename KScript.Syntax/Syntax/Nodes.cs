@@ -376,8 +376,14 @@ namespace KScript.Syntax
         /// <summary>True when the fix is to remove the text at <see cref="Span"/>, such as a comma out of place.</summary>
         public bool RemovesText { get; init; }
 
+        /// <summary>A fix that replaces the text at <see cref="Span"/>, such as joining <c>* *</c> into <c>**</c>; or null.</summary>
+        public SyntaxFix Fix { get; init; }
+
         public override string ToString() => $"{Span}: {Message}";
     }
+
+    /// <summary>A quick fix a syntax error carries: replace the error's text with <paramref name="Text"/>.</summary>
+    public sealed record SyntaxFix(string Title, string Text);
 
     /// <summary>The result of parsing one expression or statement list.</summary>
     public sealed class ParseResult
