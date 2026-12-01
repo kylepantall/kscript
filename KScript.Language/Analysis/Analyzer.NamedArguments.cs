@@ -134,11 +134,23 @@ namespace KScript.Language.Analysis
         /// declared) that its parameter's type never takes, by the core's one rule (<see cref="ArgumentKinds"/>), which
         /// the run's binder also applies. True when it was reported.
         /// </summary>
+        /// <summary>The call whose arguments are being checked: what it is called, where it is and how many arguments it has.</summary>
+        private (string Display, TextSpan Span, int Count) argumentCall;
+
+        /// <summary>Just past the ) that closes a call whose last argument ends at <paramref name="from"/>, or null.</summary>
+        private int? CallEnd(int from)
+        {
+            int i = from;
+            while (i < source.Text.Length && char.IsWhiteSpace(source.Text[i])) i++;
+            return i < source.Text.Length && source.Text[i] == ')' ? i + 1 : null;
+        }
+
         private bool CheckArgumentKind(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
         {
             if (a.Value == null || slot.Type == null || slot.IsEnum) return false;
             TypeShape shape = Infer(a.Value, region);
-            bool certain = a.Value is LiteralNode or ListNode or MapNode or LambdaNode || shape.Declared;
+            // Content (csv, json, Markdown) only comes from a fence or a declaration, so its type is certain too.
+            bool certain = a.Value is LiteralNode or ListNode or MapNode or LambdaNode || shape.Declared || ArgumentKinds.IsContent(shape.Type);
             if (!certain) return false;
             string text = a.Value is LiteralNode { Kind: LiteralKind.String, Template: null, FenceTag: null } literal ? literal.Value : null;
             if (ArgumentKinds.Problem(slot.Type, shape.Type, text) is not string problem) return false;
@@ -147,6 +159,9 @@ namespace KScript.Language.Analysis
             // least: { } for a flag: the flag on its own says true.
             if (slot.Flag && a.Name != null)
                 fixes = new[] { new QuickFix($"Write {a.Name} on its own", new TextChange(region.Source.ToSource(a.Span), a.Name)) };
+            // @read_csv($data) with csv in $data: the csv reads itself.
+            if (shape.Type == KType.Csv && argumentCall is ("@read_csv()", TextSpan name, 1) && CallEnd(at.End) is int end)
+                fixes = new[] { new QuickFix("Read the csv with ->rows()", new TextChange(TextSpan.FromBounds(name.Start, end), source.Text.Substring(at.Start, at.Length) + "->rows()")) };
             Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ArgumentKinds.Message(slot.Name, problem, slot.Type), fixes);
             return true;
         }
@@ -337,6 +352,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckNamedArguments(string display, IReadOnlyList<ArgumentNode> args, int piped, List<List<ParameterSlot>> signatures, ExpressionRegion region, TextSpan callSpan)
         {
+            argumentCall = (display, callSpan, args.Count);
             // Every command, method and function has at least one signature.
             bool special = args.Any(a => a.Name != null || BareWord(a) != null || pendingRaw.Contains(a))
                 || signatures.Any(s => s.Any(p => p.InGroup));
@@ -446,6 +462,7 @@ namespace KScript.Language.Analysis
                         if (slot != null)
                         {
                             NoteExpected(a, slot.Value, region);
+                            if (CheckTypeWords(a, slot.Value, region)) break;
                             ClaimTyped(a, slot.Value, region, display);
                         }
                         break;
@@ -579,6 +596,45 @@ namespace KScript.Language.Analysis
             ReportBadValue(display, slot, word, span, quoted: false);
         }
 
+        /// <summary>
+        /// <c>as: int</c>, <c>as: Price[]</c>: a type parameter reads a bare name as a type, written as a declaration
+        /// writes it, as the run does. The name must be a type here; a quoted type or [Price] is an error with a fix.
+        /// True when it was a type argument.
+        /// </summary>
+        private bool CheckTypeWords(ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
+        {
+            if (slot.Type != KType.Type || a.Value == null) return false;
+            int offset = region.Source.ToSource(a.Span.Start);
+            pendingBareItems.Remove(a);
+            pendingBare.Remove(a);
+            TextSpan at = region.Source.ToSource(a.Value.Span);
+            // as: 'Price[]' is written as: Price[]: a type is a type, not text.
+            if (a.Value is LiteralNode { Kind: LiteralKind.String, Template: null, FenceTag: null } quoted
+                && System.Text.RegularExpressions.Regex.IsMatch(quoted.Value.Trim(), @"^[A-Za-z_]\w*(?:\[\])*$"))
+            {
+                string written = quoted.Value.Trim();
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"A type is written without quotes: {slot.Name}: {written}.", new[] { new QuickFix($"Change to {written}", new TextChange(at, written)) });
+                return true;
+            }
+            // as: [Price] is a list holding the type, not the type of a list.
+            if (a.Value is ListNode list)
+            {
+                string written = list.Items.Count == 1 && list.Items[0] is IdentifierNode only ? only.Name + "[]" : null;
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"A list type is written as a declaration writes it: {slot.Name}: {written ?? "Price[]"}.",
+                    written == null ? null : new[] { new QuickFix($"Change to {written}", new TextChange(at, written)) });
+                return true;
+            }
+            if (a.Value is IdentifierNode word && Infer(word, region) is not { Type: KType.Type }
+                && (types ??= new TypeInference(catalog, result)).TypeNamed(word.Name, offset) == null)
+            {
+                Report(at, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"Unknown type '{word.Name}'. Write a type such as string, int or one you declared, with [] for a list: int[].");
+            }
+            return true;
+        }
+
         private void ClaimRawListItems(ArgumentNode argument, string type, ExpressionRegion region, Scope scope, int offset)
         {
             if (TypeText.ItemOf(type) is not string itemType || !pendingBareItems.ContainsKey(argument)) return;
@@ -596,6 +652,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ResolveEnumItems(string display, ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
         {
+            if (CheckTypeWords(a, slot, region)) return;
             if (a.Value is not ListNode) return;
             if (!slot.IsEnumList)
             {

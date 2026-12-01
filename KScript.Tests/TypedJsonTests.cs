@@ -141,7 +141,7 @@ public class TypedJsonTests
     [InlineData("<let name=\"r\" type=\"Nope\" value=\"1\" />", "Unknown type 'Nope'. Declare it with <type name=\"Nope\"")]
     [InlineData("<let name=\"r\" type=\"[]\" value=\"1\" />", "'[]' isn't a type.")]
     [InlineData("<echo>{ '{}'->json(as: 'Nope[') }</echo>", "'Nope[' isn't a type.")]
-    [InlineData("<echo>{ '{}'->json(as: 3) }</echo>", "as: needs a type, such as Repo or 'Repo[]', but got a number (3).")]
+    [InlineData("<echo>{ '{}'->json(as: 3) }</echo>", "as: needs a type, such as int, Repo or Repo[], but got a number (3).")]
     [InlineData("<echo>{ Repo('[1, 2]') }</echo>", "$[0]: needs a Repo (a map), but got a number (1).")]
     [InlineData("<let name=\"rs\" type=\"Repo[]\" value=\"3\" />", "$rs doesn't fit Repo[]: needs a list of Repo, but got a number (3).")]
     [InlineData("<let name=\"r\" type=\"Repo\" value=\"null\" />", "$r doesn't fit Repo: needs a Repo, but it is null.")]

@@ -1,0 +1,106 @@
+import KScript.IO
+import KScript.Test
+
+type Price {
+  fruit: string
+  price: int
+}
+
+const prices = ```csv
+  fruit,price
+  apple,3
+  plum,5
+  ```
+
+const readings = ```csv
+  387
+  942
+  945
+  ```
+
+fn saved_fruit(folder: any) {
+  $prices->save($folder->join('prices'))
+  return @read_csv($folder->join('prices.csv'))->first().fruit
+}
+
+describe(name: 'A ```csv block is a csv value') {
+  test(name: 'it has the csv type, and prints as its text') {
+    expect($prices->type(), same: 'csv')
+    expect("{ $readings }"->lines(), same: ['387', '942', '945'])
+  }
+
+  test(name: 'quoted text given the csv type is one too') {
+    totals: csv = 'month,total'
+    expect($totals->type(), same: 'csv')
+    expect($totals.headers, same: ['month', 'total'])
+  }
+
+  test(name: 'two csv values are equal when their cells are') {
+    tight: csv = 'a,b'
+    quoted: csv = '"a","b"'
+    expect($tight == $quoted, same: true)
+  }
+}
+
+describe(name: 'Reading a csv') {
+  test(name: 'headers are the first line') {
+    expect($prices.headers, same: ['fruit', 'price'])
+  }
+
+  test(name: 'rows are maps keyed by the header line') {
+    expect(
+      $prices->rows(),
+      same: [{ fruit: 'apple', price: '3' }, { fruit: 'plum', price: '5' }]
+    )
+  }
+
+  test(name: 'not header gives every line as a list of cells') {
+    expect($readings->rows(not header), same: [['387'], ['942'], ['945']])
+  }
+
+  test(name: 'as: a type turns each row into a record') {
+    rows = $prices->rows(as: Price)
+    expect($rows->last().price, same: 5)
+  }
+
+  test(name: 'a column by its header name') {
+    expect($prices->column('fruit'), same: ['apple', 'plum'])
+  }
+
+  test(name: 'a column by its position, with no header line') {
+    expect($readings->column(0, not header), same: ['387', '942', '945'])
+    expect($readings->column(0, not header, as: int[])->sum(), same: 2274)
+  }
+}
+
+describe(name: 'Mistakes reading a csv') {
+  test(name: 'a header name that is not there lists the headers') {
+    expect_error(
+      type: Argument,
+      contains: "The csv has no column 'cost'. Its headers are: fruit, price."
+    ) {
+      echo $prices->column('cost')
+    }
+  }
+
+  test(name: 'a name needs a header line') {
+    expect_error(type: Argument, contains: 'Use its position from 0') {
+      echo $readings->column('reading', not header)
+    }
+  }
+
+  test(name: 'a position past the last cell') {
+    expect_error(
+      type: Format,
+      contains: 'Line 2 of the csv has 2 cells, so it has no column 4.'
+    ) {
+      echo $prices->column(4)
+    }
+  }
+}
+
+describe(name: 'Saving a csv') {
+  test(name: 'save adds .csv and writes the text') {
+    expect(@with_temp_folder(@saved_fruit), same: 'apple')
+  }
+}

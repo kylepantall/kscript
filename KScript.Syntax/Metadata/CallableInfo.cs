@@ -77,8 +77,9 @@ namespace KScript.Metadata
         /// How a bare word given for it is read as text: "handle" (<c>@kyle</c> too), "word" or "slash" for a native
         /// type written without quotes, or null when a bare word is a name. A port's values are numbers, so a bare word
         /// there is a name.
+        /// A type parameter (<c>as: int</c>) reads a bare word as the type's name.
         /// </summary>
-        public string RawText => Type == "word" ? "word" : NativeTypes.Get(Type) is { TakesBareWords: true } native ? native.RawKind : null;
+        public string RawText => Type is "word" or KType.Type ? "word" : NativeTypes.Get(Type) is { TakesBareWords: true } native ? native.RawKind : null;
 
         /// <summary>
         /// Declared <c>string(min: 1)</c>: text with something in it. The binder refuses null, a value that isn't text,

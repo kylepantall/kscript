@@ -49,6 +49,9 @@ namespace KScript.Language.Analysis
                         return;
                     }
                     if (literal.FenceTag == null) CheckTextIsNotATemplate(literal, region, scope);
+                    // A ```csv block is a csv value, so a line that doesn't read is an error where it is written, as the run says.
+                    if (StringBlock.ValueType(literal.FenceTag) == KType.Csv && KScript.Runtime.Csv.Problem(literal.Value, out int csvLine) is string csv)
+                        Report(FenceLine(region.Source.ToSource(literal.Span), csvLine), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This ```csv block isn't csv: {csv}.");
                     if (literal.Kind == LiteralKind.String && literal.FenceTag == null && region.Kind != RegionKind.Template) CheckPlainTextQuotes(region.Source.ToSource(literal.Span));
                     return;
 
@@ -1242,6 +1245,24 @@ namespace KScript.Language.Analysis
         /// <c>->json()</c> reads JSON text, so a value that isn't text is pointed at <c>->to_json()</c> instead.
         /// </summary>
         /// <summary>The types a fence makes: Markdown, LaTeX and other formatted source. Nothing else has them.</summary>
+        /// <summary>The source of a fence's line <paramref name="line"/> (from 1, the line after the opening ```), without its indent.</summary>
+        private TextSpan FenceLine(TextSpan fence, int line)
+        {
+            string text = source.Text;
+            int start = fence.Start;
+            for (int i = 0; i < line; i++)
+            {
+                int next = text.IndexOf('\n', start, fence.End - start);
+                if (next < 0) return fence;
+                start = next + 1;
+            }
+            while (start < fence.End && text[start] is ' ' or '\t') start++;
+            int end = text.IndexOf('\n', start, fence.End - start);
+            end = end < 0 ? fence.End : end;
+            if (end > start && text[end - 1] == '\r') end--;
+            return end > start ? TextSpan.FromBounds(start, end) : fence;
+        }
+
         private static bool IsFenceType(string type) => type is KType.Markdown or KType.Latex or KType.FormattedFile;
 
         private static string ToStringHint(CallableInfo method, string type, string arrow, string name)

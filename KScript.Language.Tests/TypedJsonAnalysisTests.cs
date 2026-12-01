@@ -118,7 +118,7 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(Repo)\" />", "Repo")]
         [InlineData("<let name=\"r\" value=\"'{}' |> json(as: Repo)\" />", "Repo")]
-        [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'Repo[]')\" />", "Repo[]")]
+        [InlineData("<let name=\"r\" value=\"'[]'->json(as: Repo[])\" />", "Repo[]")]
         [InlineData("<let name=\"r\" value=\"'[]'->json(as: 'int[][]?')\" />", "int[][]")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: User)\" />", "User")]
         [InlineData("<let name=\"r\" value=\"'{}'->json(as: 'Nope')\" />", "any")]

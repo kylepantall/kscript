@@ -482,6 +482,9 @@ namespace KScript.Runtime
             if (node is BinaryNode or MemberNode && CompoundLiteral(node, scope, ctx) is Func<object> compound) return compound();
             switch (node)
             {
+                case LiteralNode { FenceTag: not null } fence when StringBlock.ValueType(fence.FenceTag) == KType.Csv:
+                    return CsvBlock(fence.Value);
+
                 case LiteralNode { FenceTag: not null } fence:
                     return new FencedFile(fence.FenceTag, fence.Value);
 
@@ -1571,6 +1574,13 @@ namespace KScript.Runtime
         }
 
         /// <summary>A regex, email, UUID, URL, slash path or duration written without quotes. One that isn't valid fails at the literal.</summary>
+        /// <summary>A <c>```csv</c> block: a csv value, or an error when a line doesn't read as CSV.</summary>
+        private static object CsvBlock(string text)
+        {
+            (object value, string reason) = NativeTypeRegistry.Get(KType.Csv).Parse(text);
+            return value ?? throw new KScriptException($"This ```csv block isn't csv: {reason}.", ErrorTypes.Format);
+        }
+
         private object TypedLiteral(LiteralNode lit, Scope scope, EvalContext ctx)
         {
             string type = LiteralKinds.TypeName(lit.Kind);

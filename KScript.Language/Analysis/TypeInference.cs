@@ -763,7 +763,8 @@ namespace KScript.Language.Analysis
                 return TypeShape.Unknown;
             }
             CallableInfo method = methods.FirstOrDefault(m => args.Count >= m.MinArgs && args.Count <= m.MaxArgs) ?? methods.FirstOrDefault();
-            if (args.Count > 0 && MappedShape(method, args, 0, null, region) is TypeShape mapped)
+            // ->rows(as: Price) gives a list, so each item is a Price.
+            if (args.Count > 0 && MappedShape(method, args, 0, method?.ReturnType == KType.List ? new TypeShape(KType.List) : null, region) is TypeShape mapped)
             {
                 return mapped;
             }

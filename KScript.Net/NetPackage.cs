@@ -135,7 +135,7 @@ namespace KScript.Net
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
-            ("json", "as?: type", "The body read as JSON. With as: a <type> (or 'Repo[]'), the data is checked and turned into records; a list is mapped item by item.", KType.Any),
+            ("json", "as?: type", "The body read as JSON. With as: a type (Repo, or Repo[] for a list), the data is checked and turned into records; a list is mapped item by item.", KType.Any),
             ("header", "name", "One response header (or null). For a header sent more than once, such as Set-Cookie, the first; .headers has them all.", KType.String),
             ("check", "", "Throws a Network error unless the status is 2xx; otherwise returns the response.", KType.Response),
         };

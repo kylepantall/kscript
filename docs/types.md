@@ -55,6 +55,7 @@ A native value is still text, and it compares equal to the same text once tidied
 | `base64` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `jwt` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `json` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
+| `csv` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `phone` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `country` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
 | `currency` | `contains`, `starts_with`, `ends_with`, `index_of`, `count`, `slice`, `matches`, `truncate`, `pad`, `escape`, `url_encode`, `markdown_escape`, `json` |
@@ -146,6 +147,7 @@ echo "{ $pay } { $pay.brand }"
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
 | `json` | Text that holds valid JSON. | | `->json()` |
+| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->rows(header?, as?)`, `->column(at, header?, as?)`, `->save(path)` |
 
 ### People and places
 
@@ -438,6 +440,76 @@ echo ./reports + 'may/summary.pdf'
 | `+ 'name'` | The path with more names added after a `/`: `./reports + 'may'` is `./reports/may`. |
 
 To find out about the file itself (its size, when it changed, whether it is there), use `@file(./reports/may/summary.pdf)`, `@exists(...)` and `@is_folder(...)`.
+
+## CSV
+
+A `csv` value is text that holds valid CSV: rows of cells split by commas, one row per line. Write it as a ```` ```csv ```` block, or give a variable the `csv` type and quoted text. Either way, a line that doesn't read as CSV (a quote that never closes, say) is an error where it is written, in the editor and when the script runs.
+
+````kscript
+const prices = ```csv
+  fruit,price
+  apple,3
+  plum,5
+  ```
+
+totals: csv = 'month,total'
+````
+
+The first line usually names the columns. `.headers` reads them:
+
+```kscript
+echo $prices.headers // ['fruit', 'price']: the first line names the columns
+```
+
+### Reading the rows
+
+`->rows()` gives each row as a map, keyed by the header line. When there is no header, say so with the `not header` flag, and each row is a list of its cells instead:
+
+```kscript
+echo $prices->rows()->first().fruit // 'apple': the header line names each row's keys
+echo $prices->rows(not header)->count() // 3: without a header, the first line is a row too
+```
+
+Every cell is text, as it is in the file. Give `as:` a type and each row is checked and turned into a record of it, with its cells turned into the field types:
+
+```kscript
+type Price {
+  fruit: string
+  price: int
+}
+
+cheapest = $prices->rows(as: Price)->min(by: fn(row) => $row.price)
+echo $cheapest.fruit // 'apple': 3 is the lowest price
+```
+
+### Reading one column
+
+`->column()` gives one column's cells, top to bottom: by its header name, or by its position counting from 0. Puzzle input and readings often have one number per line and no header, so the first line is a row too:
+
+````kscript
+const readings = ```csv
+  387
+  942
+  945
+  ```
+
+echo $prices->column('price') // ['3', '5']: the cells under the price header
+echo $readings->column(0, not header, as: int[])->sum() // 2274: the three readings added up
+````
+
+### It isn't a file
+
+`@read_csv` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read_csv($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
+
+```kscript
+echo $prices->rows() // the rows, read from the text itself
+```
+
+`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read_csv` reads that file back:
+
+```kscript
+$prices->save('prices') // writes prices.csv
+```
 
 ## Date formats
 
