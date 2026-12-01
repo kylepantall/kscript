@@ -22,6 +22,18 @@ describe(name: 'Expression operators') {
     expect($amount % 0, throws: Math)
   }
 
+  test(name: 'remainder keeps the left sign and mod wraps round like a clock') {
+    hour = 9 - 12
+    expect($hour % 24, same: -3)
+    expect($hour %% 24, same: 21)
+    expect(10 %% 9, same: 1)
+    expect(-1 %% -5, same: -1)
+    expect($hour %% 0, throws: Math)
+    hour %%= 12
+    expect($hour, same: 9)
+    expect(-15m %% 1h, same: 45m)
+  }
+
   test(name: 'membership checks items in a list, keys in a map and substrings in text') {
     colors = { accent: 'blue', border: 'grey' }
     expect('07' in [5, 7, 9], same: true)

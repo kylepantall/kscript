@@ -152,8 +152,8 @@ fn neighbours(grid: string[], x: int, y: int, wrap = true) {
         nx = $x + $dx
         ny = $y + $dy
         if $wrap {
-          nx = ($nx + $w) % $w
-          ny = ($ny + $h) % $h
+          nx = $nx %% $w
+          ny = $ny %% $h
         }
         if $nx >= 0 and $ny >= 0 and $nx < $w and $ny < $h and $grid[$ny][$nx] == $alive_cell {
           count += 1
@@ -180,7 +180,7 @@ fn next_generation(grid: string[], wrap = true) {
     $row->chars()->map(fn(c) => $c == $alive_cell ? 1 : 0))
   none = (0..$w)->map(fn(_x) => 0)
   row_at = fn(y) =>
-    $wrap ? $ones[($y + $h) % $h] : ($y >= 0 and $y < $h ? $ones[$y] : $none)
+    $wrap ? $ones[$y %% $h] : ($y >= 0 and $y < $h ? $ones[$y] : $none)
   return (0..$h)
     ->map(fn(y) => @next_row(
       above: $row_at($y - 1),
@@ -195,7 +195,7 @@ fn next_generation(grid: string[], wrap = true) {
 fn next_row(above: number[], row: number[], below: number[], w: int, wrap: bool) {
   sums = (0..$w)->map(fn(x) => $above[$x] + $row[$x] + $below[$x])
   sum_at = fn(x) =>
-    $wrap ? $sums[($x + $w) % $w] : ($x >= 0 and $x < $w ? $sums[$x] : 0)
+    $wrap ? $sums[$x %% $w] : ($x >= 0 and $x < $w ? $sums[$x] : 0)
   return (0..$w)->map(fn(x) =>
     @next_state(
       alive: $row[$x] == 1,

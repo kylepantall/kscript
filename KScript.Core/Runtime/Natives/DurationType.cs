@@ -54,6 +54,7 @@ namespace KScript.Runtime
              .Binary("/", D, N, D, "The length split into equal parts: 1h / 4 is 15m.", (a, b) => Of(Fixed(a, "/") / Divisor((double)b)))
              .Binary("/", D, D, N, "How many times the second length fits in the first: 1h / 15m is 4.", (a, b) => Fixed(a, "/") / Divisor(Fixed(b, "/")))
              .Binary("%", D, D, D, "What is left over after the second length fits in the first as many times as it can: 1h10m % 30m is 10m.", (a, b) => Of(Fixed(a, "%") % Divisor(Fixed(b, "%"))))
+             .Binary("%%", D, D, D, "Where the first length lands on a clock of the second, wrapping round: -15m %% 1h is 45m.", (a, b) => Of(Interpreter.Mod(Fixed(a, "%%"), Divisor(Fixed(b, "%%")))))
              .Binary("+", T, D, T, "The date this long after: @now() + 1h, @today() + 1mo.", (a, b) => Move((DateTime)a, b, 1))
              .Binary("+", D, T, T, "The date this long after: 1h + @now().", (a, b) => Move((DateTime)b, a, 1))
              .Binary("-", T, D, T, "The date this long before: @now() - 1d, @today() - 1y.", (a, b) => Move((DateTime)a, b, -1))
