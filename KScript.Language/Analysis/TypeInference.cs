@@ -8,7 +8,11 @@ namespace KScript.Language.Analysis
     /// <summary>Works out the shape of an expression's value from the source (literals, declarations, return types).</summary>
     public sealed class TypeInference
     {
-        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without" };
+        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
+            "most_common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at", "transpose" };
+
+        /// <summary>List methods that give lists of the receiver's items: [1, 2, 3]->combinations(2) is a number[][].</summary>
+        private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window" };
         private static readonly HashSet<string> ItemListMethods = new HashSet<string> { "first", "last", "find", "max", "min", "pop", "latest" };
 
         private readonly LanguageCatalog catalog;
@@ -646,6 +650,10 @@ namespace KScript.Language.Analysis
                 {
                     return receiver.RefinementBase ?? receiver;
                 }
+                if (ListOfListMethods.Contains(method.Name))
+                {
+                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver };
+                }
                 if (ItemListMethods.Contains(method.Name))
                 {
                     return receiver.Element ?? TypeShape.Unknown;
@@ -706,6 +714,10 @@ namespace KScript.Language.Analysis
                 if (SameShapeListMethods.Contains(name))
                 {
                     return receiver.RefinementBase ?? receiver;
+                }
+                if (ListOfListMethods.Contains(name))
+                {
+                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver };
                 }
                 if (ItemListMethods.Contains(name))
                 {

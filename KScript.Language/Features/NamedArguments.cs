@@ -329,6 +329,30 @@ namespace KScript.Language.Features
                 items.AddRange(ParameterValueItems(analysis, signature, index, replace).Where(item => seen.Add("=" + item.Label)));
             }
 
+            // A callback in its place (->reduce(fn(total, item), initial?)): offer the function itself, with its parameters named.
+            foreach (SignatureInfo signature in signatures)
+            {
+                int index = positional;
+                if (index >= signature.Parameters.Count) continue;
+                string label = signature.Parameters[index].Label;
+                if (!label.StartsWith("fn(", StringComparison.Ordinal) || !seen.Add("fn" + label)) continue;
+                KScript.Metadata.Signature callback = KScript.Metadata.Signature.Parse(label.Substring(3, label.LastIndexOf(')') - 3));
+                List<string> names = callback.Parameters.Where(x => !x.Optional).Select(x => x.Name).ToList();
+                string written = $"fn({string.Join(", ", names)}) =>";
+                items.Add(new CompletionItem
+                {
+                    Label = written,
+                    Kind = CompletionKind.Snippet,
+                    Detail = label,
+                    Documentation = $"The function `{signature.Label}` calls, as `{label}`.",
+                    InsertText = "fn(" + string.Join(", ", names.Select((n, i) => "${" + (i + 1) + ":" + n + "}")) + ") => $0",
+                    IsSnippet = true,
+                    ReplaceSpan = replace,
+                    FilterText = "fn",
+                    SortText = "000",
+                });
+            }
+
             // Yes/no parameters can be written as flags: recursive, not recursive.
             foreach (SignatureInfo signature in signatures.Where(sig => sig.Details != null))
             {
@@ -368,7 +392,8 @@ namespace KScript.Language.Features
                     bool filled = group < 0 && (groups == null ? i : Enumerable.Range(0, i).Count(j => groups[j] < 0)) < positional;
                     // Once one member of a group is written, the others aren't offered: the call takes one of them.
                     bool sibling = group >= 0 && Enumerable.Range(0, groups.Count).Any(j => j != i && groups[j] == group && named.Contains(ParameterName(signature.Parameters[j].Label)));
-                    if (name.Length == 0 || label.Split(':')[0].TrimEnd().EndsWith("...", StringComparison.Ordinal) || filled || sibling || named.Contains(name) || !seen.Add(name))
+                    // A callback (fn(item)) is passed in its place, never by name.
+                    if (name.Length == 0 || label.StartsWith("fn(", StringComparison.Ordinal) || label.Split(':')[0].TrimEnd().EndsWith("...", StringComparison.Ordinal) || filled || sibling || named.Contains(name) || !seen.Add(name))
                     {
                         continue;
                     }
