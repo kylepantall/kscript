@@ -196,6 +196,9 @@ namespace KScript.Language.Features
         {
             switch (node)
             {
+                case ChainNode chain:
+                    return chain.Links.Skip(1).Aggregate(Condition(chain.Links[0], parameter), (all, link) => Join("AND", all, Condition(link, parameter)));
+
                 case BinaryNode b when Operators.TryGetValue(b.Operator, out string op):
                     (string Text, int Rank) left = Condition(b.Left, parameter);
                     (string Text, int Rank) right = Condition(b.Right, parameter);

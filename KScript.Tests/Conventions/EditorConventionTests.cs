@@ -12,7 +12,7 @@ namespace KScript.Tests.Conventions;
 
 /// <summary>
 /// The .kscript editor grammar colours only what the language has: its operators and word operators are compared
-/// with the lexer's own lists, so the editor can't present <c>is</c>, <c>++</c> or <c>%=</c> as valid again, and
+/// with the lexer's own lists, so the editor can't present <c>is</c>, <c>++</c> or <c>&amp;&amp;</c> as valid again, and
 /// its strings escape only what the language escapes. Its word lists (statements, type names, duration units,
 /// rule words and fence languages) are compared with the <see cref="Lexicon"/> and the type tables.
 /// </summary>
@@ -96,7 +96,7 @@ public sealed class EditorConventionTests
         // && and || are read only to say "use and / or", so they are not.
         var notColoured = lexer.Where(op => op.Length > 1 && op is not ("&&" or "||")).Where(op => !coloured.Contains(op)).ToList();
         Assert.True(notColoured.Count == 0, "The grammar doesn't colour these operators: " + string.Join(" ", notColoured));
-        foreach (string gone in new[] { "++", "--", "%=", "&&", "||" }) Assert.DoesNotContain(gone, coloured);
+        foreach (string gone in new[] { "++", "--", "&&", "||" }) Assert.DoesNotContain(gone, coloured);
     }
 
     /// <summary>The comparison words of an XML script, where a raw &lt; can't be written. A .kscript file uses the symbols.</summary>

@@ -195,36 +195,26 @@ namespace KScript.Language.Formatting
             return edits.Apply(text);
         }
 
-        /// <summary>True at '=', '+=', '-=', '*=', '/=' or '??=' (not ==, =>, !=, &lt;= or &gt;=).</summary>
+        /// <summary>
+        /// True where an assignment the lexer reads starts (<c>= += ~/= **= ??=</c> and the rest of
+        /// <see cref="OperatorTable.Assignments"/>), not at the = of ==, =&gt;, &lt;= or inside a longer operator.
+        /// </summary>
         private static bool IsAssignment(string text, int i, out int length)
         {
             length = 0;
-            char c = text[i];
-            if (c == '?' && Peek(text, i + 1) == '?' && Peek(text, i + 2) == '=' && Peek(text, i + 3) != '=')
+            // Inside an operator that starts earlier: the = of +=, the / of ~/=.
+            for (int j = Math.Max(0, i - 2); j < i; j++)
             {
-                length = 3;
-                return true;
+                if (SymbolAt(text, j) is string earlier && j + earlier.Length > i) return false;
             }
-            if ((c == '+' || c == '-' || c == '*' || c == '/') && Peek(text, i + 1) == '=' && Peek(text, i + 2) != '=' && Peek(text, i + 2) != '>')
-            {
-                char before = Peek(text, i - 1);
-                if (before == c || before == '=' || before == '<' || before == '>' || before == '!') return false;
-                length = 2;
-                return true;
-            }
-            if (c == '=')
-            {
-                char before = Peek(text, i - 1), after = Peek(text, i + 1);
-                if (after == '=' || after == '>' || before == '=' || before == '!' || before == '<' || before == '>' || before == '+'
-                    || before == '-' || before == '*' || before == '/' || before == '?' || before == '%')
-                {
-                    return false;
-                }
-                length = 1;
-                return true;
-            }
-            return false;
+            if (SymbolAt(text, i) is not string op || !OperatorTable.Assignments.Contains(op)) return false;
+            length = op.Length;
+            return true;
         }
+
+        /// <summary>The longest operator the lexer reads at <paramref name="i"/>, or null.</summary>
+        private static string SymbolAt(string text, int i) =>
+            OperatorTable.Symbols.FirstOrDefault(symbol => i + symbol.Length <= text.Length && string.CompareOrdinal(text, i, symbol, 0, symbol.Length) == 0);
 
         /// <summary>The statement so far is an assignment target: a name with optional .field, [index] or : type, maybe after const.</summary>
         private static bool LooksLikeTarget(Scan s, int start, int op)
