@@ -112,6 +112,22 @@ namespace KScript.Language.Tests.Editor
             }
         }
 
+        /// <summary>Ranges with and without their end, in every spacing: clean, and hover shows where each one stops.</summary>
+        public static IEnumerable<EditorScenario> Ranges()
+        {
+            foreach ((string spacing, string b, string a) in Spacings)
+            {
+                string id = "op-range-" + spacing;
+                yield return Script($"{id}-inclusive-clean", $"for day in 1{b}..={a}$hours {{\n  echo $day\n}}‸", ReportsNoErrors());
+                yield return Script($"{id}-inclusive-hover", $"echo 1{b}‸..={a}10 step 3", Hovers("Here: 1 to 10, 4 values"));
+                yield return Script($"{id}-exclusive-hover", $"echo 1{b}‸..{a}10 step 3", Hovers("Here: 1 to 7, 3 values"));
+            }
+            foreach (EditorScenario split in Splits("..=", (left, right) => $"echo 1 {left} {right}‸ 10"))
+            {
+                yield return split;
+            }
+        }
+
         /// <summary>The checks particular operators add, beyond the generated matrix.</summary>
         public static IEnumerable<EditorScenario> Particular() => new[]
         {
@@ -157,6 +173,13 @@ namespace KScript.Language.Tests.Editor
             Script("op-chain-durations", "echo 0m < 90m <= 2h‸", ReportsNoErrors()),
             Script("op-chain-in", "echo $hours < 3 in [true]‸", ReportsNoErrors()),
             Script("op-chain-between-gone", "echo $minutes->betw‸een(1, 200)", ReportsError("1 <= $n <= 10")),
+            // ..= takes in the end; like .., it counts down when the end is below the start.
+            Script("op-range-hover-empty", "echo 5 ‸..= 1 step 1", Hovers("This range is empty")),
+            Script("op-range-hover-one", "echo 3 ‸..= 3", Hovers("Here: just 3")),
+            Script("op-range-hover-down", "echo 5 ‸..= 1", Hovers("Here: 5 to 1, 5 values")),
+            Script("op-range-hover-down-to-zero", "echo 1 ‸..= 0", Hovers("Here: 1 to 0, 2 values")),
+            Script("op-range-hover-fraction", "echo 0 ‸..= 1 step 0.1", Hovers("Here: 0 to 1, 11 values")),
+            Script("op-range-dates", "start = '2026-12-01'->to_date()\nweek = $start..=$start + 6d\necho $week->count()‸", ReportsNoErrors()),
             Script("op-minus-power-hover", "echo -$hours ‸** 2", Hovers("before a minus in front")),
         };
 

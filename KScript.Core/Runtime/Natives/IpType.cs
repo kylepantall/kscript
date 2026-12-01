@@ -45,7 +45,7 @@ namespace KScript.Runtime
             o.Binary("+", I, N, I, "The address this many places after: 10.0.0.1 + 5 is 10.0.0.6.", (a, b) => Move(a, Whole(b, "ip +")))
              .Binary("-", I, N, I, "The address this many places before: 10.0.0.6 - 5 is 10.0.0.1.", (a, b) => Move(a, -Whole(b, "ip -")))
              .Binary("-", I, I, N, "How many places the second address is before the first: 10.0.0.10 - 10.0.0.1 is 9.", (a, b) => (double)Distance(b, a))
-             .Range(I, N, "The addresses from the start up to (not including) the end, a step apart: $first..$last step 2. Without a step, every address.", AddressRange);
+             .Range(I, N, "The addresses from the start up to (not including) the end, a step apart: $first..$last step 2. Without a step, every address. $first..=$last takes in the last one.", AddressRange);
         }
 
         protected override void DeclareListMembers(NativeListMembers l)
@@ -142,12 +142,12 @@ namespace KScript.Runtime
             return Number(b) - Number(a);
         }
 
-        private static IEnumerable<object> AddressRange(object start, object end, object step)
+        private static IEnumerable<object> AddressRange(object start, object end, object step, bool inclusive)
         {
             BigInteger span = Distance(start, end);
             BigInteger by = step == null ? (span >= 0 ? BigInteger.One : BigInteger.MinusOne) : Whole(step, "a step of");
             if (by.IsZero) throw new KScriptException("A range can't have a step of 0.", ErrorTypes.Argument);
-            for (BigInteger at = 0; by > 0 ? at < span : at > span; at += by) yield return Move(start, at);
+            for (BigInteger at = 0; by > 0 ? (at < span || inclusive && at == span) : (at > span || inclusive && at == span); at += by) yield return Move(start, at);
         }
     }
 }

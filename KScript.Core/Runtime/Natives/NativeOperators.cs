@@ -76,9 +76,9 @@ namespace KScript.Runtime
         /// <summary>
         /// <c>start..end step s</c> walks values of <paramref name="itemType"/> (this type, or date when this type is
         /// the step), <paramref name="stepType"/> apart. <paramref name="run"/> gets the start, the end and the step
-        /// (null when none was written) and gives the values, end excluded, as for numbers.
+        /// (null when none was written) and whether the end is included (<c>..=</c>), and gives the values, as for numbers.
         /// </summary>
-        public NativeOperators Range(string itemType, string stepType, string summary, Func<object, object, object, IEnumerable<object>> run)
+        public NativeOperators Range(string itemType, string stepType, string summary, Func<object, object, object, bool, IEnumerable<object>> run)
         {
             if (itemType != owner.Name && stepType != owner.Name)
                 throw new ConventionException($"Native type {owner.Name} declares a range of {itemType} by {stepType}: either the values or the step is that type.");
@@ -87,7 +87,7 @@ namespace KScript.Runtime
             if (ranges.Any(r => r.Left == itemType))
                 throw new ConventionException($"Native type {owner.Name} declares ranges of {itemType} twice.");
             Require(summary, "a range");
-            ranges.Add(new NativeOperator("..", itemType, stepType, "list", run));
+            ranges.Add(new NativeOperator("..", itemType, stepType, "list", null) { Walk = run });
             infos.Add(new NativeOperatorInfo("..", itemType, stepType, itemType + "[]", summary, owner.Name));
             return this;
         }
@@ -139,5 +139,8 @@ namespace KScript.Runtime
 
         /// <summary>(left, right, extra): a range's extra is its step.</summary>
         public Func<object, object, object, object> Run { get; }
+
+        /// <summary>For a range: (start, end, step, end included) to the values.</summary>
+        public Func<object, object, object, bool, IEnumerable<object>> Walk { get; init; }
     }
 }
