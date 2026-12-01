@@ -19,7 +19,6 @@ namespace KScript.Runtime
                 ("list->scan", "[1, 2, 3, 4]->scan(fn(total, n) => $total + $n)"),
                 ("list->transpose", "[[1, 2, 3], [4, 5, 6]]->transpose()"),
                 ("list->rotate", "[1, 2, 3, 4]->rotate(1)"),
-                ("number->mod", "(-7)->mod(3)"),
                 ("string->numbers", "'x=-3, y=12'->numbers()"),
                 ("string->blocks", "('a' + @char_of(10) + @char_of(10) + 'b')->blocks()"),
                 ("string->grid", "('#.' + @char_of(10) + '.#')->grid()"),

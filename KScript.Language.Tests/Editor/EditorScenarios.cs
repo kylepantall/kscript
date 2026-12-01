@@ -246,6 +246,7 @@ namespace KScript.Language.Tests.Editor
         {
             const string Fruit = "fruit = ['apple', 'pear', 'apple', 'fig']\n";
             const string Rows = "rows = ['tea', 'milk', '', 'juice']\n";
+            const string Nums = "nums = [3, 7, 7, 9]\n";
             return new List<EditorScenario>
             {
                 Bare("common-signature", Fruit + "echo $fruit->common(‸)", SignatureShows("->common(count?: number, least?: bool, by?: fn(item))")),
@@ -258,6 +259,35 @@ namespace KScript.Language.Tests.Editor
                 Bare("split-on-a-dot-check", Rows + "gro‸ups = $rows->split(.is_empty())\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
                 Bare("split-on-a-function", Rows + "echo $rows->split(fn(row) => $ro‸w == '')", Hovers("param $row: string")),
                 Bare("dot-method-call-in-map", Rows + "si‸zes = $rows->map(.count())\necho $sizes", Expect.All(Hints(": number[]"), ReportsNothing())),
+                Bare("dot-in-split-offers-text-methods", Rows + "echo $rows->split(.‸)", ShowsAfterTyping(".", "is_empty", "is_blank", "count", "lines", "upper")),
+                Bare("dot-in-split-filters-while-typing", Rows + "echo $rows->split(.is_e‸)", ShowsFirst(null, "is_empty")),
+                Bare("dot-in-split-enter-writes-the-call", Rows + "echo $rows->split(.‸)", EnterWrites(".", "is_empty", "is_empty()")),
+                Bare("dot-in-map-offers-text-methods", Rows + "echo $rows->map(.‸)", ShowsAfterTyping(".", "lines", "upper", "count")),
+                Bare("dot-in-map-no-list-methods-on-text", Rows + "echo $rows->map(.‸)", Expect.All(NeverOffers("flatten"), NeverOffers("transpose"))),
+                Bare("dot-in-filter-on-numbers", "nums = [3, 7]\necho $nums->filter(.‸)", ShowsAfterTyping(".", "is_even", "is_odd")),
+                Bare("dot-in-sort-by-record-fields", "people = [{ name: 'Ada', age: 36 }]\necho $people->sort(by: .‸)", ShowsAfterTyping(".", "name", "age")),
+                Bare("dot-on-blocks-offers-text-methods", "text = 'a'\necho $text->blocks()->map(.‸)", ShowsAfterTyping(".", "lines", "numbers", "grid")),
+                Bare("dot-on-grid-rows-offers-list-methods", "text = 'a'\necho $text->grid()->map(.‸)", ShowsAfterTyping(".", "count", "join", "reverse")),
+                Bare("dot-chain-after-call", Rows + "echo $rows->map(.lines()->‸)", ShowsAfterTyping(">", "count", "join")),
+                Bare("dot-unknown-method-is-an-error", Rows + "echo $rows->map(.lnes‸())", Reports("KS5003", DiagnosticSeverity.Error, null)),
+                Bare("dot-field-on-text-is-an-error", Rows + "echo $rows->filter(.is_em‸pty)", ReportsCount(1)),
+                Bare("arrow-shorthand-hover-in-callback", Rows + "echo $rows->split(->is_em‸pty())", Hovers("is_empty")),
+                Bare("dot-field-hover-in-callback", "people = [{ name: 'Ada' }]\necho $people->map(.na‸me)", Hovers("name")),
+                Bare("lambda-method-hover", Rows + "echo $rows->map(fn(r) => $r->is_em‸pty())", Hovers("is_empty")),
+                Bare("dot-split-hover", Rows + "echo $rows->split(.is_em‸pty())", Hovers("is_empty")),
+                // The same with spaces around the dot and the brackets.
+                Bare("dot-in-split-space-after-bracket", Rows + "echo $rows->split( .‸)", ShowsAfterTyping(".", "is_empty", "count", "lines")),
+                Bare("dot-in-split-space-before-bracket", Rows + "echo $rows->split( .is_e‸ )", ShowsFirst(null, "is_empty")),
+                Bare("dot-in-map-space-and-chain", Rows + "echo $rows->map( .lines() )->‸", ShowsAfterTyping(">", "flatten", "count")),
+                Bare("dot-in-sort-by-space", "people = [{ name: 'Ada', age: 36 }]\necho $people->sort( by:  .‸ )", ShowsAfterTyping(".", "name", "age")),
+                Bare("dot-in-split-space-no-errors", Rows + "gro‸ups = $rows->split( .is_empty() )\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
+                Bare("dot-hover-with-spaces", Rows + "echo $rows->split( .is_em‸pty() )", Hovers("is_empty")),
+                Bare("callback-spaces-in-lambda-params", Nums + "echo $nums->map(fn( n , i ) => $n‸ * $i)", Expect.All(Hovers("param $n: number"), ReportsNothing())),
+                Bare("callback-spaces-too-many-params", Nums + "echo $nums->reduce( fn( total , item , o‸ ) => $total , 1 )",
+                    Reports("KS5005", DiagnosticSeverity.Error, "->reduce()'s function is called as fn(total, item), so it gets at most 2, but this one takes 3 parameters.")),
+                Bare("callback-spaces-offers-function", Nums + "echo $nums->reduce(  ‸)", ShowsFirst("(", "fn(total, item) =>")),
+                Bare("callback-spaces-by-name-error", Nums + "echo $nums->map( f‸n : fn(n) => $n )", Reports("KS5008", DiagnosticSeverity.Error, null)),
+                Bare("common-least-with-spaces", Fruit + "echo $fruit->common( 1 ,  lea‸ )", ShowsAfterTyping(null, "least")),
                 Bare("dot-method-call-in-filter", Rows + "echo $rows->filter(.is_em‸pty())->count()", ReportsNothing()),
             };
         }

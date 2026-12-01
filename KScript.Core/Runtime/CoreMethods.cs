@@ -495,11 +495,11 @@ namespace KScript.Runtime
             p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '), and new can use its groups as $1 or ${name}. With ignore_case, plain text matches in any case.", s, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Replace(S(t), c.Str(1)))
                 : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)));
-            p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", KType.List, (t, c) =>
+            p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", "string[]", (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
                 : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Cast<object>().ToList());
-            p.Method(s, "lines", "", "The lines of the text, as a list.", KType.List, (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
-            p.Method(s, "chars", "", "The characters, as a list.", KType.List, (t, c) => Characters(S(t)).Cast<object>().ToList());
+            p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
+            p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).Cast<object>().ToList());
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
                 (double)(c.Bool(2) ? S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)) : S(t).IndexOf(c.Str(0), CaseOf(c, 1))));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>
@@ -564,7 +564,7 @@ namespace KScript.Runtime
             // pattern is a regex (/^[a-z]+$/i, flags and all) or text holding one; either way a slow match stops after a second.
             p.Method(s, "matches", "pattern: regex", "True when the text matches a regular expression: ->matches(/^[a-z]+$/i).", KType.Bool, (t, c) =>
                 RegexValue.Run(RegexValue.From(c.Arg(0), "->matches()"), r => r.IsMatch(S(t))));
-            p.Method(s, "find_all", "pattern: regex", "Every match of a regular expression, as a list.", KType.List, (t, c) =>
+            p.Method(s, "find_all", "pattern: regex", "Every match of a regular expression, as a list.", "string[]", (t, c) =>
                 RegexValue.Run(RegexValue.From(c.Arg(0), "->find_all()"), r => r.Matches(S(t)).Select(m => (object)m.Value).ToList()));
         }
     }

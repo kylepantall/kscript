@@ -103,10 +103,16 @@ namespace KScript.Language.Features
         }
 
         /// <summary>The innermost expression node at a local index in a region.</summary>
+        /// <summary>
+        /// The smallest node at <paramref name="index"/>; of nodes with the same span (an argument, the item function
+        /// it holds and that function's body, as in ->split(.is_empty())), the innermost.
+        /// </summary>
         internal static ExprNode NodeAt(ExpressionRegion region, int index) =>
             region.Nodes.SelectMany(n => n.DescendantsAndSelf())
-                  .Where(n => n.Span.Start <= index && index <= n.Span.End)
-                  .OrderBy(n => n.Span.Length)
+                  .Select((n, order) => (n, order))
+                  .Where(x => x.n.Span.Start <= index && index <= x.n.Span.End)
+                  .OrderBy(x => x.n.Span.Length).ThenByDescending(x => x.order)
+                  .Select(x => x.n)
                   .FirstOrDefault();
 
         internal TypeShape InferAt(DocumentAnalysis analysis, ExpressionRegion region, ExprNode node) =>

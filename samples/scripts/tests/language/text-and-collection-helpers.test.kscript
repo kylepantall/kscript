@@ -151,7 +151,7 @@ describe(name: 'Collection helpers') {
     expect(@percentile([1, 2, 3, 4], 100), same: 4)
   }
 
-  test(name: 'numbers, blocks, grids, products, combinations, scan, transpose, rotate and mod') {
+  test(name: 'numbers, blocks, grids, products, combinations, scan, transpose, and rotate') {
     nl = @char_of(10)
     expect('x=-3, y=12 and 1-3: 4.5'->numbers(), same: [-3, 12, 1, 3, 4.5])
     expect(
@@ -172,8 +172,6 @@ describe(name: 'Collection helpers') {
     expect([[1, 2], [3, 4]]->transpose(), same: [[1, 3], [2, 4]])
     expect([1, 2, 3, 4]->rotate(1), same: [2, 3, 4, 1])
     expect([1, 2, 3, 4]->rotate(-1), same: [4, 1, 2, 3])
-    expect((-7)->mod(3), same: 2)
-    expect(7->mod(-3), same: -2)
     expect_error(type: Limit) {
       (1..20)->permutations()
     }

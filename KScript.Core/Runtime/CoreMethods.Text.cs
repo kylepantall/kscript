@@ -110,7 +110,7 @@ namespace KScript.Runtime
             });
 
             p.Method(s, "squish", "", "The text trimmed, with each run of spaces, tabs and line breaks inside made one space.", s, (t, c) => Spaces.Replace(S(t).Trim(), " "));
-            p.Method(s, "words", "", "The words in the text, as a list, without spaces or punctuation. Letters in any script count, and don't or well-known is one word.", KType.List, (t, c) =>
+            p.Method(s, "words", "", "The words in the text, as a list, without spaces or punctuation. Letters in any script count, and don't or well-known is one word.", "string[]", (t, c) =>
                 ReadableWords.Matches(S(t)).Select(m => (object)m.Value).ToList());
             p.Method(s, "wrap", "width: number", "The text with line breaks between words so no line is longer than width (unless one word is). Works well with @terminal_width().", s, (t, c) =>
             {

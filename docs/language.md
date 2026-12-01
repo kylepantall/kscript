@@ -802,17 +802,6 @@ echo $week->rotate(1)   // ['tue', 'wed', 'thu', 'mon'] because mon moves from t
 echo $week->rotate(-1)  // ['thu', 'mon', 'tue', 'wed'] because thu moves from the end to the front
 ```
 
-#### Wrapping round: mod
-
-`%` keeps the sign of the number on its left, so `-7 % 3` is `-1`. `->mod(by)` keeps the sign of `by` instead, which is what wrapping round a dial, a clock or the edge of a grid needs:
-
-```kscript
-echo -7 % 3          // -1 because % keeps the sign of -7
-echo (-7)->mod(3)    // 2 because -7 is 3 * -3 + 2, and mod keeps the sign of 3
-position = (2 - 5)->mod(12)
-echo $position       // 9 because going back 5 hours from 2 o'clock on a 12-hour dial lands on 9
-```
-
 ### Adding methods to a type: extend
 
 `extend` adds your own methods to a type, built-in or your own. Inside, each `fn` is a method, and `$this` is the value it is called on:

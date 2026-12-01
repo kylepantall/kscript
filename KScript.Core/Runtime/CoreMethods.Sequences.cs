@@ -20,14 +20,14 @@ namespace KScript.Runtime
         {
             string s = KType.String, l = KType.List, n = KType.Number;
 
-            p.Method(s, "numbers", "", "Every number in the text, in order, as numbers: 'x=-3, y=12'->numbers() is [-3, 12]. A minus makes a number negative unless a letter or digit comes right before it, so '1-3'->numbers() is [1, 3].", l, (t, c) =>
+            p.Method(s, "numbers", "", "Every number in the text, in order, as numbers: 'x=-3, y=12'->numbers() is [-3, 12]. A minus makes a number negative unless a letter or digit comes right before it, so '1-3'->numbers() is [1, 3].", "number[]", (t, c) =>
                 NumberInText.Matches(S(t)).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList());
-            p.Method(s, "blocks", "", "The parts of the text between blank lines, each trimmed of the line breaks around it: 'a\\nb\\n\\nc'->blocks() is ['a\\nb', 'c'].", l, (t, c) =>
+            p.Method(s, "blocks", "", "The parts of the text between blank lines, each trimmed of the line breaks around it: 'a\\nb\\n\\nc'->blocks() is ['a\\nb', 'c'].", "string[]", (t, c) =>
             {
                 string text = S(t).Replace("\r\n", "\n").Trim('\n');
                 return text.Length == 0 ? new List<object>() : BlankLines.Split(text).Select(b => (object)b.Trim('\n')).ToList();
             });
-            p.Method(s, "grid", "", "The text as rows of characters, one list per line, for maps and mazes: '#.\\n.#'->grid() is [['#', '.'], ['.', '#']]. A line break at the end adds no empty row. Read a cell with $grid[row][column].", l, (t, c) =>
+            p.Method(s, "grid", "", "The text as rows of characters, one list per line, for maps and mazes: '#.\\n.#'->grid() is [['#', '.'], ['.', '#']]. A line break at the end adds no empty row. Read a cell with $grid[row][column].", "string[][]", (t, c) =>
             {
                 string text = S(t).Replace("\r\n", "\n");
                 if (text.EndsWith('\n')) text = text.Substring(0, text.Length - 1);
@@ -104,30 +104,14 @@ namespace KScript.Runtime
             {
                 var items = L(t);
                 if (items.Count == 0) return new List<object>();
-                int shift = (int)FloorMod(c.Int(0), items.Count);
+                int shift = (int)WrapIndex(c.Int(0), items.Count);
                 return items.Skip(shift).Concat(items.Take(shift)).ToList();
             });
 
-            p.Method(n, "mod", "by: number", "The remainder after dividing by by, with the sign of by, so it never goes negative for a positive by: (-7)->mod(3) is 2, where -7 % 3 is -1. Good for wrapping round a dial or a grid.", n, (t, c) =>
-            {
-                double by = c.Num(0);
-                if (by == 0) throw c.Error("->mod() can't divide by 0.", ErrorTypes.Argument);
-                if (Values.Unwrap(t) is System.Numerics.BigInteger || Values.Unwrap(c.Arg(0)) is System.Numerics.BigInteger)
-                {
-                    WholeNumbers.TryWhole(t, out var p);
-                    if (!WholeNumbers.TryWhole(c.Arg(0), out var q)) throw c.Error("->mod() of a whole number this big needs a whole number to divide by.", ErrorTypes.Argument);
-                    var r = System.Numerics.BigInteger.Remainder(p, q);
-                    return WholeNumbers.Settle(!r.IsZero && (r.Sign < 0) != (q.Sign < 0) ? r + q : r);
-                }
-                return FloorMod(N(t), by);
-            });
         }
 
-        private static double FloorMod(double value, double by)
-        {
-            double r = value % by;
-            return r != 0 && (r < 0) != (by < 0) ? r + by : r;
-        }
+        /// <summary>The index wrapped into 0 up to count: -1 wraps to count - 1.</summary>
+        private static int WrapIndex(int index, int count) => (index % count + count) % count;
 
         private static double Choose(int n, int k)
         {
