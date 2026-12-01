@@ -380,6 +380,34 @@ namespace KScript.Runtime
             return result;
         }
 
+        /// <summary>->bits(and:|or:|xor:|shift:, invert): one bitwise step on a whole number, as a 64-bit signed integer.</summary>
+        private static double Bits(double number, CallContext c)
+        {
+            long Whole(double value, string what)
+            {
+                if (double.IsNaN(value) || value != Math.Floor(value) || Math.Abs(value) > 9007199254740992)
+                    throw c.Error($"->bits() works on whole numbers, but {what} is {Values.FormatNumber(value)}. Round it first: ->round().", ErrorTypes.Argument);
+                return (long)value;
+            }
+            long self = Whole(number, "the number");
+            string[] names = { "and", "or", "xor", "shift" };
+            object[] given = names.Select((name, i) => c.Arg(i, name)).ToArray();
+            bool flip = c.Arg(4, "invert") is true;
+            int count = given.Count(v => v != null) + (flip ? 1 : 0);
+            if (count == 0) throw c.Error("->bits() needs one of and:, or:, xor:, shift: or invert, as in 12->bits(and: 10).", ErrorTypes.Argument);
+            if (count > 1) throw c.Error("->bits() does one step at a time: call it again for the next, as in $flags->bits(and: 12)->bits(invert).", ErrorTypes.Argument);
+            if (flip) return ~self;
+            int which = Array.FindIndex(given, v => v != null);
+            long other = Whole(Values.ToNumber(given[which], names[which]), names[which] + ":");
+            return which switch
+            {
+                0 => self & other,
+                1 => self | other,
+                2 => self ^ other,
+                _ => other >= 64 || other <= -64 ? (other > 0 || self >= 0 ? 0 : -1) : other >= 0 ? self << (int)other : self >> (int)-other,
+            };
+        }
+
         private static void RegisterNumberMethods(PackageBuilder p)
         {
             string n = KType.Number;
@@ -389,6 +417,9 @@ namespace KScript.Runtime
             p.Method(n, "abs", "", "Without its sign.", n, (t, c) => Math.Abs(N(t)));
             p.Method(n, "min", "other: number", "The smaller of the two.", n, (t, c) => Math.Min(N(t), c.Num(0)));
             p.Method(n, "max", "other: number", "The larger of the two.", n, (t, c) => Math.Max(N(t), c.Num(0)));
+            p.Method(n, "bits", "and|or|xor|shift?: number, invert?: bool",
+                "Works on the number's bits, as a whole number: and: keeps the bits both have (12->bits(and: 10) is 8), or: the bits either has (15), xor: the bits only one has (6), shift: moves them left, or right when negative (1->bits(shift: 4) is 16), and invert flips every bit (5->bits(invert) is -6). One at a time.",
+                n, (t, c) => Bits(N(t), c));
             p.Method(n, "clamp", "min: number, max: number", "The number limited to min..max.", n, (t, c) =>
             {
                 double min = c.Num(0), max = c.Num(1);

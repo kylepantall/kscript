@@ -121,6 +121,22 @@ week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
 
 `^` isn't power in KScript (in C# and JavaScript it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
 
+Bits are worked on with one method, `->bits()`, rather than symbols, because `&` and `|` are so easily mistaken for `and` and `or`. It takes one step at a time, on whole numbers:
+
+```kscript
+read = 4
+write = 2
+permissions = 6              // read and write, because 4 + 2 is 6
+can_read = $permissions->bits(and: $read) == $read // true because 6 has the 4 bit
+with_run = $permissions->bits(or: 1)               // 7 because or: adds the 1 bit
+toggled = $permissions->bits(xor: $write)          // 4 because xor: flips the 2 bit off
+doubled = $permissions->bits(shift: 1)             // 12 because each bit moves one place left
+halved = $permissions->bits(shift: -1)             // 3 because a negative shift moves right
+flipped = $permissions->bits(invert)               // -7 because every bit flips
+```
+
+`&`, a single `|`, `<<` and `>>` between two values are errors that name the `->bits()` call to write, and `&` and `|` offer a fix that writes `and` or `or`, which is usually what was meant.
+
 `($hour + 24) % 24` was the old way to wrap a number round. [KS6021](errors.md#ks6021) suggests `$hour %% 24`, which also works for numbers below -24.
 
 `+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `%%=`, `**=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
