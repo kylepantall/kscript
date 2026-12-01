@@ -393,6 +393,32 @@ namespace KScript.Runtime
             return result;
         }
 
+        /// <summary>->bits(and:|or:|xor:|shift:, invert): one bitwise step on a whole number, as a 64-bit signed integer.</summary>
+        private static object Bits(object number, CallContext c)
+        {
+            System.Numerics.BigInteger Whole(object value, string what)
+            {
+                if (WholeNumbers.TryWhole(value, out System.Numerics.BigInteger whole)) return whole;
+                throw c.Error($"->bits() works on whole numbers, but {what} is {(value is double d ? Values.FormatNumber(d) : Values.Describe(value))}. Round it first: ->round().", ErrorTypes.Argument);
+            }
+            System.Numerics.BigInteger self = Whole(number, "the number");
+            string[] names = { "and", "or", "xor", "shift" };
+            object[] given = names.Select((name, i) => c.Arg(i, name)).ToArray();
+            bool flip = c.Arg(4, "invert") is true;
+            int count = given.Count(v => v != null) + (flip ? 1 : 0);
+            if (count == 0) throw c.Error("->bits() needs one of and:, or:, xor:, shift: or invert, as in 12->bits(and: 10).", ErrorTypes.Argument);
+            if (count > 1) throw c.Error("->bits() does one step at a time: call it again for the next, as in $flags->bits(and: 12)->bits(invert).", ErrorTypes.Argument);
+            if (flip) return WholeNumbers.Settle(~self);
+            int which = Array.FindIndex(given, v => v != null);
+            System.Numerics.BigInteger other = Whole(Values.Unwrap(given[which]), names[which] + ":");
+            if (which < 3) return WholeNumbers.Settle(which == 0 ? self & other : which == 1 ? self | other : self ^ other);
+            // Shifting right past every bit leaves 0, or -1 for a negative number; left past the limit stops with Limit.
+            if (other < 0) return WholeNumbers.Settle(-other > self.GetBitLength() ? (self.Sign < 0 ? -1 : 0) : self >> (int)-other);
+            if (self.IsZero) return 0.0;
+            if (other + self.GetBitLength() > WholeNumbers.MaxBits) return WholeNumbers.Settle(System.Numerics.BigInteger.One << (WholeNumbers.MaxBits + 1));
+            return WholeNumbers.Settle(self << (int)other);
+        }
+
         private static void RegisterNumberMethods(PackageBuilder p)
         {
             string n = KType.Number;
@@ -402,6 +428,9 @@ namespace KScript.Runtime
             p.Method(n, "abs", "", "Without its sign.", n, (t, c) => t is System.Numerics.BigInteger big ? WholeNumbers.Settle(System.Numerics.BigInteger.Abs(big)) : Math.Abs(N(t)));
             p.Method(n, "min", "other: number", "The smaller of the two.", n, (t, c) => Math.Min(N(t), c.Num(0)));
             p.Method(n, "max", "other: number", "The larger of the two.", n, (t, c) => Math.Max(N(t), c.Num(0)));
+            p.Method(n, "bits", "and|or|xor|shift?: number, invert?: bool",
+                "Works on the number's bits, as a whole number: and: keeps the bits both have (12->bits(and: 10) is 8), or: the bits either has (15), xor: the bits only one has (6), shift: moves them left, or right when negative (1->bits(shift: 4) is 16), and invert flips every bit (5->bits(invert) is -6). One at a time.",
+                n, (t, c) => Bits(Values.Unwrap(t), c));
             p.Method(n, "clamp", "min: number, max: number", "The number limited to min..max.", n, (t, c) =>
             {
                 double min = c.Num(0), max = c.Num(1);

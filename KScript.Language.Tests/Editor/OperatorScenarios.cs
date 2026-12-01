@@ -128,6 +128,24 @@ namespace KScript.Language.Tests.Editor
             }
         }
 
+        /// <summary>
+        /// Operators from other languages, in every spacing: each is an error that names what KScript writes, with a
+        /// fix where one word replaces it. Also ->bits() itself: completion, hover and its errors.
+        /// </summary>
+        public static IEnumerable<EditorScenario> Foreign()
+        {
+            foreach ((string spacing, string b, string a) in Spacings.Where(s => !s.After.Contains('\n')))
+            {
+                string id = "op-foreign-" + spacing;
+                yield return Script($"{id}-and", $"echo $minutes{b}&‸{a}$hours", Expect.All(ReportsError("'&' isn't an operator in KScript"), Offers("Change to and")));
+                yield return Script($"{id}-or", $"echo $minutes{b}|‸{a}$hours", Expect.All(ReportsError("'|' isn't an operator between two values"), Offers("Change to or")));
+                yield return Script($"{id}-shift-left", $"echo $minutes{b}<<‸{a}2", ReportsError("Move the bits left with $a->bits(shift: 2)"));
+                yield return Script($"{id}-shift-right", $"echo $minutes{b}>>‸{a}2", ReportsError("Move the bits right with $a->bits(shift: -2)"));
+                yield return Script($"{id}-caret", $"echo $minutes{b}^‸{a}2", Expect.All(ReportsError("bits(xor: $b)"), Offers("Change to **")));
+                yield return Script($"{id}-and-assigned", $"mask = $minutes{b}&‸{a}$hours\necho $mask", ReportsError("'&' isn't an operator in KScript"));
+            }
+        }
+
         /// <summary>The checks particular operators add, beyond the generated matrix.</summary>
         public static IEnumerable<EditorScenario> Particular() => new[]
         {
@@ -180,6 +198,13 @@ namespace KScript.Language.Tests.Editor
             Script("op-range-hover-down-to-zero", "echo 1 ‸..= 0", Hovers("Here: 1 to 0, 2 values")),
             Script("op-range-hover-fraction", "echo 0 ‸..= 1 step 0.1", Hovers("Here: 0 to 1, 11 values")),
             Script("op-range-dates", "start = '2026-12-01'->to_date()\nweek = $start..=$start + 6d\necho $week->count()‸", ReportsNoErrors()),
+            // ->bits(): one step on a whole number's bits.
+            Script("op-bits-clean", "mask = $minutes->bits(and: 12)\nflags = $mask->bits(shift: -2)->bits(invert)\necho $flags‸", ReportsNoErrors()),
+            Script("op-bits-completes", "echo $minutes->bi‸", ShowsAfterTyping(null, "bits")),
+            Script("op-bits-hover", "echo $minutes->bi‸ts(and: 12)", Hovers("keeps the bits both have")),
+            Script("op-bits-two-of-group", "echo $minutes->bits(and: 1, or: 2)‸", ReportsError()),
+            Script("op-bits-pipe-still-works", "echo [3, 1]->sort() |> join(', ')‸", ReportsNoErrors()),
+            Script("op-bits-or-word", "echo $minutes > 1 or $hours > 1‸", ReportsNoErrors()),
             Script("op-minus-power-hover", "echo -$hours ‸** 2", Hovers("before a minus in front")),
         };
 
