@@ -84,7 +84,8 @@ namespace KScript.Language.Tests
         {
             Assert.Contains(Complete("fn show() { e‸ }"), i => i.Label == "echo");
             Assert.Contains(Complete("fn show() {\n  ‸\n}"), i => i.Label == "return");
-            Assert.Contains(Complete("fn show() {\n  if true {‸}\n}", trigger: "{"), i => i.Label == "echo");
+            // Typing a block's own brace leaves Enter for a new line (OpeningBraceScenarios checks every block and spacing).
+            Assert.Empty(Complete("fn show() {\n  if true {‸}\n}", trigger: "{"));
             Assert.Contains(Complete("fn show() {\n  echo \"value {‸}\"\n}", trigger: "{"), i => i.Label == "@now");
         }
 
