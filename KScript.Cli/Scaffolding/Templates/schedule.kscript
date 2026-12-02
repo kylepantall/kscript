@@ -6,7 +6,7 @@ usage: <task> [--every 1h | --cron "0 3 * * *"]
 --cron: When it runs instead, as a cron schedule, such as "0 3 * * *" for 03:00 each day
 example: kscript make schedule prune-sessions --every 1h
 example: kscript make schedule nightly-report --cron "0 3 * * *"
-checks: every=duration
+$checks: every=duration
 to: {{ paths.project }}/schedule{{ ext }}
 hint: kscript schedule list shows the tasks and their next run; kscript schedule work runs them (or kscript serve --with-scheduler). Add more with Task(...) lines, each with a job: or run:.
 ---

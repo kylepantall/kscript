@@ -18,10 +18,10 @@ What is left as a warning is style, not spelling: an `else` after a `return` (KS
 | Before | Now | |
 | --- | --- | --- |
 | `Section(title: Results)` | `Section(title: "Results")`: text in an argument goes in quotes, and a bare word is a name | fix (KS6009) |
-| `Button(on_click: "count += 1")` | `Button(on_click: count += 1)`, or `on_click: { count += 1 }`: double quotes always make text | |
+| `Button(on_click: "count += 1")` | `Button(on_click: $count += 1)`, or `on_click: { $count += 1 }`: double quotes always make text | |
 | `'Hello $name'` | `"Hello { $name }"`: double quotes evaluate expressions in braces. Single quotes keep text as written | |
-| `route = "/users/{id}"`, `"\d{3}"`, `"a { color: red }"` | `'/users/{id}'`, `'\d{3}'`, `'a { color: red }'`, or doubled braces (`"/users/{{id}}"`): a `{ }` in double quotes always holds an expression, whatever it opens with, so `"{ User->count() } users"` and `"{ 1 + 2 }"` fill in | |
-| `$total = 3`, `$total += 1` | `total = 3`, `total += 1`: a name being set has no `$` | fix (KS6010) |
+| `$route = "/users/{id}"`, `"\d{3}"`, `"a { color: red }"` | `'/users/{id}'`, `'\d{3}'`, `'a { color: red }'`, or doubled braces (`"/users/{{id}}"`): a `{ }` in double quotes always holds an expression, whatever it opens with, so `"{ User->count() } users"` and `"{ 1 + 2 }"` fill in | |
+| `total = 3`, `total += 1`, `const tax = 0.2` | `$total = 3`, `$total += 1`, `const $tax = 0.2`: a variable has its `$` where it is set, too | fix (KS6010) |
 | `fn($n) => $n * 2` | `fn(n) => $n * 2` | fix (KS6010) |
 | `numbered: no`, `new_page: yes` | `numbered: false`, `new_page: true` (or the flag on its own: `new_page`) | fix (KS6011) |
 | `spawn(fn: job)`, `tools: lookup` | `spawn(fn: @job)`, `tools: [@lookup]`: a function is named as `@name` | fix (KS6012) |
@@ -70,13 +70,13 @@ Migration {
   AddField(table: 'notes', name: 'guest_id', type: uuid, optional, references: 'guests', on_delete: cascade)
   Run {
     for row in @db('notes')->get() {
-      owner = $row.owner ?? ''
+      $owner = $row.owner ?? ''
       if $owner->starts_with('user:') {
         @db('notes')->where(id: $row.id)->update(user_id: $owner->replace('user:', '')->to_int())
         continue
       }
       if $owner->starts_with('guest:') {
-        guest = $owner->replace('guest:', '')
+        $guest = $owner->replace('guest:', '')
         if @db('guests')->where(id: $guest)->count() == 0 {
           @db('guests')->insert({ id: $guest, created_at: @now(), updated_at: @now() })
         }

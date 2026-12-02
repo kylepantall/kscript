@@ -6,13 +6,13 @@ import KScript.Test
 
 describe(name: 'A flag takes true or false') {
   test(name: 'least on its own is true, and not least is false') {
-    rolls = [4, 6, 6, 2, 6, 4]
+    $rolls = [4, 6, 6, 2, 6, 4]
     expect($rolls->common(1, least), same: [2])
     expect($rolls->common(1, not least), same: [6])
   }
 
   test(name: '{ } for a flag is a map, not true') {
-    rolls = [4, 6, 6]
+    $rolls = [4, 6, 6]
     expect_error(
       type: Type,
       contains: "The 'least' argument needs true or false, but this is a map."
@@ -22,7 +22,7 @@ describe(name: 'A flag takes true or false') {
   }
 
   test(name: 'a { } written over two lines is still a map') {
-    rolls = [4, 6, 6]
+    $rolls = [4, 6, 6]
     expect_error(
       type: Type,
       contains: 'write least on its own for true, or not least for false'
@@ -33,7 +33,7 @@ describe(name: 'A flag takes true or false') {
   }
 
   test(name: 'a number is not true or false') {
-    rolls = [4, 6, 6]
+    $rolls = [4, 6, 6]
     expect_error(
       type: Type,
       contains: "The 'least' argument needs true or false, but this is a number."
@@ -43,7 +43,7 @@ describe(name: 'A flag takes true or false') {
   }
 
   test(name: 'a function is not true or false') {
-    rolls = [4, 6, 6]
+    $rolls = [4, 6, 6]
     expect_error(
       type: Type,
       contains: "The 'least' argument needs true or false, but this is a function."
@@ -53,7 +53,7 @@ describe(name: 'A flag takes true or false') {
   }
 
   test(name: 'text that reads as true or false is converted') {
-    rolls = [4, 6, 6, 2]
+    $rolls = [4, 6, 6, 2]
     expect($rolls->common(1, least: 'yes'), same: [4])
   }
 }
@@ -104,7 +104,7 @@ describe(name: 'A number takes a number') {
 
 describe(name: 'A function takes a function') {
   test(name: 'fn => and a block that returns both work') {
-    words = ['fig', 'kiwi', 'plum']
+    $words = ['fig', 'kiwi', 'plum']
     expect($words->common(1, by: fn(word) => $word->count()), same: ['kiwi'])
     expect(
       $words->common(1, by: fn(word) {
@@ -151,15 +151,15 @@ describe(name: 'A function takes a function') {
       contains: "This fn block never returns a value, so it gives null each time it is called, and 'fn' uses what it gives."
     ) {
       echo ['fig']->map(fn(word) {
-        shouted = $word->upper()
+        $shouted = $word->upper()
       })
     }
   }
 
   test(name: 'each ignores what its block gives, so a block without return is fine') {
-    seen = 0
+    $seen = 0
     ['fig', 'kiwi']->each(fn(word) {
-      seen = $seen + 1
+      $seen = $seen + 1
     })
     expect($seen, same: 2)
   }
@@ -190,7 +190,7 @@ describe(name: 'A list takes a list') {
 
 describe(name: 'kscript check says the same as the run') {
   test(name: 'every mistake above is an error in the editor and in kscript check') {
-    messages = @check_script('argument-kinds.test.kscript')
+    $messages = @check_script('argument-kinds.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,
@@ -255,8 +255,8 @@ describe(name: 'kscript check says the same as the run') {
   }
 
   test(name: 'the right kinds are not reported') {
-    problems = @check_script('argument-kinds.test.kscript')
-    lines = $problems
+    $problems = @check_script('argument-kinds.test.kscript')
+    $lines = $problems
       ->filter(fn(problem) => $problem.severity == 'error')
       ->map(fn(problem) => $problem.line)
     // The first group's first test passes least and not least, lines 10 and 11.

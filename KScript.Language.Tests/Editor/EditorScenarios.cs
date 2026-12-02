@@ -76,19 +76,19 @@ namespace KScript.Language.Tests.Editor
             Script("dot-default-is-clean", "type Note {\n  status: Status = .draft‸\n}", ReportsNoErrors()),
             Script("dot-default-typo", "type Note {\n  status: Status = .drat‸\n}", Expect.All(ReportsError("Status has no 'drat'"), Offers("Change to draft"))),
             Script("dot-list-default-typo", "type Note {\n  seen: Status[] = [.draft, .archivd‸]\n}", ReportsError("Status has no 'archivd'")),
-            Script("dot-compare-typo", "s = Status.draft\necho $s == .publishd‸", ReportsError("Status has no 'publishd'")),
-            Script("dot-match-arm-typo", "s = Status.draft\nx = match $s {\n  .draft => 1\n  .archivd‸ => 2\n  _ => 3\n}\necho $x", ReportsError("Status has no 'archivd'")),
+            Script("dot-compare-typo", "$s = Status.draft\necho $s == .publishd‸", ReportsError("Status has no 'publishd'")),
+            Script("dot-match-arm-typo", "$s = Status.draft\n$x = match $s {\n  .draft => 1\n  .archivd‸ => 2\n  _ => 3\n}\necho $x", ReportsError("Status has no 'archivd'")),
             Script("dot-return-typo", "fn first(): Status => .drfat‸\necho @first()", ReportsError("Status has no 'drfat'")),
-            Script("dot-needs-a-type", "s = .draft‸\necho $s", Expect.All(ReportsError(".draft needs a type here"), Offers("Change to Status.draft"))),
+            Script("dot-needs-a-type", "$s = .draft‸\necho $s", Expect.All(ReportsError(".draft needs a type here"), Offers("Change to Status.draft"))),
             Script("dot-text-slot-needs-a-type", "fn shout(x: string) => $x\necho @shout(x: .draft‸)", ReportsError(".draft needs a type here")),
-            Script("dot-built-in-words-bare", "x = @known_folder(.downloads‸)\necho $x", Expect.All(ReportsError("without the dot"), Offers("Change to downloads"))),
+            Script("dot-built-in-words-bare", "$x = @known_folder(.downloads‸)\necho $x", Expect.All(ReportsError("without the dot"), Offers("Change to downloads"))),
             Script("dot-own-members-clean", DotNote + "  fn label() => .text->upper()‸\n  fn urgent() => .status == .published\n  fn add() {\n    .count += 1\n    .status = .archived\n  }\n  fn twice() {\n    .add()\n    .add()\n    return .count\n  }\n}", ReportsNoErrors()),
             Script("dot-own-field-missing", DotNote + "  fn label() => .titel‸\n}", ReportsError("Note has no field 'titel'")),
             Script("dot-own-assign-typo", DotNote + "  fn reset() {\n    .status = .drat‸\n  }\n}", ReportsError("Status has no 'drat'")),
             Script("dot-slot-first-in-a-method", DotMark + DotNote + "  fn marked() => @mark(s: .draft‸)\n}", Expect.All(ReportsNoErrors(), Hovers("Status.draft"))),
             Script("dot-record-when-the-slot-lacks-it", DotNote + "  fn current(): Status => .status‸\n}", ReportsNoErrors()),
             Script("dot-neither-slot-nor-record", DotMark + DotNote + "  fn marked() => @mark(s: .nope‸)\n}", ReportsError("Status has no 'nope'")),
-            Script("dot-item-function-is-clean", "people = [{ name: 'a', age: 3 }]\necho $people->sort(by: .age)->map(.name‸)", ReportsNoErrors()),
+            Script("dot-item-function-is-clean", "$people = [{ name: 'a', age: 3 }]\necho $people->sort(by: .age)->map(.name‸)", ReportsNoErrors()),
 
             // Suggestions after a leading dot.
             Script("dot-argument-offers-values", DotMark + "echo @mark(s: ‸)", ShowsAfterTyping(".", StatusValues)),
@@ -96,13 +96,13 @@ namespace KScript.Language.Tests.Editor
             Script("dot-argument-partial", DotMark + "echo @mark(s: .pu‸)", ShowsFirst(null, "published")),
             Script("dot-default-offers-values", "type Note {\n  status: Status = .‸\n}", CompletesOnly(StatusValues)),
             Script("dot-list-default-offers-values", "type Note {\n  seen: Status[] = [.draft, .‸]\n}", CompletesOnly(StatusValues)),
-            Script("dot-compare-offers-values", "s = Status.draft\necho $s == .‸", CompletesOnly(StatusValues)),
-            Script("dot-match-arm-offers-values", "s = Status.draft\nx = match $s {\n  .‸\n}\necho $x", CompletesOnly(StatusValues)),
+            Script("dot-compare-offers-values", "$s = Status.draft\necho $s == .‸", CompletesOnly(StatusValues)),
+            Script("dot-match-arm-offers-values", "$s = Status.draft\n$x = match $s {\n  .‸\n}\necho $x", CompletesOnly(StatusValues)),
             Script("dot-return-offers-values", "fn first(): Status => .‸\necho @first()", CompletesOnly(StatusValues)),
             Script("dot-own-members-offered", DotNote + "  fn label() => .‸\n}", Expect.All(Completes("text", "status", "count", "label"), CompletesNone("draft"))),
             Script("dot-own-field-in-statement", DotNote + "  fn add() {\n    .‸\n  }\n}", Completes("text", "status", "count", "add")),
             Script("dot-slot-wins-when-offering", DotMark + DotNote + "  fn marked() => @mark(s: .‸)\n}", CompletesOnly(StatusValues)),
-            Script("dot-item-fields-offered", "people = [{ name: 'a', age: 3 }]\necho $people->map(.‸)", Completes("name", "age")),
+            Script("dot-item-fields-offered", "$people = [{ name: 'a', age: 3 }]\necho $people->map(.‸)", Completes("name", "age")),
 
             // Inside its methods a record's fields are .name: the older spellings are errors with a fix.
             Script("own-field-dollar-retired", DotNote + "  fn label() => $text‸\n}", Expect.All(ReportsError("Write .text for the record's own field"), Offers("Change to .text"))),
@@ -132,28 +132,28 @@ namespace KScript.Language.Tests.Editor
             Script("dot-loop-in-a-method-offers-both", DotRows + DotNote + "  fn list(rows: Row[]) {\n    for row in $rows {\n      echo .‸\n    }\n  }\n}", Expect.All(ShowsFirst(null, "id"), Completes("id", "name", "text", "status", "list"))),
             Script("own-field-in-loop-with-the-same-name", DotRows + "type Board {\n  name: string\n\n  fn list(rows: Row[]) {\n    for row in $rows {\n      echo $name‸\n    }\n  }\n}", Expect.All(ReportsError("Write $this.name for the record's own field"), Offers("Change to $this.name"))),
             Script("own-field-in-loop-without-the-name", DotRows + DotNote + "  fn list(rows: Row[]) {\n    for row in $rows {\n      echo $text‸\n    }\n  }\n}", Offers("Change to .text")),
-            Script("dot-while-loop-has-no-item", "n = 0\nwhile $n < 3 {\n  echo .id‸\n  n += 1\n}", ReportsError("Write it on a value, such as $row.id")),
-            Script("dot-after-a-value-is-a-field", "s = Status.draft\necho $s == .draft\np = { name: 'a' }\necho $p.‸", CompletesNone("draft", "published")),
+            Script("dot-while-loop-has-no-item", "$n = 0\nwhile $n < 3 {\n  echo .id‸\n  $n += 1\n}", ReportsError("Write it on a value, such as $row.id")),
+            Script("dot-after-a-value-is-a-field", "$s = Status.draft\necho $s == .draft\n$p = { name: 'a' }\necho $p.‸", CompletesNone("draft", "published")),
         };
 
-        private const string DotRows = "type Tag {\n  label: string\n}\n\ntype Row {\n  id: int\n  name: string\n  tags: Tag[] = []\n}\n\nrows: Row[] = [Row(id: 1, name: 'a')]\n";
+        private const string DotRows = "type Tag {\n  label: string\n}\n\ntype Row {\n  id: int\n  name: string\n  tags: Tag[] = []\n}\n\n$rows: Row[] = [Row(id: 1, name: 'a')]\n";
         private const string DotMark = "fn mark(s: Status): string => $s\n";
         private const string DotNote = "type Note {\n  text: string = ''\n  status: Status = .draft\n  count: int = 0\n\n";
 
         /// <summary>Names from other files of the project: picking one writes its import (or uses an alias already there).</summary>
         private static IEnumerable<EditorScenario> ImportOnEnter() => new[]
         {
-            Bare("import-expression-offers", "fn f() {\n  s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", ImportStatus))),
+            Bare("import-expression-offers", "fn f() {\n  $s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", ImportStatus))),
             Bare("import-type-offers", "fn f(s: Sta‸) {\n}", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", ImportStatus))),
-            Bare("import-exact-preselected", "fn f() {\n  s = Status‸\n}", Expect.All(Preselects("Status"), PickAdds("Status", ImportStatus))),
-            Bare("import-dot-lists-words", "fn f() {\n  s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", ImportStatus))),
-            Bare("import-dot-partial-word", "fn f() {\n  s = Status.pu‸\n}", Expect.All(ShowsAfterTyping(null, "published"), PickAdds("published", ImportStatus))),
-            Bare("import-error-names-file", "fn f() {\n  s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
+            Bare("import-exact-preselected", "fn f() {\n  $s = Status‸\n}", Expect.All(Preselects("Status"), PickAdds("Status", ImportStatus))),
+            Bare("import-dot-lists-words", "fn f() {\n  $s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", ImportStatus))),
+            Bare("import-dot-partial-word", "fn f() {\n  $s = Status.pu‸\n}", Expect.All(ShowsAfterTyping(null, "published"), PickAdds("published", ImportStatus))),
+            Bare("import-error-names-file", "fn f() {\n  $s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
             Bare("import-type-error-names-file", "fn f(s: Status‸) {\n  echo $s\n}", Expect.All(ReportsError("Status is declared in types/status.kscript"), Offers("Import types/status.kscript"))),
-            Bare("import-alias-offers-member", ImportStatusAs + "fn f() {\n  s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "st.Status"), PickAddsNothing("st.Status"), CompletesNone("Status"))),
-            Bare("import-alias-error-says-alias", ImportStatusAs + "fn f() {\n  s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("imported as st: write st.Status"), Offers("Change to st.Status"))),
-            Bare("import-alias-never-imports-twice", ImportStatusAs + "fn f() {\n  s = Status‸.draft\n  echo $s\n}", NeverOffers("Import types/status.kscript")),
-            Bare("import-alias-dot-words", ImportStatusAs + "fn f() {\n  s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", "st.Status"))),
+            Bare("import-alias-offers-member", ImportStatusAs + "fn f() {\n  $s = Sta‸\n}", Expect.All(ShowsAfterTyping(null, "st.Status"), PickAddsNothing("st.Status"), CompletesNone("Status"))),
+            Bare("import-alias-error-says-alias", ImportStatusAs + "fn f() {\n  $s = Status‸.draft\n  echo $s\n}", Expect.All(ReportsError("imported as st: write st.Status"), Offers("Change to st.Status"))),
+            Bare("import-alias-never-imports-twice", ImportStatusAs + "fn f() {\n  $s = Status‸.draft\n  echo $s\n}", NeverOffers("Import types/status.kscript")),
+            Bare("import-alias-dot-words", ImportStatusAs + "fn f() {\n  $s = Status.‸\n}", Expect.All(ShowsAfterTyping(".", StatusValues), PickAdds("draft", "st.Status"))),
             Bare("import-plain-is-clean", ImportStatus + "\n\nfn f(): Status => Status.draft\necho @f()", ReportsNothing()),
             EnumColumnBare("import-migration-values-offers", "Sta‸", Expect.All(ShowsAfterTyping(null, "Status"), PickAdds("Status", "import \"../../types/status.kscript\""))),
             EnumColumnBare("import-migration-values-empty", "‸", ShowsAfterTyping(" ", "Status")),
@@ -173,25 +173,25 @@ namespace KScript.Language.Tests.Editor
             EnumColumn("enum-column-listed-default-quoted", "[draft, published, archived]", "'‸'", ShowsAfterTyping("'", StatusValues)),
 
             // Quoted values and the space after a separator.
-            Script("quoted-argument-shows-values", "fn mark(s: Status) => $s\nx = @mark(s: '‸')\necho $x", ShowsAfterTyping("'", StatusValues)),
-            Script("space-after-equals-shows-values", "s: Status = ‸\necho $s", ShowsAfterTyping(" ", StatusValues)),
-            Script("space-after-catch-shows-errors", "x = @files('.') catch ‸ => []\necho $x", ShowsAfterTyping(" ", "Validation", "FileNotFound")),
+            Script("quoted-argument-shows-values", "fn mark(s: Status) => $s\n$x = @mark(s: '‸')\necho $x", ShowsAfterTyping("'", StatusValues)),
+            Script("space-after-equals-shows-values", "$s: Status = ‸\necho $s", ShowsAfterTyping(" ", StatusValues)),
+            Script("space-after-catch-shows-errors", "$x = @files('.') catch ‸ => []\necho $x", ShowsAfterTyping(" ", "Validation", "FileNotFound")),
             Script("return-type-offers-types", "fn total(): ‸ => 1\necho @total()", ShowsFirst(null, "string", "int", "number", "bool", "date", "email")),
             S("field-types-common-first", Post, "  title: string(max: 200) = ''", "  title: ‸", ShowsFirst(null, "string", "int", "number", "bool", "date", "email")),
 
             // Names of fields, wherever an argument names them.
-            Script("replicate-except-offers-fields", "p = Post->find(1)\nx = $p->replicate(except: [‸])\necho $x", ShowsAfterTyping("[", "author", "title", "body")),
-            Script("replicate-except-checks-fields", "p = Post->find(1)\nx = $p->replicate(except: [titel‸])\necho $x", ReportsError("Post has no field 'titel'")),
-            Script("pick-offers-map-keys", "m = { a: 1, b: 2 }\nx = $m->pick([a, ‸])\necho $x", ShowsAfterTyping(" ", "b")),
-            Script("pluck-offers-item-keys", "people = [{ name: 'a', age: 1 }]\nx = $people->pluck(‸)\necho $x", ShowsAfterTyping("(", "name", "age")),
-            Script("fields-in-declared-order", "p = Post->find(1)\necho $p.‸", ShowsFirst(".", "author", "title", "body")),
+            Script("replicate-except-offers-fields", "$p = Post->find(1)\n$x = $p->replicate(except: [‸])\necho $x", ShowsAfterTyping("[", "author", "title", "body")),
+            Script("replicate-except-checks-fields", "$p = Post->find(1)\n$x = $p->replicate(except: [titel‸])\necho $x", ReportsError("Post has no field 'titel'")),
+            Script("pick-offers-map-keys", "$m = { a: 1, b: 2 }\n$x = $m->pick([a, ‸])\necho $x", ShowsAfterTyping(" ", "b")),
+            Script("pluck-offers-item-keys", "$people = [{ name: 'a', age: 1 }]\n$x = $people->pluck(‸)\necho $x", ShowsAfterTyping("(", "name", "age")),
+            Script("fields-in-declared-order", "$p = Post->find(1)\necho $p.‸", ShowsFirst(".", "author", "title", "body")),
 
             // Text compared with, returned as or matched against an enum.
-            Script("enum-compare-offers", "p = Post->find(1)\nx = $p.status == '‸'\necho $x", ShowsAfterTyping("'", StatusValues)),
-            Script("enum-compare-checks", "p = Post->find(1)\nx = $p.status == 'drat'‸\necho $x", ReportsError("'drat' isn't one of $p.status's values")),
+            Script("enum-compare-offers", "$p = Post->find(1)\n$x = $p.status == '‸'\necho $x", ShowsAfterTyping("'", StatusValues)),
+            Script("enum-compare-checks", "$p = Post->find(1)\n$x = $p.status == 'drat'‸\necho $x", ReportsError("'drat' isn't one of $p.status's values")),
             Script("enum-return-offers", "fn pick(): Status {\n  return '‸'\n}\necho @pick()", ShowsAfterTyping("'", StatusValues)),
-            Script("match-arms-offer", "p = Post->find(1)\nx = match $p.status {\n  ‸\n  _ => 0\n}\necho $x", ShowsAfterTyping(null, StatusValues)),
-            Script("match-arms-check", "p = Post->find(1)\nx = match $p.status {\n  'drat'‸ => 1\n  _ => 0\n}\necho $x", ReportsError("so this arm never matches")),
+            Script("match-arms-offer", "$p = Post->find(1)\n$x = match $p.status {\n  ‸\n  _ => 0\n}\necho $x", ShowsAfterTyping(null, StatusValues)),
+            Script("match-arms-check", "$p = Post->find(1)\n$x = match $p.status {\n  'drat'‸ => 1\n  _ => 0\n}\necho $x", ReportsError("so this arm never matches")),
             S("component-compare-offers", Card, "      <h2>{$post.title}</h2>", "      <if test=\"$post.status == '‸'\"></if>", ShowsAfterTyping("'", StatusValues)),
 
             // Routes, views and settings.
@@ -199,10 +199,10 @@ namespace KScript.Language.Tests.Editor
             S("route-methods-offer", Routes, "Get(path: /posts/{author}, to: @posts.index, name: 'posts')", "Route(path: /p/{author}, methods: [get, ‸], to: @posts.index)", ShowsAfterTyping(" ", "post", "put")),
             S("route-methods-check", Routes, "Get(path: /posts/{author}, to: @posts.index, name: 'posts')", "Route(path: /p/{author}, methods: [gte‸], to: @posts.index)", ReportsError("'gte' isn't a valid methods")),
             S("view-name-offered-bare", Controller, "@view('posts', data: { author: $author, posts: @posts.list($author) })", "@view(‸)", ShowsAfterTyping("(", "posts")),
-            S("env-names-offered", Controller, "  found = @posts.find($author, $id)", "  key = @env('‸')\n  echo $key\n  found = @posts.find($author, $id)", ShowsAfterTyping("'", "DATABASE_URL", "APP_KEY")),
+            S("env-names-offered", Controller, "  $found = @posts.find($author, $id)", "  $key = @env('‸')\n  echo $key\n  $found = @posts.find($author, $id)", ShowsAfterTyping("'", "DATABASE_URL", "APP_KEY")),
             Script("document-paper-in-quotes", "import KScript.Document\n\nDocument(paper: '‸', title: \"T\", to: \"a.pdf\") {\n}", ShowsAfterTyping("'", "a4", "letter")),
             Script("task-cron-offers-schedules", "import KScript.Queue\n\nSchedule {\n  Task(cron: '‸', run: @ping)\n}\n\nfn ping() {\n  echo 'x'\n}", ShowsAfterTyping("'", "@daily", "@hourly")),
-            Script("query-methods-common-first", "x = Post->‸\necho $x", ShowsFirst(">", "where", "find", "create")),
+            Script("query-methods-common-first", "$x = Post->‸\necho $x", ShowsFirst(">", "where", "find", "create")),
             new EditorScenario("xml-attribute-after-space", "lib/scratch.ks.xml", null, "<kscript>\n  <log ‸>hi</log>\n</kscript>\n", ShowsAfterTyping(" ", "level")),
         };
 
@@ -213,7 +213,7 @@ namespace KScript.Language.Tests.Editor
         /// </summary>
         private static IEnumerable<EditorScenario> Callbacks()
         {
-            const string Nums = "nums = [3, 7, 7, 9]\n";
+            const string Nums = "$nums = [3, 7, 7, 9]\n";
             return new List<EditorScenario>
             {
                 Bare("callback-signature-shows-the-function", Nums + "echo $nums->reduce(‸)", SignatureShows("->reduce(fn(total, item), initial?)")),
@@ -234,19 +234,19 @@ namespace KScript.Language.Tests.Editor
                 Bare("callback-no-fn-flag-suggestion", Nums + "echo $nums->map(f‸)", NeverOffers("Change to fn")),
                 Bare("callback-item-typed-from-the-list", Nums + "echo $nums->map(fn(n) => $n‸)", Hovers("param $n: number")),
                 Bare("callback-total-typed-from-initial", Nums + "echo $nums->reduce(fn(total, item) => $tot‸al * $item, 1)", Hovers("param $total: number")),
-                Bare("callback-item-typed-through-common", Nums + "top = $nums->common(3)\necho $top->reduce(fn(total, item) => $total * $it‸em, 1)", Hovers("param $item: number")),
+                Bare("callback-item-typed-through-common", Nums + "$top = $nums->common(3)\necho $top->reduce(fn(total, item) => $total * $it‸em, 1)", Hovers("param $item: number")),
                 Bare("callback-common-keeps-the-item-type", Nums + "to‸p = $nums->common(3)", Hints(": number[]")),
                 Bare("callback-combinations-are-lists-of-items", Nums + "pa‸irs = $nums->combinations(2)", Hints(": number[][]")),
-                Bare("callback-map-key-is-text", "stock = { apples: 3 }\necho $stock->map(fn(v, k) => $k‸)", Hovers("param $k: string")),
+                Bare("callback-map-key-is-text", "$stock = { apples: 3 }\necho $stock->map(fn(v, k) => $k‸)", Hovers("param $k: string")),
             };
         }
 
         /// <summary>->common(count?, least), list ->split() and .member() calls in a function's place.</summary>
         private static IEnumerable<EditorScenario> CommonAndSplit()
         {
-            const string Fruit = "fruit = ['apple', 'pear', 'apple', 'fig']\n";
-            const string Rows = "rows = ['tea', 'milk', '', 'juice']\n";
-            const string Nums = "nums = [3, 7, 7, 9]\n";
+            const string Fruit = "$fruit = ['apple', 'pear', 'apple', 'fig']\n";
+            const string Rows = "$rows = ['tea', 'milk', '', 'juice']\n";
+            const string Nums = "$nums = [3, 7, 7, 9]\n";
             return new List<EditorScenario>
             {
                 Bare("common-signature", Fruit + "echo $fruit->common(‸)", SignatureShows("->common(count?: number, least?: bool, by?: fn(item))")),
@@ -264,22 +264,22 @@ namespace KScript.Language.Tests.Editor
                 Bare("dot-in-split-enter-writes-the-call", Rows + "echo $rows->split(.‸)", EnterWrites(".", "is_empty", "is_empty()")),
                 Bare("dot-in-map-offers-text-methods", Rows + "echo $rows->map(.‸)", ShowsAfterTyping(".", "lines", "upper", "count")),
                 Bare("dot-in-map-no-list-methods-on-text", Rows + "echo $rows->map(.‸)", Expect.All(NeverOffers("flatten"), NeverOffers("transpose"))),
-                Bare("dot-in-filter-on-numbers", "nums = [3, 7]\necho $nums->filter(.‸)", ShowsAfterTyping(".", "is_even", "is_odd")),
-                Bare("dot-in-sort-by-record-fields", "people = [{ name: 'Ada', age: 36 }]\necho $people->sort(by: .‸)", ShowsAfterTyping(".", "name", "age")),
-                Bare("dot-on-blocks-offers-text-methods", "text = 'a'\necho $text->blocks()->map(.‸)", ShowsAfterTyping(".", "lines", "numbers", "grid")),
-                Bare("dot-on-grid-rows-offers-list-methods", "text = 'a'\necho $text->grid()->map(.‸)", ShowsAfterTyping(".", "count", "join", "reverse")),
+                Bare("dot-in-filter-on-numbers", "$nums = [3, 7]\necho $nums->filter(.‸)", ShowsAfterTyping(".", "is_even", "is_odd")),
+                Bare("dot-in-sort-by-record-fields", "$people = [{ name: 'Ada', age: 36 }]\necho $people->sort(by: .‸)", ShowsAfterTyping(".", "name", "age")),
+                Bare("dot-on-blocks-offers-text-methods", "$text = 'a'\necho $text->blocks()->map(.‸)", ShowsAfterTyping(".", "lines", "numbers", "grid")),
+                Bare("dot-on-grid-rows-offers-list-methods", "$text = 'a'\necho $text->grid()->map(.‸)", ShowsAfterTyping(".", "count", "join", "reverse")),
                 Bare("dot-chain-after-call", Rows + "echo $rows->map(.lines()->‸)", ShowsAfterTyping(">", "count", "join")),
                 Bare("dot-unknown-method-is-an-error", Rows + "echo $rows->map(.lnes‸())", Reports("KS5003", DiagnosticSeverity.Error, null)),
                 Bare("dot-field-on-text-is-an-error", Rows + "echo $rows->filter(.is_em‸pty)", ReportsCount(1)),
                 Bare("arrow-shorthand-hover-in-callback", Rows + "echo $rows->split(->is_em‸pty())", Hovers("is_empty")),
-                Bare("dot-field-hover-in-callback", "people = [{ name: 'Ada' }]\necho $people->map(.na‸me)", Hovers("name")),
+                Bare("dot-field-hover-in-callback", "$people = [{ name: 'Ada' }]\necho $people->map(.na‸me)", Hovers("name")),
                 Bare("lambda-method-hover", Rows + "echo $rows->map(fn(r) => $r->is_em‸pty())", Hovers("is_empty")),
                 Bare("dot-split-hover", Rows + "echo $rows->split(.is_em‸pty())", Hovers("is_empty")),
                 // The same with spaces around the dot and the brackets.
                 Bare("dot-in-split-space-after-bracket", Rows + "echo $rows->split( .‸)", ShowsAfterTyping(".", "is_empty", "count", "lines")),
                 Bare("dot-in-split-space-before-bracket", Rows + "echo $rows->split( .is_e‸ )", ShowsFirst(null, "is_empty")),
                 Bare("dot-in-map-space-and-chain", Rows + "echo $rows->map( .lines() )->‸", ShowsAfterTyping(">", "flatten", "count")),
-                Bare("dot-in-sort-by-space", "people = [{ name: 'Ada', age: 36 }]\necho $people->sort( by:  .‸ )", ShowsAfterTyping(".", "name", "age")),
+                Bare("dot-in-sort-by-space", "$people = [{ name: 'Ada', age: 36 }]\necho $people->sort( by:  .‸ )", ShowsAfterTyping(".", "name", "age")),
                 Bare("dot-in-split-space-no-errors", Rows + "gro‸ups = $rows->split( .is_empty() )\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
                 Bare("dot-hover-with-spaces", Rows + "echo $rows->split( .is_em‸pty() )", Hovers("is_empty")),
                 Bare("callback-spaces-in-lambda-params", Nums + "echo $nums->map(fn( n , i ) => $n‸ * $i)", Expect.All(Hovers("param $n: number"), ReportsNothing())),
@@ -299,11 +299,11 @@ namespace KScript.Language.Tests.Editor
         /// </summary>
         private static IEnumerable<EditorScenario> LeadingDotAudit()
         {
-            const string Words = "words = ['tea', 'milk']\n";
-            const string Numbers = "numbers = [3, 8]\n";
-            const string Maps = "people = [{ name: 'Ada', age: 36 }]\n";
+            const string Words = "$words = ['tea', 'milk']\n";
+            const string Numbers = "$numbers = [3, 8]\n";
+            const string Maps = "$people = [{ name: 'Ada', age: 36 }]\n";
             const string Cup = "type Cup {\n  size: int\n  owner: string\n\n  fn is_big() => .size > 3\n";
-            const string Cups = Cup + "}\n\ncups: Cup[] = [Cup(size: 2, owner: 'Ada')]\n";
+            const string Cups = Cup + "}\n\n$cups: Cup[] = [Cup(size: 2, owner: 'Ada')]\n";
             const string Paint = "enum Color { red, blue }\n\nfn paint(color: Color) => $color\n";
             return new List<EditorScenario>
             {
@@ -317,7 +317,7 @@ namespace KScript.Language.Tests.Editor
                 Bare("audit-loop-text-chain", Words + "for word in $words {\n  echo .upper()->‸\n}", ShowsAfterTyping(">", "lower", "count")),
                 Bare("audit-loop-text-spaces", Words + "for word in $words {\n  echo   .‸\n}", ShowsAfterTyping(".", "upper", "count")),
                 Bare("audit-loop-text-in-brackets", Words + "for word in $words {\n  echo ( .‸ )\n}", ShowsAfterTyping(".", "upper", "count")),
-                Bare("audit-loop-text-in-assignment", Words + "for word in $words {\n  shout = .‸\n  echo $shout\n}", ShowsAfterTyping(".", "upper")),
+                Bare("audit-loop-text-in-assignment", Words + "for word in $words {\n  $shout = .‸\n  echo $shout\n}", ShowsAfterTyping(".", "upper")),
                 Bare("audit-loop-text-in-if", Words + "for word in $words {\n  if .‸ {\n    echo 1\n  }\n}", ShowsAfterTyping(".", "is_empty", "contains")),
                 Bare("audit-loop-text-in-interpolation", Words + "for word in $words {\n  echo \"{ .‸ }\"\n}", ShowsAfterTyping(".", "upper")),
 
@@ -360,7 +360,7 @@ namespace KScript.Language.Tests.Editor
                 Bare("audit-enum-per-line-twice", "enum Shade {\n  light\n  li‸ght\n}\necho Shade.light", ReportsError("'light' is listed twice")),
                 Bare("audit-enum-per-line-bad-word", "enum Shade {\n  light\n  2d‸ark\n}\necho Shade.light", ReportsError("'2dark' can't be an enum value")),
                 Bare("audit-enum-per-line-dot-access", "enum Shade {\n  light\n  dark\n}\necho Shade.‸", CompletesOnly("light", "dark")),
-                Bare("audit-enum-variable", Paint + "chosen: Color = .‸\necho $chosen", CompletesOnly("red", "blue")),
+                Bare("audit-enum-variable", Paint + "$chosen: Color = .‸\necho $chosen", CompletesOnly("red", "blue")),
             };
         }
 
@@ -373,48 +373,48 @@ namespace KScript.Language.Tests.Editor
             const string Io = "import KScript.IO\n";
             return new List<EditorScenario>
             {
-                Bare("path-offers-start", Io + "lines = @read_lines(‸)\necho $lines", ShowsAfterTyping("(", "./data/", "./posts.kscript")),
-                Bare("path-offers-start-spaced", Io + "lines = @read_lines( ‸ )\necho $lines", ShowsFirst(" ", "./data/")),
-                Bare("path-offers-start-named", Io + "lines = @read_lines(path: ‸)\necho $lines", ShowsFirst(" ", "./data/")),
-                Bare("path-dot-offers-starts", Io + "lines = @read_lines(.‸)\necho $lines", ShowsAfterTyping(".", "./", "../")),
-                Bare("path-offers-script-folder", Io + "lines = @read_lines(./‸)\necho $lines", ShowsAfterTyping("/", "./data/", "./posts.kscript")),
-                Bare("path-folders-first", Io + "lines = @read_lines(./‸)\necho $lines", ShowsFirst("/", "./data/")),
-                Bare("path-offers-folder-contents", Io + "lines = @read_lines(./data/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/", "./data/input.txt", "./data/rates.json")),
-                Bare("path-filters-by-name", Io + "lines = @read_lines(./data/in‸)\necho $lines", ShowsFirst(null, "./data/input.txt")),
-                Bare("path-folder-picks-again", Io + "lines = @read_lines(./data/‸)\necho $lines", EnterSuggestsAgain("./data/days/")),
-                Bare("path-nested-folder", Io + "lines = @read_lines(./data/days/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/day1.txt")),
-                Bare("path-up-a-folder", Io + "lines = @read_lines(../‸)\necho $lines", ShowsAfterTyping("/", "../models/", "../types/", "../kscript.json")),
-                Bare("path-spaces-inside-brackets", Io + "lines = @read_lines( ./‸ )\necho $lines", ShowsAfterTyping("/", "./data/")),
-                Bare("path-spaces-before-folder", Io + "lines = @read_lines(  ./data/‸  )\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
-                Bare("path-named-argument", Io + "text = @read_text(path: ./data/‸)\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
-                Bare("path-named-argument-spaced", Io + "text = @read_text( path:  ./data/‸ )\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-offers-start", Io + "$lines = @read_lines(‸)\necho $lines", ShowsAfterTyping("(", "./data/", "./posts.kscript")),
+                Bare("path-offers-start-spaced", Io + "$lines = @read_lines( ‸ )\necho $lines", ShowsFirst(" ", "./data/")),
+                Bare("path-offers-start-named", Io + "$lines = @read_lines(path: ‸)\necho $lines", ShowsFirst(" ", "./data/")),
+                Bare("path-dot-offers-starts", Io + "$lines = @read_lines(.‸)\necho $lines", ShowsAfterTyping(".", "./", "../")),
+                Bare("path-offers-script-folder", Io + "$lines = @read_lines(./‸)\necho $lines", ShowsAfterTyping("/", "./data/", "./posts.kscript")),
+                Bare("path-folders-first", Io + "$lines = @read_lines(./‸)\necho $lines", ShowsFirst("/", "./data/")),
+                Bare("path-offers-folder-contents", Io + "$lines = @read_lines(./data/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/", "./data/input.txt", "./data/rates.json")),
+                Bare("path-filters-by-name", Io + "$lines = @read_lines(./data/in‸)\necho $lines", ShowsFirst(null, "./data/input.txt")),
+                Bare("path-folder-picks-again", Io + "$lines = @read_lines(./data/‸)\necho $lines", EnterSuggestsAgain("./data/days/")),
+                Bare("path-nested-folder", Io + "$lines = @read_lines(./data/days/‸)\necho $lines", ShowsAfterTyping("/", "./data/days/day1.txt")),
+                Bare("path-up-a-folder", Io + "$lines = @read_lines(../‸)\necho $lines", ShowsAfterTyping("/", "../models/", "../types/", "../kscript.json")),
+                Bare("path-spaces-inside-brackets", Io + "$lines = @read_lines( ./‸ )\necho $lines", ShowsAfterTyping("/", "./data/")),
+                Bare("path-spaces-before-folder", Io + "$lines = @read_lines(  ./data/‸  )\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-named-argument", Io + "$text = @read_text(path: ./data/‸)\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-named-argument-spaced", Io + "$text = @read_text( path:  ./data/‸ )\necho $text", ShowsAfterTyping("/", "./data/input.txt")),
                 Bare("path-second-argument", Io + "@copy(./data/input.txt, ./data/‸)", ShowsAfterTyping("/", "./data/days/")),
-                Bare("path-typed-variable", Io + "p: file_path = ./data/‸\necho $p", ShowsAfterTyping("/", "./data/input.txt")),
-                Bare("path-hidden-files-later", Io + "lines = @read_lines(./‸)\necho $lines", NeverOffers("./.env")),
-                Bare("path-two-dots-offers-up", Io + "lines = @read_lines(..‸)\necho $lines", ShowsAfterTyping(".", "../")),
-                Bare("path-quoted-offers-files", Io + "lines = @read_lines('./data/‸')\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
-                Bare("path-not-offered-elsewhere", "x = 1 + ./‸", NeverOffers("./data/")),
-                Bare("path-variable-not-offered-for-text", "x: string = ./‸", NeverOffers("./data/")),
-                Bare("path-clean", Io + "lines = @read_lines(./data/input.txt)\necho $lines‸", ReportsNothing()),
-                Bare("path-clean-spaced", Io + "lines = @read_lines( ./data/input.txt )\necho $lines‸", ReportsNothing()),
-                Bare("path-clean-filled-in", Io + "day = 1\nlines = @read_lines(./data/days/day{ $day }.txt)\necho $lines‸", ReportsNothing()),
-                Bare("path-clean-quoted", Io + "lines = @read_lines('./data/input.txt')\necho $lines‸", ReportsNothing()),
-                Bare("path-clean-chained", Io + "total = @read_lines(./data/input.txt)->map(.to_number())->sum()\necho $total‸", ReportsNothing()),
-                Bare("path-empty-is-an-error", Io + "lines = @read_lines('')‸\necho $lines", Reports("KS5012", DiagnosticSeverity.Error, "'' isn't a file_path: it is empty.")),
-                Bare("path-hover-type", "p = ./data/inp‸ut.txt\necho $p", Hovers("file_path")),
-                Bare("path-fields", "p = ./data/input.txt\necho $p.‸", ShowsAfterTyping(".", "name", "stem", "extension", "folder")),
-                Bare("path-field-hover", "p = ./data/input.txt\necho $p.ext‸ension", Hovers("extension")),
-                Bare("path-field-typo", "p = ./data/input.txt\necho $p.extention‸", Reports("KS5010", DiagnosticSeverity.Error, "A file_path has no field 'extention'.")),
-                Bare("path-field-typo-fix", "p = ./data/input.txt\necho $p.extention‸", Offers("Change to extension")),
-                Bare("path-signature", Io + "lines = @read_lines(‸)\necho $lines", SignatureShows("file_path")),
-                Bare("path-coloured", "p = ./data/input.txt‸\necho $p", Colours("./data/input.txt", SemanticTokenType.String)),
+                Bare("path-typed-variable", Io + "$p: file_path = ./data/‸\necho $p", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-hidden-files-later", Io + "$lines = @read_lines(./‸)\necho $lines", NeverOffers("./.env")),
+                Bare("path-two-dots-offers-up", Io + "$lines = @read_lines(..‸)\necho $lines", ShowsAfterTyping(".", "../")),
+                Bare("path-quoted-offers-files", Io + "$lines = @read_lines('./data/‸')\necho $lines", ShowsAfterTyping("/", "./data/input.txt")),
+                Bare("path-not-offered-elsewhere", "$x = 1 + ./‸", NeverOffers("./data/")),
+                Bare("path-variable-not-offered-for-text", "$x: string = ./‸", NeverOffers("./data/")),
+                Bare("path-clean", Io + "$lines = @read_lines(./data/input.txt)\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-spaced", Io + "$lines = @read_lines( ./data/input.txt )\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-filled-in", Io + "$day = 1\n$lines = @read_lines(./data/days/day{ $day }.txt)\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-quoted", Io + "$lines = @read_lines('./data/input.txt')\necho $lines‸", ReportsNothing()),
+                Bare("path-clean-chained", Io + "$total = @read_lines(./data/input.txt)->map(.to_number())->sum()\necho $total‸", ReportsNothing()),
+                Bare("path-empty-is-an-error", Io + "$lines = @read_lines('')‸\necho $lines", Reports("KS5012", DiagnosticSeverity.Error, "'' isn't a file_path: it is empty.")),
+                Bare("path-hover-type", "$p = ./data/inp‸ut.txt\necho $p", Hovers("file_path")),
+                Bare("path-fields", "$p = ./data/input.txt\necho $p.‸", ShowsAfterTyping(".", "name", "stem", "extension", "folder")),
+                Bare("path-field-hover", "$p = ./data/input.txt\necho $p.ext‸ension", Hovers("extension")),
+                Bare("path-field-typo", "$p = ./data/input.txt\necho $p.extention‸", Reports("KS5010", DiagnosticSeverity.Error, "A file_path has no field 'extention'.")),
+                Bare("path-field-typo-fix", "$p = ./data/input.txt\necho $p.extention‸", Offers("Change to extension")),
+                Bare("path-signature", Io + "$lines = @read_lines(‸)\necho $lines", SignatureShows("file_path")),
+                Bare("path-coloured", "$p = ./data/input.txt‸\necho $p", Colours("./data/input.txt", SemanticTokenType.String)),
                 Bare("path-dot-member-untouched", "type Cup {\n  size: int\n\n  fn big() => .size‸ > 3\n}", ReportsNoErrors()),
                 Bare("negative-number-method-hover", "echo -5->ab‸s()", Hovers("abs")),
                 Bare("negative-number-methods", "echo -5->‸", ShowsAfterTyping(">", "abs", "round")),
                 Bare("negative-number-methods-spaced", "echo  -2.5->‸", ShowsAfterTyping(">", "abs", "round")),
                 Bare("negative-number-clean", "echo -4->is_even()‸", ReportsNothing()),
                 Bare("negative-number-typo", "echo -4->is_evn()‸", Reports("KS5003", DiagnosticSeverity.Error, null)),
-                Bare("path-range-untouched", "nums = [1, 2, 3]\necho $nums[0..1]‸", ReportsNothing()),
+                Bare("path-range-untouched", "$nums = [1, 2, 3]\necho $nums[0..1]‸", ReportsNothing()),
             };
         }
 
@@ -447,7 +447,7 @@ namespace KScript.Language.Tests.Editor
             S("create-skips-generated-columns", Lib, "    rank: $top + 1\n", "    rank: $top + 1,\n    ‸\n", All(Completes("body:", "tags:"), CompletesNone("id:", "created_at:", "deleted_at:"))),
             S("where-columns-first", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(‸)->order_by(rank)", CompletesFirst("author:", "title:", "body:", "rank:", "score:", "status:", "tags:", "links:", "id:", "created_at:", "updated_at:", "deleted_at:")),
             S("lambda-item-in-find-index", Lib, "fn(t) => $t.name == $name", "fn(t) => $t.‸ == $name", CompletesOnly("name", "pinned")),
-            S("config-keys", Controller, "  found = @posts.find($author, $id)", "  name = $config.‸\n  found = @posts.find($author, $id)", Completes("app", "features", "database", "cache")),
+            S("config-keys", Controller, "  $found = @posts.find($author, $id)", "  $name = $config.‸\n  $found = @posts.find($author, $id)", Completes("app", "features", "database", "cache")),
             S("view-names", Controller, "@view('posts',", "@view('‸',", CompletesOnly("posts")),
             S("catch-error-types", Tests, "catch ModelNotFound =>", "catch ‸ =>", All(Completes("ModelNotFound", "Validation"), CompletesNone("$ann", "@posts"))),
             S("routes-block-statements", Routes, "  Group(middleware: csrf) {", "  ‸\n  Group(middleware: csrf) {", All(Completes("Get", "Post", "Group"), CompletesNone("echo", "enum", "import", "model"))),
@@ -479,8 +479,8 @@ namespace KScript.Language.Tests.Editor
             S("record-unknown-key-in-default", Post, "tags: Tag[] = []", "tags: Tag[] = [{ nmae: 'x' }]‸", Reports(DiagnosticCodes.UnknownField, message: "Did you mean name?")),
             S("enum-param-default-wrong", Card, "fn mark(status: Status = draft)", "fn mark(status: Status = drat‸)", ReportsError()),
             S("enum-argument-wrong", Tests, "status: 'published')", "status: 'publshed')‸", Reports(DiagnosticCodes.InvalidArgumentValue)),
-            Script("record-for-number", "first: Tag = 5‸\necho $first", ReportsError()),
-            S("text-for-a-list-parameter", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  @link($author, $id, 42)\n  bad = @tag($author, $id, [1])‸\n  tags =", ReportsError()),
+            Script("record-for-number", "$first: Tag = 5‸\necho $first", ReportsError()),
+            S("text-for-a-list-parameter", Lib, "  $post = @find($author, $id)\n  $tags =", "  $post = @find($author, $id)\n  @link($author, $id, 42)\n  $bad = @tag($author, $id, [1])‸\n  $tags =", ReportsError()),
             S("wrong-return-type", Lib, "fn score(seed: int) => ($seed * 7) % 10", "fn score(seed: int): Status => 'nope'‸", ReportsError()),
             Script("unknown-enum-member", "echo Status.publishd‸", ReportsError()),
             S("instance-update-column", Lib, "$post->update(score: @score($post.id))", "$post->update(scor: @score($post.id))‸", Reports(DiagnosticCodes.UnknownColumn)),
@@ -517,8 +517,8 @@ namespace KScript.Language.Tests.Editor
             Migration2("migration-step-unknown-table", "DropTable(name: 'po‸stz')", All(Reports(DiagnosticCodes.UnknownColumn, DiagnosticSeverity.Error, "Did you mean posts?"), Offers("Change to posts"))),
             Migration2("migration-table-dropped-above", "DropTable(name: 'comments')\n  AddField(table: 'comments'‸, name: 'x', type: int)", Reports(DiagnosticCodes.UnknownColumn)),
             Migration2("migration-table-after-sql", "Sql(up: 'CREATE TABLE logs (id int)')\n  DropTable(name: 'logs')‸", DoesNotReport(DiagnosticCodes.UnknownColumn)),
-            S("db-table-names", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  rows = @db('‸')\n  echo $rows\n  tags =", CompletesOnly("comments", "posts")),
-            S("db-table-names-partial", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  rows = @db('po‸')\n  echo $rows\n  tags =", Completes("posts")),
+            S("db-table-names", Lib, "  $post = @find($author, $id)\n  $tags =", "  $post = @find($author, $id)\n  $rows = @db('‸')\n  echo $rows\n  $tags =", CompletesOnly("comments", "posts")),
+            S("db-table-names-partial", Lib, "  $post = @find($author, $id)\n  $tags =", "  $post = @find($author, $id)\n  $rows = @db('po‸')\n  echo $rows\n  $tags =", Completes("posts")),
             Script("enum-argument-after-colon-space", "echo Post->where(status: ‸)", CompletesAfterTyping(" ", StatusValues)),
             S("migration-enum-values-empty", Migration, "values: [draft, published, archived]", "values: [‸]", CompletesOnly(StatusValues)),
             S("migration-enum-values-bracket-typed", Migration, "values: [draft, published, archived]", "values: [‸]", CompletesAfterTyping("[", StatusValues)),
@@ -537,11 +537,11 @@ namespace KScript.Language.Tests.Editor
             Script("trailing-comma-wrapped-call", "echo 'a'->pad(\n  5,\n)", DoesNotReport(DiagnosticCodes.ExpressionSyntax)),
             S("migration-field-twice", Migration, "    Field(name: 'likes', type: int, default: 0)\n", "    Field(name: 'likes', type: int, default: 0)\n    Field(name: 'likes', type: int)‸\n", Reports(DiagnosticCodes.DuplicateDeclaration)),
             S("number-compared-with-text", Tests, "expect($second.rank, equals: $first.rank + 1)", "expect($second.rank == '2'‸, equals: true)", Reports(DiagnosticCodes.TypeMismatch)),
-            S("config-unknown-key", Controller, "  found = @posts.find($author, $id)", "  name = $config.app.nmae‸\n  echo $name\n  found = @posts.find($author, $id)", Reports(DiagnosticCodes.UnknownField)),
+            S("config-unknown-key", Controller, "  $found = @posts.find($author, $id)", "  $name = $config.app.nmae‸\n  echo $name\n  $found = @posts.find($author, $id)", Reports(DiagnosticCodes.UnknownField)),
 
             // No false, noisy or misleading reports.
             S("one-severity-for-unknown-fields", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @score($post.idd))‸", Reports(DiagnosticCodes.UnknownField, DiagnosticSeverity.Error)),
-            S("date-method-is-an-error", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  later = @now()->is(@today())‸\n  echo $later\n  tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "A date has no ->is(). Did you mean")),
+            S("date-method-is-an-error", Lib, "  $post = @find($author, $id)\n  $tags =", "  $post = @find($author, $id)\n  $later = @now()->is(@today())‸\n  echo $later\n  $tags =", Reports(DiagnosticCodes.UnknownMethod, DiagnosticSeverity.Error, "A date has no ->is(). Did you mean")),
             S("middleware-typo", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)‸", ReportsError("Did you mean csrf?")),
             S("middleware-typo-wording", Routes, "Group(middleware: csrf)", "Group(middleware: crsf)", c => c.Analysis.Diagnostics.Any(d => d.Message.Contains("Declare it with fn", StringComparison.Ordinal)) ? "suggests declaring a function for a middleware name" : null),
             S("bad-import-no-cascade", Lib, "import \"../types/link.kscript\"", "import \"../types/lnk.kscript\"", ReportsCount(1)),
@@ -558,7 +558,7 @@ namespace KScript.Language.Tests.Editor
             S("definition-function", Lib, "$post->update(score: @score($post.id))", "$post->update(score: @sc‸ore($post.id))", Defines(Lib, 35)),
             S("definition-enum", Post, "status: Status", "status: Sta‸tus", Defines("types/status.kscript", 2)),
             Script("hover-declared-enum", "fn pick(): Status => Status.draft\nc‸ = @pick()\necho $c", Hovers("Status")),
-            S("hover-model-field-types", Lib, "  post = @find($author, $id)\n  tags =", "  post = @find($author, $id)\n  echo $po‸st\n  tags =", All(Hovers("status: Status"), Hovers("rank: int"))),
+            S("hover-model-field-types", Lib, "  $post = @find($author, $id)\n  $tags =", "  $post = @find($author, $id)\n  echo $po‸st\n  $tags =", All(Hovers("status: Status"), Hovers("rank: int"))),
             S("hover-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Hovers("links: Link[]")),
             S("definition-field", Lib, "$post.links->count()", "$post.li‸nks->count()", Defines(Post, 15)),
             S("definition-query-column", Lib, "Post->where(author: $author)->order_by(rank)", "Post->where(aut‸hor: $author)->order_by(rank)", Defines(Post, 8)),
@@ -598,7 +598,7 @@ namespace KScript.Language.Tests.Editor
 
             // Inlay hints.
             S("no-hint-on-typed-field", Post, "  tags: Tag[] = []", "  ta‸gs: Tag[] = []", HintsNothing()),
-            S("hint-spells-lists-like-the-code", Lib, "  tags = $post.tags", "  ta‸gs = $post.tags", Hints(": Tag[]")),
+            S("hint-spells-lists-like-the-code", Lib, "  $tags = $post.tags", "  ta‸gs = $post.tags", Hints(": Tag[]")),
 
             // Quick fixes.
             S("fix-typo-enum", Tests, "status: 'published')", "status: 'publshed‸')", Offers("Change to published")),

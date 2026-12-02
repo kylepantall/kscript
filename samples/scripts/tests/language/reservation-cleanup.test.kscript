@@ -3,12 +3,12 @@ fn with_slot(slot: map, action: fn) {
     type: 'Conflict'
     message: 'Slot in use'
   }
-  slot.busy = true
+  $slot.busy = true
   try {
     return $action($slot)
   } finally {
-    slot.busy = false
-    slot.releases = $slot.releases + 1
+    $slot.busy = false
+    $slot.releases = $slot.releases + 1
   }
 }
 
@@ -18,7 +18,7 @@ fn validate_batch(slot: map) {
 
 describe(name: 'Releasing a reserved processing slot') {
   before_each {
-    slot = { name: 'intake', busy: false, releases: 0 }
+    $slot = { name: 'intake', busy: false, releases: 0 }
   }
 
   test(name: 'normal return keeps the callback result and releases exactly once') {
@@ -50,7 +50,7 @@ describe(name: 'Releasing a reserved processing slot') {
   }
 
   test(name: 'an already held slot is left in the hands of its original owner') {
-    slot.busy = true
+    $slot.busy = true
     expect(@with_slot($slot, @validate_batch), throws: Conflict)
     expect($slot.busy, same: true)
     expect($slot.releases, same: 0)

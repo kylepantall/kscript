@@ -59,7 +59,7 @@ public class ComponentFieldTests
         Assert.Empty(Assert.IsType<Dictionary<string, object>>(options));
         Assert.NotSame(record["options"], options);
 
-        ctx.Runtime.Execute("count = '41'", first.Scope, first.Module, declare: false);
+        ctx.Runtime.Execute("$count = '41'", first.Scope, first.Module, declare: false);
         ctx.Runtime.Evaluate("$this->increment()", first.Scope, first.Module);
         Assert.Equal(42d, record["count"]);
         Assert.True(first.Scope.TryGet("count", out object count));
@@ -112,7 +112,7 @@ public class ComponentFieldTests
     [Fact]
     public void An_uninitialized_domain_type_explains_how_to_supply_a_default()
     {
-        using var site = Site(Source.Replace("color: color = 'yellow'", "color: color"));
+        using var site = Site(Source.Replace("$color: color = 'yellow'", "color: color"));
         var ctx = new PageContext(site.Root);
         var error = Assert.Throws<PageException>(() => Mount(ctx, new() { ["label"] = "Editor" }));
         Assert.Contains("NoteEditor.color needs an initial value for color", error.Message);

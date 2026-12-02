@@ -23,7 +23,7 @@ fn {{ snake }}(request: map, next: fn) {
   return $next($request)
 {{else}}
   // TODO: Change $request before the controller runs, or the response after it.
-  response = $next($request)
+  $response = $next($request)
   return $response->with_header('{{ header ?? X-Handled-By }}', '{{ kebab }}')
 {{/if}}
 }

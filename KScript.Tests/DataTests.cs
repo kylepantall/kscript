@@ -102,7 +102,7 @@ public sealed class DataModelTests : DataFixture
             }
             $db->create_table(Post)
             Post->create(title: 'A', status: live, ref: 5, sort: status)
-            post = Post->first()
+            $post = Post->first()
             echo "{ $post.status } { $post.ref } { $post.sort }"
             echo Post->where(status: live)->count()
             """);
@@ -131,7 +131,7 @@ public sealed class DataModelTests : DataFixture
             }
 
             echo $db->has_table('active_notes')
-            note = Note->create(title: 'Draft')
+            $note = Note->create(title: 'Draft')
             echo $db->has_table('active_notes')
             echo $db->has_table('archived_notes')
             echo $db->has_table('uids')
@@ -175,9 +175,9 @@ public sealed class DataModelTests : DataFixture
             model Note extends Base {
               done: bool = false
             }
-            note = Note(title: 'draft')
+            $note = Note(title: 'draft')
             echo $note->label()
-            default_note = Note()
+            $default_note = Note()
             echo $default_note.title
             """));
     }
@@ -204,7 +204,7 @@ public sealed class DataModelTests : DataFixture
     public void CreatesAndReadsRecords()
     {
         string[] lines = Lines(Users + """
-            u = User->find(1)
+            $u = User->find(1)
             echo [$u.id, $u.name, $u.age, $u.role, $u.active, $u.label]
             echo $u.tags
             echo $u->type()
@@ -259,11 +259,11 @@ public sealed class DataModelTests : DataFixture
     public void GuardedFieldsAreLeftOutOfCreateAndUpdate()
     {
         string[] lines = Lines(Users + """
-            u = User->create(name: 'Di', email: 'di@example.com', role: admin)
+            $u = User->create(name: 'Di', email: 'di@example.com', role: admin)
             echo $u.role
             $u->update({ role: 'admin', name: 'Dee' })
             echo [$u.role, $u.name]
-            u.role = 'admin'
+            $u.role = 'admin'
             $u->save()
             echo User->find($u.id).role
             echo User->where(role: admin)->update(role: member)
@@ -277,25 +277,25 @@ public sealed class DataModelTests : DataFixture
     {
         Assert.Contains("email", Fails(Users + "User->create(name: 'X', email: 'not an email')").Message);
         Assert.Contains("40", Fails(Users + "User->create(name: '" + new string('x', 50) + "', email: 'x@example.com')").Message);
-        Assert.Contains("age", Fails(Users + "u = User->find(1)\nu.age = 'old'").Message);
+        Assert.Contains("age", Fails(Users + "$u = User->find(1)\n$u.age = 'old'").Message);
     }
 
     [Fact]
     public void PasswordsAreHashedAndVerified()
     {
         string[] lines = Lines(Users + """
-            u = User->create(name: 'Pat', email: 'pat@example.com', password: 'correct horse battery')
+            $u = User->create(name: 'Pat', email: 'pat@example.com', password: 'correct horse battery')
             echo $u.password
-            again = User->find($u.id)
+            $again = User->find($u.id)
             echo $again.password->verify('correct horse battery')
             echo $again.password->verify('wrong password here')
             echo $again.password->verify(42)
             echo $again.password->needs_rehash()
             echo $again.password->needs_rehash(bcrypt)
             echo $again->convert(to: json)->contains('password')
-            raw = @sql('select password from users where id = 4')[0].password
+            $raw = @sql('select password from users where id = 4')[0].password
             echo $raw->starts_with('$argon2id$')
-            again.password = 'another good password'
+            $again.password = 'another good password'
             $again->save()
             echo User->find(4).password->verify('another good password')
             """);
@@ -313,11 +313,11 @@ public sealed class DataModelTests : DataFixture
               text: string
             }
             $db->create_table(Note)
-            n = Note->create(text: 'a')
+            $n = Note->create(text: 'a')
             echo [$n.created_at->format('yyyy-MM-dd'), $n.updated_at->format('yyyy-MM-dd')]
-            n.text = 'b'
+            $n.text = 'b'
             $n->save()
-            again = Note->find(1)
+            $again = Note->find(1)
             echo [$again.created_at->format('yyyy-MM-dd'), $again.updated_at->format('yyyy-MM-dd')]
             echo Note->latest()->first().text
             echo Note->oldest()->first().text
@@ -330,10 +330,10 @@ public sealed class DataModelTests : DataFixture
     public void DirtyFieldsAndSaving()
     {
         string[] lines = Lines(Users + """
-            u = User->find(1)
+            $u = User->find(1)
             echo $u->is_dirty()
             echo $u->is_saved()
-            u.age = 37
+            $u.age = 37
             echo $u->is_dirty()
             echo $u->is_dirty(age)
             echo $u->is_dirty(name)
@@ -341,9 +341,9 @@ public sealed class DataModelTests : DataFixture
             $u->save()
             echo $u->is_dirty()
             $u->save()
-            fresh = $u->fresh()
+            $fresh = $u->fresh()
             echo $fresh.age
-            n = User({ name: 'New', email: 'new@example.com' })
+            $n = User({ name: 'New', email: 'new@example.com' })
             echo $n->is_saved()
             echo $n->dirty()->count() > 0
             $n->save()
@@ -364,8 +364,8 @@ public sealed class DataModelTests : DataFixture
             }
             $db->create_table(Doc)
             $db->create_table(Tmp)
-            a = Doc->create(title: 'a')
-            b = Doc->create(title: 'b')
+            $a = Doc->create(title: 'a')
+            $b = Doc->create(title: 'b')
             echo $a->delete()
             echo [Doc->count(), Doc->with_trashed()->count(), Doc->only_trashed()->count()]
             echo $a.deleted_at != null
@@ -376,7 +376,7 @@ public sealed class DataModelTests : DataFixture
             echo $b->force_delete()
             echo Doc->with_trashed()->count()
             echo Doc->force_delete()
-            t = Tmp->create(title: 'x')
+            $t = Tmp->create(title: 'x')
             echo $t->delete()
             echo $t->is_saved()
             echo Tmp->count()
@@ -387,7 +387,7 @@ public sealed class DataModelTests : DataFixture
     [Fact]
     public void RecordMethodsNeedSavedModelRecords()
     {
-        Assert.Contains("hasn't been saved", Fails(Users + "n = User({ name: 'N', email: 'n@example.com' })\n$n->delete()").Message);
+        Assert.Contains("hasn't been saved", Fails(Users + "$n = User({ name: 'N', email: 'n@example.com' })\n$n->delete()").Message);
         Assert.Contains("SoftDeletes", Fails(Users + "User->find(1)->restore()").Message);
         Assert.Contains("hasn't been saved", Fails(Users + "User({ name: 'N', email: 'n@example.com' })->fresh()").Message);
     }
@@ -410,9 +410,9 @@ public sealed class DataModelTests : DataFixture
             }
             $db->create_table(Country)
             Country->create(code: 'nz', name: 'New Zealand')
-            c = Country->find('nz')
+            $c = Country->find('nz')
             echo $c.name
-            c.name = 'Aotearoa'
+            $c.name = 'Aotearoa'
             $c->save()
             echo Country->find_or_fail('nz').name
             echo Country->find('xx') ?? 'none'
@@ -471,7 +471,7 @@ public sealed class DataQueryTests : DataFixture
 
             User->upsert({ name: 'Ada updated', email: 'ada@example.com' }, key: 'email')
             echo User->count()
-            page = User->cursor_paginate(per_page: 1)
+            $page = User->cursor_paginate(per_page: 1)
             echo $page.items->first().name
             echo User->cursor_paginate(per_page: 1, after: $page.next).items->first().name
             echo $db->describe_table(User).columns->pluck('name')->contains('email')
@@ -484,7 +484,7 @@ public sealed class DataQueryTests : DataFixture
     public void LambdaConditionsBecomeSql()
     {
         string[] lines = Lines(Users + """
-            min = 18
+            $min = 18
             echo User->where(fn(u) => $u.age >= $min)->pluck(name)
             echo User->where(fn(u) => $u.age < $min or $u.age == null)->pluck(name)
             echo User->where(fn(u) => $u.age != null and not ($u.age > 20))->pluck(name)
@@ -543,7 +543,7 @@ public sealed class DataQueryTests : DataFixture
             echo User->order_by(name)->limit(2)->pluck(name)
             echo User->order_by(name)->offset(1)->pluck(name)
             echo User->order_by(name)->limit(1)->offset(1)->pluck(name)
-            s = User->select(id, name)->first()
+            $s = User->select(id, name)->first()
             echo [$s.name, $s.email ?? 'none']
             echo User->select([name])->distinct()->count()
             echo User->latest(age)->value(name)
@@ -602,13 +602,13 @@ public sealed class DataQueryTests : DataFixture
     public void FirstOrCreateAndInsert()
     {
         string[] lines = Lines(Users + """
-            a = User->first_or_create({ email: 'ada@example.com' }, { name: 'Other' })
+            $a = User->first_or_create({ email: 'ada@example.com' }, { name: 'Other' })
             echo $a.name
-            d = User->first_or_create({ email: 'di@example.com' }, { name: 'Di' })
+            $d = User->first_or_create({ email: 'di@example.com' }, { name: 'Di' })
             echo [$d.id, $d.name]
-            e = User->first_or_create({ name: 'Eve', email: 'eve@example.com' })
+            $e = User->first_or_create({ name: 'Eve', email: 'eve@example.com' })
             echo $e.id
-            f = User->first_or_create({}, { name: 'Fay', email: 'fay@example.com' })
+            $f = User->first_or_create({}, { name: 'Fay', email: 'fay@example.com' })
             echo $f.id
             echo User->insert([{ name: 'G', email: 'g@example.com' }, { name: 'H', email: 'h@example.com' }])
             echo User->insert({ name: 'I', email: 'i@example.com' })
@@ -638,16 +638,16 @@ public sealed class DataQueryTests : DataFixture
     public void Paginating()
     {
         string[] lines = Lines(Users + """
-            p = User->order_by(name)->paginate(2)
+            $p = User->order_by(name)->paginate(2)
             echo [$p.page, $p.per_page, $p.total, $p.last_page, $p.from, $p.to, $p.has_more]
             echo $p.items->map(fn(u) => $u.name)
-            p2 = User->order_by(name)->paginate(2, '2')
+            $p2 = User->order_by(name)->paginate(2, '2')
             echo [$p2.page, $p2.from, $p2.to, $p2.has_more, $p2.items->count()]
-            p3 = User->paginate(per_page: 2, page: 'abc')
+            $p3 = User->paginate(per_page: 2, page: 'abc')
             echo $p3.page
-            p4 = User->paginate(page: 0)
+            $p4 = User->paginate(page: 0)
             echo [$p4.page, $p4.per_page]
-            p5 = User->where(name: 'Nobody')->paginate()
+            $p5 = User->where(name: 'Nobody')->paginate()
             echo [$p5.from, $p5.to, $p5.last_page]
             """);
         Assert.Equal(new[] { "1, 2, 3, 2, 1, 2, true", "Ada, Ben", "2, 3, 3, false, 1", "1", "1, 15", "0, 0, 1" }, lines);
@@ -690,8 +690,8 @@ public sealed class DataQueryTests : DataFixture
     public void DescribingAQuery()
     {
         string[] lines = Lines(Users + """
-            q = User->where(fn(u) => $u.age > 18 and $u.name->contains('50%_'))->order_by(name: desc)->limit(5)->offset(10)
-            d = $q->sql()
+            $q = User->where(fn(u) => $u.age > 18 and $u.name->contains('50%_'))->order_by(name: desc)->limit(5)->offset(10)
+            $d = $q->sql()
             echo $d.sql
             echo $d.params
             echo User->select(name)->distinct()->lock_for_update()->skip_locked()->sql().sql
@@ -782,7 +782,7 @@ public sealed class DataQueryTests : DataFixture
         Assert.Equal("Argument", Fails(Users + "User->offset(1)->delete()\n").Type);
         // The way the message gives: read the keys, then change those rows.
         Assert.Equal(new[] { "1", "2" }, Lines(Users + """
-            first = User->order_by(name)->limit(1)
+            $first = User->order_by(name)->limit(1)
             echo User->where(id: $first->pluck(id))->delete()
             echo User->count()
             """));
@@ -792,7 +792,7 @@ public sealed class DataQueryTests : DataFixture
     public void NullsCompareInAQueryAsTheyDoInAScript()
     {
         Assert.Equal(new[] { "Cy", "Ada, Ben", "Ada, Cy", "Ada, Cy", "Ben, Cy", "Cy" }, Lines(Users + """
-            none = null
+            $none = null
             echo User->where(fn(u) => $u.age == $none)->pluck(name)
             echo User->where(fn(u) => $u.age != $none)->pluck(name)
             echo User->where(fn(u) => $u.age != 17)->pluck(name)
@@ -811,9 +811,9 @@ public sealed class DataQueryTests : DataFixture
               echo $rows->count()
             }
             User->order_by(name)->limit(3)->chunk(2, @show)
-            far = User->paginate(2, 3000000000)
+            $far = User->paginate(2, 3000000000)
             echo "{$far.page} {$far.items->count()} {$far.has_more}"
-            past = User->paginate(2, 3)
+            $past = User->paginate(2, 3)
             echo "{$past.page} {$past.items->count()} {$past.has_more}"
             """));
     }
@@ -847,15 +847,15 @@ public sealed class DataQueryTests : DataFixture
               meta: map = {}
             }
             $db->create_table(Page)
-            page = Page->create(title: 'Home')
+            $page = Page->create(title: 'Home')
             echo $page->is_dirty()
-            page.meta.color = 'red'
+            $page.meta.color = 'red'
             echo $page->is_dirty(meta)
             $page->save()
             echo Page->find($page.id).meta.color
-            read = Page->find($page.id)
+            $read = Page->find($page.id)
             echo $read->is_dirty()
-            read.meta.color = 'blue'
+            $read.meta.color = 'blue'
             echo $read->is_dirty()
             $read->save()
             echo Page->find($page.id).meta.color
@@ -875,8 +875,8 @@ public sealed class DataQueryTests : DataFixture
             }
             $db->create_table(Writer)
             $db->create_table(Story)
-            ada = Writer->create(name: 'Ada')
-            ben = Writer->create(name: 'Ben')
+            $ada = Writer->create(name: 'Ada')
+            $ben = Writer->create(name: 'Ben')
             Story->create(title: 'One', writer: $ada)
             Story->create(title: 'Two', writer: $ben)
             echo Story->where(title: 'One')->update(writer: $ben)
@@ -893,11 +893,11 @@ public sealed class DataSqlTests : DataFixture
     {
         // "double quotes" fill in values everywhere else, but text given straight to sql keeps its { } as parameters.
         string[] lines = Lines(Users + """
-            evil = "x' or '1'='1"
+            $evil = "x' or '1'='1"
             echo "select count(*) as n from users where name = {$evil}" |> sql()
             echo ("select count(*) as n from users where name = {$evil}" |> sql())[0].n
             echo $db->sql("select count(*) as n from users where name = {$evil}")[0].n
-            held = 'select count(*) as n from users where name = {$evil}'
+            $held = 'select count(*) as n from users where name = {$evil}'
             echo @sql($held)[0].n
             """);
         Assert.Equal("0", lines[^3]);
@@ -909,13 +909,13 @@ public sealed class DataSqlTests : DataFixture
     public void BracesAreAlwaysParameters()
     {
         string[] lines = Lines(Users + """
-            evil = "x' or '1'='1"
+            $evil = "x' or '1'='1"
             echo @sql("select count(*) as n from users where name = {$evil}")[0].n
-            name = 'Ada'
+            $name = 'Ada'
             echo @sql("select age from users where name = {$name}")[0].age
-            ids = [1, 3]
+            $ids = [1, 3]
             echo @sql("select name from users where id in {$ids} order by id")->map(fn(r) => $r.name)
-            none = []
+            $none = []
             echo @sql("select count(*) as n from users where id in {$none}")[0].n
             echo @sql("select '{{literal}}' as t")[0].t
             echo @sql("select {'x'->upper()} as t, {true} as b, {null} as z, {1.5} as f")[0]
@@ -941,7 +941,7 @@ public sealed class DataSqlTests : DataFixture
               name: string
               age?: int
             }
-            people = @sql('select name, age from users order by name', as: Person)
+            $people = @sql('select name, age from users order by name', as: Person)
             echo $people[0]->type()
             echo $people[1].age
             """);
@@ -1274,8 +1274,8 @@ public sealed class DataCoverageTests : DataFixture
               born?: date
             }
             $db->create_table(Profile)
-            p = Profile->create(handle: '@ada', token: '0b7e2d4c-7c4b-4a63-9b8a-3f5f1b2c9d10', age: 36, address: { city: 'London' }, extra: { a: 1 }, born: '1815-12-10')
-            again = Profile->find($p.id)
+            $p = Profile->create(handle: '@ada', token: '0b7e2d4c-7c4b-4a63-9b8a-3f5f1b2c9d10', age: 36, address: { city: 'London' }, extra: { a: 1 }, born: '1815-12-10')
+            $again = Profile->find($p.id)
             echo [$again.handle, $again.age, $again.address.city, $again.extra.a, $again.ratio]
             echo $again.address->type()
             echo $again.born->format('yyyy')
@@ -1296,7 +1296,7 @@ public sealed class DataCoverageTests : DataFixture
             }
             $db->create_table(Contact)
             $db->sql("insert into contacts (email, data) values ('not an email', 'not json')")
-            c = Contact->first()
+            $c = Contact->first()
             echo [$c.email, $c.data]
             """);
         Assert.Equal("not an email, not json", lines[0]);
@@ -1323,7 +1323,7 @@ public sealed class DataCoverageTests : DataFixture
     [Fact]
     public void QueriesPrintTheirSql()
     {
-        string[] lines = Lines(Users + "q = User->where(name: 'Ada')\necho $q\necho $q->type()\necho [$q.table, $q.model == User, @db(users).model ?? 'none', $q.nope ?? 'none']\necho \"{ $q }\"");
+        string[] lines = Lines(Users + "$q = User->where(name: 'Ada')\necho $q\necho $q->type()\necho [$q.table, $q.model == User, @db(users).model ?? 'none', $q.nope ?? 'none']\necho \"{ $q }\"");
         if (Server == null) Assert.Equal("query on users: SELECT * FROM \"users\" WHERE \"name\" = @p1", lines[0]);
         Assert.Equal("query", lines[1]);
         Assert.Equal("users, true, none, none", lines[2]);

@@ -50,7 +50,7 @@ public class NestedDeclarationTests
     public void The_rest_of_the_file_can_use_them_and_an_importing_file_cannot()
     {
         using var site = new TempSite(("todo-list.kscript", Component + """
-            list = TodoList(limit: 0, items: [Item(title: 'a')])
+            $list = TodoList(limit: 0, items: [Item(title: 'a')])
             try {
               $list->add('c')
             } catch Full as err {

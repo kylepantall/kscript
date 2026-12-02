@@ -14,7 +14,7 @@ public sealed class EmailVerificationTests : IDisposable
         import KScript.Auth
 
         fn reg(json: map) {
-          user = @register($json.email, 'correct horse battery', name: 'Joan')
+          $user = @register($json.email, 'correct horse battery', name: 'Joan')
           @login($user)
           return $user
         }

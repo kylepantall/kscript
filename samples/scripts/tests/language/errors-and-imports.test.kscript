@@ -21,13 +21,13 @@ test(name: 'an imported error retains its fields and parent type') {
 }
 
 test(name: 'catch then finally run in order') {
-  events = []
+  $events = []
   try {
     @order(0)
   } catch OrderNotFound as err {
-    events = $events->push($err.type)
+    $events = $events->push($err.type)
   } finally {
-    events = $events->push('finished')
+    $events = $events->push('finished')
   }
   expect($events, equals: ['OrderNotFound', 'finished'])
 }

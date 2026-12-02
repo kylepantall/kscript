@@ -169,7 +169,7 @@ namespace KScript.Language.Tests
         [InlineData("fn save(request: map) => $request.‸", "controllers/notes.kscript", true)]
         [InlineData("fn stamp(request: map, next: fn) => $request.‸", "middleware/stamp.kscript", true)]
         [InlineData("Routes(middleware: stamp) {\n  fn stamp(request: map, next: fn) => $request.‸\n}", "routes.kscript", true)]
-        [InlineData("Routes {\n  value = $request.‸\n}", "routes.kscript", false)]
+        [InlineData("Routes {\n  $value = $request.‸\n}", "routes.kscript", false)]
         public void MatchedFieldsAreAvailableInsideHandlerFunctions(string source, string file, bool matched)
         {
             string text = "import KScript.Http\n" + source;

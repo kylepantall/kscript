@@ -15,8 +15,8 @@ namespace KScript.Language.Tests
             import KScript.Data
 
             /// Biggest upload, in bytes.
-            const max_file_size = 5000000
-            const max_files = 20
+            const $max_file_size = 5000000
+            const $max_files = 20
 
             /// Finds one of the owner's notes.
             fn find_note(owner: string, id: int) => { id: $id, owner: $owner }
@@ -45,7 +45,7 @@ namespace KScript.Language.Tests
               construct({ owner: string, note_id: int })
 
               fn move(x: number) {
-                note = @boards.find_note($owner, $note_id)
+                $note = @boards.find_note($owner, $note_id)
                 @boards.move($owner, $note_id, x: $x)
                 CARET
               }
@@ -69,7 +69,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("import \"lib/boards.kscript\" as boards\n@boa‸\n", "main.kscript")]
         [InlineData("import \"lib/boards.kscript\" as boards\nfn go() {\n  @boa‸\n}\n", "main.kscript")]
-        [InlineData("import \"lib/boards.kscript\" as boards\nx = @boa‸\n", "main.kscript")]
+        [InlineData("import \"lib/boards.kscript\" as boards\n$x = @boa‸\n", "main.kscript")]
         public void ImportAliasCompletesInScripts(string text, string file)
         {
             var items = Complete(text, file);
@@ -86,7 +86,7 @@ namespace KScript.Language.Tests
         }
     
         [Theory]
-        [InlineData("size = @boards.max_fi‸les\necho $size\n")]
+        [InlineData("$size = @boards.max_fi‸les\necho $size\n")]
         [InlineData("fn go() {\n  @boards.max_fi‸les\n}\n@go()\n")]
         public void HoverOnAnImportedConstantNamesItsSourceOnce(string body)
         {
@@ -98,14 +98,14 @@ namespace KScript.Language.Tests
         [Fact]
         public void HoverOnAnImportedConstantShowsItsDocComment()
         {
-            (string text, int offset) = WithCaret("import \"lib/boards.kscript\" as boards\nsize = @boards.max_file‸_size\necho $size\n");
+            (string text, int offset) = WithCaret("import \"lib/boards.kscript\" as boards\n$size = @boards.max_file‸_size\necho $size\n");
             var hover = Service.GetHover(Service.Analyze(text, Path.Combine(Folder, "main.kscript")), offset);
             Assert.Equal("```kscript-code\nconst boards.max_file_size: number = 5000000\n```\n\nBiggest upload, in bytes.\n\nImported as boards from lib/boards.kscript", hover.Markdown);
         }
     
         [Theory]
-        [InlineData("@boards.mo‸ve('a', 1)\n", "x: number = 0)\n```\n\nImported as boards from lib/boards.kscript")]
-        [InlineData("note = @boards.find_n‸ote('a', 1)\necho $note\n", "Finds one of the owner's notes.\n\nImported as boards from lib/boards.kscript")]
+        [InlineData("@boards.mo‸ve('a', 1)\n", "$x: number = 0)\n```\n\nImported as boards from lib/boards.kscript")]
+        [InlineData("$note = @boards.find_n‸ote('a', 1)\necho $note\n", "Finds one of the owner's notes.\n\nImported as boards from lib/boards.kscript")]
         public void HoverOnAnImportedFunctionNamesItsSourceOnce(string body, string ending)
         {
             (string text, int offset) = WithCaret("import \"lib/boards.kscript\" as boards\n" + body);
@@ -202,9 +202,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnOrdinaryStatementWithNoEffectCanBeRemovedToo()
         {
-            const string text = "x = 1\n$x + 2\necho $x\n";
+            const string text = "$x = 1\n$x + 2\necho $x\n";
             var d = AssertSingle(Analyzer.Analyze(text, Path.Combine(Folder, "main.kscript"), EmptyFileSystem.Instance), DiagnosticCodes.StatementSyntax);
-            Assert.Equal("x = 1\necho $x\n", Apply(text, Assert.Single(d.Fixes)));
+            Assert.Equal("$x = 1\necho $x\n", Apply(text, Assert.Single(d.Fixes)));
         }
 
         private static string Apply(string text, QuickFix fix)

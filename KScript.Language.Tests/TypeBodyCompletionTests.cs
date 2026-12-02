@@ -144,7 +144,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("x = [1, ‸2]")]
+        [InlineData("$x = [1, ‸2]")]
         [InlineData("echo ‸")]
         [InlineData("model Note {\n  ‸\n}")]
         [InlineData("model Note(hidden: [title] ‸) { title: string }")]
@@ -170,7 +170,7 @@ namespace KScript.Language.Tests
         {
             var fields = Complete(License.Replace("index: [owner_id]", "index: [owner_id, [product, ‸]]").Replace("FIELDS", ""));
             Assert.Equal(new[] { "key_hash", "owner_id", "registered_at" }, fields.Select(i => i.Label));
-            Assert.Empty(Complete("x = [‸]", "["));
+            Assert.Empty(Complete("$x = [‸]", "["));
         }
 
         [Fact]
@@ -256,15 +256,15 @@ namespace KScript.Language.Tests
             Assert.Contains("min", Labels("fn f(name: string(‸)) {\n}\n"));
             Assert.Contains("rates", Labels(Model("  price: money(‸)")));
             // A call, text or a nested list isn't a type's rules.
-            Assert.DoesNotContain("min", Labels("x = @round(‸)\n"));
-            Assert.DoesNotContain("min", Labels("x = [@round(1, ‸)]\n"));
+            Assert.DoesNotContain("min", Labels("$x = @round(‸)\n"));
+            Assert.DoesNotContain("min", Labels("$x = [@round(1, ‸)]\n"));
             Assert.DoesNotContain("min", Labels(Model("  title: string(pattern: '‸')")));
             Assert.DoesNotContain("min", Labels(Model("  title: string(one_of: [a, ‸])")));
-            Assert.DoesNotContain("min", Labels("x = (‸)\n"));
-            Assert.DoesNotContain("min", Labels("x = nope(‸)\n"));
-            Assert.DoesNotContain("min", Labels("x = ‸\n"));
+            Assert.DoesNotContain("min", Labels("$x = (‸)\n"));
+            Assert.DoesNotContain("min", Labels("$x = nope(‸)\n"));
+            Assert.DoesNotContain("min", Labels("$x = ‸\n"));
             Assert.DoesNotContain("min", Labels("‸"));
-            Assert.DoesNotContain("min", Labels("x = (1,‸)\n"));
+            Assert.DoesNotContain("min", Labels("$x = (1,‸)\n"));
         }
 
         [Fact]

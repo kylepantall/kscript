@@ -14,16 +14,16 @@ public class StdlibBehaviourTests
     private static string Fails(string code) => Assert.Throws<KScriptException>(() => Code(code)).Message;
 
     [Theory]
-    [InlineData("d = '2026-11-19 14:30'->to_date()\necho \"{ $d.year } { $d.month } { $d.hour }\"", "2026 11 14")]
-    [InlineData("u: url = 'https://example.com:8443/docs?a=1'\necho \"{ $u.host } { $u.port } { $u.path }\"", "example.com 8443 /docs")]
-    [InlineData("a: ip = '10.0.0.1'\necho \"{ $a.is_private } { $a.is_loopback } { $a.version }\"", "true false 4")]
-    [InlineData("d = 1h30m\necho \"{ $d.minutes } { $d.seconds }\"", "90 5400")]
+    [InlineData("$d = '2026-11-19 14:30'->to_date()\necho \"{ $d.year } { $d.month } { $d.hour }\"", "2026 11 14")]
+    [InlineData("$u: url = 'https://example.com:8443/docs?a=1'\necho \"{ $u.host } { $u.port } { $u.path }\"", "example.com 8443 /docs")]
+    [InlineData("$a: ip = '10.0.0.1'\necho \"{ $a.is_private } { $a.is_loopback } { $a.version }\"", "true false 4")]
+    [InlineData("$d = 1h30m\necho \"{ $d.minutes } { $d.seconds }\"", "90 5400")]
     public void A_plain_fact_is_a_field(string code, string expected) => Assert.Equal(expected, Code(code));
 
     [Fact]
     public void Calling_a_field_says_to_drop_the_brackets()
     {
-        string message = Fails("d = '2026-11-19'->to_date()\necho $d->year()");
+        string message = Fails("$d = '2026-11-19'->to_date()\necho $d->year()");
         Assert.Contains("year is a field", message);
         Assert.Contains(".year", message);
     }
@@ -31,7 +31,7 @@ public class StdlibBehaviourTests
     [Fact]
     public void Reading_a_method_as_a_field_says_to_call_it()
     {
-        string message = Fails("d = '2026-11-19'->to_date()\necho $d.format");
+        string message = Fails("$d = '2026-11-19'->to_date()\necho $d.format");
         Assert.Contains("format is a method", message);
         Assert.Contains("->format(", message);
     }
@@ -40,10 +40,10 @@ public class StdlibBehaviourTests
     [InlineData("import KScript.Cache\necho $cache->put('a', 1)", "Use ->set(key, value).")]
     [InlineData("import KScript.Cache\necho $cache->forget('a')", "Use ->remove(key).")]
     [InlineData("import KScript.Cache\necho $cache->flush()", "Use ->clear().")]
-    [InlineData("p: password = 'correct horse battery'\necho $p->strong()", "Use ->is_strong().")]
-    [InlineData("a: ip = '10.0.0.1'\necho $a->private()", "Read the field .is_private")]
-    [InlineData("a: ip = '10.0.0.1'\necho $a->loopback()", "Read the field .is_loopback")]
-    [InlineData("z: timezone = 'Europe/London'\necho $z->dst()", "Use ->is_dst().")]
+    [InlineData("$p: password = 'correct horse battery'\necho $p->strong()", "Use ->is_strong().")]
+    [InlineData("$a: ip = '10.0.0.1'\necho $a->private()", "Read the field .is_private")]
+    [InlineData("$a: ip = '10.0.0.1'\necho $a->loopback()", "Read the field .is_loopback")]
+    [InlineData("$z: timezone = 'Europe/London'\necho $z->dst()", "Use ->is_dst().")]
     [InlineData("echo [1, 1, 2]->most_common(1)", "Use ->common(count?), or ->common(count?, least) for the rarest first.")]
     public void A_renamed_method_stops_with_what_to_write_instead(string code, string expected) => Assert.Contains(expected, Fails(code));
 

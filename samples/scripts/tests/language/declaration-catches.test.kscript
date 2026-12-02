@@ -40,41 +40,41 @@ test(name: 'an expression function returns the value of its matching catch') {
 }
 
 test(name: 'a successful method returns without running either catch') {
-  source = NameSource(fallback: 'local')
+  $source = NameSource(fallback: 'local')
   expect($source->read('online'), same: 'ready')
 }
 
 test(name: 'a method handler gets the first chance to handle an error') {
-  source = NameSource(fallback: 'local')
+  $source = NameSource(fallback: 'local')
   expect($source->read('missing'), same: 'method fallback')
 }
 
 test(name: 'an unmatched method error goes to the handler on the type') {
-  source = NameSource(fallback: 'cached')
+  $source = NameSource(fallback: 'cached')
   expect($source->read('offline'), same: 'cached: offline')
 }
 
 test(name: 'a bare rethrow preserves the error for the type handler') {
-  source = NameSource(fallback: 'saved')
+  $source = NameSource(fallback: 'saved')
   expect($source->retry('offline'), same: 'saved: offline')
 }
 
 test(name: 'errors outside both handlers reach the caller') {
-  source = NameSource(fallback: 'local')
+  $source = NameSource(fallback: 'local')
   expect_error(type: Validation, contains: 'invalid key') {
     $source->uncaught()
   }
 }
 
 test(name: 'rethrowing from the method and the type reaches the caller once') {
-  source = NameSource(fallback: 'propagate')
+  $source = NameSource(fallback: 'propagate')
   expect_error(type: Network, contains: 'offline') {
     $source->retry('offline')
   }
 }
 
 test(name: 'a stateless type can share a catch across its methods') {
-  reader = StatusReader({})
+  $reader = StatusReader({})
   expect($reader->read(false), same: 'connected')
   expect($reader->read(true), same: 'offline')
 }

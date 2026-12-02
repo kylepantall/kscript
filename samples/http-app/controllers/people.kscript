@@ -4,7 +4,7 @@ import "../requests/new-person.kscript"
 import "../requests/people-query.kscript"
 import "../types/person.kscript"
 
-const file = 'data/people.json'
+const $file = 'data/people.json'
 
 fn all() => @read_json($file)
 
@@ -14,15 +14,15 @@ fn find(id: int) {
 
 // Pages
 fn list(query: map) {
-  min = ($query.min_age ?? '0')->to_number(default: 0)
-  people = @all()
+  $min = ($query.min_age ?? '0')->to_number(default: 0)
+  $people = @all()
     |> filter(fn(p) => $p.age >= $min)
     |> sort(by: .name)
   return @view('people/index', people: $people, min: $min)
 }
 
 fn page(id: int) {
-  person = @find($id)
+  $person = @find($id)
   if $person == null => @abort(404, message: 'Nobody has that id.')
   return @view('people/show', person: $person)
 }
@@ -42,7 +42,7 @@ fn index(query: PeopleQuery) {
 /// @param id The person's id.
 /// @returns Person
 fn show(id: int) {
-  person = @find($id) ?? @abort(404, message: 'Nobody has that id.')
+  $person = @find($id) ?? @abort(404, message: 'Nobody has that id.')
   // A client that already has this version gets 304 Not Modified, and nothing
   // below runs.
   @etag($person)
@@ -55,8 +55,8 @@ fn store(json: NewPerson) {
   if $json.name->trim() == '' {
     return @response({ error: 'A person needs a name.' }, status: 422)
   }
-  people = @all()
-  person = {
+  $people = @all()
+  $person = {
     id: $people->map(.id)->max() + 1,
     name: $json.name,
     age: $json.age ?? 0,
@@ -73,15 +73,15 @@ fn store(json: NewPerson) {
 /// Changes some of a person's fields.
 /// @returns Person
 fn update(id: int, json: map?) {
-  person = @find($id) ?? @abort(404)
-  changed = $person->merge($json ?? {})->merge({ id: $person.id })
+  $person = @find($id) ?? @abort(404)
+  $changed = $person->merge($json ?? {})->merge({ id: $person.id })
   @write_json($file, @all()->map(fn(p) => $p.id == $person.id ? $changed : $p))
   return $changed
 }
 
 /// Removes a person.
 fn destroy(id: int) {
-  person = @find($id) ?? @abort(404)
+  $person = @find($id) ?? @abort(404)
   @write_json($file, @all()->reject(fn(p) => $p.id == $person.id))
   return @response(null, status: 204)
 }

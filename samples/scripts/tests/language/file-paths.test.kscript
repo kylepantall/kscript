@@ -3,7 +3,7 @@ import KScript.Test
 
 describe(name: 'File paths') {
   test(name: 'a path is read from the script folder') {
-    lines = @read_lines(./data/input.txt)
+    $lines = @read_lines(./data/input.txt)
     expect($lines, same: ['3', '7'])
     expect(@read_lines( ./data/input.txt )->map(.to_number())->sum(), same: 10)
     expect(
@@ -17,7 +17,7 @@ describe(name: 'File paths') {
   }
 
   test(name: 'a path fills in values') {
-    day = 2
+    $day = 2
     expect(@read_text(./data/days/day{ $day }.txt)->trim(), same: 'two')
   }
 
@@ -29,7 +29,7 @@ describe(name: 'File paths') {
   }
 
   test(name: 'a path prints as written and knows its parts') {
-    report = ./reports/may/summary.final.pdf
+    $report = ./reports/may/summary.final.pdf
     expect($report->to_string(), same: './reports/may/summary.final.pdf')
     expect($report.name, same: 'summary.final.pdf')
     expect($report.stem, same: 'summary.final')
@@ -40,7 +40,7 @@ describe(name: 'File paths') {
   }
 
   test(name: 'a typed path takes quoted text') {
-    windows: file_path = 'C:\Reports\May 2026.pdf'
+    $windows: file_path = 'C:\Reports\May 2026.pdf'
     expect($windows.name, same: 'May 2026.pdf')
     expect($windows.extension, same: 'pdf')
   }
@@ -60,7 +60,7 @@ describe(name: 'Negative numbers') {
   }
 
   test(name: 'a minus before a variable or a space negates the result') {
-    change = -5
+    $change = -5
     expect(-$change->abs(), same: -5)
     expect(- 5->abs(), same: -5)
     expect(-(5 ** 2), same: -25)

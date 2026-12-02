@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
             AssertClean(Open(Welcome + """
                 Welcome(user_id: 1, email: 'a@example.com')->dispatch()
                 Welcome(user_id: 2, email: 'b@example.com', name: 'Bo')->dispatch(delay: 5m, queue: 'later')
-                job = Welcome(user_id: 3, email: 'c@example.com')
+                $job = Welcome(user_id: 3, email: 'c@example.com')
                 $job->run()
                 echo $job.email
                 """));
@@ -122,7 +122,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AChainIsCountedWithCountLikeEverythingElse()
         {
-            const string chain = "c = @chain([Welcome(user_id: 1, email: 'a@example.com')])\n";
+            const string chain = "$c = @chain([Welcome(user_id: 1, email: 'a@example.com')])\n";
             AssertClean(Open(Welcome + chain + "echo $c->count()\necho @fake_queue()->count()\n"));
             (string text, int offset) = WithCaret(Welcome + chain + "echo $c->‸\n");
             List<string> labels = Service.GetCompletions(Service.Analyze(text, DocPath), offset).Select(i => i.Label).ToList();

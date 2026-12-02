@@ -50,8 +50,8 @@ A declaration in `kscript.rules.kscript` is invalid. Use `Style(...)`, `Lint(...
 **A value isn't written correctly.** The message says what was expected. Common causes are a line that ends with an operator, a bracket that is never closed, and using `&&` or `||` where KScript expects `and` or `or`.
 
 ```kscript wrong KS2001
-total = 5 +          // wrong: nothing after the +
-total = 5 + 1        // right
+$total = 5 +          // wrong: nothing after the +
+$total = 5 + 1        // right
 ```
 
 ## KS2002
@@ -72,9 +72,9 @@ if $count == 1 { }   // right
 **A bare word is used as a value.** Variables are read with `$`, and text needs quotes.
 
 ```kscript
-name = Kyle          // wrong
-name = 'Kyle'        // right: text
-name = $other        // right: another variable
+$name = Kyle          // wrong
+$name = 'Kyle'        // right: text
+$name = $other        // right: another variable
 ```
 
 ## KS2005
@@ -82,10 +82,10 @@ name = $other        // right: another variable
 **Single quotes keep text as written.** `"Double quotes"` evaluate expressions in `{ }`, such as `{ $name }`. `'Single quotes'` never do, so a variable named inside them is not filled in. The quick fix changes the quotes and adds interpolation braces.
 
 ```kscript wrong KS2005
-name = 'Joan'
-greeting = 'Hello $name'         // warning: holds the text "Hello $name"
-greeting = "Hello { $name }"     // right: Hello Joan
-label = 'Costs $5'               // fine: $5 is not a variable
+$name = 'Joan'
+$greeting = 'Hello $name'         // warning: holds the text "Hello $name"
+$greeting = "Hello { $name }"     // right: Hello Joan
+$label = 'Costs $5'               // fine: $5 is not a variable
 ```
 
 The same code warns when SQL text is filled in before it reaches `@sql`, because the values are then pasted into the SQL instead of being sent as parameters:
@@ -93,10 +93,10 @@ The same code warns when SQL text is filled in before it reaches `@sql`, because
 ```kscript wrong KS2005
 import KScript.Data
 
-id = 42
-query = "select * from users where id = {$id}"   // filled in here
-rows = @sql($query)                              // warning: nothing left to send as a parameter
-rows = @sql("select * from users where id = {$id}")   // right: {$id} is a parameter
+$id = 42
+$query = "select * from users where id = {$id}"   // filled in here
+$rows = @sql($query)                              // warning: nothing left to send as a parameter
+$rows = @sql("select * from users where id = {$id}")   // right: {$id} is a parameter
 ```
 
 ## KS2006
@@ -121,11 +121,11 @@ echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the 
 | `function greet() { }`, `def greet()` | `fn greet() { }` |
 | `foreach x in $list { }` | `for x in $list { }` |
 | `switch $x { }` | `match $x { }` |
-| `x++` | `x += 1` |
+| `x++` | `$x += 1` |
 
 ## KS3002
 
-**A word that isn't needed, or that KScript 2 removed.** In a `.kscript` file, `x = 3` declares `x` the first time and changes it after that, so `let`, `set` and `var` are dropped. In an XML script, the message names what replaced a KScript 1 element. A statement that was renamed says its new name in both formats (`before-each is now before_each.`), and `kscript check --fix` renames it.
+**A word that isn't needed, or that KScript 2 removed.** In a `.kscript` file, `$x = 3` declares `$x` the first time and changes it after that, so `let`, `set` and `var` are dropped. In an XML script, the message names what replaced a KScript 1 element. A statement that was renamed says its new name in both formats (`before-each is now before_each.`), and `kscript check --fix` renames it.
 
 ## KS3003
 
@@ -168,7 +168,7 @@ An `extend` block holds `fn` methods only. In an XML script, loose text is ignor
 ```kscript
 import KScript.IO
 
-text = @read_text(./notes.txt)
+$text = @read_text(./notes.txt)
 ```
 
 ## KS3010
@@ -199,14 +199,14 @@ import "../types/lnk.kscript"    // wrong: the file is link.kscript
 **A variable is read before it has a value.** Usually a typo, and the message suggests the closest name. Otherwise give it a value first.
 
 ```kscript
-name = 'Joan'
+$name = 'Joan'
 echo "Hello { $nme }"    // wrong
 echo "Hello { $name }"   // right
 ```
 
 ## KS4002
 
-**A variable is updated before it has a value.** `count += 1` needs `count` to exist. Give it a starting value first: `count = 0`.
+**A variable is updated before it has a value.** `$count += 1` needs `count` to exist. Give it a starting value first: `$count = 0`.
 
 ## KS4003
 
@@ -259,9 +259,9 @@ A callback parameter declared `action: fn` needs a function. Passing `action: nu
 The same code warns about arithmetic and arguments that can only fail when the script runs:
 
 ```kscript wrong KS5005
-name = 'Joan'
-total = $name - 1            // warning: '-' needs a number here, but $name holds the text 'Joan'
-total = [1, 2] + 3           // warning: + joins two lists. Use ->push(3)
+$name = 'Joan'
+$total = $name - 1            // warning: '-' needs a number here, but $name holds the text 'Joan'
+$total = [1, 2] + 3           // warning: + joins two lists. Use ->push(3)
 echo 'ab'->repeat('x')       // warning: the 'count' argument needs a number
 ```
 
@@ -292,7 +292,7 @@ The same code reports an ability a [policy](auth.md#policies) doesn't have, as i
 A map written in the code is checked too. Reading a field a map doesn't have gives nothing, so a near miss of one it does have is almost always a typo:
 
 ```kscript wrong KS5010
-person = { name: 'Joan', age: 82 }
+$person = { name: 'Joan', age: 82 }
 echo $person.nmae            // warning: Did you mean name?
 echo $person.email ?? '-'    // fine: not close to a field, so it may be optional
 ```
@@ -387,7 +387,7 @@ The KS6xxx codes come in two kinds.
 
 ## KS6007
 
-**A function parameter with no type.** Write one, so callers and the editor know what it takes: `fn cached(key: string, compute: fn)`. When every call in the file passes the same type, the editor shows it beside the name and the quick fix writes it in. A parameter with a default (`count = 0`) takes its type from the default, and functions inside a `job` are left alone, because the queue calls them.
+**A function parameter with no type.** Write one, so callers and the editor know what it takes: `fn cached(key: string, compute: fn)`. When every call in the file passes the same type, the editor shows it beside the name and the quick fix writes it in. A parameter with a default (`$count = 0`) takes its type from the default, and functions inside a `job` are left alone, because the queue calls them.
 
 ## KS6008
 
@@ -399,7 +399,7 @@ The KS6xxx codes come in two kinds.
 
 ## KS6010
 
-**A name declared with `$`.** An error in a `.kscript` file, and a warning in XML. `$` reads a value; a name being declared or assigned is written bare. Write `total = 3` and `total += 1`, not `$total = 3`, `fn(n) => $n * 2`, not `fn($n) => $n * 2`, and `fn double(n) => $n * 2`, not `fn double($n)`. This holds in XML too (`<do>total += 1</do>`). `kscript check --fix` rewrites it.
+**A variable set without its `$`, or a parameter declared with one.** An error in a `.kscript` file, and a warning in XML. A variable has its `$` everywhere: where it is declared, where it is changed and where it is read. Write `$total = 3`, `$total += 1`, `$count: int = $raw` and `const $tax = 0.2`, not `total = 3` or `const tax = 0.2`. A parameter is a name being introduced, not a variable being read, so it is written bare: `fn(n) => $n * 2`, not `fn($n) => $n * 2`, and `fn double(n) => $n * 2`, not `fn double($n)`. This holds in XML too (`<do>$total += 1</do>`). `kscript check --fix` rewrites both.
 
 ## KS6011
 
@@ -433,7 +433,7 @@ Calling the name makes a value of every kind of type: `Repo($data)`, `Repo(name:
 
 ## KS6020
 
-**Text in double quotes with nothing to fill in.** Double quotes say that something in the text is filled in (`"Hi { $name }"`), so a reader looks for it. Text kept as written goes in single quotes: `CreateTable(name: 'orders')`, `title = 'Report'`. The script still runs, so this is a warning; **Write 'text'** or `kscript check --fix` changes the quotes. Double quotes stay where only they are read: an import's file (`import "lib/x.kscript"`), an element's text (`Paragraph "..."`) and a `throw` message.
+**Text in double quotes with nothing to fill in.** Double quotes say that something in the text is filled in (`"Hi { $name }"`), so a reader looks for it. Text kept as written goes in single quotes: `CreateTable(name: 'orders')`, `$title = 'Report'`. The script still runs, so this is a warning; **Write 'text'** or `kscript check --fix` changes the quotes. Double quotes stay where only they are read: an import's file (`import "lib/x.kscript"`), an element's text (`Paragraph "..."`) and a `throw` message.
 
 ## KS6021
 
@@ -441,15 +441,15 @@ Calling the name makes a value of every kind of type: `Repo($data)`, `Repo(name:
 
 ## KS6022
 
-**Whole-number division written as a comment.** `hours = $minutes // $per_hour` looks like division, but `//` starts a comment, so `hours` is just `$minutes` and `$per_hour` is never used. Whole-number division is `~/`: `hours = $minutes ~/ $per_hour`. The warning comes when a comment straight after a value holds only a variable, or only a number written against the slashes (`$minutes //60`). A spaced number such as `// 35` is how a comment shows a value, so it isn't flagged. **Use ~/ for whole-number division** rewrites it.
+**Whole-number division written as a comment.** `$hours = $minutes // $per_hour` looks like division, but `//` starts a comment, so `hours` is just `$minutes` and `$per_hour` is never used. Whole-number division is `~/`: `$hours = $minutes ~/ $per_hour`. The warning comes when a comment straight after a value holds only a variable, or only a number written against the slashes (`$minutes //60`). A spaced number such as `// 35` is how a comment shows a value, so it isn't flagged. **Use ~/ for whole-number division** rewrites it.
 
 ## KS6023
 
 **A minus in front of a power.** The power is worked out first, so `-2 ** 2` is `-(2 ** 2)`, which is -4, as in maths and Python. Many readers expect 4, so brackets should say which is meant:
 
 ```kscript
-loss = -(2 ** 2)             // -4 because the brackets square 2 first
-square = (-2) ** 2           // 4 because the brackets square -2
+$loss = -(2 ** 2)             // -4 because the brackets square 2 first
+$square = (-2) ** 2           // 4 because the brackets square -2
 ```
 
 Two fixes write the brackets: **Write -(2 ** 2)** keeps today's value and **Write (-2) ** 2** raises the negative number. Brackets round the whole power, as in `-($side ** 2)`, are already clear and aren't flagged.
@@ -459,11 +459,11 @@ Two fixes write the brackets: **Write -(2 ** 2)** keeps today's value and **Writ
 **A yes/no option given true or false by name.** An option that is only on or off reads as a flag: its name on its own means true, and `not` in front means false.
 
 ```kscript wrong KS6024
-rows = $readings->cells(header: false) // the warning: header: false
+$rows = $readings->cells(header: false) // the warning: header: false
 ```
 
 ```kscript
-rows = $readings->cells(not header) // the same call, written as a flag
+$rows = $readings->cells(not header) // the same call, written as a flag
 ```
 
 The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.

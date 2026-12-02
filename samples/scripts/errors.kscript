@@ -4,13 +4,13 @@
 import "errors/order-not-found.kscript"
 import "errors/out-of-stock.kscript"
 
-stock = { tea: 2, coffee: 10 }
-orders = [{ id: 1, item: 'tea', qty: 5 }, { id: 2, item: 'coffee', qty: 1 }]
+$stock = { tea: 2, coffee: 10 }
+$orders = [{ id: 1, item: 'tea', qty: 5 }, { id: 2, item: 'coffee', qty: 1 }]
 
 fn place(id: int) {
-  order = $orders->find(fn(o) => $o.id == $id)
+  $order = $orders->find(fn(o) => $o.id == $id)
   if $order == null => throw OrderNotFound(id: $id)
-  left = $stock[$order.item]
+  $left = $stock[$order.item]
   if $left < $order.qty {
     throw OutOfStock(item: $order.item, left: $left, wanted: $order.qty)
   }

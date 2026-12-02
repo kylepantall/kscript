@@ -1,13 +1,13 @@
 import "types/prefixed-key.kscript"
 
 fn key_for(label: string) {
-  key: PrefixedKey = "key_{$label}"
+  $key: PrefixedKey = "key_{$label}"
   return $key
 }
 
 describe(name: 'Refined string keys') {
   test(name: 'typed assignments accept both bare static keys and interpolated labels') {
-    static_key: PrefixedKey = key_alpha
+    $static_key: PrefixedKey = key_alpha
     expect(@key_for('alpha'), same: $static_key)
     expect(@key_for('beta'), same: 'key_beta')
   }

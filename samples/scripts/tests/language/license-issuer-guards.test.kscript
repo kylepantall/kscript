@@ -7,7 +7,7 @@ fn issue_product(
   if $products->count() != 1 => throw Validation "Supply exactly one product"
   if $context != 'portal' => throw Validation "Run through the portal"
   if $database_url->is_blank() => throw Validation "Configure the database"
-  ledger.issued = $ledger.issued->push($products[0])
+  $ledger.issued = $ledger.issued->push($products[0])
   return "License for {$products[0]}"
 }
 
@@ -27,7 +27,7 @@ fn run_issuer(
 describe(name: 'License issuer preconditions') {
   before_each {
     log_provider(type: 'memory', replace: true)
-    ledger = { issued: [] }
+    $ledger = { issued: [] }
   }
 
   test(name: 'a valid request prints exactly the issued license') {

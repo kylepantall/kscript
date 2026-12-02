@@ -84,7 +84,7 @@ namespace KScript.UI
                 new A("resizable", K.Bool, "false fixes the size."))
             {
                 Context = ElementContext.Script,
-                Example = "<KScript.Window title=\"Counter\" width=\"300\" height=\"200\">\n  <let name=\"count\" value=\"0\" />\n  <Text size=\"32\">{$count}</Text>\n  <Button on_click=\"count += 1\">Add one</Button>\n</KScript.Window>",
+                Example = "<KScript.Window title=\"Counter\" width=\"300\" height=\"200\">\n  <let name=\"count\" value=\"0\" />\n  <Text size=\"32\">{$count}</Text>\n  <Button on_click=\"$count += 1\">Add one</Button>\n</KScript.Window>",
             }, UIElements.Window);
 
             Layout(p, "Column", "Stacks its items top to bottom.", Gap, Align, new A("scroll", K.Bool, "true adds a scroll bar when the items don't fit."));
@@ -104,12 +104,12 @@ namespace KScript.UI
             }, run => UIElements.Node(run, "Text", text: true));
 
             p.Element(new ElementInfo("Button", "A button. Its text is the label; on_click runs when it is pressed, or name the action straight on it: toggle=\"$open\".", ContentKind.Template, With(Box,
-                new[] { new A("on_click", K.Statements, "Runs when the button is pressed, e.g. on_click=\"count += 1\"."),
+                new[] { new A("on_click", K.Statements, "Runs when the button is pressed, e.g. on_click=\"$count += 1\"."),
                 new A("variant", K.Enum, "primary makes it stand out.") { Type = "normal|primary" },
                 Disabled }.Concat(Shorthands("on_click")).ToArray()))
             {
                 Context = ElementContext.Script,
-                Example = "<Button variant=\"primary\" on_click=\"count += 1\">Add one</Button>",
+                Example = "<Button variant=\"primary\" on_click=\"$count += 1\">Add one</Button>",
             }, run => UIElements.Node(run, "Button", text: true));
 
             p.Element(new ElementInfo("TextBox", "A box to type in, tied to a variable. on:, trim: and as: say when and how the typed value is stored, as with @bind on a page.", ContentKind.Empty, With(Box,

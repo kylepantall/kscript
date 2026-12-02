@@ -27,7 +27,7 @@ public class ScriptFileTests
               title: string (min: 1)
             }
 
-            note = Note(title: 'Draft')
+            $note = Note(title: 'Draft')
             echo $note.title
             """;
         string script = path.EndsWith(".ks.xml", StringComparison.Ordinal)

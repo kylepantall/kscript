@@ -9,7 +9,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ReadsTheTagTheValueAndWhereEachCharacterCameFrom()
         {
-            string text = "x = ```sql  \r\n    SELECT 1\r\n\r\n      FROM t\r\n    ```)";
+            string text = "$x = ```sql  \r\n    SELECT 1\r\n\r\n      FROM t\r\n    ```)";
             StringBlock block = StringBlock.Read(text, 4);
             Assert.Null(block.Error);
             Assert.Equal("sql", block.Tag);
@@ -69,17 +69,17 @@ namespace KScript.Language.Tests
         [Fact]
         public void ABlockMovesLeftWithItsStatement()
         {
-            string input = "if true {\n      q = ```\n        a\n\n          b\n        ```\n}\n";
+            string input = "if true {\n      $q = ```\n        a\n\n          b\n        ```\n}\n";
             FormatResult result = Formatter.Format(input, "test.kscript");
             Assert.True(result.Succeeded, result.Error);
-            Assert.Equal("if true {\n  q = ```\n    a\n\n      b\n    ```\n}\n", result.Text);
+            Assert.Equal("if true {\n  $q = ```\n    a\n\n      b\n    ```\n}\n", result.Text);
         }
     
         [Fact]
         public void TheEditorSuggestsTheLanguagesAfterAFence()
         {
             var service = new KScript.Language.Features.LanguageService(files: KScript.Language.Analysis.EmptyFileSystem.Instance);
-            (string text, int offset) = TestHelpers.WithCaret("q = ```te\u2038\n  x\n  ```\necho $q");
+            (string text, int offset) = TestHelpers.WithCaret("$q = ```te\u2038\n  x\n  ```\necho $q");
             var items = service.GetCompletions(service.Analyze(text, "test.kscript"), offset);
             Assert.Equal(StringBlock.Languages, items.Select(i => i.Label));
             Assert.Equal(offset - 2, items[0].ReplaceSpan.Start);
@@ -114,7 +114,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("@paper()->\u2038\n\n")]
         [InlineData("echo @paper()->\u2038\n")]
-        [InlineData("x = @paper()->\u2038\n\n// below\n")]
+        [InlineData("$x = @paper()->\u2038\n\n// below\n")]
         public void An_unfinished_arrow_above_a_fn_keeps_the_fn_and_offers_only_its_type_methods(string above)
         {
             // The fn under an unfinished -> was read as the method's name, so @paper() had no type and every
@@ -144,7 +144,7 @@ namespace KScript.Language.Tests
         public void A_lambda_on_the_next_line_still_continues_the_value()
         {
             var service = new KScript.Language.Features.LanguageService(files: KScript.Language.Analysis.EmptyFileSystem.Instance);
-            var analysis = service.Analyze("double =\n  fn(x) => $x * 2\necho $double->call(2)\n", "test.kscript");
+            var analysis = service.Analyze("$double =\n  fn(x) => $x * 2\necho $double->call(2)\n", "test.kscript");
             Assert.True(!analysis.Errors.Any(), string.Join("\n", analysis.Errors.Select(e => e.Message)));
         }
     }

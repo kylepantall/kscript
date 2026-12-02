@@ -16,9 +16,9 @@ fn show_login() => @view('auth/login', data: {})
 /// POST /login: a wrong email or password shows the form again. After a few
 /// wrong tries, @attempt makes them wait.
 fn sign_in(form: map) {
-  user = null
+  $user = null
   try {
-    user = @attempt(
+    $user = @attempt(
       $form.email ?? '',
       $form.password ?? '',
       remember: $form.remember == 'yes'
@@ -48,10 +48,10 @@ fn show_register() => @view('auth/register', data: {})
 
 /// POST /register: makes the account and signs it in.
 fn sign_up(form: map) {
-  user = null
+  $user = null
   try {
-    data = SignUp($form)
-    user = @register($data.email, $data.password, name: $data.name->trim())
+    $data = SignUp($form)
+    $user = @register($data.email, $data.password, name: $data.name->trim())
   } catch Shape | Validation as err {
     return @view(
       'auth/register',
@@ -79,10 +79,10 @@ fn show_forgot() => @view('auth/forgot-password', data: {})
 /// POST /forgot-password: the answer is the same whether or not the email has
 /// an account.
 fn send_reset(form: map, request: map) {
-  token = @reset_token($form.email ?? '')
+  $token = @reset_token($form.email ?? '')
   if $token != null {
-    site = ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
-    link = $site + @route('password.reset', token: $token)
+    $site = ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
+    $link = $site + @route('password.reset', token: $token)
     // Email $link to $form.email with your mail provider. Until then, it is
     // written to the server's log.
     log "Password reset link for {$form.email}: {$link}"
@@ -101,9 +101,9 @@ fn show_reset(token: string) =>
 /// POST /reset-password: sets the new password, ends the account's other
 /// sessions and signs it in here.
 fn reset(form: map) {
-  user = null
+  $user = null
   try {
-    user = @reset_password($form.token ?? '', $form.password ?? '')
+    $user = @reset_password($form.token ?? '', $form.password ?? '')
   } catch Validation as err {
     return @view(
       'auth/reset-password',
@@ -112,7 +112,7 @@ fn reset(form: map) {
     )
   }
   if $user == null {
-    expired = 'That link has expired or was already used. Ask for a new one.'
+    $expired = 'That link has expired or was already used. Ask for a new one.'
     return @view('auth/forgot-password', data: { error: $expired }, status: 422)
   }
   @login($user)
@@ -122,13 +122,13 @@ fn reset(form: map) {
 
 /// Loads the signed-in user's profile for the editor component.
 fn show_profile() {
-  user = @user()
-  entry = null
+  $user = @user()
+  $entry = null
   try {
-    entry = Profile->first_or_create({ user: $user })
+    $entry = Profile->first_or_create({ user: $user })
   } catch UniqueViolation {
     // Another request just created this user's profile.
-    entry = Profile->where(user: $user)->first_or_fail()
+    $entry = Profile->where(user: $user)->first_or_fail()
   }
   return @view('auth/profile', data: { profile: $entry })
 }
@@ -136,7 +136,7 @@ fn show_profile() {
 /// POST /api/tokens with a JSON email and password: answers with a new API
 /// token.
 fn issue_token(json: map) {
-  user = @attempt($json.email ?? '', $json.password ?? '', not session)
+  $user = @attempt($json.email ?? '', $json.password ?? '', not session)
   if $user == null {
     throw Unauthorized "That email and password don't match an account."
   }

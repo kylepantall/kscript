@@ -95,10 +95,10 @@ public class ValueHandlerTests
             import KScript.UI
 
             Window(title: "Flip") {
-              open = false
-              count = 0
+              $open = false
+              $count = 0
               fn add() {
-                count += 2
+                $count += 2
               }
 
               Text "{$open} {$count}"

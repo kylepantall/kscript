@@ -61,17 +61,17 @@ public sealed class RefinementMethodTests
     public void AnInheritedNormalizerCannotLeakAReceiverThatSkipsNormalization()
     {
         string printed = Run("""
-            state = {}
+            $state = {}
             type Key with [string] {
               fn clean(text: string) {
-                state.saved = $this
+                $state.saved = $this
                 return $text->trim()
               }
             }
             type ChildKey with [Key] {
               normalize: @clean
             }
-            key = ChildKey(' login ')
+            $key = ChildKey(' login ')
             echo "[{ $key }]"
             echo "[{ $state.saved }]"
             echo "[{ ChildKey($state.saved) }]"
@@ -84,7 +84,7 @@ public sealed class RefinementMethodTests
     {
         string printed = Run("""
             type Callback with [fn] { normalize: $value }
-            callback: Callback = fn(x) => $x + 1
+            $callback: Callback = fn(x) => $x + 1
             echo $callback(3)
             """);
         Assert.Equal("4\n", printed);
@@ -94,7 +94,7 @@ public sealed class RefinementMethodTests
     public void MethodsUseTheirClosureAndTheNormalizedReceiver()
     {
         string printed = Run("""
-            prefix = 'key'
+            $prefix = 'key'
             type KeyText with [string] {
               normalize: $value->trim()
               pattern: /^[a-z]+$/
@@ -103,7 +103,7 @@ public sealed class RefinementMethodTests
               }
               fn upper() => $value->upper() + ':' + $this->label(suffix: '?')
             }
-            key: KeyText = ' login '
+            $key: KeyText = ' login '
             echo $key->label()
             echo $key->upper()
             echo $key |> label('?')
@@ -125,7 +125,7 @@ public sealed class RefinementMethodTests
               fn number() => $value + 10
             }
             fn display(ticket: Ticket) => $ticket->label()
-            t = 5 as PriorityTicket
+            $t = 5 as PriorityTicket
             echo $t->label()
             echo @display($t)
             echo Ticket(5)->label()
@@ -141,12 +141,12 @@ public sealed class RefinementMethodTests
         {
             File.WriteAllText(Path.Combine(dir, "base.kscript"), """
                 echo 'loading library'
-                prefix = 'library'
+                $prefix = 'library'
                 type TicketCode with [string] { fn show() => $prefix + ':' + $value }
                 """);
             string printed = ScriptRunner.Run("""
                 import TicketCode from "base.kscript"
-                prefix = 'caller'
+                $prefix = 'caller'
                 type SupportTicket with [TicketCode] { min: 1 }
                 echo SupportTicket('one')->show()
                 """, path: Path.Combine(dir, "main.kscript"));
@@ -168,8 +168,8 @@ public sealed class RefinementMethodTests
             }
             type ChildKey with [Key] { min: 1 }
             fn show(key: Key) => $key->show()
-            key = Key('test')
-            child = ChildKey($key)
+            $key = Key('test')
+            $child = ChildKey($key)
             echo @show($child)
             """);
         Assert.Equal("test!\n", printed);
@@ -183,7 +183,7 @@ public sealed class RefinementMethodTests
             type Labels with [Alias[]] { fn first_title() => $value[0]->title() }
             type Row { aliases: Labels; extra: any }
             fn keep(v: any) => $v
-            row = Row(aliases: ['one', 'two'], extra: Alias('three'))
+            $row = Row(aliases: ['one', 'two'], extra: Alias('three'))
             echo $row.aliases->first_title()
             echo $row.aliases->count()
             echo @keep($row.extra)->title()

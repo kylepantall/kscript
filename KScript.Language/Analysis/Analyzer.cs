@@ -1094,7 +1094,7 @@ namespace KScript.Language.Analysis
                 }
                 if (component == null && attr.Name.StartsWith("on-", StringComparison.OrdinalIgnoreCase) && Kind != DocumentKind.Script)
                 {
-                    // <button on-click="count += 1">: statements run on the server when the event fires.
+                    // <button on-click="$count += 1">: statements run on the server when the event fires.
                     // $event describes the browser event the handler runs for: its fields depend on the handler.
                     // Scoped to the attribute, so each handler on a tag has its own $event (#205).
                     Scope handlerScope = new Scope(scope, attr.Span);

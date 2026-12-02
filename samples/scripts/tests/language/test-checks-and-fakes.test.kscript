@@ -32,7 +32,7 @@ describe(name: 'Checks for floats and partial structures') {
   }
 
   test(name: 'has matches a subset of a map, nested maps and each list item') {
-    order = {
+    $order = {
       id: 7,
       status: 'paid',
       customer: { name: 'Ann', email: 'ann@example.com' }
@@ -53,7 +53,7 @@ describe(name: 'Checks for floats and partial structures') {
 
 describe(name: 'A fake language model') {
   test(name: 'answers in order and keeps the prompts') {
-    fake = @fake_llm([{ category: 'bug' }, 'Hello'])
+    $fake = @fake_llm([{ category: 'bug' }, 'Hello'])
     expect(@triage('It crashes'), has: { category: 'bug' })
     expect(@llm('Say hello'), same: 'Hello')
     expect($fake->prompts(), same: ['Triage: It crashes', 'Say hello'])
@@ -65,7 +65,7 @@ describe(name: 'A fake language model') {
 
   test(name: 'a function answers each prompt, in a chat too') {
     @fake_llm(fn(prompt) => "You said { $prompt }")
-    chat = @chat('Be brief.')
+    $chat = @chat('Be brief.')
     expect($chat->ask('hi'), same: 'You said hi')
     expect($chat.history->count(), same: 2)
   }

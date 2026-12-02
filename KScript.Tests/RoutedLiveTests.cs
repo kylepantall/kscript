@@ -90,7 +90,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                 """Get(path: "/edit/{id}", view: "editor", middleware: [auth:session, cache_response:1m])""",
                 """Get(path: "/edit/{id}", middleware: [auth:session]) { return @view('editor') }"""));
         Write("_components/counter.html", "<import package='KScript.IO' />" + Read("_components/counter.html")
-            .Replace("count += 1", "@write_text('saved.txt', 'saved')"));
+            .Replace("$count += 1", "@write_text('saved.txt', 'saved')"));
         var browser = new Browser(App());
         browser.Get("/sign-in");
         var page = browser.Get("/edit/7");
@@ -234,7 +234,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                   draft: string = ''
                   fn render(): Component {
                     return ```html
-                    <input bind="$draft"><button on-click="count += 1">Add</button>
+                    <input bind="$draft"><button on-click="$count += 1">Add</button>
                     <mini-counter parent-count="{$count}" />
                     ```
                   }
@@ -247,7 +247,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                   count: int = 0
                   fn render(): Component {
                     return ```html
-                    <p>{$count}</p><small>Parent {$parent_count}</small><button on-click="count += 1">Add</button>
+                    <p>{$count}</p><small>Parent {$parent_count}</small><button on-click="$count += 1">Add</button>
                     ```
                   }
                 }

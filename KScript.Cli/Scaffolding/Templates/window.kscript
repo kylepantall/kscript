@@ -7,7 +7,7 @@ usage: <name> [--title "Title"] [--width 480] [--height 360]
 --height: The height (default 360)
 example: kscript make window settings --width 400 --height 300
 example: kscript make window windows/about --title "About this app"
-checks: width=int; height=int
+$checks: width=int; $height=int
 to: {{ paths.windows }}/{{ dir }}{{ kebab }}{{ ext }}
 hint: Open it: kscript {{ paths.windows }}/{{ dir }}{{ kebab }}{{ ext }}. Build a program from it: kscript compile {{ dir }}{{ kebab }}{{ ext }}
 ---
@@ -16,7 +16,7 @@ hint: Open it: kscript {{ paths.windows }}/{{ dir }}{{ kebab }}{{ ext }}. Build 
 import KScript.UI
 
 Window(title: {{ title | quoted }}, width: {{ width ?? 480 }}, height: {{ height ?? 360 }}, theme: system) {
-  count = 0
+  $count = 0
 
   Text(size: 24, weight: bold) "{{ title }}"
   Text "Clicked {$count} times"

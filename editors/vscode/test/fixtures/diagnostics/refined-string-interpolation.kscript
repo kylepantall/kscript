@@ -1,7 +1,7 @@
 import "../../../../../samples/scripts/tests/language/types/prefixed-key.kscript"
 
 fn key_for(label: string) {
-  key: PrefixedKey = key_{$label}
+  $key: PrefixedKey = key_{$label}
   return $key
 }
 

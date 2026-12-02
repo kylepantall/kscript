@@ -149,7 +149,7 @@ Each directive has one spelling. These older attributes are errors with a quick 
 
 `@if($cond)` is `<if test="$cond">` around the tag: when it is false, the tag isn't in the page. `@show($cond)` keeps the tag and hides it, so focus and scroll survive. `@each($list, as: name)` repeats the tag for each item, and `at: i` names the position, as in `<for each="name" in="$list" at="i">`. With both on one tag, `@each` runs first, so `@if` can read the item. Keep `<if>` and `<for>` for several tags at once.
 
-Use `<state name="…" value="…" />` at the top level of a component template or directly inside a `<live>` block. Read it with `$name` and assign it with `name = …`. A normal state value survives actions on that rendered block.
+Use `<state name="…" value="…" />` at the top level of a component template or directly inside a `<live>` block. Read it with `$name` and assign it with `$name = …`. A normal state value survives actions on that rendered block.
 
 | Need | Markup |
 | --- | --- |
@@ -368,7 +368,7 @@ import KScript.UI
 import "components/note-card.kscript"
 
 Window(title: 'Notes', width: 420, height: 320) {
-  notes = [
+  $notes = [
     { title: 'Milk', body: 'Two pints' },
     { title: 'Eggs', body: 'Six, free range' },
   ]

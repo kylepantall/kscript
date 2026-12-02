@@ -4,24 +4,24 @@ type ManifestLine {
 }
 
 fn read_manifest(lines: string[]) {
-  accepted = []
-  rejected = []
-  seen = []
+  $accepted = []
+  $rejected = []
+  $seen = []
   for raw at index in $lines {
-    row = $index + 1
+    $row = $index + 1
     try {
-      entry: ManifestLine = $raw->convert(from: json, as: ManifestLine)
+      $entry: ManifestLine = $raw->convert(from: json, as: ManifestLine)
       throw if $entry.lot in $seen {
         type: 'Conflict'
         message: "Duplicate lot {$entry.lot}"
         row: $row
       }
-      accepted = $accepted->push($entry)
-      seen = $seen->push($entry.lot)
+      $accepted = $accepted->push($entry)
+      $seen = $seen->push($entry.lot)
     } catch Json as err {
-      rejected = $rejected->push({ row: $row, problem: $err.type })
+      $rejected = $rejected->push({ row: $row, problem: $err.type })
     } catch Shape as err {
-      rejected = $rejected->push({ row: $row, problem: $err.type })
+      $rejected = $rejected->push({ row: $row, problem: $err.type })
     }
   }
   return { accepted: $accepted, rejected: $rejected }
@@ -29,14 +29,14 @@ fn read_manifest(lines: string[]) {
 
 describe(name: 'Reading a line-delimited shipment manifest') {
   test(name: 'accepted entries are typed and their quantities are converted') {
-    result = @read_manifest(['{"lot":"a","units":"3"}'])
+    $result = @read_manifest(['{"lot":"a","units":"3"}'])
     expect($result.accepted[0]->type(), same: 'ManifestLine')
     expect($result.accepted[0].units, same: 3)
     expect($result.rejected, same: [])
   }
 
   test(name: 'a syntax error and a shape error are attributed to their input rows') {
-    result = @read_manifest([
+    $result = @read_manifest([
       '{broken',
       '{"lot":"a","units":2}',
       '{"lot":"b","units":0}',
@@ -50,7 +50,7 @@ describe(name: 'Reading a line-delimited shipment manifest') {
   }
 
   test(name: 'a rejected row does not reserve a lot identifier') {
-    result = @read_manifest(['{"lot":"z"}', '{"lot":"z","units":4}'])
+    $result = @read_manifest(['{"lot":"z"}', '{"lot":"z","units":4}'])
     expect($result.rejected, same: [{ row: 1, problem: 'Shape' }])
     expect($result.accepted->pluck(lot), same: ['z'])
   }

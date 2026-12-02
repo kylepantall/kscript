@@ -174,12 +174,12 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("x = 3", "(= x 3)")]
+        [InlineData("$x = 3", "(= x 3)")]
         [InlineData("$x = 3", "(= $x 3)")]
         [InlineData("$total += $price * $qty", "(+= $total (* $price $qty))")]
         [InlineData("$p.age = 3", "(= (. $p age) 3)")]
         [InlineData("$list[0] = 'a'", "(= ([] $list 0) 'a')")]
-        [InlineData("x ??= 'd'", "(??= x 'd')")]
+        [InlineData("$x ??= 'd'", "(??= x 'd')")]
         public void ParsesAssignmentStatements(string source, string expected)
         {
             ParseResult result = ExpressionParser.ParseStatements(source);
@@ -200,7 +200,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void StatementsNeedSeparators()
         {
-            ParseResult result = ExpressionParser.ParseStatements("x = 1 y = 2");
+            ParseResult result = ExpressionParser.ParseStatements("$x = 1 y = 2");
             Assert.Contains("Expected ';'", Assert.Single(result.Errors).Message);
         }
 

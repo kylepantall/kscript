@@ -7,16 +7,16 @@ import KScript.Net
 
 describe(name: 'accounts') {
   test(name: 'signing up gives a token that signs in as the new user') {
-    email = 'test-' + @uuid() + '@example.com'
-    body = { name: 'Ada', email: $email, password: 'correct horse battery staple' }
-    made = @api(/api/register, post: $body)
+    $email = 'test-' + @uuid() + '@example.com'
+    $body = { name: 'Ada', email: $email, password: 'correct horse battery staple' }
+    $made = @api(/api/register, post: $body)
     expect($made.status, equals: 201)
-    me = { Authorization: 'Bearer ' + $made->convert(from: json).token }
+    $me = { Authorization: 'Bearer ' + $made->convert(from: json).token }
     expect(@api(/api/me, options: { headers: $me })->convert(from: json).email, equals: $email)
 
     // The email and password trade for another token.
-    again = { email: $email, password: 'correct horse battery staple' }
-    token = @api(/api/tokens, post: $again)
+    $again = { email: $email, password: 'correct horse battery staple' }
+    $token = @api(/api/tokens, post: $again)
     expect($token.status, equals: 201)
 
     expect(@api(/api/me, delete: true, options: { headers: $me }).status, equals: 204)
@@ -24,12 +24,12 @@ describe(name: 'accounts') {
   }
 
   test(name: 'a wrong password gets no token') {
-    wrong = { email: 'nobody@example.com', password: 'not the password' }
+    $wrong = { email: 'nobody@example.com', password: 'not the password' }
     expect(@api(/api/tokens, post: $wrong).status, equals: 401)
   }
 
   test(name: 'a bad email is turned away with 422') {
-    bad = { name: 'Ada', email: 'not an email', password: 'correct horse battery staple' }
+    $bad = { name: 'Ada', email: 'not an email', password: 'correct horse battery staple' }
     expect(@api(/api/register, post: $bad).status, equals: 422)
   }
 }

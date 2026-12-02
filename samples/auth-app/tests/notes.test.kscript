@@ -7,7 +7,7 @@ import "../models/note.kscript"
 
 describe(name: 'Notes') {
   test(name: 'each guest sees only their own notes') {
-    first = @acting_as_guest()
+    $first = @acting_as_guest()
     @api('/api/notes', post: { text: 'milk' })
     @api('/api/notes', post: { text: 'eggs' })
     expect(@api('/api/notes')->convert(from: json), equals: ['milk', 'eggs'])
@@ -18,9 +18,9 @@ describe(name: 'Notes') {
   }
 
   test(name: "a note's owner is whoever made it") {
-    user = @register('cy@example.test', 'correct-horse-battery-9', name: 'Cy')
+    $user = @register('cy@example.test', 'correct-horse-battery-9', name: 'Cy')
     @acting_as($user)
-    note = @api('/api/notes', post: { text: 'bread' })->convert(from: json)
+    $note = @api('/api/notes', post: { text: 'bread' })->convert(from: json)
     expect($note.user_id, equals: $user.id)
     expect(Note->find($note.id).user.name, equals: 'Cy')
     expect(Note->find($note.id)->is_mine(), equals: true)

@@ -3,7 +3,7 @@ import KScript.Document
 // An invoice: line items are a list of maps; subtotal, tax and total are worked
 // out for you.
 
-items = [
+$items = [
   {
     description: 'Workshop: *Cellular automata for beginners* (half day)',
     quantity: 2,

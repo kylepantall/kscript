@@ -31,7 +31,7 @@ namespace KScript.Language.Tests
         [InlineData("Foo(a: )", "KS1004")]
         [InlineData("while $x", "KS1001")]
         [InlineData("if { }", "KS3005")]
-        [InlineData("x = 'abc", "KS1001")]
+        [InlineData("$x = 'abc", "KS1001")]
         [InlineData("/* never closed", "KS1001")]
         public void ExplainsTheMistake(string code, string diagnostic)
         {
@@ -46,12 +46,12 @@ namespace KScript.Language.Tests
         [InlineData("echo(to: \"x\")", "echo")]
         [InlineData("if\n  $x { }", "if")]
         [InlineData("$1", "do")]
-        [InlineData("x = 1 +  \n  2", "do")]
-        [InlineData("x =\n  2", "do")]
-        [InlineData("x = $a\n  and $b", "do")]
-        [InlineData("x = $a and\n $b", "do")]
-        [InlineData("x = \"a\\\"b\"", "do")]
-        [InlineData("x = 'C:\\temp\\'", "do")]
+        [InlineData("$x = 1 +  \n  2", "do")]
+        [InlineData("$x =\n  2", "do")]
+        [InlineData("$x = $a\n  and $b", "do")]
+        [InlineData("$x = $a and\n $b", "do")]
+        [InlineData("$x = \"a\\\"b\"", "do")]
+        [InlineData("$x = 'C:\\temp\\'", "do")]
         [InlineData("try { } catch(type: \"Io\") err { }", "try")]
         public void Accepts(string code, string element)
         {
@@ -116,7 +116,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ADocCommentDescribesATypedVariable()
         {
-            MarkupDocument doc = CodeParser.Parse("/// The answer.\nx: int = 1");
+            MarkupDocument doc = CodeParser.Parse("/// The answer.\n$x: int = 1");
             Assert.Empty(doc.Diagnostics);
             MarkupElement let = doc.RootElements.Single().ChildElements.Single();
             Assert.Equal("The answer.", let.GetAttributeValue("description"));

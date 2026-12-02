@@ -12,7 +12,7 @@ type PasskeySessionKey with [string] {
 fn key_size(key: PasskeySessionKey) => $key->break()
 
 test(name: 'a forward-declared helper sees the raw key before validation') {
-  key = PasskeySessionKey('  passkey_Login  ')
+  $key = PasskeySessionKey('  passkey_Login  ')
   expect($key->to_string(), same: 'passkey_Login')
   expect($key->break(), equals: 13)
 }
@@ -22,7 +22,7 @@ test(name: 'a typed function parameter normalizes its argument') {
 }
 
 test(name: 'a cast keeps the methods of the refined value') {
-  key = 'passkey_Test' as PasskeySessionKey
+  $key = 'passkey_Test' as PasskeySessionKey
   expect(@key_size($key), equals: 12)
   expect($key->trim_key(' space '), equals: 'space')
 }
@@ -33,6 +33,6 @@ test(name: 'the normalized key must still match its pattern') {
 }
 
 test(name: 'a lambda can name its own input and chain string methods') {
-  name = LoginName('  JO  ')
+  $name = LoginName('  JO  ')
   expect($name, same: 'jo')
 }

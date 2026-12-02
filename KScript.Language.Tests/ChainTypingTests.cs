@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         public void A_table_of_no_known_columns_still_gives_maps()
         {
             Assert.Empty(Complete("import KScript.Data\n@db('posts')->find(1).‸", trigger: "."));
-            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\nx = @db('posts')->find(1)->is_same(@today())\n"));
+            Diagnostic wrong = Assert.Single(Problems("import KScript.Data\n$x = @db('posts')->find(1)->is_same(@today())\n"));
             Assert.Equal(DiagnosticCodes.TypeMismatch, wrong.Code);
             Assert.Contains("works on dates, but this value is a map", wrong.Message, StringComparison.Ordinal);
         }
@@ -79,7 +79,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Model_methods_on_a_row_are_flagged()
         {
-            Diagnostic wrong = Assert.Single(Problems(Posts + "x = @db('posts')->first()->save()\n"));
+            Diagnostic wrong = Assert.Single(Problems(Posts + "$x = @db('posts')->first()->save()\n"));
             Assert.Equal(DiagnosticCodes.TypeMismatch, wrong.Code);
             Assert.Contains("this value is a map", wrong.Message, StringComparison.Ordinal);
         }
@@ -108,10 +108,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_blank_table_name_is_an_error()
         {
-            Diagnostic blank = Assert.Single(Problems("import KScript.Data\nx = @db('')\n"));
+            Diagnostic blank = Assert.Single(Problems("import KScript.Data\n$x = @db('')\n"));
             Assert.Equal(DiagnosticCodes.TypeMismatch, blank.Code);
             Assert.Equal(DiagnosticSeverity.Error, blank.Severity);
-            Assert.Empty(Problems("import KScript.Data\nx = @db()\ny = @db(connection: reports)\nt = 'posts'\nz = @db($t)\n"));
+            Assert.Empty(Problems("import KScript.Data\n$x = @db()\n$y = @db(connection: reports)\n$t = 'posts'\n$z = @db($t)\n"));
         }
 
         [Fact]
@@ -131,7 +131,7 @@ namespace KScript.Language.Tests
                 File.WriteAllText(path, string.Empty);
                 var disk = new LanguageService(files: DiskFileSystem.Instance);
 
-                List<Diagnostic> problems = disk.Analyze("import KScript.Data\nx = @db('nots')\ny = @db('notes')\nz = @db('authors')\n", path)
+                List<Diagnostic> problems = disk.Analyze("import KScript.Data\n$x = @db('nots')\n$y = @db('notes')\n$z = @db('authors')\n", path)
                     .Diagnostics.Where(d => d.Code != "KS6003").ToList();
                 Diagnostic typo = Assert.Single(problems);
                 Assert.Equal(DiagnosticCodes.UnknownColumn, typo.Code);

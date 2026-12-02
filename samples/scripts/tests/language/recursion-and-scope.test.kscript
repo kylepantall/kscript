@@ -1,7 +1,7 @@
 fn total_branch(branch: map) {
-  total = $branch.hours
+  $total = $branch.hours
   for child in $branch.children {
-    total += @total_branch($child)
+    $total += @total_branch($child)
   }
   return $total
 }
@@ -18,7 +18,7 @@ fn odd_count(n: int) {
 
 describe(name: 'Recursion and lexical scope') {
   test(name: 'a recursive tree walk keeps a subtotal for each branch') {
-    tree = {
+    $tree = {
       hours: 1,
       children: [
         { hours: 4, children: [{ hours: 2, children: [] }] },
@@ -37,9 +37,9 @@ describe(name: 'Recursion and lexical scope') {
   }
 
   test(name: 'a parameter shadows a variable with the same name in the enclosing scope') {
-    units = 10
+    $units = 10
     fn add_one(units: int) {
-      units += 1
+      $units += 1
       return $units
     }
     expect(@add_one(4), same: 5)
@@ -47,17 +47,17 @@ describe(name: 'Recursion and lexical scope') {
   }
 
   test(name: 'each loop iteration captures its own value in a deferred function') {
-    actions = []
+    $actions = []
     for name in ['Ada', 'Mo', 'Ren'] {
-      actions = $actions->push(fn() => $name)
+      $actions = $actions->push(fn() => $name)
     }
-    labels = $actions->map(fn(action) => $action())
+    $labels = $actions->map(fn(action) => $action())
     expect($labels, equals: ['Ada', 'Mo', 'Ren'])
   }
 
   test(name: 'a callback resolves its free variable in the defining scope') {
-    label = 'definition'
-    reader = fn() => $label
+    $label = 'definition'
+    $reader = fn() => $label
     fn read_in_context(label: string, read: fn) => [$label, $read()]
     expect(
       @read_in_context('caller', $reader),

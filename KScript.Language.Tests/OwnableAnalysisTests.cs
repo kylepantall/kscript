@@ -45,7 +45,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void OwnableIsTypedFromItsSource()
         {
-            var analysis = Check(Note + "x = Note->first().user\ny = Note->first().guest\nz = @guest()\necho \"{ $x.email } { $y.id } { $z }\"\n");
+            var analysis = Check(Note + "$x = Note->first().user\n$y = Note->first().guest\n$z = @guest()\necho \"{ $x.email } { $y.id } { $z }\"\n");
             AssertClean(analysis);
             var unknown = Check(Note + "echo Note->first().ownr\n");
             Assert.Contains(unknown.Diagnostics, d => d.Message.Contains("ownr", StringComparison.Ordinal));

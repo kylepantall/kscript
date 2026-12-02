@@ -4,9 +4,9 @@
 
 /// The list with a new task at the end. A blank title leaves the list as it is.
 fn add_task(tasks: list, title: string) {
-  clean = $title->trim()
+  $clean = $title->trim()
   if $clean == '' => return $tasks
-  id = $tasks->count() == 0 ? 1 : $tasks->map(.id)->max() + 1
+  $id = $tasks->count() == 0 ? 1 : $tasks->map(.id)->max() + 1
   return $tasks->push({ id: $id, title: $clean, done: false })
 }
 
@@ -21,12 +21,12 @@ fn clear_done(tasks: list) => $tasks->reject(.done)
 
 /// How many tasks are not done yet, as text: '1 task left'.
 fn tasks_left(tasks: list) {
-  n = $tasks->count_of(fn(t) => not $t.done)
+  $n = $tasks->count_of(fn(t) => not $t.done)
   return $n + ($n == 1 ? ' task left' : ' tasks left')
 }
 
 /// The tasks a new list starts with.
 fn starter_tasks() {
-  tasks = @add_task([], title: 'Try the web app: kscript serve')
+  $tasks = @add_task([], title: 'Try the web app: kscript serve')
   return @add_task($tasks, title: '{{#if desktop}}Try the desktop app: kscript desktop{{ ext }}{{else}}Run the tests: kscript test{{/if}}')
 }

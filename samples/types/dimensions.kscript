@@ -12,5 +12,5 @@ type Dimensions {
   fn width_in(unit: Unit) => @convert_length(.width, .width_unit, $unit)
 }
 
-size: Dimensions = H4cmW12in
+$size: Dimensions = H4cmW12in
 echo "{ $size.width } { $size.width_unit } is { $size->width_in(cm) } cm"

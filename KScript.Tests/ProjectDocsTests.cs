@@ -47,8 +47,8 @@ public sealed class ProjectDocsTests : IDisposable
           id: int from user_id
         }
 
-        const max_items = 10
-        let counter = 0
+        const $max_items = 10
+        let $counter = 0
         """;
 
     private void WriteProject()
@@ -407,7 +407,7 @@ public sealed class ProjectDocsTests : IDisposable
     [Fact]
     public void The_markdown_follows_the_projects_format_and_says_what_is_missing()
     {
-        Write("site/lib/a.kscript", "const size = 3\n");
+        Write("site/lib/a.kscript", "const $size = 3\n");
         Write("site/routes.ks.xml", "<KScript.Routes>\n  <Get path=\"/a\" name=\"x\" view=\"a\" />\n  <Get path=\"/b\" name=\"x\" view=\"b\" />\n</KScript.Routes>\n");
         string md = ProjectDocsOutput.Markdown(ProjectGuide.Read(Path.Combine(dir, "site"), null));
         Assert.Contains("```kscript\nimport \"lib/a.kscript\"\n```", md);

@@ -13,7 +13,7 @@ namespace KScript.Language.Tests.Editor
     public static class OpeningBraceScenarios
     {
         private const string File = "lib/scratch.kscript";
-        private const string Before = "items = [3, 7, 12]\ncount = 2\n";
+        private const string Before = "$items = [3, 7, 12]\n$count = 2\n";
 
         /// <summary>Each block head, up to and including its opening brace.</summary>
         public static readonly (string Name, string Head)[] Heads =
@@ -27,7 +27,7 @@ namespace KScript.Language.Tests.Editor
             ("while", "while $count > 0 {"),
             ("try", "try {"),
             ("catch", "try {\n  echo 'go'\n} catch err {"),
-            ("block-fn", "doubled = $items->map(fn(item) {"),
+            ("block-fn", "$doubled = $items->map(fn(item) {"),
         };
 
         /// <summary>The text typed after the brace, and the character VS Code would send as it asks.</summary>

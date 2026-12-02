@@ -127,13 +127,13 @@ namespace KScript.Language.Tests
                 <span hidden @on-event(title = $event.source)></span>
                 """);
 
-            List<string> sort = FieldsAfter(board, "moved = $event.");
+            List<string> sort = FieldsAfter(board, "$moved = $event.");
             Assert.Contains("order", sort);
             Assert.Contains("item", sort);
             Assert.DoesNotContain("data", sort);
             Assert.Contains("string[]", Hover(board, "$event.order", "$event.".Length + 1));
 
-            List<string> click = FieldsAfter(board, "title = $event.");
+            List<string> click = FieldsAfter(board, "$title = $event.");
             Assert.Contains("key", click);
             Assert.DoesNotContain("order", click);
             Assert.DoesNotContain("data", click);
@@ -168,7 +168,7 @@ namespace KScript.Language.Tests
             Assert.DoesNotContain(board.Analysis.Diagnostics, d => d.Code == "KS5010");
             Assert.Contains("drag_value", FieldsAfter(board, "@on-drop(title = $event."));
             Assert.DoesNotContain("drag_value", FieldsAfter(board, "@on-click(title = $event."));
-            Assert.Contains("order", FieldsAfter(board, "moved = $event."));
+            Assert.Contains("order", FieldsAfter(board, "$moved = $event."));
         }
 
         [Fact]

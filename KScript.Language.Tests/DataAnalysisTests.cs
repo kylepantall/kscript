@@ -37,28 +37,28 @@ namespace KScript.Language.Tests
         {
             DocumentAnalysis a = Code(Users + """
                 $db->create_table(User)
-                u = User->create(name: 'Ada', email: 'ada@example.com')
+                $u = User->create(name: 'Ada', email: 'ada@example.com')
                 $u->save()
                 echo $u->label()
                 echo [$u.id, $u.created_at, $u.updated_at, $u.deleted_at]
-                adults = User->where(role: admin, name: ['a', 'b'])->or_where(fn(x) => $x.name->starts_with('A'))->order_by(name: desc, email)->get()
+                $adults = User->where(role: admin, name: ['a', 'b'])->or_where(fn(x) => $x.name->starts_with('A'))->order_by(name: desc, email)->get()
                 for one in $adults {
                   echo $one.name
                   $one->delete()
                 }
-                first = User->where(role: member)->first()
+                $first = User->where(role: member)->first()
                 echo $first.email
                 echo User->pluck(email)
                 echo User->find_or_fail(1).name
                 echo User->paginate(10).items
-                q = User->query()
+                $q = User->query()
                 echo $q->count()
                 echo User->all()->count()
-                email = 'ada@example.com'
-                limit = 3
+                $email = 'ada@example.com'
+                $limit = 3
                 echo @sql("select * from users where email = {$email} and id > {{ 1 }}")
                 echo $db->sql("select * from users limit {$limit + 1}")
-                text = 'select 1'
+                $text = 'select 1'
                 echo @sql($text)
                 echo @db(users)->where(name: 'Ada')->get()
                 echo @db(connection: main)->tables()
@@ -73,7 +73,7 @@ namespace KScript.Language.Tests
         public void MistakesOnModelsAndRecordsAreFound()
         {
             DocumentAnalysis a = Code(Users + """
-                u = User->find(1)
+                $u = User->find(1)
                 echo $u.nme
                 echo User->wher(name: 'x')
                 echo User->where(name: 'x')->frist()
@@ -91,7 +91,7 @@ namespace KScript.Language.Tests
                 echo $db->has_table('users')
                 echo $db->has_table(name: users)
                 echo $db->create_table(model: User)
-                member = User->first()
+                $member = User->first()
                 echo $db->has_table($member)
                 echo $db->create_table($member)
                 fn table_exists(name: string) => $db->has_table($name)
@@ -152,7 +152,7 @@ namespace KScript.Language.Tests
                 model Country(key: 'code') {
                   code: string
                 }
-                c = Country->find('nz')
+                $c = Country->find('nz')
                 echo $c.code
                 echo $c.id
                 """);
@@ -162,7 +162,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void HoverShowsTheModel()
         {
-            string text = Users + "q = User->where(name: 'x')\necho $q\n";
+            string text = Users + "$q = User->where(name: 'x')\necho $q\n";
             DocumentAnalysis a = Service.Analyze(text, Path.Combine(Folder, "app.kscript"));
             string hover = Service.GetHover(a, text.IndexOf("User->where", StringComparison.Ordinal) + 2).Markdown;
             Assert.Contains("model User {", hover);
@@ -257,13 +257,13 @@ namespace KScript.Language.Tests
         public void RelationsAreFieldsMethodsAndColumns()
         {
             DocumentAnalysis a = Code(Blog + """
-                u = User->find(1)
+                $u = User->find(1)
                 echo $u.posts->map(fn(p) => $p.title)
                 echo $u.profile.bio
                 echo $u.posts_count
-                p = Post->first()
+                $p = Post->first()
                 echo [$p.author.name, $p.author_id]
-                q = $u->posts()->where(published: true)
+                $q = $u->posts()->where(published: true)
                 echo $q->first().title
                 echo $u->posts()->create(title: 'x').author.name
                 echo $p->tags()->attach([1, 2])
@@ -274,7 +274,7 @@ namespace KScript.Language.Tests
             TestHelpers.AssertClean(a);
 
             DocumentAnalysis wrong = Code(Blog + """
-                u = User->find(1)
+                $u = User->find(1)
                 echo $u.profile_id
                 echo $u->postz()
                 echo Post->popular(1, 2, 3)
@@ -301,7 +301,7 @@ namespace KScript.Language.Tests
                   self?: User
                 }
 
-                u = User->first()
+                $u = User->first()
                 echo $u.posts[0].author.name
                 echo $u->posts()->count()
                 echo $u.posts[0]->publish()
@@ -464,7 +464,7 @@ namespace KScript.Language.Tests
             Assert.EndsWith(" Put other code in a Run { } step.", d.Message, StringComparison.Ordinal);
             Assert.Equal(7, a.Source.GetPosition(d.Span.Start).Line);
 
-            Assert.Contains(Code("import KScript.Data\n\nMigration {\n  x = 1\n  Down {\n    echo $x\n  }\n}\n").Diagnostics,
+            Assert.Contains(Code("import KScript.Data\n\nMigration {\n  $x = 1\n  Down {\n    echo $x\n  }\n}\n").Diagnostics,
                 d => d.Code == DiagnosticCodes.MisplacedElement && d.Message.StartsWith("Migration holds only", StringComparison.Ordinal));
             Assert.Contains(Code("import KScript.Data\n\nMigration {\n  Down {\n    echo 1\n  }\n}\n").Diagnostics,
                 d => d.Code == DiagnosticCodes.MisplacedElement && d.Message.StartsWith("Down holds only", StringComparison.Ordinal));
@@ -617,7 +617,7 @@ namespace KScript.Language.Tests
             Assert.Equal("SELECT 1 FROM authors\nLIMIT 1", Sql("echo Author->exists()", "->exists"));
             Assert.Equal("SELECT MAX(…) FROM authors", Sql("echo Author->select($x)->max()", "->max"));
             Assert.Equal("SELECT name FROM authors\nWHERE …", Sql("echo Author->where()->pluck('name')", "->pluck"));
-            Assert.Null(Sql("p = Post->first()\necho $p->posts()->count()", "->count"));
+            Assert.Null(Sql("$p = Post->first()\necho $p->posts()->count()", "->count"));
             Assert.Null(Sql("echo [1, 2]->count()", "->count"));
             Assert.Null(Sql("echo $db->tables()", "->tables"));
             Assert.Equal("SELECT * FROM posts\nWHERE … AND deleted_at IS NULL", Sql("echo Post->where(fn(p) => [1])->get()", "->get"));
@@ -650,7 +650,7 @@ namespace KScript.Language.Tests
                 string path = Path.Combine(root, "models", "board-note.kscript");
                 foreach (string spelling in new[] { ".yellow", "NoteColor.yellow", "yellow", "'yellow'" })
                 {
-                    string model = "import KScript.Data\nimport \"../types/note-color.kscript\"\n\nmodel BoardNote {\n  color: NoteColor = " + spelling + "\n  rotation: number = -1\n}\n";
+                    string model = "import KScript.Data\nimport \"../types/note-color.kscript\"\n\nmodel BoardNote {\n  color: NoteColor = " + spelling + "\n  $rotation: number = -1\n}\n";
                     File.WriteAllText(path, model);
                     DocumentAnalysis analysis = Analyzer.Analyze(model, path, DiskFileSystem.Instance);
                     Assert.True(!analysis.Diagnostics.Any(d => d.Code == "KS5014"), spelling + ": " + string.Join("; ", analysis.Diagnostics.Select(d => d.Message)));

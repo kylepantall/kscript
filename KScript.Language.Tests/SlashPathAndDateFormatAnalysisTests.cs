@@ -46,11 +46,11 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("p: slash_path = '/a/../..'", "goes above /")]
-        [InlineData("f: date_format = YYYY-MM-dd", "years are y")]
-        [InlineData("f: date_format = 'hh:mm a'", "AM/PM is tt")]
+        [InlineData("$p: slash_path = '/a/../..'", "goes above /")]
+        [InlineData("$f: date_format = YYYY-MM-dd", "years are y")]
+        [InlineData("$f: date_format = 'hh:mm a'", "AM/PM is tt")]
         [InlineData("echo @now()->format(YYYY-MM-dd)", "years are y")]
-        [InlineData("b: color = '#ff8800'\necho $b->contrast_ratio(light-blue)", "isn't a color")]
+        [InlineData("$b: color = '#ff8800'\necho $b->contrast_ratio(light-blue)", "isn't a color")]
         public void LiteralsThatDontFitAreReported(string code, string message)
         {
             Diagnostic d = AssertSingle(Code(code), DiagnosticCodes.InvalidTypedValue);
@@ -58,16 +58,16 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("p: slash_path = /My Apps/Notes\necho $p.parent.name")]
-        [InlineData("p = /docs/start\necho $p->is_within(/docs)")]
-        [InlineData("id = 3\necho /people/$id/edit")]
-        [InlineData("p = /docs + 'start'\necho $p.depth")]
+        [InlineData("$p: slash_path = /My Apps/Notes\necho $p.parent.name")]
+        [InlineData("$p = /docs/start\necho $p->is_within(/docs)")]
+        [InlineData("$id = 3\necho /people/$id/edit")]
+        [InlineData("$p = /docs + 'start'\necho $p.depth")]
         [InlineData("for part in /a/b {\n  echo $part.name\n}")]
-        [InlineData("f: date_format = dd-MM-yyyy\necho $f.example")]
+        [InlineData("$f: date_format = dd-MM-yyyy\necho $f.example")]
         [InlineData("echo @now()->format(dd-MM-yyyy)")]
         [InlineData("echo '22-11-2026'->to_date(dd-MM-yyyy)")]
         [InlineData("fn f(x: semver) => $x.major\necho @f(1.4.2)")]
-        [InlineData("v: semver = 1.4.2\necho $v->compare(1.10.0-beta.1)")]
+        [InlineData("$v: semver = 1.4.2\necho $v->compare(1.10.0-beta.1)")]
         public void ValidUsesAreClean(string code) => AssertClean(Code(code));
 
         [Fact]
@@ -101,10 +101,10 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("f: date_format = dd-M", "MM")]
+        [InlineData("$f: date_format = dd-M", "MM")]
         [InlineData("echo @now()->format('yyyy-", "dd")]
         [InlineData("echo '1'->to_date(format: 'd", "dddd")]
-        [InlineData("f: date_format = '", "d MMMM yyyy")]
+        [InlineData("$f: date_format = '", "d MMMM yyyy")]
         public void DateFormatsOfferTheirLetters(string text, string label)
         {
             List<CompletionItem> items = Service.GetCompletions(Service.Analyze(text, "dates.kscript"), text.Length);
@@ -115,7 +115,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void PickingALetterReplacesTheRunBeingTyped()
         {
-            const string text = "f: date_format = dd-MM";
+            const string text = "$f: date_format = dd-MM";
             CompletionItem item = Assert.Single(Service.GetCompletions(Service.Analyze(text, "dates.kscript"), text.Length), i => i.Label == "MMMM");
             Assert.Equal(text.Length - 2, item.ReplaceSpan.Start);
         }

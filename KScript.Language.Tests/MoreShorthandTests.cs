@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Expect_takes_the_value_first_and_value_colon_is_an_old_spelling()
         {
-            const string ok = "import KScript.Test\n\ntest(name: \"adds\") {\n  total = 1 + 2\n  expect($total, equals: 3)\n}\n";
+            const string ok = "import KScript.Test\n\ntest(name: \"adds\") {\n  $total = 1 + 2\n  expect($total, equals: 3)\n}\n";
             Assert.Empty(Analyze(ok, "adds.test.kscript").Errors);
             DocumentAnalysis old = Analyze(ok.Replace("expect($total", "expect(value: $total"), "adds.test.kscript");
             Diagnostic spelling = Assert.Single(old.Errors, e => e.Code == DiagnosticCodes.OneSpelling);
@@ -66,7 +66,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_short_function_is_checked_like_the_lambda_it_stands_for()
         {
-            const string script = "names = ['a ', ' b']->map(->trim())\nfirst = [{ n: 1 }]->map(.n)\necho \"{$names} {$first}\"\n";
+            const string script = "$names = ['a ', ' b']->map(->trim())\n$first = [{ n: 1 }]->map(.n)\necho \"{$names} {$first}\"\n";
             Assert.Empty(Analyze(script, "short.kscript").Errors);
             Assert.NotEmpty(Analyze(script.Replace("->trim()", "->nope()"), "short.kscript").Errors);
         }

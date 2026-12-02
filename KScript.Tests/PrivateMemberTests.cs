@@ -24,7 +24,7 @@ public class PrivateMemberTests
           fn later() => [1]->map(fn(n) => $n + $this.count)
         }
 
-        c = Counter(start: 2)
+        $c = Counter(start: 2)
 
         """;
 
@@ -49,8 +49,8 @@ public class PrivateMemberTests
         Assert.Contains("'count' " + message, Fails("echo $c?.count ?? 0").Message);
         Assert.Contains("'count' " + message, Fails("fn made() => $c\necho @made().count ?? 0").Message);
         Assert.Contains("'tally' " + message, Fails("echo $c->tally()").Message);
-        Assert.Contains("'count' " + message, Fails("c.count = 5").Message);
-        Assert.Contains("'count' " + message, Fails("c['count'] += 5").Message);
+        Assert.Contains("'count' " + message, Fails("$c.count = 5").Message);
+        Assert.Contains("'count' " + message, Fails("$c['count'] += 5").Message);
         // A key that isn't a field name is read as before.
         Assert.Equal("2\n", Code(Counter + "echo [1, 2][1]\n"));
     }
@@ -58,10 +58,10 @@ public class PrivateMemberTests
     [Fact]
     public void A_private_field_cannot_be_passed_in_and_is_left_out_of_json()
     {
-        Assert.Contains("$.count: is private to Counter and can't be passed in.", Fails("x = Counter(count: 4)").Message);
+        Assert.Contains("$.count: is private to Counter and can't be passed in.", Fails("$x = Counter(count: 4)").Message);
         Assert.Equal("{\"start\":2}\n{\n  \"start\": 2\n}\n", Code(Counter + "echo $c->convert(to: json)\necho $c\n"));
         Assert.Equal("{}\n", Code("type Secret {\n  private key: string = 'k'\n}\n\necho Secret()\n"));
-        var passed = Assert.Throws<KScriptException>(() => Code("type Secret {\n  private key: string = 'k'\n  name: string\n}\n\nx = Secret(name: 'a', key: 'b')\n"));
+        var passed = Assert.Throws<KScriptException>(() => Code("type Secret {\n  private key: string = 'k'\n  name: string\n}\n\n$x = Secret(name: 'a', key: 'b')\n"));
         Assert.Contains("$.key: is private to Secret and can't be passed in.", passed.Message);
     }
 
@@ -121,7 +121,7 @@ public class PrivateMemberTests
             <p>{$title} {$open} {$clicks}</p>
             <button @on-click(toggle: $open)>Toggle</button>
             <button @on-click($count)>Count</button>
-            <button @on-click(clicks += 10)>Ten</button>
+            <button @on-click($clicks += 10)>Ten</button>
             ```
         }
         """;

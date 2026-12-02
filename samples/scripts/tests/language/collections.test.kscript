@@ -1,6 +1,6 @@
 describe(name: 'Collections and equality') {
   test(name: 'membership, counting and removal agree on numeric text') {
-    values = ['1', 2, 1, '2']
+    $values = ['1', 2, 1, '2']
     expect($values->contains(1), equals: true)
     expect($values->index_of(1), equals: 0)
     expect($values->count_of(1), equals: 2)
@@ -9,26 +9,26 @@ describe(name: 'Collections and equality') {
   }
 
   test(name: 'unique keeps the first value of each distinct type') {
-    distinct = [1, '1', 1, '1']->unique()
+    $distinct = [1, '1', 1, '1']->unique()
     expect($distinct, count: 2)
     expect($distinct[0] === 1, equals: true)
     expect($distinct[1] === '1', equals: true)
   }
 
   test(name: 'predicate counts and filters can use the original index') {
-    letters = ['a', 'b', 'c', 'd', 'e']
-    even_index = fn(letter, index) => $index % 2 == 0
+    $letters = ['a', 'b', 'c', 'd', 'e']
+    $even_index = fn(letter, index) => $index % 2 == 0
     expect($letters->count_of($even_index), equals: 3)
     expect($letters->filter($even_index), equals: ['a', 'c', 'e'])
   }
 
   test(name: 'filter, sort and pluck keep each surviving row together') {
-    rows = [
+    $rows = [
       { item: 'pear', qty: 3 },
       { item: 'apple', qty: 0 },
       { item: 'fig', qty: 1 },
     ]
-    labels = $rows
+    $labels = $rows
       |> filter(fn(row) => $row.qty > 0)
       |> sort(by: .qty)
       |> pluck(item)
@@ -37,24 +37,24 @@ describe(name: 'Collections and equality') {
   }
 
   test(name: 'projecting missing fields gives null and keeps row order') {
-    rows = [{ id: 1, owner: 'Joan' }, { id: 2 }]
+    $rows = [{ id: 1, owner: 'Joan' }, { id: 2 }]
     expect($rows->pluck(owner), equals: ['Joan', null])
-    cards = $rows->pluck([id, owner])
+    $cards = $rows->pluck([id, owner])
     expect($cards[1], equals: { id: 2, owner: null })
   }
 
   test(name: 'typed filters keep native methods when no versions match') {
-    versions: semver[] = []
+    $versions: semver[] = []
     expect($versions->latest(), equals: null)
-    mixed = ['plain text', 42]
-    releases = $mixed->only(semver)->only(releases)
+    $mixed = ['plain text', 42]
+    $releases = $mixed->only(semver)->only(releases)
     expect($releases, equals: [])
     expect($releases->latest(), equals: null)
   }
 
   test(name: 'native release filtering chooses semantic version order') {
-    versions: semver[] = [1.10.0, 2.0.0-rc.1, 1.2.0]
-    releases = $versions->only(releases)
+    $versions: semver[] = [1.10.0, 2.0.0-rc.1, 1.2.0]
+    $releases = $versions->only(releases)
     expect($releases, count: 2)
     expect($releases->latest()->to_string(), equals: '1.10.0')
   }

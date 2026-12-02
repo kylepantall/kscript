@@ -61,7 +61,7 @@ namespace KScript.Language.Tests.Editor
             }
             yield return S("const-imported-after-sigil", Import + "echo $‸", ShowsAfterTyping("$", "puzzle_input", "route_pattern"));
             yield return S("const-imported-in-function", Import + "fn show() {\n  puz‸\n}", ShowsAfterTyping(null, "$puzzle_input"));
-            yield return S("const-imported-assigned", Import + "colours = $puzzle_input->tr‸", ShowsAfterTyping(null, "trim"));
+            yield return S("const-imported-assigned", Import + "$colours = $puzzle_input->tr‸", ShowsAfterTyping(null, "trim"));
             yield return S("const-imported-no-errors", Import + "echo $puzzle_input->trim()\necho $route_pattern", ReportsNoErrors());
 
             // Not imported: the same suggestions, and picking one imports the file.
@@ -71,14 +71,14 @@ namespace KScript.Language.Tests.Editor
                     Expect.All(ShowsAfterTyping(null, "puzzle_input"), PickAdds("puzzle_input", ImportLine)));
                 yield return S($"const-import-statement-{n}", "echo 1\n" + typed + "‸",
                     Expect.All(ShowsAfterTyping(null, "$puzzle_input"), EnterWrites(null, "$puzzle_input", "$puzzle_input"), PickAdds("$puzzle_input", ImportLine)));
-                yield return S($"const-import-value-{n}", "echo 1\nx = " + typed + "‸\necho $x",
+                yield return S($"const-import-value-{n}", "echo 1\n$x = " + typed + "‸\necho $x",
                     Expect.All(ShowsAfterTyping(null, "$puzzle_input"), PickAdds("$puzzle_input", ImportLine)));
             }
             foreach ((string name, string gap) in Gaps)
             {
                 yield return S($"const-import-gap-{name}-dollar", "echo 1\necho" + gap + "$puz‸", PickAdds("puzzle_input", ImportLine));
                 yield return S($"const-import-gap-{name}-statement", "echo 1\n" + gap + "puz‸", PickAdds("$puzzle_input", ImportLine));
-                yield return S($"const-import-gap-{name}-assign", "echo 1\nx =" + gap + "$puz‸\necho $x", PickAdds("puzzle_input", ImportLine));
+                yield return S($"const-import-gap-{name}-assign", "echo 1\n$x =" + gap + "$puz‸\necho $x", PickAdds("puzzle_input", ImportLine));
                 yield return S($"const-import-gap-{name}-call", "echo 1\necho @upper(" + gap + "$puz‸" + gap + ")", PickAdds("puzzle_input", ImportLine));
                 yield return S($"const-import-gap-{name}-function", "fn show() {\n" + gap + "puz‸\n}", PickAdds("$puzzle_input", ImportLine));
             }
@@ -123,12 +123,12 @@ namespace KScript.Language.Tests.Editor
                 yield return S($"const-error-bare-gap-{name}", Import + "fn show() {\n" + gap + "puzzle_‸input\n}",
                     FixWrites("Change to $puzzle_input", Import + "fn show() {\n" + gap + "$puzzle_input\n}\n"));
             }
-            yield return S("const-error-bare-local", "const limit = 3\nlim‸it", FixWrites("Change to $limit", "const limit = 3\n$limit\n"));
+            yield return S("const-error-bare-local", "const $limit = 3\nlim‸it", FixWrites("Change to $limit", "const $limit = 3\n$limit\n"));
             yield return S("const-error-bare-unknown", "echo 1\nsomething_els‸e", Expect.All(ReportsError("Unknown statement 'something_else'."), NeverOffers("$")));
 
             // A constant of this file at a statement's start is used, not assigned: $limit, not limit.
-            yield return S("const-local-statement", "const limit = 3\nlim‸", Expect.All(ShowsAfterTyping(null, "$limit"), CompletesNone("limit")));
-            yield return S("const-local-variable-statement", "total = 3\ntot‸", ShowsAfterTyping(null, "total"));
+            yield return S("const-local-statement", "const $limit = 3\nlim‸", Expect.All(ShowsAfterTyping(null, "$limit"), CompletesNone("limit")));
+            yield return S("const-local-variable-statement", "$total = 3\ntot‸", ShowsAfterTyping(null, "total"));
         }
     }
 

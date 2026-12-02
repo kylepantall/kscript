@@ -887,7 +887,7 @@ public sealed class DocsTests
         Assert.Equal("3\n", Playground.Run("<echo>{ 1 + 2 }</echo>").Output);
         Assert.Equal("hi\n", Playground.Run("<kscript>\n  <echo>hi</echo>\n</kscript>").Output);
         Assert.Equal("hi\n", Playground.Run("<!-- a comment -->\n<kscript><echo>hi</echo></kscript>").Output);
-        Assert.Equal("6\n", Playground.Run("x = 2\necho \"{ $x * 3 }\"", "kscript").Output);
+        Assert.Equal("6\n", Playground.Run("$x = 2\necho \"{ $x * 3 }\"", "kscript").Output);
         Assert.EndsWith("Joan\n", Playground.Run("<import package=\"KScript.Terminal\" />\n<input into=\"n\">Name? </input>\n<echo>$n</echo>", input: "Joan\n").Output);
 
         Assert.True(Playground.IsWholeScript("<?xml version=\"1.0\"?><kscript/>"));
@@ -895,7 +895,7 @@ public sealed class DocsTests
         Assert.False(Playground.IsWholeScript("<!-- open comment"));
         Assert.False(Playground.IsWholeScript("<echo/>"));
         Assert.Equal("<kscript><echo/>\n</kscript>", Playground.AsScript("<echo/>", "xml"));
-        Assert.Equal("x = 1", Playground.AsScript("x = 1", "kscript"));
+        Assert.Equal("$x = 1", Playground.AsScript("$x = 1", "kscript"));
         Assert.Equal("<kscript>\n</kscript>", Playground.AsScript(null, "xml"));
     }
 
@@ -975,9 +975,9 @@ public sealed class DocsTests
     [Fact]
     public void Playground_converts_between_xml_and_kscript()
     {
-        Assert.Equal("x = 1\necho $x\n", Playground.Convert("<let name=\"x\" value=\"1\" />\n<echo>$x</echo>", "kscript"));
-        Assert.Equal("<let name=\"x\" value=\"1\" />\n<echo>{ $x }</echo>\n", Playground.Convert("x = 1\necho \"{ $x }\"", "xml"));
-        Assert.Equal("const max = 10\n", Playground.Convert("<const name=\"max\" value=\"10\" />", "kscript"));
+        Assert.Equal("$x = 1\necho $x\n", Playground.Convert("<let name=\"x\" value=\"1\" />\n<echo>$x</echo>", "kscript"));
+        Assert.Equal("<let name=\"x\" value=\"1\" />\n<echo>{ $x }</echo>\n", Playground.Convert("$x = 1\necho \"{ $x }\"", "xml"));
+        Assert.Equal("const $max = 10\n", Playground.Convert("<const name=\"max\" value=\"10\" />", "kscript"));
         Assert.Null(Playground.Convert("<echo>", "kscript"));
         Assert.Null(Playground.Convert("if {", "xml"));
         Assert.Null(Playground.Convert("  ", "xml"));
@@ -1055,7 +1055,7 @@ public sealed class DocsTests
         Assert.Contains("data-lang=\"kscript\"", pair);
         Assert.Contains("echo 'Hi'", WebUtility.HtmlDecode(pair));
         Assert.Equal(2, Regex.Matches(pair, "class=\"fmt-tabs\"").Count);
-        Assert.StartsWith("<div class=\"code-pair\">", Html.Code("x = 1\n", "kscript"));
+        Assert.StartsWith("<div class=\"code-pair\">", Html.Code("$x = 1\n", "kscript"));
         Assert.DoesNotContain("code-pair", Html.Code("<echo>unclosed", "xml"));
         Assert.DoesNotContain("code-pair", Html.Code("{ \"a\": 1 }", "json"));
 
@@ -1441,7 +1441,7 @@ public sealed class DocsTests
         var search = JsonDocument.Parse(site.SearchJson()).RootElement.EnumerateArray().ToList();
         JsonElement brk = search.Single(e => e.GetProperty("t").GetString() == "<break>");
         Assert.Equal("break", brk.GetProperty("c").GetString());
-        Assert.Equal("name = value", search.Single(e => e.GetProperty("t").GetString() == "<let>").GetProperty("c").GetString());
+        Assert.Equal("$name = value", search.Single(e => e.GetProperty("t").GetString() == "<let>").GetProperty("c").GetString());
         Assert.False(search.Single(e => e.GetProperty("t").GetString() == "@now()").TryGetProperty("c", out _));
         string js = DocsSite.ReadAsset("docs.js");
         Assert.Contains("var text = ks && e.c ? e.c : e.t;", js);

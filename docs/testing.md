@@ -16,7 +16,7 @@ kscript {
       expect(@slugify('Hello World'), equals: 'hello-world')
     }
 
-    cases = [
+    $cases = [
       { text: 'One', slug: 'one' },
       { text: 'Two Words', slug: 'two-words' },
     ]
@@ -74,9 +74,9 @@ What a test prints with `echo` is kept, and shown under the test only when it fa
 
 ```kscript
 describe(name: 'a shopping cart') {
-  cart = []
+  $cart = []
   before_each {
-    cart = ['apple']
+    $cart = ['apple']
   }
 
   test(name: 'starts with one item') {
@@ -84,7 +84,7 @@ describe(name: 'a shopping cart') {
   }
 
   test(name: 'adds items') {
-    cart = $cart->push('pear')
+    $cart = $cart->push('pear')
     expect($cart, equals: ['apple', 'pear'])
   }
 }
@@ -131,7 +131,7 @@ test(name: 'sends the weekly email', skip: 'the mail server is down') {
 `has:` suits an API answer, where a test cares about a few fields:
 
 ```kscript
-order = { id: 7, status: 'paid', total: 30, customer: { name: 'Ann', email: 'ann@example.com' } }
+$order = { id: 7, status: 'paid', total: 30, customer: { name: 'Ann', email: 'ann@example.com' } }
 expect($order, has: { status: 'paid', customer: { name: 'Ann' } })
 expect([{ id: 1, active: true }, { id: 2, active: true }], has: { active: true })
 ```
@@ -188,7 +188,7 @@ expect($out, contains: 'Welcome, Joan')
 
 ```kscript
 test(name: 'hello.kscript greets the name it is given') {
-  run = @run_script('../scripts/hello.kscript', options: { args: ['Ellie'] })
+  $run = @run_script('../scripts/hello.kscript', options: { args: ['Ellie'] })
   expect($run.code, equals: 0)
   expect($run.output, equals: 'Hello, Ellie!')
 }
@@ -200,7 +200,7 @@ Use it for scripts that do their work at the top level or call `exit`. A test th
 
 ```kscript
 test(name: 'a map is not a flag') {
-  problems = @check_script('mistakes/flags.kscript')
+  $problems = @check_script('mistakes/flags.kscript')
   expect($problems, count: 1)       // one mistake gets one report
   expect($problems[0].line, equals: 2)
   expect($problems[0].message, contains: 'needs true or false, but this is a map')
@@ -230,7 +230,7 @@ test(name: 'a guest is sent to sign in') {
 
 test(name: 'the account page makes a token') {
   @acting_as(@register('ada@example.test', 'correct-horse-battery-9'))
-  page = @visit('/account')->fill('name', 'laptop')->submit('Make a token')
+  $page = @visit('/account')->fill('name', 'laptop')->submit('Make a token')
   expect($page.text, contains: 'Your new token is')
 }
 ```
@@ -239,7 +239,7 @@ test(name: 'the account page makes a token') {
 import KScript.Web
 
 test(name: 'adding a task clears the box') {
-  page = @visit('/tasks')->fill('draft', 'Write the docs')->submit()
+  $page = @visit('/tasks')->fill('draft', 'Write the docs')->submit()
   expect($page.text, contains: 'Write the docs')
   expect($page->classes('Write the docs'), not_contains: 'done')
 }
@@ -363,7 +363,7 @@ Each test file also gets temporary app folders for file-backed auth, including c
 import KScript.Net
 
 test(name: 'a note is saved') {
-  added = @api(/api/notes, post: { title: 'Ship it' })
+  $added = @api(/api/notes, post: { title: 'Ship it' })
   expect($added.status, equals: 201)
   expect(@api(/api/notes/$added->convert(from: json).id)->convert(from: json).title, equals: 'Ship it')
 }
@@ -379,7 +379,7 @@ import KScript.AI
 fn triage(report: string) => @llm("Triage this report: { $report }", schema: { category: 'bug|feature|question' })
 
 test(name: 'a crash report is a bug') {
-  fake = @fake_llm([{ category: 'bug' }])
+  $fake = @fake_llm([{ category: 'bug' }])
   expect(@triage('The app crashes on start'), has: { category: 'bug' })
   expect($fake->prompts(), equals: ['Triage this report: The app crashes on start'])
 }
@@ -415,7 +415,7 @@ import KScript.Data
 import "../models/post.kscript"
 
 test(name: 'only the author may update a post') {
-  post = Post->create(title: 'Mine', author_id: 1)
+  $post = Post->create(title: 'Mine', author_id: 1)
 
   @acting_as({ id: 1 })
   expect(@can(update, $post), equals: true)

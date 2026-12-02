@@ -72,7 +72,7 @@ public class ComponentDocumentTests
               construct({ name: string })
 
               fn render() {
-                note = "50% & more"
+                $note = "50% & more"
                 return ```latex
                   \section{Method: {$name}}\label{m}
                   We used \textbf{$name} with { $note }, see \ref{m} and $x^{2}$ {as written}.
@@ -264,7 +264,7 @@ public class ComponentDocumentTests
               \hrule
             \end{center}
             \begin{verbatim}
-            x = {1}
+            $x = {1}
             \end{verbatim}
             \begin{figure}
               \includegraphics[width=0.5\textwidth]{glider.png}
@@ -285,7 +285,7 @@ public class ComponentDocumentTests
         Assert.Single(Assert.IsType<Quote>(blocks[2]).Blocks);
         Assert.Equal(PaperAlign.Center, Assert.IsType<Paragraph>(blocks[3]).Align);
         Assert.IsType<Rule>(blocks[4]);
-        Assert.Equal("x = {1}", Assert.IsType<CodeBlock>(blocks[5]).Text);
+        Assert.Equal("$x = {1}", Assert.IsType<CodeBlock>(blocks[5]).Text);
         var figure = Assert.IsType<Figure>(blocks[6]);
         Assert.Equal(("glider.png", 0.5, "fig"), (figure.Source, figure.Width, figure.Id));
         Assert.Equal("A glider", InlineParser.Plain(figure.Caption));
@@ -302,10 +302,10 @@ public class ComponentDocumentTests
             Before \[ a = b \] after
             $$ c = d $$
             \begin{equation}\label{eq}
-              N = 1
+              $N = 1
             \end{equation}
             \begin{equation*}
-              M = 2
+              $M = 2
             \end{equation*}
             \begin{align}
               x &= 1 \\

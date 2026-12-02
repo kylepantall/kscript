@@ -232,7 +232,7 @@ Unknown commands are errors that name the command, so a typo is caught when the 
 A table can come from data, which is usually a list of maps:
 
 ```kscript
-people = [{ name: 'Ada', born: 1815 }, { name: 'Alan', born: 1912 }]
+$people = [{ name: 'Ada', born: 1815 }, { name: 'Alan', born: 1912 }]
 
 import KScript.Document
 
@@ -360,7 +360,7 @@ Document(template: letter, to: 'letter.pdf') {
 `Invoice` makes the whole invoice from a list of items. Each item has a `description`, a `quantity` (default 1) and a `price`, or an `amount`. The subtotal, tax and total are worked out for you:
 
 ```kscript
-items = [{ description: 'Consulting', quantity: 3, price: 450 }, { description: 'Travel', price: 64.2 }]
+$items = [{ description: 'Consulting', quantity: 3, price: 450 }, { description: 'Travel', price: 64.2 }]
 
 import KScript.Document
 

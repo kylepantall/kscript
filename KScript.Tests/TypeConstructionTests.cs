@@ -30,14 +30,14 @@ public sealed class TypeConstructionTests : DataFixture
     private static KScriptException TypeFails(string code) => Assert.Throws<KScriptException>(() => Runs(code));
 
     [Theory]
-    [InlineData("r = Repo({ name: 'k', stars: '3' })\necho \"{ $r.name } { $r.stars + 1 } { $r->type() }\"", "k 4 Repo\n")]
-    [InlineData("r = Repo(name: 'k')\necho \"{ $r.name } { $r.stars }\"", "k 0\n")]
-    [InlineData("r = Repo('{\"name\": \"j\"}')\necho $r.name", "j\n")]
-    [InlineData("rs = Repo([{ name: 'a' }, { name: 'b' }])\necho $rs->map(fn(r) => $r.name)->join(',')", "a,b\n")]
-    [InlineData("r = { name: 'p' } |> Repo()\necho $r.name", "p\n")]
+    [InlineData("$r = Repo({ name: 'k', stars: '3' })\necho \"{ $r.name } { $r.stars + 1 } { $r->type() }\"", "k 4 Repo\n")]
+    [InlineData("$r = Repo(name: 'k')\necho \"{ $r.name } { $r.stars }\"", "k 0\n")]
+    [InlineData("$r = Repo('{\"name\": \"j\"}')\necho $r.name", "j\n")]
+    [InlineData("$rs = Repo([{ name: 'a' }, { name: 'b' }])\necho $rs->map(fn(r) => $r.name)->join(',')", "a,b\n")]
+    [InlineData("$r = { name: 'p' } |> Repo()\necho $r.name", "p\n")]
     [InlineData("echo Age('7') + 1", "8\n")]
     [InlineData("echo Size('small')", "small\n")]
-    [InlineData("t = Repo\necho $t.name\necho '{\"name\": \"v\"}'->convert(from: json, as: $t).name", "Repo\nv\n")]
+    [InlineData("$t = Repo\necho $t.name\necho '{\"name\": \"v\"}'->convert(from: json, as: $t).name", "Repo\nv\n")]
     [InlineData("echo '{\"name\": \"x\"}'->convert(from: json, as: Repo).name", "x\n")]
     [InlineData("try {\n  throw Missing(what: 'key')\n} catch Missing as e {\n  echo $e.what\n}", "key\n")]
     public void CallingATypeMakesAValue(string code, string printed)
@@ -58,7 +58,7 @@ public sealed class TypeConstructionTests : DataFixture
               echo 'called'
               return " passkey_{$kind} "
             }
-            key = @key_for('login') as PasskeySessionKey
+            $key = @key_for('login') as PasskeySessionKey
             echo $key
             """);
         Assert.Equal("called\npasskey_login\n", printed);
@@ -67,7 +67,7 @@ public sealed class TypeConstructionTests : DataFixture
     [Theory]
     [InlineData("echo '41' as int + 1", "42\n")]
     [InlineData("echo 'small' as Size", "small\n")]
-    [InlineData("items = [{name: 'arc'}] as Repo[]\necho $items[0].name", "arc\n")]
+    [InlineData("$items = [{name: 'arc'}] as Repo[]\necho $items[0].name", "arc\n")]
     [InlineData("echo null as Age? == null", "true\n")]
     [InlineData("echo 'ok' as string(min: 2)", "ok\n")]
     public void CastUsesTheDeclaredTarget(string code, string printed) =>
@@ -82,7 +82,7 @@ public sealed class TypeConstructionTests : DataFixture
     [InlineData("[] as string(typo: 1)[]", "Type", "typo")]
     public void InvalidCastFailsEvenForNullableOrListTargets(string expression, string errorType, string message)
     {
-        KScriptException error = TypeFails("value = " + expression);
+        KScriptException error = TypeFails("$value = " + expression);
         Assert.Equal(errorType, error.Type);
         Assert.Contains(message, error.Message);
     }
@@ -122,10 +122,10 @@ public sealed class TypeConstructionTests : DataFixture
               pattern: /^passkey_[a-z]+$/
               validate: $allowed, 'disabled'
             }
-            allowed = true
+            $allowed = true
             fn make(kind) => " passkey_{$kind} " as Key
             echo @make('login')
-            allowed = false
+            $allowed = false
             try {
               echo @make('login')
             } catch err {
@@ -165,7 +165,7 @@ public sealed class TypeConstructionTests : DataFixture
     [InlineData("Size()", "Size() takes one value to check: Size($value).")]
     public void AValueThatDoesNotFitIsAnError(string call, string message)
     {
-        Assert.Contains(message, TypeFails("x = " + call + "\necho $x").Message);
+        Assert.Contains(message, TypeFails("$x = " + call + "\necho $x").Message);
     }
 
     [Theory]
@@ -174,7 +174,7 @@ public sealed class TypeConstructionTests : DataFixture
     [InlineData("Missing->new(what: 'x')", "->new() is gone: call the error type to make an error, Missing(...).")]
     public void FromAndNewAreGone(string call, string message)
     {
-        KScriptException e = TypeFails("x = " + call + "\necho $x");
+        KScriptException e = TypeFails("$x = " + call + "\necho $x");
         Assert.Equal("Retired", e.Type);
         Assert.Contains(message, e.Message);
     }
@@ -189,11 +189,11 @@ public sealed class TypeConstructionTests : DataFixture
             }
 
             $db->create_table(Note)
-            note = Note(text: 'Buy milk')
+            $note = Note(text: 'Buy milk')
             echo "{ Note->count() } { $note.text } { $note.pinned }"
             $note->save()
             echo "{ Note->count() } { Note->first().text } { $note.id }"
-            saved = Note->create(text: 'Call Joan')
+            $saved = Note->create(text: 'Call Joan')
             echo "{ Note->count() } { $saved.id }"
             """);
         Assert.Equal("0 Buy milk false\n1 Buy milk 1\n2 2\n", printed);
@@ -209,7 +209,7 @@ public sealed class TypeConstructionTests : DataFixture
             }
 
             $db->create_table(Member)
-            m = Member->create(email: 'joan@example.com')
+            $m = Member->create(email: 'joan@example.com')
             echo $db->tables()->contains('people')
             echo $m.created_at != null
             echo $m->convert(to: json)->contains('secret')

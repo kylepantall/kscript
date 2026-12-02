@@ -47,7 +47,7 @@ public class ConstructorTests
     public void Own_state_starts_with_its_default_or_empty()
     {
         Assert.Equal("0 true true false true 3\n", Code(Point
-            + "p = Point({ x: 1 })\necho \"{$p.tags->count()} {$p.note == null} {$p.extra->keys()->count() + $p.items->count() == 0} {$p.on} {$p.kind == null} {$p.scale}\""));
+            + "$p = Point({ x: 1 })\necho \"{$p.tags->count()} {$p.note == null} {$p.extra->keys()->count() + $p.items->count() == 0} {$p.on} {$p.kind == null} {$p.scale}\""));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class ConstructorTests
                 trail = $trail->push('entry')
               }
             }
-            e = Entry(name: 'a', id: 1)
+            $e = Entry(name: 'a', id: 1)
             echo "{$e.name} {$e.id} {$e.note} {$e.trail->join(',')}"
             """;
         Assert.Equal("a 1 none logged,entry\n", Code(code));
@@ -135,7 +135,7 @@ public class ConstructorTests
           fn render(): Component {
             return ```html
             <p>{$heading} {$open} {$clicks}</p>
-            <button @on-click(clicks += 1)>Add</button>
+            <button @on-click($clicks += 1)>Add</button>
             ```
           }
         }

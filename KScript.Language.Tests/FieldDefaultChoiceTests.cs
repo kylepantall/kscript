@@ -21,20 +21,20 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("color: NoteColor = ‸")]
-        [InlineData("color: NoteColor = ye‸")]
-        [InlineData("color: NoteColor = '‸'")]
-        [InlineData("color: NoteColor? = ‸")]
+        [InlineData("$color: NoteColor = ‸")]
+        [InlineData("$color: NoteColor = ye‸")]
+        [InlineData("$color: NoteColor = '‸'")]
+        [InlineData("$color: NoteColor? = ‸")]
         public void EnumDefaultsOfferOnlyTheEnumWords(string field)
         {
-            var items = Completions("title: string = ''\n  " + field);
+            var items = Completions("$title: string = ''\n  " + field);
             Assert.Equal(new[] { "yellow", "pink", "blue" }, items.Select(i => i.Label).Where(l => l is "yellow" or "pink" or "blue"));
             Assert.DoesNotContain(items, i => i.Label.StartsWith('$'));
         }
 
         [Theory]
-        [InlineData("size: small|large = ‸", new[] { "small", "large" })]
-        [InlineData("pinned: bool = ‸", new[] { "true", "false" })]
+        [InlineData("$size: small|large = ‸", new[] { "small", "large" })]
+        [InlineData("$pinned: bool = ‸", new[] { "true", "false" })]
         public void OtherLimitedTypesOfferTheirValues(string field, string[] expected)
         {
             var items = Completions(field);
@@ -45,20 +45,20 @@ namespace KScript.Language.Tests
         [Fact]
         public void ARecordItemInAListDefaultOffersTheItemsKeys()
         {
-            var items = Completions("title: string = ''\n  files: NoteFile[] = [{‸}]");
+            var items = Completions("$title: string = ''\n  $files: NoteFile[] = [{‸}]");
             Assert.Contains(items, i => i.Label.StartsWith("name"));
             Assert.Contains(items, i => i.Label.StartsWith("size"));
             Assert.DoesNotContain(items, i => i.Label.StartsWith('$'));
         }
 
         [Theory]
-        [InlineData("color: NoteColor = 'r'", "'r' isn't a NoteColor")]
-        [InlineData("color: NoteColor = r", "'r' isn't a NoteColor")]
-        [InlineData("size: small|large = huge", "'huge' isn't one of these words")]
-        [InlineData("count: int = 'abc'", "must be an int")]
-        [InlineData("owner: email = 'nope'", "isn't an email")]
-        [InlineData("files: NoteFile[] = [{ nme: 'a' }]", "nme")]
-        [InlineData("files: NoteFile[] = [{ size: 'big' }]", "size")]
+        [InlineData("$color: NoteColor = 'r'", "'r' isn't a NoteColor")]
+        [InlineData("$color: NoteColor = r", "'r' isn't a NoteColor")]
+        [InlineData("$size: small|large = huge", "'huge' isn't one of these words")]
+        [InlineData("$count: int = 'abc'", "must be an int")]
+        [InlineData("$owner: email = 'nope'", "isn't an email")]
+        [InlineData("$files: NoteFile[] = [{ nme: 'a' }]", "nme")]
+        [InlineData("$files: NoteFile[] = [{ size: 'big' }]", "size")]
         public void DefaultsTheTypeCantHoldAreErrors(string field, string expected)
         {
             DocumentAnalysis analysis = Analyze(Head + "model Note {\n  " + field + "\n}\n", "note.kscript");
@@ -66,12 +66,12 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("color: NoteColor = 'yellow'")]
-        [InlineData("color: NoteColor = yellow")]
-        [InlineData("color: NoteColor = NoteColor.yellow")]
-        [InlineData("size: small|large = 'large'")]
-        [InlineData("size: small|large = large")]
-        [InlineData("files: NoteFile[] = [{ name: 'a', size: 2 }]")]
+        [InlineData("$color: NoteColor = 'yellow'")]
+        [InlineData("$color: NoteColor = yellow")]
+        [InlineData("$color: NoteColor = NoteColor.yellow")]
+        [InlineData("$size: small|large = 'large'")]
+        [InlineData("$size: small|large = large")]
+        [InlineData("$files: NoteFile[] = [{ name: 'a', size: 2 }]")]
         public void DefaultsTheTypeHoldsAreFine(string field)
         {
             DocumentAnalysis analysis = Analyze(Head + "model Note {\n  " + field + "\n}\n", "note.kscript");
@@ -81,7 +81,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void KeysAlreadyWrittenArentOfferedAgain()
         {
-            var items = Completions("file: NoteFile = { name: 'a', ‸ }");
+            var items = Completions("$file: NoteFile = { name: 'a', ‸ }");
             Assert.Equal(new[] { "size:" }, items.Where(i => i.Kind == CompletionKind.Field).Select(i => i.Label));
             Assert.Equal("size: ", items.Single(i => i.Label == "size:").InsertText);
         }

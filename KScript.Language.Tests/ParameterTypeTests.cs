@@ -17,7 +17,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void CallsGiveUntypedParametersTheirTypes()
         {
-            string text = "fn cached(key, compute) => $compute($key)\nx = @cached('a', fn(k) => 1)\ny = @cached('b', fn(k) => 2)\necho $x + $y\n";
+            string text = "fn cached(key, compute) => $compute($key)\n$x = @cached('a', fn(k) => 1)\n$y = @cached('b', fn(k) => 2)\necho $x + $y\n";
             DocumentAnalysis a = Analyze(text);
             Symbol key = a.Symbols.Single(s => s.Name == "key");
             Assert.True(key.TypeFromCalls);
@@ -42,7 +42,7 @@ namespace KScript.Language.Tests
         public void PipesNamedArgumentsAndListsCount()
         {
             string text = "fn total(items, scale) => $items->sum() * $scale\nfn label(n) => 'n' + $n\n"
-                + "a = [1, 2] |> total(scale: 2)\nb = @total([3], 1)\nc = 4 |> @label()\necho $a + $b + $c\n";
+                + "$a = [1, 2] |> total(scale: 2)\n$b = @total([3], 1)\n$c = 4 |> @label()\necho $a + $b + $c\n";
             List<Diagnostic> warnings = Warnings(text);
             Assert.Equal(new[] { "number[]", "number", "number" }, warnings.Select(w => w.Fixes[0].Changes[0].NewText.Substring(2)));
             Assert.Equal("Give items a type: every call passes a list, so write items: number[].", warnings[0].Message);
@@ -69,7 +69,7 @@ namespace KScript.Language.Tests
         public void RecordsAndListsOfThemAreWrittenByName()
         {
             string text = "type Task {\n  title: string\n}\nfn one(t) => $t.title\nfn all(ts) => $ts->count()\n"
-                + "t = Task({ title: 'a' })\necho @one($t)\necho @all([$t])\n";
+                + "$t = Task({ title: 'a' })\necho @one($t)\necho @all([$t])\n";
             Assert.Equal(new[] { ": Task", ": Task[]" }, Warnings(text).Select(w => w.Fixes[0].Changes[0].NewText));
             Assert.Equal(": list", Warnings("fn f(grid) => $grid\necho @f([[1]])\n")[0].Fixes[0].Changes[0].NewText);
             Assert.Empty(Warnings("type Task {\n  title: string\n}\nfn f(t) => $t\necho @f(Task)\n")[0].Fixes);

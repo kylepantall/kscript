@@ -17,25 +17,28 @@ public class OldSpellingTests
     public static readonly TheoryData<string, string, string, string> Spellings = new()
     {
         // else if, = between a name and its value, a comma in a catch list
-        { "a = 2\nif $a == 1 {\n  echo \"1\"\n} else if $a == 2 {\n  echo \"2\"\n}\n", "Write elif", "a = 2\nif $a == 1 {\n  echo \"1\"\n} elif $a == 2 {\n  echo \"2\"\n}\n", "2\n" },
+        { "$a = 2\nif $a == 1 {\n  echo \"1\"\n} else if $a == 2 {\n  echo \"2\"\n}\n", "Write elif", "$a = 2\nif $a == 1 {\n  echo \"1\"\n} elif $a == 2 {\n  echo \"2\"\n}\n", "2\n" },
         { "import KScript.Terminal\ndetail(name = 'A') \"1\"\n", "Write name:", "import KScript.Terminal\ndetail(name: 'A') \"1\"\n", null },
         { "try {\n  echo \"1\"\n} catch NotFound, Conflict as e {\n  echo $e.message\n}\n", "NotFound | Conflict", "try {\n  echo \"1\"\n} catch NotFound | Conflict as e {\n  echo $e.message\n}\n", "1\n" },
         // A list written as one string
         { "import KScript.Http\nRoutes {\n  Middleware(use: \"log, cors\")\n}\n", "use: [log, cors]", "import KScript.Http\nRoutes {\n  Middleware(use: [log, cors])\n}\n", null },
         { "import KScript.Document\nDocument(title: 'T', to: \"out/a.md, out/b.tex\") {\n  Paragraph \"p\"\n}\n", "to: ['out/a.md', 'out/b.tex']", "import KScript.Document\nDocument(title: 'T', to: ['out/a.md', 'out/b.tex']) {\n  Paragraph \"p\"\n}\n", null },
         { "type Point(fields: \"x: int, y: int\")\necho Point(x: 1, y: 2).x\n", "fields: [x: int, y: int]", "type Point(fields: [x: int, y: int])\necho Point(x: 1, y: 2).x\n", "1\n" },
-        // Names are declared bare
-        { "x = 1\n$x += 1\necho $x\n", "Assign to x, without $", "x = 1\nx += 1\necho $x\n", "2\n" },
-        { "f = fn($a) => $a * 2\necho $f(2)\n", "Declare the parameter as a", "f = fn(a) => $a * 2\necho $f(2)\n", "4\n" },
+        // Variables keep their $ where they are set; parameters are declared bare
+        { "x = 1\n$x += 1\necho $x\n", "Write $x =", "$x = 1\n$x += 1\necho $x\n", "2\n" },
+        { "$x = 1\nx += 1\necho $x\n", "Write $x +=", "$x = 1\n$x += 1\necho $x\n", "2\n" },
+        { "n: int = 3\necho $n\n", "Write $n =", "$n: int = 3\necho $n\n", "3\n" },
+        { "const n = 3\necho $n\n", "Write $n =", "const $n = 3\necho $n\n", "3\n" },
+        { "$f = fn($a) => $a * 2\necho $f(2)\n", "Declare the parameter as a", "$f = fn(a) => $a * 2\necho $f(2)\n", "4\n" },
         { "echo \"{ [1, 2]->map(fn($a) => $a * 2) }\"\n", "Declare the parameter as a", "echo \"{ [1, 2]->map(fn(a) => $a * 2) }\"\n", "2, 4\n" },
         { "fn twice($n: number) => $n * 2\necho @twice(2)\n", "Declare the parameter as n", "fn twice(n: number) => $n * 2\necho @twice(2)\n", "4\n" },
         // Comparisons are symbols
-        { "n = 1\nif $n lt 10 {\n  echo \"x\"\n}\n", "Write <", "n = 1\nif $n < 10 {\n  echo \"x\"\n}\n", "x\n" },
-        { "n = 1\necho \"{ $n ge 10 ? 'a' : 'b' }\"\n", "Write >=", "n = 1\necho \"{ $n >= 10 ? 'a' : 'b' }\"\n", "b\n" },
+        { "$n = 1\nif $n lt 10 {\n  echo \"x\"\n}\n", "Write <", "$n = 1\nif $n < 10 {\n  echo \"x\"\n}\n", "x\n" },
+        { "$n = 1\necho \"{ $n ge 10 ? 'a' : 'b' }\"\n", "Write >=", "$n = 1\necho \"{ $n >= 10 ? 'a' : 'b' }\"\n", "b\n" },
         // true and false
         { "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: no)\n", "Write false", "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: false)\n", null },
         // Types are named bare, and an optional field is marked on its name
-        { "type Repo {\n  name: string\n}\nr = $Repo(name: 'x')\necho $r.name\n", "Write Repo", "type Repo {\n  name: string\n}\nr = Repo(name: 'x')\necho $r.name\n", "x\n" },
+        { "type Repo {\n  name: string\n}\n$r = $Repo(name: 'x')\necho $r.name\n", "Write Repo", "type Repo {\n  name: string\n}\n$r = Repo(name: 'x')\necho $r.name\n", "x\n" },
         { "type Repo {\n  name: string\n  age: int?\n}\necho Repo(name: 'x').name\n", "age?: int", "type Repo {\n  name: string\n  age?: int\n}\necho Repo(name: 'x').name\n", "x\n" },
         // A model's options go in its brackets
         { "import KScript.Data\nmodel User {\n  auto_create: true\n  name: string\n}\necho \"ok\"\n", "Write a model's options in its brackets", "import KScript.Data\nmodel User(auto_create) {\n  name: string\n}\necho \"ok\"\n", "ok\n" },
@@ -82,11 +85,11 @@ public class OldSpellingTests
     [Fact]
     public void CodeInDoubleQuotesIsAnErrorThatTheFixerPutsInBraces()
     {
-        const string old = "import KScript.UI\nWindow(title: \"x\") {\n  count = 0\n  Text \"{$count}\"\n  Button(on_click: \"count += 1\") \"Go\"\n}\n";
+        const string old = "import KScript.UI\nWindow(title: \"x\") {\n  $count = 0\n  Text \"{$count}\"\n  Button(on_click: \"$count += 1\") \"Go\"\n}\n";
         Diagnostic found = Assert.Single(Analyzer.Analyze(old, "test.kscript").Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal(DiagnosticCodes.InvalidAttributeValue, found.Code);
         string now = Fixer.Apply(old, "test.kscript").Text;
-        Assert.Contains("Button(on_click: { count += 1 }) \"Go\"", now);
+        Assert.Contains("Button(on_click: { $count += 1 }) \"Go\"", now);
         Assert.DoesNotContain(Analyzer.Analyze(now, "test.kscript").Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
     }
 
@@ -155,7 +158,7 @@ public class OldSpellingTests
     [Fact]
     public void WaitTakesItsOneArgumentWithoutTheName()
     {
-        const string code = "wait(1ms)\nwait(duration: 1ms)\nn = 2ms\nwait($n)\necho \"done\"\n";
+        const string code = "wait(1ms)\nwait(duration: 1ms)\n$n = 2ms\nwait($n)\necho \"done\"\n";
         Assert.Empty(Analyzer.Analyze(code, "test.kscript").Diagnostics);
         Assert.Equal("done\n", ScriptRunner.Run(code, path: TestPath));
         // Both spellings are the same statement.

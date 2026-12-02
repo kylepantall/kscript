@@ -181,7 +181,7 @@ namespace KScript.Language.Tests
             var files = new MemoryFiles()
                 .Add(At("p", "kscript.json"), "{}")
                 .Add(path, "type Account { name: string; fn label() => $this.name }\nfn label() => 'module'\n")
-                .Add(At("p", "main.kscript"), "import \"account.kscript\"\naccount = Account(name: 'Ada')\necho $account->label()");
+                .Add(At("p", "main.kscript"), "import \"account.kscript\"\n$account = Account(name: 'Ada')\necho $account->label()");
             string importer = At("p", "main.kscript");
             Analyzer.Analyze(files.ReadText(importer), importer, files);
             var analysis = Analyzer.Analyze(files.ReadText(path), path, files);
@@ -315,11 +315,11 @@ namespace KScript.Language.Tests
         [Fact]
         public void CodeFormatVariables()
         {
-            const string code = "x = 1\ny = 1\ny += 1\nw = 3\necho $w\nfn f() {\n  const k = 1\n  return 2\n}\necho @f()";
+            const string code = "$x = 1\n$y = 1\n$y += 1\n$w = 3\necho $w\nfn f() {\n  const $k = 1\n  return 2\n}\necho @f()";
             DocumentAnalysis a = Check(code, "test.kscript");
             Assert.Equal(new[] { "KS6003:x", "KS6003:y", "KS6003:k" }, Unused(a));
-            Assert.Equal(code.Substring("x = 1\n".Length), Fix(a, Find(a, DiagnosticCodes.UnusedVariable, "x"), "Remove"));
-            Assert.Equal(code.Replace("  const k = 1\n", string.Empty), Fix(a, Find(a, DiagnosticCodes.UnusedVariable, "k"), "Remove"));
+            Assert.Equal(code.Substring("$x = 1\n".Length), Fix(a, Find(a, DiagnosticCodes.UnusedVariable, "x"), "Remove"));
+            Assert.Equal(code.Replace("  const $k = 1\n", string.Empty), Fix(a, Find(a, DiagnosticCodes.UnusedVariable, "k"), "Remove"));
             Assert.Contains("set but its value is never read", Find(a, DiagnosticCodes.UnusedVariable, "y").Message);
         }
 

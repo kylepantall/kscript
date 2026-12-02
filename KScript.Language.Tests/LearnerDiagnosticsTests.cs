@@ -63,16 +63,16 @@ namespace KScript.Language.Tests
         [Fact]
         public void VarIsDropped()
         {
-            const string text = "var count = 1\necho $count\n";
+            const string text = "var $count = 1\necho $count\n";
             Diagnostic d = Assert.Single(Errors(text));
             Assert.Contains("Drop 'var'", d.Message);
             Assert.Equal("Remove 'var'", d.Fixes[0].Title);
-            Assert.Equal("count = 1\necho $count\n", Fixed(text, d));
+            Assert.Equal("$count = 1\necho $count\n", Fixed(text, d));
         }
 
         [Theory]
-        [InlineData("n = 1\nn++\necho $n\n", "KScript has no ++. Write n += 1.", "n = 1\nn += 1\necho $n\n")]
-        [InlineData("n = 1\nn--\necho $n\n", "KScript has no --. Write n -= 1.", "n = 1\nn -= 1\necho $n\n")]
+        [InlineData("$n = 1\nn++\necho $n\n", "KScript has no ++. Write n += 1.", "$n = 1\n$n += 1\necho $n\n")]
+        [InlineData("$n = 1\nn--\necho $n\n", "KScript has no --. Write n -= 1.", "$n = 1\n$n -= 1\necho $n\n")]
         public void IncrementIsWrittenOut(string text, string message, string expected)
         {
             Diagnostic d = Assert.Single(Errors(text));
@@ -82,8 +82,8 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("n = 1\nn == 2\necho $n\n", "n = 1\nn = 2\necho $n\n")]
-        [InlineData("n = 1\nn === 2\necho $n\n", "n = 1\nn = 2\necho $n\n")]
+        [InlineData("$n = 1\nn == 2\necho $n\n", "$n = 1\n$n = 2\necho $n\n")]
+        [InlineData("$n = 1\nn === 2\necho $n\n", "$n = 1\n$n = 2\necho $n\n")]
         public void AComparisonOnItsOwnLineIsExplained(string text, string expected)
         {
             Diagnostic d = Assert.Single(Errors(text));
@@ -118,14 +118,14 @@ namespace KScript.Language.Tests
         [Fact]
         public void KScriptOneElementsAreOnlyReportedInXml()
         {
-            Assert.DoesNotContain(Errors("x = 1\nx == 1\ndef\n"), d => d.Message.Contains("removed in KScript 2"));
+            Assert.DoesNotContain(Errors("$x = 1\nx == 1\ndef\n"), d => d.Message.Contains("removed in KScript 2"));
             Assert.Contains(Errors("<kscript><def id=\"x\" /></kscript>", "a.ks.xml"), d => d.Message.Contains("<def> was removed in KScript 2"));
         }
 
         [Theory]
         [InlineData("return 5\n", "'return' only works inside fn.")]
-        [InlineData("x = 1\nif $x == 1 && $x == 1 {\n}\n", "Use 'and' instead of '&&'.")]
-        [InlineData("x = 1\nif $x = 1 {\n}\n", "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: x = 1.")]
+        [InlineData("$x = 1\nif $x == 1 && $x == 1 {\n}\n", "Use 'and' instead of '&&'.")]
+        [InlineData("$x = 1\nif $x = 1 {\n}\n", "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: x = 1.")]
         [InlineData("for i in 0..3 {\n  echo $i\n", "This for block is missing its closing }.")]
         public void CodeFilesAreNotToldAboutXml(string text, string message)
         {
@@ -161,26 +161,26 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnUnfinishedLineIsReportedWhereItIs()
         {
-            const string text = "k = 5 +\nz = 1\necho \"{ $k } { $z }\"\n";
+            const string text = "$k = 5 +\n$z = 1\necho \"{ $k } { $z }\"\n";
             Diagnostic d = Assert.Single(Analyze(text).Diagnostics);
             Assert.Equal("Expected an expression after '+'.", d.Message);
             Assert.Equal(0, Analyze(text).Source.GetPosition(d.Span.Start).Line);
         }
 
         [Theory]
-        [InlineData("total = 1 +\n  2\necho $total\n")]
-        [InlineData("a = 1\ntotal = $a +\n  $a\necho $total\n")]
-        [InlineData("ok = true and\n  not false\necho $ok\n")]
-        [InlineData("names = [1, 2]\n  |> map(fn(n) => $n)\necho $names\n")]
+        [InlineData("$total = 1 +\n  2\necho $total\n")]
+        [InlineData("$a = 1\n$total = $a +\n  $a\necho $total\n")]
+        [InlineData("$ok = true and\n  not false\necho $ok\n")]
+        [InlineData("$names = [1, 2]\n  |> map(fn(n) => $n)\necho $names\n")]
         public void AValueCanStillCarryOnAfterAnOperator(string text)
         {
             Assert.Empty(Analyze(text).Diagnostics);
         }
 
         [Theory]
-        [InlineData("echo \"unclosed\nx = 1\necho $x\n", "This text is missing its closing \".")]
-        [InlineData("y = \"unclosed\nx = 1\necho \"{$x} {$y}\"\n", "This string is missing its closing \".")]
-        [InlineData("y = 'unclosed\nx = 1\necho \"{$x} {$y}\"\n", "This string is missing its closing '.")]
+        [InlineData("echo \"unclosed\n$x = 1\necho $x\n", "This text is missing its closing \".")]
+        [InlineData("$y = \"unclosed\n$x = 1\necho \"{$x} {$y}\"\n", "This string is missing its closing \".")]
+        [InlineData("$y = 'unclosed\n$x = 1\necho \"{$x} {$y}\"\n", "This string is missing its closing '.")]
         public void AMissingQuoteEndsWithItsLine(string text, string message)
         {
             DocumentAnalysis a = Analyze(text);
@@ -193,18 +193,18 @@ namespace KScript.Language.Tests
         [Fact]
         public void TextOverSeveralLinesStillWorks()
         {
-            Assert.Empty(Analyze("echo \"one\ntwo\"\nx = \"three\nfour\"\necho $x\n").Diagnostics);
+            Assert.Empty(Analyze("echo \"one\ntwo\"\n$x = \"three\nfour\"\necho $x\n").Diagnostics);
         }
 
         [Fact]
         public void SingleQuotesAreNotFilledIn()
         {
-            const string text = "name = 'Joan'\nn = 2\ngreeting = 'Hello $name, you have {$n * 2}!'\necho $greeting\n";
+            const string text = "$name = 'Joan'\n$n = 2\n$greeting = 'Hello $name, you have {$n * 2}!'\necho $greeting\n";
             Diagnostic d = Assert.Single(Analyze(text).Diagnostics);
             Assert.Equal(DiagnosticCodes.TextNotFilledIn, d.Code);
             Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
             Assert.StartsWith("$name is not filled in here: single quotes keep text as written. Use double quotes", d.Message);
-            string expected = "name = 'Joan'\nn = 2\ngreeting = \"Hello { $name }, you have {$n * 2}!\"\necho $greeting\n";
+            string expected = "$name = 'Joan'\n$n = 2\n$greeting = \"Hello { $name }, you have {$n * 2}!\"\necho $greeting\n";
             Assert.Equal(expected, Fixed(text, d));
             Assert.Empty(Analyze(expected).Diagnostics);
         }
@@ -220,13 +220,13 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("name = 'Joan'\necho \"Hello {$name}\"\n")]
-        [InlineData("name = 'Joan'\ng = \"Hello {$name}\"\necho $g\n")]
+        [InlineData("$name = 'Joan'\necho \"Hello {$name}\"\n")]
+        [InlineData("$name = 'Joan'\n$g = \"Hello {$name}\"\necho $g\n")]
         [InlineData("fn greet(who: string) {\n  return \"Hi {$who}!\"\n}\necho @greet('a')\n")]
-        [InlineData("price = 'It costs $5'\necho $price\n")]
-        [InlineData("label = '$nobody is here'\necho $label\n")]
-        [InlineData("name = 'Joan'\ntext = 'Hello ' + $name\necho $text\n")]
-        [InlineData("fn shout(text: string) {\n  return $text->upper()\n}\nname = 'Joan'\necho @shout('$name') + $name\n")]
+        [InlineData("$price = 'It costs $5'\necho $price\n")]
+        [InlineData("$label = '$nobody is here'\necho $label\n")]
+        [InlineData("$name = 'Joan'\n$text = 'Hello ' + $name\necho $text\n")]
+        [InlineData("fn shout(text: string) {\n  return $text->upper()\n}\n$name = 'Joan'\necho @shout('$name') + $name\n")]
         public void FilledInTextAndPlainTextAreLeftAlone(string text)
         {
             Assert.Empty(Analyze(text).Diagnostics);
@@ -236,33 +236,33 @@ namespace KScript.Language.Tests
         public void ValuesInsideDoubleQuotesAreChecked()
         {
             // The names inside the text are real uses: an unknown one is an error, a known one counts as used.
-            Diagnostic d = Assert.Single(Analyze("g = \"Hello $nobody and { $missing->upper() }\"\necho $g\n").Diagnostics, x => x.Message.Contains("$nobody"));
+            Diagnostic d = Assert.Single(Analyze("$g = \"Hello $nobody and { $missing->upper() }\"\necho $g\n").Diagnostics, x => x.Message.Contains("$nobody"));
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
             Assert.Equal(12, d.Span.Start);
-            Assert.Contains(Analyze("n = 5\ng = \"{ $n->upper() }\"\necho $g\n").Diagnostics, x => x.Code == DiagnosticCodes.TypeMismatch);
+            Assert.Contains(Analyze("$n = 5\n$g = \"{ $n->upper() }\"\necho $g\n").Diagnostics, x => x.Code == DiagnosticCodes.TypeMismatch);
             // A brace always holds an expression, whatever it opens with: a type, a number, a bracket.
-            Assert.Empty(Analyze("type P {\n  n: int\n}\ng = \"{ P(n: 1).n } { 1 + 2 } { (3) } { [1, 2]->count() }\"\necho $g\n").Diagnostics);
-            Diagnostic id = Assert.Single(Analyze("route = \"/users/{id}\"\necho $route\n").Diagnostics);
+            Assert.Empty(Analyze("type P {\n  n: int\n}\n$g = \"{ P(n: 1).n } { 1 + 2 } { (3) } { [1, 2]->count() }\"\necho $g\n").Diagnostics);
+            Diagnostic id = Assert.Single(Analyze("$route = \"/users/{id}\"\necho $route\n").Diagnostics);
             Assert.Contains("'id' isn't a value", id.Message);
-            Assert.Contains(Analyze("css = \"a { color: red }\"\necho $css\n").Diagnostics, x => x.Message.Contains("write {{ and }} for braces, or use 'single quotes'"));
+            Assert.Contains(Analyze("$css = \"a { color: red }\"\necho $css\n").Diagnostics, x => x.Message.Contains("write {{ and }} for braces, or use 'single quotes'"));
             // Doubled braces and single quotes are text.
-            Assert.Empty(Analyze("route = \"{{x}} a@b.com $5\"\necho $route\npath = '/users/{id} \\d{3}'\necho $path\n").Diagnostics);
+            Assert.Empty(Analyze("$route = \"{{x}} a@b.com $5\"\necho $route\n$path = '/users/{id} \\d{3}'\necho $path\n").Diagnostics);
         }
 
         [Fact]
         public void TheEditorWorksInsideDoubleQuotes()
         {
-            (string text, int offset) = TestHelpers.WithCaret("name = 'Joan'\ng = \"Hello $na‸me and { $name->upper() }\"\necho $g\n");
+            (string text, int offset) = TestHelpers.WithCaret("$name = 'Joan'\n$g = \"Hello $na‸me and { $name->upper() }\"\necho $g\n");
             DocumentAnalysis a = Analyze(text);
             Assert.Contains("name", Service.GetHover(a, offset)?.Markdown);
             Assert.Equal(3, Service.GetReferences(a, offset, includeDeclaration: true).Count);
             RenameResult rename = Service.Rename(a, offset, "who");
             Assert.Null(rename.Error);
-            Assert.Equal("who = 'Joan'\ng = \"Hello $who and { $who->upper() }\"\necho $g\n", AnalyzerTests.Apply(text, rename.Changes));
+            Assert.Equal("$who = 'Joan'\n$g = \"Hello $who and { $who->upper() }\"\necho $g\n", AnalyzerTests.Apply(text, rename.Changes));
 
-            (text, offset) = TestHelpers.WithCaret("name = 'Joan'\ng = \"Hello { $name->‸ }\"\necho $g\n");
+            (text, offset) = TestHelpers.WithCaret("$name = 'Joan'\n$g = \"Hello { $name->‸ }\"\necho $g\n");
             Assert.Contains(Service.GetCompletions(Analyze(text), offset), i => i.Label == "upper");
-            (text, offset) = TestHelpers.WithCaret("name = 'Joan'\ng = \"Hello $na‸\"\necho $g\n");
+            (text, offset) = TestHelpers.WithCaret("$name = 'Joan'\n$g = \"Hello $na‸\"\necho $g\n");
             Assert.Contains(Service.GetCompletions(Analyze(text), offset), i => i.Label.TrimStart('$') == "name");
         }
 
@@ -306,8 +306,8 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("echo (fn(width, height) => $width * $height)->call(6, 7)\n")]
         [InlineData("echo (fn(width, height) => $width * $height) |> call(6, 7)\n")]
-        [InlineData("area = fn(width, height) => $width * $height\necho $area->call(6, 7)\n")]
-        [InlineData("run = fn(callback) => $callback |> call(5)\necho $run->call(fn(n) => $n * 2)\n")]
+        [InlineData("$area = fn(width, height) => $width * $height\necho $area->call(6, 7)\n")]
+        [InlineData("$run = fn(callback) => $callback |> call(5)\necho $run->call(fn(n) => $n * 2)\n")]
         [InlineData("echo [1, 2]->map(fn(n) => $n * 2)\n")]
         public void CallingAFnIsFine(string text) =>
             Assert.DoesNotContain(Analyze(text).Diagnostics, d => d.Code == DiagnosticCodes.FunctionNotCalled);
@@ -315,7 +315,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void TextThatCannotBeRewrittenGetsNoFix()
         {
-            Diagnostic d = Analyze("name = 'Joan'\ng = 'Say \"hi\" to $name'\necho $g\n").Diagnostics.Single(x => x.Code == DiagnosticCodes.TextNotFilledIn);
+            Diagnostic d = Analyze("$name = 'Joan'\n$g = 'Say \"hi\" to $name'\necho $g\n").Diagnostics.Single(x => x.Code == DiagnosticCodes.TextNotFilledIn);
             Assert.Empty(d.Fixes);
             Assert.EndsWith("Use double quotes to fill it in.", d.Message);
         }
@@ -323,22 +323,22 @@ namespace KScript.Language.Tests
         [Fact]
         public void SqlTextFilledInBeforeItReachesSqlIsWarnedAbout()
         {
-            const string head = "import KScript.Data\nid = 4\n";
-            Diagnostic d = Assert.Single(Analyze(head + "query = \"select * from users where id = {$id}\"\necho @sql($query)\n").Diagnostics);
+            const string head = "import KScript.Data\n$id = 4\n";
+            Diagnostic d = Assert.Single(Analyze(head + "$query = \"select * from users where id = {$id}\"\necho @sql($query)\n").Diagnostics);
             Assert.Equal(DiagnosticCodes.TextNotFilledIn, d.Code);
             Assert.StartsWith("$query was given text in double quotes, so its values are already pasted into the SQL", d.Message);
             // Written in the call, or held in single quotes, the text reaches @sql as written.
             Assert.Empty(Analyze(head + "echo @sql(\"select * from users where id = {$id}\")\n").Diagnostics);
-            Assert.DoesNotContain(Analyze(head + "query = 'select * from users where id = {$id}'\necho @sql($query)\n").Diagnostics, x => x.Message.Contains("$query"));
+            Assert.DoesNotContain(Analyze(head + "$query = 'select * from users where id = {$id}'\necho @sql($query)\n").Diagnostics, x => x.Message.Contains("$query"));
         }
 
         [Fact]
         public void AVariableGivenAnotherTypeIsNotHeldToTheFirst()
         {
             // x holds text by the time ->upper() runs, so nothing is wrong.
-            Assert.Empty(Analyze("x = 5\nx = 'now text'\necho $x->upper()\n").Diagnostics);
+            Assert.Empty(Analyze("$x = 5\n$x = 'now text'\necho $x->upper()\n").Diagnostics);
             // With one type throughout, the check still applies.
-            Assert.Contains(Analyze("x = 5\nx = 6\necho $x->upper()\n").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch);
+            Assert.Contains(Analyze("$x = 5\n$x = 6\necho $x->upper()\n").Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch);
         }
 
         [Fact]

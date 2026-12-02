@@ -3,16 +3,16 @@ import KScript.Data
 import "../lib/posts.kscript" as posts
 import "../models/post.kscript"
 
-const ann = 'ann'
+const $ann = 'ann'
 
 test(name: 'a new post goes below the others') {
-  first = @posts.write($ann, 'One')
-  second = @posts.write($ann, 'Two', status: 'published')
+  $first = @posts.write($ann, 'One')
+  $second = @posts.write($ann, 'Two', status: 'published')
   expect($second.rank, equals: $first.rank + 1)
   expect(Post->count(), equals: 2)
 }
 
 test(name: 'a missing post is a ModelNotFound') {
-  found = Post->find_or_fail(99) catch ModelNotFound => 'missing'
+  $found = Post->find_or_fail(99) catch ModelNotFound => 'missing'
   expect($found, equals: 'missing')
 }

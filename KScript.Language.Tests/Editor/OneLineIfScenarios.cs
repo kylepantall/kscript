@@ -14,7 +14,7 @@ namespace KScript.Language.Tests.Editor
     {
         private const string File = "lib/scratch.kscript";
 
-        private const string Setup = "fn greet(who: string) {\n  echo \"Hello, { $who }\"\n}\n\nready = true\ncount = 3\nnames = ['ada', 'grace']\n";
+        private const string Setup = "fn greet(who: string) {\n  echo \"Hello, { $who }\"\n}\n\n$ready = true\n$count = 3\n$names = ['ada', 'grace']\n";
 
         /// <summary>The ways the arrow between the condition and the statement is spaced: a name, then the text.</summary>
         public static readonly (string Name, string Arrow)[] Arrows =
@@ -62,7 +62,7 @@ namespace KScript.Language.Tests.Editor
             // Where a one-line if sits, and what it can't hold.
             yield return Script("one-line-if-continue", "for name in $names {\n  if $name == 'ada' => continue‸\n  echo $name\n}", ReportsNothing());
             yield return Script("one-line-if-return", "fn first_long(words: string[]) {\n  for word in $words {\n    if $word->count() > 3 => return $word‸\n  }\n  return null\n}\necho @first_long($names)", ReportsNothing());
-            yield return Script("one-line-if-assignment", "label = 'few'\nif $count > 2 => label = 'many'‸\necho $label", ReportsNothing());
+            yield return Script("one-line-if-assignment", "$label = 'few'\nif $count > 2 => $label = 'many'‸\necho $label", ReportsNothing());
             yield return Script("one-line-if-catch-in-condition", "fn load() {\n  return true\n}\nif @load() catch => false => echo 'loaded'‸", ReportsNothing());
             yield return Script("one-line-if-block-fix", "if $ready => ‸{ echo 'yes' }", Offers("Remove =>"));
             yield return Script("one-line-if-statement-on-next-line", "if $ready =>‸\n  echo 'yes'", ReportsError("Write what to do after =>"));

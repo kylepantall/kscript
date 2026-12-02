@@ -18,9 +18,9 @@ import "../requests/sign-in{{ ext }}"
 /// POST /api/register: makes the account and answers with it and its first
 /// token.
 fn sign_up(json: SignUp) {
-  user = null
+  $user = null
   try {
-    user = @register($json.email, $json.password, name: $json.name->trim())
+    $user = @register($json.email, $json.password, name: $json.name->trim())
   } catch Validation as err {
     return @response({ error: $err.message, problems: $err.problems ?? [] }, status: 422)
   }
@@ -29,7 +29,7 @@ fn sign_up(json: SignUp) {
 
 /// POST /api/tokens: trades an email and password for a new token.
 fn issue_token(json: SignIn) {
-  user = @attempt($json.email, $json.password, not session)
+  $user = @attempt($json.email, $json.password, not session)
   guard $user != null else {
     throw Unauthorized "That email and password don't match an account."
   }
@@ -41,7 +41,7 @@ fn profile() => @user()
 
 /// DELETE /api/me: closes the account{{#unless db is none}}, with its notes{{/unless}}, and revokes its tokens.
 fn close_account() {
-  user = @user()
+  $user = @user()
 {{#unless db is none}}
   Note->where(user: $user)->delete()
 {{/unless}}

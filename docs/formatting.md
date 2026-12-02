@@ -28,7 +28,7 @@ The formatter changes layout and separators, and keeps what the file does.
 - Blocks are indented by nesting, and so are the lines inside a `( )`, `[ ]` or `{ }` that spans several lines. A statement continued on the next line (after `+`, `,` or `=`, or before `|>` or `->`) goes one level further in.
 - Each statement goes on its own line: a one-line block such as `for i in 1..3 { echo $i }` is opened up, and statements joined with `;` are split.
 - `else`, `elif`, `catch` and `finally` go on the line of the `}` before them: `} else {`.
-- Spacing inside a line: a space is added where one is missing after a comma or a colon (`add(1, 2)`, `{ a: 1 }`), around a statement's `=` and a `=>`, before a block's `{` and before a `//` comment at the end of a line. Spaces you wrote are kept, so `total   = 1` and a comment lined up with the ones around it stay as they are, and so does the inside of a parameter list or an expression (`b: int=2`, `$a+$b`).
+- Spacing inside a line: a space is added where one is missing after a comma or a colon (`add(1, 2)`, `{ a: 1 }`), around a statement's `=` and a `=>`, before a block's `{` and before a `//` comment at the end of a line. Spaces you wrote are kept, so `$total   = 1` and a comment lined up with the ones around it stay as they are, and so does the inside of a parameter list or an expression (`$b: int=2`, `$a+$b`).
 - In a type, `|` is written without spaces: `int|uuid`, `status: draft|live`, `id|slug: int`. In a parameter list, the `|` that starts the next member of a one-of group (a `|` followed by `name:`) has a space on each side: `(as: draft|live | template: Template)`.
 - A line that runs past `print_width` (80 columns unless you [set it](#settings)) is wrapped, as described in [Long lines](#long-lines).
 - An enum's values go on one line, with commas, when they fit in `print_width`: `enum Size { small, medium, large }`. A longer enum gets one value per line, with no commas, the way a type holds one field per line. Values with a comment among them are left as written.
@@ -36,7 +36,7 @@ The formatter changes layout and separators, and keeps what the file does.
 - Trailing spaces are removed, runs of blank lines shrink to `max_blank_lines` (and go entirely at the start and end of a block), and the file ends with exactly one newline.
 
 ```kscript
-x=[3 ,1,2]
+$x=[3 ,1,2]
 for i in $x { echo $i }
 if $x->count() > 2{
 echo 'big'
@@ -49,7 +49,7 @@ echo 'small'
 becomes
 
 ```kscript
-x = [3, 1, 2]
+$x = [3, 1, 2]
 for i in $x {
   echo $i
 }
@@ -81,8 +81,8 @@ fn cached(key: string, compute: fn) => @cache('memory', name: 'app')->remember($
 
 fn adults(people: list) => $people->filter(fn(p) => $p.age >= 18)->sort(by: .name)->map(.name)->take(20)
 
-people = @read_json(./people.json)
-names = $people |> filter(fn(p) => $p.age > 18) |> map(.name->upper()) |> sort()
+$people = @read_json(./people.json)
+$names = $people |> filter(fn(p) => $p.age > 18) |> map(.name->upper()) |> sort()
 ```
 
 becomes
@@ -104,8 +104,8 @@ fn adults(people: list) =>
     ->map(.name)
     ->take(20)
 
-people = @read_json(./people.json)
-names = $people
+$people = @read_json(./people.json)
+$names = $people
   |> filter(fn(p) => $p.age > 18)
   |> map(.name->upper())
   |> sort()
@@ -113,7 +113,7 @@ names = $people
 
 Lines are only broken, never joined, so a short line you split on purpose stays split. Set `print_width` in `kscript.json` (or your [standard](standards.md)) to choose the width, and turn any step off with the rules below.
 
-Text in quotes, `/* */` comments and the arms of a match used as a value (`label = match $n { 1 => 'one', _ => 'many' }`) are kept as they are, apart from the long-line wrapping above. The arms of a match statement are laid out as statements: each arm keeps its line (`1, 2 => echo "low"`), and an arm's `{ }` block is opened up like any other block. After formatting, `kscript fmt` reads the file again and checks that it is the same program, statement for statement; if it isn't, only the line layout (indentation) is tidied and `kscript fmt` prints a warning saying what the full rules would have changed, or, if even that would change the program, the file is left alone with an error. Either way, please report it.
+Text in quotes, `/* */` comments and the arms of a match used as a value (`$label = match $n { 1 => 'one', _ => 'many' }`) are kept as they are, apart from the long-line wrapping above. The arms of a match statement are laid out as statements: each arm keeps its line (`1, 2 => echo "low"`), and an arm's `{ }` block is opened up like any other block. After formatting, `kscript fmt` reads the file again and checks that it is the same program, statement for statement; if it isn't, only the line layout (indentation) is tidied and `kscript fmt` prints a warning saying what the full rules would have changed, or, if even that would change the program, the file is left alone with an error. Either way, please report it.
 
 HTML fences returned from a function declared as `Component` use the page formatter. This indents nested markup and wraps long tags, with the same whitespace rules as an HTML page. Fences used as string values keep their contents.
 
@@ -237,7 +237,7 @@ In `.kscript` files the same comments are written with `//`. `// kscript-fmt: of
 
 ```kscript
 // kscript-fmt-ignore: a grid reads better this way
-grid = [1, 0, 0,
+$grid = [1, 0, 0,
         0, 1, 0,
         0, 0, 1]
 ```

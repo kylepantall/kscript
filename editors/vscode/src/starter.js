@@ -5,14 +5,14 @@
  * value, a function, a list and a loop. Each part says what it is, so the file is the first lesson.
  */
 const STARTER = `// Your first script. Press Ctrl+F5, or click Run above the next line, to run it.
-name = 'world'
+$name = 'world'
 echo "Hello {$name}!"
 
 // A function takes values and gives one back.
 fn double(n: number) => $n * 2
 
 // A list holds several values, and for goes through them one at a time.
-numbers = [1, 2, 3]
+$numbers = [1, 2, 3]
 for n in $numbers {
   echo "{$n} doubled is { @double(n: $n) }"
 }

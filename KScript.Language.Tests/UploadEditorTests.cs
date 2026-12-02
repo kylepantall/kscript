@@ -18,20 +18,20 @@ namespace KScript.Language.Tests
         [Fact]
         public void File_values_offer_their_new_methods_and_mime()
         {
-            List<string> methods = Complete("import KScript.IO\nf = @file('a.txt')\nx = $f->‸");
+            List<string> methods = Complete("import KScript.IO\n$f = @file('a.txt')\n$x = $f->‸");
             Assert.Contains("sha256", methods);
             Assert.Contains("read_bytes", methods);
             Assert.Contains("move_to", methods);
             Assert.Contains("delete", methods);
             Assert.DoesNotContain("mime", methods);
-            Assert.Contains("mime", Complete("import KScript.IO\nf = @file('a.txt')\nx = $f.‸"));
-            Assert.DoesNotContain("sha256", Complete("x = [1]\ny = $x->‸"));
+            Assert.Contains("mime", Complete("import KScript.IO\n$f = @file('a.txt')\n$x = $f.‸"));
+            Assert.DoesNotContain("sha256", Complete("$x = [1]\n$y = $x->‸"));
         }
 
         [Fact]
         public void Storage_offers_bytes_file_move_and_copy()
         {
-            List<string> methods = Complete("import KScript.Storage\nd = @storage(data)\nx = $d->‸");
+            List<string> methods = Complete("import KScript.Storage\n$d = @storage(data)\n$x = $d->‸");
             Assert.Contains("write_bytes", methods);
             Assert.Contains("read_bytes", methods);
             Assert.Contains("file", methods);
@@ -42,9 +42,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void Text_and_lists_offer_csv()
         {
-            Assert.Contains("convert", Complete("x = 'a,b'\ny = $x->‸"));
-            Assert.Contains("convert", Complete("x = [1]\ny = $x->‸"));
-            Assert.DoesNotContain("to_csv", Complete("x = [1]\ny = $x->‸"));
+            Assert.Contains("convert", Complete("$x = 'a,b'\n$y = $x->‸"));
+            Assert.Contains("convert", Complete("$x = [1]\n$y = $x->‸"));
+            Assert.DoesNotContain("to_csv", Complete("$x = [1]\n$y = $x->‸"));
         }
 
         [Fact]
@@ -60,7 +60,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Api_encoding_offers_its_three_choices()
         {
-            List<string> choices = Complete("import KScript.Net\nr = @api('https://example.com', post: { a: 1 }, encoding: ‸)");
+            List<string> choices = Complete("import KScript.Net\n$r = @api('https://example.com', post: { a: 1 }, encoding: ‸)");
             Assert.Contains("form", choices);
             Assert.Contains("multipart", choices);
             Assert.Contains("json", choices);

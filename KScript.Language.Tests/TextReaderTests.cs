@@ -48,7 +48,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void TypeTextFindsWhereATypeEndsInSource()
         {
-            const string code = "x: string(min: 1)[]? = 'a'";
+            const string code = "$x: string(min: 1)[]? = 'a'";
             Assert.Equal(code.IndexOf(" =", StringComparison.Ordinal), TypeText.End(code, 3, code.Length));
             const string union = "s: draft | live |> f";
             Assert.Equal(union.IndexOf(" |>", StringComparison.Ordinal), TypeText.End(union, 3, union.Length));

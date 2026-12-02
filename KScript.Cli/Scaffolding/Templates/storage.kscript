@@ -13,7 +13,7 @@ import KScript.IO
 
 // File paths are relative to this script, so {{ up }} leads back to the project
 // folder.
-const file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ kebab }}.json{{/unless}}'
+const $file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ kebab }}.json{{/unless}}'
 
 /// Every record, or an empty list before anything is saved.
 fn all() => @exists($file) ? @read_json($file) : []
@@ -24,12 +24,12 @@ fn find(id: int) => @all()->find(fn(r) => $r.id == $id)
 /// Adds a record, or replaces the one with the same id. Returns the saved
 /// record.
 fn save(record: map) {
-  records = @all()
+  $records = @all()
   if $record.id != null {
     @write_json($file, $records->map(fn(r) => $r.id == $record.id ? $record : $r))
     return $record
   }
-  saved = $record->set('id', ($records->map(.id)->max() ?? 0) + 1)
+  $saved = $record->set('id', ($records->map(.id)->max() ?? 0) + 1)
   @write_json($file, $records->push($saved))
   return $saved
 }

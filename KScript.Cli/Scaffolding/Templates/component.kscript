@@ -13,7 +13,7 @@ usage: <Name> [--for window|terminal|document] [--model Model [--inject [ability
 example: kscript make component Hero --props title,subtitle
 example: kscript make component OrderDetails --live
 example: kscript make component NoteCard --for window --props title,body
-checks: for=window|terminal|document
+$checks: for=window|terminal|document
 to: {{ component_dir }}/{{ kebab }}.kscript
 hint: {{#if for}}Draw it in {{ surface_phrase }}: import "components/{{ kebab }}.kscript", then {{ pascal }}{{ component_suffix }}({{ call_inputs }}){{else}}Use it in a page: <{{ kebab }}{{#if pass_record}} {{ record_tag }}="{${{ record_var }}}"{{/if}}{{#each props}} {{ item }}="…"{{/each}} />{{/if}}
 ---

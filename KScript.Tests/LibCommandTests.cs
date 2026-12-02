@@ -260,17 +260,17 @@ public sealed class LibCommandTests : IDisposable
             import "lib/app-cache/index.kscript" as cache
             import "lib/request-id/index.kscript"
 
-            key = @uuid()
+            $key = @uuid()
             echo @cache.cached($key, fn() => 'first')
             echo @cache.cached($key, fn() => 'second')
             @cache.forget_cached($key)
             echo @cache.cached($key, fn() => 'third')
-            next = fn(r) => @response($r.path, status: 202)
-            existing = @request_id({ headers: { 'x-request-id': 'from-caller' }, path: '/test' }, $next)
+            $next = fn(r) => @response($r.path, status: 202)
+            $existing = @request_id({ headers: { 'x-request-id': 'from-caller' }, path: '/test' }, $next)
             echo $existing->header('X-Request-Id')
             echo $existing.status
             echo $existing.body
-            generated = @request_id({ headers: {}, path: '/' }, $next)
+            $generated = @request_id({ headers: {}, path: '/' }, $next)
             echo $generated->header('X-Request-Id')
             """);
         using var output = new StringWriter();

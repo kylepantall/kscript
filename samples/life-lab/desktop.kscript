@@ -12,21 +12,21 @@ Window(
   theme: dark,
   background: '#0f172a'
 ) {
-  cols = 40
-  rows = 24
-  world = @select_pattern('glider_gun', $cols, $rows)
-  playing = false
-  speed = 0.15
-  pattern = 'glider_gun'
-  soup = 30
-  wrap = true
-  pattern_choices = $patterns
+  $cols = 40
+  $rows = 24
+  $world = @select_pattern('glider_gun', $cols, $rows)
+  $playing = false
+  $speed = 0.15
+  $pattern = 'glider_gun'
+  $soup = 30
+  $wrap = true
+  $pattern_choices = $patterns
     ->keys()
     ->map(fn(k) => { label: $k->replace('_', ' ')->capitalize(), value: $k })
 
   fn tick() {
-    world = @advance($world, 1)
-    playing = @population($world.grid) > 0
+    $world = @advance($world, 1)
+    $playing = @population($world.grid) > 0
   }
 
   Timer(every: $speed, when: $playing, on_tick: @tick())
@@ -39,23 +39,23 @@ Window(
 
   Row(gap: 8, wrap) {
     Button(variant: primary, width: 80, toggle: $playing) "{ $playing ? 'Pause' : 'Play' }"
-    Button(on_click: { world = @advance($world, 1); playing = false }) "Step"
-    Button(on_click: { world = @advance($world, 10) }) "+10"
-    Button(on_click: { world = @advance($world, 50) }) "+50"
+    Button(on_click: { $world = @advance($world, 1); $playing = false }) "Step"
+    Button(on_click: { $world = @advance($world, 10) }) "+10"
+    Button(on_click: { $world = @advance($world, 50) }) "+50"
     Spacer(size: 8)
     Text(color: '#94a3b8') "Speed"
     Select(bind: speed, options: { Slow: 0.4, Normal: 0.15, Fast: 0.04 })
     Text(color: '#94a3b8') "Pattern"
     Select(bind: pattern, options: $pattern_choices,
-      on_change: { world = @select_pattern($pattern, $cols, $rows, $world.wrap); playing = false })
+      on_change: { $world = @select_pattern($pattern, $cols, $rows, $world.wrap); $playing = false })
   }
 
   Row(gap: 8, wrap) {
-    Button(on_click: { world = @new_world(
+    Button(on_click: { $world = @new_world(
       @random_grid($cols, $rows, $soup),
       $world.wrap,
       'random soup'
-    ); playing = false }) "Random soup"
+    ); $playing = false }) "Random soup"
     Slider(
       bind: soup,
       min: 5,
@@ -67,9 +67,9 @@ Window(
     Text(color: '#94a3b8', width: 40) "{$soup}%"
     CheckBox(
       bind: wrap,
-      on_change: { world = $world->merge({ wrap: $event.value }) }
+      on_change: { $world = $world->merge({ wrap: $event.value }) }
     ) "Wrap edges"
-    Button(on_click: { world = @new_world(@blank($cols, $rows), $world.wrap); playing = false }) "Clear"
+    Button(on_click: { $world = @new_world(@blank($cols, $rows), $world.wrap); $playing = false }) "Clear"
   }
 
   Text(color: '#cbd5e1', wrap) "{ $patterns->has($world.pattern) ? $patterns[$world.pattern].about : 'Your own pattern.' }"
@@ -80,14 +80,14 @@ Window(
         for c at x in $row {
           Box(width: 16, height: 16, radius: 2,
             background: "{ $c == $alive_cell ? '#4ade80' : '#0b1220' }",
-            on_click: { world = @flip($world, $x + ',' + $y) })
+            on_click: { $world = @flip($world, $x + ',' + $y) })
         }
       }
     }
   }
 
   Row(gap: 24, wrap) {
-    s = @summary($world)
+    $s = @summary($world)
     Stat(label: 'Generation', value: $s.generation)
     Stat(label: 'Alive', value: $s.population + ' (' + $s.density + '%)')
     Stat(label: 'Born', value: $s.births)

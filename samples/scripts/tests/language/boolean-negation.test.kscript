@@ -7,7 +7,7 @@ describe(name: 'Boolean negation') {
   }
 
   test(name: 'prefix negation works on a property and a full condition') {
-    state = { enabled: false }
+    $state = { enabled: false }
     if !$state.enabled {
       expect(!($state.enabled or false), same: true)
     } else {

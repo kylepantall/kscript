@@ -142,7 +142,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("test.kscript", "choice = 'other'\nlarge = $choice > 9\necho $large")]
+        [InlineData("test.kscript", "$choice = 'other'\n$large = $choice > 9\necho $large")]
         [InlineData("test.ks.xml", "<kscript><let name=\"choice\" value=\"'other'\" /><let name=\"large\" value=\"$choice gt 9\" /><echo value=\"$large\" /></kscript>")]
         public void ComparingTextWithANumberHasBooleanType(string path, string source)
         {
@@ -238,7 +238,7 @@ namespace KScript.Language.Tests
             // A method brings the fields into scope by name; their declarations already say their types.
             string text = "type Item { name: string }\n"
                 + "model Note {\n  todos: Item[] = []\n  tags: string[]\n  fn first() => $todos->first()\n}\n"
-                + "names: string[] = ['a']\nsaved = [1, 2]\necho $names, $saved\n";
+                + "$names: string[] = ['a']\n$saved = [1, 2]\necho $names, $saved\n";
             DocumentAnalysis a = Service.Analyze(text, "note.kscript");
             List<string> hints = Service.GetInlayHints(a).Where(h => h.Label.StartsWith(": ", StringComparison.Ordinal))
                 .Select(h => text.Substring(0, h.Offset).Split('\n').Last().Trim() + "⟦" + h.Label + "⟧").ToList();

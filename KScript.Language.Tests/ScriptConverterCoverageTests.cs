@@ -36,24 +36,24 @@ namespace KScript.Language.Tests
                 "</kscript>"));
 
             Assert.Equal(string.Join("\n",
-                "x = null",
+                "$x = null",
                 "echo \"Hi \\\"there\\\" \\\\\"",
                 "// stray text",
                 "/// Greets someone.",
                 "fn f(a = 'its', b = [1, 2]) {",
                 "  echo 'x'",
                 "}",
-                "y = 1",
+                "$y = 1",
                 "if true {",
-                "  y = 2",
+                "  $y = 2",
                 "}",
                 "echo $y",
                 "match $y {",
                 "  // c",
                 "  1 => echo 'one'",
                 "}",
-                "r = @greet('x')",
-                "x = = 1",
+                "$r = @greet('x')",
+                "$x = = 1",
                 "if $x { }",
                 "try {",
                 "  echo 't'",
@@ -83,7 +83,7 @@ namespace KScript.Language.Tests
                 "fn greet(who) { }",
                 "/// Line one.",
                 "/// Line two.",
-                "const names = [",
+                "const $names = [",
                 "  1,",
                 "  2",
                 "]",
@@ -93,7 +93,7 @@ namespace KScript.Language.Tests
                 "do {",
                 "  echo \"inside\"",
                 "}",
-                "x = = 1",
+                "$x = = 1",
                 ""));
 
             Assert.Equal(string.Join("\n",
@@ -143,10 +143,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void AStringOverSeveralLinesKeepsItsValueBothWays()
         {
-            const string code = "if true {\n  c = \"multi\nline { 1 + 1 }\n  indented\"\n  echo $c\n}\n";
+            const string code = "if true {\n  $c = \"multi\nline { 1 + 1 }\n  indented\"\n  echo $c\n}\n";
             string xml = ToXml(code).Text;
             Assert.Contains("\"multi\nline { 1 + 1 }\n  indented\"", xml);
-            Assert.Contains("c = \"multi\nline { 1 + 1 }\n  indented\"", ToCode(xml).Text);
+            Assert.Contains("$c = \"multi\nline { 1 + 1 }\n  indented\"", ToCode(xml).Text);
         }
 
         [Theory]

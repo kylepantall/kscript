@@ -60,7 +60,7 @@ public sealed class DataTestingTests : DataFixture
     {
         TestFileResult file = RunTests("""
             test(name: 'one') {
-              post = Post->fake()
+              $post = Post->fake()
               expect($post.author.name->count(), equals: 30)
               expect(Author->count(), equals: 1)
               expect(@queries(), count_at_most: 4)
@@ -75,8 +75,8 @@ public sealed class DataTestingTests : DataFixture
 
             test(name: 'three') {
               expect(Author->count(), equals: 0)
-              joan = Author->fake(name: 'Joan Joan Joan Joan Joan Joan Joan', nickname: 'Jo')
-              posts = Post->fake_many(2, author: $joan)
+              $joan = Author->fake(name: 'Joan Joan Joan Joan Joan Joan Joan', nickname: 'Jo')
+              $posts = Post->fake_many(2, author: $joan)
               expect($posts, count: 2)
               expect($posts[1].title->count() <= 12, equals: true)
               expect($joan.level, equals: 'reader')
@@ -279,7 +279,7 @@ public sealed class DataTestingTests : DataFixture
             }
             $db->create_table(Thing)
             Thing->create(name: 'a')
-            q = @queries()
+            $q = @queries()
             echo $q->count() > 1
             echo $q->last().sql->contains('INSERT')
             echo $q->last().bindings[0]

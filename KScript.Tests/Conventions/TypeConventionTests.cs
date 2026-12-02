@@ -147,7 +147,7 @@ public sealed class TypeConventionTests
     [InlineData("KScript.Window(title: \"Hi\") {\n}\n", true)]
     [InlineData("  KScript.Routes {\n", true)]
     [InlineData("import KScript.UI\n\nWindow {\n}\n", false)]
-    [InlineData("// KScript.Window is the package's element\nx = 'KScript.UI'\n", false)]
+    [InlineData("// KScript.Window is the package's element\n$x = 'KScript.UI'\n", false)]
     public void A_prefixed_statement_is_recognised(string code, bool prefixed)
     {
         Assert.Equal(prefixed, PrefixedStatement.IsMatch(code));

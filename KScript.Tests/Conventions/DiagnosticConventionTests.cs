@@ -81,7 +81,7 @@ public sealed class DiagnosticConventionTests
     [Fact]
     public void A_planned_element_or_command_is_reported_as_KS5006()
     {
-        var diagnostics = Analyzer.Analyze("render into: \"#out\" {\n}\nbox = @dom('#name')\n", "page.kscript", EmptyFileSystem.Instance).Diagnostics;
+        var diagnostics = Analyzer.Analyze("render into: \"#out\" {\n}\n$box = @dom('#name')\n", "page.kscript", EmptyFileSystem.Instance).Diagnostics;
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.PlannedFeature && d.Message == "render is planned but not built yet, so it can't run.");
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.PlannedFeature && d.Message.StartsWith("@dom()", StringComparison.Ordinal));
     }

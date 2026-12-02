@@ -4,7 +4,7 @@
 - Type `->` after a value to see what it can do:
 
 ```kscript
-name = 'Joan'
+$name = 'Joan'
 echo $name->upper()
 ```
 

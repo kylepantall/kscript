@@ -41,7 +41,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void BareUuidCallSuggestsValidationWithoutReplacingItWithGeneration()
         {
-            const string text = "input = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'\necho uuid($input)\n";
+            const string text = "$input = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'\necho uuid($input)\n";
             var analysis = Analyzer.Analyze(text, "uuid.kscript", EmptyFileSystem.Instance);
             var error = Assert.Single(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnknownCommand);
             Assert.Contains("value as uuid", error.Message);

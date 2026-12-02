@@ -64,10 +64,10 @@ Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `=
 
 ```html
 <let name="total" value="0" />
-<let>count = 3</let>
+<let>$count = 3</let>
 <set name="total" value="$total + 10" />
-<set>count += 1</set>
-<do>count += 1; total = $total + 5</do>
+<set>$count += 1</set>
+<do>$count += 1; $total = $total + 5</do>
 ```
 
 ### Conditionals
@@ -284,7 +284,7 @@ A signed state is not used up: the browser may send the same one again (the back
 
 ### Handlers
 
-`on-click`, `on-change`, `on-input`, `on-submit`, `on-keydown` and `on-enter` run statements, such as `count += 1; draft = ''`. Inside a loop, the loop variable is there for the handler. `$event.value`, `$event.key` and `$event.checked` describe the browser event:
+`on-click`, `on-change`, `on-input`, `on-submit`, `on-keydown` and `on-enter` run statements, such as `$count += 1; $draft = ''`. Inside a loop, the loop variable is there for the handler. `$event.value`, `$event.key` and `$event.checked` describe the browser event:
 
 ```html
 <live id="todo">

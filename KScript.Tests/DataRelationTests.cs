@@ -50,15 +50,15 @@ public sealed class DataRelationTests : DataFixture
         $db->create_table(Tag)
         $db->create_table(Comment)
 
-        ada = User->create(name: 'Ada', email: 'ada@example.com')
-        ben = User->create(name: 'Ben', email: 'ben@example.com')
-        cy = User->create(name: 'Cy', email: 'cy@example.com')
+        $ada = User->create(name: 'Ada', email: 'ada@example.com')
+        $ben = User->create(name: 'Ben', email: 'ben@example.com')
+        $cy = User->create(name: 'Cy', email: 'cy@example.com')
         Profile->create(user: $ada, bio: 'Maths')
-        engines = $ada->posts()->create(title: 'Engines', views: 50)
-        notes = Post->create(title: 'Notes', author: $ada, published: true, views: 5)
-        hello = Post->create(title: 'Hello', author_id: $ben.id, published: true, views: 20, editor: $ada)
-        maths = Tag->create(name: 'maths')
-        history = Tag->create(name: 'history')
+        $engines = $ada->posts()->create(title: 'Engines', views: 50)
+        $notes = Post->create(title: 'Notes', author: $ada, published: true, views: 5)
+        $hello = Post->create(title: 'Hello', author_id: $ben.id, published: true, views: 20, editor: $ada)
+        $maths = Tag->create(name: 'maths')
+        $history = Tag->create(name: 'history')
         $engines->tags()->attach([$maths, $history])
         $notes->tags()->attach($history.id)
         $engines->comments()->create(body: 'Nice')
@@ -125,12 +125,12 @@ public sealed class DataRelationTests : DataFixture
     public void AFieldIsSetThroughABareName()
     {
         string[] lines = Lines(Blog + """
-            notes.title = 'Notes, again'
-            notes.views += 1
+            $notes.title = 'Notes, again'
+            $notes.views += 1
             echo [$notes.title, $notes.views]
-            totals = { all: [1, 2], by: { ada: 1 } }
-            totals.all[0] += 4
-            totals.by.ada = 3
+            $totals = { all: [1, 2], by: { ada: 1 } }
+            $totals.all[0] += 4
+            $totals.by.ada = 3
             echo [$totals.all[0], $totals.by.ada]
             """);
         Assert.Equal("Notes, again, 6", lines[0]);
@@ -141,7 +141,7 @@ public sealed class DataRelationTests : DataFixture
     public void ReadingARelationInALoopLoadsItForTheWholeList()
     {
         string output = Run(Blog + """
-            posts = Post->order_by(id)->get()
+            $posts = Post->order_by(id)->get()
             @log_sql()
             for p in $posts {
               echo "{$p.title} by {$p.author.name}, {$p.tags->count()} tags"
@@ -152,7 +152,7 @@ public sealed class DataRelationTests : DataFixture
 
         Database.Log = new List<SqlStatement>();
         Run(Blog + """
-            posts = Post->get()
+            $posts = Post->get()
             echo 'start'
             for p in $posts {
               echo $p.author.name
@@ -169,12 +169,12 @@ public sealed class DataRelationTests : DataFixture
     {
         Database.Log = new List<SqlStatement>();
         string[] lines = Lines(Blog + """
-            users = User->with(profile, posts: fn(q) => $q->where(published: true))->with(posts.tags, 'posts.comments')->order_by(name)->get()
+            $users = User->with(profile, posts: fn(q) => $q->where(published: true))->with(posts.tags, 'posts.comments')->order_by(name)->get()
             for u in $users {
               echo "{$u.name}: {$u.posts->map(fn(p) => $p.title + ' ' + $p.tags->count() + ' ' + $p.comments->count())}"
             }
             echo $users[0].profile.bio
-            post = Post->with(author)->find($engines.id)
+            $post = Post->with(author)->find($engines.id)
             echo $post->convert(to: json)->contains('"author"')
             echo Post->find($engines.id)->convert(to: json)->contains('"author"')
             $notes->load(tags)
@@ -312,7 +312,7 @@ public sealed class DataRelationTests : DataFixture
             echo $engines.tags->map(fn(t) => $t.name)
             echo $engines->tags()->detach()
             echo $engines.tags->count()
-            science = $notes->tags()->create(name: 'science')
+            $science = $notes->tags()->create(name: 'science')
             echo $notes.tags->map(fn(t) => $t.name)
             echo $science.posts->map(fn(p) => $p.title)
             echo $engines->tags()->attach(['2'])
@@ -345,26 +345,26 @@ public sealed class DataRelationTests : DataFixture
         Assert.Contains("takes no arguments", Fails(Blog + "$ada->posts(1)").Message);
         Assert.Contains("needs its author", Fails(Blog + "Post->create(title: 'x')").Message);
         Assert.Contains("isn't saved with the User", Fails(Blog + "User->create(name: 'x', email: 'x@example.com', posts: [$engines])").Message);
-        Assert.Contains("can't be set on the record", Fails(Blog + "ada.posts = []").Message);
+        Assert.Contains("can't be set on the record", Fails(Blog + "$ada.posts = []").Message);
     }
 
     [Fact]
     public void SettingALinkSetsItsColumn()
     {
         string[] lines = Lines(Blog + """
-            notes.author = $ben
+            $notes.author = $ben
             echo $notes.author_id
             $notes->save()
             echo Post->find($notes.id).author.name
-            hello.editor = null
+            $hello.editor = null
             echo $hello.editor_id ?? 'null'
             $hello->save()
             echo $engines.author.name
-            engines.author_id = $ben.id
+            $engines.author_id = $ben.id
             echo $engines.author.name
-            engines.author_id = $ben.id
+            $engines.author_id = $ben.id
             echo $engines.author.name
-            draft = Post(title: 'Draft', author: $cy)
+            $draft = Post(title: 'Draft', author: $cy)
             $draft->save()
             echo $draft.author_id
             echo Post->find($draft.id).author.name
@@ -455,8 +455,8 @@ public sealed class DataRelationTests : DataFixture
             $db->create_table(Shelf)
             $db->create_table(Book)
             $db->create_table(Note)
-            s = Shelf->create(name: 'S')
-            a = $s->picks()->create(title: 'Alpha', score: 2)
+            $s = Shelf->create(name: 'S')
+            $a = $s->picks()->create(title: 'Alpha', score: 2)
             $s->picks()->create(title: 'Xeno', score: 2)
             $s->picks()->create(title: 'Beta', score: 1)
             $a->notes()->create(text: 'n')
@@ -489,14 +489,14 @@ public sealed class DataRelationTests : DataFixture
             $db->create_table(Group)
             $db->create_table(Person)
             echo $db->tables()
-            top = Category->create(name: 'Top')
+            $top = Category->create(name: 'Top')
             $top->children()->create(name: 'A')
             Category->create(name: 'B', parent: $top)
             echo $top.children->map(fn(c) => $c.name)
             echo Category->where(fn(c) => $c.parent.name == 'Top')->count()
             echo Category->where(fn(c) => $c.children->any())->pluck(name)
-            a = Person->create(name: 'A')
-            b = Person->create(name: 'B')
+            $a = Person->create(name: 'A')
+            $b = Person->create(name: 'B')
             $a->friends()->attach($b)
             echo $a.friends->map(fn(f) => $f.name)
             echo Person->where(fn(p) => $p.friends->any(fn(f) => $f.name == 'B'))->pluck(name)
@@ -546,7 +546,7 @@ public sealed class DataRelationTests : DataFixture
             }
             $db->create_table(Country)
             $db->create_table(City)
-            nz = Country->create(code: 'nz', name: 'New Zealand')
+            $nz = Country->create(code: 'nz', name: 'New Zealand')
             $nz->cities()->create(name: 'Wellington')
             echo City->first().country_code
             echo City->first().country.name

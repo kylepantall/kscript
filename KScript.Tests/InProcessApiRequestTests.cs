@@ -27,7 +27,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
             ("cookies.test.kscript", """
                 import KScript.Net
                 test(name: 'sends my cookies') {
-                  reply = @api('/api/guest', options: { headers: { Cookie: 'sb_guest=0f8f; theme="dark"' } })->convert(from: json)
+                  $reply = @api('/api/guest', options: { headers: { Cookie: 'sb_guest=0f8f; theme="dark"' } })->convert(from: json)
                   expect($reply.guest, equals: '0f8f')
                   expect($reply.theme, equals: 'dark')
                 }
@@ -56,7 +56,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
                 import KScript.Auth
                 import KScript.Net
                 test(name: 'acts as the user') {
-                  user = @register('ada@example.test', 'correct-horse-battery-9')
+                  $user = @register('ada@example.test', 'correct-horse-battery-9')
                   expect(@api('/api/me')->convert(from: json).signed_in, equals: false)
                   @acting_as($user)
                   expect(@api('/api/me')->convert(from: json).email, equals: 'ada@example.test')
@@ -89,13 +89,13 @@ public sealed class InProcessApiRequestTests : StorageFixture
             ("cookies.test.kscript", """
                 import KScript.Net
                 test(name: 'keeps both') {
-                  reply = @api('/api/two')
+                  $reply = @api('/api/two')
                   expect($reply.headers['Set-Cookie'], equals: ['a=1; Path=/', 'b=2; Path=/; HttpOnly'])
                   expect($reply->header('set-cookie'), equals: 'a=1; Path=/')
                   expect($reply.cookies, equals: { a: '1', b: '2' })
                 }
                 test(name: 'one stays text') {
-                  reply = @api('/api/one')
+                  $reply = @api('/api/one')
                   expect($reply.headers['Set-Cookie'], equals: 'a=1')
                   expect($reply.cookies.a, equals: '1')
                 }
@@ -129,9 +129,9 @@ public sealed class InProcessApiRequestTests : StorageFixture
                 import KScript.Net
 
                 test(name: 'the _token field passes the CSRF check') {
-                  page = @api('/form')
-                  token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
-                  reply = @api(
+                  $page = @api('/form')
+                  $token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
+                  $reply = @api(
                     '/form',
                     post: "_token={ $token }&name=Ann",
                     options: {
@@ -144,9 +144,9 @@ public sealed class InProcessApiRequestTests : StorageFixture
                   expect($reply.status, equals: 200)
                 }
                 test(name: 'the fields arrive decoded') {
-                  page = @api('/form')
-                  token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
-                  reply = @api(
+                  $page = @api('/form')
+                  $token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
+                  $reply = @api(
                     '/form',
                     post: 'name=Ann&email=a%40b.test',
                     options: {
@@ -160,8 +160,8 @@ public sealed class InProcessApiRequestTests : StorageFixture
                   expect($reply.text, equals: 'saved name,email')
                 }
                 test(name: 'a wrong _token is still refused') {
-                  page = @api('/form')
-                  reply = @api(
+                  $page = @api('/form')
+                  $reply = @api(
                     '/form',
                     post: '_token=nope',
                     options: {

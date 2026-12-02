@@ -302,11 +302,11 @@ namespace KScript.Syntax.Markup
                             bool isConst = e.Name == "const" || IsYes(Attr("const"));
                             if (!isConst && scopes.IsInOuterScope(name))
                             {
-                                Result.Warnings.Add($"<let name=\"{name}\"> declared a new ${name} inside a block, hiding the outer one. In .kscript, {name} = ... changes the outer ${name} instead.");
+                                Result.Warnings.Add($"<let name=\"{name}\"> declared a new ${name} inside a block, hiding the outer one. In .kscript, ${name} = ... changes the outer ${name} instead.");
                             }
                             WriteDoc(e, indent);
                             string type = Attr("type") != null ? ": " + Attr("type").Trim() : string.Empty;
-                            sb.Append(pad).Append(isConst ? "const " : string.Empty).Append(name).Append(type).Append(" = ")
+                            sb.Append(pad).Append(isConst ? "const $" : "$").Append(name.TrimStart('$')).Append(type).Append(" = ")
                                 .Append(value != null ? Reindent(value.Trim(), Pad(indent)) : "null").Append('\n');
                             scopes.Declare(name);
                             return;
@@ -320,7 +320,7 @@ namespace KScript.Syntax.Markup
                                 WriteStatements(value, indent, declare: false);
                                 return;
                             }
-                            sb.Append(pad).Append(name).Append(' ').Append(Attr("op")?.Trim() ?? "=").Append(' ')
+                            sb.Append(pad).Append('$').Append(name).Append(' ').Append(Attr("op")?.Trim() ?? "=").Append(' ')
                                 .Append(Reindent(value ?? "null", Pad(indent))).Append('\n');
                             return;
                         }
@@ -545,7 +545,7 @@ namespace KScript.Syntax.Markup
                             if (Attr("into") is string to)
                             {
                                 scopes.Declare(to);
-                                call = to.Trim().TrimStart('$') + " = " + call;
+                                call = "$" + to.Trim().TrimStart('$') + " = " + call;
                             }
                             Line(indent, call);
                             return;
@@ -858,6 +858,15 @@ namespace KScript.Syntax.Markup
 
             private string ConvertedImport(string src) => ImportPath(src.Trim());
 
+            private static ExprNode AssignedRoot(ExprNode target)
+            {
+                while (target is MemberNode or IndexNode)
+                {
+                    target = target is MemberNode m ? m.Target : ((IndexNode)target).Target;
+                }
+                return target;
+            }
+
             private void WriteStatements(string statements, int indent, bool declare)
             {
                 if (string.IsNullOrWhiteSpace(statements))
@@ -884,9 +893,10 @@ namespace KScript.Syntax.Markup
                 foreach (ExprNode node in parsed.Nodes)
                 {
                     string statement = statements.Substring(node.Span.Start, node.Span.End - node.Span.Start).Trim();
-                    if (node is AssignmentNode a && a.Target is VariableNode && statement.StartsWith("$", StringComparison.Ordinal))
+                    if (node is AssignmentNode a && AssignedRoot(a.Target) is IdentifierNode { Span.Length: > 0 } root && root.Name != "this"
+                        && statement.StartsWith(root.Name, StringComparison.Ordinal))
                     {
-                        statement = statement.Substring(1); // $x = 3 is written x = 3
+                        statement = "$" + statement; // x = 3 is written $x = 3
                     }
                     Line(indent, Reindent(statement, Pad(indent)));
                 }

@@ -511,7 +511,7 @@ namespace KScript.Language.Agents
         internal const string CrashCourse = """
             import KScript.IO // packages go at the top; KScript.Core is always there. Scripts: import "lib/x.kscript" as x
 
-            const limit = 3
+            const $limit = 3
             // In a project, each type has its own file (types/task.kscript), and the scripts that use it import it.
             type Task {
               title: string
@@ -528,10 +528,10 @@ namespace KScript.Language.Agents
               return $tasks->filter(fn(t) => not $t.done)->take($limit)
             }
 
-            tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
-            count = 0 // declare or change: no $ on the left
+            $tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
+            $count = 0 // declare or change: no $ on the left
             for task in @open_tasks($tasks) {
-              count += 1
+              $count += 1
               echo "{ $count }. { @label($task, mark: '*') }" // read with $, call with @
             }
             match $count {

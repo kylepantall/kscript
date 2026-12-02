@@ -15,22 +15,22 @@ public class NativeOperatorsSemanticTests
 
     [Theory]
     // Ordering.ByText: emails, handles and uuids compare and sort by their tidied text.
-    [InlineData("a: email = 'ann@example.com'\nb: email = 'bob@example.com'\necho \"{ $a < $b } { $b > $a } { $a <= 'ann@EXAMPLE.com' } { $a >= $b }\"", "true true true false")]
-    [InlineData("list = [bob@example.com, ann@example.com, cy@example.com]\necho $list->sort()", "ann@example.com, bob@example.com, cy@example.com")]
-    [InlineData("a: handle = @ann\nb: handle = @Bob\necho \"{ $a < $b } { $b > $a } { $a <= '@ANN' }\"", "true true true")]
-    [InlineData("list = ['@sam', '@ann', '@kim']->map(fn(h) => @f($h))\necho $list->sort()", "@ann, @kim, @sam")]
-    [InlineData("a: uuid = 00000000-0000-0000-0000-000000000000\nb: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho \"{ $a < $b } { $b >= $a }\"", "true true")]
-    [InlineData("a: uuid = '3F2A8C1E-9B7D-4C2A-8E1F-0A9B8C7D6E5F'\necho \"{ $a <= '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f' }\"", "true")]
+    [InlineData("$a: email = 'ann@example.com'\n$b: email = 'bob@example.com'\necho \"{ $a < $b } { $b > $a } { $a <= 'ann@EXAMPLE.com' } { $a >= $b }\"", "true true true false")]
+    [InlineData("$list = [bob@example.com, ann@example.com, cy@example.com]\necho $list->sort()", "ann@example.com, bob@example.com, cy@example.com")]
+    [InlineData("$a: handle = @ann\n$b: handle = @Bob\necho \"{ $a < $b } { $b > $a } { $a <= '@ANN' }\"", "true true true")]
+    [InlineData("$list = ['@sam', '@ann', '@kim']->map(fn(h) => @f($h))\necho $list->sort()", "@ann, @kim, @sam")]
+    [InlineData("$a: uuid = 00000000-0000-0000-0000-000000000000\n$b: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho \"{ $a < $b } { $b >= $a }\"", "true true")]
+    [InlineData("$a: uuid = '3F2A8C1E-9B7D-4C2A-8E1F-0A9B8C7D6E5F'\necho \"{ $a <= '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f' }\"", "true")]
     // Equality.ByText: the same once tidied.
-    [InlineData("e = joan@example.com\necho \"{ $e == 'joan@EXAMPLE.com' } { $e != 'sam@example.com' }\"", "true true")]
-    [InlineData("u: uuid = '3F2A8C1E-9B7D-4C2A-8E1F-0A9B8C7D6E5F'\necho \"{ $u == 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f }\"", "true")]
+    [InlineData("$e = joan@example.com\necho \"{ $e == 'joan@EXAMPLE.com' } { $e != 'sam@example.com' }\"", "true true")]
+    [InlineData("$u: uuid = '3F2A8C1E-9B7D-4C2A-8E1F-0A9B8C7D6E5F'\necho \"{ $u == 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f }\"", "true")]
     [InlineData("echo \"{ /a+/i == /a+/i } { /a+/i == /a+/ } { /a+/ == 'a+' }\"", "true false true")]
     // No Falsy: every value is true, even the nil UUID.
-    [InlineData("u: uuid = 00000000-0000-0000-0000-000000000000\necho \"{ $u ? 'yes' : 'no' }\"", "yes")]
-    [InlineData("e = joan@example.com\necho \"{ $e and true }\"", "true")]
+    [InlineData("$u: uuid = 00000000-0000-0000-0000-000000000000\necho \"{ $u ? 'yes' : 'no' }\"", "yes")]
+    [InlineData("$e = joan@example.com\necho \"{ $e and true }\"", "true")]
     // Text still joins with +, and in still finds text.
-    [InlineData("e = joan@example.com\necho \"{ 'to: ' + $e }\"", "to: joan@example.com")]
-    [InlineData("h: handle = @joan\necho \"{ $h + '!' }\"", "@joan!")]
+    [InlineData("$e = joan@example.com\necho \"{ 'to: ' + $e }\"", "to: joan@example.com")]
+    [InlineData("$h: handle = @joan\necho \"{ $h + '!' }\"", "@joan!")]
     [InlineData("echo \"{ joan@example.com in [joan@example.com, sam@example.com] }\"", "true")]
     // ->test is how text is checked against a regex.
     [InlineData("echo \"{ /^[a-z]+$/i->test('Hello') }\"", "true")]
@@ -38,28 +38,28 @@ public class NativeOperatorsSemanticTests
 
     [Theory]
     // No arithmetic on any of them.
-    [InlineData("e = joan@example.com\necho \"{ $e + 1 }\"", "Email values have no '+'")]
-    [InlineData("e = joan@example.com\necho \"{ $e - $e }\"", "Email values have no '-'")]
-    [InlineData("h: handle = @joan\necho \"{ $h * 2 }\"", "Handle values have no '*'")]
-    [InlineData("u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho \"{ $u + 1 }\"", "Uuid values have no '+'")]
+    [InlineData("$e = joan@example.com\necho \"{ $e + 1 }\"", "Email values have no '+'")]
+    [InlineData("$e = joan@example.com\necho \"{ $e - $e }\"", "Email values have no '-'")]
+    [InlineData("$h: handle = @joan\necho \"{ $h * 2 }\"", "Handle values have no '*'")]
+    [InlineData("$u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho \"{ $u + 1 }\"", "Uuid values have no '+'")]
     [InlineData("echo \"{ /a/ * 2 }\"", "Regex values have no '*'")]
-    [InlineData("e = joan@example.com\necho \"{ -$e }\"", "'-'")]
+    [InlineData("$e = joan@example.com\necho \"{ -$e }\"", "'-'")]
     // Ordering.None: regexes have no order.
     [InlineData("echo \"{ /a/ < /b/ }\"", "Regex values have no order, so '<' can't compare them")]
     [InlineData("echo [/b/, /a/]->sort()", "Regex values have no order")]
     // A comparison needs both sides to be the type.
-    [InlineData("e = joan@example.com\necho \"{ $e < 'not an email' }\"", "both sides need to be an email")]
+    [InlineData("$e = joan@example.com\necho \"{ $e < 'not an email' }\"", "both sides need to be an email")]
     // No ranges, and a for loop can't walk them.
-    [InlineData("a = ann@example.com\nb = bob@example.com\necho $a..$b", "Email values don't make ranges")]
-    [InlineData("e = joan@example.com\nfor x in $e {\n  echo $x\n}", "email values can't be walked")]
+    [InlineData("$a = ann@example.com\n$b = bob@example.com\necho $a..$b", "Email values don't make ranges")]
+    [InlineData("$e = joan@example.com\nfor x in $e {\n  echo $x\n}", "email values can't be walked")]
     public void FailsWithMessage(string code, string expected) => Assert.Contains(expected, Fails(code));
 
     [Theory]
     // Equality.Never and Ordering.None for passwords: the existing message, which never shows the text.
-    [InlineData("p: password = 'hunter2'\nok = $p == 'hunter2'")]
-    [InlineData("p: password = 'hunter2'\nq: password = 'hunter2'\nok = $p != $q")]
-    [InlineData("p: password = 'hunter2'\nok = $p >= 'a'")]
-    [InlineData("p: password = 'hunter2'\nq: password = 'zzz'\necho [$p, $q]->sort()")]
+    [InlineData("$p: password = 'hunter2'\n$ok = $p == 'hunter2'")]
+    [InlineData("$p: password = 'hunter2'\n$q: password = 'hunter2'\n$ok = $p != $q")]
+    [InlineData("$p: password = 'hunter2'\n$ok = $p >= 'a'")]
+    [InlineData("$p: password = 'hunter2'\n$q: password = 'zzz'\necho [$p, $q]->sort()")]
     public void PasswordsAreNeverCompared(string code)
     {
         string message = Fails(code);
@@ -68,14 +68,14 @@ public class NativeOperatorsSemanticTests
     }
 
     [Theory]
-    [InlineData("p: password = 'hunter2'\necho \"{ $p + 'x' }\"", "********x")]
-    [InlineData("p: password = 'hunter2'\necho \"{ $p } { $p->reveal()->count() } { $p->verify($p->hash()) }\"", "******** 7 true")]
+    [InlineData("$p: password = 'hunter2'\necho \"{ $p + 'x' }\"", "********x")]
+    [InlineData("$p: password = 'hunter2'\necho \"{ $p } { $p->reveal()->count() } { $p->verify($p->hash()) }\"", "******** 7 true")]
     public void PasswordsStayMasked(string code, string expected) => Assert.Equal(expected, Code(code));
 
     [Fact]
     public void PasswordArithmeticFailsWithoutShowingIt()
     {
-        string message = Fails("p: password = 'hunter2'\necho \"{ $p * 2 }\"");
+        string message = Fails("$p: password = 'hunter2'\necho \"{ $p * 2 }\"");
         Assert.Contains("Password values have no '*'", message);
         Assert.DoesNotContain("hunter2", message);
     }

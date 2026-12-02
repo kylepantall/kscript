@@ -10,7 +10,7 @@ namespace KScript.Language.Tests.Editor
     public static class ConvertScenarios
     {
         private const string File = "lib/scratch.kscript";
-        private const string Data = "type Price {\n  fruit: string\n  price: int\n}\n\nreply = '[{\"fruit\": \"apple\", \"price\": 3}]'\nbasket = [{ fruit: 'apple', price: 3 }]\n";
+        private const string Data = "type Price {\n  fruit: string\n  price: int\n}\n\n$reply = '[{\"fruit\": \"apple\", \"price\": 3}]'\n$basket = [{ fruit: 'apple', price: 3 }]\n";
 
         /// <summary>The ways the space inside a call's brackets is written.</summary>
         private static readonly (string Name, string Open, string Close)[] Spacings =

@@ -74,11 +74,11 @@ public class NativeOperatorsPeopleAndMoneyTests
     [Fact]
     public void MoneyHasItsFieldsAndMethods()
     {
-        Assert.Equal("9.5 GBP British Pound", Code("x: money = 'GBP 9.50'\necho \"{ $x.amount } { $x.currency } { $x.currency.name }\""));
-        Assert.Equal("currency number", Code("x: money = '£9.50'\necho \"{ $x.currency->type() } { $x.amount->type() }\""));
-        Assert.Equal("£1,234.50", Code("x: money = 'GBP 1234.5'\necho $x->format('en')"));
-        Assert.Equal("1 234,50 €", Code("x: money = 'EUR 1234.5'\necho $x->format('fr')").Replace(' ', ' ').Replace(' ', ' '));
-        Assert.Equal("¥1,200", Code("x: money = 'JPY 1200'\necho $x->format('en')"));
+        Assert.Equal("9.5 GBP British Pound", Code("$x: money = 'GBP 9.50'\necho \"{ $x.amount } { $x.currency } { $x.currency.name }\""));
+        Assert.Equal("currency number", Code("$x: money = '£9.50'\necho \"{ $x.currency->type() } { $x.amount->type() }\""));
+        Assert.Equal("£1,234.50", Code("$x: money = 'GBP 1234.5'\necho $x->format('en')"));
+        Assert.Equal("1 234,50 €", Code("$x: money = 'EUR 1234.5'\necho $x->format('fr')").Replace(' ', ' ').Replace(' ', ' '));
+        Assert.Equal("¥1,200", Code("$x: money = 'JPY 1200'\necho $x->format('en')"));
     }
 
     [Theory]
@@ -131,8 +131,8 @@ public class NativeOperatorsPeopleAndMoneyTests
     public void MoneyAddsExactly()
     {
         // Decimal inside: 0.10 + 0.20 is 0.30, not 0.30000000000000004.
-        Assert.Equal("USD 0.30 true", Code("a: money = '$0.10'\nb: money = '$0.20'\nc = $a + $b\necho \"{ $c } { $c == '$0.30' }\""));
-        Assert.Equal("0.3", Code("a: money = '$0.10'\nb: money = '$0.20'\necho ($a + $b).amount"));
+        Assert.Equal("USD 0.30 true", Code("$a: money = '$0.10'\n$b: money = '$0.20'\n$c = $a + $b\necho \"{ $c } { $c == '$0.30' }\""));
+        Assert.Equal("0.3", Code("$a: money = '$0.10'\n$b: money = '$0.20'\necho ($a + $b).amount"));
     }
 
     [Theory]
@@ -186,8 +186,8 @@ public class NativeOperatorsPeopleAndMoneyTests
     [Fact]
     public void MoneyCanNotBeWalked()
     {
-        Assert.Contains("can't be walked", Fails("x: money = 'GBP 1'\nfor p in $x { echo $p }"));
-        Assert.Contains("don't make ranges", Fails("a: money = 'GBP 1'\nb: money = 'GBP 5'\necho $a..$b"));
+        Assert.Contains("can't be walked", Fails("$x: money = 'GBP 1'\nfor p in $x { echo $p }"));
+        Assert.Contains("don't make ranges", Fails("$a: money = 'GBP 1'\n$b: money = 'GBP 5'\necho $a..$b"));
     }
 
     [Fact]
@@ -236,8 +236,8 @@ public class NativeOperatorsPeopleAndMoneyTests
     [Fact]
     public void ListsOfCodesSort()
     {
-        Assert.Equal("DE, FR, GB", Code("a: country = 'gb'\nb: country = 'France'\nc: country = 'DEU'\necho [$a, $b, $c]->sort()"));
-        Assert.Equal("de, en, en-GB", Code("a: locale = 'en-GB'\nb: locale = 'de'\nc: locale = 'en'\necho [$a, $b, $c]->sort()"));
+        Assert.Equal("DE, FR, GB", Code("$a: country = 'gb'\n$b: country = 'France'\n$c: country = 'DEU'\necho [$a, $b, $c]->sort()"));
+        Assert.Equal("de, en, en-GB", Code("$a: locale = 'en-GB'\n$b: locale = 'de'\n$c: locale = 'en'\necho [$a, $b, $c]->sort()"));
     }
 
     [Theory]
@@ -266,23 +266,23 @@ public class NativeOperatorsPeopleAndMoneyTests
     public void ACardStaysHiddenWhenCompared()
     {
         // == answers true or false and nothing more; the error for < shows only the mask.
-        string error = Fails("a: card = '4242 4242 4242 4242'\nb: card = '5555 5555 5555 4444'\necho $a < $b");
+        string error = Fails("$a: card = '4242 4242 4242 4242'\n$b: card = '5555 5555 5555 4444'\necho $a < $b");
         Assert.DoesNotContain("4242 4242 4242 4242", error);
         Assert.DoesNotContain("424242", error);
         Assert.DoesNotContain("555555", error);
-        Assert.DoesNotContain("555555", Fails("a: card = '5555 5555 5555 4444'\necho $a + 1"));
-        Assert.Equal("false", Code("a: card = '4242 4242 4242 4242'\necho $a == '•••• 4242'"));
+        Assert.DoesNotContain("555555", Fails("$a: card = '5555 5555 5555 4444'\necho $a + 1"));
+        Assert.Equal("false", Code("$a: card = '4242 4242 4242 4242'\necho $a == '•••• 4242'"));
     }
 
     [Fact]
     public void OldMembersStillWork()
     {
-        Assert.Equal("44 7700900123 tel:+447700900123", Code("p: phone = '+44 7700 900123'\necho \"{ $p.country_code } { $p.national } { $p->tel() }\""));
-        Assert.Equal("Germany DEU EUR 🇩🇪 currency", Code("c: country = 'de'\necho \"{ $c.name } { $c.alpha3 } { $c.currency } { $c.flag } { $c.currency->type() }\""));
-        Assert.Equal("British Pound £ 2 £1,234.50", Code("c: currency = 'GBP'\necho \"{ $c.name } { $c.symbol } { $c.digits } { $c->format(1234.5) }\""));
-        Assert.Equal("de DE 1.234,5", Code("l: locale = 'de-DE'\necho \"{ $l.language } { $l.region } { $l->format(1234.5) }\""));
-        Assert.Equal("GB country GB82 WEST 1234 5698 7654 32", Code("i: iban = 'GB82WEST12345698765432'\necho \"{ $i.country } { $i.country->type() } { $i->formatted() }\""));
-        Assert.Equal("•••• 4444 4444 mastercard 16", Code("c: card = '5555 5555 5555 4444'\necho \"{ $c } { $c.last4 } { $c.brand } { $c->reveal()->count() }\""));
-        Assert.Contains("must be a +44 number", Fails("p: phone(countries: ['+44']) = '+14155550100'\necho $p"));
+        Assert.Equal("44 7700900123 tel:+447700900123", Code("$p: phone = '+44 7700 900123'\necho \"{ $p.country_code } { $p.national } { $p->tel() }\""));
+        Assert.Equal("Germany DEU EUR 🇩🇪 currency", Code("$c: country = 'de'\necho \"{ $c.name } { $c.alpha3 } { $c.currency } { $c.flag } { $c.currency->type() }\""));
+        Assert.Equal("British Pound £ 2 £1,234.50", Code("$c: currency = 'GBP'\necho \"{ $c.name } { $c.symbol } { $c.digits } { $c->format(1234.5) }\""));
+        Assert.Equal("de DE 1.234,5", Code("$l: locale = 'de-DE'\necho \"{ $l.language } { $l.region } { $l->format(1234.5) }\""));
+        Assert.Equal("GB country GB82 WEST 1234 5698 7654 32", Code("$i: iban = 'GB82WEST12345698765432'\necho \"{ $i.country } { $i.country->type() } { $i->formatted() }\""));
+        Assert.Equal("•••• 4444 4444 mastercard 16", Code("$c: card = '5555 5555 5555 4444'\necho \"{ $c } { $c.last4 } { $c.brand } { $c->reveal()->count() }\""));
+        Assert.Contains("must be a +44 number", Fails("$p: phone(countries: ['+44']) = '+14155550100'\necho $p"));
     }
 }

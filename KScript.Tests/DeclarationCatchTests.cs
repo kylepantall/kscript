@@ -125,7 +125,7 @@ public sealed class DeclarationCatchTests
         try
         {
             File.WriteAllText(Path.Combine(dir, "base.kscript"), """
-                prefix = 'library'
+                $prefix = 'library'
                 fn offline() { throw Network "offline" }
                 type BaseKey with [string] {
                   fn read() { throw Network "offline" }
@@ -142,7 +142,7 @@ public sealed class DeclarationCatchTests
                 """);
             string result = ScriptRunner.Run("""
                 import BaseKey, BaseService from "base.kscript"
-                prefix = 'caller'
+                $prefix = 'caller'
                 type ChildKey with [BaseKey] { fn label() => 'child' }
                 type ChildService with [BaseService] { }
                 echo ChildKey('login')->read()

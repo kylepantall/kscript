@@ -35,8 +35,8 @@ Find everything over 1 MB in a folder, list it largest first, and offer to move 
 import KScript.IO
 import KScript.Terminal
 
-folder = $args[0] ?? @known_folder(downloads)
-big = @files($folder, pattern: '*', recursive)
+$folder = $args[0] ?? @known_folder(downloads)
+$big = @files($folder, pattern: '*', recursive)
   |> filter(fn(f) => $f.size > 1000000)
   |> sort(by: fn(f) => -$f.size)
 
@@ -60,7 +60,7 @@ You get real values (strings, numbers, lists, maps, dates, files), methods on al
 
 ```kscript
 import KScript.Net
-repo = @api('https://api.github.com/repos/kylepantall/kscript')->check()->convert(from: json)
+$repo = @api('https://api.github.com/repos/kylepantall/kscript')->check()->convert(from: json)
 echo "{$repo.full_name} has {$repo.stargazers_count} stars"
 ```
 
@@ -72,7 +72,7 @@ type Repo {
   stars: int from stargazers_count
   owner: string from owner.login
 }
-repo = @api($url)->check()->convert(from: json, as: Repo)
+$repo = @api($url)->check()->convert(from: json, as: Repo)
 echo "{$repo.name} by {$repo.owner} has {$repo.stars} stars"
 ```
 
@@ -155,9 +155,9 @@ After `import KScript.UI`, a `Window { }` block opens a native window on macOS, 
 import KScript.UI
 
 Window(title: 'Counter', width: 320, height: 200) {
-  count = 0
+  $count = 0
   Text(size: 32) "{$count}"
-  Button(variant: primary, on_click: count += 1) "Add one"
+  Button(variant: primary, on_click: $count += 1) "Add one"
 }
 ```
 

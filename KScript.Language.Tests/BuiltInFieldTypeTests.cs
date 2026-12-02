@@ -58,7 +58,7 @@ namespace KScript.Language.Tests
         }
     
 
-        private const string Post = "type Post {\n  title: string\n  views: int\n}\np = Post({ title: 'Hi', views: 3 })\n";
+        private const string Post = "type Post {\n  title: string\n  views: int\n}\n$p = Post({ title: 'Hi', views: 3 })\n";
 
         [Theory]
         [InlineData("echo $p->pick([titel])", "titel")]
@@ -75,7 +75,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("echo $p->pick([title, views])")]
         [InlineData("echo [$p]->pluck(title)")]
-        [InlineData("m = { a: 1 }\necho $m->pick(['zz'])")]
+        [InlineData("$m = { a: 1 }\necho $m->pick(['zz'])")]
         public void Known_fields_and_plain_maps_are_fine(string call) =>
             Assert.DoesNotContain(Analyze(Post + call).Diagnostics, d => d.Code == DiagnosticCodes.UnknownColumn || d.Severity == DiagnosticSeverity.Error);
     }

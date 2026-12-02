@@ -115,7 +115,7 @@ public sealed class MakeGeneratorTests : IDisposable
             new[] { "document", "a-letter", "--template", "letter" },
             new[] { "document", "an-invoice", "--template", "invoice" },
             new[] { "locale", "en-GB", "--keys", "welcome,sign_in" },
-            new[] { "const", "limits", "--values", "max_items = 10, name = 'Shop'" },
+            new[] { "const", "limits", "--values", "$max_items = 10, name = 'Shop'" },
             new[] { "enum", "OrderStatus", "--values", "pending,paid" },
             new[] { "type", "Repo", "--fields", "name: string, stars: int from stargazers_count, topics: string[] = []" },
             new[] { "type", "Order", "--sample", "order.json" },
@@ -468,7 +468,7 @@ public sealed class MakeGeneratorTests : IDisposable
         foreach (var args in new[]
         {
             new[] { "storage", "people" }, new[] { "cache", "api-cache", "--minutes", "5" }, new[] { "type", "Repo", "--fields", "name: string, stars: int from stargazers_count" },
-            new[] { "enum", "Size", "--values", "small,medium,large" }, new[] { "const", "limits", "--values", "max_items = 10" }, new[] { "logger", "alerts", "--level", "error" },
+            new[] { "enum", "Size", "--values", "small,medium,large" }, new[] { "const", "limits", "--values", "$max_items = 10" }, new[] { "logger", "alerts", "--level", "error" },
             new[] { "module", "pricing", "--fns", "total" }, new[] { "request", "NewPerson", "--fields", "name: string, age?: int" }, new[] { "locale", "fr" }, new[] { "config", "staging" }, new[] { "job", "SendReminders", "--fields", "user_id: int", "--queue", "mail", "--tries", "5" }, new[] { "css", "brand", "--primary", "#0a7" },
         })
         {
@@ -485,14 +485,14 @@ public sealed class MakeGeneratorTests : IDisposable
             import "requests/new-person.kscript"
             import "lib/alerts.kscript"
             log_provider(fn: @alerts, level: error)
-            ann = @people.save({ name: 'Ann' })
+            $ann = @people.save({ name: 'Ann' })
             @people.save({ name: 'Bob' })
             @people.save($ann->set('name', 'Annie'))
             echo "{ @people.all()->map(fn(p) => $p.name)->join(',') } { @people.find(2).name }"
             @people.remove(1)
             echo "{ @people.all()->count() }"
-            first = @cache.remember('x', fn() => 42)
-            second = @cache.remember('x', fn() => 0)
+            $first = @cache.remember('x', fn() => 42)
+            $second = @cache.remember('x', fn() => 0)
             echo "{ $first } { $second }"
             @cache.forget('x')
             echo "{ @cache.remember('x', fn() => 7) }"
@@ -547,19 +547,19 @@ public sealed class MakeGeneratorTests : IDisposable
         Assert.Contains("type Note with [string] {\n", Read(app, "natives/note.kscript"));
 
         File.WriteAllText(Path.Combine(app, "try.kscript"), """
-            sku: Sku = abc-1234
-            site: CompanySite = https://docs.example.com/start
-            who: Username = @Joan
-            tier: Tier = gold
+            $sku: Sku = abc-1234
+            $site: CompanySite = https://docs.example.com/start
+            $who: Username = @Joan
+            $tier: Tier = gold
             fn off(p: Percent, l: Level) => $p * $l
             echo "{ $sku } { $who } { $tier } { @off(15, 2) } { $site.path }"
             try {
-              bad: Sku = zzz-0001
+              $bad: Sku = zzz-0001
             } catch err {
               echo $err.message
             }
             try {
-              other: CompanySite = https://elsewhere.org
+              $other: CompanySite = https://elsewhere.org
               echo $other
             } catch err {
               echo $err.message
@@ -569,7 +569,7 @@ public sealed class MakeGeneratorTests : IDisposable
         string tryFile = Path.Combine(app, "try.kscript");
         Assert.Equal("ABC-1234 @joan gold 30 /start\n$bad doesn't fit Sku: ZZZ is kept for tests.\n$other doesn't fit CompanySite: Use a company site.\n", ScriptRunner.Run(File.ReadAllText(tryFile), path: tryFile));
 
-        File.AppendAllText(tryFile, "\nlate: Username = @root\necho $late\n");
+        File.AppendAllText(tryFile, "\n$late: Username = @root\necho $late\n");
         var check = new StringWriter();
         KScript.LanguageServer.CheckCommand.Run(new[] { app }, check);
         Assert.True(Regex.IsMatch(check.ToString(), @"try.kscript\(\d+,\d+\): error KS5012: '@root' doesn't fit Username: it is reserved \('@root'\)\."), check.ToString());

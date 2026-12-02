@@ -59,7 +59,7 @@ namespace KScript.Docs
             .Where(s => s.CodeForm != null).Select(s => (s.Word, s.CodeForm))
             .Concat(new[]
             {
-                ("kscript", "a .kscript file"), ("let", "name = value"), ("set", "name += value"), ("do", "name = value; …"),
+                ("kscript", "a .kscript file"), ("let", "$name = value"), ("set", "$name += value"), ("do", "$name = value; …"),
                 ("field", "name: type"), ("case", "value => …"), ("default", "_ => …"),
             })
             .ToDictionary(f => f.Item1, f => f.Item2, StringComparer.Ordinal);

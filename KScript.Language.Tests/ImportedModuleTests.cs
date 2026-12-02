@@ -23,7 +23,7 @@ namespace KScript.Language.Tests
             "/// @param form the posted form\n" +
             "fn sign_in(form: map) {\n  return @redirect('/')\n}\n\n" +
             "/// How many tries before a wait.\n" +
-            "const tries = 5\n";
+            "const $tries = 5\n";
 
         private const string Head = "import KScript.Http\nimport \"../controllers/accounts.kscript\" as accounts\n\nRoutes {\n";
 
@@ -66,16 +66,16 @@ namespace KScript.Language.Tests
             string text = Head + "  Get(path: \"/login\", to: @accounts.sh)\n}";
             Assert.Equal("sh", text.Substring(item.ReplaceSpan.Start, item.ReplaceSpan.Length));
 
-            List<CompletionItem> calls = Complete("import \"../controllers/accounts.kscript\" as accounts\nx = @accounts.‸");
+            List<CompletionItem> calls = Complete("import \"../controllers/accounts.kscript\" as accounts\n$x = @accounts.‸");
             Assert.Equal("sign_in($1)", Assert.Single(calls, i => i.Label == "sign_in").InsertText);
             Assert.Equal("show_login()", Assert.Single(calls, i => i.Label == "show_login").InsertText);
-            Assert.Contains(Complete("import \"../controllers/accounts.kscript\" as accounts\nx = accounts.‸"), i => i.Label == "sign_in");
+            Assert.Contains(Complete("import \"../controllers/accounts.kscript\" as accounts\n$x = accounts.‸"), i => i.Label == "sign_in");
         }
 
         [Fact]
         public void A_package_alias_suggests_its_commands()
         {
-            List<CompletionItem> items = Complete("import KScript.Math as math\nx = @math.‸", Path.Combine(Folder, "maths.kscript"));
+            List<CompletionItem> items = Complete("import KScript.Math as math\n$x = @math.‸", Path.Combine(Folder, "maths.kscript"));
             Assert.Contains(items, i => i.Label == "sqrt" && i.Kind == CompletionKind.Command);
             Assert.DoesNotContain(items, i => i.Label == "now");
         }
@@ -109,7 +109,7 @@ namespace KScript.Language.Tests
             Assert.Equal(Path.GetFullPath(Controller), location.Path);
             Assert.Equal(3, location.Start.Line);
 
-            (DocumentAnalysis b, int call) = At("import \"../controllers/accounts.kscript\" as accounts\nx = accounts.sign_‸in({})\necho $x");
+            (DocumentAnalysis b, int call) = At("import \"../controllers/accounts.kscript\" as accounts\n$x = accounts.sign_‸in({})\necho $x");
             Assert.Equal(7, Assert.Single(Service.GetDefinition(b, call)).Start.Line);
         }
 
@@ -147,16 +147,16 @@ namespace KScript.Language.Tests
         [Fact]
         public void Calls_through_the_alias_check_their_arguments()
         {
-            (DocumentAnalysis a, _) = At("import \"../controllers/accounts.kscript\" as accounts\nx = @accounts.sign_in()‸\necho $x");
+            (DocumentAnalysis a, _) = At("import \"../controllers/accounts.kscript\" as accounts\n$x = @accounts.sign_in()‸\necho $x");
             Assert.Contains(a.Diagnostics, d => d.Code == DiagnosticCodes.ArgumentCount);
-            (DocumentAnalysis b, _) = At("import \"../controllers/accounts.kscript\" as accounts\nx = @accounts.sign_in(nope: {})‸\necho $x");
+            (DocumentAnalysis b, _) = At("import \"../controllers/accounts.kscript\" as accounts\n$x = @accounts.sign_in(nope: {})‸\necho $x");
             Assert.Contains(b.Diagnostics, d => d.Code == DiagnosticCodes.UnknownParameter);
 
             // A piped value is the first argument.
-            (DocumentAnalysis piped, _) = At("import \"../controllers/accounts.kscript\" as accounts\nx = {} |> accounts.sign_in()‸\necho $x");
+            (DocumentAnalysis piped, _) = At("import \"../controllers/accounts.kscript\" as accounts\n$x = {} |> accounts.sign_in()‸\necho $x");
             Assert.DoesNotContain(piped.Diagnostics, d => d.Code == DiagnosticCodes.ArgumentCount);
 
-            (DocumentAnalysis c, int offset) = At("import \"../controllers/accounts.kscript\" as accounts\nx = @accounts.sign_in(‸)\necho $x");
+            (DocumentAnalysis c, int offset) = At("import \"../controllers/accounts.kscript\" as accounts\n$x = @accounts.sign_in(‸)\necho $x");
             SignatureHelpResult help = Service.GetSignatureHelp(c, offset);
             Assert.StartsWith("@accounts.sign_in(form: map)", help.Signatures.Single().Label, StringComparison.Ordinal);
             Assert.Equal("the posted form", help.Signatures.Single().Parameters.Single().Documentation.Split("\n")[0]);

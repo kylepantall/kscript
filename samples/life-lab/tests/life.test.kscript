@@ -3,14 +3,14 @@ import "../lib/life.kscript"
 
 describe(name: 'grids') {
   test(name: 'blank grids are empty') {
-    g = @blank(width: 4, height: 3)
+    $g = @blank(width: 4, height: 3)
     expect($g, equals: ['....', '....', '....'])
     expect(@population($g), equals: 0)
   }
 
   test(name: 'toggle flips one cell and leaves the original alone') {
-    g = @blank(width: 3, height: 3)
-    t = @toggle($g, x: 1, y: 2)
+    $g = @blank(width: 3, height: 3)
+    $t = @toggle($g, x: 1, y: 2)
     expect($t, equals: ['...', '...', '.O.'])
     expect(@toggle($t, x: 1, y: 2), equals: $g)
     expect(@population($g), equals: 0)
@@ -43,7 +43,7 @@ describe(name: 'grids') {
   }
 
   test(name: 'the .cells format is read, comments and all') {
-    nl = @char_of(10)
+    $nl = @char_of(10)
     expect(
       @parse_cells('!Name: glider' + $nl + '.O' + $nl + '..*' + $nl + 'ooo'),
       equals: ['.O.', '..O', 'OOO']
@@ -65,7 +65,7 @@ describe(name: 'grids') {
 
 describe(name: 'rules') {
   test(name: 'neighbours count the 8 cells around, wrapping or not') {
-    g = ['O..', '...', '..O']
+    $g = ['O..', '...', '..O']
     expect(@neighbours($g, x: 1, y: 1), equals: 2)
     expect(@neighbours($g, x: 0, y: 0, wrap: false), equals: 0)
     expect(@neighbours($g, x: 0, y: 0, wrap: true), equals: 1)
@@ -91,15 +91,15 @@ describe(name: 'rules') {
     }
 
   test(name: 'a blinker flips between a row and a column') {
-    row = ['.....', '.....', '.OOO.', '.....', '.....']
-    col = ['.....', '..O..', '..O..', '..O..', '.....']
+    $row = ['.....', '.....', '.OOO.', '.....', '.....']
+    $col = ['.....', '..O..', '..O..', '..O..', '.....']
     expect(@next_generation($row), equals: $col)
     expect(@next_generation($col), equals: $row)
   }
 
   test(name: 'a glider moves one cell diagonally every 4 generations') {
-    w = @pattern_world('glider', width: 8, height: 8)
-    moved = @advance($w, generations: 4)
+    $w = @pattern_world('glider', width: 8, height: 8)
+    $moved = @advance($w, generations: 4)
     expect(
       $moved.grid,
       equals: @place(
@@ -113,7 +113,7 @@ describe(name: 'rules') {
   }
 
   test(name: 'with walls, life at the edge dies instead of wrapping') {
-    g = ['O..', 'O..', 'O..']
+    $g = ['O..', 'O..', 'O..']
     expect(@population(@next_generation($g, wrap: true)), equals: 9)
     expect(
       @next_generation($g, wrap: false),
@@ -124,7 +124,7 @@ describe(name: 'rules') {
 
 describe(name: 'worlds') {
   test(name: 'flip takes the column,row a board button sends') {
-    w = @flip(@new_world(@blank(width: 3, height: 3)), where: '2,0')
+    $w = @flip(@new_world(@blank(width: 3, height: 3)), where: '2,0')
     expect($w.grid, equals: ['..O', '...', '...'])
     expect(@flip($w, where: 'nonsense'), equals: $w)
     expect(@flip($w, where: '9,9'), equals: $w)
@@ -164,14 +164,14 @@ describe(name: 'worlds') {
   }
 
   test(name: 'advance counts births and deaths and stops when nothing is alive') {
-    w = @advance(@pattern_world('blinker', width: 5, height: 5), generations: 2)
+    $w = @advance(@pattern_world('blinker', width: 5, height: 5), generations: 2)
     expect([$w.births, $w.deaths], equals: [4, 4])
-    dead = @advance(@new_world(['...', '.O.', '...']), generations: 10)
+    $dead = @advance(@new_world(['...', '.O.', '...']), generations: 10)
     expect($dead.generation, equals: 1)
   }
 
   test(name: 'summary has what both front ends show') {
-    s = @summary(@pattern_world('glider', width: 10, height: 10))
+    $s = @summary(@pattern_world('glider', width: 10, height: 10))
     expect($s.population, equals: 5)
     expect($s.density, equals: 5)
     expect($s.size, equals: '10 × 10')
@@ -181,26 +181,26 @@ describe(name: 'worlds') {
 
 describe(name: 'front ends') {
   test(name: 'an unknown interactive preset opens a blank board') {
-    world = @select_pattern('unknown', width: 4, height: 3, wrap: false)
+    $world = @select_pattern('unknown', width: 4, height: 3, wrap: false)
     expect($world.grid, equals: ['....', '....', '....'])
     expect($world.wrap, equals: false)
   }
 
   test(name: 'the terminal version plays a pattern and exits') {
-    run = @run_script('../life.kscript', options: { args: ['blinker', '3'] })
+    $run = @run_script('../life.kscript', options: { args: ['blinker', '3'] })
     expect($run.code, equals: 0)
     expect($run.output, contains: 'Generation 3')
     expect($run.output, contains: 'Oscillating, period 2')
   }
 
   test(name: 'the terminal version reports unknown patterns') {
-    run = @run_script('../life.kscript', options: { args: ['no-such-pattern'] })
+    $run = @run_script('../life.kscript', options: { args: ['no-such-pattern'] })
     expect($run.code, equals: 3)
     expect($run.output, contains: 'a pattern name or a file')
   }
 
   test(name: 'the menu works with typed answers') {
-    run = @run_script(
+    $run = @run_script(
       '../life.kscript',
       options: { input: '4' + @char_of(10) + '2' + @char_of(10) + '1' + @char_of(10) + '10' + @char_of(10) }
     )

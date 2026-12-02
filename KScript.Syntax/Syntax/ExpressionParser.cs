@@ -229,9 +229,9 @@ namespace KScript.Syntax
             {
                 Error(next.Span, next.Text == "="
                     ? new Wording("Assignment isn't allowed here. Use == (or ===) to compare; assign with <let>, <set> or <do>.",
-                        "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: x = 1.")
+                        "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: $x = 1.")
                     : new Wording($"'{next.Text}' assigns, which isn't allowed here. Assign with <set> or <do>.",
-                        $"'{next.Text}' assigns, which isn't allowed here. Assign on a line of its own: x += 1."), DiagnosticCodes.AssignmentNotAllowed);
+                        $"'{next.Text}' assigns, which isn't allowed here. Assign on a line of its own: $x += 1."), DiagnosticCodes.AssignmentNotAllowed);
                 Advance();
                 ParseExpr();
             }
@@ -271,7 +271,7 @@ namespace KScript.Syntax
             string name = root is VariableNode v ? v.Name : root is IdentifierNode id ? id.Name : null;
             if (name == null)
             {
-                Error(target.Span, "Only a variable can be assigned to, as in x = 3 or x.total += 1.", DiagnosticCodes.StatementSyntax);
+                Error(target.Span, "Only a variable can be assigned to, as in $x = 3 or $x.total += 1.", DiagnosticCodes.StatementSyntax);
             }
 
             ExprNode value = ParseExpr();

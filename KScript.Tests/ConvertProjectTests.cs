@@ -62,7 +62,7 @@ public sealed class ConvertProjectTests : IDisposable
             Assert.DoesNotContain(".ks.xml", File.ReadAllText(file).Replace("**/*.ks.xml", string.Empty).Replace("*.test.ks.xml", string.Empty));
         }
         string controller = File.ReadAllText(Path.Combine(project, "controllers", "tasks.kscript"));
-        Assert.Contains("const file = 'data/tasks.json'", controller);
+        Assert.Contains("const $file = 'data/tasks.json'", controller);
         Assert.Contains("import \"../lib/tasks.kscript\"", controller);
         Assert.Contains("import \"../lib/greeting.kscript\"", File.ReadAllText(Path.Combine(project, "lib", "greeting.kscript")));
         Assert.Contains("\"main\": \"desktop.kscript\"", File.ReadAllText(Path.Combine(project, "kscript.json")));
@@ -161,16 +161,16 @@ public sealed class ConvertProjectTests : IDisposable
     public void ConstElementsBecomeConstDeclarations()
     {
         var result = ScriptConverter.Convert("<kscript>\n  <const name=\"file\" value=\"'a.json'\" />\n  <const name=\"n\" type=\"int\">3</const>\n</kscript>", "x.ks.xml");
-        Assert.Equal("const file = 'a.json'\nconst n: int = 3\n", result.Text);
+        Assert.Equal("const $file = 'a.json'\nconst $n: int = 3\n", result.Text);
     }
 
     [Fact]
     public void EndOfLineCommentsStayOnTheirLine()
     {
         var code = ScriptConverter.Convert("<kscript>\n  <let name=\"count\" value=\"0\" />   <!-- declare -->\n  <!-- own line -->\n  <echo>x</echo>\n</kscript>", "x.ks.xml");
-        Assert.Equal("count = 0 // declare\n// own line\necho 'x'\n", code.Text);
+        Assert.Equal("$count = 0 // declare\n// own line\necho 'x'\n", code.Text);
 
-        var xml = ScriptConverter.Convert("count = 0 // declare\nif true {\n  echo \"x\" // a -- b\n} // end\n// own line\necho \"y\"\n", "x.kscript");
+        var xml = ScriptConverter.Convert("$count = 0 // declare\nif true {\n  echo \"x\" // a -- b\n} // end\n// own line\necho \"y\"\n", "x.kscript");
         Assert.Equal("<kscript>\n  <let name=\"count\" value=\"0\" /> <!-- declare -->\n  <if true>\n    <echo>x</echo> <!-- a - - b -->\n  </if> <!-- end -->\n  <!-- own line -->\n  <echo>y</echo>\n</kscript>\n", xml.Text);
     }
 

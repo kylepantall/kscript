@@ -94,7 +94,7 @@ model Task extends SoftDeletes {
 }
 
 $db->create_table(Task)
-task = Task->create(title: 'Write the report')
+$task = Task->create(title: 'Write the report')
 $task->delete()
 
 echo Task->count()
@@ -191,7 +191,7 @@ model Account(hidden: [password], guarded: [role]) {
 }
 ```
 
-A guarded field may still be set directly on the record, as in `account.role = 'admin'`.
+A guarded field may still be set directly on the record, as in `$account.role = 'admin'`.
 
 #### Extra keys
 
@@ -326,7 +326,7 @@ model Note extends Timestamps {
 
 $db->create_table(Note)
 
-note = Note->create(text: 'Buy milk')
+$note = Note->create(text: 'Buy milk')
 echo $note.id
 ```
 
@@ -335,20 +335,20 @@ echo $note.id
 If you would like to make a record without saving it yet, call the model like a function. The record is saved when you call `->save()`:
 
 ```kscript
-note = Note(text: 'Buy bread')
+$note = Note(text: 'Buy bread')
 $note->save()
 ```
 
 Sometimes you want a record only if it isn't there already. `->first_or_create()` finds the first record that matches its first map, or makes one from both maps:
 
 ```kscript
-tag = Tag->first_or_create({ name: 'urgent' }, { colour: 'red' })
+$tag = Tag->first_or_create({ name: 'urgent' }, { colour: 'red' })
 ```
 
 `->first_or_new()` takes the same maps, but a record it makes isn't saved until you call `->save()`. `->update_or_create()` is the one to reach for when you sync records from another system: it updates the first record that matches with the second map, or makes one from both:
 
 ```kscript
-product = Product->update_or_create({ sku: $item.sku }, { price: $item.price, name: $item.name })
+$product = Product->update_or_create({ sku: $item.sku }, { price: $item.price, name: $item.name })
 ```
 
 To add many rows at once, pass a list to `->insert()`. Each row is checked the same way `->create()` checks one:
@@ -365,8 +365,8 @@ Note->insert([
 Change a record's fields, then call `->save()`. Only the fields that changed are written, along with `updated_at`:
 
 ```kscript
-note = Note->find(1)
-note.pinned = true
+$note = Note->find(1)
+$note.pinned = true
 $note->save()
 ```
 
@@ -376,7 +376,7 @@ $note->save()
 $note->update(text: 'Buy oat milk')
 ```
 
-Values are checked as soon as you set them. `note.pinned = 'maybe'` fails with a `Type` error before anything reaches the database.
+Values are checked as soon as you set them. `$note.pinned = 'maybe'` fails with a `Type` error before anything reaches the database.
 
 You may ask a record whether it has unsaved changes with `->is_dirty()`, optionally for one field, and `->dirty()` names the fields that changed. `->fresh()` reads the record again, as the database has it now.
 
@@ -392,8 +392,8 @@ $post->decrement(stock, by: 2)
 `->touch()` sets `updated_at` to now and saves, for a model that extends `Timestamps`. `->replicate()` gives an unsaved copy of a record without its key and timestamps. Fields named in `except` are left for you to fill in:
 
 ```kscript
-copy = $post->replicate(except: [slug])
-copy.slug = "{$post.slug}-copy"
+$copy = $post->replicate(except: [slug])
+$copy.slug = "{$post.slug}-copy"
 $copy->save()
 ```
 
@@ -468,7 +468,7 @@ for order in Order->where(status: 'paid')->get() {
 Each step returns a new query, so you may build a query up and reuse it:
 
 ```kscript
-paid = Order->where(status: 'paid')
+$paid = Order->where(status: 'paid')
 echo $paid->count()
 echo $paid->where(customer: 'Ada')->count()
 ```
@@ -476,8 +476,8 @@ echo $paid->where(customer: 'Ada')->count()
 To read one record, use `->find()` with a key or `->first()` with a query. Both give `null` when nothing matches. `->sole()` is for a query that must match exactly one row: it throws `ModelNotFound` when none do and `MultipleRecordsFound` when more than one does:
 
 ```kscript
-order = Order->find(1)
-latest = Order->where(customer: 'Ada')->latest()->first()
+$order = Order->find(1)
+$latest = Order->where(customer: 'Ada')->latest()->first()
 ```
 
 When a missing record is a mistake, use `->find_or_fail()` or `->first_or_fail()` instead. They throw a `ModelNotFound` error, which a route answers with a 404 for you.
@@ -485,7 +485,7 @@ When a missing record is a mistake, use `->find_or_fail()` or `->first_or_fail()
 If you only need one column, `->pluck()` gives it for every row and `->value()` gives it for the first:
 
 ```kscript
-names = Order->pluck(customer)
+$names = Order->pluck(customer)
 ```
 
 ### What a query gives
@@ -500,7 +500,7 @@ model Order {
   total: number
 }
 
-paid = Order->where(total: 'lots')->get()    // error: total is a number
+$paid = Order->where(total: 'lots')->get()    // error: total is a number
 ```
 
 The editor follows these types along a chain, so after `Order->find(1)->` it offers a record's methods, and after `Order->find(1).` the model's fields. A query on a table with no model, `@db('orders')`, gives maps with the table's columns, read from your migrations or a model whose table it is.
@@ -510,27 +510,27 @@ The editor follows these types along a chain, so after `Order->find(1)->` it off
 The simplest condition names fields and the values they must equal:
 
 ```kscript
-open_for_ada = Order->where(status: 'open', customer: 'Ada')->get()
+$open_for_ada = Order->where(status: 'open', customer: 'Ada')->get()
 ```
 
 A list means any of its values, and `null` means the field is empty. Enum words don't need quotes:
 
 ```kscript
-active = User->where(role: [editor, admin])->get()
-no_age = User->where(age: null)->get()
+$active = User->where(role: [editor, admin])->get()
+$no_age = User->where(age: null)->get()
 ```
 
 For anything else, pass a lambda. Its parameter stands for the row, so `$o.total` is a column:
 
 ```kscript
-big = 50
-large_orders = Order->where(fn(o) => $o.total > $big and $o.status != 'paid')->get()
+$big = 50
+$large_orders = Order->where(fn(o) => $o.total > $big and $o.status != 'paid')->get()
 ```
 
 The lambda is turned into SQL. Everything in it that isn't a column, such as `$big`, is worked out first and sent to the database as a parameter, so a value can never change the SQL. When there is only one condition on the row, you may leave out the lambda and start with a dot:
 
 ```kscript
-a_customers = Order->where(.customer->starts_with('A'))->get()
+$a_customers = Order->where(.customer->starts_with('A'))->get()
 ```
 
 A condition may use comparisons, `and`, `or`, `not`, `in` with a list, `??`, arithmetic and `? :`. On a column, it may also call `->contains()`, `->starts_with()`, `->ends_with()`, `->lower()`, `->upper()`, `->trim()`, `->count()` and `->matches(regex)`. Anything else is a `Query` error that says which part can't run in the database, rather than a query that quietly does something different.
@@ -540,14 +540,14 @@ A few rules keep conditions working the way they do in a script. `$o.x == null` 
 `->or_where()` adds another way to match, and `->where_not()` keeps the rows that don't match:
 
 ```kscript
-urgent = Order->where(status: 'open')->or_where(fn(o) => $o.total > 100)->get()
-unpaid = Order->where_not(status: 'paid')->get()
+$urgent = Order->where(status: 'open')->or_where(fn(o) => $o.total > 100)->get()
+$unpaid = Order->where_not(status: 'paid')->get()
 ```
 
 `->when()` changes a query only when its test is true, which is useful for optional filters, such as a search box that may be empty:
 
 ```kscript
-results = Order->when($search != '', fn(q) => $q->where(.customer->contains($search)))->get()
+$results = Order->when($search != '', fn(q) => $q->where(.customer->contains($search)))->get()
 ```
 
 ### Ordering, limiting and paging
@@ -555,7 +555,7 @@ results = Order->when($search != '', fn(q) => $q->where(.customer->contains($sea
 `->order_by()` sorts by a field, ascending unless you say `desc`:
 
 ```kscript
-biggest_first = Order->order_by(total: desc)->get()
+$biggest_first = Order->order_by(total: desc)->get()
 ```
 
 `->latest()` and `->oldest()` sort by `created_at`, or by the key when the model doesn't extend `Timestamps`. Both also take a field name. `->in_random_order()` shuffles the rows, a new order each time: `Quote->in_random_order()->first()`.
@@ -565,7 +565,7 @@ biggest_first = Order->order_by(total: desc)->get()
 To show results a page at a time, use `->paginate()`. It gives one page of records along with what a page of links needs: `items`, `page`, `per_page`, `total`, `last_page`, `from`, `to` and `has_more`. The page number may be text, straight from the query string:
 
 ```kscript
-page = Order->latest()->paginate(20, $query.page)
+$page = Order->latest()->paginate(20, $query.page)
 ```
 
 ### Counting and totals
@@ -698,8 +698,8 @@ Two models that refer to each other may each live in their own file without impo
 To read a relation, read it like a field. You get one record (or `null`) for belongs to and has one, and a list for the others:
 
 ```kscript
-ada = User->create(name: 'Ada')
-post = $ada->posts()->create(title: 'Notes on the engine')
+$ada = User->create(name: 'Ada')
+$post = $ada->posts()->create(title: 'Notes on the engine')
 
 echo $post.author.name
 echo $ada.posts->map(.title)
@@ -718,13 +718,13 @@ for post in Post->latest()->get() {
 `->with()` loads relations together with the records. A dotted name loads a relation's own relations:
 
 ```kscript
-users = User->with(profile, posts.tags)->get()
+$users = User->with(profile, posts.tags)->get()
 ```
 
 If you only want some of the related records, give a function that changes the relation's query:
 
 ```kscript
-users = User->with(posts: fn(q) => $q->where(published: true))->get()
+$users = User->with(posts: fn(q) => $q->where(published: true))->get()
 ```
 
 `->load()` does the same for a record you already have:
@@ -738,7 +738,7 @@ A relation that hasn't been loaded is left out of JSON, so a route's response in
 To count related records without reading them, use `->with_count()`. Each record gets a `posts_count` field, counted by the database:
 
 ```kscript
-authors = User->with_count(posts)->get()
+$authors = User->with_count(posts)->get()
 ```
 
 ### Querying relations
@@ -759,28 +759,28 @@ A many-to-many relation is linked through its pivot table. `->attach()` links re
 ```kscript
 import KScript.Data
 
-maths = Tag->create(name: 'maths')
+$maths = Tag->create(name: 'maths')
 $post->tags()->attach($maths)
 $post->tags()->sync([$maths])
 ```
 
-A belongs-to relation is set on the record itself. `post.author = $ben` sets `author_id`, and `$post->save()` writes it.
+A belongs-to relation is set on the record itself. `$post.author = $ben` sets `author_id`, and `$post->save()` writes it.
 
 ### Relations in conditions
 
 A condition may read through relations, and the database does the work:
 
 ```kscript
-busy = User->where(fn(u) => $u.posts->count() > 10)->get()
-tagged = Post->where(fn(p) => $p.tags->any(fn(t) => $t.name == 'maths'))->get()
-by_ada = Post->where(fn(p) => $p.author.name == 'Ada')->get()
-no_profile = User->where(fn(u) => $u.profile == null)->get()
+$busy = User->where(fn(u) => $u.posts->count() > 10)->get()
+$tagged = Post->where(fn(p) => $p.tags->any(fn(t) => $t.name == 'maths'))->get()
+$by_ada = Post->where(fn(p) => $p.author.name == 'Ada')->get()
+$no_profile = User->where(fn(u) => $u.profile == null)->get()
 ```
 
 On a list relation, `->count()`, `->any()`, `->is_empty()`, `->all()`, `->sum()`, `->average()`, `->min()` and `->max()` become SQL, each with an optional lambda on the related record. On a single related record, you may read its fields, compare it with a record, or compare it with `null`. Comparing with a record also works with the short form:
 
 ```kscript
-mine = Post->where(author: $ada)->get()
+$mine = Post->where(author: $ada)->get()
 ```
 
 ### Scopes on relations
@@ -835,7 +835,7 @@ When you need SQL that a query can't express, `@sql` runs SQL you write. Each `{
 import KScript.Data
 
 $db->sql('create table if not exists visits (page text, at text)')
-page = '/about'
+$page = '/about'
 $db->sql("insert into visits (page, at) values ({$page}, {@now()->to_string()})")
 echo @sql("select count(*) as n from visits where page = {$page}")[0].n
 ```
@@ -883,8 +883,8 @@ You may also give a connection as a map of fields. Settings that come from envir
 
 ```kscript
 fn configure(environment: string) {
-  url = @env('DATABASE_URL', default: '')
-  main = {
+  $url = @env('DATABASE_URL', default: '')
+  $main = {
     driver: 'postgres'
     host: @env('DB_HOST', default: 'localhost')
     port: @env('DB_PORT', default: '5432')
@@ -892,7 +892,7 @@ fn configure(environment: string) {
     username: @env('DB_USER', default: 'app')
     password: @env('DB_PASSWORD', default: '')
   }
-  if !$url->is_blank() => main = { url: $url }
+  if !$url->is_blank() => $main = { url: $url }
   return { database: { connections: { main: $main } } }
 }
 ```
@@ -1064,7 +1064,7 @@ import KScript.Data
 import "../models/post.kscript"
 
 test(name: 'a post starts with no views') {
-  post = Post->fake(title: 'Hello')
+  $post = Post->fake(title: 'Hello')
   expect($post.views, equals: 0)
   expect(Post->count(), equals: 1)
 }
@@ -1081,8 +1081,8 @@ If you'd rather test against the configured database, set `test.database` in `ks
 `Model->fake()` saves a record with made-up values for every field you don't give. `->fake_many()` saves several:
 
 ```kscript
-joan = Author->fake(name: 'Joan')
-posts = Post->fake_many(3, author: $joan)
+$joan = Author->fake(name: 'Joan')
+$posts = Post->fake_many(3, author: $joan)
 ```
 
 The made-up values fit each field's type and rules: a `string(min: 3, max: 12)` is 3 to 12 characters, an `email` ends in `@example.com`, and an enum is its first value. A required relation gets a fake record of its own.

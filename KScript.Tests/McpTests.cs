@@ -469,7 +469,7 @@ public sealed class McpTests : IDisposable
     public void Check_code_reports_problems_with_their_positions()
     {
         McpServer server = Server();
-        var (kscript, error) = Call(server, "check_code", new { code = "x = @nope(1)\necho \"{ $x }\"" });
+        var (kscript, error) = Call(server, "check_code", new { code = "$x = @nope(1)\necho \"{ $x }\"" });
         Assert.True(error);
         Assert.Contains("1 error", kscript);
         Assert.Contains("1:5: error KS5001: Unknown command @nope.", kscript);
@@ -480,13 +480,13 @@ public sealed class McpTests : IDisposable
         Assert.Contains("1:31: error KS5001", Call(server, "check_code", new { code = "<kscript><let name=\"x\" value=\"@nope(1)\" /><echo>$x</echo></kscript>", format = "xml" }).Text);
 
         Assert.Equal("No problems found.\n", Call(server, "check_code", new { code = "echo \"hi\"" }).Text);
-        var (warning, warningIsError) = Call(server, "check_code", new { code = "x = 1" });
+        var (warning, warningIsError) = Call(server, "check_code", new { code = "$x = 1" });
         Assert.False(warningIsError);
         Assert.Equal("0 errors, 1 warning:\n1:1: warning KS6003: The variable $x is never used.\n", warning);
 
         // A file is checked with its project's lint rules: here, unused variables are info and else is a hint.
         Write("proj/kscript.json", "{ \"lint\": { \"rules\": { \"KS6003\": \"info\", \"KS6001\": \"hint\" } } }");
-        Write("proj/a.kscript", "x = 1\nfn f(a: bool) {\n  if $a {\n    return 1\n  } else {\n    return 2\n  }\n}\necho @f(true)\n");
+        Write("proj/a.kscript", "$x = 1\nfn f(a: bool) {\n  if $a {\n    return 1\n  } else {\n    return 2\n  }\n}\necho @f(true)\n");
         var (file, fileError) = Call(server, "check_code", new { path = "proj/a.kscript" });
         Assert.False(fileError);
         Assert.Contains("info KS6003", file);
@@ -515,7 +515,7 @@ public sealed class McpTests : IDisposable
         Assert.Contains("\n    <echo>hi</echo>", Call(server, "format_code", new { path = "p/a.ks.xml" }).Text);
         Assert.Equal("<kscript><echo>hi</echo></kscript>", File.ReadAllText(script));
 
-        Assert.Equal("x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", Call(server, "format_code", new { code = "x=1\nif $x > 0 { echo \"hi\" }" }).Text);
+        Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", Call(server, "format_code", new { code = "x=1\nif $x > 0 { echo \"hi\" }" }).Text);
         var (kscript, error) = Call(server, "format_code", new { code = "if yes {\necho 1\n" });
         Assert.True(error);
         Assert.Contains("The code was left as it is.", kscript);
@@ -555,10 +555,10 @@ public sealed class McpTests : IDisposable
     public void Convert_code_switches_formats()
     {
         McpServer server = Server();
-        Assert.Equal("n = 3\n", Call(server, "convert_code", new { code = "<let name=\"n\" value=\"3\" />" }).Text);
-        Assert.Equal("<let name=\"n\" value=\"3\" />\n", Call(server, "convert_code", new { code = "n = 3" }).Text);
-        Assert.Equal("<let name=\"n\" value=\"3\" />\n", Call(server, "convert_code", new { code = "n = 3", to = "xml", format = "kscript" }).Text);
-        Assert.Contains("already .kscript", Call(server, "convert_code", new { code = "n = 3", to = "kscript" }).Text);
+        Assert.Equal("$n = 3\n", Call(server, "convert_code", new { code = "<let name=\"n\" value=\"3\" />" }).Text);
+        Assert.Equal("<let name=\"n\" value=\"3\" />\n", Call(server, "convert_code", new { code = "$n = 3" }).Text);
+        Assert.Equal("<let name=\"n\" value=\"3\" />\n", Call(server, "convert_code", new { code = "$n = 3", to = "xml", format = "kscript" }).Text);
+        Assert.Contains("already .kscript", Call(server, "convert_code", new { code = "$n = 3", to = "kscript" }).Text);
         Assert.True(Call(server, "convert_code", new { code = "<echo>unclosed", to = "kscript" }).IsError);
         Assert.True(Call(server, "convert_code").IsError);
     }
@@ -567,13 +567,13 @@ public sealed class McpTests : IDisposable
     public void Run_code_runs_in_the_sandbox()
     {
         McpServer server = Server();
-        var (ran, error) = Call(server, "run_code", new { code = "n = 3\necho \"n is { $n }\"" });
+        var (ran, error) = Call(server, "run_code", new { code = "$n = 3\necho \"n is { $n }\"" });
         Assert.False(error);
         Assert.Contains("Exit code 0", ran);
         Assert.Contains("Output:\nn is 3\n", ran);
 
         Assert.Contains("Joan", Call(server, "run_code", new { code = "<import package=\"KScript.Terminal\" />\n<input into=\"name\">Name? </input><echo>$name</echo>", input = "Joan\n" }).Text);
-        Assert.Contains("It printed nothing.", Call(server, "run_code", new { code = "n = 1" }).Text);
+        Assert.Contains("It printed nothing.", Call(server, "run_code", new { code = "$n = 1" }).Text);
         Assert.Contains("cut short", Call(server, "run_code", new { code = "for i in 1..20000 {\n  echo \"0123456789\"\n}" }).Text);
 
         var (failed, failedError) = Call(server, "run_code", new { code = "throw 'boom'" });

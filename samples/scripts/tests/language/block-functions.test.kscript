@@ -2,17 +2,17 @@ import KScript.Test
 
 describe(name: 'Block functions') {
   test(name: 'map runs the block for each item and keeps what return gives') {
-    prices = [3, 7, 12]
-    with_tax = $prices->map(fn(price) {
-      taxed = $price * 1.5
+    $prices = [3, 7, 12]
+    $with_tax = $prices->map(fn(price) {
+      $taxed = $price * 1.5
       return $taxed->round()
     })
     expect($with_tax, same: [5, 11, 18])
   }
 
   test(name: 'filter keeps the items whose block returns true') {
-    scores = [42, 97, 61, 88]
-    passed = $scores->filter(fn(score) {
+    $scores = [42, 97, 61, 88]
+    $passed = $scores->filter(fn(score) {
       if $score < 60 => return false
       return $score % 2 == 0
     })
@@ -20,33 +20,33 @@ describe(name: 'Block functions') {
   }
 
   test(name: 'reduce passes the running total and the item') {
-    basket = [{ name: 'apple', cost: 2 }, { name: 'melon', cost: 5 }]
-    total = $basket->reduce(fn(sum, item) {
+    $basket = [{ name: 'apple', cost: 2 }, { name: 'melon', cost: 5 }]
+    $total = $basket->reduce(fn(sum, item) {
       return $sum + $item.cost
     }, 0)
     expect($total, same: 7)
   }
 
   test(name: 'sort by a key the block works out') {
-    fruit = ['banana', 'fig', 'pear']
-    shortest_first = $fruit->sort(by: fn(word) {
-      letters = $word->count()
+    $fruit = ['banana', 'fig', 'pear']
+    $shortest_first = $fruit->sort(by: fn(word) {
+      $letters = $word->count()
       return $letters
     })
     expect($shortest_first, same: ['fig', 'pear', 'banana'])
   }
 
   test(name: 'the block sees and changes the variables around it') {
-    seen = 0
+    $seen = 0
     ['x', 'y', 'z']->each(fn(letter) {
-      seen = $seen + $letter->count()
+      $seen = $seen + $letter->count()
     })
     expect($seen, same: 3)
   }
 
   test(name: 'blocks nest, each with its own parameter') {
-    grid = [[1, 2], [3, 4]]
-    doubled = $grid->map(fn(row) {
+    $grid = [[1, 2], [3, 4]]
+    $doubled = $grid->map(fn(row) {
       return $row->map(fn(cell) {
         return $cell * 2
       })
@@ -55,8 +55,8 @@ describe(name: 'Block functions') {
   }
 
   test(name: 'a block function kept in a variable is called like any function') {
-    greet = fn(name) {
-      greeting = "Hello, { $name }"
+    $greet = fn(name) {
+      $greeting = "Hello, { $name }"
       return $greeting
     }
     expect($greet('Ada'), same: 'Hello, Ada')

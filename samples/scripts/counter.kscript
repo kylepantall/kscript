@@ -3,10 +3,10 @@
 import KScript.UI
 
 Window(title: 'Counter', width: 320, height: 220) {
-  count = 0
+  $count = 0
 
   fn reset() {
-    count = 0
+    $count = 0
   }
 
   Text(size: 32) "{$count}"

@@ -14,7 +14,7 @@ namespace KScript.Language.Tests
         [InlineData("[] as Missing[]")]
         public void TheTargetMustExistEvenWhenTheValueIsEmpty(string expression)
         {
-            DocumentAnalysis analysis = Analyze("result = " + expression, "example.kscript");
+            DocumentAnalysis analysis = Analyze("$result = " + expression, "example.kscript");
             Diagnostic error = AssertSingle(analysis, DiagnosticCodes.InvalidAttributeValue);
             Assert.Equal("Missing", analysis.Source[error.Span]);
             Assert.Contains("Unknown type 'Missing'", error.Message);
@@ -23,14 +23,14 @@ namespace KScript.Language.Tests
         [Fact]
         public void ScalarCastsUseTheSameConversionsAsTypedValues()
         {
-            DocumentAnalysis analysis = Analyze("enum Size { large, small }\na = ' LARGE ' as Size\nb = '42' as int(min: 1)\nc = 'no number' as int", "example.kscript");
+            DocumentAnalysis analysis = Analyze("enum Size { large, small }\n$a = ' LARGE ' as Size\n$b = '42' as int(min: 1)\n$c = 'no number' as int", "example.kscript");
             Assert.Equal("'no number'", analysis.Source[AssertSingle(analysis, DiagnosticCodes.InvalidTypedValue).Span]);
         }
 
         [Fact]
         public void InlineRulesRetainTheListShapeAndRequireLiteralOptions()
         {
-            DocumentAnalysis analysis = Analyze("words = ['ab'] as string(min: 1)[](max: 4)\nbad = 'ab' as string(min: $n)", "example.kscript");
+            DocumentAnalysis analysis = Analyze("$words = ['ab'] as string(min: 1)[](max: 4)\n$bad = 'ab' as string(min: $n)", "example.kscript");
             Assert.Equal("string", analysis.Symbols.Single(s => s.Name == "words").Shape.Element.Type);
             Assert.Contains("literal values", AssertSingle(analysis, DiagnosticCodes.InvalidAttributeValue).Message);
         }
@@ -41,12 +41,12 @@ namespace KScript.Language.Tests
             DocumentAnalysis analysis = Analyze("""
                 type Key with [string] { pattern: /^passkey_[a-z]+$/ }
                 type Trimmed with [string] { normalize: $value->trim(); pattern: /^ok$/ }
-                kind = 'login'
-                good = "passkey_{$kind}" as Key
-                normalized = ' ok ' as Trimmed
-                bad = 'passkey_12' as Key
-                bare = word as string
-                missing = $missing as string
+                $kind = 'login'
+                $good = "passkey_{$kind}" as Key
+                $normalized = ' ok ' as Trimmed
+                $bad = 'passkey_12' as Key
+                $bare = word as string
+                $missing = $missing as string
                 """, "example.kscript");
             Assert.Equal("'passkey_12'", analysis.Source[AssertSingle(analysis, DiagnosticCodes.InvalidTypedValue).Span]);
             Assert.Equal("word", analysis.Source[AssertSingle(analysis, DiagnosticCodes.BareIdentifier).Span]);
@@ -58,8 +58,8 @@ namespace KScript.Language.Tests
         {
             (string text, int offset) = WithCaret("""
                 type Product { title: string }
-                products = [] as Pro‸duct[]?
-                product = $products[0]
+                $products = [] as Pro‸duct[]?
+                $product = $products[0]
                 echo $product.titel
                 """);
             DocumentAnalysis analysis = Service.Analyze(text, "/tmp/cast.kscript");
@@ -76,8 +76,8 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("type Product { title: string }\nproducts = [] as ‸", "example.kscript")]
-        [InlineData("type Product { title: string }\nproducts = [] as Pr‸", "example.kscript")]
+        [InlineData("type Product { title: string }\n$products = [] as ‸", "example.kscript")]
+        [InlineData("type Product { title: string }\n$products = [] as Pr‸", "example.kscript")]
         [InlineData("<kscript><type name=\"Product\" fields=\"title\"/><let name=\"products\" value=\"[] as Pr‸\"/></kscript>", "example.ks.xml")]
         public void CastTargetsCompleteWithVisibleAndBuiltinTypes(string code, string path)
         {

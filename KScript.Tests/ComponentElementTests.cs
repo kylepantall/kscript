@@ -69,16 +69,16 @@ public class ComponentElementTests
     {
         Window(NoteCard + """
             Window(title: "Notes") {
-              notes = [{ t: 'Milk', b: 'Two pints' }, { t: 'Eggs', b: 'Six' }]
-              suffix = '!'
+              $notes = [{ t: 'Milk', b: 'Two pints' }, { t: 'Eggs', b: 'Six' }]
+              $suffix = '!'
 
               for n in $notes {
                 NoteCard(title: $n.t + $suffix, body: $n.b) {
                   Text "from the list"
                 }
               }
-              Button(on_click: suffix = '?') "Rename"
-              Button(on_click: notes = [$notes[1]]) "Drop first"
+              Button(on_click: $suffix = '?') "Rename"
+              Button(on_click: $notes = [$notes[1]]) "Drop first"
             }
             """, s =>
         {
@@ -102,13 +102,13 @@ public class ComponentElementTests
     {
         Window(NoteCard + """
             Window(title: "Notes") {
-              notes = ['Milk', 'Eggs']
+              $notes = ['Milk', 'Eggs']
 
               for n in $notes {
                 NoteCard(title: $n, id: $n)
               }
-              Button(on_click: notes = ['Eggs']) "Drop first"
-              Button(on_click: notes = ['Eggs', 'Eggs']) "Twice"
+              Button(on_click: $notes = ['Eggs']) "Drop first"
+              Button(on_click: $notes = ['Eggs', 'Eggs']) "Twice"
             }
             """, s =>
         {

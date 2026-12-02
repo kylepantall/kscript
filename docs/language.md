@@ -7,13 +7,13 @@ This is the reference for KScript 2 scripts: the core language every script and 
 ## Variables and output
 
 ```kscript
-count = 0 // declare
-people = [{ name: 'Joan', age: 82 }]
-count = $count + 1 // change it
-count += 1
-total = $price * $qty
-const limit = 10
-n: int = $args[0] // convert, or stop with a clear error
+$count = 0 // declare
+$people = [{ name: 'Joan', age: 82 }]
+$count = $count + 1 // change it
+$count += 1
+$total = $price * $qty
+const $limit = 10
+$n: int = $args[0] // convert, or stop with a clear error
 
 echo "Hello, {$name}! You have { $count } new { $count == 1 ? 'message' : 'messages' }."
 echo "{ $person.name } is { $person.age }"
@@ -27,10 +27,10 @@ Variables belong to the block they are declared in. `{{` and `}}` are literal br
 `"Double quotes"` interpolate expressions in `{ }` after `echo`, in assignments, in return values, and in call arguments. In `.kscript`, [KS6019](errors.md#ks6019) catches bare references and offers to wrap them in braces. `'Single quotes'` keep text exactly as written, so text with nothing to fill in goes in them ([KS6020](errors.md#ks6020) suggests the change). Quoted text after `echo` is printed as written too, with its spaces: `echo "  - { $item }"` prints the two spaces. In XML, the text between `<echo>` and `</echo>` is trimmed and loses the indentation its lines share, and the values filled into it are left alone, except that an empty value leaves no stray space behind and the text never ends in a line break.
 
 ```kscript
-greeting = "Hello { $name }, you have { $count * 2 } points."
-label = 'Write $name to use a variable.' // kept as written
-boxes = "{ 2 * 3 } boxes, { [1, 2]->count() } lists" // a { } always holds an expression
-route = '/users/{id}' // text with braces of its own goes in single quotes
+$greeting = "Hello { $name }, you have { $count * 2 } points."
+$label = 'Write $name to use a variable.' // kept as written
+$boxes = "{ 2 * 3 } boxes, { [1, 2]->count() } lists" // a { } always holds an expression
+$route = '/users/{id}' // text with braces of its own goes in single quotes
 ```
 
 A `{ }` in double quotes always holds an expression, whatever it opens with: a variable, a command, a type (`{ Order->count() }`), a number or a bracketed sum. Text with braces of its own, such as a route (`'/users/{id}'`), a pattern (`'\d{3}'`), CSS or translation text (`'Hello {name}'`), goes in single quotes, or doubles them: `"/users/{{id}}"`. The text given to `@sql` is the one exception: its `{ }` are sent as parameters, never pasted in (see [Data](data.md)).
@@ -46,13 +46,13 @@ When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript comp
 Everyday maths has its own symbol, and each works the same in a script, in a template and in a database query. `+` adds, `-` subtracts, `*` multiplies and `/` divides, keeping any fraction. `~/` divides into whole numbers, rounding down. `%` gives the remainder, which keeps the sign of the number on the left, `%%` wraps round like a clock, and `**` raises to a power:
 
 ```kscript
-minutes = 135
-hours = $minutes / 60        // 2.25 because / keeps the fraction
-whole = $minutes ~/ 60       // 2 because 60 fits into 135 twice
-left = $minutes % 60         // 15 because 135 - 2 * 60 leaves 15
-behind = -7 % 3              // -1 because % keeps the sign of -7
-area = 4 ** 2                // 16 because 4 * 4 is 16
-kilobyte = 2 ** 10           // 1024 because ten 2s are multiplied
+$minutes = 135
+$hours = $minutes / 60        // 2.25 because / keeps the fraction
+$whole = $minutes ~/ 60       // 2 because 60 fits into 135 twice
+$left = $minutes % 60         // 15 because 135 - 2 * 60 leaves 15
+$behind = -7 % 3              // -1 because % keeps the sign of -7
+$area = 4 ** 2                // 16 because 4 * 4 is 16
+$kilobyte = 2 ** 10           // 1024 because ten 2s are multiplied
 ```
 
 Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` binds before `+`:
@@ -73,35 +73,35 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 `%` and `%%` only differ when a sign is negative. The remainder keeps the sign of the left side, like C# and JavaScript. Mod takes the sign of the right side, so it wraps round: an hour before midnight is 23, not -1. Use `%%` for clocks, weekdays and positions in a list that wrap at the end:
 
 ```kscript
-hour = 9 - 12                // -3 because 3 hours before 9
-late = $hour % 24            // -3 because % keeps the sign of -3
-clock = $hour %% 24          // 21 because %% wraps back round the clock
-days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-today = 0                    // 'mon' is at 0
-yesterday = $days[($today - 1) %% 7] // 'sun' because -1 wraps round to the last day
-spare = -15m %% 1h           // 45m because durations wrap the same way
+$hour = 9 - 12                // -3 because 3 hours before 9
+$late = $hour % 24            // -3 because % keeps the sign of -3
+$clock = $hour %% 24          // 21 because %% wraps back round the clock
+$days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+$today = 0                    // 'mon' is at 0
+$yesterday = $days[($today - 1) %% 7] // 'sun' because -1 wraps round to the last day
+$spare = -15m %% 1h           // 45m because durations wrap the same way
 ```
 
 `~/` rounds down, not toward zero, so it pairs with `%%`: `($a ~/ $b) * $b + $a %% $b` is always `$a`. It works on durations and money too, and gives a plain number:
 
 ```kscript
-balance = -7
-weeks = $balance ~/ 2        // -4 because it rounds down, not toward zero
-rest = $balance %% 2         // 1 because -4 * 2 + 1 is -7
-runtime = 2h10m
-episodes = $runtime ~/ 25m   // 5 because five 25m episodes fit into 2h10m
-spare = $runtime %% 25m      // 5m because 2h10m - 5 * 25m leaves 5m
+$balance = -7
+$weeks = $balance ~/ 2        // -4 because it rounds down, not toward zero
+$rest = $balance %% 2         // 1 because -4 * 2 + 1 is -7
+$runtime = 2h10m
+$episodes = $runtime ~/ 25m   // 5 because five 25m episodes fit into 2h10m
+$spare = $runtime %% 25m      // 5m because 2h10m - 5 * 25m leaves 5m
 ```
 
-`//` starts a comment, so it can't be whole-number division. `hours = $minutes // $per_hour` leaves `$minutes` alone, and [KS6022](errors.md#ks6022) points it out with a fix that writes `~/`.
+`//` starts a comment, so it can't be whole-number division. `$hours = $minutes // $per_hour` leaves `$minutes` alone, and [KS6022](errors.md#ks6022) points it out with a fix that writes `~/`.
 
 Comparisons that point the same way chain as they do in maths, so a range check reads the way it is said. Each value in the middle is worked out once, and the chain stops at the first comparison that is false:
 
 ```kscript
-score = 42
-passed = 0 <= $score < 100   // true because 42 is from 0 up to (not including) 100
-top = 90 <= $score <= 100    // false because 42 is below 90
-falling = 10 > 7 >= 7 > 1    // true because each step goes down or stays the same
+$score = 42
+$passed = 0 <= $score < 100   // true because 42 is from 0 up to (not including) 100
+$top = 90 <= $score <= 100    // false because 42 is below 90
+$falling = 10 > 7 >= 7 > 1    // true because each step goes down or stays the same
 ```
 
 A chain goes one way. `1 < $n > 0` is an error because it says nothing about how 1 and 0 compare, so write `1 < $n and $n > 0`. `==` and `!=` don't chain either: `$a == $b == $c` would compare true or false with `$c`, so write `$a == $b and $b == $c`. Brackets stop a chain, so `(1 < $n) == true` compares the result. A chain works in a database query too: `Person->where(fn(person) => 18 <= $person.age < 65)` asks for `age >= 18 AND age < 65`. `->between()` is gone, and its error names the chain to write instead.
@@ -109,12 +109,12 @@ A chain goes one way. `1 < $n > 0` is an error because it says nothing about how
 `..` makes a range that stops before its end, which suits counting from 0 and positions in a list. `..=` takes in the end as well, which suits counting from 1. Hovering either one shows where the range starts and stops:
 
 ```kscript
-positions = 0..3             // [0, 1, 2] because .. stops before 3
-places = 1..=3               // [1, 2, 3] because ..= takes in 3
-quarters = 0..=1 step 0.25   // [0, 0.25, 0.5, 0.75, 1] because a step lands on 1
-odd = 1..=10 step 2          // [1, 3, 5, 7, 9] because no step lands on 10
-monday = '2026-11-30'->to_date()
-week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
+$positions = 0..3             // [0, 1, 2] because .. stops before 3
+$places = 1..=3               // [1, 2, 3] because ..= takes in 3
+$quarters = 0..=1 step 0.25   // [0, 0.25, 0.5, 0.75, 1] because a step lands on 1
+$odd = 1..=10 step 2          // [1, 3, 5, 7, 9] because no step lands on 10
+$monday = '2026-11-30'->to_date()
+$week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
 ```
 
 Like `..`, a range counts down when its end is below its start, so `3..=1` is `[3, 2, 1]` and `1..=0` is `[1, 0]`. To count up to a value that may be 0, as in `1..($count + 1)`, keep `..`, which gives no values when `$count` is 0.
@@ -124,22 +124,22 @@ Like `..`, a range counts down when its end is below its start, so `3..=1` is `[
 Bits are worked on with one method, `->bits()`, rather than symbols, because `&` and `|` are so easily mistaken for `and` and `or`. It takes one step at a time, on whole numbers:
 
 ```kscript
-read = 4
-write = 2
-permissions = 6              // read and write, because 4 + 2 is 6
-can_read = $permissions->bits(and: $read) == $read // true because 6 has the 4 bit
-with_run = $permissions->bits(or: 1)               // 7 because or: adds the 1 bit
-toggled = $permissions->bits(xor: $write)          // 4 because xor: flips the 2 bit off
-doubled = $permissions->bits(shift: 1)             // 12 because each bit moves one place left
-halved = $permissions->bits(shift: -1)             // 3 because a negative shift moves right
-flipped = $permissions->bits(invert)               // -7 because every bit flips
+$read = 4
+$write = 2
+$permissions = 6              // read and write, because 4 + 2 is 6
+$can_read = $permissions->bits(and: $read) == $read // true because 6 has the 4 bit
+$with_run = $permissions->bits(or: 1)               // 7 because or: adds the 1 bit
+$toggled = $permissions->bits(xor: $write)          // 4 because xor: flips the 2 bit off
+$doubled = $permissions->bits(shift: 1)             // 12 because each bit moves one place left
+$halved = $permissions->bits(shift: -1)             // 3 because a negative shift moves right
+$flipped = $permissions->bits(invert)               // -7 because every bit flips
 ```
 
 `&`, a single `|`, `<<` and `>>` between two values are errors that name the `->bits()` call to write, and `&` and `|` offer a fix that writes `and` or `or`, which is usually what was meant.
 
 `($hour + 24) % 24` was the old way to wrap a number round. [KS6021](errors.md#ks6021) suggests `$hour %% 24`, which also works for numbers below -24.
 
-`+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `%%=`, `**=` and `??=` change a variable in place: `total += 5` is `total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
+`+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `%%=`, `**=` and `??=` change a variable in place: `$total += 5` is `$total = $total + 5`. Spaces around an operator are up to you, but a space inside one splits it: `2 * * 10` is an error that names `**`, and its quick fix removes the space.
 
 The editor lists the variables after an operator and a space, those of the left side's type first, and hovering an operator shows what it does.
 
@@ -185,15 +185,15 @@ match $choice {
 }
 ```
 
-Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
+Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `$label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
 
 ### One-line if
 
 When an `if` does a single thing, write it on one line: the condition, `=>`, then the statement. It reads like the arms of a `match` and like `fn(name) => ...`, and it keeps guard checks and early exits to one line each.
 
 ```kscript try
-basket = ['apple', 'plum', 'pear']
-budget = 3
+$basket = ['apple', 'plum', 'pear']
+$budget = 3
 
 // The guard is one line, so the main path stays at the left edge.
 if $basket->is_empty() => exit
@@ -213,7 +213,7 @@ for fruit in $basket {
 `elif` and `else` take the same form, one branch per line:
 
 ```kscript try
-temperature = 18
+$temperature = 18
 
 // 18 is not below 5, but it is below 20, so 'Mild' is printed.
 if $temperature < 5 => echo 'Cold'
@@ -221,7 +221,7 @@ elif $temperature < 20 => echo 'Mild'
 else => echo 'Warm'
 ```
 
-The statement after `=>` can be anything that fits on a line: a call (`if $continue => @method_call()`), an assignment (`if $count > 2 => label = 'many'`), `echo`, `return`, `break`, `continue`, `throw` or `exit`. It ends where the line ends, so `if $ready => echo 1; echo 2` prints `2` either way. For more than one statement, or for a loop, a `match` or another `if`, use a `{ }` block. The first `=>` outside brackets ends the condition, so `fn(fruit) => ...` inside a call and `@load() catch => false` stay part of it. `if $ready => { }` is an error: a block follows the condition without an arrow. XML has no one-line form, so `kscript convert` writes `<if>` with the statement inside.
+The statement after `=>` can be anything that fits on a line: a call (`if $continue => @method_call()`), an assignment (`if $count > 2 => $label = 'many'`), `echo`, `return`, `break`, `continue`, `throw` or `exit`. It ends where the line ends, so `if $ready => echo 1; echo 2` prints `2` either way. For more than one statement, or for a loop, a `match` or another `if`, use a `{ }` block. The first `=>` outside brackets ends the condition, so `fn(fruit) => ...` inside a call and `@load() catch => false` stay part of it. `if $ready => { }` is an error: a block follows the condition without an arrow. XML has no one-line form, so `kscript convert` writes `<if>` with the statement inside.
 
 In XML, `<if>`, `<elif>`, `<while>` and `<match>` take their expression straight in the start tag: `<if $user.is_logged_in>` is short for `<if test="$user.is_logged_in">`, and `<match $choice>` for `<match value="$choice">`. Both forms work in scripts and pages; use the long one when the tag has other attributes. Inside the tag, `<`, `>` and quotes need no escaping, so `<if $n > 3>` and `<if $name == "Joan">` work. A `>` ends the tag unless it has a space on both sides with more of the condition after it, so write `$n > 3`, not `$n>3`. `kscript convert` and the editor's `<if>` snippet use the short form.
 
@@ -279,14 +279,14 @@ echo "{ @greet('World') } { 4 |> @square() }"
 spawn(fn: @background_job)
 ```
 
-Functions can be called before they are declared, recurse, and be passed around: `@square` is the function itself. Lambdas are values too, and declare their parameters the same bare way: `by_age = fn(a, b) => $a.age - $b.age`.
+Functions can be called before they are declared, recurse, and be passed around: `@square` is the function itself. Lambdas are values too, and declare their parameters the same bare way: `$by_age = fn(a, b) => $a.age - $b.age`.
 
 A short function reads a field or calls a method on each item. It starts with `.` or `->`, which stands for the item, and works anywhere a function goes:
 
 ```kscript
-urgent = $orders->sort(by: .priority)->filter(.paid)
-by_shop = $orders->group_by(.shop.name)
-lines = $lines->map(->trim()->upper())
+$urgent = $orders->sort(by: .priority)->filter(.paid)
+$by_shop = $orders->group_by(.shop.name)
+$lines = $lines->map(->trim()->upper())
 ```
 
 `.priority` is `fn(order) => $order.priority`, and `->trim()` is `fn(line) => $line->trim()`. A short function is one chain of fields and method calls. For anything more, such as `$order.price > 10`, write `fn(order) => …`.
@@ -296,10 +296,10 @@ lines = $lines->map(->trim()->upper())
 When a function needs more than one expression, give it a block instead of `=>`. The block holds statements, just like the body of `fn name() { }`, and `return` gives the function's result:
 
 ```kscript
-prices = [3, 7, 12]
+$prices = [3, 7, 12]
 
-with_tax = $prices->map(fn(price) {
-  taxed = $price * 1.5          // 4.5 for the first price, because 3 * 1.5 is 4.5
+$with_tax = $prices->map(fn(price) {
+  $taxed = $price * 1.5          // 4.5 for the first price, because 3 * 1.5 is 4.5
   return $taxed->round()        // 5, because 4.5 rounds up
 })
 // $with_tax is [5, 11, 18]: the block ran once for each price
@@ -310,9 +310,9 @@ The parameters get their types from the call, as they do in `fn(price) => …`: 
 A block can decide with `if` and leave early with `return`:
 
 ```kscript
-scores = [42, 97, 61, 88]
+$scores = [42, 97, 61, 88]
 
-passed = $scores->filter(fn(score) {
+$passed = $scores->filter(fn(score) {
   if $score < 60 {
     return false                // 42 is dropped here, because it is under 60
   }
@@ -324,9 +324,9 @@ passed = $scores->filter(fn(score) {
 Functions that take two parameters, such as `->reduce(fn(total, item), initial?)`, take a block in the same way:
 
 ```kscript
-basket = [{ name: 'apple', cost: 2 }, { name: 'melon', cost: 5 }]
+$basket = [{ name: 'apple', cost: 2 }, { name: 'melon', cost: 5 }]
 
-total = $basket->reduce(fn(sum, item) {
+$total = $basket->reduce(fn(sum, item) {
   return $sum + $item.cost      // 2 after the apple, then 7, because the melon adds 5
 }, 0)
 // $total is 7
@@ -335,8 +335,8 @@ total = $basket->reduce(fn(sum, item) {
 A block that ends without `return` gives `null`, which suits `->each()`, where only what the block does matters. Everywhere else the call uses what the block gives, so a block that is empty or never returns a value is an error, in the editor, in `kscript check` and when it runs:
 
 ```kscript wrong KS5005
-words = ['fig', 'kiwi']
-longest = $words->common(1, by: fn(word) {
+$words = ['fig', 'kiwi']
+$longest = $words->common(1, by: fn(word) {
 })
 // Error: This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives.
 ```
@@ -344,16 +344,16 @@ longest = $words->common(1, by: fn(word) {
 The block can read and change the variables around it, and the variables it makes stay inside it:
 
 ```kscript
-seen = 0
+$seen = 0
 ['x', 'y', 'z']->each(fn(letter) {
-  seen = $seen + 1              // the outer $seen goes up, because the block changes the variable around it
-  shout = $letter->upper()      // $shout exists only inside the block
+  $seen = $seen + 1              // the outer $seen goes up, because the block changes the variable around it
+  $shout = $letter->upper()      // $shout exists only inside the block
   echo $shout                   // X, then Y, then Z, because the block runs once per letter
 })
 // $seen is 3
 ```
 
-A block function is a value like any other function, so it can be kept in a variable and called: `greet = fn(name) { … }`, then `$greet('Ada')`. Block functions work in `.kscript` files. An XML attribute can't hold statements, so there you write `fn(n) => value`, or declare a `<fn>` and pass it as `@name`. A database query's condition (`->where(fn(u) => $u.age >= 18)`) is turned into SQL, so it must stay a single expression.
+A block function is a value like any other function, so it can be kept in a variable and called: `$greet = fn(name) { … }`, then `$greet('Ada')`. Block functions work in `.kscript` files. An XML attribute can't hold statements, so there you write `fn(n) => value`, or declare a `<fn>` and pass it as `@name`. A database query's condition (`->where(fn(u) => $u.age >= 18)`) is turned into SQL, so it must stay a single expression.
 
 A parameter declared as `any` accepts any value. A method call on it uses the value's actual type. For example, `$key->trim()` trims a string, raises an error for a number, and calls the type's own `trim()` when one exists. Write `fn trim_key(key: string) => $key->trim()` for a string normalizer. The editor can then infer a string return type.
 
@@ -377,8 +377,8 @@ Some parameters are alternatives: a call passes exactly one of them. Join their 
 
 ```kscript try
 fn file(note_id: int, add|remove: string, notify: bool = true) {
-  change = $add != null ? "Added { $add }" : "Removed { $remove }"
-  told = $notify ? ', and told its owner' : ''
+  $change = $add != null ? "Added { $add }" : "Removed { $remove }"
+  $told = $notify ? ', and told its owner' : ''
   return "{ $change } on note { $note_id }{ $told }"
 }
 
@@ -404,7 +404,7 @@ Built-in commands use groups too. `@api()` takes one of `post:`, `put:`, `patch:
 A true/false parameter can be written as a bare word: `recursive` sets it to true and `not recursive` to false, so calls read like a sentence.
 
 ```kscript
-all = @files($folder, pattern: '*.txt', recursive)
+$all = @files($folder, pattern: '*.txt', recursive)
 echo "{ $data->convert(to: json, indented) }"
 fn save(path: string, overwrite: bool = false) {
   // …
@@ -419,7 +419,7 @@ Writing `overwrite: true` or `recursive: false` works too, but the editor sugges
 Each argument must be a value its parameter takes. One rule decides this, and the editor, `kscript check` and the run all apply it, so they report the same mistake in the same words before anything runs:
 
 ```kscript wrong KS5005
-rolls = [4, 6, 6, 2]
+$rolls = [4, 6, 6, 2]
 
 $rolls->common(1, least)            // [2]: least on its own is true
 $rolls->common(1, not least)        // [6]: not least is false
@@ -450,10 +450,10 @@ A `{ }` is always a map, even when it is written over two lines after an argumen
 A comma goes between items. After the last item, a comma is allowed only when the list is written one item per line, so adding an item changes one line. Before the closing bracket on the same line it is an error, in every kind of list:
 
 ```kscript wrong KS2001
-label = fn(name,) => $name          // Error: Nothing follows this comma.
-sizes = [1, 2,]                     // Error, and the same for { size: 1, } and ->take(2,)
+$label = fn(name,) => $name          // Error: Nothing follows this comma.
+$sizes = [1, 2,]                     // Error, and the same for { size: 1, } and ->take(2,)
 
-sizes = [
+$sizes = [
   1,
   2,                                // fine: the list is written one per line
 ]
@@ -465,7 +465,7 @@ sizes = [
 
 ```kscript try
 enum Size { small, medium, large }
-const max_items = 10
+const $max_items = 10
 fn pack(size: Size, gift: bool = false) => 'Packing ' + $size
 
 echo "{ @pack(.large) } { @pack(size: .small, gift) } { Size.medium }"
@@ -508,9 +508,9 @@ type Note {
 
 fn paint(color: NoteColor): string => "painted { $color }"
 
-note = Note(text: 'milk', color: .pink)
+$note = Note(text: 'milk', color: .pink)
 echo "{ $note->label() } { $note->kind() } { $note->urgent() } { @paint(color: .blue) }"
-people = [{ name: 'Ann', age: 31 }, { name: 'Bo', age: 25 }]
+$people = [{ name: 'Ann', age: 31 }, { name: 'Bo', age: 25 }]
 echo $people->sort(by: .age)->map(.name)
 ```
 
@@ -519,7 +519,7 @@ What the dot means is read in this order:
 1. **A typed slot.** An argument, a field's default, a comparison, a match arm, a list item or a typed `fn`'s return that takes an enum: `.pink` is that enum's value. A slot that takes a function, as `->map(.name)` does, reads that field of each item.
 2. **The item, inside a `for` loop.** In `for account in $accounts { ... }`, `.id` is `$account.id` and `.name = 'Ann'` sets the item's field. In nested loops the innermost item that has the name wins, so the inner loop's `.label` and the outer loop's `.id` can sit side by side. A `while` loop has no item, so it adds nothing.
 3. **The record, inside its own methods.** In a `type`, `model`, `extend` or component method, `.text` is the record's own field and `.save()` calls its own method. `.count += 1` and `.color = .red` set its fields.
-4. **None of these.** `c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
+4. **None of these.** `$c = .red` is an error, `.red needs a type here`, and the quick fix writes it in full: `NoteColor.red`.
 
 The slot is tried first. Inside a method, `@paint(color: .red)` is `NoteColor.red` even if the record has a field called `red`. A name the enum doesn't have is the record's own, so `fn current(): NoteColor => .color` returns the record's `color`. A name neither has is an error.
 
@@ -536,7 +536,7 @@ type Row {
   tags: Tag[] = []
 }
 
-rows: Row[] = [Row(id: 1, name: 'Ann', tags: [Tag(label: 'new')])]
+$rows: Row[] = [Row(id: 1, name: 'Ann', tags: [Tag(label: 'new')])]
 for row in $rows {
   echo "{ .id } { .name->upper() }"
   for tag in .tags {
@@ -565,7 +565,7 @@ type Repo {
   owner: User
 }
 
-repo = Repo({ name: 'kscript', stargazers_count: 12, owner: { login: 'kyle', id: 1 } })
+$repo = Repo({ name: 'kscript', stargazers_count: 12, owner: { login: 'kyle', id: 1 } })
 echo "{ $repo.name } has { $repo.stars } stars, owned by { $repo.owner.login }"
 ```
 
@@ -629,11 +629,11 @@ In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" fr
 ### Where data meets a type
 
 ```kscript
-repo = @api($url, as: Repo) // KScript.Net: ->check()->convert(from: json, as: Repo)
-repos = @read_json(./repos.json, as: Repo) // KScript.IO; a list maps item by item
-user = $text->convert(from: json, as: User)
-user = User($data) // a map, a list or JSON text
-repo: Repo = $data // also on const and plain assignment
+$repo = @api($url, as: Repo) // KScript.Net: ->check()->convert(from: json, as: Repo)
+$repos = @read_json(./repos.json, as: Repo) // KScript.IO; a list maps item by item
+$user = $text->convert(from: json, as: User)
+$user = User($data) // a map, a list or JSON text
+$repo: Repo = $data // also on const and plain assignment
 fn show(repo: Repo, tags: string[]) {
   // …
 }
@@ -682,7 +682,7 @@ fn tag(tag: Post.tags.item) => "tagged { $tag }"
 fn publish(post: Post, as: draft|live = 'live') => "{ $post.title } is { $as }"
 fn find(id: int|uuid) => "found { $id }"
 
-post = Post({ title: 'Hello', body: '…', tags: [] })
+$post = Post({ title: 'Hello', body: '…', tags: [] })
 echo "{ @column(by: body) }, { @retitle('Hello again') }, { @tag('news') }"
 echo "{ @publish($post, as: draft) }, { @find(42) }, { $post.sorted_by }"
 ```
@@ -722,10 +722,10 @@ echo "{ @now()->add(days: 7)->format(pattern: 'd MMMM yyyy') }"
 Use `pluck(key)` to read a field from each item in order. Give `pluck` a list of keys to produce one new map per item. Keys can be bare names, quoted strings or variables.
 
 ```kscript
-people = [{ name: 'Joan', age: 82 }, { name: 'Sam' }]
-names = $people->pluck(name)          // ['Joan', 'Sam']
-cards = $people->pluck([name, age])   // [{ name: 'Joan', age: 82 }, { name: 'Sam', age: null }]
-labels = $people->pluck(['name'])     // [{ name: 'Joan' }, { name: 'Sam' }]
+$people = [{ name: 'Joan', age: 82 }, { name: 'Sam' }]
+$names = $people->pluck(name)          // ['Joan', 'Sam']
+$cards = $people->pluck([name, age])   // [{ name: 'Joan', age: 82 }, { name: 'Sam', age: null }]
+$labels = $people->pluck(['name'])     // [{ name: 'Joan' }, { name: 'Sam' }]
 ```
 
 A missing map key gives `null`. Typed records keep their usual field checks. An empty input list gives `[]`, and `pluck([])` gives one empty map per input item. Repeated keys appear once, in the requested order.
@@ -749,8 +749,8 @@ A plain fact about a value is a field, read with a dot and no brackets, the same
 ```kscript
 import KScript.IO
 
-day = '2026-11-19'->to_date()
-file = @file(./notes.txt)
+$day = '2026-11-19'->to_date()
+$file = @file(./notes.txt)
 echo "{ $day.year } { $day.weekday } { $file.name } { $file.size }"
 ```
 
@@ -767,43 +767,43 @@ The editor completes the fields and methods for each type and shows what they do
 A date's calendar facts are fields: `.year`, `.month`, `.day`, `.weekday`, `.quarter`, `.day_of_year`, `.week` (the ISO week number) and `.days_in_month`. `.is_past`, `.is_future`, `.is_today` and `.is_weekend` compare it with now, so they suit templates:
 
 ```kscript
-post = { title: 'Launch', published_at: '2030-01-01 09:00'->to_date() }
+$post = { title: 'Launch', published_at: '2030-01-01 09:00'->to_date() }
 echo $post.published_at.is_future ? 'Coming soon' : $post.title
 ```
 
 `->start_of(unit)` and `->end_of(unit)` give the first and last moment of the `day`, `week`, `month`, `quarter` or `year` a date is in, which is what a report of "this month's orders" needs. A week starts on the locale's first day (Monday in `en-GB`, Sunday in `en-US`), or the one `week_start:` names:
 
 ```kscript
-now = '2026-11-19 14:30'->to_date()
-from = $now->start_of(month)                      // 2026-11-01 00:00
-to = $now->end_of(month)                          // 2026-11-30 23:59:59
-monday = $now->start_of(week, week_start: monday) // 2026-11-16
+$now = '2026-11-19 14:30'->to_date()
+$from = $now->start_of(month)                      // 2026-11-01 00:00
+$to = $now->end_of(month)                          // 2026-11-30 23:59:59
+$monday = $now->start_of(week, week_start: monday) // 2026-11-16
 ```
 
 Calendar arithmetic counts whole units. `$date + 1y6mo` moves a date by years and months, and so does `->add()`, which takes any mix of `years:`, `months:`, `weeks:` and `days:` (`->subtract()` moves it back). A month keeps the day of the month where it can, so 31 January plus a month is the last day of February. For hours and minutes, add or take away a duration:
 
 ```kscript
-due = '2026-11-30'->to_date()->add(months: 1, days: 2)   // 2027-01-01
-last_week = @today()->subtract(weeks: 1)
-renewal = '2026-01-31'->to_date() + 1y1mo                // 2027-02-28
-meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
+$due = '2026-11-30'->to_date()->add(months: 1, days: 2)   // 2027-01-01
+$last_week = @today()->subtract(weeks: 1)
+$renewal = '2026-01-31'->to_date() + 1y1mo                // 2027-02-28
+$meeting = '2026-11-30 09:00'->to_date() + 1h30m          // 10:30
 ```
 
 A date moves only by a duration. `$date + 1` is an error, because a plain number is seconds everywhere else, and so is adding a bool, a list or another date. Write the unit (`$date + 3d`). The one place a number stands for a date is a Unix timestamp, seconds since 1970, which `->to_date()` reads and `->timestamp()` gives back:
 
 ```kscript
-created = 1795996800->to_date()       // 2026-11-30 00:00 UTC
-seconds = $created->timestamp()       // 1795996800
+$created = 1795996800->to_date()       // 2026-11-30 00:00 UTC
+$seconds = $created->timestamp()       // 1795996800
 ```
 
 Subtracting one date from another gives the exact time between them as a duration. `->since(other, in: unit)` counts whole days, weeks, months or years instead, the way a birthday does. `->is_same(other, unit)` asks whether two dates share a day (the default), week, month, quarter or year:
 
 ```kscript
-start = '2026-11-30 09:00'->to_date()
-took = '2026-11-30 10:30'->to_date() - $start         // 1h30m
-born = '1990-12-01'->to_date()
-age = '2026-11-19'->to_date()->since($born, in: years) // 35
-same = @today()->is_same(@now(), day)                  // true
+$start = '2026-11-30 09:00'->to_date()
+$took = '2026-11-30 10:30'->to_date() - $start         // 1h30m
+$born = '1990-12-01'->to_date()
+$age = '2026-11-19'->to_date()->since($born, in: years) // 35
+$same = @today()->is_same(@now(), day)                  // true
 ```
 
 Now comes from the computer's clock, so in tests `@with_clock(date, fn)` fixes it for `@now()`, `@today()`, the fields above and `@format_relative()`.
@@ -818,12 +818,12 @@ echo 'order_total'->case(camel)           // orderTotal
 echo 'order total'->case(pascal)          // OrderTotal
 echo 'orderTotal'->case(kebab)            // order-total
 
-email = 'joan@example.com'
+$email = 'joan@example.com'
 echo "{ $email->before('@') } at { $email->after('@') }" // joan at example.com
 echo 'archive.tar.gz'->after('.', last)  // gz
 
 echo '  too   many    spaces '->squish()   // too many spaces
-words = 'Hello, world!'->words()       // ['Hello', 'world']
+$words = 'Hello, world!'->words()       // ['Hello', 'world']
 echo '4242424242424242'->mask('*', keep_end: 4)
 ```
 
@@ -832,15 +832,15 @@ echo '4242424242424242'->mask('*', keep_end: 4)
 `->contains()`, `->starts_with()`, `->ends_with()`, `->index_of()` (the last match with `last`) and `->replace()` match case exactly. Pass `ignore_case` to match upper and lower case alike:
 
 ```kscript
-query = 'TEA'
+$query = 'TEA'
 echo 'Green tea'->contains($query, ignore_case) // true
 ```
 
 To check a webhook, work out the signature with `->hmac(key)` (SHA-256 by default, or `sha1` or `sha512`) and compare it with `@secure_equals()`, which takes the same time however much of the two matches:
 
 ```kscript
-body = '{"id": 1}'
-signature = $body->hmac('whsec_test')
+$body = '{"id": 1}'
+$signature = $body->hmac('whsec_test')
 echo @secure_equals($signature, $body->hmac('whsec_test')) // true
 ```
 
@@ -851,18 +851,18 @@ echo @secure_equals($signature, $body->hmac('whsec_test')) // true
 Lists compare as sets with `->difference(other)`, `->intersect(other)` and `->union(other)`. Each keeps the order of the first list, gives every item once and matches items with `==`, or by what `by:` gives for each:
 
 ```kscript
-left = [1, 2, 3, 4]->difference([2, 4])            // [1, 3]
-both = ['tea', 'milk']->union(['milk', 'sugar'])   // ['tea', 'milk', 'sugar']
-people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
-kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
+$left = [1, 2, 3, 4]->difference([2, 4])            // [1, 3]
+$both = ['tea', 'milk']->union(['milk', 'sugar'])   // ['tea', 'milk', 'sugar']
+$people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
+$kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
 ```
 
 `->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
 
 ```kscript
-counts = ['apple', 'avocado', 'banana']->count_by(fn(fruit) => $fruit->first()) // { a: 2, b: 1 }
-pairs = ['mon', 'tue', 'wed', 'thu']->window(2)  // [['mon', 'tue'], ['tue', 'wed'], ['wed', 'thu']]
-fixed = ['tea', 'tae', 'milk']->replace_at(1, 'juice') // ['tea', 'juice', 'milk']
+$counts = ['apple', 'avocado', 'banana']->count_by(fn(fruit) => $fruit->first()) // { a: 2, b: 1 }
+$pairs = ['mon', 'tue', 'wed', 'thu']->window(2)  // [['mon', 'tue'], ['tue', 'wed'], ['wed', 'thu']]
+$fixed = ['tea', 'tae', 'milk']->replace_at(1, 'juice') // ['tea', 'juice', 'milk']
 ```
 
 #### Most and least common: common
@@ -870,7 +870,7 @@ fixed = ['tea', 'tae', 'milk']->replace_at(1, 'juice') // ['tea', 'juice', 'milk
 `->common(count?, least, by?)` counts how often each item occurs and gives the items back in that order, each once. Without `least` the most common come first; with `least` the rarest do. `count` keeps only that many from the front, and without it you get every distinct item. Items that occur equally often stay in the order they first appear in the list, and each item comes back as it is, so numbers stay numbers:
 
 ```kscript
-basket = ['apple', 'pear', 'apple', 'fig', 'fig', 'apple']
+$basket = ['apple', 'pear', 'apple', 'fig', 'fig', 'apple']
 // apple occurs 3 times, fig 2 times, pear once.
 
 echo $basket->common()          // ['apple', 'fig', 'pear'] because that is most to least
@@ -883,25 +883,25 @@ echo $basket->common(least)     // ['pear', 'fig', 'apple'] because that is leas
 `by:` decides what counts as the same item. Here `'Tea'` and `'tea'` count together because both lower to `'tea'`, and the one that came first is the one you get back:
 
 ```kscript
-drinks = ['Tea', 'milk', 'tea']
+$drinks = ['Tea', 'milk', 'tea']
 echo $drinks->common(1, by: fn(drink) => $drink->lower()) // ['Tea'] because 'Tea' and 'tea' count as one, twice
 ```
 
 To multiply the three most common numbers together, take them with `->common(3)` and multiply with `->product()`:
 
 ```kscript
-readings = [12, 7, 12, 9, 7, 12, 3]
-top = $readings->common(3)   // [12, 7, 9] because 12 occurs 3 times, 7 twice, then 9 comes before 3
+$readings = [12, 7, 12, 9, 7, 12, 3]
+$top = $readings->common(3)   // [12, 7, 9] because 12 occurs 3 times, 7 twice, then 9 comes before 3
 echo $top->product()         // 756 because 12 * 7 * 9 is 756
 ```
 
 Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort(by:)` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
 
 ```kscript
-stock = { apples: 3, pears: 0, plums: 2 }
-empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
-order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
-renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
+$stock = { apples: 3, pears: 0, plums: 2 }
+$empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
+$order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
+$renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
 
 ### Converting between formats: convert
@@ -923,10 +923,10 @@ Data moves between formats all the time: an API answers in JSON, a settings file
 `from:` takes text, a text block such as a ```` ```yaml ```` or ```` ```csv ```` block, a `json` or `csv` value, or an HTTP response (its body):
 
 ````kscript
-order = '{"fruit": "apple", "count": 3}'->convert(from: json)
+$order = '{"fruit": "apple", "count": 3}'->convert(from: json)
 echo $order.count   // 3 because the json text is now a map with a count key
 
-settings = ```yaml
+$settings = ```yaml
 theme: dark
 size: 12
 ```
@@ -936,7 +936,7 @@ echo $settings->convert(from: yaml).size   // 12 because the yaml is read into a
 CSV has a header line by default, which names each row's keys. Write `not header` when every line is data, and each row is then a list of its cells:
 
 ````kscript
-prices = ```csv
+$prices = ```csv
 fruit,price
 apple,3
 plum,5
@@ -955,12 +955,12 @@ type Fruit {
   price: int
 }
 
-prices = ```csv
+$prices = ```csv
 fruit,price
 apple,3
 plum,5
 ```
-fruits = $prices->convert(from: csv, as: Fruit[])
+$fruits = $prices->convert(from: csv, as: Fruit[])
 echo $fruits[0].price + 1   // 4 because as: Fruit[] turned the '3' cell into the int 3
 ````
 
@@ -969,7 +969,7 @@ echo $fruits[0].price + 1   // 4 because as: Fruit[] turned the '3' cell into th
 `to:` writes any value: maps and lists as JSON or YAML, and a list of rows as CSV. `indented` spreads JSON over lines, and `headers:` picks and orders the CSV columns:
 
 ```kscript
-basket = [{ fruit: 'apple', count: 3 }, { fruit: 'plum', count: 5 }]
+$basket = [{ fruit: 'apple', count: 3 }, { fruit: 'plum', count: 5 }]
 
 echo $basket->convert(to: json)                       // [{"fruit":"apple","count":3},{"fruit":"plum","count":5}] on one line
 echo $basket->convert(to: json, indented)             // the same json, one key a line, for people to read
@@ -981,7 +981,7 @@ echo $basket->convert(to: csv, headers: ['count'])    // "count", then "3" and "
 Give `from:` and `to:` together to change one format into another without handling the values in between:
 
 ````kscript
-settings = ```yaml
+$settings = ```yaml
 theme: dark
 size: 12
 ```
@@ -993,7 +993,7 @@ echo $settings->convert(from: yaml, to: json)   // {"theme":"dark","size":12} be
 When you only read or only write, `->from(type: json)` and `->to(type: csv)` say the same thing in fewer words. They take the same options as `->convert()`:
 
 ```kscript
-order = '{"fruit": "apple"}'->from(type: json)
+$order = '{"fruit": "apple"}'->from(type: json)
 echo $order.fruit                        // 'apple' because ->from(type: json) is ->convert(from: json)
 echo [{ fruit: 'plum' }]->to(type: json) // [{"fruit":"plum"}] because ->to(type: json) is ->convert(to: json)
 ```
@@ -1009,7 +1009,7 @@ Data often arrives as text: one record per line, groups of lines separated by a 
 `->lines()` gives one text per line. `->blocks()` splits the text at blank lines instead, so each block is a group of lines. A single line break stays inside a block; only an empty line starts a new one:
 
 ````kscript
-pantry = ```text
+$pantry = ```text
 tea
 milk
 
@@ -1018,10 +1018,10 @@ sugar
 eggs
 ```
 
-shelves = $pantry->blocks()
+$shelves = $pantry->blocks()
 // ['tea\nmilk', 'flour\nsugar\neggs'] because the blank line after milk starts a second block
 
-counts = $shelves->map(.lines()->count())
+$counts = $shelves->map(.lines()->count())
 // [2, 3] because the first block has 2 lines and the second has 3
 ````
 
@@ -1032,7 +1032,7 @@ counts = $shelves->map(.lines()->count())
 When you already have a list, `->split(separator)` cuts it into lists wherever the separator item appears, and drops the separator. Give a value to match with `==`, or a check that is true for the separator:
 
 ```kscript
-lines = ['tea', 'milk', '', 'juice']
+$lines = ['tea', 'milk', '', 'juice']
 
 echo $lines->split('')             // [['tea', 'milk'], ['juice']] because '' is the separator
 echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] because the check is true for ''
@@ -1056,12 +1056,12 @@ echo 'price 2.50, qty 4'->numbers()           // [2.5, 4]
 `->grid()` turns lines of characters into rows of single characters, so `$grid[row][column]` is one character. Row 0 is the top line and column 0 the first character:
 
 ````kscript
-garden = ```text
+$garden = ```text
 #.#
 ..#
 ```
 
-plot = $garden->grid()
+$plot = $garden->grid()
 // [['#', '.', '#'], ['.', '.', '#']]
 echo $plot[0][1]   // '.' because row 0 is '#.#' and column 1 is its second character
 echo $plot[1][2]   // '#' because row 1 is '..#' and column 2 is its last character
@@ -1075,7 +1075,7 @@ echo $plot[1][2]   // '#' because row 1 is '..#' and column 2 is its last charac
 
 ```kscript
 echo [2, 3, 4]->product()                              // 24 because 2 * 3 * 4 is 24
-boxes = [{ width: 2, height: 5 }, { width: 3, height: 1 }]
+$boxes = [{ width: 2, height: 5 }, { width: 3, height: 1 }]
 echo $boxes->product(fn(box) => $box.width)            // 6 because 2 * 3 is 6
 echo [942, 945, 571]->product()                        // 508298490
 ```
@@ -1085,7 +1085,7 @@ echo [942, 945, 571]->product()                        // 508298490
 `->scan(fn(total, item), initial?)` works like `->reduce()` but keeps every total along the way, so you see how the result builds up. Without `initial`, the first item is the first total:
 
 ```kscript
-spending = [5, 2, 8, 1]
+$spending = [5, 2, 8, 1]
 echo $spending->scan(fn(total, amount) => $total + $amount)
 // [5, 7, 15, 16] because 5, then 5 + 2, then 7 + 8, then 15 + 1
 
@@ -1100,7 +1100,7 @@ echo $spending->scan(fn(total, amount) => $total - $amount, 20)
 Picking 2 from `['tea', 'milk', 'juice']` works like this: start with `tea` and pair it with each item after it (`milk`, then `juice`), then start with `milk` and pair it with each item after it (`juice`). `juice` has nothing after it, so there is nothing more. `['milk', 'tea']` never appears, because it is the same pick as `['tea', 'milk']`:
 
 ```kscript
-drinks = ['tea', 'milk', 'juice']
+$drinks = ['tea', 'milk', 'juice']
 
 echo $drinks->combinations(2)
 // [['tea', 'milk'], ['tea', 'juice'], ['milk', 'juice']] because 3 drinks give 3 ways to pick 2
@@ -1115,8 +1115,8 @@ echo $drinks->combinations(1)
 A common use is checking every pair, for example finding the two prices that add up to a total:
 
 ```kscript
-prices = [15, 40, 25, 60]
-pair = $prices->combinations(2)->find(fn(two) => $two->sum() == 65)
+$prices = [15, 40, 25, 60]
+$pair = $prices->combinations(2)->find(fn(two) => $two->sum() == 65)
 // [40, 25] because 15 + 40, 15 + 25 and 15 + 60 aren't 65, but 40 + 25 is
 ```
 
@@ -1140,7 +1140,7 @@ Combinations and permutations grow fast (10 items have 3,628,800 orderings), so 
 `->transpose()` turns rows into columns: the first item of every row becomes the first row, the second items the second row, and so on. Every row must be the same length:
 
 ```kscript
-scores = [
+$scores = [
   ['ada', 'bo'],
   [12, 9],
 ]
@@ -1152,7 +1152,7 @@ echo $scores->transpose()  // [['ada', 12], ['bo', 9]] because each column is no
 `->rotate(by)` moves every item `by` places towards the start, and the ones that fall off the front go on the end. A negative `by` turns the other way:
 
 ```kscript
-week = ['mon', 'tue', 'wed', 'thu']
+$week = ['mon', 'tue', 'wed', 'thu']
 echo $week->rotate(1)   // ['tue', 'wed', 'thu', 'mon'] because mon moves from the front to the end
 echo $week->rotate(-1)  // ['thu', 'mon', 'tue', 'wed'] because thu moves from the end to the front
 ```
@@ -1251,7 +1251,7 @@ try {
 
 ```kscript
 try {
-  data = @read_json($path)
+  $data = @read_json($path)
 } catch FileNotFound {
   echo "No file at {$path}, using defaults."
 } catch err {
@@ -1293,11 +1293,11 @@ type Directory {
   return $err.message
 }
 
-directory = Directory(fallback: 'guest')
+$directory = Directory(fallback: 'guest')
 echo $directory->lookup('owner')  // owner
 echo $directory->lookup('')       // guest
 
-empty = Directory(fallback: '')
+$empty = Directory(fallback: '')
 echo $empty->lookup('')           // A key is required
 ```
 
@@ -1320,7 +1320,7 @@ fn testing(arg1: number, arg2: number) {
 Use `throw Error(message: ..., value: ..., cause: ...)` to raise a generic error with extra data. The name before the parentheses sets the error type. Use `Error` for a generic error, a built-in type such as `Validation`, or a type you declare yourself. The named arguments become fields. `message:` sets the explanation and `cause:` holds the earlier error when you wrap one.
 
 ```kscript try
-age = -1
+$age = -1
 try {
   try {
     throw Validation "Age must be positive, got {$age}"
@@ -1360,7 +1360,7 @@ fn fetch_rates(attempt: int) {
   return { eur: 0.86 }
 }
 
-rates = @retry(3, @fetch_rates, backoff: 100ms)
+$rates = @retry(3, @fetch_rates, backoff: 100ms)
 echo $rates.eur
 ```
 
@@ -1434,9 +1434,9 @@ A name in `catch` or `throw` that is neither declared nor built in still works (
 
 ```kscript
 echo $config.app.name
-timeout = $config->get('http.timeout', 30) // a path, and a default when it isn't set
+$timeout = $config->get('http.timeout', 30) // a path, and a default when it isn't set
 if $config->has('features') => echo "{ $config.features->join(', ') }"
-key = $config->require('api.key') // stops with a clear message when it's missing
+$key = $config->require('api.key') // stops with a clear message when it's missing
 ```
 
 A setting that isn't there is `null`, so `$config.port ?? 8080` works. Names don't depend on case, so `$config.app.name` and `$config.APP.NAME` are the same setting. In the editor, hovering over `$config.app.name` shows its type, and Go to Definition opens the key in the file that supplies it, inside interpolated strings too.
@@ -1461,7 +1461,7 @@ Choose the environment with `kscript --env staging script.kscript` or `KSCRIPT_E
 ```kscript
 // config.kscript
 fn configure(environment: string) {
-  url = @env('DATABASE_URL', default: '')
+  $url = @env('DATABASE_URL', default: '')
   return {
     database: { connections: { main: $url->is_blank() ? {} : { url: $url } } }
     http: { timeout: $environment == 'production' ? 8s : 30s }
@@ -1500,7 +1500,7 @@ log "Import started"
 log(level: warn, category: 'payments', fields: { order: $order.id }) "Card declined for {$customer.name}"
 $log->info('Saved', { id: $id, size: $bytes })
 
-db = $log->named('db')->with({ host: $config.database.host })
+$db = $log->named('db')->with({ host: $config.database.host })
 $db->debug('Connected') // category db, with a host field
 if $log->is_enabled(debug) => $log->debug($everything->convert(to: json))
 
@@ -1624,8 +1624,8 @@ Using something from a package that isn't imported stops with `input is part of 
 ```kscript
 import KScript.Math
 
-key = @random_bytes(16)                        // 32 hex characters
-url_token = @random_bytes(16, format: base64url) // 22 characters
+$key = @random_bytes(16)                        // 32 hex characters
+$url_token = @random_bytes(16, format: base64url) // 22 characters
 ```
 
 ### Names of statements and arguments
@@ -1647,7 +1647,7 @@ Three kinds of name are not functions and stay bare: a controller (`Resource(to:
 
 In a page, `on-click` and the other handlers sit on HTML tags (`<button on-click="count += 1">`), so they keep HTML's hyphen. On KScript's own elements, such as `Button`, the argument is `on_click`.
 
-A name from before these rules is an error that says the new one (`'to' is now into.`), and `kscript check --fix` renames it. Letting a statement be assigned (`name = input "Name? "`) is not part of the language yet.
+A name from before these rules is an error that says the new one (`'to' is now into.`), and `kscript check --fix` renames it. Letting a statement be assigned (`$name = input "Name? "`) is not part of the language yet.
 
 ### Terminal output
 
@@ -1656,11 +1656,11 @@ KScript.Terminal prints the same way the `kscript` commands do, so a script's ou
 ```kscript
 import KScript.Terminal
 
-people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 9 }]
+$people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 9 }]
 heading "Report"
 detail(name: 'People') "{ $people->count() }"
 task(name: 'Adding up') {
-  total = 1 + 2
+  $total = 1 + 2
 }
 table(rows: $people)
 info "Wrote [report.txt]."
@@ -1688,7 +1688,7 @@ Work done in steps gets a progress bar. `progress(into: bar, total: n)` shows it
 ```kscript
 import KScript.Terminal
 
-files = ['a.csv', 'b.csv', 'c.csv']
+$files = ['a.csv', 'b.csv', 'c.csv']
 progress(into: bar, total: $files->count()) "Importing"
 for _file in $files {
   $bar->advance()
@@ -1708,12 +1708,12 @@ import KScript.AI
 echo "{ @llm('Write a haiku about XML.') }"
 
 // A prompt written as a template, with a system prompt.
-customer = { name: 'Ann' }
-message = 'My order is late arrived.'
+$customer = { name: 'Ann' }
+$message = 'My order is late arrived.'
 llm(into: reply, system: 'You answer customer emails politely and briefly.') "{$customer.name} wrote: {$message}"
 
 // Structured output: the answer is a map with these fields.
-report = 'The login page spins forever on Safari.'
+$report = 'The login page spins forever on Safari.'
 llm(into: ticket, schema: { category: 'bug|feature|question', urgency: 'int 1-5', summary: 'one line' }) "Triage this report: {$report}"
 echo "{$ticket.category} ({$ticket.urgency}): {$ticket.summary}"
 
@@ -1723,7 +1723,7 @@ fn order_status(id: int) => $id == 42 ? 'shipped' : 'unknown'
 llm(into: answer, tools: [@order_status]) "Where is order 42?"
 
 // A conversation that remembers what was said.
-chat = @chat('You are a patient maths tutor.')
+$chat = @chat('You are a patient maths tutor.')
 echo "{ $chat->ask('What is a prime number?') }"
 echo "{ $chat->ask('Is 91 one?') }"
 ```

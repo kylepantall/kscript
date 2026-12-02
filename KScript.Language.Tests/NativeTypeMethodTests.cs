@@ -31,10 +31,10 @@ namespace KScript.Language.Tests
             { KType.Uuid, $"u: uuid = {Uuid}\necho $u->‸", "convert" },
             { KType.Uuid, $"u = {Uuid}\necho $u->‸", "convert" },
             { KType.Email, "echo joan@example.com->‸", "count" },
-            { KType.Email, "e: email = joan@example.com\necho $e->‸", "count" },
-            { KType.Handle, "h: handle = @joan\necho $h->‸", "count" },
+            { KType.Email, "$e: email = joan@example.com\necho $e->‸", "count" },
+            { KType.Handle, "$h: handle = @joan\necho $h->‸", "count" },
             { KType.Regex, "echo /ab+/i->‸", "test" },
-            { KType.Regex, "r: regex = /ab+/\necho $r->‸", "match" },
+            { KType.Regex, "$r: regex = /ab+/\necho $r->‸", "match" },
         };
 
         [Theory]
@@ -57,11 +57,11 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u.‸", "version")]
-        [InlineData("e: email = joan@example.com\necho $e.‸", "local")]
-        [InlineData("e: email = joan@example.com\necho $e.‸", "domain")]
-        [InlineData("h: handle = @joan\necho $h.‸", "name")]
-        [InlineData("r: regex = /ab+/i\necho $r.‸", "flags")]
+        [InlineData("$u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u.‸", "version")]
+        [InlineData("$e: email = joan@example.com\necho $e.‸", "local")]
+        [InlineData("$e: email = joan@example.com\necho $e.‸", "domain")]
+        [InlineData("$h: handle = @joan\necho $h.‸", "name")]
+        [InlineData("$r: regex = /ab+/i\necho $r.‸", "flags")]
         public void Native_values_are_offered_their_fields_after_a_dot(string code, string field)
         {
             List<string> offered = MethodsAfter(code);
@@ -91,20 +91,20 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("echo 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f->upper()")]
         [InlineData("echo 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f->slice(0, 8)")]
-        [InlineData("u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u->starts_with('3f')")]
+        [InlineData("$u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u->starts_with('3f')")]
         [InlineData("echo joan@example.com->lower()")]
-        [InlineData("e: email = joan@example.com\necho $e->split('@')")]
-        [InlineData("h: handle = @joan\necho $h->count()")]
-        [InlineData("r: regex = /ab+/\necho $r->count()")]
+        [InlineData("$e: email = joan@example.com\necho $e->split('@')")]
+        [InlineData("$h: handle = @joan\necho $h->count()")]
+        [InlineData("$r: regex = /ab+/\necho $r->count()")]
         [InlineData("echo 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f->to_string()->to_date()")]
         public void String_methods_that_make_sense_are_clean(string code) => AssertClean(Analyze(code, "types.kscript"));
 
         [Theory]
         [InlineData("echo 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f->to_date()", "->to_date() works on strings, but this value is a uuid. Use ->to_string()->to_date() to work on its text.")]
-        [InlineData("u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u->to_number()", "->to_number() works on strings, but this value is declared as a uuid.")]
+        [InlineData("$u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u->to_number()", "->to_number() works on strings, but this value is declared as a uuid.")]
         [InlineData("echo joan@example.com->to_date()", "->to_date() works on strings, but this value is an email.")]
-        [InlineData("h: handle = @joan\necho $h->lower()", "->lower() works on strings, but this value is declared as a handle.")]
-        [InlineData("r: regex = /ab+/\necho $r->upper()", "->upper() works on strings, but this value is declared as a regex.")]
+        [InlineData("$h: handle = @joan\necho $h->lower()", "->lower() works on strings, but this value is declared as a handle.")]
+        [InlineData("$r: regex = /ab+/\necho $r->upper()", "->upper() works on strings, but this value is declared as a regex.")]
         public void String_methods_that_dont_make_sense_are_reported(string code, string message)
         {
             Diagnostic d = Assert.Single(Analyze(code, "types.kscript").Diagnostics);

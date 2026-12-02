@@ -24,8 +24,8 @@ describe(name: 'Whole numbers') {
       (-(2 ** 100) ~/ 3)->to_string(),
       same: '-422550200076076467165567735126'
     )
-    pence = 2 ** 100
-    pence %%= 1000
+    $pence = 2 ** 100
+    $pence %%= 1000
     expect($pence, same: 376)
   }
 

@@ -367,10 +367,10 @@ async function componentAndFieldCompletions(folder) {
   const { doc } = await open('typed-board.kscript', [
     'enum Mode { quiet, loud }',
     'type Board { mode: Mode }',
-    'label = "some text"',
-    'count = 3',
-    'row = { count: 1 }',
-    'row.count = $count',
+    '$label = "some text"',
+    '$count = 3',
+    '$row = { count: 1 }',
+    '$row.count = $count',
     'echo Board(mode: )',
   ].join('\n'));
   const inside = doc.positionAt(doc.getText().lastIndexOf('mode: ') + 'mode: '.length);
@@ -380,7 +380,7 @@ async function componentAndFieldCompletions(folder) {
     return labels.includes('quiet') && labels;
   }, 'enum field choices');
   assert.deepStrictEqual(choices.sort(), ['loud', 'quiet']);
-  const countAt = doc.positionAt(doc.getText().indexOf('row.count = $') + 'row.count = $'.length);
+  const countAt = doc.positionAt(doc.getText().indexOf('$row.count = $') + '$row.count = $'.length);
   const matching = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, countAt, '$');
   const variables = matching.items.map(i => i.label.label || i.label);
   assert.ok(variables.includes('count') && !variables.includes('label'), 'an inferred numeric field offers numeric variables');
@@ -395,7 +395,7 @@ async function highlightsFencedLanguages(folder) {
     ['html', '<article>Card</article>', [['article', /entity\.name\.tag\.html/]]],
     ['xml', '<book isbn="42" />', [['book', /entity\.name\.tag\.localname\.xml/], ['isbn', /attribute-name.*xml/]]],
     ['latex', '\\section{Title}', [['section', /support\.function\.section\.latex/]]],
-    ['kscript', 'count = 1', [['count', /variable\.other\.assignment\.kscript/]]],
+    ['kscript', '$count = 1', [['$count', /variable\.other\.assignment\.kscript/]]],
     ['css', '.card { color: red; }', [['color', /property-name\.css/]]],
     ['scss', '$accent: red;', [['$accent', /variable\.scss/]]],
     ['ks.css', '.card { padding: {@rem(24)}; }', [
@@ -406,7 +406,7 @@ async function highlightsFencedLanguages(folder) {
     ]],
   ];
   const source = cases.map(([tag, body], i) =>
-    ['sample_' + i + ' = ' + fence + tag, '  ' + body, '  ' + fence].join('\n')).join('\n');
+    ['$sample_' + i + ' = ' + fence + tag, '  ' + body, '  ' + fence].join('\n')).join('\n');
   const file = path.join(folder, 'highlight-fences.kscript');
   fs.writeFileSync(file, source + '\n');
   const doc = await vscode.workspace.openTextDocument(file);
@@ -426,13 +426,13 @@ async function formatsWholeFilesWithFences() {
   const before = [
     'count=1',
     '// kscript-fmt: off',
-    'raw = ' + fence + 'css', '  .raw{color:blue;}', '  ' + fence,
+    '$raw = ' + fence + 'css', '  .raw{color:blue;}', '  ' + fence,
     '// kscript-fmt: on',
-    'style = ' + fence + 'css', '  .card{color:red;}', '  ' + fence,
-    'guide = ' + fence + 'markdown', '  #  Title', '  ' + fence,
-    'example = ' + fence + 'kscript', '  value=1', '  ' + fence,
-    'plain = ' + fence + 'string', '  preserve   spaces', '  ' + fence,
-    'equation = ' + fence + 'latex', '  \\section{Math}', '  ' + fence,
+    '$style = ' + fence + 'css', '  .card{color:red;}', '  ' + fence,
+    '$guide = ' + fence + 'markdown', '  #  Title', '  ' + fence,
+    '$example = ' + fence + 'kscript', '  value=1', '  ' + fence,
+    '$plain = ' + fence + 'string', '  preserve   spaces', '  ' + fence,
+    '$equation = ' + fence + 'latex', '  \\section{Math}', '  ' + fence,
     '',
   ].join('\n');
   const doc = await vscode.workspace.openTextDocument({ language: 'kscript-code', content: before });

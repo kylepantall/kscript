@@ -231,8 +231,8 @@ namespace KScript.Language.Analysis
             {
                 Diagnostic d = result.Diagnostics[i];
                 string message = d.Message
-                    .Replace("assign with <let>, <set> or <do>.", "assign on a line of its own: x = 1.", StringComparison.Ordinal)
-                    .Replace("Assign with <set> or <do>.", "Assign on a line of its own: x += 1.", StringComparison.Ordinal);
+                    .Replace("assign with <let>, <set> or <do>.", "assign on a line of its own: $x = 1.", StringComparison.Ordinal)
+                    .Replace("Assign with <set> or <do>.", "Assign on a line of its own: $x += 1.", StringComparison.Ordinal);
                 message = ElementInAngles.Replace(message, m => catalog.GetElement(m.Groups[1].Value) != null ? m.Groups[1].Value : m.Value);
                 if (!ReferenceEquals(message, d.Message) && message != d.Message)
                 {

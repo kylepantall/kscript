@@ -5,18 +5,18 @@
 import KScript.IO
 import KScript.Test
 
-const readings = ```csv
+const $readings = ```csv
   387
   942
   ```
 
-const prices = ```csv
+const $prices = ```csv
   fruit,price
   apple,3
   plum,5
   ```
 
-const ragged = ```csv
+const $ragged = ```csv
   fruit,price
   apple,3
   plum
@@ -34,7 +34,7 @@ describe(name: 'csv text is not a file') {
 
   test(name: 'quoted text that is not csv') {
     expect_error(contains: 'it is malformed CSV near line 1.') {
-      broken: csv = 'a,"b'
+      $broken: csv = 'a,"b'
       echo $broken
     }
   }
@@ -102,7 +102,7 @@ describe(name: 'Mistakes reading cells') {
   }
 
   test(name: 'a bare row needs a value, and kscript check points to rows') {
-    messages = @check_script('csv-values.test.kscript')
+    $messages = @check_script('csv-values.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,
@@ -126,7 +126,7 @@ describe(name: 'Mistakes reading cells') {
 describe(name: 'Flags written with true or false') {
   test(name: 'header: false runs, and kscript check asks for not header') {
     expect($prices->cells(header: false)->count(), same: 3)
-    messages = @check_script('csv-values.test.kscript')
+    $messages = @check_script('csv-values.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,
@@ -137,7 +137,7 @@ describe(name: 'Flags written with true or false') {
 
 describe(name: 'kscript check reports the same mistakes') {
   test(name: 'the path and the quoted text') {
-    messages = @check_script('csv-values.test.kscript')
+    $messages = @check_script('csv-values.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,

@@ -25,34 +25,34 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_field_of_a_built_in_value_is_known_and_typed()
         {
-            AssertClean(Code("d = '2026-11-19'->to_date()\ny: int = $d.year\necho $y\n"));
-            AssertClean(Code("import KScript.IO\nf = @file('a.txt')\necho \"{ $f.name } { $f.size } { $f.exists }\"\n"));
+            AssertClean(Code("$d = '2026-11-19'->to_date()\n$y: int = $d.year\necho $y\n"));
+            AssertClean(Code("import KScript.IO\n$f = @file('a.txt')\necho \"{ $f.name } { $f.size } { $f.exists }\"\n"));
         }
 
         [Fact]
         public void Calling_a_field_says_to_drop_the_brackets_and_fixes_it()
         {
-            const string code = "d = '2026-11-19'->to_date()\necho $d->year()\n";
+            const string code = "$d = '2026-11-19'->to_date()\necho $d->year()\n";
             Diagnostic d = AssertSingle(Code(code), DiagnosticCodes.UnknownMethod);
             Assert.Contains("year is a field of a date, not a method", d.Message);
-            Assert.Equal("d = '2026-11-19'->to_date()\necho $d.year\n", Fixed(d, code));
+            Assert.Equal("$d = '2026-11-19'->to_date()\necho $d.year\n", Fixed(d, code));
         }
 
         [Fact]
         public void Reading_a_method_as_a_field_says_to_call_it()
         {
-            const string code = "d = '2026-11-19'->to_date()\necho $d.format\n";
+            const string code = "$d = '2026-11-19'->to_date()\necho $d.format\n";
             Diagnostic d = AssertSingle(Code(code), DiagnosticCodes.UnknownField);
             Assert.Contains("format is a method of a date, not a field", d.Message);
-            Assert.Equal("d = '2026-11-19'->to_date()\necho $d->format()\n", Fixed(d, code));
+            Assert.Equal("$d = '2026-11-19'->to_date()\necho $d->format()\n", Fixed(d, code));
         }
 
         [Theory]
         [InlineData("import KScript.Cache\necho $cache->put('a', 1)\n", "->put() is no longer part of KScript. Use ->set(key, value).", "import KScript.Cache\necho $cache->set('a', 1)\n")]
         [InlineData("import KScript.Cache\necho $cache->forget('a')\n", "Use ->remove(key).", "import KScript.Cache\necho $cache->remove('a')\n")]
         [InlineData("import KScript.Cache\necho $cache->flush()\n", "Use ->clear().", "import KScript.Cache\necho $cache->clear()\n")]
-        [InlineData("p: password = 'correct horse battery'\necho $p->strong()\n", "Use ->is_strong().", "p: password = 'correct horse battery'\necho $p->is_strong()\n")]
-        [InlineData("a: ip = '10.0.0.1'\necho $a->private()\n", "Read the field .is_private", "a: ip = '10.0.0.1'\necho $a.is_private\n")]
+        [InlineData("$p: password = 'correct horse battery'\necho $p->strong()\n", "Use ->is_strong().", "$p: password = 'correct horse battery'\necho $p->is_strong()\n")]
+        [InlineData("$a: ip = '10.0.0.1'\necho $a->private()\n", "Read the field .is_private", "$a: ip = '10.0.0.1'\necho $a.is_private\n")]
         public void A_renamed_method_says_what_to_write_and_fixes_it(string code, string message, string fixedCode)
         {
             Diagnostic d = AssertSingle(Code(code), DiagnosticCodes.UnknownMethod);
@@ -63,7 +63,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Fields_are_offered_after_a_dot()
         {
-            (string text, int offset) = WithCaret("d = '2026-11-19'->to_date()\necho $d.‸\n");
+            (string text, int offset) = WithCaret("$d = '2026-11-19'->to_date()\necho $d.‸\n");
             List<string> labels = Service.GetCompletions(Service.Analyze(text, "behaviour.kscript"), offset).Select(i => i.Label).ToList();
             Assert.Contains("year", labels);
             Assert.Contains("weekday", labels);
@@ -73,7 +73,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Hovering_a_field_shows_its_type_and_description()
         {
-            (string text, int offset) = WithCaret("d = '2026-11-19'->to_date()\necho $d.ye‸ar\n");
+            (string text, int offset) = WithCaret("$d = '2026-11-19'->to_date()\necho $d.ye‸ar\n");
             HoverResult hover = Service.GetHover(Service.Analyze(text, "behaviour.kscript"), offset);
             Assert.NotNull(hover);
             Assert.Contains("date.year", hover.Markdown);
@@ -102,15 +102,15 @@ namespace KScript.Language.Tests
         [InlineData("wait(duration: 2s)\n")]
         [InlineData("wait(duration: 1h30m)\n")]
         [InlineData("wait(duration: 0)\n")]
-        [InlineData("pause = 2s\nwait(duration: $pause)\n")]
+        [InlineData("$pause = 2s\nwait(duration: $pause)\n")]
         [InlineData("import KScript.Cache\n$cache->set('a', 1, ttl: 10m)\n")]
-        [InlineData("import KScript.Cache\nlimit = 90\n$cache->set('a', 1, ttl: $limit)\n")]
+        [InlineData("import KScript.Cache\n$limit = 90\n$cache->set('a', 1, ttl: $limit)\n")]
         public void KS6018_leaves_durations_and_values_worked_out_alone(string code) => AssertClean(Code(code));
 
         [Fact]
         public void A_duration_literal_is_a_duration()
         {
-            AssertClean(Code("d: duration = 1h30m\necho $d.minutes\n"));
+            AssertClean(Code("$d: duration = 1h30m\necho $d.minutes\n"));
         }
     }
 }

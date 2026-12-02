@@ -10,7 +10,7 @@ describe(name: 'Pages') {
   }
 
   test(name: 'a guest is sent from the account page to sign in') {
-    page = @visit('/account')
+    $page = @visit('/account')
     expect($page.path, equals: '/login')
     expect($page.status, same: 200)
   }
@@ -25,9 +25,9 @@ describe(name: 'Pages') {
       'correct-horse-battery-9',
       name: 'Ada'
     ))
-    page = @visit('/account')
+    $page = @visit('/account')
     expect($page.path, equals: '/account')
-    page = $page->fill('name', 'laptop')->submit('Make a token')
+    $page = $page->fill('name', 'laptop')->submit('Make a token')
     expect($page.text, contains: 'Your new token is')
     expect($page.text, contains: 'laptop, made')
   }
@@ -38,7 +38,7 @@ describe(name: 'Pages') {
       'correct-horse-battery-9',
       name: 'Bea'
     ))
-    page = @visit('/profile')->click('Show saved bio')
+    $page = @visit('/profile')->click('Show saved bio')
     expect($page.path, equals: '/profile')
     expect($page.text, contains: 'Saved bio:')
   }

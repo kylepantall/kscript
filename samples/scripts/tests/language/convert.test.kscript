@@ -5,14 +5,14 @@ type Fruit {
   price: int
 }
 
-const basket = [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]
+const $basket = [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]
 
-const settings = ```yaml
+const $settings = ```yaml
   theme: dark
   size: 12
   ```
 
-const prices = ```csv
+const $prices = ```csv
   fruit,price
   apple,3
   plum,5
@@ -20,7 +20,7 @@ const prices = ```csv
 
 describe(name: '->convert(from:) reads text') {
   test(name: 'json text becomes maps and lists') {
-    order = '{"fruit": "apple", "price": 3}'->convert(from: json)
+    $order = '{"fruit": "apple", "price": 3}'->convert(from: json)
     expect($order.price, same: 3)
   }
 
@@ -37,7 +37,7 @@ describe(name: '->convert(from:) reads text') {
   }
 
   test(name: 'as: checks the data and turns it into records') {
-    fruits = $prices->convert(from: csv, as: Fruit[])
+    $fruits = $prices->convert(from: csv, as: Fruit[])
     expect($fruits[0].price + 1, same: 4)
   }
 }
@@ -55,7 +55,7 @@ describe(name: '->convert(to:) writes a value') {
   }
 
   test(name: 'csv writes a csv value, with only the headers asked for') {
-    written = $basket->convert(to: csv, headers: ['price'])
+    $written = $basket->convert(to: csv, headers: ['price'])
     expect($written->type(), same: 'csv')
     expect($written->cells(column: 'price'), same: [3, 5])
   }

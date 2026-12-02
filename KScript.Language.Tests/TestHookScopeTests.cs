@@ -13,10 +13,10 @@ public class TestHookScopeTests
             describe(name: 'outer') {
               describe(name: 'inner') {
                 test(name: 'reads the prepared map') { echo $sample.key }
-                before_each { sample = { key: $label } }
+                before_each { $sample = { key: $label } }
                 after_each { echo $label }
               }
-              before_each { label = 'ready' }
+              before_each { $label = 'ready' }
             }
             """;
         var analysis = Analyze(code, "hooks.test.kscript");
@@ -24,7 +24,7 @@ public class TestHookScopeTests
         var service = new LanguageService();
         var use = code.IndexOf("$sample.key", StringComparison.Ordinal);
         var definition = Assert.Single(service.GetDefinition(analysis, use + 1));
-        Assert.Equal(code.IndexOf("sample = ", StringComparison.Ordinal), definition.Span.Start);
+        Assert.Equal(code.IndexOf("$sample = ", StringComparison.Ordinal), definition.Span.Start);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class TestHookScopeTests
     {
         const string code = """
             describe(name: 'first') {
-              before_each { label = 'ready' }
+              before_each { $label = 'ready' }
               test(name: 'reads the label') { echo $label }
               echo $label
             }
@@ -52,9 +52,9 @@ public class TestHookScopeTests
     public void ConditionallyRegisteredSetupIsOnlyGuaranteedAlongThatPath()
     {
         const string code = """
-            enabled = $args->count() > 0
+            $enabled = $args->count() > 0
             if $enabled {
-              before_each { label = 'ready' }
+              before_each { $label = 'ready' }
               test(name: 'registered together') { echo $label }
             }
             test(name: 'always registered') { echo $label }

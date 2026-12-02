@@ -168,7 +168,7 @@ namespace KScript.Language.Tests
                   fn render(): Component {
                     return ```html
                     <state name="count" value="0" />
-                    <button on-click="count += 1" live-use-tint>{$count}</button>
+                    <button on-click="$count += 1" live-use-tint>{$count}</button>
                     ```
                   }
                 }

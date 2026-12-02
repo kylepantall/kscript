@@ -44,23 +44,23 @@ A script runs from top to bottom, one statement per line. `//` starts a comment.
 
 ## Variables
 
-`name = value` declares a variable, and assigning to it again changes it. Values are numbers, text, true/false, lists, maps and functions. Read a variable with `$name`. In text, `$name` and `{ }` put a value in.
+`$name = value` declares a variable, and assigning to it again changes it. Values are numbers, text, true/false, lists, maps and functions. Read a variable with `$name`. In text, `$name` and `{ }` put a value in.
 
 ```kscript try
-name = 'Joan'
-age = 82
+$name = 'Joan'
+$age = 82
 echo "{ $name } is { $age }."
 
-age = $age + 1
+$age = $age + 1
 echo "Next year { $name } will be { $age }."
 ```
 
 After `=`, a value is an expression, so text needs quotes. `"Double quotes"` evaluate expressions within `{ }`, and `'single quotes'` keep the text exactly as written:
 
 ```kscript try
-name = 'Joan'
-greeting = "Hello { $name }, you are { 80 + 2 }."
-label = 'Curly { braces } stay as written, and so does C:\temp.'
+$name = 'Joan'
+$greeting = "Hello { $name }, you are { 80 + 2 }."
+$label = 'Curly { braces } stay as written, and so does C:\temp.'
 echo $greeting
 echo $label
 ```
@@ -70,7 +70,7 @@ echo $label
 Lists are written `[1, 2, 3]` and maps `{ name: 'Joan', age: 82 }`. Every value has methods, called with `->`.
 
 ```kscript try
-people = [
+$people = [
   { name: 'Joan', age: 82 },
   { name: 'Sam', age: 35 },
   { name: 'Ada', age: 36 }
@@ -85,7 +85,7 @@ echo "Over 35: { $people->filter(fn(p) => $p.age > 35)->map(.name) }"
 `fn(p) => $p.age` is a lambda: a small function you pass to a method. `|>` pipes a value into the next call, which reads well for longer chains:
 
 ```kscript try
-words = 'the quick brown fox jumps over the lazy dog'
+$words = 'the quick brown fox jumps over the lazy dog'
 echo "{ $words->split(' ') |> unique() |> sort() |> join(', ') }"
 ```
 
@@ -116,7 +116,7 @@ for n in 1..16 {
 `match` picks one arm. Each arm is `pattern => result`, with `_` for anything else:
 
 ```kscript try
-day = 'Sat'
+$day = 'Sat'
 match $day {
   'Sat', 'Sun' => echo "Weekend"
   _ => echo "Weekday"
@@ -182,10 +182,10 @@ echo "Hello, { $name }!"
 
 ## The .kscript format and XML
 
-Everything above can also be written as XML, which looks like HTML: `name = 'Joan'` is `<let name="name" value="'Joan'" />`, and `echo "Hi"` is `<echo>Hi</echo>`. Switch any example to **XML** to see it, or use the switch at the top of the page. XML scripts end in `.ks.xml`, and the two kinds can import each other.
+Everything above can also be written as XML, which looks like HTML: `$name = 'Joan'` is `<let name="name" value="'Joan'" />`, and `echo "Hi"` is `<echo>Hi</echo>`. Switch any example to **XML** to see it, or use the switch at the top of the page. XML scripts end in `.ks.xml`, and the two kinds can import each other.
 
 ```kscript try
-people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 35 }]
+$people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 35 }]
 for p in $people {
   if $p.age > 40 {
     echo "{ $p.name } is over 40"

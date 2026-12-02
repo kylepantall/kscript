@@ -42,7 +42,7 @@ public class CalendarDurationTests
     }
 
     [Theory]
-    [InlineData("x = 1mo\necho $x.hours", "counts calendar months")]
+    [InlineData("$x = 1mo\necho $x.hours", "counts calendar months")]
     [InlineData("echo 1y / 2", "needs a fixed length")]
     [InlineData("echo 1mo < 30d", "can't be put in order")]
     [InlineData("echo 1mo * 0.5", "isn't a whole number of months")]
@@ -54,7 +54,7 @@ public class CalendarDurationTests
     [Fact]
     public void Months_still_order_among_themselves_and_iso_keeps_them()
     {
-        Assert.Equal("true true P1Y2MT3H\n", Run("x: duration = '1y2mo3h'\necho \"{ 1mo < 1y } { 30m < 1h } { $x->iso() }\""));
-        Assert.Equal("1y2mo\n", Run("x: duration = 'P1Y2M'\necho $x"));
+        Assert.Equal("true true P1Y2MT3H\n", Run("$x: duration = '1y2mo3h'\necho \"{ 1mo < 1y } { 30m < 1h } { $x->iso() }\""));
+        Assert.Equal("1y2mo\n", Run("$x: duration = 'P1Y2M'\necho $x"));
     }
 }

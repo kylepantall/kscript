@@ -81,7 +81,7 @@ const diagnostics = new Promise((resolve) => {
   const untitledDiagnostics = new Promise((resolve) => {
     connection.onNotification('textDocument/publishDiagnostics', (p) => { if (p.uri === untitled) resolve(p.diagnostics); });
   });
-  connection.sendNotification('textDocument/didOpen', { textDocument: { uri: untitled, languageId: 'kscript-code', version: 1, text: "name = 'Joan'\necho \"Hello $nmae\"\n" } });
+  connection.sendNotification('textDocument/didOpen', { textDocument: { uri: untitled, languageId: 'kscript-code', version: 1, text: "$name = 'Joan'\necho \"Hello $nmae\"\n" } });
   const untitledProblems = await untitledDiagnostics;
   assert.ok(untitledProblems.some((d) => d.code === 'KS4001' && /Did you mean \$name/.test(d.message)), 'an untitled .kscript file is checked');
   assert.ok(untitledProblems.some((d) => d.code === 'KS6019' && d.severity === 1), 'unbraced interpolation is diagnosed as an error');

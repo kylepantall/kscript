@@ -51,14 +51,14 @@ namespace KScript.Language.Tests
 
         [Theory]
         // A file path is one value: its / never gets spaces, and its braces aren't a block.
-        [InlineData("lines = @read_lines(./data/input.txt)\n", "lines = @read_lines(./data/input.txt)\n")]
-        [InlineData("lines = @read_lines( ./data/input.txt )\n", "lines = @read_lines( ./data/input.txt )\n")]
-        [InlineData("p = ./data + 'input.txt'\n", "p = ./data + 'input.txt'\n")]
+        [InlineData("$lines = @read_lines(./data/input.txt)\n", "$lines = @read_lines(./data/input.txt)\n")]
+        [InlineData("$lines = @read_lines( ./data/input.txt )\n", "$lines = @read_lines( ./data/input.txt )\n")]
+        [InlineData("$p = ./data + 'input.txt'\n", "$p = ./data + 'input.txt'\n")]
         [InlineData("echo 10 / 2 + ./a.txt\n", "echo 10 / 2 + ./a.txt\n")]
-        [InlineData("rates = @read_json(../shared/rates.json)\n", "rates = @read_json(../shared/rates.json)\n")]
-        [InlineData("notes = @read_text(~/notes.md)\n", "notes = @read_text(~/notes.md)\n")]
-        [InlineData("day = @read_text(./days/day{ $n }.txt)\n", "day = @read_text(./days/day{ $n }.txt)\n")]
-        [InlineData("here = ./\n", "here = ./\n")]
+        [InlineData("$rates = @read_json(../shared/rates.json)\n", "$rates = @read_json(../shared/rates.json)\n")]
+        [InlineData("$notes = @read_text(~/notes.md)\n", "$notes = @read_text(~/notes.md)\n")]
+        [InlineData("$day = @read_text(./days/day{ $n }.txt)\n", "$day = @read_text(./days/day{ $n }.txt)\n")]
+        [InlineData("$here = ./\n", "$here = ./\n")]
         public void FilePathsStayAsWritten(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Fact]
@@ -76,12 +76,12 @@ namespace KScript.Language.Tests
         public void ALineEndingInARegexAfterAValueWordEndsTheStatement()
         {
             // The lexer, parser and formatter share one rule for where a regex starts: after or, return and the rest.
-            string formatted = Fmt("fn pick(y: any) {\n  x = $y or /re/\n  return /re/\n}\nz = 1\n");
-            Assert.Contains("  x = $y or /re/\n  return /re/\n", formatted);
-            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or"));
-            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = $y or /re/"));
+            string formatted = Fmt("fn pick(y: any) {\n  $x = $y or /re/\n  return /re/\n}\n$z = 1\n");
+            Assert.Contains("  $x = $y or /re/\n  return /re/\n", formatted);
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("$x = $y or"));
+            Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("$x = $y or /re/"));
             Assert.False(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("return /re/"));
-            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("x = 8 /"));
+            Assert.True(KScript.Syntax.Grammar.StatementLines.EndsWithContinuation("$x = 8 /"));
         }
 
         private static void AssertSame(string before, string after)
@@ -182,7 +182,7 @@ namespace KScript.Language.Tests
         public void ARegexAtTheEndOfALineDoesntContinueIt()
         {
             string code = Lines("type Sku with [string] {", "  pattern: /^[A-Z]{3}-\\d{4}$/", "  min: 1", "}",
-                "r = /a\\//", "x = 1", "half = $x /", "  2", "both = $x / 2 /", "  3", "f = fn() => [/a/, /b/]", "list = [", "  /a/", "]", "fn re() {", "  return /x/", "}", "y = 2");
+                "$r = /a\\//", "$x = 1", "$half = $x /", "  2", "$both = $x / 2 /", "  3", "$f = fn() => [/a/, /b/]", "$list = [", "  /a/", "]", "fn re() {", "  return /x/", "}", "$y = 2");
             Assert.Equal(code, Fmt(code));
             Assert.Equal(code, Fmt(code.Replace("\n  min: 1", "\n      min: 1")));
         }
@@ -190,16 +190,16 @@ namespace KScript.Language.Tests
         [Fact]
         public void IndentsContinuedCastsAndCompletesAnOptionalCastAtTheLineEnd()
         {
-            string input = Lines("a = $v as", "int", "b = $v", "as int?", "as = 1", "@next()");
-            Assert.Equal(Lines("a = $v as", "  int", "b = $v", "  as int?", "as = 1", "@next()"), Fmt(input));
+            string input = Lines("$a = $v as", "int", "$b = $v", "as int?", "$as = 1", "@next()");
+            Assert.Equal(Lines("$a = $v as", "  int", "$b = $v", "  as int?", "$as = 1", "@next()"), Fmt(input));
         }
 
         [Fact]
         public void IndentsBlocksByNesting()
         {
-            string input = "x = 1\nif $x > 0 {\n      for i in 1..3 {\necho $i\n}\n}\n";
+            string input = "$x = 1\nif $x > 0 {\n      for i in 1..3 {\necho $i\n}\n}\n";
             Assert.Equal(Lines(
-                "x = 1",
+                "$x = 1",
                 "if $x > 0 {",
                 "  for i in 1..3 {",
                 "    echo $i",
@@ -233,14 +233,14 @@ namespace KScript.Language.Tests
                 "for i in 1..3 {",
                 "  echo $i",
                 "}",
-                "a = 1",
-                "b = 2"), Fmt("for i in 1..3 { echo $i }\na = 1; b = 2;\n"));
+                "$a = 1",
+                "$b = 2"), Fmt("for i in 1..3 { echo $i }\n$a = 1; $b = 2;\n"));
         }
 
         [Fact]
         public void StatementPerLineOffKeepsLines()
         {
-            string input = "for i in 1..3 { echo $i }\na = 1; b = 2\n";
+            string input = "for i in 1..3 { echo $i }\n$a = 1; $b = 2\n";
             Assert.Equal(input, Fmt(input, Without(o => o.StatementPerLine = false)));
         }
 
@@ -266,23 +266,23 @@ namespace KScript.Language.Tests
         public void TidiesSpacing()
         {
             Assert.Equal(Lines(
-                "x = add(1, 2)",
-                "m = { a: 1, b: [1, 2] }",
-                "f = (t) => $t",
+                "$x = add(1, 2)",
+                "$m = { a: 1, b: [1, 2] }",
+                "$f = (t) => $t",
                 "if $x > 1 {",
                 "  echo $x // big",
-                "}"), Fmt("x=add(1 ,2)\nm = {a:1,b:[1,2]}\nf = (t)=>$t\nif $x > 1{\n  echo $x// big\n}\n"));
+                "}"), Fmt("x=add(1 ,2)\n$m = {a:1,b:[1,2]}\n$f = (t)=>$t\nif $x > 1{\n  echo $x// big\n}\n"));
         }
 
         [Fact]
         public void SpacesEveryAssignmentTheLexerReads()
         {
             Assert.Equal(Lines(
-                "seconds ~/= 60",
-                "hour %%= 24",
-                "total += 1",
-                "name ??= 'guest'",
-                "same = $a == $b"), Fmt("seconds~/=60\nhour%%=24\ntotal+=1\nname??='guest'\nsame=$a == $b\n"));
+                "$seconds ~/= 60",
+                "$hour %%= 24",
+                "$total += 1",
+                "$name ??= 'guest'",
+                "$same = $a == $b"), Fmt("$seconds~/=60\n$hour%%=24\n$total+=1\n$name??='guest'\nsame=$a == $b\n"));
         }
 
         [Fact]
@@ -296,21 +296,21 @@ namespace KScript.Language.Tests
                 "  status: draft|live",
                 "}",
                 "fn last(): int|null => null",
-                "x = 'a | b'"),
-                Fmt("fn find(id | slug: int | uuid) => $id\nfn send(to: email, (as: draft | live|template: Template)) => $to\nfn publish(as: draft | live = 'live') => $as\nmodel Post {\n  status: draft | live\n}\nfn last(): int | null => null\nx = 'a | b'\n"));
+                "$x = 'a | b'"),
+                Fmt("fn find(id | slug: int | uuid) => $id\nfn send(to: email, (as: draft | live|template: Template)) => $to\nfn publish(as: draft | live = 'live') => $as\nmodel Post {\n  status: draft | live\n}\nfn last(): int | null => null\n$x = 'a | b'\n"));
         }
 
         [Fact]
         public void SpacingOffKeepsLines()
         {
-            string input = "x=add(1 ,2)\nm = {a:1}\n";
+            string input = "x=add(1 ,2)\n$m = {a:1}\n";
             Assert.Equal(input, Fmt(input, Without(o => o.Spacing = false)));
         }
 
         [Fact]
         public void KeepsStringsExactly()
         {
-            string input = "echo \"a  ,b  {  }   ;  x=1\"\necho 'it''s  :  here'\ns = \"line one\n   line two\"\n";
+            string input = "echo \"a  ,b  {  }   ;  x=1\"\necho 'it''s  :  here'\n$s = \"line one\n   line two\"\n";
             string output = Fmt(input);
             Assert.Contains("\"a  ,b  {  }   ;  x=1\"", output);
             Assert.Contains("   line two\"", output);
@@ -333,27 +333,27 @@ namespace KScript.Language.Tests
         [Fact]
         public void CollapsesBlankLines()
         {
-            string input = "a = 1\n\n\n\nb = 2\nif yes {\n\necho 1\n\n}\n\n\n";
-            Assert.Equal("a = 1\n\nb = 2\nif yes {\n  echo 1\n}\n", Fmt(input));
-            Assert.Equal("a = 1\n\n\nb = 2\nif yes {\n  echo 1\n}\n", Fmt(input, new FormatOptions { MaxBlankLines = 2 }));
+            string input = "$a = 1\n\n\n\n$b = 2\nif yes {\n\necho 1\n\n}\n\n\n";
+            Assert.Equal("$a = 1\n\n$b = 2\nif yes {\n  echo 1\n}\n", Fmt(input));
+            Assert.Equal("$a = 1\n\n\n$b = 2\nif yes {\n  echo 1\n}\n", Fmt(input, new FormatOptions { MaxBlankLines = 2 }));
         }
 
         [Fact]
         public void TrimsTrailingWhitespaceAndEndsWithANewline()
         {
-            Assert.Equal("a = 1\nb = 2\n", Fmt("a = 1   \nb = 2"));
-            Assert.Equal("a = 1\nb = 2", Fmt("a = 1\nb = 2", Without(o => o.FinalNewline = false)));
-            Assert.Equal("a = 1   \n", Fmt("a = 1   \n", Without(o => o.TrimTrailingWhitespace = false)));
+            Assert.Equal("$a = 1\n$b = 2\n", Fmt("$a = 1   \n$b = 2"));
+            Assert.Equal("$a = 1\n$b = 2", Fmt("$a = 1\n$b = 2", Without(o => o.FinalNewline = false)));
+            Assert.Equal("$a = 1   \n", Fmt("$a = 1   \n", Without(o => o.TrimTrailingWhitespace = false)));
         }
 
         [Fact]
         public void IndentsContinuationLines()
         {
-            string input = "total = $a +\n$b\nlist = [1, 2]\n|> map((n) => $n * 2)\n";
+            string input = "$total = $a +\n$b\n$list = [1, 2]\n|> map((n) => $n * 2)\n";
             Assert.Equal(Lines(
-                "total = $a +",
+                "$total = $a +",
                 "  $b",
-                "list = [1, 2]",
+                "$list = [1, 2]",
                 "  |> map((n) => $n * 2)"), Fmt(input));
         }
 
@@ -421,13 +421,13 @@ namespace KScript.Language.Tests
         [Fact]
         public void IndentsArgumentListsAndArrays()
         {
-            string input = "x = call(\n1,\n2\n)\nlist = [\n1,\n2,\n]\n";
+            string input = "$x = call(\n1,\n2\n)\n$list = [\n1,\n2,\n]\n";
             Assert.Equal(Lines(
-                "x = call(",
+                "$x = call(",
                 "  1,",
                 "  2",
                 ")",
-                "list = [",
+                "$list = [",
                 "  1,",
                 "  2,",
                 "]"), Fmt(input));
@@ -436,9 +436,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void WrapsLongArgumentLists()
         {
-            string input = "x = call(\"" + new string('a', 50) + "\", \"" + new string('b', 50) + "\", \"" + new string('c', 30) + "\")\n";
+            string input = "$x = call(\"" + new string('a', 50) + "\", \"" + new string('b', 50) + "\", \"" + new string('c', 30) + "\")\n";
             string output = Fmt(input);
-            Assert.StartsWith("x = call(\n  \"aaa", output);
+            Assert.StartsWith("$x = call(\n  \"aaa", output);
             Assert.Contains("\n  \"" + new string('c', 30) + "\"\n)\n", output);
             Assert.Equal(input, Fmt(input, Without(o => o.WrapAttributes = false)));
         }
@@ -446,7 +446,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void LeavesMatchValuesOnTheirLine()
         {
-            string input = "label = match $n { 1 => \"one\", _ => \"many\" }\n";
+            string input = "$label = match $n { 1 => \"one\", _ => \"many\" }\n";
             Assert.Equal(input, Fmt(input));
         }
 
@@ -472,41 +472,41 @@ namespace KScript.Language.Tests
         [Fact]
         public void OffAndOnCommentsKeepARegion()
         {
-            string input = "a=1\n// kscript-fmt: off\nb   =   2\nif yes {   echo 1 }\n// kscript-fmt: on\nc=3\n";
+            string input = "a=1\n// kscript-fmt: off\n$b   =   2\nif yes {   echo 1 }\n// kscript-fmt: on\nc=3\n";
             Assert.Equal(Lines(
-                "a = 1",
+                "$a = 1",
                 "// kscript-fmt: off",
-                "b   =   2",
+                "$b   =   2",
                 "if yes {   echo 1 }",
                 "// kscript-fmt: on",
-                "c = 3"), Fmt(input));
+                "$c = 3"), Fmt(input));
         }
 
         [Fact]
         public void OffRegionEndsWithItsBlock()
         {
-            string input = "if yes {\n// kscript-fmt: off\nb   =   2\n}\nc=3\n";
+            string input = "if yes {\n// kscript-fmt: off\n$b   =   2\n}\nc=3\n";
             string output = Fmt(input);
-            Assert.Contains("\nb   =   2\n", output);
-            Assert.EndsWith("}\nc = 3\n", output);
+            Assert.Contains("\n$b   =   2\n", output);
+            Assert.EndsWith("}\n$c = 3\n", output);
         }
 
         [Fact]
         public void IgnoreCommentKeepsTheNextStatement()
         {
-            string input = "// kscript-fmt-ignore\ngrid = [1,0,\n        0,1]\nx=1\n";
+            string input = "// kscript-fmt-ignore\n$grid = [1,0,\n        0,1]\nx=1\n";
             Assert.Equal(Lines(
                 "// kscript-fmt-ignore",
-                "grid = [1,0,",
+                "$grid = [1,0,",
                 "        0,1]",
-                "x = 1"), Fmt(input));
+                "$x = 1"), Fmt(input));
         }
 
         [Fact]
         public void KeepsLineEndings()
         {
             Assert.Equal("if yes {\r\n  echo 1\r\n}\r\n", Fmt("if yes {\r\necho 1\r\n}\r\n"));
-            Assert.Equal("a = 1\r\n", Fmt("a = 1\n", new FormatOptions { EndOfLine = EndOfLine.CrLf }));
+            Assert.Equal("$a = 1\r\n", Fmt("$a = 1\n", new FormatOptions { EndOfLine = EndOfLine.CrLf }));
         }
 
         [Fact]
@@ -521,10 +521,10 @@ namespace KScript.Language.Tests
         public void TheMeaningCheckSpotsRealChanges()
         {
             Assert.False(CodeMeaning.Same(CodeParser.Parse("echo \"a b\"\n"), CodeParser.Parse("echo \"a  b\"\n"), out _));
-            Assert.False(CodeMeaning.Same(CodeParser.Parse("x = a b\n"), CodeParser.Parse("x = ab\n"), out _));
-            Assert.False(CodeMeaning.Same(CodeParser.Parse("a = 1\nb = 2\n"), CodeParser.Parse("a = 1\n"), out _));
+            Assert.False(CodeMeaning.Same(CodeParser.Parse("$x = a b\n"), CodeParser.Parse("$x = ab\n"), out _));
+            Assert.False(CodeMeaning.Same(CodeParser.Parse("$a = 1\n$b = 2\n"), CodeParser.Parse("$a = 1\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("// one\n"), CodeParser.Parse("// two\n"), out _));
-            Assert.True(CodeMeaning.Same(CodeParser.Parse("x=add(1 ,2)\n\n"), CodeParser.Parse("x = add(1, 2)\n"), out _));
+            Assert.True(CodeMeaning.Same(CodeParser.Parse("x=add(1 ,2)\n\n"), CodeParser.Parse("$x = add(1, 2)\n"), out _));
         }
 
         [Fact]
@@ -533,27 +533,27 @@ namespace KScript.Language.Tests
             // Escapes in strings, and a string before a comparison (not an assignment) on a block's line.
             Assert.Equal("if 'a\\' == $x {\n  echo \"q\\\"q\"\n}\n", Fmt("if 'a\\' == $x {\necho \"q\\\"q\"\n}\n"));
             // ??= is an assignment.
-            Assert.Equal("x ??= 1\n", Fmt("x??=1\n"));
+            Assert.Equal("$x ??= 1\n", Fmt("$x??=1\n"));
             // An = after echo is text, not an assignment.
             Assert.Equal("echo x=1\n", Fmt("echo x=1\n"));
             // A comment that opens and closes on one line.
-            Assert.Equal("x = 1 /* one */\n/* two\n   three */\n", Fmt("x = 1 /* one */\n/* two\n   three */\n"));
+            Assert.Equal("$x = 1 /* one */\n/* two\n   three */\n", Fmt("$x = 1 /* one */\n/* two\n   three */\n"));
             // With final_newline off, the file keeps its own ending (shrunk to max_blank_lines).
-            Assert.Equal("a = 1\n\n", Fmt("a = 1\n\n\n\n", Without(o => o.FinalNewline = false)));
+            Assert.Equal("$a = 1\n\n", Fmt("$a = 1\n\n\n\n", Without(o => o.FinalNewline = false)));
             // An explicit lf turns CRLF into LF.
-            Assert.Equal("a = 1\n", Fmt("a = 1\r\n", new FormatOptions { EndOfLine = EndOfLine.Lf }));
+            Assert.Equal("$a = 1\n", Fmt("$a = 1\r\n", new FormatOptions { EndOfLine = EndOfLine.Lf }));
             // Brackets inside a wrapped list stay with their item.
-            string input = "x = call(inner(1, 2), \"" + new string('a', 60) + "\", \"" + new string('b', 50) + "\")\n";
-            Assert.StartsWith("x = call(\n  inner(1, 2),\n", Fmt(input));
+            string input = "$x = call(inner(1, 2), \"" + new string('a', 60) + "\", \"" + new string('b', 50) + "\")\n";
+            Assert.StartsWith("$x = call(\n  inner(1, 2),\n", Fmt(input));
         }
 
         [Fact]
         public void IgnoreCommentSkipsBlankLinesAndComments()
         {
-            string input = "// kscript-fmt-ignore\n\n// why\ngrid = [1,0]\nx=1\n";
-            Assert.Equal("// kscript-fmt-ignore\n\n// why\ngrid = [1,0]\nx = 1\n", Fmt(input));
-            Assert.Equal("x = 1\n// kscript-fmt-ignore\n", Fmt("x=1\n// kscript-fmt-ignore\n"));
-            Assert.Equal("// kscript-fmt-ignore\n\ngrid = [1,0]\n", Fmt("// kscript-fmt-ignore\n   \ngrid = [1,0]\n"));
+            string input = "// kscript-fmt-ignore\n\n// why\n$grid = [1,0]\nx=1\n";
+            Assert.Equal("// kscript-fmt-ignore\n\n// why\n$grid = [1,0]\n$x = 1\n", Fmt(input));
+            Assert.Equal("$x = 1\n// kscript-fmt-ignore\n", Fmt("x=1\n// kscript-fmt-ignore\n"));
+            Assert.Equal("// kscript-fmt-ignore\n\n$grid = [1,0]\n", Fmt("// kscript-fmt-ignore\n   \n$grid = [1,0]\n"));
         }
 
         [Fact]
@@ -562,7 +562,7 @@ namespace KScript.Language.Tests
             CodeFormatter.Tamper = t => t.Replace("1", "2");
             try
             {
-                FormatResult result = Formatter.Format("x = 1\n", "test.kscript");
+                FormatResult result = Formatter.Format("$x = 1\n", "test.kscript");
                 Assert.False(result.Succeeded);
                 Assert.Equal("not formatted: tidying this file would change what it does (text changed at line 1). Please report it.", result.Error);
             }
@@ -576,7 +576,7 @@ namespace KScript.Language.Tests
         public void APartlyFormattedResultSaysWhy()
         {
             // Only the full rules' result is tampered with, so the layout-only pass is used, and the result says so.
-            CodeFormatter.Tamper = t => t.Contains("x = 1") ? t.Replace("1", "2") : t;
+            CodeFormatter.Tamper = t => t.Contains("$x = 1") ? t.Replace("1", "2") : t;
             try
             {
                 FormatResult result = Formatter.Format("x=1\n", "test.kscript");
@@ -656,11 +656,11 @@ namespace KScript.Language.Tests
                 Assert.False(CodeMeaning.Same(CodeParser.Parse(a), CodeParser.Parse(b), out string d));
                 return d;
             }
-            Assert.StartsWith("the result has an error", Diff("a = 1\n", "if yes {\n"));
+            Assert.StartsWith("the result has an error", Diff("$a = 1\n", "if yes {\n"));
             Assert.Equal("<if> became <while> at line 1", Diff("if yes {\n}\n", "while yes {\n}\n"));
             Assert.StartsWith("the attributes of", Diff("Text(size: 1) \"a\"\n", "Text(size: 1, wrap) \"a\"\n"));
             Assert.EndsWith("size changed at line 1", Diff("Text(size: 1) \"a\"\n", "Text(size: 2) \"a\"\n"));
-            Assert.Equal("a statement changed kind at line 1", Diff("// note\n", "x = 1\n"));
+            Assert.Equal("a statement changed kind at line 1", Diff("// note\n", "$x = 1\n"));
         }
 
         // ---- long lines: => bodies, chains, pipes and comments ---------------------------------------------------
@@ -673,9 +673,9 @@ namespace KScript.Language.Tests
                 "  @app_cache()->remember($key, $compute, ttl: $config.cache.ttl ?? '5m')"),
                 Fmt(Lines("fn cached(key, compute) => @app_cache()->remember($key, $compute, ttl: $config.cache.ttl ?? '5m')")));
             Assert.Equal(Lines(
-                "double = fn(x) =>",
+                "$double = fn(x) =>",
                 "  $x * 2 + $offset_that_has_a_long_name + $another_offset_with_a_long_name"),
-                Fmt(Lines("double = fn(x) => $x * 2 + $offset_that_has_a_long_name + $another_offset_with_a_long_name")));
+                Fmt(Lines("$double = fn(x) => $x * 2 + $offset_that_has_a_long_name + $another_offset_with_a_long_name")));
             // A lambda that is a call's only argument breaks after its => once nothing else fits.
             Assert.Equal(Lines(
                 "fn toggle_task(tasks, id) =>",
@@ -684,7 +684,7 @@ namespace KScript.Language.Tests
                 Fmt(Lines("fn toggle_task(tasks, id) => $tasks->map(fn(t) => $t.id == $id ? $t->set(key: 'done', value: not $t.done) : $t)")));
             // A short one stays, and so does a match case (its value can't go on the next line).
             Assert.Equal(Lines("fn twice(x) => $x * 2"), Fmt(Lines("fn twice(x) => $x * 2")));
-            string match = Lines("label = match $n { 1 => 'one, which is a long label for the number one', _ => 'many' }");
+            string match = Lines("$label = match $n { 1 => 'one, which is a long label for the number one', _ => 'many' }");
             Assert.Equal(match, Fmt(match, Without(o => o.WrapAttributes = false)));
             string input = Lines("fn cached(key, compute) => @app_cache()->remember($key, $compute, ttl: $config.cache.ttl)");
             Assert.Equal(input, Fmt(input, Without(o => { o.WrapBodies = false; o.WrapChains = false; o.WrapAttributes = false; })));
@@ -703,10 +703,10 @@ namespace KScript.Language.Tests
                 Fmt(Lines("fn dashboard(user) => @records()->where('owner', $user.id)->sortBy('changed')->filter(fn(r) => @can($user, 'view', $r))->take(20)")));
             // A short receiver keeps its first call; one call on a plain name is left for its arguments to wrap.
             Assert.Equal(Lines(
-                "x = $s->trim()",
+                "$x = $s->trim()",
                 "  ->replace('a long thing to find', 'a long thing to put in its place')",
                 "  ->upper()"),
-                Fmt(Lines("x = $s->trim()->replace('a long thing to find', 'a long thing to put in its place')->upper()")));
+                Fmt(Lines("$x = $s->trim()->replace('a long thing to find', 'a long thing to put in its place')->upper()")));
             Assert.Equal(Lines(
                 "$user->save(",
                 "  name: 'A person with a long name',",
@@ -716,7 +716,7 @@ namespace KScript.Language.Tests
                 Fmt(Lines("$user->save(name: 'A person with a long name', email: 'someone@example.com', team: 'kscript')")));
             // A call that is itself split over lines lines up under its chain.
             Assert.Equal(Lines(
-                "total = @orders()",
+                "$total = @orders()",
                 "  ->where('paid', true)",
                 "  ->where('shipped', false)",
                 "  ->sortBy('date')",
@@ -725,10 +725,10 @@ namespace KScript.Language.Tests
                 "  })",
                 "  ->sum()"),
                 Fmt(Lines(
-                "total = @orders()->where('paid', true)->where('shipped', false)->sortBy('date')->map(fn(o) => {",
+                "$total = @orders()->where('paid', true)->where('shipped', false)->sortBy('date')->map(fn(o) => {",
                 "  return $o.total + $o.shipping_cost_for_the_order_and_the_tax_on_it",
                 "})->sum()")));
-            string off = Lines("total = @orders()->where('paid', true)->sortBy('date')->map(fn(o) => $o.total)->sum()");
+            string off = Lines("$total = @orders()->where('paid', true)->sortBy('date')->map(fn(o) => $o.total)->sum()");
             Assert.Equal(off, Fmt(off, Without(o => { o.WrapChains = false; o.WrapAttributes = false; o.WrapBodies = false; })));
         }
 
@@ -736,11 +736,11 @@ namespace KScript.Language.Tests
         public void PutsEachStepOfALongPipeOnItsOwnLine()
         {
             Assert.Equal(Lines(
-                "names = $people",
+                "$names = $people",
                 "  |> filter(fn(p) => $p.age > 18)",
                 "  |> map(fn(p) => $p.name->upper())",
                 "  |> sort()"),
-                Fmt(Lines("names = $people |> filter(fn(p) => $p.age > 18) |> map(fn(p) => $p.name->upper()) |> sort()")));
+                Fmt(Lines("$names = $people |> filter(fn(p) => $p.age > 18) |> map(fn(p) => $p.name->upper()) |> sort()")));
             // Never in a block's head: the { has to stay on its line.
             string head = Lines("if $people |> filter(fn(p) => $p.age > 18) |> map(fn(p) => $p.name) |> contains('Ada') {", "  echo 'yes'", "}");
             Assert.Equal(head, Fmt(head, Without(o => { o.WrapAttributes = false; o.WrapBodies = false; })));
@@ -752,8 +752,8 @@ namespace KScript.Language.Tests
             Assert.Equal(Lines(
                 "// The app's cache. The store and time limit come from config/config.yaml, and",
                 "// cache.ttl says how long.",
-                "x = 1"),
-                Fmt(Lines("// The app's cache. The store and time limit come from config/config.yaml, and cache.ttl says how long.", "x = 1")));
+                "$x = 1"),
+                Fmt(Lines("// The app's cache. The store and time limit come from config/config.yaml, and cache.ttl says how long.", "$x = 1")));
             // In a doc comment, a tag's or list item's text hangs under it, so it stays one paragraph.
             Assert.Equal(Lines(
                 "  /// Loads the records for the dashboard, sorted by the date they were last",
@@ -785,15 +785,15 @@ namespace KScript.Language.Tests
                 "// kscript-fmt-ignore is not a reason to break a long line of comment text, either",
                 "fn sum(xs) => $xs");
             Assert.Equal(kept, Fmt(kept));
-            string comment = Lines("// " + string.Join(" ", Enumerable.Repeat("word", 30)), "x = 1");
+            string comment = Lines("// " + string.Join(" ", Enumerable.Repeat("word", 30)), "$x = 1");
             Assert.Equal(comment, Fmt(comment, Without(o => o.WrapComments = false)));
         }
 
         [Fact]
         public void TheMeaningCheckReadsABrokenCommentAsTheSameComment()
         {
-            Assert.True(CodeMeaning.Same(CodeParser.Parse("// one two three\nx = 1\n"), CodeParser.Parse("// one two\n// three\nx = 1\n"), out _));
-            Assert.False(CodeMeaning.Same(CodeParser.Parse("// one two three\nx = 1\n"), CodeParser.Parse("// one two\n// four\nx = 1\n"), out string d));
+            Assert.True(CodeMeaning.Same(CodeParser.Parse("// one two three\n$x = 1\n"), CodeParser.Parse("// one two\n// three\n$x = 1\n"), out _));
+            Assert.False(CodeMeaning.Same(CodeParser.Parse("// one two three\n$x = 1\n"), CodeParser.Parse("// one two\n// four\n$x = 1\n"), out string d));
             Assert.Equal("a comment changed at line 1", d);
         }
 
@@ -817,7 +817,7 @@ namespace KScript.Language.Tests
         public void WrapsALongStringOverAsManyLinesAsItNeeds()
         {
             string words = string.Join(" ", Enumerable.Range(1, 40).Select(i => "word" + i));
-            string result = Fmt(Lines("x = '" + words + "' |> upper()"), new FormatOptions { PrintWidth = 60, WrapChains = false });
+            string result = Fmt(Lines("$x = '" + words + "' |> upper()"), new FormatOptions { PrintWidth = 60, WrapChains = false });
             string[] lines = result.TrimEnd('\n').Split('\n');
             Assert.True(lines.Length > 4);
             Assert.All(lines, l => Assert.True(l.Length <= 60, l));
@@ -872,7 +872,7 @@ namespace KScript.Language.Tests
         {
             Assert.Equal(Lines(
                 "if true {",
-                "  q = ```sql",
+                "  $q = ```sql",
                 "    SELECT *",
                 "      FROM t",
                 "",
@@ -881,7 +881,7 @@ namespace KScript.Language.Tests
                 "  echo $q",
                 "}"), Fmt(Lines(
                 "if true {",
-                "q = ```sql",
+                "$q = ```sql",
                 "  SELECT *",
                 "    FROM t",
                 "",
@@ -890,8 +890,8 @@ namespace KScript.Language.Tests
                 "echo $q",
                 "}")));
             // Lines that can't move the whole way (tabs) leave the block as it is.
-            string tabs = Lines("if true {", "q = ```", "\tA", "```", "}");
-            Assert.Equal(Lines("if true {", "  q = ```", "\tA", "```", "}"), Fmt(tabs));
+            string tabs = Lines("if true {", "$q = ```", "\tA", "```", "}");
+            Assert.Equal(Lines("if true {", "  $q = ```", "\tA", "```", "}"), Fmt(tabs));
         }
 
         [Fact]

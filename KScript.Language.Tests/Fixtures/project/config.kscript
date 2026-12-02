@@ -1,6 +1,6 @@
 // Settings that come from the environment.
 fn configure(environment: string) {
-  testing = $environment == 'test'
+  $testing = $environment == 'test'
   return {
     database: {
       connections: {
