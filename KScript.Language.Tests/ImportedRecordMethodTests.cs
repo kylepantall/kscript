@@ -44,7 +44,7 @@ namespace KScript.Language.Tests
         {
             DocumentAnalysis a = Check("""
                 import "lib/notes.kscript" as notes
-                b = @notes.find('x', 1)
+                $b = @notes.find('x', 1)
                 echo $b.links[0]->address()
                 for link in $b.links {
                   echo $link->address()
@@ -78,7 +78,7 @@ namespace KScript.Language.Tests
         {
             DocumentAnalysis a = Check("""
                 import "lib/notes.kscript" as notes
-                b = @notes.find('x', 1)
+                $b = @notes.find('x', 1)
                 echo $b.links[0]->adress()
                 """);
             Assert.Contains(a.Diagnostics, d => d.Code == KScript.Syntax.DiagnosticCodes.UnknownMethod && d.Message.Contains("adress", StringComparison.Ordinal));

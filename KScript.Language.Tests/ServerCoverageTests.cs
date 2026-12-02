@@ -460,7 +460,7 @@ namespace KScript.Language.Tests
             files.Files[Path.Combine(root, "cart.kscript")] = "fn total(items) => $items->count()\nfn total_with_tax(items) => @total(items: $items) * 1.2\n";
             files.Files[Path.Combine(root, "page.html")] = "<p>total</p>";
             files.Files[Path.Combine(root, "notes.txt")] = "fn total() => 1";
-            files.Files[Path.Combine(other, "report.kscript")] = "const TOTAL_ROWS = 10\n";
+            files.Files[Path.Combine(other, "report.kscript")] = "const $TOTAL_ROWS = 10\n";
             JsonObject Search(int id, string query) => Req(id, "workspace/symbol", new JsonObject { ["query"] = query });
             JsonObject init = Req(1, "initialize", new JsonObject
             {

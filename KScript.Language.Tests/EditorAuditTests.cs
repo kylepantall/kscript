@@ -26,7 +26,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void RenameLeavesSingleQuotedTextAlone()
         {
-            (string text, int offset) = WithCaret(Lines("x = 1", "echo 'single $x'", "label = 'Write $x to use a variable.'", "echo \"{ $‸x } { $label }\""));
+            (string text, int offset) = WithCaret(Lines("$x = 1", "echo 'single $x'", "$label = 'Write $x to use a variable.'", "echo \"{ $‸x } { $label }\""));
             LanguageService service = new LanguageService(files: new MemoryFiles());
             DocumentAnalysis a = service.Analyze(text, At("quotes.kscript"));
 
@@ -38,11 +38,11 @@ namespace KScript.Language.Tests
             RenameResult rename = service.Rename(a, offset, "count");
             Assert.Null(rename.Error);
             Assert.Equal(
-                Lines("count = 1", "echo 'single $x'", "label = 'Write $x to use a variable.'", "echo \"{ $count } { $label }\""),
+                Lines("$count = 1", "echo 'single $x'", "$label = 'Write $x to use a variable.'", "echo \"{ $count } { $label }\""),
                 AnalyzerTests.Apply(text, rename.Changes));
         }
 
-        private const string Library = "/// Doubles.\nfn twice(n: number) => $n * 2\nconst limit = 3\nfn helper(a: number) => @twice($a)\n";
+        private const string Library = "/// Doubles.\nfn twice(n: number) => $n * 2\nconst $limit = 3\nfn helper(a: number) => @twice($a)\n";
 
         private const string Main =
             "import twice, limit from \"lib/m.kscript\"\nimport \"lib/m.kscript\" as m\n" +
@@ -65,7 +65,7 @@ namespace KScript.Language.Tests
 
             RenameResult rename = service.Rename(a, offset, "double");
             Assert.Null(rename.Error);
-            Assert.Equal("/// Doubles.\nfn double(n: number) => $n * 2\nconst limit = 3\nfn helper(a: number) => @double($a)\n", AnalyzerTests.Apply(text, rename.Changes));
+            Assert.Equal("/// Doubles.\nfn double(n: number) => $n * 2\nconst $limit = 3\nfn helper(a: number) => @double($a)\n", AnalyzerTests.Apply(text, rename.Changes));
             // The name in the import, the two calls, the call through the alias and the function passed as a value.
             Assert.Equal(new[] { "main.kscript:0:7", "main.kscript:2:36", "main.kscript:2:71", "main.kscript:2:9" }, Positions(rename));
             Assert.All(rename.OtherFiles, o => Assert.Equal(5, o.End.Character - o.Start.Character));
@@ -95,9 +95,9 @@ namespace KScript.Language.Tests
                 "  friend?: User",
                 "}",
                 "fn show(u: User, all: User[] = []): User => $u",
-                "users: User[] = [{ login: 'a' }]",
-                "w: User? = null",
-                "v = '{\"login\":\"x\"}'->convert(from: json, as: User)",
+                "$users: User[] = [{ login: 'a' }]",
+                "$w: User? = null",
+                "$v = '{\"login\":\"x\"}'->convert(from: json, as: User)",
                 "echo \"{ @show($v).login } { $users->count() } { $w } { User.fields->count() }\""));
             LanguageService service = new LanguageService(files: new MemoryFiles());
             DocumentAnalysis a = service.Analyze(text, At("types.kscript"));
@@ -108,8 +108,8 @@ namespace KScript.Language.Tests
             Assert.DoesNotContain("User", renamed);
             Assert.Contains("friend?: Person\n", renamed);
             Assert.Contains("fn show(u: Person, all: Person[] = []): Person => $u", renamed);
-            Assert.Contains("users: Person[] = ", renamed);
-            Assert.Contains("w: Person? = null", renamed);
+            Assert.Contains("$users: Person[] = ", renamed);
+            Assert.Contains("$w: Person? = null", renamed);
             Assert.Empty(service.Analyze(renamed, At("types.kscript")).Errors);
         }
 
@@ -131,14 +131,14 @@ namespace KScript.Language.Tests
         public void ABlockAfterSingleQuotedTextIsABlock()
         {
             Assert.Equal(
-                Lines("s = 'a'", "if $s == 'a' {", "  m = { a: 1 }", "  echo $m", "} else {", "  echo 'no'", "}", "for c in 'abc' {", "  echo $c", "}"),
-                Fmt(Lines("s = 'a'", "if $s == 'a' { m={a:1}; echo $m }", "else { echo 'no' }", "for c in 'abc' { echo $c }")));
+                Lines("$s = 'a'", "if $s == 'a' {", "  $m = { a: 1 }", "  echo $m", "} else {", "  echo 'no'", "}", "for c in 'abc' {", "  echo $c", "}"),
+                Fmt(Lines("$s = 'a'", "if $s == 'a' { $m={a:1}; echo $m }", "else { echo 'no' }", "for c in 'abc' { echo $c }")));
         }
 
         [Fact]
         public void AMatchUsedAsAValueIsKeptWhateverItsSubjectEndsWith()
         {
-            string text = Lines("x = [1]", "label = match $x->count() { 1 => 'one', _ => 'many' }", "other = match $x[0] { 1 => 'one', _ => 'many' }", "echo $label + $other");
+            string text = Lines("$x = [1]", "$label = match $x->count() { 1 => 'one', _ => 'many' }", "$other = match $x[0] { 1 => 'one', _ => 'many' }", "echo $label + $other");
             Assert.Equal(text, Fmt(text));
         }
 
@@ -146,8 +146,8 @@ namespace KScript.Language.Tests
         public void AStatementAfterAnAssignmentOnTheSameLineIsFormattedInOnePass()
         {
             Assert.Equal(
-                Lines("x = 5", "if $x > 3 {", "  echo 'gt'", "}", "echo 'after'"),
-                Fmt(Lines("x = 5; if $x > 3 { echo 'gt' }; echo 'after'")));
+                Lines("$x = 5", "if $x > 3 {", "  echo 'gt'", "}", "echo 'after'"),
+                Fmt(Lines("$x = 5; if $x > 3 { echo 'gt' }; echo 'after'")));
         }
 
         [Fact]
@@ -171,7 +171,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void WrappingACommentNeverStartsALineWithAListItem()
         {
-            string formatted = Fmt(Lines("// The total is the price times the quantity, and the result of that sum is then - if there is one - reduced.", "x = 1", "echo $x"));
+            string formatted = Fmt(Lines("// The total is the price times the quantity, and the result of that sum is then - if there is one - reduced.", "$x = 1", "echo $x"));
             Assert.DoesNotContain(formatted.Split('\n'), line => line.StartsWith("// - ", StringComparison.Ordinal));
         }
 
@@ -203,10 +203,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void RemovingAnUnusedVariableKeepsTheCallThatFilledIt()
         {
-            DocumentAnalysis a = Check(Lines("fn log_it(msg: string) {", "  echo $msg", "  return 1", "}", "r = @log_it('side effect')", "plain = 3"));
+            DocumentAnalysis a = Check(Lines("fn log_it(msg: string) {", "  echo $msg", "  return 1", "}", "$r = @log_it('side effect')", "$plain = 3"));
             Diagnostic call = Find(a, DiagnosticCodes.UnusedVariable, "r");
             Assert.DoesNotContain(call.Fixes, f => f.Title == "Remove $r");
-            Assert.Contains("}\n@log_it('side effect')\nplain = 3", Fix(a, call, "Remove $r and keep the call"));
+            Assert.Contains("}\n@log_it('side effect')\n$plain = 3", Fix(a, call, "Remove $r and keep the call"));
             // A plain value does nothing, so the whole line goes.
             Assert.EndsWith("@log_it('side effect')\n", Fix(a, Find(a, DiagnosticCodes.UnusedVariable, "plain"), "Remove $plain"));
         }
@@ -259,7 +259,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void SettingAFieldARecordDoesNotHaveIsReported()
         {
-            DocumentAnalysis a = Check(Lines("type T {", "  n: int", "}", "t = T({ n: 1 })", "t.n = 2", "t.zz = 3", "echo $t"));
+            DocumentAnalysis a = Check(Lines("type T {", "  n: int", "}", "$t = T({ n: 1 })", "$t.n = 2", "$t.zz = 3", "echo $t"));
             Diagnostic unknown = Assert.Single(a.Diagnostics, d => d.Code == DiagnosticCodes.UnknownField);
             Assert.Equal("zz", a.Source[unknown.Span]);
             Assert.Equal("T has no field 'zz'. Its fields are: n.", unknown.Message);
@@ -268,7 +268,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnUnexpectedEmojiIsReportedWhole()
         {
-            DocumentAnalysis a = Check(Lines("a = 1", "echo $a😀"));
+            DocumentAnalysis a = Check(Lines("$a = 1", "echo $a😀"));
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Message.StartsWith("Unexpected character", StringComparison.Ordinal));
             Assert.Equal("Unexpected character '😀'.", d.Message);
             Assert.Equal("😀", a.Source[d.Span]);
@@ -295,7 +295,7 @@ namespace KScript.Language.Tests
         public void StatementSnippetsAreTheFormsAScriptWrites()
         {
             LanguageService service = new LanguageService(files: new MemoryFiles());
-            (string text, int offset) = WithCaret("x = 1\n‸\n");
+            (string text, int offset) = WithCaret("$x = 1\n‸\n");
             DocumentAnalysis a = service.Analyze(text, At("snippets.kscript"));
             List<CompletionItem> items = service.GetCompletions(a, offset);
 
@@ -314,10 +314,10 @@ namespace KScript.Language.Tests
         public void NothingIsSuggestedAfterABareReferenceInDoubleQuotes()
         {
             LanguageService service = new LanguageService(files: new MemoryFiles());
-            (string text, int offset) = WithCaret(Lines("u = { login: 'k' }", "echo \"no braces $u.‸\"", "echo \"{ $u.login }\""));
+            (string text, int offset) = WithCaret(Lines("$u = { login: 'k' }", "echo \"no braces $u.‸\"", "echo \"{ $u.login }\""));
             Assert.Empty(service.GetCompletions(service.Analyze(text, At("bare.kscript")), offset));
 
-            (text, offset) = WithCaret(Lines("u = { login: 'k' }", "echo \"braces { $u.‸ }\""));
+            (text, offset) = WithCaret(Lines("$u = { login: 'k' }", "echo \"braces { $u.‸ }\""));
             Assert.Contains(service.GetCompletions(service.Analyze(text, At("bare.kscript")), offset), i => i.Label == "login");
         }
 
@@ -325,14 +325,14 @@ namespace KScript.Language.Tests
         public void TypesAreNamedBareInTheOutlineAndGetNoHint()
         {
             LanguageService service = new LanguageService(files: new MemoryFiles());
-            DocumentAnalysis a = service.Analyze(Lines("enum Size { small, large }", "type User {", "  login: string", "}", "count = [1]->count()", "echo \"{ $count } { Size.small } { User.fields }\""), At("outline.kscript"));
+            DocumentAnalysis a = service.Analyze(Lines("enum Size { small, large }", "type User {", "  login: string", "}", "$count = [1]->count()", "echo \"{ $count } { Size.small } { User.fields }\""), At("outline.kscript"));
             List<string> names = service.GetOutline(a).Select(o => o.Name).ToList();
             Assert.Contains("User", names);
             Assert.Contains("Size", names);
             Assert.Contains("$count", names);
             Assert.DoesNotContain(names, n => n is "$User" or "$Size");
 
-            int typesEnd = a.Source.Text.IndexOf("count =", StringComparison.Ordinal);
+            int typesEnd = a.Source.Text.IndexOf("$count =", StringComparison.Ordinal);
             Assert.DoesNotContain(service.GetInlayHints(a), h => h.Offset < typesEnd);
         }
 

@@ -43,8 +43,8 @@ public sealed class LoopbackJsonTests
                 import KScript.Net
                 fn exchange(stream) {
                   $stream->send({ text: 'café' })
-                  first = $stream->read()
-                  second = $stream->read()
+                  $first = $stream->read()
+                  $second = $stream->read()
                   return $first.first + $second.second
                 }
                 fn use_connection(connection) => $connection->transaction(@exchange)

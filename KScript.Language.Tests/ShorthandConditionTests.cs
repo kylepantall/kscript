@@ -320,7 +320,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ConvertingToXmlWritesTheShorthand()
         {
-            ConversionResult r = ScriptConverter.Convert("n = 5\nif $n > 3 {\n  echo \"big\"\n} elif $n gt 1 {\n  echo \"mid\"\n}\nwhile $n lt 3 {\n  break\n}\nmatch $n {\n  5 => {\n    echo \"five\"\n  }\n}\n", "a.kscript");
+            ConversionResult r = ScriptConverter.Convert("$n = 5\nif $n > 3 {\n  echo \"big\"\n} elif $n gt 1 {\n  echo \"mid\"\n}\nwhile $n lt 3 {\n  break\n}\nmatch $n {\n  5 => {\n    echo \"five\"\n  }\n}\n", "a.kscript");
             Assert.Contains("<if $n > 3>", r.Text);
             Assert.Contains("<elif $n gt 1>", r.Text);
             Assert.Contains("<while $n lt 3>", r.Text);
@@ -331,7 +331,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ConvertingToXmlFallsBackToTestWhenTheShorthandWouldNotReadBack()
         {
-            ConversionResult r = ScriptConverter.Convert("name = 'x'\nif $name == 'Tom & Jerry' {\n  echo \"yes\"\n}\n", "a.kscript");
+            ConversionResult r = ScriptConverter.Convert("$name = 'x'\nif $name == 'Tom & Jerry' {\n  echo \"yes\"\n}\n", "a.kscript");
             Assert.Contains("<if test=\"$name == 'Tom &amp; Jerry'\">", r.Text);
         }
 

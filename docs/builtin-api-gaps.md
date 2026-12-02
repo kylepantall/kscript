@@ -23,8 +23,8 @@ This document tracks the built-in API work and the contracts that guided it. The
 Return structured route records for the current project. A page can filter these records for navigation, and a test can assert that a path is registered.
 
 ```text
-pages = @routes(kind: page)
-post = $pages->find(fn(entry) => $entry.path == '/posts/{slug}')
+$pages = @routes(kind: page)
+$post = $pages->find(fn(entry) => $entry.path == '/posts/{slug}')
 echo $post.parameters                  // ['slug']
 ```
 

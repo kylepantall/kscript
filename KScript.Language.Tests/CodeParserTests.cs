@@ -71,12 +71,12 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("n = 3", "kscript { do \"n = 3\" }")]
-        [InlineData("const config = { debug: false }", "kscript { let(name: config, value: { debug: false }, const: yes) }")]
-        [InlineData("count: int = '4'", "kscript { let(name: count, type: int, value: '4') }")]
-        [InlineData("point.x = 3", "kscript { do \"point.x = 3\" }")]
-        [InlineData("list[0] += 1", "kscript { do \"list[0] += 1\" }")]
-        [InlineData("total += $price * 2", "kscript { do \"total += $price * 2\" }")]
+        [InlineData("$n = 3", "kscript { do \"$n = 3\" }")]
+        [InlineData("const $config = { debug: false }", "kscript { let(name: config, value: { debug: false }, const: yes) }")]
+        [InlineData("$count: int = '4'", "kscript { let(name: count, type: int, value: '4') }")]
+        [InlineData("$point.x = 3", "kscript { do \"$point.x = 3\" }")]
+        [InlineData("$list[0] += 1", "kscript { do \"$list[0] += 1\" }")]
+        [InlineData("$total += $price * 2", "kscript { do \"$total += $price * 2\" }")]
         [InlineData("$x += 1; @greet('Hi')", "kscript { do \"$x += 1\"; do \"@greet('Hi')\" }")]
         [InlineData("echo \"Hello, $name!\"", "kscript { echo \"Hello, $name!\" }")]
         [InlineData("echo $list[1]", "kscript { echo(value: $list[1]) }")]
@@ -94,13 +94,13 @@ namespace KScript.Language.Tests
         [InlineData("input(into: name) \"Name: \"", "kscript { input(into: name) \"Name:\" }")]
         [InlineData("move(from: $a, to: \"x, y\")", "kscript { move(from: $a, to: x, y) }")]
         [InlineData("Row(gap: 8, wrap) { Text \"Hi\" }", "kscript { Row(gap: 8, wrap: yes) { Text \"Hi\" } }")]
-        [InlineData("Button(on_click: \"n = $n + 1\") \"Add\"", "kscript { Button(on_click: n = $n + 1) \"Add\" }")]
+        [InlineData("Button(on_click: \"$n = $n + 1\") \"Add\"", "kscript { Button(on_click: $n = $n + 1) \"Add\" }")]
         [InlineData("type User { login: string; id: int }", "kscript { type(name: User) { field(name: login, type: string); field(name: id, type: int) } }")]
         [InlineData("type User(fields: \"login: string\", extra: error)", "kscript { type(name: User, fields: login: string, extra: error) }")]
         [InlineData("type Repo {\n  stars: int from stargazers_count\n  owner from \"owner.login\"\n  tags?: string[] = []\n  label => $name + '!'\n}",
             "kscript { type(name: Repo) { field(name: stars, type: int, from: stargazers_count); field(name: owner, from: owner.login); field(name: tags?, type: string[], default: []); field(name: label, value: $name + '!') } }")]
         [InlineData("type(name: T, fields: \"a\")", "kscript { type(name: T, fields: a) }")]
-        [InlineData("type = 3", "kscript { do \"type = 3\" }")]
+        [InlineData("$type = 3", "kscript { do \"$type = 3\" }")]
         [InlineData("type\t T { a }", "kscript { type(name: T) { field(name: a) } }")]
         [InlineData("type", "kscript { type }")]
         [InlineData("type  ", "kscript { type }")]
@@ -140,7 +140,7 @@ namespace KScript.Language.Tests
         // The first => outside brackets ends the condition; the statement after it is the if's one child.
         [InlineData("if $continue => @method_call()", "kscript { if(test: $continue) { do \"@method_call()\" } }")]
         [InlineData("if $n>2=>echo 'big'", "kscript { if(test: $n>2) { echo(value: 'big') } }")]
-        [InlineData("if $n > 2\t=>\tcount += 1", "kscript { if(test: $n > 2) { do \"count += 1\" } }")]
+        [InlineData("if $n > 2\t=>\t$count += 1", "kscript { if(test: $n > 2) { do \"$count += 1\" } }")]
         // => inside brackets, after fn(...) or after catch belongs to the condition.
         [InlineData("if $names->any(fn(name) => $name == 'ada') => echo 'found'", "kscript { if(test: $names->any(fn(name) => $name == 'ada')) { echo(value: 'found') } }")]
         [InlineData("if fn() => true => echo 'odd'", "kscript { if(test: fn() => true) { echo(value: 'odd') } }")]
@@ -178,21 +178,21 @@ namespace KScript.Language.Tests
         [Fact]
         public void ExpressionsContinueOverLines()
         {
-            MarkupElement root = Root("names = $people\n  |> filter(fn(p) => $p.age >= 18)\n  |> map(fn(p) => $p.name)\nm = {\n  a: 1,\n  b: 2\n}\nt = $a and\n  $b");
+            MarkupElement root = Root("$names = $people\n  |> filter(fn(p) => $p.age >= 18)\n  |> map(fn(p) => $p.name)\n$m = {\n  a: 1,\n  b: 2\n}\n$t = $a and\n  $b");
             List<MarkupElement> lets = root.ChildElements.ToList();
             Assert.All(lets, l => Assert.Equal("do", l.Name));
             Assert.Equal(3, lets.Count);
             Assert.EndsWith("|> map(fn(p) => $p.name)", lets[0].SingleText.Value);
-            Assert.Equal("m = {\n  a: 1,\n  b: 2\n}", lets[1].SingleText.Value);
-            Assert.Equal("t = $a and\n  $b", lets[2].SingleText.Value);
+            Assert.Equal("$m = {\n  a: 1,\n  b: 2\n}", lets[1].SingleText.Value);
+            Assert.Equal("$t = $a and\n  $b", lets[2].SingleText.Value);
         }
 
         [Fact]
         public void CastsContinueOnEitherSideOfAsAndKeepTheNextStatementSeparate()
         {
-            var root = Root("a = $value as /* type */\n  int\nb = $value\n  as\tint\nas = 1\nc = as\n@next()\nd = $value as int?\n@next()");
-            Assert.Equal(new[] { "a = $value as /* type */\n  int", "b = $value\n  as\tint", "as = 1", "c = as",
-                "@next()", "d = $value as int?", "@next()" }, root.ChildElements.Select(e => e.SingleText.Value));
+            var root = Root("$a = $value as /* type */\n  int\n$b = $value\n  as\tint\n$as = 1\n$c = as\n@next()\n$d = $value as int?\n@next()");
+            Assert.Equal(new[] { "$a = $value as /* type */\n  int", "$b = $value\n  as\tint", "$as = 1", "$c = as",
+                "@next()", "$d = $value as int?", "@next()" }, root.ChildElements.Select(e => e.SingleText.Value));
         }
 
         [Fact]
@@ -205,7 +205,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void CommentsAndDocComments()
         {
-            MarkupElement root = Root("// a comment\n/* block\ncomment */\n/// Doubles a number.\n/// Twice as big.\nfn double(x) => $x * 2 // trailing\nconst s = 'a // not a comment'");
+            MarkupElement root = Root("// a comment\n/* block\ncomment */\n/// Doubles a number.\n/// Twice as big.\nfn double(x) => $x * 2 // trailing\nconst $s = 'a // not a comment'");
             MarkupElement fn = root.ChildElements.First();
             Assert.Equal("Doubles a number.\nTwice as big.", fn.GetAttributeValue("description"));
             Assert.Equal("$x * 2", fn.GetAttributeValue("value"));
@@ -215,10 +215,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void AttributeAndTextPositionsPointIntoTheFile()
         {
-            const string text = "total = $price * 2\necho \"Hi \\\"{$name}\\\"\"";
+            const string text = "$total = $price * 2\necho \"Hi \\\"{$name}\\\"\"";
             MarkupElement root = Root(text);
             MarkupText value = root.ChildElements.First().SingleText;
-            Assert.Equal("total = $price * 2", text.Substring(value.Content.SourceSpan.Start, value.Content.SourceSpan.Length));
+            Assert.Equal("$total = $price * 2", text.Substring(value.Content.SourceSpan.Start, value.Content.SourceSpan.Length));
 
             MarkupText echo = root.ChildElements.Last().SingleText;
             Assert.Equal("Hi \"{$name}\"", echo.Value);
@@ -259,7 +259,7 @@ namespace KScript.Language.Tests
         [InlineData("else { }", "KS3007")]
         [InlineData("break continue", "KS1001")]
         [InlineData("for x { }", "KS3005")]
-        [InlineData("let x = 1", "KS3002")]
+        [InlineData("let $x = 1", "KS3002")]
         [InlineData("type T { 3 }", "KS1001")]
         [InlineData("type T {\n  3\n  a\n}", "KS1001")]
         [InlineData("type T { 3; a }", "KS1001")]
@@ -283,7 +283,7 @@ namespace KScript.Language.Tests
         {
             Assert.True(MarkupParser.IsCodePath("a/b/code.kscript"));
             Assert.False(MarkupParser.IsCodePath("a/b/code.ks.xml"));
-            Assert.Equal(SourceSyntax.Code, MarkupParser.Parse(new Syntax.Text.SourceText("x = 1"), DocumentKind.Script, "x.kscript").Syntax);
+            Assert.Equal(SourceSyntax.Code, MarkupParser.Parse(new Syntax.Text.SourceText("$x = 1"), DocumentKind.Script, "x.kscript").Syntax);
             Assert.Equal(SourceSyntax.Xml, MarkupParser.Parse(new Syntax.Text.SourceText("<kscript/>"), DocumentKind.Script, "x.ks.xml").Syntax);
         }
 
@@ -331,11 +331,11 @@ namespace KScript.Language.Tests
         [Fact]
         public void OneAssignmentDeclaresThenChanges()
         {
-            AssertNoDiagnostics("total = 0\nfor i in 0..3 {\n  total += $i\n  last = $i\n  echo $last\n}\necho $total");
+            AssertNoDiagnostics("$total = 0\nfor i in 0..3 {\n  $total += $i\n  $last = $i\n  echo $last\n}\necho $total");
 
-            DocumentAnalysis a = Analyzer.Analyze("for i in 0..3 {\n  tmp = $i\n}\necho $tmp\ncount += 1\nconst k = 1\nk = 2", "test.kscript");
+            DocumentAnalysis a = Analyzer.Analyze("for i in 0..3 {\n  $tmp = $i\n}\necho $tmp\n$count += 1\nconst $k = 1\n$k = 2", "test.kscript");
             Assert.Contains(a.Diagnostics, d => d.Code == "KS4001" && d.Message.Contains("$tmp"));
-            Assert.Contains(a.Diagnostics, d => d.Code == "KS4002" && d.Message.Contains("count = ..."));
+            Assert.Contains(a.Diagnostics, d => d.Code == "KS4002" && d.Message.Contains("$count = ..."));
             Assert.Contains(a.Diagnostics, d => d.Code == "KS4003");
         }
 
@@ -348,7 +348,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void KeepsCommentsAndBlankLines()
         {
-            MarkupElement root = Root("// one\nx = 1\n\n/* two */\ny = 2 // three");
+            MarkupElement root = Root("// one\n$x = 1\n\n/* two */\n$y = 2 // three");
             Assert.Equal(new[] { "one", "two", "three" }, root.Children.OfType<MarkupComment>().Select(c => c.Text));
             Assert.Contains(root.Children.OfType<MarkupText>(), t => t.IsWhitespace && t.Value.Count(c => c == '\n') >= 2);
         }
@@ -357,34 +357,34 @@ namespace KScript.Language.Tests
         public void BlockCommentsAtALinesEndDontEndTheStatement()
         {
             // After an operator, the statement goes on past the comment to the next line.
-            Assert.Equal("kscript { do \"x = 1 + /* tax */\n  2\" }", Shape(Root("x = 1 + /* tax */\n  2")));
-            Assert.Equal("kscript { do \"x = /* soon */ /* really */\n  1\" }", Shape(Root("x = /* soon */ /* really */\n  1")));
+            Assert.Equal("kscript { do \"$x = 1 + /* tax */\n  2\" }", Shape(Root("$x = 1 + /* tax */\n  2")));
+            Assert.Equal("kscript { do \"$x = /* soon */ /* really */\n  1\" }", Shape(Root("$x = /* soon */ /* really */\n  1")));
             // Otherwise the comment is its own, after the statement.
-            MarkupElement root = Root("x = 1 /* one */\ny = 2");
-            Assert.Equal("kscript { do \"x = 1\"; do \"y = 2\" }", Shape(root));
+            MarkupElement root = Root("$x = 1 /* one */\n$y = 2");
+            Assert.Equal("kscript { do \"$x = 1\"; do \"$y = 2\" }", Shape(root));
             Assert.Equal("one", Assert.Single(root.Children.OfType<MarkupComment>()).Text.Trim());
 
-            Assert.Contains(CodeParser.Parse("x = 1 /* never closed").Diagnostics, d => d.Message.Contains("missing its closing */"));
+            Assert.Contains(CodeParser.Parse("$x = 1 /* never closed").Diagnostics, d => d.Message.Contains("missing its closing */"));
             // A stray */ with no /* is just text: the line ends in an operator-like character and goes on...
-            Assert.Single(CodeParser.Parse("x = 2 */\n  3").RootElements.Single().ChildElements);
+            Assert.Single(CodeParser.Parse("$x = 2 */\n  3").RootElements.Single().ChildElements);
             // ...unless the next line can only be a new statement, which leaves this one unfinished.
-            Assert.Equal(2, CodeParser.Parse("x = 2 */\ny = 3").RootElements.Single().ChildElements.Count());
+            Assert.Equal(2, CodeParser.Parse("$x = 2 */\n$y = 3").RootElements.Single().ChildElements.Count());
         }
 
         [Fact]
         public void BlockCommentsSurviveWritingCodeBackOut()
         {
-            string code = ScriptConverter.ToCode(CodeParser.Parse("/* one line */\nx = 1\n/* first\n\nlast */\ny = 2\n")).Text;
-            Assert.Equal("/* one line */\nx = 1\n/*\n  first\n\n  last\n*/\ny = 2\n", code);
+            string code = ScriptConverter.ToCode(CodeParser.Parse("/* one line */\n$x = 1\n/* first\n\nlast */\n$y = 2\n")).Text;
+            Assert.Equal("/* one line */\n$x = 1\n/*\n  first\n\n  last\n*/\n$y = 2\n", code);
         }
 
         [Fact]
         public void AnalyzerChecksCodeFiles()
         {
-            DocumentAnalysis ok = Analyzer.Analyze("x = 2\necho \"{ $x * 2 }\"", "test.kscript");
+            DocumentAnalysis ok = Analyzer.Analyze("$x = 2\necho \"{ $x * 2 }\"", "test.kscript");
             Assert.Empty(ok.Diagnostics);
 
-            const string text = "x = 2\necho \"{ $x + $y }\"";
+            const string text = "$x = 2\necho \"{ $x + $y }\"";
             DocumentAnalysis bad = Analyzer.Analyze(text, "test.kscript");
             Diagnostic d = Assert.Single(bad.Diagnostics);
             Assert.Equal("KS4001", d.Code);
@@ -408,15 +408,15 @@ namespace KScript.Language.Tests
         public void TypesInCodeFilesGetTheSameChecksAndCompletion()
         {
             const string types = "enum Size { s, m }\ntype Repo {\n  name: string\n  stars: int from stargazers_count\n  size: Size = 's'\n}\n";
-            AssertNoDiagnostics(types + "r = Repo({ name: 'k', stargazers_count: 1 })\necho \"{$r.name} { $r.stars }\"");
+            AssertNoDiagnostics(types + "$r = Repo({ name: 'k', stargazers_count: 1 })\necho \"{$r.name} { $r.stars }\"");
 
-            DocumentAnalysis bad = Analyzer.Analyze(types + "r = Repo({})\necho $r.stras\ntype T { a: Nope }", "test.kscript");
+            DocumentAnalysis bad = Analyzer.Analyze(types + "$r = Repo({})\necho $r.stras\ntype T { a: Nope }", "test.kscript");
             Assert.Contains(bad.Diagnostics, d => d.Code == "KS5010" && d.Message.Contains("stars"));
             Diagnostic nope = Assert.Single(bad.Diagnostics, d => d.Message.Contains("Nope"));
-            Assert.Equal("Nope", (types + "r = Repo({})\necho $r.stras\ntype T { a: Nope }").Substring(nope.Span.Start, nope.Span.Length));
+            Assert.Equal("Nope", (types + "$r = Repo({})\necho $r.stras\ntype T { a: Nope }").Substring(nope.Span.Start, nope.Span.Length));
 
             var service = new LanguageService();
-            (string text, int offset) = TestHelpers.WithCaret(types + "r = Repo({})\necho \"{ $r.‸ }\"");
+            (string text, int offset) = TestHelpers.WithCaret(types + "$r = Repo({})\necho \"{ $r.‸ }\"");
             Assert.Contains(service.GetCompletions(service.Analyze(text, "test.kscript"), offset), i => i.Label == "stars");
             (text, offset) = TestHelpers.WithCaret(types + "type T { a: ‸ }");
             Assert.Contains(service.GetCompletions(service.Analyze(text, "test.kscript"), offset), i => i.Label == "Size");

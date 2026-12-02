@@ -6,11 +6,11 @@ unless: db is none
 // settings in kscript.test.json instead.
 fn configure(environment: string) {
   if $environment == 'test' => return {}
-  url = @env('DATABASE_URL', default: '')
+  $url = @env('DATABASE_URL', default: '')
 {{#if db is sqlite}}
-  main = $url->is_blank() ? {} : { url: $url }
+  $main = $url->is_blank() ? {} : { url: $url }
 {{else}}
-  main = $url->is_blank()
+  $main = $url->is_blank()
     ? { host: @env('DB_HOST', default: 'localhost'), password: @env('DB_PASSWORD', default: 'secret') }
     : { url: $url }
 {{/if}}

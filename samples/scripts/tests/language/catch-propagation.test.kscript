@@ -16,19 +16,19 @@ type StatusProbe {
 
 test(name: 'a null fallback logs once and the original error reaches the caller') {
   log_provider(type: 'memory', replace: true)
-  probe = StatusProbe()
+  $probe = StatusProbe()
   expect_error(type: Network, as: original) {
     $probe->read(null)
   }
   expect($original['code'], same: 'denied')
   expect($original.message, same: 'The desktop refused this request')
-  entries = $log->entries()
+  $entries = $log->entries()
   expect($entries->count(), same: 1)
   expect($entries[0].message, same: $original.message)
 }
 
 test(name: 'false, zero and empty text are valid recovery values') {
-  probe = StatusProbe()
+  $probe = StatusProbe()
   expect($probe->read(false), same: false)
   expect($probe->read(0), same: 0)
   expect($probe->read(''), same: '')
@@ -36,19 +36,19 @@ test(name: 'false, zero and empty text are valid recovery values') {
 
 test(name: 'a caller can recover locally and continue') {
   log_provider(type: 'memory', replace: true)
-  probe = StatusProbe()
-  status = 'starting'
+  $probe = StatusProbe()
+  $status = 'starting'
   try {
     $probe->read(null)
   } catch Network {
-    status = 'offline'
+    $status = 'offline'
   }
   expect($status, same: 'offline')
 }
 
 test(name: 'a conditional rethrow reaches the type only when the fallback is blank') {
-  with_fallback = Directory(fallback: 'guest')
-  without_fallback = Directory(fallback: ' ')
+  $with_fallback = Directory(fallback: 'guest')
+  $without_fallback = Directory(fallback: ' ')
   expect($without_fallback->lookup('member'), same: 'member')
   expect($with_fallback->lookup(''), same: 'guest')
   expect($without_fallback->lookup(''), same: 'A key is required')

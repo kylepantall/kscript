@@ -59,8 +59,8 @@ namespace KScript.Language.Tests
         {
             Write("kscript.json", "{}");
             Write("main.kscript", "echo \"hi\"");
-            Write("a/b/c/d/e/f/g/h/i/j/deep.kscript", "x = 1");
-            Write("a/b/c/d/e/f/g/h/shallow.kscript", "x = 1");
+            Write("a/b/c/d/e/f/g/h/i/j/deep.kscript", "$x = 1");
+            Write("a/b/c/d/e/f/g/h/shallow.kscript", "$x = 1");
 
             List<string> labels = ImportLabels("main.kscript");
             Assert.Contains("a/b/c/d/e/f/g/h/shallow.kscript", labels);
@@ -72,7 +72,7 @@ namespace KScript.Language.Tests
         {
             Write("kscript.json", "{}");
             Write("main.kscript", "echo \"hi\"");
-            for (int i = 0; i < 320; i++) Write($"many/s{i:D3}.kscript", "x = 1");
+            for (int i = 0; i < 320; i++) Write($"many/s{i:D3}.kscript", "$x = 1");
 
             List<string> labels = ImportLabels("main.kscript");
             Assert.Contains("many/s000.kscript", labels);

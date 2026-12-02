@@ -105,7 +105,7 @@ namespace KScript.Language.Tests
             fn old(tasks) => @add_task($tasks, title: 'a')
 
             enum Size { small, large }
-            const limit = 3
+            const $limit = 3
 
             /// A task.
             type Task(extra: keep) {

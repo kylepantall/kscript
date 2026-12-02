@@ -19,8 +19,8 @@ public class MoneyExchangeRateTests
     public void TheSmallestExactDecimalRateCanBeUsed()
     {
         const string code = """
-            balance: money = 'GBP 0'
-            incoming: money = 'USD 10000000000000000000000000000'
+            $balance: money = 'GBP 0'
+            $incoming: money = 'USD 10000000000000000000000000000'
             echo $balance->add($incoming, rate: 0.0000000000000000000000000001)
             """;
         Assert.Equal("GBP 1.00", Run(code));
@@ -28,7 +28,7 @@ public class MoneyExchangeRateTests
 
     [Theory]
     [InlineData("echo GBP999999999999999999999999999.99", "Syntax")]
-    [InlineData("balance: money = 'GBP 999999999999999999999999999.99'", "Type")]
+    [InlineData("$balance: money = 'GBP 999999999999999999999999999.99'", "Type")]
     [InlineData("echo GBP1000000000000000000000000000->add(EUR0.01, rate: 1)", "Math")]
     public void MoneyRefusesToSilentlyDropMinorUnits(string code, string errorType)
     {
@@ -46,8 +46,8 @@ public class MoneyExchangeRateTests
     public void AConvertedDebitCanCancelALargeBalanceBeforeCheckingTheResultRange()
     {
         const string code = """
-            balance: money = 'GBP 79228162514264337593543950335'
-            debit: money = 'EUR -39614081257132168796771975168'
+            $balance: money = 'GBP 79228162514264337593543950335'
+            $debit: money = 'EUR -39614081257132168796771975168'
             echo $balance->add($debit, rate: 2)
             """;
         Assert.Equal("GBP -1.00", Run(code));
@@ -63,7 +63,7 @@ public class MoneyExchangeRateTests
     [InlineData("{ EUR: 1, eur: 2 }")]
     public void InvalidExchangeTablesFailWhenBindingTheMoneyValue(string table)
     {
-        var error = Assert.Throws<KScriptException>(() => Run($"amount: money(rates: {table}) = 'GBP 1'\necho $amount"));
+        var error = Assert.Throws<KScriptException>(() => Run($"$amount: money(rates: {table}) = 'GBP 1'\necho $amount"));
         Assert.Equal("Type", error.Type);
         Assert.Contains("rate", error.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -74,7 +74,7 @@ public class MoneyExchangeRateTests
     [InlineData("GBP 2", "1.5")]
     public void AnInvalidInlineRateFailsEvenWithAUsableStoredRate(string incoming, string rate)
     {
-        string code = $"balance: money(rates: {{ USD: 0.75 }}) = 'GBP 1'\nother: money = '{incoming}'\necho $balance->add($other, rate: {rate})";
+        string code = $"$balance: money(rates: {{ USD: 0.75 }}) = 'GBP 1'\n$other: money = '{incoming}'\necho $balance->add($other, rate: {rate})";
         Assert.Equal("Argument", Assert.Throws<KScriptException>(() => Run(code)).Type);
     }
 
@@ -84,7 +84,7 @@ public class MoneyExchangeRateTests
     [InlineData("$balance > $euro")]
     public void StoredRatesDoNotImplicitlyConvertOtherOperators(string expression)
     {
-        string code = $"balance: money(rates: {{ EUR: 0.8 }}) = 'GBP 1'\neuro: money = 'EUR 1'\necho {expression}";
+        string code = $"$balance: money(rates: {{ EUR: 0.8 }}) = 'GBP 1'\n$euro: money = 'EUR 1'\necho {expression}";
         Assert.Equal("Type", Assert.Throws<KScriptException>(() => Run(code)).Type);
     }
 
@@ -109,9 +109,9 @@ public class MoneyExchangeRateTests
     {
         const string code = """
             type InvoiceBalance with [money(rates: { eur: 0.8, USD: 0.75 })] {}
-            balance: InvoiceBalance = 'GBP 1'
-            euro: money = 'EUR 2'
-            dollar: money = 'USD 1'
+            $balance: InvoiceBalance = 'GBP 1'
+            $euro: money = 'EUR 2'
+            $dollar: money = 'USD 1'
             echo $balance + $euro + $dollar
             """;
         Assert.Equal("GBP 3.35", Run(code));
@@ -126,9 +126,9 @@ public class MoneyExchangeRateTests
             File.WriteAllText(Path.Combine(project, "kscript.json"), """{"types":{"money":{"rates":{"EUR":0.80,"USD":0.75}}}}""");
             const string declarations = """
                 fn credit(balance: money, amount: money) => $balance->add($amount)
-                standard: money = 'GBP 1'
-                override_quote: money(rates: { EUR: 0.5 }) = 'GBP 1'
-                unquoted: money(rates: {}) = 'GBP 1'
+                $standard: money = 'GBP 1'
+                $override_quote: money(rates: { EUR: 0.5 }) = 'GBP 1'
+                $unquoted: money(rates: {}) = 'GBP 1'
                 """;
             string RunWith(string statement) => Run(declarations + "\n" + statement, project);
             Assert.Equal("GBP 1.80", RunWith("echo @credit($standard, 'EUR 1')"));

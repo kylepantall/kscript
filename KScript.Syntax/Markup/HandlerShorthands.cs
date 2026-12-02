@@ -242,10 +242,17 @@ namespace KScript.Syntax.Markup
                 else
                 {
                     string source = handler.Substring(node.Span.Start, node.Span.Length);
-                    // The field is assigned without its $ or $. (open = ...); a value keeps it.
+                    // The field is assigned as a variable ($open = ...), so $.open is written $open; a value is kept as written.
                     bool target = slot == "field" && text.Length == 0;
-                    int skip = target ? (source.StartsWith("$.", StringComparison.Ordinal) ? 2 : source.StartsWith('$') ? 1 : 0) : 0;
-                    Add(source[skip..], node.Span.Start + skip);
+                    if (target && source.StartsWith("$.", StringComparison.Ordinal))
+                    {
+                        Add("$", node.Span.Start);
+                        Add(source[2..], node.Span.Start + 2);
+                    }
+                    else
+                    {
+                        Add(source, node.Span.Start);
+                    }
                 }
                 i = close + 1;
             }

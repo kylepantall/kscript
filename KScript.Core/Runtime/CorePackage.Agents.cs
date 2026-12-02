@@ -11,8 +11,8 @@ namespace KScript.Runtime
         private static void RegisterAgentNotes(PackageBuilder p)
         {
             p.AgentNotes(
-                ("list->push", new AgentNotes(pitfall: "Returns a new list and leaves the old one alone: write items = $items->push($x).")),
-                ("map->set", new AgentNotes(pitfall: "Returns a new map: write person = $person->set('age', 3).")),
+                ("list->push", new AgentNotes(pitfall: "Returns a new list and leaves the old one alone: write $items = $items->push($x).")),
+                ("map->set", new AgentNotes(pitfall: "Returns a new map: write $person = $person->set('age', 3).")),
                 ("list->each", new AgentNotes(prefer: "for item in $list { } for statements; ->each(fn) only calls fn and returns the list.")),
                 ("list->sort", new AgentNotes(pitfall: "fn(a, b) returns a number (negative, 0, positive), not a bool.", prefer: "->sort(by: fn(p) => $p.age) to sort by a key.")),
                 ("list->count", new AgentNotes(prefer: "->count(); there is no ->length(), .length property or len().")),
@@ -22,7 +22,7 @@ namespace KScript.Runtime
                 ("date->format", new AgentNotes(pitfall: ".NET patterns: 'yyyy-MM-dd HH:mm' (MM is the month, mm the minutes).")),
                 ("@range", new AgentNotes(pitfall: "The end is left out: @range(1, 11) is 1 to 10. So is 1..11.")),
                 ("any->convert", new AgentNotes(prefer: "$text->convert(from: json, as: Type) to check the shape and get a typed record.")),
-                ("string->to_number", new AgentNotes(prefer: "n: int = $text when a bad value should stop with a clear error; ->to_number(0) gives the default instead.")));
+                ("string->to_number", new AgentNotes(prefer: "$n: int = $text when a bad value should stop with a clear error; ->to_number(0) gives the default instead.")));
         }
     }
 }

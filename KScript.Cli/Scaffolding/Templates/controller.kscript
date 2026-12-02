@@ -75,7 +75,7 @@ fn store(json: map) {
 {{#if model}}
 /// PUT or PATCH /{{ url }}/:id: changes one with the JSON body.
 fn update(id: int, json: map) {
-  {{ model | snake }} = {{ model }}->find_or_fail($id)
+  ${{ model | snake }} = {{ model }}->find_or_fail($id)
   ${{ model | snake }}->update($json)
   return ${{ model | snake }}
 }

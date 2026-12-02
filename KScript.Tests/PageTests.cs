@@ -366,7 +366,7 @@ public class PageSiteTests
                 fn load(props: map) => { text: $props.title->trim() }
                 fn heading(title: string) => $title->upper()
                 """),
-            ("callbacks.kscript", "fn mark(status: map, data: map) { status.text = $data.text }"),
+            ("callbacks.kscript", "fn mark(status: map, data: map) { $status.text = $data.text }"),
             ("index.html", """
                 <import path="callbacks.kscript" />
                 <let name="status" value="{}" />
@@ -638,7 +638,7 @@ public class PageLiveTests
         Assert.Contains("<p>0</p>", html);
         Assert.Contains("<button data-ks-on-click=\"0\">+</button>", html);
         Assert.Contains("<script src=\"/_ks/live.js\" defer></script>\n</body>", html);
-        Assert.DoesNotContain("count += 1", html);
+        Assert.DoesNotContain("$count += 1", html);
     }
 
     [Fact]
@@ -783,7 +783,7 @@ public class PageLiveTests
                   server: string = 'server'
                   fn render(): Component {
                     return ```html
-                    <input bind="$count"><p>{$count}</p><button on-click="count += 1">Add</button>
+                    <input bind="$count"><p>{$count}</p><button on-click="$count += 1">Add</button>
                     ```
                   }
                 }

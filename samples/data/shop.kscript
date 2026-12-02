@@ -16,11 +16,11 @@ Product->insert([
 /// Takes stock and records the order, together or not at all.
 fn place(sku: string, customer: email, quantity: int) {
   transaction {
-    product = Product->where(sku: $sku)->first_or_fail()
+    $product = Product->where(sku: $sku)->first_or_fail()
     if $product.stock < $quantity {
       throw Conflict(message: 'Only ' + $product.stock + ' ' + $product.name + ' left')
     }
-    product.stock = $product.stock - $quantity
+    $product.stock = $product.stock - $quantity
     $product->save()
     return $product->orders()->create(customer: $customer, quantity: $quantity)
   }
@@ -42,7 +42,7 @@ try {
 Order->where(customer: 'ben@example.com')->update(status: paid)
 
 echo 'Kitchen things under 20:'
-cheap = 20
+$cheap = 20
 for p in Product->where(fn(p) =>
   $p.price < $cheap and $p.sku->starts_with('MUG'))->order_by(name)->get() {
     echo "- { $p.name }: { $p.price } ({ $p.stock } left)"
@@ -60,7 +60,7 @@ for o in Order->with(product)->where(fn(o) => $o.product.price > 10)->get() {
   echo "{ $o.customer } ordered a { $o.product.name }"
 }
 
-low = 5
+$low = 5
 echo 'Low on stock:'
 for row in @sql("select name, stock from products where stock < {$low} order by stock") {
   echo "- { $row.name }: { $row.stock }"

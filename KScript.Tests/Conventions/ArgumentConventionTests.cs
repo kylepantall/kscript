@@ -191,7 +191,7 @@ public class ArgumentConventionTests
     [InlineData("import KScript.Terminal\ninput(to: name) \"Name? \"\necho $name", "import KScript.Terminal\ninput(into: name) \"Name? \"\necho $name")]
     [InlineData("import KScript.Terminal\npicker(into: f, must-exist: false) \"File? \"\necho $f", "import KScript.Terminal\npicker(into: f, must_exist: false) \"File? \"\necho $f")]
     [InlineData("import KScript.Terminal\nmenu(into: c, options: ['a'], index: i) \"Pick\"\necho \"{ $c } { $i }\"", "import KScript.Terminal\nmenu(into: c, options: ['a'], at: i) \"Pick\"\necho \"{ $c } { $i }\"")]
-    [InlineData("import KScript.UI\nWindow(title: 't') {\n  n = 0\n  Button(on-click: { n += 1 }) \"{$n}\"\n}", "import KScript.UI\nWindow(title: 't') {\n  n = 0\n  Button(on_click: { n += 1 }) \"{$n}\"\n}")]
+    [InlineData("import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on-click: { $n += 1 }) \"{$n}\"\n}", "import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on_click: { $n += 1 }) \"{$n}\"\n}")]
     public void CheckFixRenamesAnOldArgument(string code, string expected)
     {
         Assert.Contains(Check(code), d => d.Code == DiagnosticCodes.RetiredAttribute && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("is now"));
@@ -205,7 +205,7 @@ public class ArgumentConventionTests
     public void CheckFixRenamesAnOldElement()
     {
         string path = Path.Combine(Path.GetTempPath(), "conventions", "a.test.kscript");
-        const string code = "x = 1\nbefore-each {\n  x = 2\n}\ntest(name: 't') {\n  expect-error(type: Validation) {\n    throw Validation(\"no {$x}\")\n  }\n}\n";
+        const string code = "$x = 1\nbefore-each {\n  $x = 2\n}\ntest(name: 't') {\n  expect-error(type: Validation) {\n    throw Validation(\"no {$x}\")\n  }\n}\n";
         List<Diagnostic> found = Analyzer.Analyze(code, path).Diagnostics.Where(d => d.Code == DiagnosticCodes.RetiredElement).ToList();
         Assert.Equal(new[] { "before-each is now before_each.", "expect-error is now expect_error." }, found.Select(d => d.Message));
         Assert.Equal(code.Replace("before-each", "before_each").Replace("expect-error", "expect_error"), Fixer.Apply(code, path).Text);
@@ -273,7 +273,7 @@ public class ArgumentConventionTests
         try
         {
             string file = Path.Combine(dir, "loop.test.kscript");
-            File.WriteAllText(file, "cases = [{ n: 1, want: 2 }, { n: 2, want: 5 }]\nfor case at i in $cases {\n  test(name: \"case {$i} doubles {$case.n}\") {\n    expect($case.n * 2, equals: $case.want)\n  }\n}\n");
+            File.WriteAllText(file, "$cases = [{ n: 1, want: 2 }, { n: 2, want: 5 }]\nfor case at i in $cases {\n  test(name: \"case {$i} doubles {$case.n}\") {\n    expect($case.n * 2, equals: $case.want)\n  }\n}\n");
             var result = KScript.Testing.TestRunner.RunFile(file, new KScript.Testing.TestRunSettings { BaseDirectory = dir });
             Assert.Null(result.Error);
             Assert.Equal(new[] { "case 0 doubles 1", "case 1 doubles 2" }, result.Tests.Select(t => t.Name));

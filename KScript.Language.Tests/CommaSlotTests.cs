@@ -25,14 +25,14 @@ namespace KScript.Language.Tests
             new object[] { "a list of names", Migration("Index(columns: [,,, id])") },
             new object[] { "a list of names, between", Migration("Index(columns: [id,, owner])") },
             new object[] { "a model option's names", "import KScript.Data\n\nmodel P(hidden: [,a]) {\n  a: string\n}\n" },
-            new object[] { "an array", "x = [1,, 2]\necho $x" },
-            new object[] { "an array, first", "x = [, 1]\necho $x" },
-            new object[] { "a map", "x = { a: 1,, b: 2 }\necho $x" },
+            new object[] { "an array", "$x = [1,, 2]\necho $x" },
+            new object[] { "an array, first", "$x = [, 1]\necho $x" },
+            new object[] { "a map", "$x = { a: 1,, b: 2 }\necho $x" },
             new object[] { "call arguments", "echo 'a'->pad(5,, ' ')" },
-            new object[] { "lambda parameters", "x = fn(a,, b) => $a\necho $x" },
+            new object[] { "lambda parameters", "$x = fn(a,, b) => $a\necho $x" },
             new object[] { "function parameters", "fn f(a,, b) => $a\necho @f(1, 2)" },
             new object[] { "enum words", "enum Size { s,, m }\necho Size.s" },
-            new object[] { "match patterns", "x = match 1 { 1,, 2 => 'a', _ => 'b' }\necho $x" },
+            new object[] { "match patterns", "$x = match 1 { 1,, 2 => 'a', _ => 'b' }\necho $x" },
         };
 
         [Theory]

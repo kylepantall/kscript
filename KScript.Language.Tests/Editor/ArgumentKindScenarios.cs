@@ -13,7 +13,7 @@ namespace KScript.Language.Tests.Editor
     public static class ArgumentKindScenarios
     {
         private const string File = "lib/scratch.kscript";
-        private const string Rolls = "rolls = [4, 6, 6, 2]\n";
+        private const string Rolls = "$rolls = [4, 6, 6, 2]\n";
 
         /// <summary>The ways the space around a named argument's colon is written.</summary>
         private static readonly (string Name, string Colon)[] Colons =
@@ -76,22 +76,22 @@ namespace KScript.Language.Tests.Editor
 
             // Kyle's two snippets, as written.
             yield return Script("argument-kind-kyles-least",
-                "fn find_median() {\n  most_common: number = $rolls->common(count: 3, least: {‸\n  })->product()\n  return $most_common\n}\necho @find_median()",
+                "fn find_median() {\n  $most_common: number = $rolls->common(count: 3, least: {‸\n  })->product()\n  return $most_common\n}\necho @find_median()",
                 Expect.All(Reports("KS5005", DiagnosticSeverity.Error, "The 'least' argument needs true or false, but this is a map."), Offers("Write least on its own")));
             yield return Script("argument-kind-kyles-by",
-                "fn find_median() {\n  most_common: number = $rolls->common(count: 3, by: fn(roll,‸) {\n  })->product()\n  return $most_common\n}\necho @find_median()",
+                "fn find_median() {\n  $most_common: number = $rolls->common(count: 3, by: fn(roll,‸) {\n  })->product()\n  return $most_common\n}\necho @find_median()",
                 Expect.All(Reports("KS2001", DiagnosticSeverity.Error, "Nothing follows this comma."), Offers("Remove the comma")));
             yield return Script("argument-kind-kyles-by-fixed",
-                "fn find_median() {\n  most_common: number = $rolls->common(count: 3, by: fn(roll) {‸\n  })->product()\n  return $most_common\n}\necho @find_median()",
+                "fn find_median() {\n  $most_common: number = $rolls->common(count: 3, by: fn(roll) {‸\n  })->product()\n  return $most_common\n}\necho @find_median()",
                 Reports("KS5005", DiagnosticSeverity.Error, "This fn block is empty"));
 
             // A block that never returns, or only throws, and ->each(), which ignores what its block gives.
-            yield return Script("argument-kind-block-never-returns", "echo $rolls->map(fn(roll) {‸\n  doubled = $roll * 2\n})",
+            yield return Script("argument-kind-block-never-returns", "echo $rolls->map(fn(roll) {‸\n  $doubled = $roll * 2\n})",
                 Reports("KS5005", DiagnosticSeverity.Error, "This fn block never returns a value"));
             yield return Script("argument-kind-block-returns-in-if", "echo $rolls->map(fn(roll) {‸\n  if $roll > 4 {\n    return 'high'\n  }\n  return 'low'\n})", ReportsNothing());
             yield return Script("argument-kind-block-throws", "echo $rolls->map(fn(roll) {‸\n  throw Argument(\"{ $roll } isn't wanted\")\n})", ReportsNothing());
             yield return Script("argument-kind-each-without-return", "$rolls->each(fn(roll) {‸\n  echo $roll\n})", ReportsNothing());
-            yield return Script("argument-kind-nested-return-is-not-the-outer", "echo $rolls->map(fn(roll) {‸\n  inner = [1]->map(fn(one) {\n    return $one\n  })\n  echo $inner\n})",
+            yield return Script("argument-kind-nested-return-is-not-the-outer", "echo $rolls->map(fn(roll) {‸\n  $inner = [1]->map(fn(one) {\n    return $one\n  })\n  echo $inner\n})",
                 Reports("KS5005", DiagnosticSeverity.Error, "This fn block never returns a value"));
 
             // Trailing commas: before the closing bracket on the same line, in every spacing, the comma is the error.
@@ -119,8 +119,8 @@ namespace KScript.Language.Tests.Editor
 
             // Written one item per line, the last item may keep its comma.
             yield return Script("trailing-comma-wrapped-lambda", "echo $rolls->map(fn(\n  roll,‸\n) => $roll)", ReportsNothing());
-            yield return Script("trailing-comma-wrapped-list-items", "sizes = [\n  1,\n  2,‸\n]\necho $sizes", ReportsNoErrors());
-            yield return Script("trailing-comma-wrapped-map", "sizes = {\n  small: 1,\n  large: 3,‸\n}\necho $sizes", ReportsNoErrors());
+            yield return Script("trailing-comma-wrapped-list-items", "$sizes = [\n  1,\n  2,‸\n]\necho $sizes", ReportsNoErrors());
+            yield return Script("trailing-comma-wrapped-map", "$sizes = {\n  small: 1,\n  large: 3,‸\n}\necho $sizes", ReportsNoErrors());
             yield return Script("trailing-comma-wrapped-declaration", "fn label(\n  name: string,‸\n) => $name\necho @label('Ada')", ReportsNoErrors());
             // A comma with nothing before it keeps its own message.
             yield return Script("empty-comma-slot-lambda", "echo $rolls->map(fn(,‸ roll) => $roll)", Reports("KS2001", DiagnosticSeverity.Error, "Nothing comes before this comma."));

@@ -32,7 +32,7 @@ namespace KScript.Web
                 new A("defer", K.Bool, "Load the block after the initial document is ready."))
             {
                 Context = ElementContext.Page,
-                Example = "<live id=\"counter\">\n  <state name=\"count\" value=\"0\" />\n  <button on-click=\"count += 1\">{$count}</button>\n</live>",
+                Example = "<live id=\"counter\">\n  <state name=\"count\" value=\"0\" />\n  <button on-click=\"$count += 1\">{$count}</button>\n</live>",
             });
             Page(p, new ElementInfo("placeholder", "What a lazy or deferred live component shows before it loads.", ContentKind.Markup)
             {

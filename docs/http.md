@@ -184,7 +184,7 @@ kscript {
 
   fn page(id: int) {
     // GET /people/2
-    person = @find($id) ?? @abort(404, message: 'Nobody has that id.')
+    $person = @find($id) ?? @abort(404, message: 'Nobody has that id.')
     return @view('people/show', person: $person)
   }
 }
@@ -247,7 +247,7 @@ import KScript.Http
 import KScript.Storage
 
 fn store(files: map) {
-  avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
+  $avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
   if !$avatar.type->starts_with('image/') => return @redirect_back('/profile')
   @storage(data)->write_bytes("avatars/{ @uuid() }.png", $avatar.bytes)
   return @redirect('/profile')
@@ -341,7 +341,7 @@ kscript {
     if $json.name->trim() == '' {
       return @response({ error: 'A person needs a name.' }, status: 422)
     }
-    person = { id: 3, name: $json.name }
+    $person = { id: 3, name: $json.name }
     return @response($person, status: 201, headers: { Location: @route('people.show', id: $person.id) })
   }
 }
@@ -362,10 +362,10 @@ error PersonNotFound(message: "No person with id {$id}") extends NotFound {
   id: int
 }
 
-people = { 1: { name: 'Ada' } }
+$people = { 1: { name: 'Ada' } }
 
 fn show(id: int) {
-  person = $people[$id]
+  $person = $people[$id]
   if $person == null {
     throw PersonNotFound(id: $id) // GET /api/people/7 answers 404: { "error": "No person with id 7", "status": 404, "type": "PersonNotFound", "id": 7 }
   }
@@ -499,8 +499,8 @@ Changing any part of the path or query breaks the signature. Without the middlew
 `@encrypt()` turns a value into text only your app can read, and `@decrypt()` gives it back. Use it for a third party's token kept in the database, or a value in a cookie. It works on text, numbers, maps and lists, and uses AES-GCM with a key made from `KSCRIPT_SECRET`:
 
 ```kscript
-stored = @encrypt({ access_token: 'ya29.a0', expires_in: 3600 })
-token = @decrypt($stored).access_token
+$stored = @encrypt({ access_token: 'ya29.a0', expires_in: 3600 })
+$token = @decrypt($stored).access_token
 ```
 
 Text that was changed, or encrypted under another `KSCRIPT_SECRET`, is a `Format` error. Keep the secret the same across restarts and servers, or nothing encrypted before can be read.
@@ -548,7 +548,7 @@ kscript {
   import KScript.IO
 
   fn show(id: int) {
-    person = @read_json(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
+    $person = @read_json(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
     @etag($person.updated_at)
     return @view('people/show', person: $person)
   }
@@ -663,8 +663,8 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 ```kscript
 import KScript.Net
 
-notes = @api(/api/notes)->check()->convert(from: json)
-added = @api(/api/notes, post: { title: 'Ship it' })
+$notes = @api(/api/notes)->check()->convert(from: json)
+$added = @api(/api/notes, post: { title: 'Ship it' })
 echo $added.status   // 201
 ```
 
@@ -687,7 +687,7 @@ Many APIs want a form rather than JSON, such as an OAuth token endpoint, and fil
 ```kscript
 import KScript.Net
 
-token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->convert(from: json)
+$token = @api('https://auth.example.com/token', post: { grant_type: 'client_credentials', client_id: $id }, encoding: form)->convert(from: json)
 @api('https://files.example.com/upload', post: { title: 'Avatar', file: $files.avatar[0] }, encoding: multipart, bearer: $token.access_token)
 @api('https://api.example.com/search', query: { q: 'cats', tag: ['a', 'b'] })
 ```
@@ -706,7 +706,7 @@ A request made while answering another one, such as a page calling the API or a 
 import KScript.Net
 
 // The route reads $cookies.sb_guest as '0f8f'.
-reply = @api(/board, options: { headers: { Cookie: 'sb_guest=0f8f' } })
+$reply = @api(/board, options: { headers: { Cookie: 'sb_guest=0f8f' } })
 // The cookies the response set, such as { ks_session: '...', sb_guest: '...' }.
 echo $reply.cookies
 // A list when the response set more than one.

@@ -40,9 +40,9 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"f\" value=\"fn(a) => $a + $b\" />", DiagnosticCodes.UndefinedVariable, "b", null)]
         [InlineData("<let name=\"f\" value=\"fn(a) => $a\" /><echo>$a</echo>", DiagnosticCodes.UndefinedVariable, "a", null)]
         [InlineData("<set name=\"ghost\" value=\"1\" />", DiagnosticCodes.SetUndeclared, "ghost", "<let")]
-        [InlineData("<do>ghost = 1</do>", DiagnosticCodes.SetUndeclared, "ghost", null)]
+        [InlineData("<do>$ghost = 1</do>", DiagnosticCodes.SetUndeclared, "ghost", null)]
         [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><set name=\"c\" value=\"2\" />", DiagnosticCodes.AssignConst, "c", "constant")]
-        [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><do>c += 1</do>", DiagnosticCodes.AssignConst, "c", null)]
+        [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><do>$c += 1</do>", DiagnosticCodes.AssignConst, "c", null)]
         [InlineData("<set name=\"args\" value=\"1\" />", DiagnosticCodes.AssignConst, "args", "provided by KScript")]
         [InlineData("<let name=\"2x\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "2x", "isn't a valid name")]
         [InlineData("<let name=\"and\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "and", "keyword")]
@@ -94,9 +94,9 @@ namespace KScript.Language.Tests
         /// <summary>Valid KScript 2 that must produce no diagnostics at all.</summary>
         [Theory]
         [InlineData("<let name=\"x\" value=\"1\" /><echo>$x { $x + 1 }</echo>")]
-        [InlineData("<let>x = 3; y = $x * 2</let><echo>$y</echo>")]
-        [InlineData("<let name=\"x\" value=\"1\" /><set>x += 1</set><do>x = $x * 2; x ??= 0</do>")]
-        [InlineData("<let name=\"p\" value=\"{ a: [1, 2] }\" /><do>p.a[0] = 3</do>")]
+        [InlineData("<let>$x = 3; $y = $x * 2</let><echo>$y</echo>")]
+        [InlineData("<let name=\"x\" value=\"1\" /><set>$x += 1</set><do>$x = $x * 2; $x ??= 0</do>")]
+        [InlineData("<let name=\"p\" value=\"{ a: [1, 2] }\" /><do>$p.a[0] = 3</do>")]
         [InlineData("<for each=\"i\" at=\"n\" in=\"0..10 step 2\"><echo>$n: $i</echo><if test=\"$i gt 4\"><break /></if></for>")]
         [InlineData("<let name=\"m\" value=\"{ a: 1 }\" /><for each=\"k, v\" in=\"$m\"><echo>$k=$v</echo></for>")]
         [InlineData("<while test=\"true\"><continue /></while>")]
@@ -286,8 +286,8 @@ namespace KScript.Language.Tests
         public void LiveBlocksDeclareStateAndCheckHandlers()
         {
             string page = "<live id=\"todos\">\n<state name=\"items\" value=\"[{ id: 1, text: 'a' }]\" />\n<state name=\"draft\" value=\"''\" />\n" +
-                          "<form on-submit=\"items = $items->push({ id: 2, text: $draft->trim() }); draft = ''\"><input bind=\"$draft\"></form>\n" +
-                          "<for each=\"t\" in=\"$items\"><p on-click=\"items = $items->reject(fn(x) => $x.id eq $t.id)\">{$t.text}</p></for>\n" +
+                          "<form on-submit=\"$items = $items->push({ id: 2, text: $draft->trim() }); $draft = ''\"><input bind=\"$draft\"></form>\n" +
+                          "<for each=\"t\" in=\"$items\"><p on-click=\"$items = $items->reject(fn(x) => $x.id eq $t.id)\">{$t.text}</p></for>\n" +
                           "<else><p>Nothing yet.</p></else>\n</live>";
             AssertClean(Analyze(page, Path.Combine(Site, "todo.html"), SiteFiles()));
         }
@@ -312,7 +312,7 @@ namespace KScript.Language.Tests
             const string page = """
                 <live>
                   <state name="n" value="0" />
-                  <button on-click="n += 1">{$n}</button>
+                  <button on-click="$n += 1">{$n}</button>
                 </live>
                 """;
             AssertClean(Analyze(page, Path.Combine(Site, "p.html"), SiteFiles()));

@@ -27,33 +27,33 @@ fn checkout(lines: CheckoutLine[], opening_balance: money) {
     type: 'Validation'
     message: 'An invoice needs at least one line'
   }
-  total = $opening_balance
-  charges = []
-  units = 0
+  $total = $opening_balance
+  $charges = []
+  $units = 0
   for line in $lines {
-    charge = $line->charge()
+    $charge = $line->charge()
     try {
-      total += $charge
+      $total += $charge
     } catch Type as err {
       throw Validation(
         message: "Missing exchange quote for {$line.sku}",
         cause: $err
       )
     }
-    charges = $charges->push({ sku: $line.sku, charged: $charge })
-    units += $line.quantity
+    $charges = $charges->push({ sku: $line.sku, charged: $charge })
+    $units += $line.quantity
   }
   return { units: $units, charges: $charges, total: $total }
 }
 
 describe(name: 'Shop checkout') {
   test(name: 'an invoice preserves line currencies and bills the exact sterling total') {
-    lines = [
+    $lines = [
       { sku: 'tea', quantity: 2, unit_price: GBP4.50, discount_percent: 10 },
       { sku: 'filter', quantity: 3, unit_price: EUR2.50 }
     ]
-    settlement: money(rates: { EUR: 0.80 }) = GBP0
-    invoice = @checkout($lines, $settlement)
+    $settlement: money(rates: { EUR: 0.80 }) = GBP0
+    $invoice = @checkout($lines, $settlement)
     expect($invoice.units, same: 5)
     expect(
       $invoice.charges->map(.sku),
@@ -65,7 +65,7 @@ describe(name: 'Shop checkout') {
   }
 
   test(name: 'a missing quote identifies the line and a fresh quote permits a retry') {
-    lines = [
+    $lines = [
       { sku: 'bag', quantity: 1, unit_price: GBP2 },
       { sku: 'cup', quantity: 2, unit_price: NZD3 }
     ]
@@ -74,7 +74,7 @@ describe(name: 'Shop checkout') {
     }
     expect($err.message, same: 'Missing exchange quote for cup')
     expect($err.cause.type, same: 'Type')
-    quoted: money(rates: { NZD: 0.50 }) = GBP0
+    $quoted: money(rates: { NZD: 0.50 }) = GBP0
     expect(@checkout($lines, $quoted).total, same: GBP5)
   }
 
@@ -83,13 +83,13 @@ describe(name: 'Shop checkout') {
       @checkout([], GBP0)
     }
     expect($err.message, same: 'An invoice needs at least one line')
-    gift = CheckoutLine(
+    $gift = CheckoutLine(
       sku: 'gift',
       quantity: 1,
       unit_price: GBP7,
       discount_percent: 100
     )
-    invoice = @checkout([$gift], GBP0)
+    $invoice = @checkout([$gift], GBP0)
     expect($invoice.units, same: 1)
     expect($invoice.total, same: GBP0)
   }
@@ -115,7 +115,7 @@ describe(name: 'Shop checkout') {
   }
 
   test(name: 'a partial refund credits the difference from the rounded line charge') {
-    samples = CheckoutLine(
+    $samples = CheckoutLine(
       sku: 'sample',
       quantity: 3,
       unit_price: GBP0.05,
@@ -128,7 +128,7 @@ describe(name: 'Shop checkout') {
   }
 
   test(name: 'a refund cannot exceed the number of units purchased') {
-    mug = CheckoutLine(sku: 'mug', quantity: 2, unit_price: GBP3)
+    $mug = CheckoutLine(sku: 'mug', quantity: 2, unit_price: GBP3)
     expect_error(type: Validation, as: err) {
       $mug->refund(3)
     }

@@ -130,7 +130,7 @@ Colour helpers take colour names, `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` and `h
 .badge { background: {@lighten('red', 0.5)}; }   /* #ffffff */
 ```
 
-A native `color` value in a script is different. Its `->lighten()` and `->darken()` mix the colour's red, green and blue towards white or black, and return another `color`. With `brand: color = red`, `$brand->lighten(0.5)` gives `#ff8080`, halfway to white, while `@lighten('red', 0.5)` adds 50 points to red's 50% lightness and reaches white.
+A native `color` value in a script is different. Its `->lighten()` and `->darken()` mix the colour's red, green and blue towards white or black, and return another `color`. With `$brand: color = red`, `$brand->lighten(0.5)` gives `#ff8080`, halfway to white, while `@lighten('red', 0.5)` adds 50 points to red's 50% lightness and reaches white.
 
 ### Readable text
 

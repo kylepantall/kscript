@@ -18,7 +18,7 @@ type Counter {
 }
 
 test(name: 'a method that assigns a bare field changes the record') {
-  counter = Counter()
+  $counter = Counter()
   $counter->add()
   $counter->add()
   expect($counter.n, same: 2)
@@ -27,12 +27,12 @@ test(name: 'a method that assigns a bare field changes the record') {
 }
 
 test(name: 'a bare field write keeps the declared field type') {
-  counter = Counter()
+  $counter = Counter()
   expect($counter->rename(['not', 'text']), throws: Shape)
   expect($counter.label, equals: 'clicks')
 }
 
 test(name: 'a computed field is worked out from the stored fields') {
-  counter = Counter(n: 4)
+  $counter = Counter(n: 4)
   expect($counter.shown, equals: 'clicks: 4')
 }

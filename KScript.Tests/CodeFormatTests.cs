@@ -38,7 +38,7 @@ public class CodeFormatTests
         Directory.CreateDirectory(dir);
         try
         {
-            File.WriteAllText(Path.Combine(dir, "lib.kscript"), "fn shout(s) => $s->upper() + '!'\nconst greeting = 'hi'");
+            File.WriteAllText(Path.Combine(dir, "lib.kscript"), "fn shout(s) => $s->upper() + '!'\nconst $greeting = 'hi'");
             File.WriteAllText(Path.Combine(dir, "main.ks.xml"), "<kscript><import path=\"lib.kscript\" /><echo>{ @shout($greeting) }</echo></kscript>");
             Assert.Equal("HI!\n", RunFile(Path.Combine(dir, "main.ks.xml")));
         }
@@ -84,10 +84,10 @@ public class CodeFormatTests
               }
             }
             for n in [-2, 0, 5] { echo "{ $n } is { @classify($n) }" }
-            total = 0
+            $total = 0
             for i in 0..5 {
               if $i == 3 { continue }
-              total += $i
+              $total += $i
             }
             echo $total
             for x in [] { echo "never" } else { echo "empty" }
@@ -104,22 +104,22 @@ public class CodeFormatTests
     public void AssignmentDeclaresTheFirstTimeAndChangesAfter()
     {
         const string code = """
-            count = 0
+            $count = 0
             fn bump() {
-              count += 1
-              local = 'only here'
+              $count += 1
+              $local = 'only here'
             }
             @bump()
             @bump()
             for i in 0..3 {
-              count = $count + $i
+              $count = $count + $i
             }
             echo $count
-            label: string = 42
+            $label: string = 42
             echo $label->count()
             """;
         Assert.Equal("5\n2\n", Run(code));
-        Assert.Contains("const", Assert.Throws<KScriptException>(() => Run("const k = 1\nk = 2")).Message);
+        Assert.Contains("const", Assert.Throws<KScriptException>(() => Run("const $k = 1\n$k = 2")).Message);
     }
 
     /// <summary>One syntax to the other and back: every version runs the same, and converting again changes nothing.</summary>
@@ -188,7 +188,7 @@ public class CodeFormatTests
             var output = new StringWriter();
             var error = new StringWriter();
             Assert.Equal(0, KScript.Conversion.ConvertCommand.Run(new[] { dir }, output, error));
-            Assert.Equal("x = 1\necho $x\n", File.ReadAllText(Path.Combine(dir, "a.kscript")));
+            Assert.Equal("$x = 1\necho $x\n", File.ReadAllText(Path.Combine(dir, "a.kscript")));
 
             Assert.Equal(1, KScript.Conversion.ConvertCommand.Run(new[] { Path.Combine(dir, "a.ks.xml") }, output, error));
             Assert.Contains("already exists", error.ToString());
@@ -233,12 +233,12 @@ public class CodeFormatTests
     public void BlockCommentsWorkOnTheirOwnLinesAtLineEndsAndInsideExpressions()
     {
         const string code = "/*\n  Header\n    indented\n*/\n"
-            + "x = 1 /* inline */\n"
+            + "$x = 1 /* inline */\n"
             + "echo \"x is { $x }\" /* trailing */\n"
             + "/* one */ echo \"two\"\n"
-            + "list = [\n  1, /* first */\n  2  // second\n]\n"
-            + "y = $x + /* mid */ 2\n"
-            + "z = $x /* a\n  multi-line trailing */\n"
+            + "$list = [\n  1, /* first */\n  2  // second\n]\n"
+            + "$y = $x + /* mid */ 2\n"
+            + "$z = $x /* a\n  multi-line trailing */\n"
             + "/**\n * Star style\n * second\n */\n"
             + "if $x > 0 {\n  /* nested */\n  echo \"{ $list->count() } { $y } { $z }\"\n}\n";
         Assert.Equal("x is 1\ntwo\n2 3 1\n", Run(code));
@@ -256,7 +256,7 @@ public class CodeFormatTests
         Assert.Contains("<echo>x is { $x }</echo> <!-- trailing -->", xml);
         Assert.Contains("$x + /* mid */ 2", xml);
         string back = ScriptConverter.Convert(xml, "a.ks.xml").Text;
-        Assert.StartsWith("// Header\n//   indented\nx = 1 // inline\necho \"x is { $x }\" // trailing\n// one\n", back);
+        Assert.StartsWith("// Header\n//   indented\n$x = 1 // inline\necho \"x is { $x }\" // trailing\n// one\n", back);
         Assert.Contains("// Star style\n// second\n", back);
         Assert.Equal("x is 1\ntwo\n2 3 1\n", Run(back));
     }
@@ -274,7 +274,7 @@ public class CodeFormatTests
     [Fact]
     public void AnUnclosedBlockCommentIsAnError()
     {
-        Assert.Contains(CodeParser.Parse("x = 1\n/* never closed\necho \"x\"").Diagnostics, d => d.Message.Contains("missing its closing */"));
+        Assert.Contains(CodeParser.Parse("$x = 1\n/* never closed\necho \"x\"").Diagnostics, d => d.Message.Contains("missing its closing */"));
     }
 
     [Fact]
@@ -289,9 +289,9 @@ public class CodeFormatTests
     [Fact]
     public void ErrorsPointAtTheLineAndColumn()
     {
-        var error = Assert.Throws<KScriptException>(() => Run("a = 1\n\nb = $a +* 2"));
+        var error = Assert.Throws<KScriptException>(() => Run("$a = 1\n\n$b = $a +* 2"));
         Assert.Equal(3, error.Line);
-        Assert.Equal(9, error.Column);
+        Assert.Equal(10, error.Column);
 
         var thrown = Assert.Throws<KScriptException>(() => Run("try {\n  throw Validation \"bad {1 + 1}\"\n} catch err when $err.type == 'Other' {\n  echo \"no\"\n}"));
         Assert.Equal("Validation", thrown.Type);
@@ -376,7 +376,7 @@ public class CodeFormatTests
         Assert.Equal("kscript has 12 stars, size m\n", Run(
             "enum Size { s, m }\n"
             + "type Repo {\n  name: string\n  stars: int from stargazers_count\n  size: Size = 'm'\n}\n"
-            + "r = '{\"name\": \"kscript\", \"stargazers_count\": 12}'->convert(from: json, as: Repo)\n"
+            + "$r = '{\"name\": \"kscript\", \"stargazers_count\": 12}'->convert(from: json, as: Repo)\n"
             + "echo \"{ $r.name } has { $r.stars } stars, size { $r.size }\""));
     }
 
@@ -385,10 +385,10 @@ public class CodeFormatTests
     {
         Assert.Equal(
             "Hello Joan, you have 4 and 2! Sam a+b {x} $5 a@b.com\nHello $name {$n} /users/{id} \\d{3}\nHi dear Joan!\nJOAN.\n",
-            Run("name = 'Joan'\nn = 2\np = { name: 'Sam', tags: ['a', 'b'] }\n"
-                + "g = \"Hello { $name }, you have { $n * 2 } and {$n}! { $p.name } { $p.tags->join('+') } {{x}} $5 a@b.com\"\n"
+            Run("$name = 'Joan'\n$n = 2\n$p = { name: 'Sam', tags: ['a', 'b'] }\n"
+                + "$g = \"Hello { $name }, you have { $n * 2 } and {$n}! { $p.name } { $p.tags->join('+') } {{x}} $5 a@b.com\"\n"
                 + "echo $g\n"
-                + "s = 'Hello $name {$n} /users/{id} \\d{3}'\necho $s\n"
+                + "$s = 'Hello $name {$n} /users/{id} \\d{3}'\necho $s\n"
                 + "fn greet(who) {\n  return \"Hi { $who }!\"\n}\n"
                 + "echo @greet(\"dear { $name }\")\n"
                 + "echo \"{ $name->upper() }. \"->trim()\n").Replace("\r\n", "\n"));
@@ -399,18 +399,18 @@ public class CodeFormatTests
     {
         // Whatever it opens with: a type, a number, a bracket, a list, text.
         Assert.Equal("ada2@x 3 4 2 q\n",
-            Run("type P {\n  n: int\n}\nmail = \"ada{ P(n: 2).n }@x { 1 + 2 } { (4) } { [1, 2]->count() } { 'q' }\"\necho $mail\n").Replace("\r\n", "\n"));
+            Run("type P {\n  n: int\n}\n$mail = \"ada{ P(n: 2).n }@x { 1 + 2 } { (4) } { [1, 2]->count() } { 'q' }\"\necho $mail\n").Replace("\r\n", "\n"));
         // So a brace that isn't one is written {{ }}, or the text goes in single quotes.
-        KScriptException unknown = Assert.Throws<KScriptException>(() => Run("route = \"/users/{id}\"\necho $route\n"));
+        KScriptException unknown = Assert.Throws<KScriptException>(() => Run("$route = \"/users/{id}\"\necho $route\n"));
         Assert.Contains("id", unknown.Message);
-        KScriptException open = Assert.Throws<KScriptException>(() => Run("css = \"a { color: red }\"\necho $css\n"));
+        KScriptException open = Assert.Throws<KScriptException>(() => Run("$css = \"a { color: red }\"\necho $css\n"));
         Assert.Contains("write {{ and }} for braces, or use 'single quotes'", open.Message);
-        Assert.Equal("/users/{id} a { color: red }\n", Run("route = \"/users/{{id}}\"\ncss = 'a { color: red }'\necho \"{ $route } { $css }\"\n").Replace("\r\n", "\n"));
+        Assert.Equal("/users/{id} a { color: red }\n", Run("$route = \"/users/{{id}}\"\n$css = 'a { color: red }'\necho \"{ $route } { $css }\"\n").Replace("\r\n", "\n"));
     }
 
     [Fact]
     public void FilledInTextIsWorkedOutEachTimeItRuns()
     {
-        Assert.Equal(" 1 2 3\n", Run("out = ''\nfor i in 1..4 {\n  out = \"{ $out } { $i }\"\n}\necho $out\n").Replace("\r\n", "\n"));
+        Assert.Equal(" 1 2 3\n", Run("$out = ''\nfor i in 1..4 {\n  $out = \"{ $out } { $i }\"\n}\necho $out\n").Replace("\r\n", "\n"));
     }
 }

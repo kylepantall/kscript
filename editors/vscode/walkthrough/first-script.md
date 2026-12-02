@@ -3,11 +3,11 @@
 **New Script** opens a short script you can run straight away:
 
 ```kscript
-name = 'world'
+$name = 'world'
 echo "Hello $name!"
 ```
 
-- `name = "world"` keeps a value under a name.
+- `$name = "world"` keeps a value under a name.
 - `echo` prints a line.
 - Inside `"double quotes"`, `$name` is replaced by its value.
 

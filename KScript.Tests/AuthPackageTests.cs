@@ -46,8 +46,8 @@ public sealed class AuthPackageTests : IDisposable
         fn t_private_key() => $session->set('_user', 1)
         fn t_keep_password(json) => $session->set('p', [{ secret: Secret($json).password }])
         fn t_users(json) {
-          u = @users()
-          joan = $u->find_email('JOAN@example.com')
+          $u = @users()
+          $joan = $u->find_email('JOAN@example.com')
           return { count: $u.count, counted: $u->count(), found: $u->find($joan), all: $u->all(), ok: $u->verify('joan@example.com', $json.password), wrong: $u->verify('joan@example.com', 'not the password'), short: $u->verify('joan@example.com', ''), nobody: $u->verify('who@example.com', $json.password), none: $u->find('not-an-id') }
         }
         fn t_update(json) => @users()->update($json.id, nickname: 'Jo', name: null)

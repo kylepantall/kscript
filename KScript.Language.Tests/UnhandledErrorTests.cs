@@ -72,7 +72,7 @@ public class UnhandledErrorTests
     {
         Assert.Empty(Warnings("""
             fn fetch() { throw Network "offline" }
-            callback = @fetch
+            $callback = @fetch
             echo $callback()
             """));
     }

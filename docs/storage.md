@@ -9,8 +9,8 @@ To get started, import the package and ask for a folder with `@storage()`:
 ```kscript
 import KScript.Storage
 
-settings = @storage(config)->read_json('settings.json', default: { theme: 'light' })
-settings.theme = 'dark'
+$settings = @storage(config)->read_json('settings.json', default: { theme: 'light' })
+$settings.theme = 'dark'
 @storage(config)->write_json('settings.json', $settings)
 ```
 
@@ -63,7 +63,7 @@ A folder has methods for the files in it. A file's name is its path inside the f
 ```kscript
 import KScript.Storage
 
-notes = @storage(data)->read('notes.txt', default: '')
+$notes = @storage(data)->read('notes.txt', default: '')
 echo $notes
 ```
 
@@ -72,7 +72,7 @@ echo $notes
 ```kscript
 import KScript.Storage
 
-recent = @storage(state)->read_json('recent.json', default: [])
+$recent = @storage(state)->read_json('recent.json', default: [])
 if not @storage(state)->exists('recent.json') => echo 'Nothing opened yet'
 echo $recent
 ```
@@ -88,7 +88,7 @@ type Settings {
   theme: string
 }
 
-settings = @storage(config)->read_json('settings.json', default: Settings({ theme: 'light' }), as: Settings)
+$settings = @storage(config)->read_json('settings.json', default: Settings({ theme: 'light' }), as: Settings)
 echo $settings.theme
 ```
 
@@ -111,7 +111,7 @@ import KScript.Storage
 ```kscript
 import KScript.Storage
 
-data = @storage(data)
+$data = @storage(data)
 $data->write_bytes('avatars/ann.png', $upload.bytes)
 echo "{ $data->file('avatars/ann.png').size } bytes"
 $data->copy('avatars/ann.png', 'avatars/ann-original.png')
@@ -139,7 +139,7 @@ echo "Cleared { @storage(cache)->clear() } files"
 ```kscript
 import KScript.Storage
 
-drafts = @storage(data)->folder('drafts')
+$drafts = @storage(data)->folder('drafts')
 $drafts->write('letter.md', '# Dear Joan')
 for name in $drafts->list('*.md') {
   echo "{ $name }: { $drafts->read($name)->count() } characters"

@@ -4,7 +4,7 @@ import KScript.Document
 // footnotes. kscript paper.kscript writes paper.pdf, paper.docx and paper.tex
 // next to this file.
 
-patterns = [
+$patterns = [
   { name: 'Glider', period: 4, speed: 'c/4', cells: 5 },
   { name: 'Lightweight spaceship', period: 4, speed: 'c/2', cells: 9 },
   { name: 'Blinker', period: 2, speed: '0', cells: 3 },

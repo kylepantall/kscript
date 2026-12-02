@@ -11,7 +11,7 @@ describe(name: 'Declaration blocks hold members, not statements') {
   }
 
   test(name: 'fields named like statements stay fields') {
-    entry = Entry({ value: 3 })
+    $entry = Entry({ value: 3 })
     expect($entry.value, same: 3)
     expect($entry.log, same: null)
     expect($entry->describe(), same: '3 (default)')

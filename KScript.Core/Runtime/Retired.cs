@@ -18,7 +18,7 @@ namespace KScript.Runtime
             ("aecho", "Use <echo>{ $list->join(', ') }</echo>.", null),
             ("ainsert", "Use <set name=\"list\" value=\"$list->push($item)\" />.", null),
             ("aremove", "Use <set name=\"list\" value=\"$list->remove_at($index)\" />.", null),
-            ("minsert", "Use <set name=\"map\" value=\"$map->set($key, $value)\" />, or <do>map.key = $value</do>.", null),
+            ("minsert", "Use <set name=\"map\" value=\"$map->set($key, $value)\" />, or <do>$map.key = $value</do>.", null),
             ("afor", "Use <for each=\"item\" in=\"$list\">.", "for"),
             ("forxy", "Use <for each=\"i\" in=\"0..10\">.", "for"),
             ("dowhile", "Use <while test=\"...\">.", "while"),

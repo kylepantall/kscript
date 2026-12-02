@@ -260,7 +260,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ScopedSigilCompletesAndKeepsTheVariableNameSpan()
         {
-            Assert.Contains("title", Labels("title = 'Draft'\necho $.‸", "title.kscript"));
+            Assert.Contains("title", Labels("$title = 'Draft'\necho $.‸", "title.kscript"));
             Assert.Contains("title", Labels("<let name=\"title\" value=\"'Draft'\" /><p>{$.‸}</p>"));
             Assert.Contains("title", Labels("<let name=\"title\" value=\"'Draft'\" /><p>{$‸}</p>"));
         }

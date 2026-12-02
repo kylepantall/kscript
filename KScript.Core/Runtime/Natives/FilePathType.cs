@@ -79,7 +79,7 @@ namespace KScript.Runtime
         protected override void DeclareMembers(NativeMembers m)
         {
             const string S = KType.String, L = KType.List;
-            const string Let = "p: file_path = ./reports/may/summary.final.pdf\n";
+            const string Let = "$p: file_path = ./reports/may/summary.final.pdf\n";
             m.Field("name", S, "The last name, extension included: summary.pdf in ./reports/summary.pdf.", (t, _) => Last(t), Let + "echo $p.name");
             m.Field("stem", S, "The last name without its extension: summary in ./reports/summary.pdf, summary.final in summary.final.pdf.", (t, _) => Stem(Last(t)), Let + "echo $p.stem");
             m.Field("extension", S, "The extension after the last dot, without the dot: pdf in ./reports/summary.pdf, or '' when there is none.", (t, _) => Extension(Last(t)), Let + "echo $p.extension");

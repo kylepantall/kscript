@@ -11,7 +11,7 @@ public class MoneyLiteralTests
     [Fact]
     public void CompactMoneyInfersItsTypeAndHighlightsTheWholeAmount()
     {
-        var analysis = Analyze("price = GBP1.0 + GBP0.25\necho $price.currency\necho JPY5", "money.kscript");
+        var analysis = Analyze("$price = GBP1.0 + GBP0.25\necho $price.currency\necho JPY5", "money.kscript");
         AssertClean(analysis);
         Assert.Equal("money", Assert.Single(analysis.Symbols, s => s.Name == "price").Shape.Type);
         var tokens = new LanguageService().GetSemanticTokens(analysis);
@@ -23,7 +23,7 @@ public class MoneyLiteralTests
     [InlineData("JPY1.0", "whole numbers")]
     public void InvalidPrecisionIsReportedAtTheWholeLiteral(string amount, string message)
     {
-        var analysis = Analyze("price = " + amount, "money.kscript");
+        var analysis = Analyze("$price = " + amount, "money.kscript");
         var diagnostic = AssertSingle(analysis, DiagnosticCodes.InvalidTypedValue);
         Assert.Equal(amount, analysis.Source[diagnostic.Span]);
         Assert.Contains(message, diagnostic.Message);
@@ -44,7 +44,7 @@ public class MoneyLiteralTests
     [Fact]
     public void DeclaredCurrencyLikeNamesRemainUsable()
     {
-        var analysis = Analyze("type GBP1 { title: string }\nentry = GBP1(title: 'Invoice')\nUSD2 = 7\necho $entry.title\necho $USD2", "money.kscript");
+        var analysis = Analyze("type GBP1 { title: string }\n$entry = GBP1(title: 'Invoice')\n$USD2 = 7\necho $entry.title\necho $USD2", "money.kscript");
         var naming = Assert.Single(analysis.Diagnostics);
         Assert.Equal(DiagnosticCodes.NamingStyle, naming.Code);
         Assert.Equal("USD2", analysis.Source[naming.Span]);

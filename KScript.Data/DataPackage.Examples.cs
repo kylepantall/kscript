@@ -114,20 +114,20 @@ namespace KScript.Data
                 ("model->fake_many", "<model name=\"Person\" fields=\"name: string, email: email\" />\n<do>$db->create_table(Person)</do>\n<let name=\"people\" value=\"Person->fake_many(3)\" />\n<echo>{ $people->count() } made, { Person->count() } saved</echo>"),
 
                 // On a record.
-                ("record->save", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>task.done = true</do>\n<do>$task->save()</do>\n<echo>{ Task->find(1).done }</echo>"),
+                ("record->save", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task.done = true</do>\n<do>$task->save()</do>\n<echo>{ Task->find(1).done }</echo>"),
                 ("record->update", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task->update(points: 8)</do>\n<echo>{ Task->find(1).points }</echo>"),
                 ("record->delete", Tasks + "<do>Task->find(2)->delete()</do>\n<echo>{ Task->count() } left, { Task->with_trashed()->count() } in the table</echo>"),
                 ("record->force_delete", Tasks + "<do>Task->find(2)->force_delete()</do>\n<echo>{ Task->with_trashed()->count() } in the table</echo>"),
                 ("record->is", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<echo>{ $task->is(Task->first()) } { $task->is(2) }</echo>"),
                 ("record->restore", Tasks + "<let name=\"task\" value=\"Task->find(2)\" />\n<do>$task->delete()</do>\n<do>$task->restore()</do>\n<echo>{ Task->count() } tasks</echo>"),
                 ("record->fresh", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>Task->where(title: 'Write docs')->update(points: 9)</do>\n<echo>{ $task.points }, then { $task->fresh().points }</echo>"),
-                ("record->is_dirty", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>task.points = 4</do>\n<echo>{ $task->is_dirty() } { $task->is_dirty('title') }</echo>"),
-                ("record->dirty", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>task.points = 4; task.done = true</do>\n<echo>{ $task->dirty() }</echo>"),
+                ("record->is_dirty", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task.points = 4</do>\n<echo>{ $task->is_dirty() } { $task->is_dirty('title') }</echo>"),
+                ("record->dirty", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task.points = 4; $task.done = true</do>\n<echo>{ $task->dirty() }</echo>"),
                 ("record->load", Authors + "<let name=\"post\" value=\"Post->first()\" />\n<do>$post->load(author)</do>\n<echo>{ $post.author.name }</echo>"),
                 ("record->increment", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task->increment(points, by: 2)</do>\n<echo>{ $task.points } { Task->find(1).points }</echo>"),
                 ("record->decrement", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task->decrement(points)</do>\n<echo>{ $task.points }</echo>"),
                 ("record->touch", "<model name=\"Note\" with=\"Timestamps\" fields=\"text: string\" />\n<do>$db->create_table(Note)</do>\n<let name=\"note\" value=\"Note->create(text: 'Hi')\" />\n<do>$note->touch()</do>\n<echo>{ $note.updated_at >= $note.created_at }</echo>"),
-                ("record->replicate", Tasks + "<let name=\"copy\" value=\"Task->find(1)->replicate(except: [title])\" />\n<do>copy.title = 'Write more docs'</do>\n<do>$copy->save()</do>\n<echo>{ $copy.id }: { $copy.title }, { $copy.points } points</echo>"),
+                ("record->replicate", Tasks + "<let name=\"copy\" value=\"Task->find(1)->replicate(except: [title])\" />\n<do>$copy.title = 'Write more docs'</do>\n<do>$copy->save()</do>\n<echo>{ $copy.id }: { $copy.title }, { $copy.points } points</echo>"),
                 ("record->is_saved", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<echo>{ $task->is_saved() }</echo>"),
 
                 // A password field's value.

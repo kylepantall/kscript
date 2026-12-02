@@ -34,10 +34,10 @@ public sealed class TestStorageIsolationTests : StorageFixture
             test(name: 'writes test data') {
               expect(@users()->count(), equals: 0)
               expect(@storage()->exists('note.txt'), equals: false)
-              user = @register('tester@example.test', 'correct-horse-battery-9')
-              token = @api_token($user, name: 'test')
+              $user = @register('tester@example.test', 'correct-horse-battery-9')
+              $token = @api_token($user, name: 'test')
               @storage()->write('note.txt', 'test')
-              response = @api('/api/state', options: { headers: { authorization: "Bearer {$token}" } })->convert(from: json)
+              $response = @api('/api/state', options: { headers: { authorization: "Bearer {$token}" } })->convert(from: json)
               expect($response.signed_in, equals: true)
               expect($response.note, equals: 'test')
               expect(@api_tokens($user)->count(), equals: 1)

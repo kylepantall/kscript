@@ -32,7 +32,7 @@ describe(name: 'Delivery choices') {
   }
 
   test(name: 'quoted input is converted to the spelling declared by the enum') {
-    preference = 'OVERNIGHT'
+    $preference = 'OVERNIGHT'
     expect(@parcel_label($preference), same: 'overnight tracked')
   }
 
@@ -53,7 +53,7 @@ describe(name: 'Delivery choices') {
   }
 
   test(name: 'an unknown service from external text fails enum conversion') {
-    preference = 'same-day'
+    $preference = 'same-day'
     expect(@parcel_label($preference), throws: Argument)
   }
 }

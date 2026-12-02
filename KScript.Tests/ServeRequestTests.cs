@@ -388,7 +388,7 @@ public sealed class ServeRequestTests
                 import KScript.Http
                 Routes {
                   Get(path: /boom) {
-                    x = [1, 2]
+                    $x = [1, 2]
                     return $x[5].y
                   }
                 }
@@ -397,7 +397,7 @@ public sealed class ServeRequestTests
                 import KScript.Http
                 Routes {
                   Get(path: /boom) {
-                    x = [1, 2]
+                    $x = [1, 2]
                     return $x[5].y
                   }
                   Get(path: /missing) {

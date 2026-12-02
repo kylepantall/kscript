@@ -51,7 +51,7 @@ public class PageVisitTests
     public void A_visit_clicks_fills_and_reads_the_page()
     {
         using var site = Site();
-        Assert.Equal("/index 200 page /index", Run(site, "p = @visit('index')\necho \"{$p.path} {$p.status} {$p}\""));
+        Assert.Equal("/index 200 page /index", Run(site, "$p = @visit('index')\necho \"{$p.path} {$p.status} {$p}\""));
         Assert.Contains("Count 2", Run(site, "echo @visit('/')->click('Add one')->click('Add one').text"));
         Assert.Contains("Count 0", Run(site, "echo @visit('/')->click('Add one')->click('Reset').text"));
         Assert.Contains("Name Joan", Run(site, "echo @visit('/')->fill('$name', 'Joan')->click('Add one').text"));
@@ -116,12 +116,12 @@ public class PageVisitTests
     public void A_visit_renders_pages_that_routes_serve()
     {
         using var site = RoutedSite();
-        Assert.Equal("Hello from a view 200", Run(site, "p = @visit('/hello')\necho \"{$p.text} {$p.status}\""));
+        Assert.Equal("Hello from a view 200", Run(site, "$p = @visit('/hello')\necho \"{$p.text} {$p.status}\""));
         Assert.Contains("Board of guest", Run(site, "echo @visit('/').text"));
         // The live handler runs against the route, as it does in the browser.
         Assert.Contains("Count 2", Run(site, "echo @visit('/')->click('Add one')->click('Add one').text"));
         Assert.Contains("Name Joan", Run(site, "echo @visit('/')->fill('$name', 'Joan')->click('Add one').text"));
-        Assert.Equal("/hello Hello from a view", Run(site, "p = @visit('/old')\necho \"{$p.path} {$p.text}\""));
+        Assert.Equal("/hello Hello from a view", Run(site, "$p = @visit('/old')\necho \"{$p.path} {$p.text}\""));
         Assert.Contains("Board of ann", Run(site, "echo @visit('/', { headers: { Cookie: 'guest=ann' } }).text"));
         // A path no route answers is a file page.
         Assert.Equal("A file page", Run(site, "echo @visit('/about').text"));
@@ -171,8 +171,8 @@ public class PageVisitTests
 
               fn render() => ```html
                 <div>
-                  <span hidden @on-event(got = $event.data) event-name="other"></span>
-                  <span hidden @on-event(got = $event.data; from = $event.source) event-name="pinged"></span>
+                  <span hidden @on-event($got = $event.data) event-name="other"></span>
+                  <span hidden @on-event($got = $event.data; $from = $event.source) event-name="pinged"></span>
                   <p>Got {$got} from {$from}</p>
                 </div>
                 ```

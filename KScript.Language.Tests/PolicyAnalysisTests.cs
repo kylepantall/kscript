@@ -57,7 +57,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_variable_called_policy_is_still_a_variable()
         {
-            Assert.Equal(string.Empty, Messages(Check("plain.kscript", "policy = 3\npolicy += 1\necho $policy\n")));
+            Assert.Equal(string.Empty, Messages(Check("plain.kscript", "$policy = 3\n$policy += 1\necho $policy\n")));
             MarkupDocument doc = MarkupParser.Parse(new SourceText("policy forty = 1\n"), MarkupParser.KindFromPath("a.kscript"), "a.kscript");
             Assert.DoesNotContain(doc.DescendantElements(), e => e.Name == "policy" && e.GetAttribute("for") != null);
             doc = MarkupParser.Parse(new SourceText("policy for(x)\n"), MarkupParser.KindFromPath("a.kscript"), "a.kscript");

@@ -29,14 +29,14 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_typed_variable_offers_its_types_values_first()
         {
-            List<CompletionItem> items = Complete("tz: timezone = Eu‸");
+            List<CompletionItem> items = Complete("$tz: timezone = Eu‸");
             CompletionItem london = Assert.Single(items, i => i.Label == "Europe/London");
             Assert.Equal(CompletionKind.Value, london.Kind);
             Assert.True(items.IndexOf(london) < items.FindIndex(i => i.Kind != CompletionKind.Value), "values come before variables and commands");
             Assert.Contains(items, i => i.Label == "@env");
 
             // The whole value is replaced, not only the word after the slash.
-            (DocumentAnalysis a, int offset) = At("tz: timezone = Europe/Lo‸");
+            (DocumentAnalysis a, int offset) = At("$tz: timezone = Europe/Lo‸");
             CompletionItem item = Assert.Single(Service.GetCompletions(a, offset), i => i.Label == "Europe/London");
             Assert.Equal("Europe/Lo", a.Source.Text.Substring(item.ReplaceSpan.Start, item.ReplaceSpan.Length));
         }
@@ -60,28 +60,28 @@ namespace KScript.Language.Tests
         [Fact]
         public void Typed_variables_offer_enum_values_durations_and_more()
         {
-            Assert.Equal(new[] { "s", "m" }, Complete("enum Size { s, m }\nx: Size = ‸").Where(i => i.Kind == CompletionKind.Value).Select(i => i.Label));
-            Assert.Contains(Complete("x: duration = ‸"), i => i.Label == "30s" && i.Kind == CompletionKind.Value);
-            Assert.Contains(Complete("c: country = ‸"), i => i.Label == "GB");
-            Assert.Contains(Complete("c: currency = ‸"), i => i.Label == "GBP");
-            Assert.Contains(Complete("s: cron = ‸"), i => i.Label == "@daily");
+            Assert.Equal(new[] { "s", "m" }, Complete("enum Size { s, m }\n$x: Size = ‸").Where(i => i.Kind == CompletionKind.Value).Select(i => i.Label));
+            Assert.Contains(Complete("$x: duration = ‸"), i => i.Label == "30s" && i.Kind == CompletionKind.Value);
+            Assert.Contains(Complete("$c: country = ‸"), i => i.Label == "GB");
+            Assert.Contains(Complete("$c: currency = ‸"), i => i.Label == "GBP");
+            Assert.Contains(Complete("$s: cron = ‸"), i => i.Label == "@daily");
             // A variable declared with a type gets them again when it is given a new value.
-            Assert.Contains(Complete("tz: timezone = UTC\ntz = ‸\necho $tz"), i => i.Label == "Europe/London");
+            Assert.Contains(Complete("$tz: timezone = UTC\n$tz = ‸\necho $tz"), i => i.Label == "Europe/London");
             // Untyped and plainly typed values have nothing extra.
-            Assert.DoesNotContain(Complete("x = ‸"), i => i.Kind == CompletionKind.Value);
+            Assert.DoesNotContain(Complete("$x = ‸"), i => i.Kind == CompletionKind.Value);
         }
 
         [Theory]
         [InlineData("echo Board(mode: ‸)")]
-        [InlineData("board: Board = { mode: ‸ }")]
-        [InlineData("board = Board(mode: quiet)\nboard.mode = ‸")]
-        [InlineData("board = Board(mode: quiet)\nboard['mode'] = ‸")]
+        [InlineData("$board: Board = { mode: ‸ }")]
+        [InlineData("$board = Board(mode: quiet)\n$board.mode = ‸")]
+        [InlineData("$board = Board(mode: quiet)\n$board['mode'] = ‸")]
         [InlineData("echo Board(modes: [quiet, ‸])")]
-        [InlineData("board = Board(mode: quiet)\nboard.modes = ['quiet', ‸]")]
+        [InlineData("$board = Board(mode: quiet)\n$board.modes = ['quiet', ‸]")]
         [InlineData("type Defaults {\n  mode: Mode = ‸\n}")]
         public void Enum_field_choices_are_exhaustive(string use)
         {
-            const string declarations = "enum Mode { quiet, loud }\ntype Board {\n mode: Mode\n modes: Mode[]\n}\ntext = 'quiet'\n";
+            const string declarations = "enum Mode { quiet, loud }\ntype Board {\n mode: Mode\n modes: Mode[]\n}\n$text = 'quiet'\n";
             List<CompletionItem> items = Complete(declarations + use);
             Assert.Equal(new[] { "quiet", "loud" }, items.Select(i => i.Label));
             Assert.All(items, i => Assert.Equal(CompletionKind.Value, i.Kind));
@@ -91,13 +91,13 @@ namespace KScript.Language.Tests
 
         [Theory]
         [InlineData("echo Board(count: ‸)", "$count", "@total")]
-        [InlineData("board: Board = { count: ‸ }", "$count", "@total")]
-        [InlineData("board = { count: 1 }\nboard.count = ‸", "$count", "@total")]
+        [InlineData("$board: Board = { count: ‸ }", "$count", "@total")]
+        [InlineData("$board = { count: 1 }\n$board.count = ‸", "$count", "@total")]
         [InlineData("echo Board(count: $‸)", "count", null)]
         [InlineData("echo Board(count: @‸)", null, "total")]
         public void Record_field_expressions_match_the_fields_type(string use, string variable, string function)
         {
-            const string declarations = "type Board { count: int }\ncount = 3\nlabel = 'three'\nfn total() => 3\nfn title() => 'three'\n";
+            const string declarations = "type Board { count: int }\n$count = 3\n$label = 'three'\nfn total() => 3\nfn title() => 'three'\n";
             List<CompletionItem> items = Complete(declarations + use);
             if (variable != null) Assert.Contains(items, i => i.Label == variable);
             if (function != null) Assert.Contains(items, i => i.Label == function);
@@ -106,15 +106,15 @@ namespace KScript.Language.Tests
 
         [Theory]
         [InlineData("echo Board(mode: ‸)", "quiet")]
-        [InlineData("board: Board = { mode: ‸ }", "quiet")]
-        [InlineData("row = { count: 1 }\nrow.count = ‸", "$count")]
+        [InlineData("$board: Board = { mode: ‸ }", "quiet")]
+        [InlineData("$row = { count: 1 }\n$row.count = ‸", "$count")]
         [InlineData("echo Board(mode: quiet ‸)", null)]
         [InlineData("echo 'Board(mode: ‸)'", null)]
         [InlineData("// Board(mode: ‸)", null)]
-        [InlineData("empty = ‸", null)]
+        [InlineData("$empty = ‸", null)]
         public void A_space_triggers_only_at_the_start_of_a_known_field_value(string use, string expected)
         {
-            const string declarations = "enum Mode { quiet, loud }\ntype Board { mode: Mode }\ncount = 2\nlabel = 'text'\n";
+            const string declarations = "enum Mode { quiet, loud }\ntype Board { mode: Mode }\n$count = 2\n$label = 'text'\n";
             var (analysis, offset) = At(declarations + use);
             var items = Service.GetCompletions(analysis, offset, " ");
             if (expected == null) Assert.Empty(items);
@@ -138,7 +138,7 @@ namespace KScript.Language.Tests
         [InlineData("[1, ‸]", " ")]
         public void List_item_triggers_offer_compatible_expressions_even_without_named_literal_values(string list, string trigger)
         {
-            var (analysis, offset) = At("type Board { counts: int[] }\ncount = 12\nlabel = 'bad'\nfn total() => 1\necho Board(counts: " + list + ")");
+            var (analysis, offset) = At("type Board { counts: int[] }\n$count = 12\n$label = 'bad'\nfn total() => 1\necho Board(counts: " + list + ")");
             var items = Service.GetCompletions(analysis, offset, trigger);
             Assert.Contains(items, i => i.Label == "$count");
             Assert.Contains(items, i => i.Label == "@total");
@@ -198,7 +198,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_dollar_lists_real_variables_including_ones_that_hold_a_model()
         {
-            const string code = "import KScript.Data\nmodel Book { title: string }\ntable = Book\nname = 'books'\n";
+            const string code = "import KScript.Data\nmodel Book { title: string }\n$table = Book\n$name = 'books'\n";
             List<CompletionItem> items = Complete(code + "echo $db->has_table($‸)");
             Assert.Contains(items, i => i.Label == "table");
             Assert.Contains(items, i => i.Label == "name");
@@ -224,19 +224,19 @@ namespace KScript.Language.Tests
         [Fact]
         public void After_at_only_commands_and_after_dollar_only_variables()
         {
-            List<CompletionItem> commands = Complete("tz: timezone = @‸");
+            List<CompletionItem> commands = Complete("$tz: timezone = @‸");
             Assert.NotEmpty(commands);
             Assert.All(commands, i => Assert.True(i.Kind is CompletionKind.Command or CompletionKind.Function, i.Label));
             Assert.Contains(commands, i => i.Label == "env");
 
-            Assert.All(Complete("import KScript.Http\nRoutes {\n  timezone: timezone = @‸\n}"), i => Assert.True(i.Kind is CompletionKind.Command or CompletionKind.Function, i.Label));
+            Assert.All(Complete("import KScript.Http\nRoutes {\n  $timezone: timezone = @‸\n}"), i => Assert.True(i.Kind is CompletionKind.Command or CompletionKind.Function, i.Label));
 
-            List<CompletionItem> variables = Complete("x = 1\ny = $‸\necho $y");
+            List<CompletionItem> variables = Complete("$x = 1\n$y = $‸\necho $y");
             Assert.NotEmpty(variables);
             Assert.All(variables, i => Assert.True(i.Kind is CompletionKind.Variable or CompletionKind.Constant or CompletionKind.Parameter, i.Label));
 
             // Commands that give the expected type come first.
-            List<CompletionItem> dates = Complete("d: date = @‸\necho $d");
+            List<CompletionItem> dates = Complete("$d: date = @‸\necho $d");
             Assert.Equal("today", dates.OrderBy(i => i.SortText, StringComparer.Ordinal).First(i => i.Label is "today" or "env" or "random").Label);
 
             // An email address isn't a command.
@@ -262,7 +262,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Unquoted_text_with_dashes_is_one_problem_not_a_number()
         {
-            (DocumentAnalysis a, _) = At("_day = dd-MM-yyyy‸\necho $_day");
+            (DocumentAnalysis a, _) = At("$_day = dd-MM-yyyy‸\necho $_day");
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.BareIdentifier);
             Assert.StartsWith("dd-MM-yyyy isn't a value: dd, MM and yyyy aren't variables", d.Message, StringComparison.Ordinal);
             Assert.Equal("'dd-MM-yyyy'", d.Fixes[0].Changes.Single().NewText);
@@ -270,14 +270,14 @@ namespace KScript.Language.Tests
             Assert.DoesNotContain(Service.GetInlayHints(a), h => h.Label == ": number");
 
             // Real arithmetic keeps its type.
-            (DocumentAnalysis b, _) = At("a = 3\nb = $a - 1‸\necho $b");
+            (DocumentAnalysis b, _) = At("$a = 3\n$b = $a - 1‸\necho $b");
             Assert.Contains(Service.GetInlayHints(b), h => h.Label == ": number");
         }
 
         [Fact]
         public void Native_literals_get_a_type_hint()
         {
-            (DocumentAnalysis a, _) = At("_time = 0.20s\n_site = https://example.com\n_n = 3‸\necho $_time $_site $_n");
+            (DocumentAnalysis a, _) = At("$_time = 0.20s\n$_site = https://example.com\n$_n = 3‸\necho $_time $_site $_n");
             List<InlayHint> hints = Service.GetInlayHints(a);
             Assert.Contains(hints, h => h.Label == ": duration");
             Assert.Contains(hints, h => h.Label == ": url");
@@ -305,7 +305,7 @@ namespace KScript.Language.Tests
                 Assert.Empty(service.ProjectRoutes(Path.GetTempPath()));
 
                 // slash_path suggests them: typing / where a path is expected lists the project's routes.
-                (string text, int offset) = TestHelpers.WithCaret("p: slash_path = /lo‸\necho $p");
+                (string text, int offset) = TestHelpers.WithCaret("$p: slash_path = /lo‸\necho $p");
                 CompletionItem login = Assert.Single(service.GetCompletions(service.Analyze(text, Path.Combine(root, "main.kscript")), offset), i => i.Label == "/login");
                 Assert.Equal("GET → @accounts.show_login", login.Detail);
                 Assert.Equal("/lo", text.Substring(login.ReplaceSpan.Start, login.ReplaceSpan.Length));

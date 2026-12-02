@@ -16,13 +16,13 @@ public class ErrorTypeTests
     public void ConditionalThrowEvaluatesTheGuardOnceAndBuildsOnlyTheThrownPayload()
     {
         string output = Run("""
-            state = { checks: 0, payloads: 0 }
+            $state = { checks: 0, payloads: 0 }
             fn failed(reply: map) {
-              state.checks += 1
+              $state.checks += 1
               return $reply->has('e')
             }
             fn error_code(reply: map) {
-              state.payloads += 1
+              $state.payloads += 1
               return $reply.e.code
             }
             fn result(reply: map, method: string) {
@@ -69,9 +69,9 @@ public class ErrorTypeTests
     public void ConditionalRethrowPreservesTheCaughtErrorAndChecksOncePerCall()
     {
         string output = Run("""
-            state = { checks: 0 }
+            $state = { checks: 0 }
             fn check(guard) {
-              state.checks += 1
+              $state.checks += 1
               return $guard
             }
             error Offline(status: 503) extends Network { code: string }
@@ -136,7 +136,7 @@ public class ErrorTypeTests
                   @raise_stock()
                 }
                 if $which == 2 {
-                  x = 'nope'->convert(from: json)
+                  $x = 'nope'->convert(from: json)
                 }
                 @missing_file()
               } catch OutOfStock as e {
@@ -182,7 +182,7 @@ public class ErrorTypeTests
             } catch ConfigBroken as e {
               echo "{ $e.message } because { $e.cause.type }: { $e.cause.message }"
             }
-            saved = OutOfStock(item: "milk", left: 2)
+            $saved = OutOfStock(item: "milk", left: 2)
             echo "{ $saved.message } { $saved.status }"
             try {
               throw $saved
@@ -318,7 +318,7 @@ public class ErrorTypeTests
     [InlineData("throw Plain(1, 2)", "such as Plain(message: '...')")]
     [InlineData("throw Validation(cause: 3)", "The cause of a Validation is an error")]
     [InlineData("throw PersonNotFound", "PersonNotFound has fields, so throw it with them: PersonNotFound(id: ...).")]
-    [InlineData("n = 42\nthrow $n", "throw needs an error, such as NotFound(id: 42) or a caught $err, not a number (42).")]
+    [InlineData("$n = 42\nthrow $n", "throw needs an error, such as NotFound(id: 42) or a caught $err, not a number (42).")]
     public void MistakesInThrowingAreExplained(string code, string message)
     {
         Assert.Contains(message, Fails(Declarations + code).Message);

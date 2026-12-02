@@ -83,27 +83,27 @@ namespace KScript.Language.Tests
         [Fact]
         public void Where_values_must_fit_the_fields_type()
         {
-            Diagnostic views = Assert.Single(Problems(Posts + "x = Post->where(views: 'many')->get()\n"));
+            Diagnostic views = Assert.Single(Problems(Posts + "$x = Post->where(views: 'many')->get()\n"));
             Assert.Equal(DiagnosticCodes.InvalidTypedValue, views.Code);
             Assert.Contains("Post.views is int", views.Message, StringComparison.Ordinal);
 
-            Diagnostic status = Assert.Single(Problems(Posts + "x = Post->create(title: 'Hi', views: 1, status: deleted)\n"));
+            Diagnostic status = Assert.Single(Problems(Posts + "$x = Post->create(title: 'Hi', views: 1, status: deleted)\n"));
             Assert.Equal(DiagnosticCodes.InvalidTypedValue, status.Code);
 
-            Assert.Empty(Problems(Posts + "n = 3\nx = Post->where(views: $n, status: live, title: ['a', 'b'])->get()\ny = Post->where(views: '3')->update(status: draft)\nz = Post->fake_many(2, title: 'x')\n"));
+            Assert.Empty(Problems(Posts + "$n = 3\n$x = Post->where(views: $n, status: live, title: ['a', 'b'])->get()\n$y = Post->where(views: '3')->update(status: draft)\n$z = Post->fake_many(2, title: 'x')\n"));
         }
 
         [Fact]
         public void Column_names_are_read_from_the_parameter_types()
         {
-            Diagnostic order = Assert.Single(Problems(Posts + "x = Post->order_by(titel)->get()\n"));
+            Diagnostic order = Assert.Single(Problems(Posts + "$x = Post->order_by(titel)->get()\n"));
             Assert.Equal(DiagnosticCodes.UnknownColumn, order.Code);
-            Diagnostic named = Assert.Single(Problems(Posts + "x = Post->order_by(viewz: desc)->get()\n"));
+            Diagnostic named = Assert.Single(Problems(Posts + "$x = Post->order_by(viewz: desc)->get()\n"));
             Assert.Equal(DiagnosticCodes.UnknownColumn, named.Code);
-            Diagnostic increment = Assert.Single(Problems(Posts + "x = Post->where(views: 1)->increment(vews, 2)\n"));
+            Diagnostic increment = Assert.Single(Problems(Posts + "$x = Post->where(views: 1)->increment(vews, 2)\n"));
             Assert.Equal(DiagnosticCodes.UnknownColumn, increment.Code);
             // A method's own parameter isn't a field.
-            Assert.Empty(Problems(Posts + "x = Post->where(views: 1)->increment(views, by: 2)\n"));
+            Assert.Empty(Problems(Posts + "$x = Post->where(views: 1)->increment(views, by: 2)\n"));
         }
 
         [Fact]

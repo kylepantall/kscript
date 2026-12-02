@@ -17,9 +17,9 @@ model Ownable(mixin, guarded: [user, guest]) {
   /// Keeps the current owner's rows. Outside a request (a test, job or script),
   /// name the user: ->mine(as: $user).
   fn mine(query, as: any = null) {
-    owner = $as ?? @user()
+    $owner = $as ?? @user()
     if $owner != null => return $query->where(user: $owner)
-    visitor = @guest()
+    $visitor = @guest()
     guard $visitor != null else {
       throw Unauthorized "->mine() needs someone signed in, or a guest. \
         Outside a request, name the user, such as ->mine(as: the user)."
@@ -29,9 +29,9 @@ model Ownable(mixin, guarded: [user, guest]) {
 
   /// True when the record belongs to whoever is making the request.
   fn is_mine() {
-    me = @user()
+    $me = @user()
     if $me != null => return $this.user != null and $this.user->is($me)
-    visitor = @guest()
+    $visitor = @guest()
     return $visitor != null and $this.guest != null and $this.guest->is($visitor)
   }
 }

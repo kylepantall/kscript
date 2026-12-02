@@ -3,7 +3,7 @@ import "types/staff.kscript"
 import "../../types/repo.kscript"
 
 test(name: 'a record maps nested JSON and converts source field names') {
-  repo = Repo({
+  $repo = Repo({
     name: 'demo',
     owner: { login: 'Jo', id: '42' },
     stargazers_count: '7',
@@ -18,7 +18,7 @@ test(name: 'a record maps nested JSON and converts source field names') {
 }
 
 test(name: 'shape errors retain the path into a nested record') {
-  problems = Repo->check({
+  $problems = Repo->check({
     name: 'demo',
     owner: { login: 'Jo', id: 'many' },
     stargazers_count: 0,
@@ -32,20 +32,20 @@ test(name: 'shape errors retain the path into a nested record') {
 fn account_label(account: Account) => $account->label()
 
 test(name: 'a derived record satisfies a base parameter') {
-  person = Staff(name: 'Ada')
+  $person = Staff(name: 'Ada')
   expect(@account_label($person), equals: 'ADA')
   expect($person.level, same: 1)
   expect(Account->is($person), equals: true)
 }
 
 test(name: 'assigning a convertible field keeps the declared field type') {
-  person = Staff(name: 'Ada')
-  person.level = '4'
+  $person = Staff(name: 'Ada')
+  $person.level = '4'
   expect($person.level, same: 4)
 }
 
 test(name: 'mapping a list checks every row and preserves its order') {
-  people: Account[] = '[{"name":"Lin"},{"name":"Bo"}]'
+  $people: Account[] = '[{"name":"Lin"},{"name":"Bo"}]'
     ->convert(from: json, as: Account)
   expect($people->map(->label()), equals: ['LIN', 'BO'])
 }

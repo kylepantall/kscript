@@ -10,7 +10,7 @@ test(name: 'an any parameter can receive text and use its string methods') {
 }
 
 test(name: 'a type can define trim with its own return type') {
-  quantity = Quantity(units: 7)
+  $quantity = Quantity(units: 7)
   expect($quantity->trim(), same: 7)
   expect(@trim_dynamic($quantity), same: $quantity->trim())
 }

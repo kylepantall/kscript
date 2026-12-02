@@ -165,11 +165,11 @@ public sealed class DataIntegrationTests : DataFixture
             fn colour(json) => @register($json.email, $json.password, colour: 'red')
             fn sign_in(json) => { user: @attempt($json.email, $json.password) }
             fn me() {
-              me = @user()
+              $me = @user()
               return { name: $me.name, posts: $me.posts->count(), json: $me->convert(to: json) }
             }
             fn people(json) {
-              u = @users()
+              $u = @users()
               return { count: $u.count, all: $u->all(), found: $u->find($json.id), none: $u->find('99'), email: $u->find_email('JOAN@example.com'), ok: $u->verify('joan@example.com', $json.password) }
             }
             fn update(json) => @users()->update($json.id, nickname: $json.nickname)
@@ -214,7 +214,7 @@ public sealed class DataIntegrationTests : DataFixture
         Assert.Contains("User has no field 'colour'", b.Send("POST", "/api/colour", json: "{ \"email\": \"amy@example.com\", \"password\": \"correct horse battery\" }").Body);
 
         // The user is a row of the users table, with a hash in its password field.
-        Assert.Equal("1 Joan true", Keep("u = User->find(1)\nok = $u.password->verify('correct horse battery')\necho \"{ $u.id } { $u.name } { $ok }\""));
+        Assert.Equal("1 Joan true", Keep("$u = User->find(1)\n$ok = $u.password->verify('correct horse battery')\necho \"{ $u.id } { $u.name } { $ok }\""));
         Keep("Post->create(title: 'Mine', author_id: 1)");
 
         Assert.Equal(401, b.Send("GET", "/api/me", headers: new Dictionary<string, object> { ["accept"] = "application/json" }).Status);

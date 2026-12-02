@@ -1,35 +1,35 @@
 import KScript.IO
 
 // Expressions, interpolation and variables
-n = 3
-name = 'Kyle'
+$n = 3
+$name = 'Kyle'
 if $n < 10 and $name != '' => echo "{ $n == 1 ? 'item' : 'items' }"
-price = 2.5
-qty = 4
-total = 0
-total = $total + $price * $qty
-total += 1
-x = 3
-x += 1
-x = 3
-total += $price * $qty
+$price = 2.5
+$qty = 4
+$total = 0
+$total = $total + $price * $qty
+$total += 1
+$x = 3
+$x += 1
+$x = 3
+$total += $price * $qty
 echo "{ $x } { $total }"
-const config = { debug: false, retries: 3 }
+const $config = { debug: false, retries: 3 }
 echo "Hello, { $name }! Total: { ($price * $qty)->round(2) }. Use {{ and }} \
   for braces."
 
 // Lists, maps, lambdas and pipes
-colours = ['red', 'green', 'blue']
+$colours = ['red', 'green', 'blue']
 echo $colours[1]
-person = { name: 'Joan', age: 82 }
+$person = { name: 'Joan', age: 82 }
 echo "{ $person.name } is { $person['age'] }"
-people = [{ name: 'Joseph', age: 28 }, { name: 'Joan', age: 82 }]
-names = $people
+$people = [{ name: 'Joseph', age: 28 }, { name: 'Joan', age: 82 }]
+$names = $people
   |> filter(fn(p) => $p.age >= 18)
   |> map(.name)
   |> join(', ')
-by_age = fn(a, b) => $a.age - $b.age
-sorted = $people->sort($by_age)
+$by_age = fn(a, b) => $a.age - $b.age
+$sorted = $people->sort($by_age)
 echo "Youngest: {$sorted[0].name}"
 echo $names |> lower() |> @greet('Hi')
 
@@ -47,11 +47,11 @@ for key, value in $config {
   echo "{ $key } = { $value }"
 }
 while $n < 3 {
-  n += 1
+  $n += 1
 }
 
 // Branches
-score = 80
+$score = 80
 if $score >= 90 {
   echo "A"
 } elif $score >= 75 {
@@ -59,7 +59,7 @@ if $score >= 90 {
 } else {
   echo "C"
 }
-choice = 2
+$choice = 2
 match $choice {
   1 => @greet('settings')
   2, 3 => {
@@ -68,7 +68,7 @@ match $choice {
   _ when $choice > 9 => echo "Out of range"
   _ => echo "Unknown option"
 }
-label = match $choice { 1 => 'settings', 2 => 'exit', _ => '?' }
+$label = match $choice { 1 => 'settings', 2 => 'exit', _ => '?' }
 echo $label
 
 // Functions
@@ -80,9 +80,9 @@ echo @greet('World')
 echo "{ 'Kyle' |> @greet('Hi') } { @double(4) }"
 
 // Errors
-path = 'data.json'
+$path = 'data.json'
 try {
-  data = @read_text($path) |> convert(from: json)
+  $data = @read_text($path) |> convert(from: json)
   echo $data
 } catch FileNotFound {
   echo "No file at {$path}, using defaults."
@@ -91,7 +91,7 @@ try {
 } finally {
   echo "done"
 }
-age = -1
+$age = -1
 try {
   if $age < 0 => throw Validation "Age must be positive, got {$age}"
 } catch Validation as err {
@@ -99,5 +99,5 @@ try {
 }
 
 // Null handling and membership
-user = null
+$user = null
 echo "{ $user?.name ?? 'guest' } { '.cs' in ['.cs', '.xml'] }"

@@ -19,7 +19,7 @@ public class ShorthandHandlerTests
           stock: int(min: 0) = 3
 
           fn say(word: string) {
-            said = $word
+            .said = $word
           }
 
           fn render() => ```html
@@ -36,7 +36,7 @@ public class ShorthandHandlerTests
           <button @on-click(set: $tab)>8</button>
           <button @on-click(call: $nope)>9</button>
           <button @on-click(call: $tab)>10</button>
-          <button @on-click(toggle: $open, count += 1)>11</button>
+          <button @on-click(toggle: $open, $count += 1)>11</button>
           <button @on-click(decrement: $stock, by: 2)>12</button>
           ```
         }

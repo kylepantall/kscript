@@ -31,10 +31,10 @@ namespace KScript.Language.Tests
         public static TheoryData<string, string, string, string> Receivers => new TheoryData<string, string, string, string>
         {
             { KType.Date, "echo @today()->‸", "types.kscript", "format" },
-            { KType.Date, "d = @now()\necho $d->‸", "types.kscript", "start_of" },
+            { KType.Date, "$d = @now()\necho $d->‸", "types.kscript", "start_of" },
             { KType.Date, "<echo>{ @today()->‸ }</echo>", "types.ks.xml", "format" },
             { KType.Date, "---\ntitle: About\n---\n\n# About\n\nToday is { @today()->‸ }.", "about.md", "format" },
-            { KType.Number, "n = 5\necho $n->‸", "types.kscript", "round" },
+            { KType.Number, "$n = 5\necho $n->‸", "types.kscript", "round" },
             { KType.Bool, "echo true->‸", "types.kscript", "not" },
         };
 
@@ -66,7 +66,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("echo @today()->upper()", "->upper() works on strings, but this value is a date.")]
         [InlineData("echo @today()->upper()", "->upper() works on strings, but this value is a date. Use ->to_string()->upper() to work on its text.")]
-        [InlineData("n = 5\necho $n->upper()", "->upper() works on strings, but this value is a number. Use ->to_string()->upper() to work on its text.")]
+        [InlineData("$n = 5\necho $n->upper()", "->upper() works on strings, but this value is a number. Use ->to_string()->upper() to work on its text.")]
         public void String_methods_on_values_that_arent_text_are_reported(string code, string message)
         {
             Diagnostic d = Assert.Single(Analyze(code, "types.kscript").Diagnostics);
@@ -135,7 +135,7 @@ namespace KScript.Language.Tests
         [InlineData("echo @today()->convert(to: json)")]
         [InlineData("echo @today()->to_string()->upper()")]
         [InlineData("echo @today()->format('d MMMM yyyy')")]
-        [InlineData("n = 5\necho $n->to_string()->count()")]
+        [InlineData("$n = 5\necho $n->to_string()->count()")]
         public void Methods_the_interpreter_runs_are_clean(string code) => AssertClean(Analyze(code, "types.kscript"));
     }
 }

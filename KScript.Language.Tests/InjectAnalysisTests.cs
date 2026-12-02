@@ -46,10 +46,10 @@ namespace KScript.Language.Tests
                   })
                 }
 
-                post = @inject(Post)
-                same = @inject(model: Post, from: 'article')
-                held = { model: Post }
-                loose = @inject($held.model)
+                $post = @inject(Post)
+                $same = @inject(model: Post, from: 'article')
+                $held = { model: Post }
+                $loose = @inject($held.model)
                 echo $loose
                 echo $post.title
                 echo $same.title
@@ -73,9 +73,9 @@ namespace KScript.Language.Tests
                   loose = @inject()
                 }
 
-                a = @inject()
-                b = @inject(Plain)
-                c = @inject(3)
+                $a = @inject()
+                $b = @inject(Plain)
+                $c = @inject(3)
 
                 """);
             string messages = Messages(a);

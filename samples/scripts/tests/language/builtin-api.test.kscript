@@ -8,14 +8,14 @@ type TicketRow {
 }
 
 fn round_trip(folder: any) {
-  table = $folder->join('tickets.csv')
+  $table = $folder->join('tickets.csv')
   @write_csv($table, [{ title: "A, { @char_of(10) }B", number: 7 }])
-  rows = @read_csv($table, as: TicketRow)
+  $rows = @read_csv($table, as: TicketRow)
   expect($rows->first().number, same: 7)
   expect($rows->first().title, same: "A, { @char_of(10) }B")
 
-  payload: base64 = 'AAH/AA=='
-  binary = $folder->join('payload.bin')
+  $payload: base64 = 'AAH/AA=='
+  $binary = $folder->join('payload.bin')
   @write_bytes($binary, $payload)
   expect(@read_bytes($binary)->to_string(), same: 'AAH/AA==')
   @write_atomic($binary, 'done')
@@ -43,13 +43,13 @@ describe(name: 'Built-in collection and text APIs') {
   }
 
   test(name: 'map projection and recursive merge retain intentional nulls') {
-    meta = { title: 'Note', views: 2, hidden: true }
+    $meta = { title: 'Note', views: 2, hidden: true }
     expect(
       $meta->pick(['views', 'title']),
       same: { title: 'Note', views: 2 }
     )
     expect($meta->omit(['hidden']), same: { title: 'Note', views: 2 })
-    settings = { nav: { title: 'Home', priority: 2 }, flags: [1] }
+    $settings = { nav: { title: 'Home', priority: 2 }, flags: [1] }
     expect(
       $settings->deep_merge({ nav: { title: null }, flags: [2] }),
       same: { nav: { title: null, priority: 2 }, flags: [2] },
@@ -62,28 +62,28 @@ describe(name: 'Built-in collection and text APIs') {
       same: 'pre/file.txt'
     )
     expect(('e' + @char_of(769))->normalize_unicode(), same: 'é')
-    start = '2025-04-01T09:00:00Z'->to_date()
-    finish = $start + 20m
+    $start = '2025-04-01T09:00:00Z'->to_date()
+    $finish = $start + 20m
     expect(($start - $finish).minutes, same: -20)
   }
 }
 
 describe(name: 'Scoped files, HTTP and settings') {
   test(name: 'binary bytes and CSV round-trip with cleanup') {
-    removed = @with_temp_folder(@round_trip)
+    $removed = @with_temp_folder(@round_trip)
     expect(@exists($removed), same: false)
-    failed = @with_temp_file(@fail_in_temp) catch Validation => $err.message
+    $failed = @with_temp_file(@fail_in_temp) catch Validation => $err.message
     expect(@exists($failed), same: false)
   }
 
   test(name: 'an HTTP client retries a stub and supports response assertions') {
-    client = @http_client(
+    $client = @http_client(
       'https://example.test/api/',
       options: { retries: 1, retry_delay: 0ms }
     )
-    hits = @cache()->group('builtin-api-stub')
+    $hits = @cache()->group('builtin-api-stub')
     $hits->clear()
-    result = @with_http_stub(
+    $result = @with_http_stub(
       fn(request) =>
       $hits->increment('calls') == 1 ? { status: 503 } : {
         status: 200,
@@ -105,14 +105,14 @@ describe(name: 'Scoped files, HTTP and settings') {
   }
 
   test(name: 'clock and environment changes are scoped to the callback') {
-    before = @env('KSCRIPT_API_TEST_MODE')
-    mode = @with_environment(
+    $before = @env('KSCRIPT_API_TEST_MODE')
+    $mode = @with_environment(
       { KSCRIPT_API_TEST_MODE: 'demo' },
       fn() => @env('KSCRIPT_API_TEST_MODE')
     )
     expect($mode, same: 'demo')
     expect(@env('KSCRIPT_API_TEST_MODE'), same: $before)
-    time = '2025-01-02T12:01:00'->to_date()
+    $time = '2025-01-02T12:01:00'->to_date()
     expect(
       @with_clock($time, fn() => @today()->format()),
       same: '2025-01-02'
@@ -120,10 +120,10 @@ describe(name: 'Scoped files, HTTP and settings') {
   }
 
   test(name: 'cache reservation and grouped invalidation leave other keys alone') {
-    store = @cache()->group('builtin-api-reservation')
+    $store = @cache()->group('builtin-api-reservation')
     $store->clear()
     $store->clear_group('menu')
-    menu = $store->group('menu')
+    $menu = $store->group('menu')
     expect($menu->set_if_absent('links', ['Home']), same: true)
     expect($menu->set_if_absent('links', ['Other']), same: false)
     $store->set('outside', true)

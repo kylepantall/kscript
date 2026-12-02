@@ -43,7 +43,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Register_reads_its_named_values_against_the_users_model()
         {
-            DocumentAnalysis a = Analyze("import KScript.Auth\n\nuser = @register('bea@example.test', 'correct-horse-9', nmae: 'Bea')\n");
+            DocumentAnalysis a = Analyze("import KScript.Auth\n\n$user = @register('bea@example.test', 'correct-horse-9', nmae: 'Bea')\n");
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
             Assert.Equal("User has no field 'nmae'. Did you mean name?", d.Message);
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
@@ -53,7 +53,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_value_that_cant_be_the_fields_type_is_an_error()
         {
-            DocumentAnalysis a = Analyze("import KScript.Auth\n\nuser = @register('bea@example.test', 'correct-horse-9', name: 'Bea', age: 'old')\n");
+            DocumentAnalysis a = Analyze("import KScript.Auth\n\n$user = @register('bea@example.test', 'correct-horse-9', name: 'Bea', age: 'old')\n");
             Assert.DoesNotContain(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.InvalidTypedValue);
             Assert.Contains("User.age", d.Message);
@@ -78,14 +78,14 @@ namespace KScript.Language.Tests
         public void Users_kept_as_files_take_any_fields()
         {
             Write("kscript.json", "{}");
-            DocumentAnalysis a = Analyze("import KScript.Auth\n\nuser = @register('bea@example.test', 'correct-horse-9', nmae: 'Bea')\n");
+            DocumentAnalysis a = Analyze("import KScript.Auth\n\n$user = @register('bea@example.test', 'correct-horse-9', nmae: 'Bea')\n");
             Assert.DoesNotContain(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
         }
 
         [Fact]
         public void Register_completes_the_users_fields()
         {
-            var labels = CompleteAt("import KScript.Auth\n\nuser = @register('bea@example.test', 'correct-horse-9', ‸)\n").Select(i => i.Label).ToList();
+            var labels = CompleteAt("import KScript.Auth\n\n$user = @register('bea@example.test', 'correct-horse-9', ‸)\n").Select(i => i.Label).ToList();
             Assert.Contains("name:", labels);
             Assert.Contains("age:", labels);
             Assert.DoesNotContain("password:", labels);
@@ -94,15 +94,15 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_tables_columns_are_the_fields_of_its_rows()
         {
-            DocumentAnalysis a = Analyze("import KScript.Terminal\n\npeople = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 9 }]\ntable(rows: $people, columns: ['name', 'agee'])\n");
+            DocumentAnalysis a = Analyze("import KScript.Terminal\n\n$people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 9 }]\ntable(rows: $people, columns: ['name', 'agee'])\n");
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
             Assert.Equal("A row has no field 'agee'. Did you mean age?", d.Message);
             Assert.Equal("agee", a.Source.Text.Substring(d.Span.Start, d.Span.Length));
 
-            a = Analyze("import KScript.Terminal\n\npeople = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: { Name: 'name', Age: 'agee' })\n");
+            a = Analyze("import KScript.Terminal\n\n$people = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: { Name: 'name', Age: 'agee' })\n");
             Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
 
-            a = Analyze("import KScript.Terminal\n\npeople = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: ['name', 'age'])\n");
+            a = Analyze("import KScript.Terminal\n\n$people = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: ['name', 'age'])\n");
             Assert.DoesNotContain(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
         }
 
@@ -110,7 +110,7 @@ namespace KScript.Language.Tests
         public void A_models_records_say_every_column_a_document_table_can_show()
         {
             Write("models/post.kscript", "import KScript.Data\n\nmodel Post {\n  title: string\n  views: int\n}\n");
-            DocumentAnalysis a = Analyze("import KScript.Data\nimport KScript.Document\nimport \"models/post.kscript\"\n\nposts = Post->all()\nKScript.Document(title: 'Posts', to: 'posts.pdf') {\n  Table(rows: $posts, columns: ['title', 'veiws'])\n}\n");
+            DocumentAnalysis a = Analyze("import KScript.Data\nimport KScript.Document\nimport \"models/post.kscript\"\n\n$posts = Post->all()\nKScript.Document(title: 'Posts', to: 'posts.pdf') {\n  Table(rows: $posts, columns: ['title', 'veiws'])\n}\n");
             Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.UnknownColumn);
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
             Assert.Contains("Did you mean views?", d.Message);
@@ -119,7 +119,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_tables_columns_complete_the_fields_of_its_rows()
         {
-            var items = CompleteAt("import KScript.Terminal\n\npeople = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: [‸])\n");
+            var items = CompleteAt("import KScript.Terminal\n\n$people = [{ name: 'Joan', age: 82 }]\ntable(rows: $people, columns: [‸])\n");
             CompletionItem name = Assert.Single(items, i => i.Label == "name");
             Assert.Equal("'name'", name.InsertText);
             Assert.Contains(items, i => i.Label == "age");

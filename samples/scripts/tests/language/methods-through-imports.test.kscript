@@ -7,11 +7,11 @@ test(name: 'a method on a record from another script counts as called') {
 }
 
 test(name: 'a list of those records keeps their type') {
-  prizes = [@awards.for_place(2), @awards.for_place(3)]
+  $prizes = [@awards.for_place(2), @awards.for_place(3)]
   expect($prizes[0]->spoken(), equals: 'silver')
-  words = []
+  $words = []
   for prize in $prizes {
-    words = $words->push($prize->spoken())
+    $words = $words->push($prize->spoken())
   }
   expect($words, equals: ['silver', 'bronze'])
 }

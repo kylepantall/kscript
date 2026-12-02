@@ -26,7 +26,7 @@ namespace KScript.Language.Tests
                 import "prefixed-key.kscript"
                 fn key_for(kind: string) {
                   echo $kind
-                  key: PrefixedKey = key_{$kind}
+                  $key: PrefixedKey = key_{$kind}
                   return $key
                 }
                 echo @key_for('alpha')
@@ -44,8 +44,8 @@ namespace KScript.Language.Tests
         [Fact]
         public void PlainTrimChecksRulesOnTheTrimmedText()
         {
-            AssertClean(Code(PrefixedKeyDeclaration + "\nkey: PrefixedKey = '  key_Alpha  '\necho $key"));
-            Diagnostic bad = AssertSingle(Code(PrefixedKeyDeclaration + "\nkey: PrefixedKey = '    abc    '\necho $key"), DiagnosticCodes.InvalidTypedValue);
+            AssertClean(Code(PrefixedKeyDeclaration + "\n$key: PrefixedKey = '  key_Alpha  '\necho $key"));
+            Diagnostic bad = AssertSingle(Code(PrefixedKeyDeclaration + "\n$key: PrefixedKey = '    abc    '\necho $key"), DiagnosticCodes.InvalidTypedValue);
             Assert.Contains("at least 5", bad.Message);
             Assert.DoesNotContain("double quotes", bad.Message);
         }
@@ -56,14 +56,14 @@ namespace KScript.Language.Tests
         [InlineData("extend string { override fn trim() => 'valid' }\ntype Flexible with [string] { normalize: $value->trim(); pattern: /^valid$/ }", "Flexible", "raw_{$id}")]
         public void LiteralBracesAndOpaqueNormalizersDoNotProduceFalseErrors(string declarations, string type, string raw)
         {
-            AssertClean(WithoutUnused(Code($"{declarations}\nkey: {type} = {raw}\necho $key")));
+            AssertClean(WithoutUnused(Code($"{declarations}\n$key: {type} = {raw}\necho $key")));
         }
 
         [Fact]
         public void AnImplicitProjectTypeCanUseItsOwnTrimImplementation()
         {
             string root = Path.GetFullPath("custom-trim-project");
-            const string client = "key: PrefixedKey = raw_{$id}\necho $key";
+            const string client = "$key: PrefixedKey = raw_{$id}\necho $key";
             var files = new MemoryFiles()
                 .Add(Path.Combine(root, "kscript.json"), "{}")
                 .Add(Path.Combine(root, "lib", "custom.kscript"), "extend string { override fn trim() => 'key_Beta' }")
@@ -73,12 +73,12 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("cash: money(rates: { EUR: 0 }) = 'GBP 1'")]
+        [InlineData("$cash: money(rates: { EUR: 0 }) = 'GBP 1'")]
         [InlineData("type Invoice { price: money(rates: { EUR: 0 }) }")]
         [InlineData("fn credit(price: money(rates: { EUR: 0 })) => $price")]
         [InlineData("type Local with [money(rates: { EUR: 0, USD: 0.5 })] {}")]
-        [InlineData("cash = 'GBP 1' as money(rates: { EUR: 0 })")]
-        [InlineData("rate = 2\ncash: money(rates: { EUR: $rate }) = 'GBP 1'")]
+        [InlineData("$cash = 'GBP 1' as money(rates: { EUR: 0 })")]
+        [InlineData("$rate = 2\n$cash: money(rates: { EUR: $rate }) = 'GBP 1'")]
         public void InvalidMoneyRatesAreReportedWhereTheTypeIsWritten(string code)
         {
             Diagnostic diagnostic = AssertSingle(Code(code), DiagnosticCodes.InvalidAttributeValue);
@@ -90,31 +90,31 @@ namespace KScript.Language.Tests
         {
             AssertClean(Code("""
                 type Budget with [money(rates: { EUR: 0.8, USD: 0.75 })] {}
-                balance: Budget = 'GBP 1'
+                $balance: Budget = 'GBP 1'
                 echo $balance
                 """));
         }
 
         [Theory]
-        [InlineData("e: email = 'joan@'", "'joan@' isn't an email: there's nothing after the @.")]
-        [InlineData("e: email = joan@example", "'joan@example' isn't an email: the domain needs a dot")]
-        [InlineData("u: uuid(v: 4) = 3f2a8c1e-9b7d-8c2a-8e1f-0a9b8c7d6e5f", "This doesn't fit uuid(v: 4): it must be a version 4 UUID, but it is version 8.")]
-        [InlineData("w: email(domains: ['example.com']) = joan@other.com", "it must be at example.com.")]
-        [InlineData("p: password = 3", "This can't be a password: a password is text, in quotes.")]
-        [InlineData("p: password(min: 12) = 'short'", "This doesn't fit password(min: 12): it must be at least 12 characters.")]
-        [InlineData("h: handle = '@'", "'@' isn't a handle: it needs a name after the @.")]
-        [InlineData("enum Color { red, green }\nc: Color = blu", "'blu' isn't a Color. Use one of: red, green.")]
-        [InlineData("enum Color { red, green }\nc: Color = gren", "Did you mean green?")]
-        [InlineData("type Age with [int] { min: 0; max: 150 }\na: Age = 200", "'200' doesn't fit Age: it must be at most 150.")]
-        [InlineData("type Mail with [email] { max: 10 }\nm: Mail = 'joan@example.com'", "it must be at most 10 characters.")]
-        [InlineData("type Mail with [email] {}\nm: Mail = 'joan@'", "'joan@' doesn't fit Mail: there's nothing after the @.")]
-        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\ns: Slug = A1", "'A1' doesn't fit Slug: it must match /^[a-z]+$/.")]
-        [InlineData("type Name with [handle] { not: [@admin] }\ntype Staff with [Name] { max: 5 }\nn: Staff = @admin", "'@admin' doesn't fit Staff: it is reserved ('@admin').")]
-        [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\ns: Size = big", "'big' doesn't fit Size: it must match /^(?<w>\\d+)x(?<h>\\d+)$/.")]
-        [InlineData("type Age with [int] { min: 0 }\na: Age = 'x'\necho $a", "'x' isn't an int, so it doesn't fit Age, which is made from int.")]
-        [InlineData("x: string(min: 3) = ab", "This doesn't fit string(min: 3): it must be at least 3 characters.")]
-        [InlineData("n: int(max: 3) = 5", "This doesn't fit int(max: 3): it must be at most 3.")]
-        [InlineData("h: handle = @a\nok = $h == '@'", "'@' isn't a handle")]
+        [InlineData("$e: email = 'joan@'", "'joan@' isn't an email: there's nothing after the @.")]
+        [InlineData("$e: email = joan@example", "'joan@example' isn't an email: the domain needs a dot")]
+        [InlineData("$u: uuid(v: 4) = 3f2a8c1e-9b7d-8c2a-8e1f-0a9b8c7d6e5f", "This doesn't fit uuid(v: 4): it must be a version 4 UUID, but it is version 8.")]
+        [InlineData("$w: email(domains: ['example.com']) = joan@other.com", "it must be at example.com.")]
+        [InlineData("$p: password = 3", "This can't be a password: a password is text, in quotes.")]
+        [InlineData("$p: password(min: 12) = 'short'", "This doesn't fit password(min: 12): it must be at least 12 characters.")]
+        [InlineData("$h: handle = '@'", "'@' isn't a handle: it needs a name after the @.")]
+        [InlineData("enum Color { red, green }\n$c: Color = blu", "'blu' isn't a Color. Use one of: red, green.")]
+        [InlineData("enum Color { red, green }\n$c: Color = gren", "Did you mean green?")]
+        [InlineData("type Age with [int] { min: 0; max: 150 }\n$a: Age = 200", "'200' doesn't fit Age: it must be at most 150.")]
+        [InlineData("type Mail with [email] { max: 10 }\n$m: Mail = 'joan@example.com'", "it must be at most 10 characters.")]
+        [InlineData("type Mail with [email] {}\n$m: Mail = 'joan@'", "'joan@' doesn't fit Mail: there's nothing after the @.")]
+        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\n$s: Slug = A1", "'A1' doesn't fit Slug: it must match /^[a-z]+$/.")]
+        [InlineData("type Name with [handle] { not: [@admin] }\ntype Staff with [Name] { max: 5 }\n$n: Staff = @admin", "'@admin' doesn't fit Staff: it is reserved ('@admin').")]
+        [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\n$s: Size = big", "'big' doesn't fit Size: it must match /^(?<w>\\d+)x(?<h>\\d+)$/.")]
+        [InlineData("type Age with [int] { min: 0 }\n$a: Age = 'x'\necho $a", "'x' isn't an int, so it doesn't fit Age, which is made from int.")]
+        [InlineData("$x: string(min: 3) = ab", "This doesn't fit string(min: 3): it must be at least 3 characters.")]
+        [InlineData("$n: int(max: 3) = 5", "This doesn't fit int(max: 3): it must be at most 3.")]
+        [InlineData("$h: handle = @a\n$ok = $h == '@'", "'@' isn't a handle")]
         [InlineData("<kscript><let name=\"h\" type=\"handle\" value=\"'@'\" /></kscript>", "isn't a handle")]
         [InlineData("<kscript><let name=\"e\" type=\"email\">'joan@'</let></kscript>", "isn't an email")]
         public void LiteralsThatDontFitTheirTypeAreReported(string code, string message)
@@ -131,36 +131,36 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("enum Color { red, green }\nc: Color = red\necho $c")]
-        [InlineData("h: handle = @Joan\necho $h.name")]
-        [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\ns: Size = 3x4\necho $s.w")]
-        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/; normalize: $value->lower() }\ns: Slug = A1\necho $s")]
-        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\ns: Slug = 3\necho $s")]
-        [InlineData("type Tags with [string[]] { max: 2 }\nt: Tags = ['a']\necho $t")]
-        [InlineData("type Mail with [email] {}\nm: Mail = 4\necho $m")]
+        [InlineData("enum Color { red, green }\n$c: Color = red\necho $c")]
+        [InlineData("$h: handle = @Joan\necho $h.name")]
+        [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\n$s: Size = 3x4\necho $s.w")]
+        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/; normalize: $value->lower() }\n$s: Slug = A1\necho $s")]
+        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\n$s: Slug = 3\necho $s")]
+        [InlineData("type Tags with [string[]] { max: 2 }\n$t: Tags = ['a']\necho $t")]
+        [InlineData("type Mail with [email] {}\n$m: Mail = 4\necho $m")]
         [InlineData("type Age with [int] { min: 0 }\nfn f(a: Age = 5) => $a\necho @f()")]
         [InlineData("type Who with [handle] {}\nfn f(h: Who = @me) => $h\necho @f()")]
         [InlineData("fn who(h: handle) => $h.name\necho @who(@Sam)\necho @who(h: @Ann)")]
-        [InlineData("h: handle = @a\nok = $h == @a\nno = @b != $h\necho \"{$ok} {$no}\"")]
-        [InlineData("u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u.version")]
-        [InlineData("e = joan@example.com\necho $e.domain\necho $e->upper()")]
-        [InlineData("r = /ab+/i\necho $r->test('abb')")]
-        [InlineData("type User { name: string; fn hi(to: string = 'you') => 'hi ' + $to }\nu = User({ name: 'x' })\necho $u->hi()\necho $u->hi('me')\necho $u->hi(to: 'me')")]
-        [InlineData("type Slug with [string] { pattern: 'a+' }\ns: Slug = aa\necho $s")]
-        [InlineData("type A { a: int }\ntype B with [A] { b: int }\nx = B({ a: 1, b: 2 })\necho $x.a")]
+        [InlineData("$h: handle = @a\n$ok = $h == @a\n$no = @b != $h\necho \"{$ok} {$no}\"")]
+        [InlineData("$u: uuid = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\necho $u.version")]
+        [InlineData("$e = joan@example.com\necho $e.domain\necho $e->upper()")]
+        [InlineData("$r = /ab+/i\necho $r->test('abb')")]
+        [InlineData("type User { name: string; fn hi(to: string = 'you') => 'hi ' + $to }\n$u = User({ name: 'x' })\necho $u->hi()\necho $u->hi('me')\necho $u->hi(to: 'me')")]
+        [InlineData("type Slug with [string] { pattern: 'a+' }\n$s: Slug = aa\necho $s")]
+        [InlineData("type A { a: int }\ntype B with [A] { b: int }\n$x = B({ a: 1, b: 2 })\necho $x.a")]
         [InlineData("<kscript><let name=\"h\" type=\"handle\" value=\"@me\" /><echo>$h</echo></kscript>")]
         [InlineData("<kscript><let name=\"h\" type=\"handle\">@me</let><echo>$h</echo></kscript>")]
         [InlineData("<kscript><type name=\"Who\" with=\"[handle]\" max=\"5\" /><let name=\"h\" type=\"Who?\" value=\"@me\" /><echo>$h</echo></kscript>")]
-        [InlineData("type Pair {\n  pattern: /^(?<a>\\w+)-(?<b>\\w+)$/\n  parse: { a: $value, b: $match.groups.b }\n  a: string\n  b: string\n}\np: Pair = x-y\necho $p.b")]
+        [InlineData("type Pair {\n  pattern: /^(?<a>\\w+)-(?<b>\\w+)$/\n  parse: { a: $value, b: $match.groups.b }\n  a: string\n  b: string\n}\n$p: Pair = x-y\necho $p.b")]
         public void ValuesThatFitAreClean(string code) => AssertClean(WithoutUnused(code.StartsWith('<') ? Analyze(code) : Code(code)));
 
         [Theory]
-        [InlineData("x = @nobody", "KS5001")]
+        [InlineData("$x = @nobody", "KS5001")]
         [InlineData("fn who(h: handle, n: int) => $h.name\necho @who(@Sam, @nobody)", "KS5001")]
-        [InlineData("type User { name: string; fn hi() => 'hi' }\nu = User({ name: 'x' })\necho $u->nope()", "KS5003")]
-        [InlineData("type User { name: string; fn hi() => 'hi' }\nu = User({ name: 'x' })\necho $u->hi(1, 2)", "KS5004")]
-        [InlineData("type User { name: string; fn hi(a: int) => 'hi' }\nu = User({ name: 'x' })\necho $u->hi(b: 1)", null)]
-        [InlineData("r = /ab+/i\necho $r->nope()", "KS5003")]
+        [InlineData("type User { name: string; fn hi() => 'hi' }\n$u = User({ name: 'x' })\necho $u->nope()", "KS5003")]
+        [InlineData("type User { name: string; fn hi() => 'hi' }\n$u = User({ name: 'x' })\necho $u->hi(1, 2)", "KS5004")]
+        [InlineData("type User { name: string; fn hi(a: int) => 'hi' }\n$u = User({ name: 'x' })\necho $u->hi(b: 1)", null)]
+        [InlineData("$r = /ab+/i\necho $r->nope()", "KS5003")]
         [InlineData("type C with [Nope] {}", "KS3006")]
         public void MistakesAroundTypesAreReported(string code, string expected)
         {
@@ -172,7 +172,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void TypesAreColouredWhereverTheyAreNamed()
         {
-            string code = "enum Unit { cm, in }\ntype Age with [int] { min: 0 }\ntype Size with [Age] { max: 9 }\nfn f(a: Age, u: uuid(v: 4)[]?) => $a\nx: Age = 3\nr = /a+/i\ne = joan@example.com";
+            string code = "enum Unit { cm, in }\ntype Age with [int] { min: 0 }\ntype Size with [Age] { max: 9 }\nfn f(a: Age, u: uuid(v: 4)[]?) => $a\n$x: Age = 3\n$r = /a+/i\n$e = joan@example.com";
             DocumentAnalysis a = Service.Analyze(code, "t.kscript");
             List<SemanticToken> tokens = Service.GetSemanticTokens(a);
             Assert.Contains(tokens, t => a.Source[t.Span] == "Age" && t.Type == SemanticTokenType.Type && t.Modifiers.HasFlag(SemanticTokenModifiers.Declaration));
@@ -200,7 +200,7 @@ namespace KScript.Language.Tests
         [InlineData("type Slug with [string] {\n  pattern: /^[a-z0-9]+(-[a-z0-9]+)*$/\n  normalize: $value->trim()->lower()\n}")]
         [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/i\n  w: int\n  h: int\n}")]
         [InlineData("type Pair {\n  parse: { a: $value, b: $value }\n  a: string\n  b: string\n}")]
-        [InlineData("id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\nwho: handle = @joan")]
+        [InlineData("$id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f\n$who: handle = @joan")]
         public void TheNewSyntaxConvertsBothWays(string code)
         {
             ConversionResult xml = ScriptConverter.Convert(code, "a.kscript");
@@ -409,7 +409,7 @@ namespace KScript.Language.Tests
         public void RecordFieldsNamedNormalizeAndRecordMethodsStillWork()
         {
             const string code = "type Key { text: string; normalize: fn = fn(value) => $value->trim(); fn size() => $this.text->count() }\n"
-                + "key = Key({ text: 'abc' })\necho $key->size()";
+                + "$key = Key({ text: 'abc' })\necho $key->size()";
             AssertClean(WithoutUnused(Code(code)));
         }
 
@@ -423,7 +423,7 @@ namespace KScript.Language.Tests
             (string text, int offset) = WithCaret("""
                 import "key.kscript"
                 type SessionKey with [Key] { fn twice() => $this->custom_size() * 2 }
-                key: SessionKey = 'abc'
+                $key: SessionKey = 'abc'
                 echo $key->cus‸tom_size()
                 echo $key->twice()
                 """);
@@ -436,8 +436,8 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("type Key with [string] { fn own_size() => $value->count() }\nplain = 'abc'\necho $plain->own_size()", "Unknown method ->own_size()")]
-        [InlineData("type Key with [string] { fn own_size() => $value->count() }\nmixed = [Key('x'), 'y']\necho $mixed[1]->own_size()", "Unknown method ->own_size()")]
+        [InlineData("type Key with [string] { fn own_size() => $value->count() }\n$plain = 'abc'\necho $plain->own_size()", "Unknown method ->own_size()")]
+        [InlineData("type Key with [string] { fn own_size() => $value->count() }\n$mixed = [Key('x'), 'y']\necho $mixed[1]->own_size()", "Unknown method ->own_size()")]
         [InlineData("type Key with [string] { fn own_size() => $value->own_size() }", "Unknown method ->own_size()")]
         [InlineData("type Key with [string] { fn prefix(len: int) => $value->slice(0, $len) }\necho Key('abc')->prefix()", "takes 1 argument")]
         public void RefinedMethodsBelongToTheTypedReceiver(string code, string message) =>
@@ -470,7 +470,7 @@ namespace KScript.Language.Tests
             AssertClean(Code("""
                 type Release with [semver] { fn label() => $value->to_string() }
                 type Releases with [Release[]] { fn newest() => $value->latest() }
-                versions = Releases(['1.0.0'])
+                $versions = Releases(['1.0.0'])
                 echo $versions->newest()->label()
                 echo $versions->only(semver)->latest()->label()
                 for v in $versions { echo $v->label() }
@@ -478,12 +478,12 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("type User { a: int }\ntype A with User {\n  b: int\n}\nx = A({ a: 1, b: 2 })\necho $x.a")]
+        [InlineData("type User { a: int }\ntype A with User {\n  b: int\n}\n$x = A({ a: 1, b: 2 })\necho $x.a")]
         [InlineData("type T {\n  min\n  max: int(\n}")]
-        [InlineData("msg = 'too small'\ntype A with [int] {\n  validate: $value > 0, $msg\n}\nx: A = 3\necho $x")]
-        [InlineData("x = (//c\n  1)\necho $x")]
-        [InlineData("x = 1 +\n  /* c */\n  2\necho $x")]
-        [InlineData("x = /* c */\n  2\necho $x")]
+        [InlineData("$msg = 'too small'\ntype A with [int] {\n  validate: $value > 0, $msg\n}\n$x: A = 3\necho $x")]
+        [InlineData("$x = (//c\n  1)\necho $x")]
+        [InlineData("$x = 1 +\n  /* c */\n  2\necho $x")]
+        [InlineData("$x = /* c */\n  2\necho $x")]
         [InlineData("type User { a: int }\ntype A with [User, 'its'] {}")]
         public void TypeBodiesParse(string code)
         {
@@ -549,7 +549,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ACastUsesAnImportedTypeAndNavigatesToItsDefinition()
         {
-            (string text, int offset) = WithCaret("import \"types/sku.kscript\"\ns = 'ABC-1234' as Sk‸u\necho $s");
+            (string text, int offset) = WithCaret("import \"types/sku.kscript\"\n$s = 'ABC-1234' as Sk‸u\necho $s");
             DocumentAnalysis analysis = Native(text);
             AssertClean(analysis);
             Assert.EndsWith("types/sku.kscript", Assert.Single(WithNativeTypes.GetDefinition(analysis, offset)).Path.Replace('\\', '/'));
@@ -562,8 +562,8 @@ namespace KScript.Language.Tests
                 import "types/sku.kscript"
                 import "types/username.kscript"
                 import "types/percent.ks.xml"
-                s: Sku = ABC-1234
-                u: Username = @joan
+                $s: Sku = ABC-1234
+                $u: Username = @joan
                 fn grow(by: Percent) => $by
                 echo "{$s} {$u} { @grow(5) }"
                 """));
@@ -573,9 +573,9 @@ namespace KScript.Language.Tests
                 import "types/sku.kscript"
                 import "types/username.kscript"
                 import "types/percent.ks.xml"
-                s: Sku = abc
-                u: Username = @admin
-                p: Percent = 101
+                $s: Sku = abc
+                $u: Username = @admin
+                $p: Percent = 101
                 echo "$s $u $p"
                 """);
             List<Diagnostic> typed = bad.Diagnostics.Where(d => d.Code == DiagnosticCodes.InvalidTypedValue).ToList();

@@ -18,8 +18,8 @@ public sealed class PatternLiteralTests
             }
             fn show(value) => $value
             type Row { name: string }
-            key = passkey_Register
-            map = { key: passkey_Login }
+            $key = passkey_Register
+            $map = { key: passkey_Login }
             echo $key
             echo $map.key
             echo @show(passkey_Register)
@@ -36,12 +36,12 @@ public sealed class PatternLiteralTests
     [InlineData("type Key with [string] { one_of: [passkey_login] }", "passkey_login")]
     [InlineData("type Key with [email] { pattern: /passkey_[a-z]+/ }", "passkey_login")]
     [InlineData("type Key with [string] { pattern: /[a-z]+/ }", "step")]
-    [InlineData("type Key with [string] { pattern: /passkey_[a-z]+/ }\npasskey_login = 5", "passkey_login")]
+    [InlineData("type Key with [string] { pattern: /passkey_[a-z]+/ }\n$passkey_login = 5", "passkey_login")]
     [InlineData("type Key with [string] { pattern: /passkey_[a-z]+/ }\nfn passkey_login() => 1", "passkey_login")]
     public void ExistingNameErrorsAndUnmatchedBareWordsArePreserved(string declarations, string word)
     {
-        var error = Assert.Throws<KScriptException>(() => Run(declarations + "\nvalue = " + word));
-        var original = Assert.Throws<KScriptException>(() => Run("value = " + word));
+        var error = Assert.Throws<KScriptException>(() => Run(declarations + "\n$value = " + word));
+        var original = Assert.Throws<KScriptException>(() => Run("$value = " + word));
         Assert.Equal(original.Type, error.Type);
     }
 
@@ -49,9 +49,9 @@ public sealed class PatternLiteralTests
     public void AmbiguityDoesNotExecuteUserRulesAndTypedParametersTakePriority()
     {
         string result = Run("""
-            calls = 0
+            $calls = 0
             fn lower(text) {
-              calls += 1
+              $calls += 1
               return $text->lower()
             }
             type Zebra with [string] { pattern: /key_.+/i; normalize: @lower($value) }
@@ -60,7 +60,7 @@ public sealed class PatternLiteralTests
             fn many(values: Alpha[]) => $values->join(',')
             type Row { name: Zebra }
             try {
-              ambiguous = key_Blue
+              $ambiguous = key_Blue
             } catch e {
               echo $e.message
             }
@@ -81,8 +81,8 @@ public sealed class PatternLiteralTests
     public void AncestorNormalizersAndValidatorsRerunForCachedWords()
     {
         string result = Run("""
-            ending = 'a'
-            allowed = true
+            $ending = 'a'
+            $allowed = true
             type Base with [string] {
               normalize: $value + $ending
               validate: $allowed, 'word rejected'
@@ -90,9 +90,9 @@ public sealed class PatternLiteralTests
             type Key with [Base] { pattern: /key_[a-z]+/ }
             fn read() => key_demo
             echo @read()
-            ending = 'b'
+            $ending = 'b'
             echo @read()
-            allowed = false
+            $allowed = false
             try {
               echo @read()
             } catch e {
@@ -122,16 +122,16 @@ public sealed class PatternLiteralTests
         Assert.Equal("small\nabc\nxyz", Run("""
             enum Size { small, large }
             type Token with [string] { pattern: /[a-z]+/ }
-            text = 'xyz'
+            $text = 'xyz'
             echo small as Size
             echo abc as Token
             echo $text as Token
             """));
         const string key = "type Token with [string] { pattern: /key_[a-z]+/ }\n";
-        Assert.Equal("Shape", Assert.Throws<KScriptException>(() => Run(key + "value = other as Token")).Type);
-        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "other = 7\nvalue = other as Token")).Type);
-        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "value = other as int")).Type);
-        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "value = other as string")).Type);
+        Assert.Equal("Shape", Assert.Throws<KScriptException>(() => Run(key + "$value = other as Token")).Type);
+        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "$other = 7\n$value = other as Token")).Type);
+        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "$value = other as int")).Type);
+        Assert.Equal("Name", Assert.Throws<KScriptException>(() => Run(key + "$value = other as string")).Type);
     }
 
     [Fact]
@@ -172,9 +172,9 @@ public sealed class PatternLiteralTests
     {
         var interpreter = new Interpreter();
         Module module = interpreter.LoadText("""
-            calls = 0
+            $calls = 0
             fn lower(text) {
-              calls += 1
+              $calls += 1
               return $text->lower()
             }
             type Key with [string] { pattern: /key_.+/; normalize: @lower($value) }

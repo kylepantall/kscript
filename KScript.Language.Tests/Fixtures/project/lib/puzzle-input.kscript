@@ -1,8 +1,8 @@
 // The day's puzzle input. Scripts that import this file see each value as
 // $name.
-const puzzle_input = ```text
+const $puzzle_input = ```text
   borgvbrgorgv
   ```
 
 /// The order the lights go round in.
-const route_pattern = 'roygbv'
+const $route_pattern = 'roygbv'

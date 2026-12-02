@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         {
             Assert.Equal(string.Empty, Messages(Check("_components/comment-thread.kscript", Component)));
             // The rest of the file sees them too.
-            Assert.Equal(string.Empty, Messages(Check("_components/comment-thread.kscript", Component + "first: Draft = Draft({ })\necho $first.body\n")));
+            Assert.Equal(string.Empty, Messages(Check("_components/comment-thread.kscript", Component + "$first: Draft = Draft({ })\necho $first.body\n")));
         }
 
         [Fact]
@@ -93,7 +93,7 @@ namespace KScript.Language.Tests
         {
             Write("_components/comment-thread.kscript", Component);
             const string why = "is declared inside the component CommentThread, so only that file can use it. To share it, move it to its own file and import that.";
-            string messages = Messages(Check("other.kscript", "import \"_components/comment-thread.kscript\"\n\nd = Draft({ })\nc: Comment = Comment->first()\nfn pick(order: Order) => $order\necho $d\necho $c\necho @pick('newest')\n"));
+            string messages = Messages(Check("other.kscript", "import \"_components/comment-thread.kscript\"\n\n$d = Draft({ })\n$c: Comment = Comment->first()\nfn pick(order: Order) => $order\necho $d\necho $c\necho @pick('newest')\n"));
             Assert.Contains("KS5001 No type named Draft is declared or imported here. Draft " + why, messages);
             Assert.Contains("KS3006 Unknown type 'Comment'. Comment " + why, messages);
             Assert.Contains("KS4001 No type named Comment is declared or imported here. Comment " + why, messages);

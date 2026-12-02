@@ -21,7 +21,7 @@ namespace KScript.Data.Migrations
             {
                 "// owner ('user:12' or 'guest:<id>') is now the user and guest fields: copy each row's owner across.",
                 $"for row in @db({t})->get() {{",
-                "  owner = $row.owner ?? ''",
+                "  $owner = $row.owner ?? ''",
             };
             var down = new List<string>
             {
@@ -48,7 +48,7 @@ namespace KScript.Data.Migrations
                 string g = MigrationWriter.Text(guests.Name);
                 string stamps = string.Concat(new[] { "created_at", "updated_at" }.Where(c => guests.Column(c) != null).Select(c => $", {c}: @now()"));
                 up.Add($"  if $owner->starts_with('guest:') {{");
-                up.Add($"    guest = $owner->replace('guest:', ''){ToKey(guest)}");
+                up.Add($"    $guest = $owner->replace('guest:', ''){ToKey(guest)}");
                 up.Add($"    if @db({g})->where({guestKey.Name}: $guest)->count() == 0 {{");
                 up.Add($"      @db({g})->insert({{ {guestKey.Name}: $guest{stamps} }})");
                 up.Add("    }");

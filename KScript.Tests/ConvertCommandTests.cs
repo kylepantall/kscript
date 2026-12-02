@@ -113,7 +113,7 @@ public sealed class ConvertCommandTests : IDisposable
     [Fact]
     public void Syntax_errors_stop_a_file_and_warnings_are_printed()
     {
-        string broken = Write("broken.kscript", "x = 1\nif $x {\n");
+        string broken = Write("broken.kscript", "$x = 1\nif $x {\n");
         var r = Run(broken);
         Assert.Equal(1, r.Code);
         Assert.Contains("broken.kscript(", r.Err);

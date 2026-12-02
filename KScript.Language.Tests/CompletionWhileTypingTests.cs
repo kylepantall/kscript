@@ -18,7 +18,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_word_starting_a_kscript_statement_offers_keywords_commands_functions_and_variables()
         {
-            List<CompletionItem> items = Complete("fn greet(name) => 'Hi ' + $name\ncount = 1\nconst limit = 3\ne‸");
+            List<CompletionItem> items = Complete("fn greet(name) => 'Hi ' + $name\n$count = 1\nconst $limit = 3\ne‸");
 
             CompletionItem echo = Item(items, "echo");
             Assert.Equal(CompletionKind.Keyword, echo.Kind);
@@ -63,10 +63,10 @@ namespace KScript.Language.Tests
             Assert.Contains(inLoop, i => i.Label == "break");
             Assert.Equal(CompletionKind.Variable, Item(inLoop, "n").Kind);
 
-            Assert.Contains(Complete("x = 1; e‸"), i => i.Label == "echo");
+            Assert.Contains(Complete("$x = 1; e‸"), i => i.Label == "echo");
             Assert.Contains(Complete("if true { e‸ }"), i => i.Label == "echo");
             Assert.Contains(Complete("ech‸o 'hi'"), i => i.Label == "echo");
-            Assert.Contains(Complete("x = 1\nnot‸"), i => i.Label == "not" && i.Kind == CompletionKind.Keyword);
+            Assert.Contains(Complete("$x = 1\nnot‸"), i => i.Label == "not" && i.Kind == CompletionKind.Keyword);
         }
 
         [Theory]
@@ -93,7 +93,7 @@ namespace KScript.Language.Tests
         public void Words_that_dont_start_a_statement_keep_their_own_completion()
         {
             // An expression: $ and @ items, matched on the bare name.
-            List<CompletionItem> value = Complete("count = 1\necho e‸");
+            List<CompletionItem> value = Complete("$count = 1\necho e‸");
             Assert.DoesNotContain(value, i => i.Label == "echo");
             Assert.Equal("count", Item(value, "$count").FilterText);
             Assert.Equal("env", Item(value, "@env").FilterText);

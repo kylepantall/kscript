@@ -77,6 +77,7 @@ namespace KScript.Language.Analysis
                     {
                         Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
                         if (assign.Target is IdentifierNode) CheckOwnFieldWrite(assign.Name, nameSpan, assigned, region);
+                        else if (assign.Target is VariableNode written) CheckOwnFieldWrite(assign.Name, region.Source.ToSource(written.Span), assigned, region);
                         if (assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode))
                         {
                             Widen(assigned, shape);
@@ -138,9 +139,9 @@ namespace KScript.Language.Analysis
                     {
                         TextSpan whole = region.Source.ToSource(node.Span);
                         Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
-                            !requireEffect ? "Expected an assignment such as x = 3."
+                            !requireEffect ? "Expected an assignment such as $x = 3."
                             : effect is CommandCallNode reference ? NoEffectReference(reference, region, scope)
-                            : "This statement does nothing. Assign it (x = ...) or call something.",
+                            : "This statement does nothing. Assign it ($x = ...) or call something.",
                             requireEffect ? NoEffectFixes(effect, whole) : null);
                     }
                 }
@@ -157,7 +158,7 @@ namespace KScript.Language.Analysis
                 ? (import.Members.TryGetValue(name.Substring(dot + 1), out Symbol member) ? member : null)
                 : scope.Lookup(name, at, includeMethods: true);
             return target != null && target.Kind != SymbolKind.Function
-                ? $"This statement does nothing: it reads @{name} and drops it. Assign it (x = @{name}) or remove it."
+                ? $"This statement does nothing: it reads @{name} and drops it. Assign it ($x = @{name}) or remove it."
                 : $"This statement does nothing: @{name} without brackets is the function itself. Call it with @{name}() or remove it.";
         }
 

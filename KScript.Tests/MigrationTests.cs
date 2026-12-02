@@ -96,7 +96,7 @@ public sealed class MigrationTests : DataFixture
         FileOf("database/migrations/2026_01_01_000000_notes.kscript", """
             import KScript.Data
 
-            colour = 'yellow'
+            $colour = 'yellow'
 
             Migration {
               CreateTable(name: 'notes') {
@@ -259,12 +259,12 @@ public sealed class MigrationTests : DataFixture
 
         // The tables work: defaults from the database, foreign keys, the pivot.
         Assert.Equal("member true 0 1", Keep("""
-            ada = User->create(name: 'Ada', email: 'ada@example.com')
-            post = $ada->posts()->create(title: 'Engines')
-            tag = Tag->create(name: 'maths')
+            $ada = User->create(name: 'Ada', email: 'ada@example.com')
+            $post = $ada->posts()->create(title: 'Engines')
+            $tag = Tag->create(name: 'maths')
             $post->tags()->attach($tag)
             $db->sql("insert into users (name, email) values ('Ben', 'ben@example.com')")
-            ben = User->where(name: 'Ben')->first()
+            $ben = User->where(name: 'Ben')->first()
             echo "{$ben.role} {$ben.active} {$post->fresh().views} {$tag->posts()->count()}"
             """));
     }
@@ -295,8 +295,8 @@ public sealed class MigrationTests : DataFixture
         Ok("migrate");
         Assert.Contains("Ran (batch 2)", Ok("status"));
         Assert.Equal("Ada 1.5 editor", Keep("""
-            ada = User->first()
-            ada.role = 'editor'
+            $ada = User->first()
+            $ada.role = 'editor'
             $ada->save()
             echo "{$ada.name} {$ada.score} {User->first().role}"
             """));
@@ -309,7 +309,7 @@ public sealed class MigrationTests : DataFixture
         Assert.Contains("Pending", Ok("status"));
         Models();
         Assert.Equal("Ada admin 0", Keep("""
-            ada = User->first()
+            $ada = User->first()
             echo "{$ada.name} {$ada.role} {Post->count()}"
             """));
         // The rolled back migration is still there, so the old models want it undone.
@@ -444,7 +444,7 @@ public sealed class MigrationTests : DataFixture
         Assert.Contains("2026_01_01_000000_teams", ran);
         Assert.Contains("2026_01_02_000000_change", ran);
         Assert.Equal("Red low 3 1", Keep("""
-            t = $db->sql('select * from teams')[0]
+            $t = $db->sql('select * from teams')[0]
             echo "{$t.name} {$t.level} {$t.size} {$db->sql('select count(*) as n from teams')[0].n}"
             """));
         Assert.Contains("already has that", Keep("""
@@ -498,7 +498,7 @@ public sealed class MigrationTests : DataFixture
             import KScript.Data
             import "../../models/user.kscript"
 
-            n = User->count()
+            $n = User->count()
             User->create(name: 'Ada', email: "ada{ $n }@example.com")
             echo 'seeded users'
             """);
@@ -525,7 +525,7 @@ public sealed class MigrationTests : DataFixture
         Assert.Contains("Did you mean users?", Failed("seed", "user5"));
         FileOf("database/seeders/zz-empty.kscript", "exit(3)\n");
         Assert.Equal(3, Db("seed").Code);
-        FileOf("database/seeders/zz-empty.kscript", "echo 'a'\nx = 1 / 0\n");
+        FileOf("database/seeders/zz-empty.kscript", "echo 'a'\n$x = 1 / 0\n");
         Assert.Contains("zz-empty.kscript", Failed("seed", "zz-empty"));
 
         Directory.Delete(Path.Combine(Project, "database", "seeders"), recursive: true);
@@ -671,7 +671,7 @@ public sealed class MigrationTests : DataFixture
             Migration {
               AddField(table: 'users', name: 'bio', type: string, optional)
               Run {
-                account = @read_json('../../in/a.json')
+                $account = @read_json('../../in/a.json')
                 @db('users')->insert({ id: $account.id, name: $account.name, password: $account.password_hash, owner: 'user:1' })
                 @db('users')->where(id: $account.id)->update(bio: 'moved')
               }
@@ -692,7 +692,7 @@ public sealed class MigrationTests : DataFixture
         Assert.Contains("Run { } on line 5: KScript, run at this point", Ok("migrate", "--pretend"));
         Assert.Contains("2026_01_02_000000_move", Ok("migrate"));
         Assert.Equal("A moved 1", Keep("""
-            u = $db->sql('select * from users')[0]
+            $u = $db->sql('select * from users')[0]
             echo "{$u.name} {$u.bio} {$u.owner_id}"
             """));
         Ok("rollback", "--steps", "1");
@@ -745,7 +745,7 @@ public sealed class MigrationTests : DataFixture
             Migration {
               CreateTable(name: 'notes') {
                 Field(name: 'body', type: string)
-                note = 'a comment'
+                $note = 'a comment'
               }
             }
             """);
@@ -828,7 +828,7 @@ public sealed class MigrationTests : DataFixture
 
         Ok("migrate");
         Assert.Equal("mine 1 -|theirs - 7db08f23-2860-4a36-a5d3-f2e8b8b24966|guests 1", Keep("""
-            rows = $db->sql('select * from notes order by id')->map(fn(n) => "{ $n.title } { $n.user_id ?? '-' } { $n.guest_id ?? '-' }")
+            $rows = $db->sql('select * from notes order by id')->map(fn(n) => "{ $n.title } { $n.user_id ?? '-' } { $n.guest_id ?? '-' }")
             echo $rows->join('|') + "|guests { $db->sql('select count(*) as n from guests')[0].n }"
             """));
 
@@ -883,13 +883,13 @@ public sealed class MigrationTests : DataFixture
             """);
         Ok("migrate");
         Assert.Equal("7db08f23-2860-4a36-a5d3-f2e8b8b24966 Ann $argon2id$v=19$x", Keep("""
-            u = $db->sql('select * from users')[0]
+            $u = $db->sql('select * from users')[0]
             echo "{ $u.id } { $u.name } { $u.password }"
             """));
         // The files' dates come as dates, so they go into date columns on Postgres and MySQL too.
         Assert.Equal("true true", Keep("""
             import KScript.Auth
-            u = @file_users()[0]
+            $u = @file_users()[0]
             echo "{ $u.created_at->is_a(date) } { $u.updated_at->is_a(date) }"
             """));
         Ok("rollback", "--steps", "1");

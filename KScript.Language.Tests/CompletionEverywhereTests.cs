@@ -11,7 +11,7 @@ namespace KScript.Language.Tests
         private static readonly string Folder = Path.Combine(Path.GetTempPath(), "kscript-everywhere");
 
         private static readonly LanguageService Service = new LanguageService(files: new MemoryFiles()
-            .Add(Path.Combine(Folder, "lib.kscript"), "/// The limit.\nconst limit = 3\nenum Size { s, m }\ntype Repo {\n  name: string\n}\nfn add(a, b) => $a + $b\n")
+            .Add(Path.Combine(Folder, "lib.kscript"), "/// The limit.\nconst $limit = 3\nenum Size { s, m }\ntype Repo {\n  name: string\n}\nfn add(a, b) => $a + $b\n")
             .Add(Path.Combine(Folder, "board-detail.kscript"), "import KScript.Data\nmodel BoardDetail(unique: [note_id]) { note_id: int }")
             .Add(Path.Combine(Folder, "other-model.kscript"), "import KScript.Data\nmodel OtherModel { name: string }")
             .Add(Path.Combine(Folder, "lib.ks.xml"), "<kscript>\n  <fn name=\"twice\" params=\"n\" value=\"$n * 2\" />\n</kscript>"));
@@ -29,38 +29,38 @@ namespace KScript.Language.Tests
         {
             // .kscript: statements, typed or not yet started.
             new object[] { Code, "‸", "echo" },
-            new object[] { Code, "x = 1\n‸", "x" },
-            new object[] { Code, "x = 1\ne‸", "echo" },
+            new object[] { Code, "$x = 1\n‸", "x" },
+            new object[] { Code, "$x = 1\ne‸", "echo" },
             new object[] { Code, "fn f(a) {\n  ‸\n}", "return" },
             new object[] { Code, "for x in [1] {\n  ‸\n}", "break" },
             new object[] { Code, "while true {\n  b‸\n}", "continue" },
             new object[] { Code, "try {\n} catch err {\n  ‸\n}", "err" },
-            new object[] { Code, "x = 1\nmatch $x {\n  ‸\n}", "value =>" },
+            new object[] { Code, "$x = 1\nmatch $x {\n  ‸\n}", "value =>" },
             new object[] { Code, "if true {\n} e‸", "else" },
-            new object[] { Code, "x = 1; e‸", "echo" },
+            new object[] { Code, "$x = 1; e‸", "echo" },
 
             // .kscript: expressions, started or not.
-            new object[] { Code, "x = ‸", "@now" },
-            new object[] { Code, "x = e‸", "@env" },
+            new object[] { Code, "$x = ‸", "@now" },
+            new object[] { Code, "$x = e‸", "@env" },
             new object[] { Code, "echo ‸", "@now" },
             new object[] { Code, "fn f(a) {\n  return ‸\n}", "$a" },
             new object[] { Code, "if ‸ {\n}", "true" },
             new object[] { Code, "for x in ‸ {\n}", "@range" },
-            new object[] { Code, "x = 1 +\n  ‸", "$x" },
-            new object[] { Code, "y = 1\nx = [1, ‸]", "$y" },
-            new object[] { Code, "x = { a: ‸ }", "@now" },
-            new object[] { Code, "y = @round(‸)", "digits:" },
-            new object[] { Code, "y = @round(1, d‸)", "digits:" },
-            new object[] { Code, "x = fn(a) => ‸", "@now" },
-            new object[] { Code, "x = match 1 { 1 => ‸ }", "@now" },
-            new object[] { Code, "x = [1]\ny = $x |> ‸", "map" },
-            new object[] { Code, "x = 'a'\ny = $x->‸", "upper" },
-            new object[] { Code, "x = { a: 1 }\ny = $x.‸", "a" },
+            new object[] { Code, "$x = 1 +\n  ‸", "$x" },
+            new object[] { Code, "$y = 1\n$x = [1, ‸]", "$y" },
+            new object[] { Code, "$x = { a: ‸ }", "@now" },
+            new object[] { Code, "$y = @round(‸)", "digits:" },
+            new object[] { Code, "$y = @round(1, d‸)", "digits:" },
+            new object[] { Code, "$x = fn(a) => ‸", "@now" },
+            new object[] { Code, "$x = match 1 { 1 => ‸ }", "@now" },
+            new object[] { Code, "$x = [1]\n$y = $x |> ‸", "map" },
+            new object[] { Code, "$x = 'a'\n$y = $x->‸", "upper" },
+            new object[] { Code, "$x = { a: 1 }\n$y = $x.‸", "a" },
             new object[] { Code, "echo \"hi { ‸ }\"", "@now" },
             new object[] { Code, "echo \"hi $‸\"", "args" },
-            new object[] { Code, "x = @‸", "now" },
-            new object[] { Code, "x = $‸", "x" },
-            new object[] { Code, "enum E { a, b }\nx = E.‸", "a" },
+            new object[] { Code, "$x = @‸", "now" },
+            new object[] { Code, "$x = $‸", "x" },
+            new object[] { Code, "enum E { a, b }\n$x = E.‸", "a" },
 
             // .kscript: types, imports and packages.
             new object[] { Code, "fn f(a: ‸) {\n}", "string" },
@@ -73,10 +73,10 @@ namespace KScript.Language.Tests
             new object[] { Code, "import \"‸\"", "lib.kscript" },
             new object[] { Code, "import ‸ from \"lib.kscript\"", "limit" },
             new object[] { Code, "import add, ‸ from \"lib.kscript\"", "Size" },
-            new object[] { Code, "import \"lib.kscript\" as lib\nx = lib.‸", "limit" },
-            new object[] { Code, "import \"lib.kscript\"\nx = @‸", "add" },
-            new object[] { Code, "import \"lib.kscript\"\nx = $‸", "limit" },
-            new object[] { Code, "import \"lib.kscript\"\nx = Size.‸", "m" },
+            new object[] { Code, "import \"lib.kscript\" as lib\n$x = lib.‸", "limit" },
+            new object[] { Code, "import \"lib.kscript\"\n$x = @‸", "add" },
+            new object[] { Code, "import \"lib.kscript\"\n$x = $‸", "limit" },
+            new object[] { Code, "import \"lib.kscript\"\n$x = Size.‸", "m" },
             new object[] { Code, "import KScript.Http\n‸", "Routes" },
             new object[] { Code, "import KScript.Http\nR‸", "Routes" },
 
@@ -126,7 +126,7 @@ namespace KScript.Language.Tests
         [InlineData(Code, "import KScript.Math as ‸")]
         [InlineData(Code, "fn f(‸) {\n}")]
         [InlineData(Code, "// e‸")]
-        [InlineData(Code, "import \"lib.kscript\" as lib\nx = $lib.‸")]
+        [InlineData(Code, "import \"lib.kscript\" as lib\n$x = $lib.‸")]
         [InlineData(Code, "import a from \"missing.kscript\"\nimport ‸ from \"missing.kscript\"")]
         [InlineData(Xml, "<kscript>\n<echo>hello e‸</echo>\n</kscript>")]
         public void Naming_positions_comments_and_mistakes_offer_nothing(string file, string text) => Assert.Empty(Complete(text, file));
@@ -187,7 +187,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Only_cases_go_in_a_match()
         {
-            Assert.Equal(new[] { "_ =>", "_ when", "value =>" }, Complete("x = 1\nmatch $x {\n  ‸\n}", Code).Select(i => i.Label).OrderBy(l => l, StringComparer.Ordinal));
+            Assert.Equal(new[] { "_ =>", "_ when", "value =>" }, Complete("$x = 1\nmatch $x {\n  ‸\n}", Code).Select(i => i.Label).OrderBy(l => l, StringComparer.Ordinal));
             List<string> xml = Complete("<kscript>\n<match value=\"1\">\n<‸\n</match>\n</kscript>", Xml).Select(i => i.Label).ToList();
             Assert.Contains("default", xml);
             Assert.DoesNotContain("echo", xml);
@@ -198,11 +198,11 @@ namespace KScript.Language.Tests
         {
             // A statement or element from a package the script doesn't import isn't offered: it wouldn't work. A command
             // is, with the import that makes it work.
-            CompletionItem unimported = Assert.Single(Complete("x = 1\ny = @‸", Code), i => i.Label == "read_text");
+            CompletionItem unimported = Assert.Single(Complete("$x = 1\n$y = @‸", Code), i => i.Label == "read_text");
             Assert.Equal("import KScript.IO\n", Assert.Single(unimported.AdditionalEdits).NewText);
-            CompletionItem read = Assert.Single(Complete("import KScript.IO\ny = @‸", Code), i => i.Label == "read_text");
+            CompletionItem read = Assert.Single(Complete("import KScript.IO\n$y = @‸", Code), i => i.Label == "read_text");
             Assert.Null(read.AdditionalEdits);
-            Assert.Contains("now", Complete("x = 1\ny = @‸", Code).Select(i => i.Label));
+            Assert.Contains("now", Complete("$x = 1\n$y = @‸", Code).Select(i => i.Label));
 
             Assert.DoesNotContain(Complete("import KScript.IO\n‸", Code), i => i.Label == "input");
             Assert.Contains(Complete("import KScript.Terminal\n‸", Code), i => i.Label == "input");
@@ -252,7 +252,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Imported_file_members_keep_their_kind()
         {
-            List<CompletionItem> members = Complete("import \"lib.kscript\" as lib\nx = lib.‸", Code);
+            List<CompletionItem> members = Complete("import \"lib.kscript\" as lib\n$x = lib.‸", Code);
             Assert.Equal(CompletionKind.Function, Assert.Single(members, i => i.Label == "add").Kind);
             CompletionItem limit = Assert.Single(members, i => i.Label == "limit");
             Assert.Equal(CompletionKind.Constant, limit.Kind);
@@ -270,7 +270,7 @@ namespace KScript.Language.Tests
             CompletionItem code = Assert.Single(Complete("import KScript.Test\n‸", Code), i => i.Label == "after_each");
             Assert.StartsWith("**after_each**", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("in its file or `describe`, even", code.Documentation, StringComparison.Ordinal);
-            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {\n  cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
+            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {\n  $cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("| Argument |", Assert.Single(Complete("import KScript.Terminal\n‸", Code), i => i.Label == "input").Documentation, StringComparison.Ordinal);
 
             CompletionItem xml = Assert.Single(Complete("<kscript>\n<import package=\"KScript.Test\" />\n<‸\n</kscript>", Xml), i => i.Label == "after_each");

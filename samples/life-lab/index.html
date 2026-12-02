@@ -35,16 +35,16 @@
           <if $playing>
             <span
               hidden
-              on-tick="world = @advance($world, generations: 1); playing = @population($world.grid) gt 0"
+              on-tick="$world = @advance($world, generations: 1); $playing = @population($world.grid) gt 0"
               every="{$speed}"></span>
           </if>
 
           <section class="controls">
             <div class="group">
               <button class="primary" on-click="toggle: $playing">{ $playing ? 'Pause' : 'Play' }</button>
-              <button on-click="world = @advance($world, generations: 1); playing = false">Step</button>
-              <button on-click="world = @advance($world, generations: 10)">+10</button>
-              <button on-click="world = @advance($world, generations: 50)">+50</button>
+              <button on-click="$world = @advance($world, generations: 1); $playing = false">Step</button>
+              <button on-click="$world = @advance($world, generations: 10)">+10</button>
+              <button on-click="$world = @advance($world, generations: 50)">+50</button>
             </div>
             <label>Speed
               <select @bind($speed)>
@@ -54,12 +54,12 @@
               </select>
             </label>
             <label>Pattern
-              <select @bind($pattern) on-change="world = @select_pattern($pattern, width: $cols, height: $rows, wrap: $world.wrap); playing = false">
+              <select @bind($pattern) on-change="$world = @select_pattern($pattern, width: $cols, height: $rows, wrap: $world.wrap); $playing = false">
                 <option value="{$name}" selected="{$name eq $pattern}" @each($patterns->keys(), as: name)>{ $name->replace(old: '_', new: ' ')->capitalize() }</option>
               </select>
             </label>
             <div class="group">
-              <button on-click="world = @new_world(@random_grid(width: $cols, height: $rows, density: $soup->to_number(default: 30)), wrap: $world.wrap, pattern: 'random soup'); playing = false">Random soup</button>
+              <button on-click="$world = @new_world(@random_grid(width: $cols, height: $rows, density: $soup->to_number(default: 30)), wrap: $world.wrap, pattern: 'random soup'); $playing = false">Random soup</button>
               <input
                 type="range"
                 min="5"
@@ -72,8 +72,8 @@
             <label class="check"><input
               type="checkbox"
               checked="{$world.wrap}"
-              on-change="world = $world->merge({ wrap: $event.checked })"> Wrap edges</label>
-            <button on-click="world = @new_world(@blank(width: $cols, height: $rows), wrap: $world.wrap); playing = false">Clear</button>
+              on-change="$world = $world->merge({ wrap: $event.checked })"> Wrap edges</label>
+            <button on-click="$world = @new_world(@blank(width: $cols, height: $rows), wrap: $world.wrap); $playing = false">Clear</button>
           </section>
 
           <p class="about">
@@ -85,7 +85,7 @@
           <div
             class="board"
             style="--cols: {$cols}"
-            on-click="world = @flip($world, where: $event.value)">
+            on-click="$world = @flip($world, where: $event.value)">
             <for each="row" at="y" in="$world.grid">
               <for each="c" at="x" in="$row">
                 <button

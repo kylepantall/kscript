@@ -58,7 +58,7 @@ namespace KScript.Language.Tests
             import "components/note-card.kscript"
 
             Window(title: 'Notes') {
-              notes = ['Milk', 'Eggs']
+              $notes = ['Milk', 'Eggs']
 
               for n in $notes {
                 NoteCard(title: $n, id: $n) {
@@ -112,7 +112,7 @@ namespace KScript.Language.Tests
               construct({ name: string })
 
               fn render() {
-                note = '50% & more'
+                $note = '50% & more'
                 return ```latex
                   \section{Method: {.name}}
                   We used \textbf{.name} with { $note } and $x^{2}$ {as written}, {$open and {@name(.

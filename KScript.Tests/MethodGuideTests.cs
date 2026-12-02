@@ -79,7 +79,7 @@ public class MethodGuideTests
     }
 
     private static readonly Regex Fence = new Regex(@"^(`{3,})kscript[^\n]*\n(.*?)^\1[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
-    private static readonly Regex Claim = new Regex(@"^(?<indent>[ \t]*)(?:echo (?<expr>.+?)|(?<name>[a-z_][a-z0-9_]*) = (?<value>.+?))[ \t]+// (?<claim>.+)$");
+    private static readonly Regex Claim = new Regex(@"^(?<indent>[ \t]*)(?:echo (?<expr>.+?)|\$(?<name>[a-z_][a-z0-9_]*) = (?<value>.+?))[ \t]+// (?<claim>.+)$");
     private static readonly Regex ValueStart = new Regex(@"^([\[\{'\-0-9]|true\b|false\b|null\b)");
     private static readonly Regex Result = new Regex(@"@@(\d+)@@(.*?)@@(.*?)@@", RegexOptions.Singleline);
 
@@ -105,14 +105,14 @@ public class MethodGuideTests
             string indent = m.Groups["indent"].Value;
             if (m.Groups["expr"].Success)
             {
-                code.Append($"{indent}claim_got_{n} = [{m.Groups["expr"].Value}]->convert(to: json)\n");
+                code.Append($"{indent}$claim_got_{n} = [{m.Groups["expr"].Value}]->convert(to: json)\n");
             }
             else
             {
-                code.Append($"{indent}{m.Groups["name"].Value} = {m.Groups["value"].Value}\n");
-                code.Append($"{indent}claim_got_{n} = [${m.Groups["name"].Value}]->convert(to: json)\n");
+                code.Append($"{indent}${m.Groups["name"].Value} = {m.Groups["value"].Value}\n");
+                code.Append($"{indent}$claim_got_{n} = [${m.Groups["name"].Value}]->convert(to: json)\n");
             }
-            code.Append($"{indent}claim_want_{n} = [{expected}]->convert(to: json)\n");
+            code.Append($"{indent}$claim_want_{n} = [{expected}]->convert(to: json)\n");
             code.Append($"{indent}echo \"@@{n}@@{{ $claim_got_{n} }}@@{{ $claim_want_{n} }}@@\"\n");
         }
         return (code.ToString(), lines);

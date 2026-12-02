@@ -18,7 +18,7 @@ public static class CodeStatementHelp
     public static string For(string name) => KScript.Syntax.Grammar.Lexicon.Statement(name)?.Help ?? name switch
     {
         "case" or "when" or "default" => "Use a match arm such as `0 => 'zero'`, or `_ => 'other'` for the fallback.",
-        "let" or "set" or "do" => "Write an assignment like `total = 10` or a standalone call such as `@save($total)`.",
+        "let" or "set" or "do" => "Write an assignment like `$total = 10` or a standalone call such as `@save($total)`.",
         "field" => "Write a field inside the type or model body, such as `name: string` or `due?: date`.",
         _ => null,
     };

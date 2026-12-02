@@ -91,6 +91,8 @@ public class SyntaxConventionTests
             skip = DiagnosticCodes.QuoteText;
             // A template isn't a script until it is filled in: read it with its {{#if}} lines dropped and a word in
             // each {{ placeholder }}, which keeps the code around them readable.
+            // The --- make header says how the template is filled in; it isn't code. Blank lines keep the numbering.
+            text = Regex.Replace(text, @"\A--- make\r?\n.*?\n---\r?\n", m => new string('\n', m.Value.Count(c => c == '\n')), RegexOptions.Singleline);
             text = Regex.Replace(text, @"\{\{\s*[#/][^}]*\}\}", string.Empty);
             // {{ pascal }} is where a type's name goes, so its word is a type's name.
             text = Regex.Replace(text, @"\{\{\s*pascal\s*\}\}", "X");
@@ -134,7 +136,7 @@ public class SyntaxConventionTests
     /// <summary>The XML samples declare names bare too: <c>&lt;do&gt;total += 1&lt;/do&gt;</c> and <c>fn(n) =&gt; $n</c>.</summary>
     [Theory]
     [MemberData(nameof(XmlFiles))]
-    public void XmlSamplesDeclareNamesBare(string file)
+    public void XmlSamplesSetVariablesWithTheirSigil(string file)
     {
         string text = File.ReadAllText(ScriptRunner.RepoFile(file));
         Assert.Empty(Problems(text, ScriptRunner.RepoFile(file)).Select(p => $"{file}{p}"));
@@ -165,7 +167,7 @@ public class SyntaxConventionTests
     }
 
     [Fact]
-    public void CatalogExamplesDeclareNamesBare()
+    public void CatalogExamplesSetVariablesWithTheirSigil()
     {
         var problems = new List<string>();
         int count = 0;
@@ -219,26 +221,29 @@ public class SyntaxConventionTests
 
     #endregion
 
-    #region Declared bare (KS6010)
+    #region Variables keep their $, parameters are bare (KS6010)
 
     [Theory]
-    [InlineData("x = 1\n$x = 3\n", "x = 1\nx = 3\n")]
-    [InlineData("total = 0\n$total += 1\n", "total = 0\ntotal += 1\n")]
-    [InlineData("settings = { theme: 'light' }\n$settings.theme = 'dark'\n", "settings = { theme: 'light' }\nsettings.theme = 'dark'\n")]
-    [InlineData("rows = [1, 2]\n$rows[0] = 9\n", "rows = [1, 2]\nrows[0] = 9\n")]
-    [InlineData("n = null\n$n ??= 2\n", "n = null\nn ??= 2\n")]
-    public void AnAssignmentTargetIsWrittenWithoutTheSigil(string code, string expected)
+    [InlineData("x = 1\n$x = 3\n", "$x = 1\n$x = 3\n")]
+    [InlineData("$total = 0\ntotal += 1\n", "$total = 0\n$total += 1\n")]
+    [InlineData("$settings = { theme: 'light' }\nsettings.theme = 'dark'\n", "$settings = { theme: 'light' }\n$settings.theme = 'dark'\n")]
+    [InlineData("$rows = [1, 2]\nrows[0] = 9\n", "$rows = [1, 2]\n$rows[0] = 9\n")]
+    [InlineData("$n = null\nn ??= 2\n", "$n = null\n$n ??= 2\n")]
+    [InlineData("count: int = 4\n", "$count: int = 4\n")]
+    [InlineData("const tax = 0.2\n", "const $tax = 0.2\n")]
+    public void AnAssignmentTargetKeepsItsSigil(string code, string expected)
     {
-        Diagnostic d = Assert.Single(Lint(code));
+        Diagnostic d = Assert.Single(Lint(code), d => d.Code != DiagnosticCodes.UnusedVariable);
         Assert.Equal(DiagnosticCodes.BareDeclaration, d.Code);
         Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+        Assert.StartsWith("Write $", d.Message);
         Assert.Equal(expected, Fix(code));
-        Assert.Empty(Lint(expected));
+        Assert.DoesNotContain(Lint(expected), d => d.Code != DiagnosticCodes.UnusedVariable);
     }
 
     [Theory]
-    [InlineData("double = fn($n) => $n * 2\necho $double(2)\n", "double = fn(n) => $n * 2\necho $double(2)\n", 1)]
-    [InlineData("people = [{ age: 3 }]\necho $people->sort(fn($a, $b) => $a.age - $b.age)\n", "people = [{ age: 3 }]\necho $people->sort(fn(a, b) => $a.age - $b.age)\n", 2)]
+    [InlineData("$double = fn($n) => $n * 2\necho $double(2)\n", "$double = fn(n) => $n * 2\necho $double(2)\n", 1)]
+    [InlineData("$people = [{ age: 3 }]\necho $people->sort(fn($a, $b) => $a.age - $b.age)\n", "$people = [{ age: 3 }]\necho $people->sort(fn(a, b) => $a.age - $b.age)\n", 2)]
     [InlineData("echo \"{ [1, 2]->map(fn($n) => $n * 2) }\"\n", "echo \"{ [1, 2]->map(fn(n) => $n * 2) }\"\n", 1)]
     public void ALambdaDeclaresItsParametersBare(string code, string expected, int count)
     {
@@ -250,12 +255,12 @@ public class SyntaxConventionTests
     }
 
     [Fact]
-    public void XmlDeclaresThemBareToo()
+    public void XmlSetsVariablesWithTheSigilToo()
     {
-        const string xml = "<kscript>\n  <let name=\"total\" value=\"0\" />\n  <do>$total += 1</do>\n  <echo value=\"[1, 2]->map(fn($n) => $n * 2)\" />\n</kscript>\n";
+        const string xml = "<kscript>\n  <let name=\"total\" value=\"0\" />\n  <do>total += 1</do>\n  <echo value=\"[1, 2]->map(fn($n) => $n * 2)\" />\n</kscript>\n";
         Assert.Equal(2, Lint(xml, "test.ks.xml").Count);
         string now = Fix(xml, "test.ks.xml");
-        Assert.Contains("<do>total += 1</do>", now);
+        Assert.Contains("<do>$total += 1</do>", now);
         Assert.Contains("fn(n) => $n * 2", now);
         Assert.Empty(Lint(now, "test.ks.xml"));
     }
@@ -269,11 +274,11 @@ public class SyntaxConventionTests
     }
 
     [Fact]
-    public void ErrorsTeachTheBareForms()
+    public void ErrorsTeachTheCurrentForms()
     {
         Assert.Contains("such as x", ExpressionParser.ParseExpression("fn(1) => 2").Errors[0].Message);
         Assert.DoesNotContain("$x", ExpressionParser.ParseExpression("fn(1) => 2").Errors[0].Message);
-        Assert.Contains("x.total += 1", ExpressionParser.ParseStatements("1 = 2").Errors[0].Message);
+        Assert.Contains("$x.total += 1", ExpressionParser.ParseStatements("1 = 2").Errors[0].Message);
     }
 
     #endregion
@@ -289,7 +294,7 @@ public class SyntaxConventionTests
     [InlineData("ne", "!=")]
     public void AComparisonWordIsASymbolInCode(string word, string symbol)
     {
-        string code = $"n = 3\nif $n {word} 10 and not ($n {word} 2) {{\n  echo \"{{ $n {word} 1 }}\"\n}}\n";
+        string code = $"$n = 3\nif $n {word} 10 and not ($n {word} 2) {{\n  echo \"{{ $n {word} 1 }}\"\n}}\n";
         List<Diagnostic> found = Lint(code);
         Assert.Equal(3, found.Count);
         Assert.All(found, d => Assert.Equal(DiagnosticCodes.OneSpelling, d.Code));
@@ -306,7 +311,7 @@ public class SyntaxConventionTests
     [Fact]
     public void NamesThatLookLikeTheWordsAreLeftAlone()
     {
-        Assert.Empty(Lint("row = { eq: 1, gt: 2 }\necho $row.eq + $row.gt\n"));
+        Assert.Empty(Lint("$row = { eq: 1, gt: 2 }\necho $row.eq + $row.gt\n"));
     }
 
     [Theory]
@@ -315,7 +320,7 @@ public class SyntaxConventionTests
     public void LogicSymbolsAreNamedWithoutMentioningXml(string expression, string message)
     {
         Assert.Equal(message, ExpressionParser.ParseExpression(expression).Errors[0].Message);
-        KScriptException error = Assert.Throws<KScriptException>(() => Run($"a = true\nb = false\necho {expression}\n"));
+        KScriptException error = Assert.Throws<KScriptException>(() => Run($"$a = true\n$b = false\necho {expression}\n"));
         Assert.Contains(message, error.Message);
         Assert.DoesNotContain("XML", error.Message);
     }
@@ -325,7 +330,7 @@ public class SyntaxConventionTests
     #region One spelling each: elif, key: value, catch A | B (KS6012)
 
     [Theory]
-    [InlineData("n = 1\nif $n > 1 {\n  echo \"a\"\n} else if $n > 0 {\n  echo \"b\"\n}\n", "n = 1\nif $n > 1 {\n  echo \"a\"\n} elif $n > 0 {\n  echo \"b\"\n}\n")]
+    [InlineData("$n = 1\nif $n > 1 {\n  echo \"a\"\n} else if $n > 0 {\n  echo \"b\"\n}\n", "$n = 1\nif $n > 1 {\n  echo \"a\"\n} elif $n > 0 {\n  echo \"b\"\n}\n")]
     [InlineData("wait(seconds = 0)\n", "wait(seconds: 0)\n")]
     [InlineData("wait(seconds=0)\n", "wait(seconds: 0)\n")]
     [InlineData("try {\n  echo \"x\"\n} catch NotFound, Conflict as e {\n  echo \"y\"\n}\n", "try {\n  echo \"x\"\n} catch NotFound | Conflict as e {\n  echo \"y\"\n}\n")]
@@ -347,9 +352,9 @@ public class SyntaxConventionTests
     [Fact]
     public void TheSecondSpellingsDontRun()
     {
-        KScriptException refused = Assert.Throws<KScriptException>(() => Run("n = 1\nif $n > 1 { echo \"a\" } else if $n > 0 { echo \"b\" }\n"));
+        KScriptException refused = Assert.Throws<KScriptException>(() => Run("$n = 1\nif $n > 1 { echo \"a\" } else if $n > 0 { echo \"b\" }\n"));
         Assert.Contains("Write elif", refused.Message);
-        Assert.Equal("b\n", Run("n = 1\nif $n > 1 { echo \"a\" } elif $n > 0 { echo \"b\" }\n"));
+        Assert.Equal("b\n", Run("$n = 1\nif $n > 1 { echo \"a\" } elif $n > 0 { echo \"b\" }\n"));
     }
 
     [Fact]
@@ -419,24 +424,24 @@ public class SyntaxConventionTests
     [InlineData("match $n {\n  when $n > 9 => echo \"big\"\n}\n", "Write the test after a pattern", "match $n {\n  _ when $n > 9 => echo \"big\"\n}\n")]
     public void TheOldStatementFormsAreErrorsThatNameTheArm(string code, string message, string expected)
     {
-        MarkupDocument parsed = CodeParser.Parse("n = 1\n" + code);
+        MarkupDocument parsed = CodeParser.Parse("$n = 1\n" + code);
         Diagnostic d = Assert.Single(parsed.Diagnostics);
         Assert.Equal(DiagnosticSeverity.Error, d.Severity);
         Assert.Contains(message, d.Message);
         Assert.Contains("=>", d.Message);
 
         // The quick fix writes the arm.
-        var text = new System.Text.StringBuilder("n = 1\n" + code);
+        var text = new System.Text.StringBuilder("$n = 1\n" + code);
         foreach (TextChange change in Assert.Single(d.Fixes).Changes.OrderByDescending(c => c.Span.Start))
         {
             text.Remove(change.Span.Start, change.Span.Length).Insert(change.Span.Start, change.NewText);
         }
-        Assert.Equal("n = 1\n" + expected, text.ToString());
+        Assert.Equal("$n = 1\n" + expected, text.ToString());
         Assert.Empty(CodeParser.Parse(text.ToString()).Diagnostics);
 
         // kscript check --fix applies it too.
         Assert.True(CodeParser.IsArmFix(d));
-        Assert.Equal("n = 1\n" + expected, Fixer.Apply("n = 1\n" + code, "test.kscript", also: CodeParser.IsArmFix).Text);
+        Assert.Equal("$n = 1\n" + expected, Fixer.Apply("$n = 1\n" + code, "test.kscript", also: CodeParser.IsArmFix).Text);
     }
 
     [Fact]
@@ -466,8 +471,8 @@ public class SyntaxConventionTests
     [Fact]
     public void TheFormatterLaysOutArms()
     {
-        const string messy = "match $n {\n1,2=>echo \"low\"\n      3 => { total+=1; echo \"three\" }\n_ when $n>9=>{\necho \"big\"\n}\n  _ => echo \"other\"\n}\n";
-        const string tidy = "match $n {\n  1, 2 => echo \"low\"\n  3 => {\n    total += 1\n    echo \"three\"\n  }\n  _ when $n>9 => {\n    echo \"big\"\n  }\n  _ => echo \"other\"\n}\n";
+        const string messy = "match $n {\n1,2=>echo \"low\"\n      3 => { $total+=1; echo \"three\" }\n_ when $n>9=>{\necho \"big\"\n}\n  _ => echo \"other\"\n}\n";
+        const string tidy = "match $n {\n  1, 2 => echo \"low\"\n  3 => {\n    $total += 1\n    echo \"three\"\n  }\n  _ when $n>9 => {\n    echo \"big\"\n  }\n  _ => echo \"other\"\n}\n";
         FormatResult result = CodeFormatter.Format(messy);
         Assert.Equal(tidy, result.Text);
         Assert.Equal(tidy, CodeFormatter.Format(tidy).Text);

@@ -70,15 +70,15 @@ A native value is still text, and it compares equal to the same text once tidied
 A `port`, `card` or `password` keeps none. The rest, such as `->to_date()` on a uuid, are reported in the editor and fail when the script runs. To use one on the text anyway, call `->to_string()` first: `$id->to_string()->to_date()`.
 
 ```kscript
-email: email = ' Joan.Smith@Example.COM '
+$email: email = ' Joan.Smith@Example.COM '
 echo "{ $email } { $email.local } at { $email.domain }"
 echo "{ $email == 'Joan.Smith@EXAMPLE.com' }"
 
-who: handle = @Joan_S
+$who: handle = @Joan_S
 echo "{ $who } { $who.name }"
 
-id = @uuid()
-key = @uuid(v: 8, name: 'joan@example.com')
+$id = @uuid()
+$key = @uuid(v: 8, name: 'joan@example.com')
 echo "{ $id.version } { $key.version } { $key == @uuid(v: 8, name: 'joan@example.com') }"
 ```
 
@@ -99,27 +99,27 @@ The editor reports the same problem at the value as you type (KS5012).
 These work the same way as `email` and `uuid`: a value is checked and tidied where it is made, the editor checks values written in code (KS5012), and each type has methods of its own. The names are lowercase only, so a script's own `Color` or `Duration` type is never confused with them.
 
 ```kscript
-site: url = https://example.com:8443/docs?page=2
+$site: url = https://example.com:8443/docs?page=2
 echo "{ $site.host } { $site.port } { $site.query.page }"
 echo $site->with(query: { page: 3 })
 echo $site->without(query, fragment)
 
-home: ip = 192.168.0.12
+$home: ip = 192.168.0.12
 echo "{ $home.is_private } { $home in '192.168.0.0/16' }"
 
-v: semver = 1.4.2
+$v: semver = 1.4.2
 echo "{ $v->satisfies('^1.2.0') } { $v->bump('minor') }"
 
-uk: country = 'United Kingdom'
+$uk: country = 'United Kingdom'
 echo "{ $uk } { $uk.name } { $uk.currency->format(1234.5) } { $uk.flag }"
 
-wait: duration = 1h30m
+$wait: duration = 1h30m
 echo "{ $wait.minutes } { $wait + 45m }"
 
-brand: color = '#ff8800'
+$brand: color = '#ff8800'
 echo "{ $brand->lighten(0.5) } { $brand->contrast_ratio(white) }"
 
-pay: card = '4242 4242 4242 4242'
+$pay: card = '4242 4242 4242 4242'
 echo "{ $pay } { $pay.brand }"
 ```
 
@@ -176,14 +176,14 @@ echo "{ $pay } { $pay.brand }"
 | `card` | A payment card number, checked with the Luhn digit. Like a password, it prints masked: `•••• 4242`, in logs and JSON too. | Spaces and dashes are dropped. | `.last4`, `.brand`, `->reveal()` |
 | `money` | An amount in a currency: `GBP 9.50`, `9.50 GBP`, `£9.50`, `$12` (USD), `€3.50`, `¥1200` (JPY). The decimal point is always `.`. | The code, a space and the currency's decimal places: `£9.5` is `GBP 9.50`. | `.amount`, `.currency`, `->format(locale?)`, `->add(other, rate?)`, `->subtract(other, rate?)`, `->split(parts)`, `->allocate(ratios)` |
 
-A compact amount such as `GBP1.0` is a money literal. Use an uppercase ISO currency code followed immediately by an amount. It works in assignments, lists and function arguments. For a negative amount, write `-GBP1.0`. An explicitly typed variable also accepts text such as `price: money = 'GBP 1.00'`.
+A compact amount such as `GBP1.0` is a money literal. Use an uppercase ISO currency code followed immediately by an amount. It works in assignments, lists and function arguments. For a negative amount, write `-GBP1.0`. An explicitly typed variable also accepts text such as `$price: money = 'GBP 1.00'`.
 
 Addition returns the left amount's currency. To add euros to pounds, supply the number of pounds per euro. You can set the rate once for the running host.
 
 ```kscript
 @set_exchange_rate(from: 'EUR', to: 'GBP', rate: 0.80)
-price = GBP1.00
-extra = EUR0.75
+$price = GBP1.00
+$extra = EUR0.75
 echo $price + $extra                  // GBP 1.60
 echo $price->add($extra, rate: 0.92)  // GBP 1.69
 ```
@@ -198,7 +198,7 @@ To share rates across fresh runs, put them under `money.exchange_rates` in the `
 }
 ```
 
-You can also attach a quote to a particular balance with `price: money(rates: { EUR: 0.85 }) = GBP1.00`. For each addition, KScript uses the first available rate in this order.
+You can also attach a quote to a particular balance with `$price: money(rates: { EUR: 0.85 }) = GBP1.00`. For each addition, KScript uses the first available rate in this order.
 
 1. An explicit `rate:` in `->add()`, for one call.
 2. The receiving value's `money(rates: ...)` table.
@@ -218,8 +218,8 @@ You can also attach a quote to a particular balance with `price: money(rates: { 
 | `money` | `rates` (a map from incoming ISO currency codes to positive numeric rates for incoming additions) |
 
 ```kscript
-api: url(schemes: ['https'], hosts: ['api.example.com']) = https://api.example.com/v1
-office: ip(version: 4) = 10.0.0.1
+$api: url(schemes: ['https'], hosts: ['api.example.com']) = https://api.example.com/v1
+$office: ip(version: 4) = 10.0.0.1
 echo "{ $api } { $office }"
 ```
 
@@ -228,21 +228,21 @@ echo "{ $api } { $office }"
 A native type says which operators work on its values, and only those work. A `duration` adds, subtracts, scales and compares. A `semver` compares by version. An `email` takes none, so `$email + 1` stops with a message that says so. The editor reads the same list, so it knows what `1h + 30m` gives, and warns about `$version * 2` before the script runs.
 
 ```kscript
-wait: duration = 1h30m
+$wait: duration = 1h30m
 echo $wait + 15m                // 1h45m
 echo $wait * 2                  // 3h
 echo $wait / 30m                // 3
 echo 90s < 2m                   // true
 echo @now() + $wait > @now()    // true
 
-v: semver = 1.4.2
+$v: semver = 1.4.2
 echo $v < '1.10.0'              // true: versions compare by number, not as text
 
-price: money = 'GBP 9.50'
+$price: money = 'GBP 9.50'
 echo $price * 3                 // GBP 28.50
 echo $price + 'GBP 0.50'        // GBP 10.00
 
-home: ip = 10.0.0.1
+$home: ip = 10.0.0.1
 echo $home + 5                  // 10.0.0.6
 echo $home in '10.0.0.0/8'      // true
 ```
@@ -266,7 +266,7 @@ A type without an order stops `<` and `->sort()` with a message. Sort by a key i
 Ranges of dates step by a duration, and default to a day:
 
 ```kscript
-start = '2026-11-23'->to_date()
+$start = '2026-11-23'->to_date()
 for day in $start..$start + 5d {
   echo $day->format('ddd')      // Mon to Fri
 }
@@ -277,17 +277,17 @@ for day in $start..$start + 5d {
 A list whose items are all one native type has that type's list methods as well as every list's. `->only()` and `->without()` take a filter the type declares, or a type name, written without quotes:
 
 ```kscript
-versions: semver[] = [1.0.0, 1.1.0-rc.1, 1.1.0-beta.2, 1.0.10]
+$versions: semver[] = [1.0.0, 1.1.0-rc.1, 1.1.0-beta.2, 1.0.10]
 echo $versions->only(releases)               // 1.0.0, 1.0.10
 echo $versions->without(release_candidates)  // 1.0.0, 1.1.0-beta.2, 1.0.10
 echo $versions->latest()                     // 1.0.10, the highest release
 echo $versions->max()                        // 1.1.0-rc.1, prereleases included
 
-fees: money[] = ['GBP 9.50', 'GBP 0.50']
+$fees: money[] = ['GBP 9.50', 'GBP 0.50']
 echo $fees->total()                          // GBP 10.00
 
-a: semver = 2.0.0
-mixed = [$a, 'hello', 3]
+$a: semver = 2.0.0
+$mixed = [$a, 'hello', 3]
 echo $mixed->only(semver)->only(releases)    // 2.0.0
 echo $mixed->without(string)                 // 2.0.0, 3
 echo 'hello'->is_a(string)                   // true
@@ -308,26 +308,26 @@ Some values need no quotes, the same way a regex needs none in JavaScript.
 
 - **Durations** are literals anywhere: `30s`, `500ms`, `1h30m`. See [lengths of time](language.md#values-and-methods).
 - **Emails, URLs, UUIDs and regexes** are literals anywhere: `joan@example.com`, `https://example.com/docs`, `3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f`, `/^[a-z]+$/i`. The editor checks them as you type. A URL starts with `http://`, `https://`, `ftp://`, `ws://` or `wss://`, so its `//` is never a comment, and it ends at a space, a comma, a bracket or `->`.
-- **Slash paths** are literals anywhere when each name is letters, digits, `_`, `-`, `.`, `~` or `%`: `/docs/getting-started`, `/v1/users/12`. A slash path that is also a regex, such as `/blog/` or `/a/i`, is a regex where no type is declared, and a slash path where one is. A path with spaces in its names, such as `/My Apps/Notes`, needs quotes, except as the whole value of a declared `slash_path` (`menu: slash_path = /My Apps/Notes`). `$name` and `{ expression }` inside one are filled in.
+- **Slash paths** are literals anywhere when each name is letters, digits, `_`, `-`, `.`, `~` or `%`: `/docs/getting-started`, `/v1/users/12`. A slash path that is also a regex, such as `/blog/` or `/a/i`, is a regex where no type is declared, and a slash path where one is. A path with spaces in its names, such as `/My Apps/Notes`, needs quotes, except as the whole value of a declared `slash_path` (`$menu: slash_path = /My Apps/Notes`). `$name` and `{ expression }` inside one are filled in.
 - **File paths** are literals anywhere when they start `./`, `../` or `~/`: `./data/input.txt`, `../shared/rates.json`, `~/notes.md`. Their names follow a slash path's rules, and `$name` and `{ expression }` inside one are filled in: `./days/day{ $n }.txt`. A path that is absolute or has spaces in it is quoted: `'/var/log/app.log'`.
 - **Handles** are written as `@joan` only where a handle is expected: a `handle` variable or parameter, a `not:` or `one_of:` list on a handle type, or next to a handle in `==`. Everywhere else, `@joan` still names the function `joan`.
-- **Words** need no quotes where the type is read from text. That covers an enum (`color: Color = red`), a type with a `pattern` (`size: Size = 1920x1080`), a refinement of text (`slug: Slug = my-post`) and the native types: `domain = example.com`, `ip = 10.0.0.1`, `cidr = 10.0.0.0/8`, `timezone = Europe/London`, `semver = 1.4.2`, `duration = 1h30m`, `color = red`, `country = GB` and the rest. Method and function arguments of those types work the same way: `$brand->contrast_ratio(white)`, `@allow(10.0.0.0/8)`, `@release(1.4.2-beta.1)`.
+- **Words** need no quotes where the type is read from text. That covers an enum (`$color: Color = red`), a type with a `pattern` (`$size: Size = 1920x1080`), a refinement of text (`$slug: Slug = my-post`) and the native types: `domain = example.com`, `ip = 10.0.0.1`, `cidr = 10.0.0.0/8`, `timezone = Europe/London`, `semver = 1.4.2`, `duration = 1h30m`, `color = red`, `country = GB` and the rest. Method and function arguments of those types work the same way: `$brand->contrast_ratio(white)`, `@allow(10.0.0.0/8)`, `@release(1.4.2-beta.1)`.
 
-Quoted text always works too: `who: handle = '@joan'`.
+Quoted text always works too: `$who: handle = '@joan'`.
 
 ```kscript
 enum Color { red, green, blue }
 
 fn paint(color: Color, by: handle) => 'Painted ' + $color + ' by ' + $by
 
-me: handle = @joan
+$me: handle = @joan
 echo @paint(green, @joan)
 echo "{ $me == @joan }"
 ```
 
 ### Recognizing a custom literal by its pattern
 
-A visible refinement of `string`, or of a native type written as a word (`domain`, `semver`, `timezone` and the like), can give an unquoted word its type. Declare a `pattern` on the refinement itself. The pattern must match the whole word, with its usual regex flags. A word can join names and numbers with `-`, `+`, `/` or `.`, with no spaces: `post = my-first-post`, `host = api.corp.com`, `v = 1.4.2`. Numbers alone are still arithmetic (`1+2` is 3), and when no type fits the whole word, no part of it is read as a type on its own.
+A visible refinement of `string`, or of a native type written as a word (`domain`, `semver`, `timezone` and the like), can give an unquoted word its type. Declare a `pattern` on the refinement itself. The pattern must match the whole word, with its usual regex flags. A word can join names and numbers with `-`, `+`, `/` or `.`, with no spaces: `$post = my-first-post`, `$host = api.corp.com`, `$v = 1.4.2`. Numbers alone are still arithmetic (`1+2` is 3), and when no type fits the whole word, no part of it is read as a type on its own.
 
 ```kscript
 type PasskeySessionKey with [string] {
@@ -336,13 +336,13 @@ type PasskeySessionKey with [string] {
   pattern: /^passkey_[a-zA-Z]+$/
 }
 
-key = passkey_abc
+$key = passkey_abc
 echo $key  // passkey_abc
 ```
 
-KScript selects the type before running its normalization and validation. If several types match the word, the checker and runtime name all the candidates. Choose one with `key = passkey_abc as PasskeySessionKey` or a typed assignment such as `key: PasskeySessionKey = passkey_abc`. The checker also warns when visible types declare identical regexes with the same flags. Recognized names, flags, and enum arguments keep their existing meanings.
+KScript selects the type before running its normalization and validation. If several types match the word, the checker and runtime name all the candidates. Choose one with `$key = passkey_abc as PasskeySessionKey` or a typed assignment such as `$key: PasskeySessionKey = passkey_abc`. The checker also warns when visible types declare identical regexes with the same flags. Recognized names, flags, and enum arguments keep their existing meanings.
 
-Quotes keep text as a string. To check a computed value, write `key = "passkey_{$kind}" as PasskeySessionKey`. A repeated word reuses its type lookup while the same declarations are visible. A computed cast evaluates its input on every call. For a short repeated string, KScript can reuse a successful conversion governed entirely by static rules. With a custom normalizer or validator, it runs that code again and can reuse a successful regex match on the resulting text.
+Quotes keep text as a string. To check a computed value, write `$key = "passkey_{$kind}" as PasskeySessionKey`. A repeated word reuses its type lookup while the same declarations are visible. A computed cast evaluates its input on every call. For a short repeated string, KScript can reuse a successful conversion governed entirely by static rules. With a custom normalizer or validator, it runs that code again and can reuse a successful regex match on the resulting text.
 
 The same double-quoted expression works on the right of a typed assignment. When a refinement accepts bare text, it reads braces and variable names literally.
 
@@ -351,12 +351,12 @@ The same double-quoted expression works on the right of a typed assignment. When
 A `slash_path` is a list of names joined by `/`: where a page sits on a site, a menu or category path, a route segment or a key in a tree. It reads like a URL path, but it never touches the disk. A file or folder is a [`file_path`](#file-paths), so the type has its own name.
 
 ```kscript
-menu: slash_path = /My Applications/Something
-site: slash_path = /my-website
+$menu: slash_path = /My Applications/Something
+$site: slash_path = /my-website
 echo "{ $menu.name } { $menu.parent } { $menu.depth } { $menu.segments }"
 echo "{ $site.parent.is_root } { $site->join('blog/../about') }"
 
-docs = /docs/guides/start
+$docs = /docs/guides/start
 echo "{ $docs->is_within(/docs) } { $docs.parent.name }"
 
 fn open(page: slash_path) => "Opening { $page }"
@@ -366,14 +366,14 @@ echo @open(/help/contact)
 A bare slash path supports interpolation: `$name` and `{ expression }` are worked out, and a name in braces, such as `{id}`, stays as written because it is a route parameter. A value with `/` in it adds more names. Text becomes a slash path wherever one is expected:
 
 ```kscript
-id = 42
-section = 'Guides'
+$id = 42
+$section = 'Guides'
 echo /people/$id/edit
 echo /docs/{ $section->lower() }/start
 echo /people/{id}
 
-note = { path: 'home' }
-where: slash_path = $note.path
+$note = { path: 'home' }
+$where: slash_path = $note.path
 echo $where
 ```
 
@@ -406,12 +406,12 @@ Every command that reads or writes files takes one, so a script that reads its p
 ```kscript
 import KScript.IO
 
-lines = @read_lines(./data/input.txt)
+$lines = @read_lines(./data/input.txt)
 echo $lines->map(.to_number())->sum()
 
-day = 3
-notes = @read_text(./days/day{ $day }.txt)
-settings = @read_json(../shared/settings.json)
+$day = 3
+$notes = @read_text(./days/day{ $day }.txt)
+$settings = @read_json(../shared/settings.json)
 @write_text(./out/report.txt, $notes)
 ```
 
@@ -422,7 +422,7 @@ Quote a path that is absolute or has spaces in it: `@read_text('/var/log/app.log
 A file path is kept as written, so it prints the way you wrote it. Its fields read its parts without touching the disk:
 
 ```kscript
-report = ./reports/may/summary.final.pdf
+$report = ./reports/may/summary.final.pdf
 echo $report.name       // summary.final.pdf
 echo $report.stem       // summary.final
 echo $report.extension  // pdf
@@ -446,13 +446,13 @@ To find out about the file itself (its size, when it changed, whether it is ther
 A `csv` value is text that holds valid CSV: rows of cells split by commas, one row per line. Write it as a ```` ```csv ```` block, or give a variable the `csv` type and quoted text. Either way, a line that doesn't read as CSV (a quote that never closes, say) is an error where it is written, in the editor and when the script runs.
 
 ````kscript
-const prices = ```csv
+const $prices = ```csv
   fruit,price
   apple,3
   plum,5
   ```
 
-totals: csv = 'month,total'
+$totals: csv = 'month,total'
 ````
 
 The first line usually names the columns. `.headers` reads them:
@@ -480,7 +480,7 @@ Cells written as numbers come out as numbers, so they add up straight away. Othe
 The first line is a header unless every cell on it is a number, because then it is data. Puzzle input and readings usually have no header, so every line is a row of numbers. Say `header` or `not header` when the first line could be either:
 
 ````kscript
-const readings = ```csv
+const $readings = ```csv
   387
   942
   945
@@ -493,7 +493,7 @@ echo $prices->cells(not header)->count() // 3: the fruit,price line is a row too
 Cells are split by commas. When a csv has no commas, tabs or semicolons split them instead, and so do spaces between numbers. Rows can hold different numbers of cells:
 
 ````kscript
-const numbers = ```csv
+const $numbers = ```csv
   -903 -642 -518 -585 446
   692 853
   ```
@@ -514,7 +514,7 @@ type Price {
   price: int
 }
 
-cheapest = $prices->cells(as: Price)->min(by: fn(row) => $row.price)
+$cheapest = $prices->cells(as: Price)->min(by: fn(row) => $row.price)
 echo $cheapest.fruit // 'apple': 3 is the lowest price
 ```
 
@@ -537,8 +537,8 @@ $prices->save('prices') // writes prices.csv
 A `date_format` says how a date is written. It is checked when it is made, so a slip such as `YYYY` (years are `yyyy`) or `DD` (days are `dd`) fails where it is written, not as odd output later. `->format()` on a date and `->to_date()` on text take one, quoted or not:
 
 ```kscript
-uk: date_format = dd-MM-yyyy
-day = '2026-11-22T16:30:00'->to_date()
+$uk: date_format = dd-MM-yyyy
+$day = '2026-11-22T16:30:00'->to_date()
 echo "{ $day->format($uk) } { $day->format(yyyy-MM-dd) } { $day->format('d MMMM yyyy, HH:mm') }"
 echo "{ '22-11-2026'->to_date(dd-MM-yyyy)->format(dddd) } { $uk.example } { $uk.has_time }"
 ```
@@ -552,7 +552,7 @@ echo "{ '22-11-2026'->to_date(dd-MM-yyyy)->format(dddd) } { $uk.example } { $uk.
 | `m`, `mm`, `s`, `ss`, `fff` | Minutes, seconds and milliseconds |
 | `zzz`, `K` | The offset from UTC (`+01:00`) and the time zone (`Z` for UTC) |
 
-Anything else that is a letter goes in quotes, such as `'at' HH:mm`, apart from `T` and `Z`, which stand for themselves in ISO 8601 (`yyyy-MM-ddTHH:mm:ssZ`). Spaces and punctuation are kept as written. A format of one letter is a standard .NET format: `o` is the round-trip ISO 8601 form, and `d` on its own is the short date. A format without quotes can't hold spaces or a `:` when it is an argument; write `'d MMMM yyyy'` and `'HH:mm'` there, or declare it first (`at: date_format = d MMMM yyyy, HH:mm`).
+Anything else that is a letter goes in quotes, such as `'at' HH:mm`, apart from `T` and `Z`, which stand for themselves in ISO 8601 (`yyyy-MM-ddTHH:mm:ssZ`). Spaces and punctuation are kept as written. A format of one letter is a standard .NET format: `o` is the round-trip ISO 8601 form, and `d` on its own is the short date. A format without quotes can't hold spaces or a `:` when it is an argument; write `'d MMMM yyyy'` and `'HH:mm'` there, or declare it first (`$at: date_format = d MMMM yyyy, HH:mm`).
 
 `.tokens` lists its parts (`['dd', '-', 'MM', '-', 'yyyy']`), `.example` shows Saturday 7 March 2026 at 14:05:09 written that way, and `->parse(text)` reads text written that way. The editor suggests the letters as you type a date format.
 
@@ -561,13 +561,13 @@ Anything else that is a letter goes in quotes, such as `'at' HH:mm`, apart from 
 A password prints as `********`. That applies to `echo`, logs, JSON and error messages. It can't be compared with `==` either, because that would leak timing. Hash it to store it, and verify the hash at sign-in:
 
 ```kscript
-pw: password = 'correct horse battery staple'
+$pw: password = 'correct horse battery staple'
 echo "Password: { $pw }"
 
-stored = $pw->hash()
+$stored = $pw->hash()
 echo "{ $stored->starts_with('$argon2id$') } { $pw->verify($stored) }"
 
-weak: password = 'password1'
+$weak: password = 'password1'
 echo "{ $weak->strength(min: 12, symbol).problems }"
 echo "{ $weak->is_strong() }"
 ```
@@ -588,10 +588,10 @@ echo "{ $weak->is_strong() }"
 A type can take arguments where it is used. They are the same rules a refinement type has, and they last only for that use:
 
 ```kscript
-work: email(domains: ['example.com']) = joan@example.com
-id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f
-pin: password(min: 4, max: 8, common: false) = '1234'
-title: string(min: 1, max: 80) = 'Hello'
+$work: email(domains: ['example.com']) = joan@example.com
+$id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f
+$pin: password(min: 4, max: 8, common: false) = '1234'
+$title: string(min: 1, max: 80) = 'Hello'
 echo "{ $work } { $id } { $pin } { $title }"
 ```
 
@@ -633,11 +633,11 @@ type Username with [handle] {
   not: [@admin, @root]
 }
 
-age: Age = 42
-slug: Slug = ' Hello-World '
+$age: Age = 42
+$slug: Slug = ' Hello-World '
 echo "{ $age } { $slug }"
 try {
-  too_old: Age = 200
+  $too_old: Age = 200
 } catch err {
   echo $err.message
 }
@@ -674,8 +674,8 @@ type PasskeySessionKey with [string] {
 
 fn key_length(key: PasskeySessionKey) => $key->count()
 
-kind = 'login'
-session_key = "passkey_{$kind}" as PasskeySessionKey
+$kind = 'login'
+$session_key = "passkey_{$kind}" as PasskeySessionKey
 echo $session_key  // passkey_login
 echo $session_key->count()  // 13
 echo $session_key->length()  // 13
@@ -698,7 +698,7 @@ A `PasskeySessionKey` supports the methods of `string` and its own methods. Insi
 
 The target can also be a built-in type (`$text as int`), a type with local rules (`$name as string(min: 2)`), or a list (`$rows as Repo[]`). An optional target such as `PasskeySessionKey?` accepts null and validates every non-null value. Parenthesize an arithmetic expression to convert its result, as in `($a + $b) as int`.
 
-Converting one number with `as int`, a typed variable (`n: int = 3.9`) or an `int` parameter drops the fraction and gives `3`. Data checked against a type is stricter: an `int` field, an `int[]` item or a refinement of `int` reports a number that isn't whole (`needs a whole number, but got a number (12.9)`) instead of cutting it down. Text such as `'NaN'` or `'Infinity'` is not a number, and a plain number such as `'1.5'` is not a date.
+Converting one number with `as int`, a typed variable (`$n: int = 3.9`) or an `int` parameter drops the fraction and gives `3`. Data checked against a type is stricter: an `int` field, an `int[]` item or a refinement of `int` reports a number that isn't whole (`needs a whole number, but got a number (12.9)`) instead of cutting it down. Text such as `'NaN'` or `'Infinity'` is not a number, and a plain number such as `'1.5'` is not a date.
 
 ### Your own native types
 
@@ -725,7 +725,7 @@ type Sku with [string] {
 Then, in any script in the project:
 
 ```kscript
-sku: Sku = abc-1234   // ABC-1234
+$sku: Sku = abc-1234   // ABC-1234
 fn price(of: Sku) => 10
 ```
 
@@ -776,7 +776,7 @@ type Admin with [User, Auditable] {
 
 fn welcome(user: User) => 'Welcome ' + $user.name
 
-admin = Admin({ name: 'Joan', email: 'joan@example.com', created: '2026-01-05' })
+$admin = Admin({ name: 'Joan', email: 'joan@example.com', created: '2026-01-05' })
 echo "{ @welcome($admin) } { User->is($admin) } { $admin.level }"
 ```
 
@@ -800,7 +800,7 @@ type Point {
   length: number
 }
 
-point = Point(x: 3, y: 4)
+$point = Point(x: 3, y: 4)
 echo "{$point.x}, {$point.y} is {$point.length} from the origin"
 ```
 
@@ -848,7 +848,7 @@ type Counter {
   fn total() => $this->doubled() + .count
 }
 
-counter = Counter(start: 2)
+$counter = Counter(start: 2)
 echo $counter->total()
 ```
 
@@ -881,7 +881,7 @@ type Dimensions {
   fn width_in(unit: Unit) => @convert_length(.width, .width_unit, $unit)
 }
 
-size: Dimensions = H4cmW12in
+$size: Dimensions = H4cmW12in
 echo "{ $size.width } { $size.width_unit } is { $size->width_in(cm) } cm"
 ```
 
@@ -892,8 +892,8 @@ When the text needs more than a pattern, `parse:` gives an expression that retur
 A regex literal is written between slashes, with its flags after them. Named groups come back by name:
 
 ```kscript
-date = /(?<year>\d{4})-(?<month>\d\d)/
-found = $date->match('Due 2026-11')
+$date = /(?<year>\d{4})-(?<month>\d\d)/
+$found = $date->match('Due 2026-11')
 echo "{ $found.groups.year } { $date->test('no date') }"
 echo "{ $date->replace('2026-11', '${month}/${year}') }"
 echo "{ /\s*,\s*/->split('tea, coffee ,milk') }"
@@ -907,7 +907,7 @@ echo "{ /\d+/->match_all('3 cats, 12 dogs')->map(.text) }"
 String methods that work with patterns take a regex literal, with its flags, or text holding a pattern. Either way, a match that takes longer than a second stops with an error:
 
 ```kscript
-title = 'Hello  World, hello'
+$title = 'Hello  World, hello'
 echo "{ $title->matches(/^hello/i) } { $title->find_all(/hello/i) }"
 echo "{ $title->replace(/\s+/, ' ') } { 'tea, coffee ,milk'->split(/\s*,\s*/) }"
 echo "{ $title->replace(/(?<w>world)/i, '[${w}]') }"

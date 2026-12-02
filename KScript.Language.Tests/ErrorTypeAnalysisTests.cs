@@ -72,7 +72,7 @@ namespace KScript.Language.Tests
                 } catch IO {
                   echo "{ $err.message } { $err.cause.message } { $err.cause.cause.cause.cause.anything }"
                 } catch err {
-                  saved = Plain()
+                  $saved = Plain()
                   throw $saved
                 }
                 """);
@@ -184,10 +184,10 @@ namespace KScript.Language.Tests
             Assert.Contains("kind", fields);
             Assert.Contains("status", fields);
             Assert.Contains("cause", fields);
-            Assert.Contains("item", Labels(Declarations + "x = OutOfStock(item: 'a')\necho \"{ $x.‸ }\""));
+            Assert.Contains("item", Labels(Declarations + "$x = OutOfStock(item: 'a')\necho \"{ $x.‸ }\""));
             Assert.Contains("is", Labels(Declarations + "try { } catch e {\n  echo \"{ $e->‸ }\"\n}"));
             Assert.Contains("fields", Labels(Declarations + "echo \"{ Plain.‸ }\""));
-            Assert.Contains("fields", Labels(Declarations + "t = Plain\necho \"{ $t.‸ }\""));
+            Assert.Contains("fields", Labels(Declarations + "$t = Plain\necho \"{ $t.‸ }\""));
             Assert.DoesNotContain("new", Labels(Declarations + "echo \"{ Plain->‸ }\""));
         }
 
@@ -244,7 +244,7 @@ namespace KScript.Language.Tests
         public void AConditionalThrowChecksAndCompletesItsOriginalSource()
         {
             var (code, at) = WithCaret("""
-                reply = { failed: true, e: { code: 503 } }
+                $reply = { failed: true, e: { code: 503 } }
                 throw if $reply.failed {
                   type: 'Network'
                   message: 'Request failed'
@@ -344,7 +344,7 @@ namespace KScript.Language.Tests
                 } catch Network as err {
                   return $err.message
                 }
-                service = Service()
+                $service = Service()
                 echo $service->read()
                 """));
             AssertSingle(Open("type Service {} catch Network {}"), DiagnosticCodes.MissingAttribute);

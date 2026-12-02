@@ -50,7 +50,7 @@
         value="[{ id: 1, text: 'Try KScript', done: true }, { id: 2, text: 'Build a page with no JavaScript', done: false }]" />
       <state name="draft" value="''" />
       <state name="next_id" value="3" />
-      <form on-submit="todos = $draft->trim() eq '' ? $todos : $todos->push({ id: $next_id, text: $draft->trim(), done: false }); next_id += 1; draft = ''">
+      <form on-submit="$todos = $draft->trim() eq '' ? $todos : $todos->push({ id: $next_id, text: $draft->trim(), done: false }); $next_id += 1; $draft = ''">
         <input @bind($draft) placeholder="What needs doing?" autocomplete="off">
         <button>Add</button>
       </form>
@@ -60,17 +60,17 @@
             <label><input
               type="checkbox"
               checked="{$t.done}"
-              on-change="todos = $todos->map(fn(x) => $x.id == $t.id ? $x->set(key: 'done', value: not $x.done) : $x)"> {$t.text}</label>
+              on-change="$todos = $todos->map(fn(x) => $x.id == $t.id ? $x->set(key: 'done', value: not $x.done) : $x)"> {$t.text}</label>
             <button
               class="remove"
               title="Remove"
-              on-click="todos = $todos->reject(fn(x) => $x.id == $t.id)">✕</button>
+              on-click="$todos = $todos->reject(fn(x) => $x.id == $t.id)">✕</button>
           </li>
         </for>
       </ul>
       <p class="note">{$todos->count_of(fn(t) => not $t.done)} left</p>
       <button
-        on-click="todos = $todos->reject(.done)"
+        on-click="$todos = $todos->reject(.done)"
         disabled="{ not $todos->any(.done) }">Clear done</button>
     </live>
   </section>

@@ -16,7 +16,7 @@ describe(name: 'Review score refinements') {
   }
 
   test(name: 'typed list parameters convert every score before filtering in order') {
-    passed = @passing_scores(['59', 61, '60', 0, 61])
+    $passed = @passing_scores(['59', 61, '60', 0, 61])
     expect(
       $passed->map(->to_number()),
       same: [61, 60, 61]
@@ -25,7 +25,7 @@ describe(name: 'Review score refinements') {
   }
 
   test(name: 'a narrower score keeps the base method and accepts the threshold') {
-    pass: PassingScore = '60'
+    $pass: PassingScore = '60'
     expect($pass->passes(), same: true)
     expect($pass->to_number(), same: 60)
     expect(PassingScore(59), throws: Shape)
@@ -37,12 +37,12 @@ describe(name: 'Review score refinements') {
   }
 
   test(name: 'optional scores distinguish an absent grade from a failing zero') {
-    absent = null as ReviewScore?
-    zero = 0 as ReviewScore?
+    $absent = null as ReviewScore?
+    $zero = 0 as ReviewScore?
     expect($absent, same: null)
     expect($zero->passes(), same: false)
     // Text that isn't a number fails when it runs.
-    word = 'absent'
+    $word = 'absent'
     expect($word as ReviewScore?, throws: Shape)
   }
 }

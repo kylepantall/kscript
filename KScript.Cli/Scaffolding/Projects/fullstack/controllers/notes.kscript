@@ -30,7 +30,7 @@ fn index() {
 
 /// POST /api/notes
 fn store(json: NoteInput) {
-  note = Note->create(title: $json.title, body: $json.body, done: $json.done)
+  $note = Note->create(title: $json.title, body: $json.body, done: $json.done)
 {{#if cache}}
   @forget_cached(@list_key())
 {{/if}}
@@ -42,7 +42,7 @@ fn show(id: int) => @mine()->where(id: $id)->first_or_fail()
 
 /// PUT or PATCH /api/notes/:id
 fn update(id: int, json: NoteInput) {
-  note = @show($id)
+  $note = @show($id)
   $note->update(title: $json.title, body: $json.body, done: $json.done)
 {{#if cache}}
   @forget_cached(@list_key())

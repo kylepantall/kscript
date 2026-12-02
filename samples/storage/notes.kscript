@@ -12,13 +12,13 @@
 import KScript.Storage
 import KScript.Cache
 
-data = @storage(data)
-notes = $data->read_json('notes.json', default: [])
-command = $args->first() ?? 'list'
+$data = @storage(data)
+$notes = $data->read_json('notes.json', default: [])
+$command = $args->first() ?? 'list'
 
 match $command {
   'add' => {
-    text = $args->skip(1)->join(' ')
+    $text = $args->skip(1)->join(' ')
     $data->write_json(
       'notes.json',
       $notes->push({ text: $text, added: @now()->to_string() })
@@ -32,7 +32,7 @@ match $command {
   _ => {
     // The file cache keeps the count between runs, so this says how often the
     // notes were read.
-    views = @cache(file)->increment('views')
+    $views = @cache(file)->increment('views')
     echo "{ $config->get('greeting', 'Your notes') } ({ $views } views, in \
       { $data.path })"
     for note in $notes {

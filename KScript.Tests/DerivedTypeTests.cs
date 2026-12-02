@@ -90,7 +90,7 @@ public class DerivedTypeTests
               sorted_by: Self.fields = 'title'
               fn pick(by: Self.fields) => $by
             }
-            p = Post({ title: 'a', body: 'b' })
+            $p = Post({ title: 'a', body: 'b' })
             echo "{ $p->pick(body) } { $p.sorted_by }"
             """));
         Assert.Contains("Self is only inside a model or type. Name the type instead: Post.fields.", Fails("fn f(x: Self.fields) => $x\necho @f(a)"));
@@ -99,8 +99,8 @@ public class DerivedTypeTests
     [Fact]
     public void RecordFieldsUseThemToo()
     {
-        Assert.Equal("title\n", RunCode("type Post {\n  title: string\n  sort: Post.fields\n}\np = Post({ title: 'x', sort: 'title' })\necho $p.sort\n"));
-        Assert.Contains("$.sort: must be one of Post's fields (title, sort), but got the string 'nope'.", Fails("type Post {\n  title: string\n  sort: Post.fields\n}\np = Post({ title: 'x', sort: 'nope' })\n"));
+        Assert.Equal("title\n", RunCode("type Post {\n  title: string\n  sort: Post.fields\n}\n$p = Post({ title: 'x', sort: 'title' })\necho $p.sort\n"));
+        Assert.Contains("$.sort: must be one of Post's fields (title, sort), but got the string 'nope'.", Fails("type Post {\n  title: string\n  sort: Post.fields\n}\n$p = Post({ title: 'x', sort: 'nope' })\n"));
     }
 
     [Fact]

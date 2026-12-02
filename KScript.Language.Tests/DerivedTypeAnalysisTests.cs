@@ -102,7 +102,7 @@ namespace KScript.Language.Tests
                   sorted_by: Self.fields = 'title'
                   fn pick(by: Self.fields) => $by
                 }
-                p = Post({ title: 'a', body: 'b' })
+                $p = Post({ title: 'a', body: 'b' })
                 echo $p->pick(body)
                 """));
         }

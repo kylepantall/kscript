@@ -16,7 +16,7 @@ namespace KScript.Language.Tests.Editor
         private const string File = "lib/scratch.kscript";
 
         /// <summary>Numbers and a text, so suggestions after an operator can be checked for the numbers first.</summary>
-        private const string Values = "minutes = 135\nhours = 2\nheadline = 'Hi'\n";
+        private const string Values = "$minutes = 135\n$hours = 2\n$headline = 'Hi'\n";
 
         /// <summary>The spacings each operator is written in: a name, the text before the operator and the text after it.</summary>
         public static readonly (string Name, string Before, string After)[] Spacings =
@@ -83,11 +83,11 @@ namespace KScript.Language.Tests.Editor
                 string value = op.Text == "??=" ? "5" : "$hours";
                 foreach ((string spacing, string before, string after) in Spacings)
                 {
-                    string assign = "minutes" + before + op.Text + after + value;
+                    string assign = "$minutes" + before + op.Text + after + value;
                     yield return Script($"{id}-{spacing}-clean", $"{assign}‸\necho $minutes", ReportsNoErrors());
-                    yield return Script($"{id}-{spacing}-hover", $"minutes{before}‸{op.Text}{after}{value}\necho $minutes", Hovers(op.Summary.Substring(0, 12)));
+                    yield return Script($"{id}-{spacing}-hover", $"$minutes{before}‸{op.Text}{after}{value}\necho $minutes", Hovers(op.Summary.Substring(0, 12)));
                 }
-                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"minutes {left} {right}‸ {value}\necho $minutes"))
+                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"$minutes {left} {right}‸ {value}\necho $minutes"))
                 {
                     yield return split;
                 }
@@ -142,7 +142,7 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-shift-left", $"echo $minutes{b}<<‸{a}2", ReportsError("Move the bits left with $a->bits(shift: 2)"));
                 yield return Script($"{id}-shift-right", $"echo $minutes{b}>>‸{a}2", ReportsError("Move the bits right with $a->bits(shift: -2)"));
                 yield return Script($"{id}-caret", $"echo $minutes{b}^‸{a}2", Expect.All(ReportsError("bits(xor: $b)"), Offers("Change to **")));
-                yield return Script($"{id}-and-assigned", $"mask = $minutes{b}&‸{a}$hours\necho $mask", ReportsError("'&' isn't an operator in KScript"));
+                yield return Script($"{id}-and-assigned", $"$mask = $minutes{b}&‸{a}$hours\necho $mask", ReportsError("'&' isn't an operator in KScript"));
             }
         }
 
@@ -153,25 +153,25 @@ namespace KScript.Language.Tests.Editor
             Script("op-wrap-old-sum", "echo ($minutes + 24) % 2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
             Script("op-wrap-old-sum-tight", "echo ($minutes+24)%2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
             Script("op-wrap-old-double", "echo (($minutes % 24) + 24) % 2‸4", Expect.All(Reports("KS6021", message: "Write $minutes %% 24"), Offers("Use %%"))),
-            Script("op-wrap-old-index", "days = [1, 2, 3]\necho $days[($hours + 3) % 3‸]", Expect.All(Reports("KS6021", message: "Write $hours %% 3"), Offers("Use %%"))),
+            Script("op-wrap-old-index", "$days = [1, 2, 3]\necho $days[($hours + 3) % 3‸]", Expect.All(Reports("KS6021", message: "Write $hours %% 3"), Offers("Use %%"))),
             Script("op-wrap-different-divisor", "echo ($minutes + 12) % 2‸4", DoesNotReport("KS6021")),
             Script("op-wrap-mod-clean", "echo $minutes %% 24‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6021"))),
             Script("op-mod-hover-negative", "echo $minutes ‸%% 24", Hovers("`-3 %% 12` is 9")),
             Script("op-mod-on-text", "echo $headline %% 2‸", Reports("KS5005", message: "'%%' needs a number here")),
-            Script("op-mod-durations", "spare = -15m %% 1h‸\necho $spare", ReportsNoErrors()),
+            Script("op-mod-durations", "$spare = -15m %% 1h‸\necho $spare", ReportsNoErrors()),
             // ~/ divides into whole numbers; // after a value is a comment (KS6022), with a fix.
             Script("op-div-hover", "echo $minutes ‸~/ 60", Hovers("`-7 ~/ 2` is -4")),
             Script("op-div-lone-tilde", "echo $minutes ~‸ 60", ReportsError("Did you mean ~/")),
-            Script("op-div-comment-trap", "whole = $minutes /‸/ $hours\necho $whole", Expect.All(Reports("KS6022", message: "so $hours is never used"), Offers("Use ~/ for whole-number division"))),
-            Script("op-div-comment-trap-tight", "whole = $minutes//60‸\necho $whole", Reports("KS6022", message: "so 60 is never used")),
-            Script("op-div-comment-trap-tight-after", "whole = $minutes //60‸\necho $whole", Reports("KS6022")),
+            Script("op-div-comment-trap", "$whole = $minutes /‸/ $hours\necho $whole", Expect.All(Reports("KS6022", message: "so $hours is never used"), Offers("Use ~/ for whole-number division"))),
+            Script("op-div-comment-trap-tight", "$whole = $minutes//60‸\necho $whole", Reports("KS6022", message: "so 60 is never used")),
+            Script("op-div-comment-trap-tight-after", "$whole = $minutes //60‸\necho $whole", Reports("KS6022")),
             Script("op-div-comment-trap-echo", "echo $minutes // $hou‸rs", Reports("KS6022")),
-            Script("op-div-comment-shows-value", "whole = $minutes ~/ 60 // 2‸\necho $whole", DoesNotReport("KS6022")),
-            Script("op-div-comment-explains", "whole = $minutes ~/ 60 // 2 because 60 fits twice‸\necho $whole", DoesNotReport("KS6022")),
-            Script("op-div-comment-aligned", "whole = $minutes ~/ 60       // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-shows-value", "$whole = $minutes ~/ 60 // 2‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-explains", "$whole = $minutes ~/ 60 // 2 because 60 fits twice‸\necho $whole", DoesNotReport("KS6022")),
+            Script("op-div-comment-aligned", "$whole = $minutes ~/ 60       // 2‸\necho $whole", DoesNotReport("KS6022")),
             Script("op-div-comment-own-line", "// 60‸\necho $minutes", DoesNotReport("KS6022")),
             Script("op-div-on-text", "echo $headline ~/ 2‸", Reports("KS5005", message: "'~/' needs a number here")),
-            Script("op-div-durations", "episodes = 2h10m ~/ 25m\necho $episodes + 1‸", ReportsNoErrors()),
+            Script("op-div-durations", "$episodes = 2h10m ~/ 25m\necho $episodes + 1‸", ReportsNoErrors()),
             // ^ isn't power: an error with a fix that writes **.
             Script("op-caret-power", "echo $hours ^‸ 10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
             Script("op-caret-power-tight", "echo $hours^‸10", Expect.All(ReportsError("'^' isn't power in KScript"), Offers("Change to **"))),
@@ -180,7 +180,7 @@ namespace KScript.Language.Tests.Editor
             Script("op-minus-power-tight", "echo -$hours**2‸", Expect.All(Reports("KS6023", message: "so this is -($hours ** 2)"), Offers("Write (-$hours) ** 2"))),
             Script("op-minus-power-spaced-minus", "echo - $hours ** 2‸", Reports("KS6023")),
             Script("op-minus-power-tab", "echo -$hours\t**\t2‸", Reports("KS6023")),
-            Script("op-minus-power-number", "loss = -2 ** 2‸\necho $loss", Expect.All(Reports("KS6023", message: "so this is -(2 ** 2)"), Offers("Write (-2) ** 2"))),
+            Script("op-minus-power-number", "$loss = -2 ** 2‸\necho $loss", Expect.All(Reports("KS6023", message: "so this is -(2 ** 2)"), Offers("Write (-2) ** 2"))),
             Script("op-minus-power-in-brackets", "echo (-$hours ** 2)‸", Reports("KS6023")),
             Script("op-minus-power-keeps", "echo -($hours ** 2)‸", Expect.All(ReportsNoErrors(), DoesNotReport("KS6023"))),
             Script("op-minus-power-keeps-spaced", "echo - ( $hours ** 2 )‸", DoesNotReport("KS6023")),
@@ -197,9 +197,9 @@ namespace KScript.Language.Tests.Editor
             Script("op-range-hover-down", "echo 5 ‸..= 1", Hovers("Here: 5 to 1, 5 values")),
             Script("op-range-hover-down-to-zero", "echo 1 ‸..= 0", Hovers("Here: 1 to 0, 2 values")),
             Script("op-range-hover-fraction", "echo 0 ‸..= 1 step 0.1", Hovers("Here: 0 to 1, 11 values")),
-            Script("op-range-dates", "start = '2026-12-01'->to_date()\nweek = $start..=$start + 6d\necho $week->count()‸", ReportsNoErrors()),
+            Script("op-range-dates", "$start = '2026-12-01'->to_date()\n$week = $start..=$start + 6d\necho $week->count()‸", ReportsNoErrors()),
             // ->bits(): one step on a whole number's bits.
-            Script("op-bits-clean", "mask = $minutes->bits(and: 12)\nflags = $mask->bits(shift: -2)->bits(invert)\necho $flags‸", ReportsNoErrors()),
+            Script("op-bits-clean", "$mask = $minutes->bits(and: 12)\n$flags = $mask->bits(shift: -2)->bits(invert)\necho $flags‸", ReportsNoErrors()),
             Script("op-bits-completes", "echo $minutes->bi‸", ShowsAfterTyping(null, "bits")),
             Script("op-bits-hover", "echo $minutes->bi‸ts(and: 12)", Hovers("keeps the bits both have")),
             Script("op-bits-two-of-group", "echo $minutes->bits(and: 1, or: 2)‸", ReportsError()),

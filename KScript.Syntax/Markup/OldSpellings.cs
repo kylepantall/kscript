@@ -26,7 +26,7 @@ namespace KScript.Syntax.Markup
 
     /// <summary>
     /// The spellings a <c>.kscript</c> file no longer has: text as a bare word, a list as one string, yes/no, a
-    /// bare function name, a comparison word, a name declared with <c>$</c>, and a model's options as lines of its
+    /// bare function name, a comparison word, a parameter declared with <c>$</c> or a variable set without it, and a model's options as lines of its
     /// block. Each is found here once, so the checker (which reports it, with its fix) and the interpreter (which
     /// refuses to run it) say the same thing. In a .kscript file they are errors; XML keeps the forms that are its own.
     /// </summary>
@@ -47,8 +47,8 @@ namespace KScript.Syntax.Markup
         #region Expressions
 
         /// <summary>
-        /// Old spellings in parsed expressions. KS6010: a name is declared bare, so a lambda is <c>fn(n) =&gt; $n * 2</c>
-        /// and an assignment is <c>total += 1</c>. KS6012: in a .kscript file comparisons are symbols. Spans are
+        /// Old spellings in parsed expressions. KS6010: a parameter is declared bare, so a lambda is <c>fn(n) =&gt; $n * 2</c>,
+        /// and a variable keeps its <c>$</c> where it is set, so an assignment is <c>$total += 1</c>. KS6012: in a .kscript file comparisons are symbols. Spans are
         /// positions in <paramref name="text"/>, the text the nodes were parsed from.
         /// </summary>
         public static IEnumerable<OldSpelling> InExpression(IEnumerable<ExprNode> roots, string text, bool codeFile)
@@ -77,10 +77,10 @@ namespace KScript.Syntax.Markup
                         }
                         break;
 
-                    case AssignmentNode assignment when AssignmentRoot(assignment.Target) is VariableNode target && StartsWithSigil(text, target.Span):
-                        yield return new OldSpelling(target.Span, DiagnosticCodes.BareDeclaration,
-                            $"Assign to {target.Name}, without $: {target.Name} {assignment.Operator} ... ($ reads a value).",
-                            $"Change to {target.Name}", new TextChange(new TextSpan(target.Span.Start, 1), string.Empty));
+                    case AssignmentNode assignment when AssignmentRoot(assignment.Target) is IdentifierNode target && IsWrittenName(text, target):
+                        yield return new OldSpelling(new TextSpan(target.Span.Start, target.Name.Length), DiagnosticCodes.BareDeclaration,
+                            AssignBare(target.Name, assignment.Operator),
+                            $"Change to ${target.Name}", new TextChange(new TextSpan(target.Span.Start, 0), "$"));
                         break;
                 }
             }
@@ -145,6 +145,18 @@ namespace KScript.Syntax.Markup
             }
             return target;
         }
+
+        /// <summary>
+        /// KS6010 for an assignment: a variable is written with <c>$</c> where it is set as well as where it is read,
+        /// so <c>$total = 0</c> declares it and <c>$total += 1</c> changes it.
+        /// </summary>
+        public static string AssignBare(string name, string op = "=") =>
+            $"Write ${name} {op} ...: a variable has its $ where it is set, as well as where it is read.";
+
+        /// <summary>A name written in the source (not the hidden <c>this</c> of <c>.title</c>, and not <c>this</c> itself).</summary>
+        private static bool IsWrittenName(string text, IdentifierNode id) =>
+            id.Span.Length > 0 && id.Name != "this" && id.Span.Start < text.Length && Lexer.IsIdentStart(text[id.Span.Start])
+            && string.CompareOrdinal(text, id.Span.Start, id.Name, 0, id.Name.Length) == 0;
 
         private static bool StartsWithSigil(string text, TextSpan span) =>
             span.Length > 1 && span.Start < text.Length && text[span.Start] == '$';

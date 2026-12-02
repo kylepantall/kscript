@@ -192,7 +192,7 @@ public sealed class DocumentScriptTests : DocumentFixture
         FileOf("ch/intro.md", "## From a file {#from-file}\n\nInline $x^2$ and display:\n\n$$ y = mx + c $$ {#eq-line}\n\n![A photo](photo.jpg){#fig-photo}\n");
         string output = Run(@"
 import KScript.Document
-rows = [{ name: 'Ada', score: 9.5, team: { city: 'London' } }, { name: 'Alan', score: 12, team: { city: 'Manchester' } }]
+$rows = [{ name: 'Ada', score: 9.5, team: { city: 'London' } }, { name: 'Alan', score: 12, team: { city: 'Manchester' } }]
 Document(template: paper, title: ""Kitchen Sink"", subtitle: ""All of it"", author: ""Ada Lovelace; Alan Turing"", date: ""1 May 2026"", keywords: ['one', 'two'], header: ""[title] | [author] | [date]"", footer: "" | Page [page] of [pages] | "", into: doc, to: ['out/sink.pdf', 'out/sink.docx']) {
   Author(affiliation: ""Analytical Engines"", email: ""ada@example.org"") ""Ada King""
   Abstract ""First paragraph of the abstract.
@@ -401,7 +401,7 @@ Document(paper: ""legal"", to: ""legal.pdf"") {
     {
         Run(@"
 import KScript.Document
-name = 'list'
+$name = 'list'
 Document(title: ""Bare"", to: ['bare.pdf', 'bare.md']) {
   Paragraph ""Bare names.""
 }
@@ -440,7 +440,7 @@ Document(title: ""Values"", to: [""{ $name }.docx""]) {
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  Figure(path: \"x.png\", width: 2)\n}", "width")]
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  Markdown(path: \"none.md\")\n}", "no Markdown file")]
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  Bibliography(path: \"none.bib\")\n}", "no BibTeX file")]
-    [InlineData("s = 'stars'\nimport KScript.Document\n\nDocument(to: \"a.pdf\") {\n  List(style: \"{ $s }\") {\n  }\n}", "should be bullet")]
+    [InlineData("$s = 'stars'\nimport KScript.Document\n\nDocument(to: \"a.pdf\") {\n  List(style: \"{ $s }\") {\n  }\n}", "should be bullet")]
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  List {\n    List {\n    }\n  }\n}", "after the Item")]
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  Table(align: ['left', 'x'])\n}", "isn't a column alignment")]
     [InlineData("import KScript.Document\n\nDocument(to: \"a.pdf\") {\n  Table(rows: 5)\n}", "list of rows")]
@@ -472,9 +472,9 @@ Document(title: ""Values"", to: [""{ $name }.docx""]) {
     public void Ids_and_the_code_language_are_text_like_any_other()
     {
         Run(@"
-chapters = ['One', 'Two']
-lang = 'python'
-key = 'gardner1970'
+$chapters = ['One', 'Two']
+$lang = 'python'
+$key = 'gardner1970'
 Document(title: ""Loop"", to: ['loop.md', 'loop.html']) {
   for chapter at i in $chapters {
     Section(title: $chapter, id: ""ch-{ $i }"") {

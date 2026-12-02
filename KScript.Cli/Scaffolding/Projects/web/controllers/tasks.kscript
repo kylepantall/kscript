@@ -8,7 +8,7 @@ import KScript.IO
 import KScript.Http
 import "../lib/tasks{{ ext }}"
 
-const file = 'data/tasks.json'
+const $file = 'data/tasks.json'
 
 /// The saved tasks, or the starter tasks before anything is saved.
 fn load() => @exists($file) ? @read_json($file) : @starter_tasks()
@@ -18,7 +18,7 @@ fn index() => @load()
 
 /// POST /api/tasks with a JSON title
 fn store(json: map) {
-  tasks = @add_task(@load(), title: $json.title ?? '')
+  $tasks = @add_task(@load(), title: $json.title ?? '')
   @write_json($file, $tasks)
   return @response($tasks->last(), status: 201)
 }

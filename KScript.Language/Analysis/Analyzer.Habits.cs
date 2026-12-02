@@ -38,8 +38,8 @@ namespace KScript.Language.Analysis
             {
                 string op = after[0] == '+' ? "+=" : "-=";
                 ReportHabit(e, lineEnd, TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2),
-                    $"KScript has no {after.Substring(0, 2)}. Write {name} {op} 1.",
-                    new QuickFix($"Change to {name} {op} 1", new TextChange(TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2), $"{name} {op} 1")));
+                    $"KScript has no {after.Substring(0, 2)}. Write ${name} {op} 1.",
+                    new QuickFix($"Change to ${name} {op} 1", new TextChange(TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2), $"${name} {op} 1")));
                 return true;
             }
 
@@ -47,8 +47,8 @@ namespace KScript.Language.Analysis
             {
                 int length = after.StartsWith("===", StringComparison.Ordinal) ? 3 : 2;
                 ReportHabit(e, lineEnd, TextSpan.FromBounds(e.NameSpan.Start, afterStart + length),
-                    $"This compares {name} and does nothing with the answer. To give {name} a value, write {name} = ...; to test it, write if ${name} == ... {{ }}.",
-                    new QuickFix($"Change {after.Substring(0, length)} to =", new TextChange(new TextSpan(afterStart, length), "=")));
+                    $"This compares {name} and does nothing with the answer. To give ${name} a value, write ${name} = ...; to test it, write if ${name} == ... {{ }}.",
+                    new QuickFix($"Change {after.Substring(0, length)} to =", new TextChange(new TextSpan(e.NameSpan.Start, 0), "$"), new TextChange(new TextSpan(afterStart, length), "=")));
                 return true;
             }
 
@@ -231,8 +231,8 @@ namespace KScript.Language.Analysis
             {
                 Diagnostic d = result.Diagnostics[i];
                 string message = d.Message
-                    .Replace("assign with <let>, <set> or <do>.", "assign on a line of its own: x = 1.", StringComparison.Ordinal)
-                    .Replace("Assign with <set> or <do>.", "Assign on a line of its own: x += 1.", StringComparison.Ordinal);
+                    .Replace("assign with <let>, <set> or <do>.", "assign on a line of its own: $x = 1.", StringComparison.Ordinal)
+                    .Replace("Assign with <set> or <do>.", "Assign on a line of its own: $x += 1.", StringComparison.Ordinal);
                 message = ElementInAngles.Replace(message, m => catalog.GetElement(m.Groups[1].Value) != null ? m.Groups[1].Value : m.Value);
                 if (!ReferenceEquals(message, d.Message) && message != d.Message)
                 {

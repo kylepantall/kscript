@@ -70,7 +70,7 @@ namespace KScript.Language.Tests
             Assert.Contains("import \"../types/draft.kscript\"", Apply(card, move.Changes));
             Assert.DoesNotContain("type Draft", Apply(card, move.Changes));
 
-            Write("main.kscript", "import \"_components/note-card.kscript\"\n\nd = Draft({ title: 'x' })\necho $d.title\n");
+            Write("main.kscript", "import \"_components/note-card.kscript\"\n\n$d = Draft({ title: 'x' })\necho $d.title\n");
             DocumentAnalysis user = Analyze("main.kscript");
             Diagnostic d = Assert.Single(user.Diagnostics, x => x.Message.Contains("inside the component NoteCard", StringComparison.Ordinal));
             QuickFix fix = d.Fixes.First();
@@ -89,7 +89,7 @@ namespace KScript.Language.Tests
             Assert.Equal("Import models/post.kscript", fix.Title);
             Assert.Equal("import \"../models/post.kscript\"\n\nfn show(post: Post) => $post.title\n", Apply(File.ReadAllText(Path.Combine(root, "controllers/posts.kscript")), fix.Changes));
 
-            string text = "x = Po";
+            string text = "$x = Po";
             string path = Write("main.kscript", text);
             var items = service.GetCompletions(service.Analyze(text, path), text.Length);
             CompletionItem post = Assert.Single(items, i => i.Label == "Post");
@@ -99,7 +99,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_package_command_completes_with_its_import()
         {
-            string text = "x = @";
+            string text = "$x = @";
             string path = Write("main.kscript", text);
             CompletionItem read = Assert.Single(service.GetCompletions(service.Analyze(text, path), text.Length), i => i.Label == "read_text");
             Assert.Equal("import KScript.IO\n", Assert.Single(read.AdditionalEdits).NewText);

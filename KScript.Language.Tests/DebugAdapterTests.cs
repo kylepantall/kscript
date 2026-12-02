@@ -24,16 +24,16 @@ namespace KScript.Language.Tests
 
         private const string Totals = """
             fn add(a, b) {
-              total = $a + $b
+              $total = $a + $b
               return $total
             }
 
-            numbers = [1, 2, 3]
-            sum = 0
+            $numbers = [1, 2, 3]
+            $sum = 0
             for n in $numbers {
-              sum += $n
+              $sum += $n
             }
-            result = @add($sum, 10)
+            $result = @add($sum, 10)
             echo "result { $result }"
             """;
 
@@ -144,9 +144,9 @@ namespace KScript.Language.Tests
                   y: int
                 }
 
-                corner = Point(x: 3, y: 4)
-                tags = ['red', 'blue']
-                sizes = { small: 1, large: 9 }
+                $corner = Point(x: 3, y: 4)
+                $tags = ['red', 'blue']
+                $sizes = { small: 1, large: 9 }
                 echo 'done'
                 """);
             await using var editor = await DapClient.Launch(path, breakpoints: new[] { 9 });
@@ -228,9 +228,9 @@ namespace KScript.Language.Tests
         public async Task Pause_stops_a_script_that_never_ends()
         {
             string path = Script("forever.kscript", """
-                beats = 0
+                $beats = 0
                 while true {
-                  beats += 1
+                  $beats += 1
                 }
                 """);
             await using var editor = await DapClient.Launch(path);
@@ -260,7 +260,7 @@ namespace KScript.Language.Tests
         public async Task A_statement_with_its_body_on_the_same_line_is_one_step()
         {
             string path = Script("inline.kscript", """
-                ready = true
+                $ready = true
                 if $ready { echo 'go' }
                 echo 'done'
                 """);
@@ -276,8 +276,8 @@ namespace KScript.Language.Tests
         public async Task Block_functions_are_stepped_into_as_their_own_frame()
         {
             string path = Script("blocks.kscript", """
-                doubled = [1, 2]->map(fn(n) {
-                  twice = $n * 2
+                $doubled = [1, 2]->map(fn(n) {
+                  $twice = $n * 2
                   return $twice
                 })
                 echo $doubled

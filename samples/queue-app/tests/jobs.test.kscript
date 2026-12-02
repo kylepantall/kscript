@@ -5,7 +5,7 @@ kscript {
 
   describe(name: 'jobs') {
     test(name: 'signing up queues a welcome email') {
-      queue = @fake_queue()
+      $queue = @fake_queue()
       SendWelcome(user_id: 7, email: 'joan@example.com')->dispatch()
       expect($queue->count_of(SendWelcome), equals: 1)
       expect(
@@ -16,7 +16,7 @@ kscript {
     }
 
     test(name: 'an order runs as a chain') {
-      queue = @fake_queue()
+      $queue = @fake_queue()
       @chain([ChargeCard(order_id: 1, amount: 5), ShipOrder(order_id: 1)])
         ->dispatch()
       expect($queue->count(), equals: 2)

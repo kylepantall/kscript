@@ -52,7 +52,7 @@ public sealed class DataHookTests : DataFixture
     public void HooksRunAroundInsertsUpdatesAndDeletes()
     {
         string output = Run(Posts + "\n" + """
-            post = Post->create(title: 'Hello World')
+            $post = Post->create(title: 'Hello World')
             echo $post.slug
             $post->update(title: 'Second Title')
             echo Post->find($post.id).slug
@@ -79,7 +79,7 @@ public sealed class DataHookTests : DataFixture
     public void AHookThatThrowsStopsTheWrite()
     {
         string output = Run(Posts + "\n" + """
-            keep = Post->create(title: 'Keep')
+            $keep = Post->create(title: 'Keep')
             try {
               $keep->delete()
             } catch Conflict as err {
@@ -175,11 +175,11 @@ public sealed class DataHookTests : DataFixture
               echo $err.type
             }
             echo Tag->in_random_order()->pluck(name)->sort()
-            fresh = Tag->first_or_new({ name: 'urgent' }, { colour: 'red' })
+            $fresh = Tag->first_or_new({ name: 'urgent' }, { colour: 'red' })
             echo "{$fresh.colour} {$fresh->is_saved()} {Tag->count()}"
             echo Tag->first_or_new({ name: 'news' })->is_saved()
-            news = Tag->update_or_create({ name: 'news' }, { colour: 'blue' })
-            made = Tag->update_or_create({ name: 'later' }, { colour: 'green' })
+            $news = Tag->update_or_create({ name: 'news' }, { colour: 'blue' })
+            $made = Tag->update_or_create({ name: 'later' }, { colour: 'green' })
             echo "{$news.colour} {Tag->find($news.id).colour} {$made->is_saved()} {Tag->count()}"
             """);
         Assert.Equal("news\nMultipleRecordsFound\nModelNotFound\nnews, tips\nred false 2\ntrue\nblue blue true 3\n", output);
@@ -195,8 +195,8 @@ public sealed class DataHookTests : DataFixture
               views: int = 0
             }
             $db->create_table(Post)
-            post = Post->create(title: 'Hi', slug: 'hi')
-            same = Post->find($post.id)
+            $post = Post->create(title: 'Hi', slug: 'hi')
+            $same = Post->find($post.id)
             $post->increment(views, by: 3)
             $same->increment(views)
             echo "{$post.views} {$same.views} {Post->find($post.id).views} {$post->is_dirty()}"
@@ -204,9 +204,9 @@ public sealed class DataHookTests : DataFixture
             echo $post.views
             $post->touch()
             echo $post.updated_at >= $post.created_at
-            copy = $post->replicate(except: [slug])
+            $copy = $post->replicate(except: [slug])
             echo "{$copy.id ?? 'no id'} {$copy.title} {$copy.slug ?? 'no slug'} {$copy.views} {$copy->is_saved()}"
-            copy.slug = 'hi-copy'
+            $copy.slug = 'hi-copy'
             $copy->save()
             echo "{Post->count()} {$copy.id != $post.id}"
             """);

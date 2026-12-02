@@ -7,13 +7,13 @@ type ForwardingRule {
 
 describe(name: 'Mail routing with domain-limited email addresses') {
   test(name: 'normalization lowercases the domain and preserves the mailbox case') {
-    address: TeamAddress = 'Desk@EXAMPLE.ORG'
+    $address: TeamAddress = 'Desk@EXAMPLE.ORG'
     expect($address->mailbox(), same: 'Desk')
     expect($address.domain, same: 'example.org')
   }
 
   test(name: 'valid addresses outside the team domain are refused') {
-    outside: email = 'Desk@example.net'
+    $outside: email = 'Desk@example.net'
     expect($outside.domain, same: 'example.net')
     expect($outside as TeamAddress, throws: Shape)
   }
@@ -24,22 +24,22 @@ describe(name: 'Mail routing with domain-limited email addresses') {
   }
 
   test(name: 'optional recipients retain the type methods when present') {
-    rule = ForwardingRule(
+    $rule = ForwardingRule(
       sender: 'alice@example.org',
       recipient: 'Desk@EXAMPLE.ORG'
     )
     expect($rule.recipient->mailbox(), same: 'Desk')
-    absent = ForwardingRule(sender: 'alice@example.org')
+    $absent = ForwardingRule(sender: 'alice@example.org')
     expect($absent.recipient, same: null)
   }
 
   test(name: 'a refused forwarding update keeps the previous valid recipient') {
-    rule = ForwardingRule(
+    $rule = ForwardingRule(
       sender: 'alice@example.org',
       recipient: 'desk@example.org'
     )
     expect_error(type: Shape) {
-      rule.recipient = 'desk@example.net'
+      $rule.recipient = 'desk@example.net'
     }
     expect($rule.recipient->mailbox(), same: 'desk')
   }

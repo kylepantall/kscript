@@ -36,9 +36,9 @@ describe(name: 'Guards and inline catches') {
   }
 
   test(name: 'catch returns its fallback with the original error in scope') {
-    result = @save_age(-1, true) catch => $err.message
+    $result = @save_age(-1, true) catch => $err.message
     expect($result, same: 'Age cannot be negative: -1')
-    typed = @save_age(-2, true) catch Validation as problem => $problem.message
+    $typed = @save_age(-2, true) catch Validation as problem => $problem.message
     expect($typed, same: 'Age cannot be negative: -2')
   }
 
