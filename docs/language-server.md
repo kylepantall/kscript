@@ -144,6 +144,14 @@ Completion only offers what the file can use: built-ins and items from the packa
 functions and after `->`. A command from a package that isn't imported is offered too, and picking it adds the import.
 Using an item from a package that isn't imported is KS3009, with a quick fix that adds the import.
 
+Constants that other scripts in the project declare at their top level are offered the same way. With
+`const puzzle_input = ...` in `lib/puzzle-input.kscript`, typing `puz` or `$puz` in `main.kscript` offers
+`$puzzle_input`, and picking it adds `import "lib/puzzle-input.kscript"` when the file isn't imported yet
+(`Analysis/ProjectConstants.cs` finds them). A `$puzzle_input` written without the import is KS4001, saying which file
+declares it, with a quick fix that imports it. A line that is only the name (`puzzle_input`) says to write it with its
+`$`, and its fix writes the `$` (and the import, when one is needed). At the start of a line, a constant is offered as
+`$limit`, since a constant is only ever used there, never given a new value.
+
 In a model header, completion reads field names and types from the model being declared. In
 `hidden: [key_hash, ‸]`, it suggests the remaining fields, including fields declared later in the body.
 The same lookup powers `key`, `guarded`, `index` and `unique`, including multiline headers and composite

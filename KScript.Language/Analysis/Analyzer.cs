@@ -1169,6 +1169,11 @@ namespace KScript.Language.Analysis
                 return;
             }
 
+            if (IsCode && ReportBareValueName(e))
+            {
+                return;
+            }
+
             IEnumerable<string> candidates = catalog.Elements.Where(x => x.Context.HasFlag(ElementContext.Script)).Select(x => x.Name);
             string suggestion = Spelling.Closest(e.Name, candidates);
             Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownElement,
@@ -1176,6 +1181,39 @@ namespace KScript.Language.Analysis
                     ? $"Unknown statement '{e.Name}'." + (suggestion != null ? $" Did you mean {suggestion}?" : string.Empty)
                     : $"Unknown element <{e.Name}>." + (suggestion != null ? $" Did you mean <{suggestion}>?" : string.Empty),
                 suggestion != null ? new[] { RenameElementFix(e, suggestion) } : null);
+        }
+
+        /// <summary>
+        /// A line that is only the name of a constant or variable, without its $ (<c>puzzle_input</c>): says to write
+        /// <c>$puzzle_input</c>, and fixes it, importing the script that declares it when this file doesn't yet.
+        /// False when the word names no such value.
+        /// </summary>
+        private bool ReportBareValueName(MarkupElement e)
+        {
+            if (e.Attributes.Count > 0 || e.Children.Count > 0 || result.RootScope == null) return false;
+            string name = e.Name;
+            Symbol known = result.RootScope.Innermost(e.NameSpan.Start).Lookup(name, e.NameSpan.Start);
+            var fixes = new List<QuickFix>();
+            string where = string.Empty;
+            if (known is { Kind: SymbolKind.Variable or SymbolKind.Constant or SymbolKind.Parameter or SymbolKind.LoopVariable, IsTypeDeclaration: false })
+            {
+                fixes.Add(new QuickFix($"Change to ${name}", new TextChange(e.NameSpan, "$" + name)));
+            }
+            else if (known == null && ConstantFiles(name).FirstOrDefault() is string path)
+            {
+                where = $" It is declared in {ProjectRelative(path)}.";
+                foreach (QuickFix import in ImportConstantFixes(name, e.NameSpan))
+                {
+                    // Write the $ and import the file in one go; an alias already imported writes $alias.name.
+                    fixes.Add(import.Title.StartsWith("Import", StringComparison.Ordinal)
+                        ? new QuickFix($"Change to ${name} and import {ProjectRelative(path)}", new TextChange(e.NameSpan, "$" + name), import.Changes[0])
+                        : new QuickFix(import.Title, new TextChange(e.NameSpan, "$" + import.Changes[0].NewText)));
+                }
+            }
+            if (fixes.Count == 0) return false;
+            Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownElement,
+                $"Unknown statement '{name}'. A value is written with its $: ${name}.{where}", fixes);
+            return true;
         }
 
         private QuickFix RenameElementFix(MarkupElement e, string name, bool renamed = false)

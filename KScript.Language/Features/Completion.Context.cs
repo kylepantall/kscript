@@ -247,18 +247,27 @@ namespace KScript.Language.Features
             items.AddRange(scope.VisibleAt(offset)
                 .Where(s => !componentNames.Contains(s.Name))
                 .Where(s => s.IsTypeDeclaration ? scope.Lookup(s.Name, offset) == s
-                    : s.Kind is SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.LoopVariable)
+                    : s.Kind is SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.LoopVariable or SymbolKind.Constant)
+                .Where(s => s.Alias == null)
                 .GroupBy(s => s.Name).Select(g => g.First())
-                .Select(s => new CompletionItem
+                .Select(s =>
                 {
-                    Label = s.Name,
-                    Kind = s.IsTypeDeclaration ? CompletionKind.Value
-                        : s.Kind == SymbolKind.Parameter ? CompletionKind.Parameter : CompletionKind.Variable,
-                    Detail = s.Shape.Display(),
-                    Documentation = SymbolMarkdown(analysis, s),
-                    ReplaceSpan = replace,
-                    SortText = "1" + s.Name,
+                    // A constant can't be given a new value, so a line starts with it only to use it: $puzzle_input->...
+                    bool constant = !s.IsTypeDeclaration && s.IsConst;
+                    return new CompletionItem
+                    {
+                        Label = constant ? "$" + s.Name : s.Name,
+                        Kind = s.IsTypeDeclaration ? CompletionKind.Value
+                            : constant ? CompletionKind.Constant
+                            : s.Kind == SymbolKind.Parameter ? CompletionKind.Parameter : CompletionKind.Variable,
+                        Detail = s.Shape.Display(),
+                        Documentation = SymbolMarkdown(analysis, s),
+                        ReplaceSpan = replace,
+                        FilterText = s.Name,
+                        SortText = "1" + s.Name,
+                    };
                 }));
+            items.AddRange(ProjectConstantCompletions(analysis, offset, replace, withSigil: true));
             items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
             items.AddRange(ProjectTypeCompletions(analysis, replace));
             return items;

@@ -245,6 +245,12 @@ namespace KScript.Language.Analysis
             IEnumerable<string> candidates = scope.Innermost(offset).VisibleAt(offset)
                 .Where(s => s.Kind != SymbolKind.Function && s.Kind != SymbolKind.Import).Select(s => s.Name);
             string suggestion = Spelling.Closest(name, candidates);
+            if (!isWrite && ImportConstantFixes(name, span) is { Count: > 0 } imports)
+            {
+                // Another script in the project declares it: say where, and offer the import.
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable, $"${name} is not defined here." + ConstantDeclaredElsewhere(name), imports);
+                return null;
+            }
             string message = isWrite
                 ? (IsCode
                     ? $"${name} is not defined, so it can't be updated. Give it a starting value first: {name} = ..."

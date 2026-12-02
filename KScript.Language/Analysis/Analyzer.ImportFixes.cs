@@ -42,6 +42,47 @@ namespace KScript.Language.Analysis
                 : $" {name} is declared in {ProjectRelative(path)}. Import it to use it here.";
         }
 
+        /// <summary>
+        /// "Import lib/puzzle-input.kscript" for a constant this file uses but doesn't import, when another script in the
+        /// project declares it at its top level. When this file already imports that script with an alias, the fix
+        /// writes <c>alias.puzzle_input</c> at <paramref name="span"/> (the name after the $) instead.
+        /// </summary>
+        private IReadOnlyList<QuickFix> ImportConstantFixes(string name, TextSpan span)
+        {
+            var fixes = new List<QuickFix>();
+            foreach (string path in ConstantFiles(name))
+            {
+                if (ImportAlias.For(result.Symbols, path) is Symbol alias)
+                {
+                    fixes.Add(new QuickFix($"Change to ${alias.Name}.{name}", new TextChange(span, alias.Name + "." + name)));
+                    continue;
+                }
+                string relative = DeclarationMove.Relative(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(result.Path)), path);
+                TextChange import = DeclarationMove.ImportChange(result.Markup, relative);
+                if (import != null) fixes.Add(new QuickFix($"Import {ProjectRelative(path)}", import));
+            }
+            return fixes;
+        }
+
+        /// <summary>" puzzle_input is declared in lib/puzzle-input.kscript. Import it to use it here." (or the alias to write it with).</summary>
+        private string ConstantDeclaredElsewhere(string name)
+        {
+            string path = ConstantFiles(name).FirstOrDefault();
+            if (path == null) return string.Empty;
+            return ImportAlias.For(result.Symbols, path) is Symbol alias
+                ? $" {name} is in {ProjectRelative(path)}, which is imported as {alias.Name}: write ${alias.Name}.{name}."
+                : $" {name} is declared in {ProjectRelative(path)}. Import it to use it here.";
+        }
+
+        /// <summary>The project's scripts, other than this one, that declare a constant called <paramref name="name"/>.</summary>
+        private List<string> ConstantFiles(string name)
+        {
+            if (result.Path == null || !IsCode || string.IsNullOrEmpty(name)) return new List<string>();
+            ProjectFor(out string projectDir);
+            if (projectDir == null) return new List<string>();
+            return ProjectConstants.Find(files, projectDir, System.IO.Path.GetFullPath(result.Path), name).Select(c => c.Path).Distinct(StringComparer.Ordinal).ToList();
+        }
+
         /// <summary>The project files (types/, models/, errors/) that declare <paramref name="name"/>, other than this one.</summary>
         private List<string> DeclaringFiles(string name)
         {

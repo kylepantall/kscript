@@ -1297,7 +1297,7 @@ namespace KScript.Language.Features
             }
             Dictionary<Symbol, int> nearest = visible.Where(s => s.Kind != SymbolKind.BuiltIn && s.Kind != SymbolKind.FrontMatter)
                 .OrderByDescending(s => s.DeclarationSpan.Start).Select((s, i) => (s, i)).ToDictionary(p => p.s, p => p.i);
-            return visible.Select(s =>
+            List<CompletionItem> items = visible.Select(s =>
             {
                 bool modelValue = preferModels && s.IsTypeDeclaration && s.Shape.Kind == KType.Model;
                 string name = s.Alias == null ? s.Name : s.Alias.Name + "." + s.Name;
@@ -1314,6 +1314,9 @@ namespace KScript.Language.Features
                         : nearest.TryGetValue(s, out int rank) ? "0" + rank.ToString("D4") + s.Name : "1" + s.Name,
                 };
             }).ToList();
+            // Constants other scripts in the project declare come after, with the import they need.
+            if (!textOnly) items.AddRange(ProjectConstantCompletions(analysis, offset, replace, withSigil));
+            return items;
         }
 
         private List<CompletionItem> CommandCompletions(DocumentAnalysis analysis, TextSpan replace, bool withSigil)
