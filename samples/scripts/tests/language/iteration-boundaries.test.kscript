@@ -26,9 +26,7 @@ describe(name: 'Iteration boundaries') {
     labels = []
     for row in $rows {
       for cell in $row {
-        if $loop.last {
-          labels = $labels->push($cell)
-        }
+        if $loop.last => labels = $labels->push($cell)
       }
       labels = $labels->push($loop.index)
     }

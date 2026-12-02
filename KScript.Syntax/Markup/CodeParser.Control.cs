@@ -14,12 +14,12 @@ namespace KScript.Syntax.Markup
             if (LineEndsHere())
             {
                 // A half-written if: the next line is a statement of its own, not this one's condition.
-                Error(e.NameSpan, DiagnosticCodes.MarkupSyntax, "Write a condition after if, then its block: if $ready { }.");
+                Error(e.NameSpan, DiagnosticCodes.MarkupSyntax, "Write a condition after if, then its block: if $ready { } or if $ready => @start().");
                 Finish(e, start);
                 return;
             }
-            AddExpressionAttribute(e, "test", Stop.Header);
-            ParseBlock(e);
+            AddExpressionAttribute(e, "test", Stop.Header, arrowEnds: true);
+            ParseIfBody(e);
             Finish(e, start);
             ParseElseChain(parent, allowElif: true);
         }
@@ -52,15 +52,15 @@ namespace KScript.Syntax.Markup
                         pos += 2;
                         Spelling(TextSpan.FromBounds(start, pos), "Write elif: 'else if' is spelled elif in a .kscript file.", "Change to elif", "elif");
                     }
-                    AddExpressionAttribute(elif, "test", Stop.Header);
-                    ParseBlock(elif);
+                    AddExpressionAttribute(elif, "test", Stop.Header, arrowEnds: true);
+                    ParseIfBody(elif);
                     Finish(elif, start);
                     continue;
                 }
                 if (word == "else")
                 {
                     MarkupElement other = Begin(parent, "else", start);
-                    ParseBlock(other);
+                    ParseIfBody(other);
                     Finish(other, start);
                     return;
                 }
@@ -68,6 +68,94 @@ namespace KScript.Syntax.Markup
                 return;
             }
         }
+
+        /// <summary>
+        /// The body of an if, elif or else: a <c>{ block }</c>, or one statement after <c>=&gt;</c> on the same line
+        /// (<c>if $done =&gt; return</c>). The one-line body is the element's only child, and
+        /// <see cref="MarkupElement.IsArrowBody"/> is set so the formatter and converter keep it on one line.
+        /// </summary>
+        private void ParseIfBody(MarkupElement e)
+        {
+            SkipSpaces();
+            if (!Lookahead("=>"))
+            {
+                ParseBlock(e);
+                return;
+            }
+            int arrow = pos;
+            pos += 2;
+            SkipSpaces();
+            e.StartTagSpan = TextSpan.FromBounds(e.Span.Start, pos);
+            e.IsArrowBody = Peek(0) != '{';
+            if (Peek(0) == '{')
+            {
+                // if $x => { }: one way to write each form, so the arrow goes.
+                Error(TextSpan.FromBounds(arrow, pos), DiagnosticCodes.MarkupSyntax,
+                    $"Drop the =>: a block follows the {e.Name} straight away ({OneLineIfForms}).",
+                    new QuickFix("Remove =>", new TextChange(TextSpan.FromBounds(arrow, pos), string.Empty)));
+                ParseBlock(e);
+                return;
+            }
+            if (AtStatementEnd())
+            {
+                Error(new TextSpan(arrow, 2), DiagnosticCodes.MarkupSyntax, $"Write what to do after =>, on the same line ({OneLineIfForms}).");
+                return;
+            }
+            int bodyStart = pos;
+            string word = Lexer.IsIdentStart(Peek(0)) ? PeekName() : null;
+            if (word != null && OneLineIfRefuses.Contains(word) && !LooksLikeAssignment())
+            {
+                Error(new TextSpan(bodyStart, word.Length), DiagnosticCodes.MarkupSyntax,
+                    word is "elif" or "else"
+                        ? $"'{word}' goes on a line of its own, after the one-line {e.Name} ({OneLineIfForms})."
+                        : $"A one-line {e.Name} does one simple statement. Use a block for {word}: {e.Name} ... {{ {word} ... }}.");
+            }
+            if (BranchWordOnLine(bodyStart) is int branch)
+            {
+                string branchWord = PeekNameAt(branch);
+                Error(new TextSpan(branch, branchWord.Length), DiagnosticCodes.MarkupSyntax,
+                    $"Put {branchWord} on a new line: a one-line {e.Name} ends with its line ({OneLineIfForms}).");
+            }
+            ParseStatement(e);
+            e.ContentSpan = TextSpan.FromBounds(bodyStart, Math.Max(bodyStart, pos));
+        }
+
+        /// <summary>Where <c>else</c> or <c>elif</c> follows a space on this line, outside brackets and quotes, or null.</summary>
+        private int? BranchWordOnLine(int from)
+        {
+            int depth = 0;
+            for (int p = from; p < text.Length && text[p] is not ('\n' or '\r'); p++)
+            {
+                char c = text[p];
+                if (c is '\'' or '"')
+                {
+                    int close = text.IndexOf(c, p + 1);
+                    if (close < 0) return null;
+                    p = close;
+                }
+                else if (c is '(' or '[' or '{') depth++;
+                else if (c is ')' or ']' or '}') depth--;
+                else if (c == '/' && p + 1 < text.Length && text[p + 1] == '/') return null;
+                else if (depth == 0 && p > from && text[p - 1] is ' ' or '\t' && PeekNameAt(p) is "else" or "elif") return p;
+            }
+            return null;
+        }
+
+        private string PeekNameAt(int at)
+        {
+            int end = at;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            return text.Substring(at, end - at);
+        }
+
+        private const string OneLineIfForms = "if $done => return for one statement, if $done { } for a block";
+
+        /// <summary>Statements that open blocks or declare things, which a one-line if can't hold.</summary>
+        private static readonly HashSet<string> OneLineIfRefuses = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "if", "elif", "else", "guard", "while", "for", "match", "fn", "try", "import", "const", "type", "model", "enum",
+            "error", "job", "policy", "event", "listener", "extend", "override",
+        };
 
         /// <summary>
         /// True when nothing but spaces (or a comment) is left on the line and the next line starts a statement of its

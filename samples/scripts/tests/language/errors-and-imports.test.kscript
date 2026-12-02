@@ -3,9 +3,7 @@ import "../../errors/out-of-stock.kscript"
 import "../../lib/strings.kscript" as words
 
 fn order(id: int) {
-  if $id < 1 {
-    throw OrderNotFound(id: $id)
-  }
+  if $id < 1 => throw OrderNotFound(id: $id)
   return @words.slugify('Order ' + $id)
 }
 

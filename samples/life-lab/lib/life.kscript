@@ -131,9 +131,7 @@ fn random_grid(width: int, height: int, density = 30) {
 fn parse_cells(text: string) {
   lines = $text->lines()->map(->trim(end))->reject(->starts_with('!'))
   w = $lines->map(->count())->max() ?? 0
-  if $w == 0 {
-    throw Pattern "That pattern has no cells in it."
-  }
+  if $w == 0 => throw Pattern "That pattern has no cells in it."
   padded = $lines->map(->pad($w, char: '.'))
   alive = $padded->map(->replace(/[oO*#X]/, $alive_cell))
   return $alive->map(->replace(/[^O]/, $dead_cell))
@@ -267,9 +265,7 @@ fn flip(world: map, where: string?) {
 fn advance(world: map, generations: int = 1) {
   w = $world
   for _i in 0..$generations {
-    if @population($w.grid) == 0 {
-      break
-    }
+    if @population($w.grid) == 0 => break
     before = $w.grid->join('')
     next = @next_generation($w.grid, wrap: $w.wrap)
     after = $next->join('')
@@ -295,9 +291,7 @@ fn period(world: map) {
   h = $world.history
   now = $h->last()
   for back in 1..$h->count() {
-    if $h[-1 - $back] == $now {
-      return $back
-    }
+    if $h[-1 - $back] == $now => return $back
   }
   return 0
 }

@@ -21,9 +21,7 @@ fn gcd(a: int, b: int) {
 /// @public
 fn lcm(a: int, b: int) {
   divisor = @gcd($a, $b)
-  if $a == 0 or $b == 0 {
-    return 0
-  }
+  if $a == 0 or $b == 0 => return 0
   result = ($a / $divisor * $b)->abs()
   if $result > $max_safe_integer {
     throw Argument "The least common multiple exceeds 9007199254740991."

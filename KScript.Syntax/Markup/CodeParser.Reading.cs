@@ -13,7 +13,9 @@ namespace KScript.Syntax.Markup
         /// Reads an expression as raw text, keeping brackets and strings balanced. A new line ends it unless a bracket
         /// is open, the line ends with an operator, or the next line starts with one (such as |>).
         /// </summary>
-        private (int Start, int End) ReadExpression(Stop stop, bool plainRuleList = false, bool recoverModelList = false, string beforeWord = null)
+        /// <param name="arrowEnds">An if's condition: a <c>=&gt;</c> outside brackets ends it (<c>if $done =&gt; return</c>),
+        /// unless it belongs to <c>fn(x) =&gt;</c> or <c>catch =&gt;</c>.</param>
+        private (int Start, int End) ReadExpression(Stop stop, bool plainRuleList = false, bool recoverModelList = false, string beforeWord = null, bool arrowEnds = false)
         {
             SkipSpaces();
             int start = pos;
@@ -116,7 +118,7 @@ namespace KScript.Syntax.Markup
                     {
                         break;
                     }
-                    if (c == '=' && Peek(1) == '>' && stop == Stop.Arm)
+                    if (c == '=' && Peek(1) == '>' && (stop == Stop.Arm || arrowEnds && !ArrowBelongsToExpression(start)))
                     {
                         break;
                     }
@@ -159,6 +161,36 @@ namespace KScript.Syntax.Markup
                 end--;
             }
             return (start, end);
+        }
+
+        /// <summary>
+        /// True when the <c>=&gt;</c> at pos is part of the expression before it: <c>fn(x) =&gt;</c> or
+        /// <c>catch =&gt;</c> / <c>catch as e =&gt;</c>, so it doesn't end an if's condition.
+        /// </summary>
+        private bool ArrowBelongsToExpression(int start)
+        {
+            int p = pos;
+            while (p > start && text[p - 1] is ' ' or '\t') p--;
+            if (p > start && text[p - 1] == ')')
+            {
+                int depth = 0, q = p - 1;
+                for (; q >= start; q--)
+                {
+                    if (text[q] == ')') depth++;
+                    else if (text[q] == '(' && --depth == 0) break;
+                }
+                while (q > start && text[q - 1] is ' ' or '\t') q--;
+                return q - 2 >= start && text[q - 2] == 'f' && text[q - 1] == 'n' && (q - 2 == start || !Lexer.IsIdentChar(text[q - 3]));
+            }
+            // catch =>, catch NotFound as e =>: a catch whose fallback hasn't started yet.
+            string before = text.Substring(start, p - start);
+            int at = before.Length;
+            while ((at = at == 0 ? -1 : before.LastIndexOf("catch", at - 1, StringComparison.Ordinal)) >= 0)
+            {
+                bool word = (at == 0 || !Lexer.IsIdentChar(before[at - 1])) && (at + 5 == before.Length || !Lexer.IsIdentChar(before[at + 5]));
+                if (word) return before.IndexOf("=>", at, StringComparison.Ordinal) < 0;
+            }
+            return false;
         }
 
         /// <summary>

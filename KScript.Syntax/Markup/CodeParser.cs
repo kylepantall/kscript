@@ -964,9 +964,9 @@ namespace KScript.Syntax.Markup
         private void AddAttribute(MarkupElement e, string name, DecodedText value, TextSpan span, TextSpan? nameSpan = null, char quote = '\0') =>
             e.Attributes.Add(new MarkupAttribute { Name = name, NameSpan = nameSpan ?? new TextSpan(span.Start, 0), Value = value, Span = span, Quote = quote, Owner = e });
 
-        private void AddExpressionAttribute(MarkupElement e, string name, Stop stop, string beforeWord = null)
+        private void AddExpressionAttribute(MarkupElement e, string name, Stop stop, string beforeWord = null, bool arrowEnds = false)
         {
-            (int s, int end) = ReadExpression(stop, beforeWord: beforeWord);
+            (int s, int end) = ReadExpression(stop, beforeWord: beforeWord, arrowEnds: arrowEnds);
             if (end == s)
             {
                 Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, $"Write the {name} for this {e.Name}.");
