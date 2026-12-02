@@ -29,7 +29,7 @@ fn sign_up(json: SignUp) {
 
 /// POST /api/tokens: trades an email and password for a new token.
 fn issue_token(json: SignIn) {
-  user = @attempt($json.email, $json.password, session: false)
+  user = @attempt($json.email, $json.password, not session)
   guard $user != null else {
     throw Unauthorized "That email and password don't match an account."
   }

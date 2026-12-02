@@ -351,7 +351,7 @@ fn file(note_id: int, add|remove: string, notify: bool = true) {
 }
 
 echo @file(4, add: 'plan.png')
-echo @file(4, remove: 'old.png', notify: false)
+echo @file(4, remove: 'old.png', not notify)
 ```
 
 `@file(4, add: $a, remove: $b)` is an error ("@file() takes add: or remove:, not both"), and so is `@file(4)` ("needs add: or remove:"). `kscript check` reports both before the code runs. The members of a group are always named, and the ones a call doesn't pass are `null` in the body. Passing `null` (or `false`) for one counts as not passing it.
@@ -379,6 +379,8 @@ fn save(path: string, overwrite: bool = false) {
 }
 @save('out.txt', overwrite)
 ```
+
+Writing `overwrite: true` or `recursive: false` works too, but the editor suggests the flag instead ([KS6024](errors.md#ks6024)), with a fix that rewrites it as `overwrite` or `not recursive`.
 
 ### Argument types
 

@@ -57,7 +57,7 @@ describe(name: '->convert(to:) writes a value') {
   test(name: 'csv writes a csv value, with only the headers asked for') {
     written = $basket->convert(to: csv, headers: ['price'])
     expect($written->type(), same: 'csv')
-    expect($written->column('price'), same: ['3', '5'])
+    expect($written->cells(column: 'price'), same: [3, 5])
   }
 
   test(name: 'yaml writes text') {

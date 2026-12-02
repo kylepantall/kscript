@@ -359,7 +359,7 @@ The KS6xxx codes come in two kinds.
 
 **Old spellings are errors.** KS6006, KS6009, KS6010, KS6011, KS6012 and KS6014 each mark a spelling that was replaced by one that is kept. In a `.kscript` file the script doesn't run: the engine stops with the same message `kscript check` gives, and no standard or `lint.rules` setting turns it down. `kscript check --fix` rewrites every one of them. XML scripts keep the forms that are XML's own (`lt` and `ge`, a comma list in an attribute, `fields="x: int, y: int"`), and get a warning where a rule applies to both forms (KS6010).
 
-**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6023 can be adjusted through a [standard](standards.md).
+**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6024 can be adjusted through a [standard](standards.md).
 
 ## KS6001
 
@@ -454,3 +454,16 @@ square = (-2) ** 2           // 4 because the brackets square -2
 
 Two fixes write the brackets: **Write -(2 ** 2)** keeps today's value and **Write (-2) ** 2** raises the negative number. Brackets round the whole power, as in `-($side ** 2)`, are already clear and aren't flagged.
 
+## KS6024
+
+**A yes/no option given true or false by name.** An option that is only on or off reads as a flag: its name on its own means true, and `not` in front means false.
+
+```kscript wrong KS6024
+rows = $readings->cells(header: false) // the warning: header: false
+```
+
+```kscript
+rows = $readings->cells(not header) // the same call, written as a flag
+```
+
+The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.

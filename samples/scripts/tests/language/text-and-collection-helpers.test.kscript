@@ -49,14 +49,14 @@ describe(name: 'Text helpers') {
 
   test(name: 'ignore_case matches upper and lower case') {
     expect('Hello World'->contains('world'), same: false)
-    expect('Hello World'->contains('world', ignore_case: true), same: true)
-    expect('README.md'->ends_with('.MD', ignore_case: true), same: true)
-    expect('Hello'->starts_with('he', ignore_case: true), same: true)
+    expect('Hello World'->contains('world', ignore_case), same: true)
+    expect('README.md'->ends_with('.MD', ignore_case), same: true)
+    expect('Hello'->starts_with('he', ignore_case), same: true)
     expect(
-      'Tea, tea, TEA'->replace('tea', 'coffee', ignore_case: true),
+      'Tea, tea, TEA'->replace('tea', 'coffee', ignore_case),
       same: 'coffee, coffee, coffee'
     )
-    expect('abcABC'->index_of('C', ignore_case: true), same: 2)
+    expect('abcABC'->index_of('C', ignore_case), same: 2)
   }
 
   test(name: 'escape_regex matches the text itself') {

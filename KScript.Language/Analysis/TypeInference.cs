@@ -763,10 +763,17 @@ namespace KScript.Language.Analysis
                 return TypeShape.Unknown;
             }
             CallableInfo method = methods.FirstOrDefault(m => args.Count >= m.MinArgs && args.Count <= m.MaxArgs) ?? methods.FirstOrDefault();
-            // ->rows(as: Price) gives a list, so each item is a Price.
-            if (args.Count > 0 && MappedShape(method, args, 0, method?.ReturnType == KType.List ? new TypeShape(KType.List) : null, region) is TypeShape mapped)
+            // A csv's ->cells() is a list of rows or cells, unless row: picks one row (or one cell).
+            bool csvCells = method is { Name: "cells", ReceiverType: KType.Csv };
+            bool listResult = method?.ReturnType == KType.List || (csvCells && !args.Any(a => a.Name == "row"));
+            // ->cells(as: Price) gives a list, so each item is a Price.
+            if (args.Count > 0 && MappedShape(method, args, 0, listResult ? new TypeShape(KType.List) : null, region) is TypeShape mapped)
             {
                 return mapped;
+            }
+            if (csvCells && listResult)
+            {
+                return new TypeShape(KType.List);
             }
             if (method != null && ModelResult(method, receiver) is TypeShape records)
             {

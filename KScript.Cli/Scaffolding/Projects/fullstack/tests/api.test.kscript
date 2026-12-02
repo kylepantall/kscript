@@ -30,7 +30,7 @@ describe(name: 'api') {
     me = @test_user()
 {{else}}
     for note in @notes_api()->convert(from: json) {
-      @notes_api(/$note.id, delete: true)
+      @notes_api(/$note.id, delete)
     }
 {{/if}}
   }
@@ -61,7 +61,7 @@ describe(name: 'api') {
     note = @notes_api(/, post: { title: 'Ship it' }{{#if auth}}, as: $me{{/if}})->convert(from: json)
     changed = @notes_api(/$note.id, put: { title: 'Ship it', done: true }{{#if auth}}, as: $me{{/if}})
     expect($changed->convert(from: json).done, equals: true)
-    expect(@notes_api(/$note.id, delete: true{{#if auth}}, as: $me{{/if}}).status, equals: 204)
+    expect(@notes_api(/$note.id, delete{{#if auth}}, as: $me{{/if}}).status, equals: 204)
     expect(@notes_api(/$note.id{{#if auth}}, as: $me{{/if}}).status, equals: 404)
   }
 {{#if auth}}

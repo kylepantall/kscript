@@ -1282,8 +1282,9 @@ namespace KScript.Language.Analysis
             int next = open + 1;
             while (next < text.Length && char.IsWhiteSpace(text[next])) next++;
             bool none = next < text.Length && text[next] == ')';
-            string written = rename + (none ? string.Empty : ", ");
-            return new QuickFix($"Change to ->{rename}{(none ? ")" : ", ...)")}", new TextChange(TextSpan.FromBounds(nameSpan.Start, none ? next : next), written));
+            // A rename ending in a name takes the first argument as its value: ->column('price') is ->cells(column: 'price').
+            string written = rename + (none ? string.Empty : rename.EndsWith(':') ? " " : ", ");
+            return new QuickFix($"Change to ->{rename}{(none ? ")" : rename.EndsWith(':') ? " ...)" : ", ...)")}", new TextChange(TextSpan.FromBounds(nameSpan.Start, none ? next : next), written));
         }
 
         /// <summary>The source of a fence's line <paramref name="line"/> (from 1, the line after the opening ```), without its indent.</summary>

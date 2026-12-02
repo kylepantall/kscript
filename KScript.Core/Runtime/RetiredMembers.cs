@@ -49,6 +49,9 @@ namespace KScript.Runtime
             ("any", "to_yaml", "Use ->convert(to: yaml).", "convert(to: yaml"),
             ("any", "to_csv", "Use ->convert(to: csv), or ->convert(to: csv, headers: ['name']).", "convert(to: csv"),
             ("document", "markdown", "Use ->convert(to: markdown).", "convert(to: markdown"),
+            // One method reads a csv's cells: every row, one row, one column, or one cell.
+            ("csv", "rows", "Use ->cells(), or ->cells(row: 0) for one row.", "cells"),
+            ("csv", "column", "Use ->cells(column: 'price'), or ->cells(column: 0) to count from 0.", "cells(column:"),
             ("document", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
             ("document", "html", "Use ->convert(to: html).", "convert(to: html"),
             ("markdown", "latex", "Use ->convert(to: latex).", "convert(to: latex"),

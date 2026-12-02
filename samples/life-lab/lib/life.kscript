@@ -111,7 +111,7 @@ fn place(grid: string[], rows: string[], left = null, top = null) {
       x = $x0 + $dx
       y = $y0 + $dy
       if $c == $alive_cell and $x >= 0 and $y >= 0 and $x < @width($grid) and $y < @height($grid) {
-        out = @set_cell($out, x: $x, y: $y, alive: true)
+        out = @set_cell($out, x: $x, y: $y, alive)
       }
     }
   }

@@ -10,11 +10,23 @@ const readings = ```csv
   942
   ```
 
+const prices = ```csv
+  fruit,price
+  apple,3
+  plum,5
+  ```
+
+const ragged = ```csv
+  fruit,price
+  apple,3
+  plum
+  ```
+
 describe(name: 'csv text is not a file') {
   test(name: '@read_csv takes a path, not csv text') {
     expect_error(
       type: Type,
-      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->rows() or ->column()."
+      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->cells()."
     ) {
       echo @read_csv($readings)
     }
@@ -28,13 +40,72 @@ describe(name: 'csv text is not a file') {
   }
 }
 
+describe(name: 'Mistakes reading cells') {
+  test(name: 'a header name that is not there lists the headers') {
+    expect_error(
+      type: Argument,
+      contains: "The csv has no column 'cost'. Its headers are: fruit, price."
+    ) {
+      echo $prices->cells(column: 'cost')
+    }
+  }
+
+  test(name: 'a name needs a header line') {
+    expect_error(
+      type: Argument,
+      contains: 'Count it from 0, such as ->cells(column: 0)'
+    ) {
+      echo $readings->cells(column: 'reading')
+    }
+  }
+
+  test(name: 'a row past the last') {
+    expect_error(
+      type: Argument,
+      contains: 'The csv has 2 rows under its header, so it has no row 2. Rows count from 0.'
+    ) {
+      echo $prices->cells(row: 2)
+    }
+  }
+
+  test(name: 'rows of different lengths under a header say to use not header') {
+    expect_error(
+      type: Format,
+      contains: "Line 3 of the csv has 1 cell and the header has 2, so it can't be a row of named cells. If the first line is data too, say so: ->cells(not header)."
+    ) {
+      echo $ragged->cells()
+    }
+  }
+
+  test(name: 'rows and column are now cells') {
+    expect_error(contains: '->rows() is no longer part of KScript. Use ->cells(), or ->cells(row: 0) for one row.') {
+      echo $prices->rows(not header)
+    }
+    expect_error(contains: "->column() is no longer part of KScript. Use ->cells(column: 'price')") {
+      echo $prices->column('price')
+    }
+  }
+}
+
+describe(name: 'Flags written with true or false') {
+  test(name: 'header: false runs, and kscript check asks for not header') {
+    expect($prices->cells(header: false)->count(), same: 3)
+    messages = @check_script('csv-values.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "'header' is a yes/no option, so write it as a flag: not header. A flag on its own means true, and not in front means false."
+    )
+  }
+}
+
 describe(name: 'kscript check reports the same mistakes') {
   test(name: 'the path and the quoted text') {
     messages = @check_script('csv-values.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,
-      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->rows() or ->column()."
+      contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->cells()."
     )
     expect(
       $messages,

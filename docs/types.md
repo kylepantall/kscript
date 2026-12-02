@@ -147,7 +147,7 @@ echo "{ $pay } { $pay.brand }"
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
 | `json` | Text that holds valid JSON. | | `->convert(from: json)` |
-| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->rows(header?, as?)`, `->column(at, header?, as?)`, `->save(path)` |
+| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->cells(row?, column?, header?, as?)`, `->save(path)` |
 
 ### People and places
 
@@ -461,30 +461,20 @@ The first line usually names the columns. `.headers` reads them:
 echo $prices.headers // ['fruit', 'price']: the first line names the columns
 ```
 
-### Reading the rows
+### Reading cells
 
-`->rows()` gives each row as a map, keyed by the header line. When there is no header, say so with the `not header` flag, and each row is a list of its cells instead:
-
-```kscript
-echo $prices->rows()->first().fruit // 'apple': the header line names each row's keys
-echo $prices->rows(not header)->count() // 3: without a header, the first line is a row too
-```
-
-Every cell is text, as it is in the file. Give `as:` a type and each row is checked and turned into a record of it, with its cells turned into the field types:
+`->cells()` reads every cell of the csv, and `row:` and `column:` narrow it down. Rows count from 0 (-1 is the last), and a column is named by its header or counted from 0:
 
 ```kscript
-type Price {
-  fruit: string
-  price: int
-}
-
-cheapest = $prices->rows(as: Price)->min(by: fn(row) => $row.price)
-echo $cheapest.fruit // 'apple': 3 is the lowest price
+echo $prices->cells() // [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]: every row
+echo $prices->cells(row: 0).fruit // 'apple': the header line names each row's keys
+echo $prices->cells(column: 'price') // [3, 5]: the cells under the price header
+echo $prices->cells(row: 1, column: 'price') // 5: where plum's row meets the price column
 ```
 
-### Reading one column
+Cells written as numbers come out as numbers, so they add up straight away. Other cells are text, and so are codes such as `007`, whose leading zero would be lost.
 
-`->column()` gives one column's cells, top to bottom: by its header name, or by its position counting from 0. Puzzle input and readings often have one number per line and no header, so the first line is a row too:
+The first line is a header unless every cell on it is a number, because then it is data. Puzzle input and readings usually have no header, so every line is a row of numbers. Say `header` or `not header` when the first line could be either:
 
 ````kscript
 const readings = ```csv
@@ -493,16 +483,40 @@ const readings = ```csv
   945
   ```
 
-echo $prices->column('price') // ['3', '5']: the cells under the price header
-echo $readings->column(0, not header, as: int[])->sum() // 2274: the three readings added up
+echo $readings->cells(column: 0)->sum() // 2274: every line is a number, so there's no header
+echo $prices->cells(not header)->count() // 3: the fruit,price line is a row too
 ````
+
+Cells are split by commas. When a csv has no commas, tabs or semicolons split them instead, and so do spaces between numbers. Rows can hold different numbers of cells:
+
+````kscript
+const numbers = ```csv
+  -903 -642 -518 -585 446
+  692 853
+  ```
+
+echo $numbers->cells(row: 0) // [-903, -642, -518, -585, 446]: spaces split the numbers
+echo $numbers->cells(row: -1)->sum() // 1545: the last row, 692 + 853
+````
+
+Give `as:` a type and the result is checked and turned into it. Rows become records of the type, with their cells turned into its field types:
+
+```kscript
+type Price {
+  fruit: string
+  price: int
+}
+
+cheapest = $prices->cells(as: Price)->min(by: fn(row) => $row.price)
+echo $cheapest.fruit // 'apple': 3 is the lowest price
+```
 
 ### It isn't a file
 
 `@read_csv` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read_csv($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
 
 ```kscript
-echo $prices->rows() // the rows, read from the text itself
+echo $prices->cells() // the rows, read from the text itself
 ```
 
 `->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read_csv` reads that file back:
@@ -547,7 +561,7 @@ stored = $pw->hash()
 echo "{ $stored->starts_with('$argon2id$') } { $pw->verify($stored) }"
 
 weak: password = 'password1'
-echo "{ $weak->strength(min: 12, symbol: true).problems }"
+echo "{ $weak->strength(min: 12, symbol).problems }"
 echo "{ $weak->is_strong() }"
 ```
 

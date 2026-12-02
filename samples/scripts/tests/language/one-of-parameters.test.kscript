@@ -16,7 +16,7 @@ describe(name: 'One-of parameters') {
   test(name: 'takes either member of a group') {
     expect(@file(4, add: 'plan.png'), equals: '4: added plan.png, told')
     expect(
-      @file(4, remove: 'old.png', notify: false),
+      @file(4, remove: 'old.png', not notify),
       equals: '4: removed old.png'
     )
     expect(

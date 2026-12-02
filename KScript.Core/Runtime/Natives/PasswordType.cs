@@ -61,7 +61,7 @@ namespace KScript.Runtime
                 Let + "<echo>{ $pw->needs_rehash($pw->hash(algorithm: 'bcrypt')) }</echo>");
             m.Method("strength", StrengthRules, "How hard the password is to guess: { score (0 to 4), label, ok, problems }. Rules: min length (8), max, upper, lower, digit, symbol, common (true rejects well-known passwords), not (text it mustn't contain) and score (the lowest score that passes, 3).", KType.Map,
                 (t, c) => ((PasswordValue)t).Strength(c),
-                "<let name=\"pw\" type=\"password\" value=\"'password1'\" />\n<echo>{ $pw->strength(min: 12, symbol: true).problems }</echo>");
+                "<let name=\"pw\" type=\"password\" value=\"'password1'\" />\n<echo>{ $pw->strength(min: 12, symbol).problems }</echo>");
             m.Method("is_strong", StrengthRules, "True when the password passes ->strength() with these rules.", KType.Bool,
                 (t, c) => (bool)((PasswordValue)t).Strength(c)["ok"],
                 Let + "<echo>{ $pw->is_strong(min: 12) }</echo>");

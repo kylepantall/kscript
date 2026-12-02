@@ -710,7 +710,7 @@ import KScript.Http
 import KScript.Auth
 
 fn issue_token(json: map) {
-  user = @attempt($json.email, $json.password, session: false)
+  user = @attempt($json.email, $json.password, not session)
   if $user == null {
     throw Unauthorized "That email and password don't match an account."
   }

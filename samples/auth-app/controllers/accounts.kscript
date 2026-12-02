@@ -136,7 +136,7 @@ fn show_profile() {
 /// POST /api/tokens with a JSON email and password: answers with a new API
 /// token.
 fn issue_token(json: map) {
-  user = @attempt($json.email ?? '', $json.password ?? '', session: false)
+  user = @attempt($json.email ?? '', $json.password ?? '', not session)
   if $user == null {
     throw Unauthorized "That email and password don't match an account."
   }
