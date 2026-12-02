@@ -453,6 +453,8 @@ namespace KScript.Runtime
                 new A("const", K.Bool, "true makes a later <set> an error."))
             {
                 Example = "<collection name=\"person\">\n  <item key=\"name\">Joan</item>\n  <item key=\"age\">82</item>\n</collection>",
+                // Only <item> goes inside (Items below throws for anything else), so the editor suggests and checks just that.
+                StepsOnly = true,
             }, run =>
             {
                 object value = Items(run, run.Element);
