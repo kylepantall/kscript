@@ -369,7 +369,7 @@ namespace KScript.Language.Tests
             JsonObject signature = help["signatures"][0].AsObject();
             string label = signature["label"].GetValue<string>();
             JsonArray second = signature["parameters"][1]["label"].AsArray();
-            Assert.Equal("$number = 1", label.Substring(second[0].GetValue<int>(), second[1].GetValue<int>() - second[0].GetValue<int>()));
+            Assert.Equal("number = 1", label.Substring(second[0].GetValue<int>(), second[1].GetValue<int>() - second[0].GetValue<int>()));
             Assert.Equal(1, help["activeParameter"].GetValue<int>());
             Assert.Equal(1, signature["activeParameter"].GetValue<int>());
         }
@@ -596,7 +596,7 @@ namespace KScript.Language.Tests
         {
             Initialize();
             const string uri = "file:///work/code.kscript";
-            string text = "x=1\nif $x > 0 {\necho \"hi\"\n}\n";
+            string text = "$x=1\nif $x > 0 {\necho \"hi\"\n}\n";
             Open(text, uri);
             JsonArray edits = Request("textDocument/formatting", Doc(uri))["result"].AsArray();
             JsonObject edit = Assert.Single(edits).AsObject();

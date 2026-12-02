@@ -26,11 +26,11 @@ const { runTests } = require('@vscode/test-electron');
   // A script for the debugger: a breakpoint goes on line 6, the call into describe().
   fs.writeFileSync(path.join(workspace, 'debugging.kscript'), [
     'fn describe(item: string) {',
-    '  size = $item->count()',
+    '  $size = $item->count()',
     "  return \"{$item}: {$size} letters\"",
     '}',
-    "items = ['tea', 'cake']",
-    'label = @describe($items[0])',
+    "$items = ['tea', 'cake']",
+    '$label = @describe($items[0])',
     'echo $label',
     '',
   ].join('\n'));

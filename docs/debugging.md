@@ -9,15 +9,15 @@ Here is a script that totals a basket:
 ```kscript
 // basket.kscript
 fn line_total(price: number, quantity: int) {
-  total = $price * $quantity
+  $total = $price * $quantity
   return $total
 }
 
-prices = [2.5, 4, 1.25]
-quantities = [2, 1, 4]
-basket_total = 0
+$prices = [2.5, 4, 1.25]
+$quantities = [2, 1, 4]
+$basket_total = 0
 for price at index in $prices {
-  basket_total += @line_total($price, quantity: $quantities[$index])
+  $basket_total += @line_total($price, quantity: $quantities[$index])
 }
 echo "Basket: {$basket_total}"
 ```
@@ -45,7 +45,7 @@ A breakpoint on a line with no statement, such as a blank line, a comment or a c
 When a statement and its body share a line, the line is one stop. Here the debugger pauses on line 2 once, not again for the `echo` inside it:
 
 ```kscript
-ready = true
+$ready = true
 if $ready { echo 'ready to go' }
 echo 'done'
 ```
@@ -56,7 +56,7 @@ A breakpoint inside a loop pauses on every pass. To pause only on the pass you c
 
 ```kscript
 // orders.kscript
-orders = [
+$orders = [
   { id: 101, total: 25 },
   { id: 102, total: 0 },
   { id: 103, total: 40 },
@@ -79,7 +79,7 @@ A log point writes a message to the Debug Console instead of pausing. It is an `
 
 ```kscript
 // stock.kscript
-stock = { apples: 12, pears: 0, plums: 5 }
+$stock = { apples: 12, pears: 0, plums: 5 }
 for item, count in $stock {
   // A log point here with the message "checking {$item}: {$count} left" writes
   // checking apples: 12 left, checking pears: 0 left and checking plums: 5 left.
@@ -103,11 +103,11 @@ Take this script, paused on line 6:
 
 ```kscript
 fn greeting(name: string) {
-  message = "Hello, {$name}!"
+  $message = "Hello, {$name}!"
   return $message
 }
 
-text = @greeting('Ada')
+$text = @greeting('Ada')
 echo $text
 ```
 
@@ -116,10 +116,10 @@ echo $text
 Stepping into a block function, such as the one `->map()` calls, works the same way. It gets its own place on the Call Stack, named `fn()`:
 
 ```kscript
-prices = [3, 8]
-with_tax = $prices->map(fn(price) {
+$prices = [3, 8]
+$with_tax = $prices->map(fn(price) {
   // Paused here, Locals shows $price = 3 the first time and $price = 8 the second.
-  taxed = $price * 1.2
+  $taxed = $price * 1.2
   return $taxed
 })
 echo $with_tax
@@ -143,9 +143,9 @@ type Point {
   y: int
 }
 
-corner = Point(x: 3, y: 4)
-tags = ['red', 'blue']
-sizes = { small: 1, large: 9 }
+$corner = Point(x: 3, y: 4)
+$tags = ['red', 'blue']
+$sizes = { small: 1, large: 9 }
 // Paused here, Globals shows
 //   $corner = Point { x: 3, y: 4 }
 //   $tags = ['red', 'blue']
@@ -181,7 +181,7 @@ fn share(total: number, people: int) {
   return $total / $people
 }
 
-each = @share(30, people: 0)
+$each = @share(30, people: 0)
 echo $each
 ```
 
@@ -248,4 +248,4 @@ It takes the `launch` settings above, and supports breakpoints with conditions, 
 - Test files run with **Run Tests**, not the debugger.
 - A script reads no input while it is debugged: `@ask()` and the like get nothing back, as when input comes from a file that is empty.
 - Functions started with `spawn` run without pausing. Only the script's own thread stops at breakpoints.
-- Values can be looked at, not changed: the Variables view doesn't edit them, and the Debug Console works out expressions rather than running statements such as `count = 5`.
+- Values can be looked at, not changed: the Variables view doesn't edit them, and the Debug Console works out expressions rather than running statements such as `$count = 5`.
