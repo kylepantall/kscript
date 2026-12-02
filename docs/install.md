@@ -119,6 +119,8 @@ kscript ide uninstall        # remove the extension again
 
 The extension works out types as it goes. `$person.` and `$name->` offer the fields and methods of that value, including what your own functions return. Inlay hints show the types you didn't write, and thin lines divide a script into blocks like a notebook.
 
+Press `F5` in a script to debug it: it stops at your breakpoints, steps through a line at a time and shows every variable. See [Debugging](debugging.md).
+
 It runs `kscript lsp` from your installed `kscript`, so keep that current with `kscript update`. To use a different `kscript`, set `kscript.server.path` in the editor's settings. Every command and setting of the extension is listed in [VS Code commands and settings](/reference/editor).
 
 ### Other editors

@@ -60,6 +60,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         public const string RunCommand = "kscript.run";
+        public const string DebugCommand = "kscript.debug";
         public const string RunTestCommand = "kscript.runTest";
         public const string RunTestsInFileCommand = "kscript.runTestsInFile";
         public const string ShowUsesCommand = "kscript.showReferences";
@@ -116,7 +117,7 @@ namespace KScript.Language.Features
         }
 
         /// <summary>
-        /// "Run" above the first statement of a script, and "Run test" / "Run tests" above each test and group of a
+        /// "Run" and "Debug" above the first statement of a script, and "Run test" / "Run tests" above each test and group of a
         /// test file. Pages, components and files with nothing to run get none.
         /// </summary>
         public List<CodeLens> GetCodeLenses(DocumentAnalysis analysis)
@@ -144,6 +145,7 @@ namespace KScript.Language.Features
             if (first != null)
             {
                 lenses.Add(new CodeLens(new TextSpan(first.Span.Start, 0), "▶ Run", RunCommand));
+                lenses.Add(new CodeLens(new TextSpan(first.Span.Start, 0), "Debug", DebugCommand));
             }
             AddUseLenses(analysis, lenses);
             return lenses;

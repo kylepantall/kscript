@@ -9,6 +9,7 @@ Language support for [KScript](https://github.com/kylepantall/kscript): scripts 
 - Outline, semantic highlighting and syntax highlighting, including `{ expressions }` in pages
 - Run a script with the **Run** button, `Ctrl+F5` or the **▶ Run** line above its first statement, with runtime errors reported in the terminal
 - Tests in the Testing view and a **▶ Run test** line above each one
+- A step debugger: press `F5` or click **Debug** above a script to stop at breakpoints, step into, over and out of functions, and see every variable in the Variables view. Conditional breakpoints, hit counts and log points work too, and the script pauses where an error is thrown
 - Suggestions with the everyday statements and methods first, parameter names shown beside plain values, and hovers with an example and an **Open docs** link
 - How many times each function is used, shown above it, and **Go to Symbol in Workspace** (`Ctrl+T`) across every script
 - Format Document and format on save, using the same formatter as `kscript fmt` (scripts in both forms, and pages)

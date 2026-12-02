@@ -364,7 +364,7 @@ namespace KScript
                         {
                             command = true;
                             if (a == "run") run = true;
-                            else if (a != "help" && a != "lsp" && a != "mcp" && CliReference.Find(a) == null && !a.StartsWith("make:", StringComparison.Ordinal)) open = false;
+                            else if (a != "help" && a != "lsp" && a != "debug" && a != "mcp" && CliReference.Find(a) == null && !a.StartsWith("make:", StringComparison.Ordinal)) open = false;
                         }
                     }
                 }
@@ -538,6 +538,12 @@ namespace KScript
             {
                 // stdout carries the protocol, so nothing else may write to it.
                 return KScript.LanguageServer.KScriptLanguageServer.RunStdioAsync(StandardInput(), StandardOutput()).GetAwaiter().GetResult();
+            }
+
+            if (args.Length > 0 && args[0] == "debug")
+            {
+                // Like lsp: stdout carries the Debug Adapter Protocol, and the script's output goes to the editor in it.
+                return KScript.Debugging.DebugAdapter.RunStdioAsync(StandardInput(), StandardOutput()).GetAwaiter().GetResult();
             }
 
             if (args.Length > 0 && args[0] == "mcp")

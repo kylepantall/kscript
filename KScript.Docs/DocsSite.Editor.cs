@@ -18,6 +18,7 @@ namespace KScript.Docs
         internal static readonly Dictionary<string, string> CommandDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["kscript.run"] = "Saves the open script and runs it in the terminal. Runtime errors link to the file and line. A new file that hasn't been saved yet runs too.",
+            ["kscript.debug"] = "Saves the open script and runs it in the debugger, stopping at its breakpoints. **F5** does the same, and **Debug** above a script's first line. See [Debugging](/guide/debugging).",
             ["kscript.runProject"] = "Runs `kscript run` in the project's folder: its main script (`app.main`, `main.kscript` or `index.kscript`). **Run Script** does this too when no script is open.",
             ["kscript.runTests"] = "Runs `kscript test` for the project in a task.",
             ["kscript.runTestsInFile"] = "Runs the tests in the open test file (`*.test.kscript` or `*.test.ks.xml`). Each test is also in the Testing view, where it can run on its own.",

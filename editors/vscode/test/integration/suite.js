@@ -55,7 +55,7 @@ async function snippetsFromOtherExtensions(folder) {
 // The Run lens uses the terminal. Check still reports editor diagnostics.
 async function runsScripts(folder) {
   const commands = await vscode.commands.getCommands(true);
-  for (const id of ['kscript.run', 'kscript.runTest', 'kscript.runTestsInFile', 'kscript.serve', 'kscript.check', 'kscript.formatProject', 'kscript.newProject', 'kscript.newScript', 'kscript.openDocs', 'kscript.showReferences']) {
+  for (const id of ['kscript.run', 'kscript.debug', 'kscript.runTest', 'kscript.runTestsInFile', 'kscript.serve', 'kscript.check', 'kscript.formatProject', 'kscript.newProject', 'kscript.newScript', 'kscript.openDocs', 'kscript.showReferences']) {
     assert.ok(commands.includes(id), `${id} is registered`);
   }
 
@@ -66,7 +66,7 @@ async function runsScripts(folder) {
     const found = await vscode.commands.executeCommand('vscode.executeCodeLensProvider', ok.uri);
     return found && found.length > 0 ? found : null;
   }, 'the Run lens');
-  assert.deepStrictEqual(lenses.map((l) => [l.command.title, l.command.command]), [['▶ Run', 'kscript.run']]);
+  assert.deepStrictEqual(lenses.map((l) => [l.command.title, l.command.command]), [['▶ Run', 'kscript.run'], ['Debug', 'kscript.debug']]);
 
   assert.strictEqual(await vscode.commands.executeCommand('kscript.run', ok.uri), 0, 'the script ran');
   assert.strictEqual(fs.readFileSync(path.join(folder, 'ran.txt'), 'utf8').trim(), 'it ran', 'the script wrote its file');
@@ -533,8 +533,84 @@ async function run() {
   await liveAttributeScopes(folder);
   await interpolatedLinks(folder);
   await manifestCompletions(folder);
+  await debugsScripts(folder);
 
   console.log('VS Code integration test passed');
+}
+
+// The step debugger, driven as a person would: a breakpoint set in the editor, F5's command, then Step Into (F11),
+// Step Over (F10), Step Out (Shift+F11) and Continue (F5). What VS Code shows is read back from the session it runs.
+async function debugsScripts(folder) {
+  const file = path.join(folder, 'debugging.kscript');
+  const doc = await vscode.workspace.openTextDocument(file);
+  await vscode.window.showTextDocument(doc);
+  const messages = [];
+  const tracker = vscode.debug.registerDebugAdapterTrackerFactory('kscript', {
+    createDebugAdapterTracker: () => ({ onDidSendMessage: (m) => messages.push(m) }),
+  });
+  const stops = () => messages.filter((m) => m.type === 'event' && m.event === 'stopped');
+  const output = () => messages.filter((m) => m.type === 'event' && m.event === 'output').map((m) => m.body.output).join('');
+  let session;
+  let stopped = 0;
+  // Waits for the next stop, then says where VS Code is: the top frame's function and line, as the Call Stack shows it.
+  const nextStop = async (what) => {
+    await waitFor(() => stops().length > stopped, what, 30000);
+    stopped = stops().length;
+    const trace = await session.customRequest('stackTrace', { threadId: 1 });
+    const top = trace.stackFrames[0];
+    return { reason: stops()[stopped - 1].body.reason, at: `${top.name}:${top.line}`, frameId: top.id, frames: trace.stackFrames.map((f) => `${f.name}:${f.line}`) };
+  };
+  const variables = async (frameId, scopeName) => {
+    const { scopes } = await session.customRequest('scopes', { frameId });
+    const scope = scopes.find((s) => s.name === scopeName);
+    assert.ok(scope, `the ${scopeName} scope is shown: ` + JSON.stringify(scopes));
+    const { variables: rows } = await session.customRequest('variables', { variablesReference: scope.variablesReference });
+    return rows.map((v) => `${v.name} = ${v.value}`);
+  };
+
+  const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(doc.uri, new vscode.Position(5, 0)));
+  vscode.debug.addBreakpoints([breakpoint]);
+  const started = waitFor(() => vscode.debug.activeDebugSession, 'the debug session');
+  const ended = new Promise((resolve) => {
+    const done = vscode.debug.onDidTerminateDebugSession(() => {
+      done.dispose();
+      resolve();
+    });
+  });
+  try {
+    assert.ok(await vscode.commands.executeCommand('kscript.debug', doc.uri), 'the debugger started');
+    session = await started;
+    assert.strictEqual(session.type, 'kscript');
+
+    let at = await nextStop('the breakpoint');
+    assert.deepStrictEqual([at.reason, at.at], ['breakpoint', 'debugging.kscript:6'], 'stops at the breakpoint on line 6');
+    assert.ok((await variables(at.frameId, 'Globals')).includes("$items = ['tea', 'cake']"), 'the Variables view shows the list');
+    assert.strictEqual(vscode.window.activeTextEditor.document.uri.fsPath, doc.uri.fsPath, 'the script is on screen');
+
+    await vscode.commands.executeCommand('workbench.action.debug.stepInto');
+    at = await nextStop('step into');
+    assert.deepStrictEqual([at.reason, at.at], ['step', 'describe():2'], 'Step Into enters the function');
+    assert.deepStrictEqual(at.frames, ['describe():2', 'debugging.kscript:6'], 'the Call Stack shows the caller');
+    assert.deepStrictEqual(await variables(at.frameId, 'Locals'), ["$item = 'tea'"], 'the function sees its argument');
+
+    await vscode.commands.executeCommand('workbench.action.debug.stepOver');
+    at = await nextStop('step over');
+    assert.strictEqual(at.at, 'describe():3', 'Step Over goes to the next line');
+
+    await vscode.commands.executeCommand('workbench.action.debug.stepOut');
+    at = await nextStop('step out');
+    assert.strictEqual(at.at, 'debugging.kscript:7', 'Step Out returns to the line after the call');
+
+    const evaluated = await session.customRequest('evaluate', { expression: '$label', frameId: at.frameId, context: 'repl' });
+    assert.strictEqual(evaluated.result, "'tea: 3 letters'", 'the Debug Console works out expressions');
+
+    await vscode.commands.executeCommand('workbench.action.debug.continue');
+    await ended;
+    assert.match(output(), /tea: 3 letters/, 'the script\'s output is in the Debug Console');
+  } finally {
+    vscode.debug.removeBreakpoints([breakpoint]);
+    tracker.dispose();
+  }
 }
 
 module.exports = { run };
