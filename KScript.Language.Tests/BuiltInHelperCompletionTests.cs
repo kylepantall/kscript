@@ -130,14 +130,14 @@ namespace KScript.Language.Tests
         [InlineData("echo @format_relative(@today(), from: @now())")]
         [InlineData("echo @format_duration(1h30m)")]
         [InlineData("echo @format_list(['a', 'b'], style: 'or')")]
-        [InlineData("echo @format_bytes(1024, binary: true)")]
+        [InlineData("echo @format_bytes(1024, binary)")]
         [InlineData("echo @format_ordinal(3)")]
         [InlineData("echo @uuid(v: 7).timestamp")]
         public void The_new_date_calls_check_clean(string code) => AssertClean(Analyze(code, "main.kscript"));
 
         [Theory]
-        [InlineData("echo 'Hello'->contains('h', ignore_case: true)")]
-        [InlineData("echo 'Hello'->replace('h', 'j', ignore_case: true)")]
+        [InlineData("echo 'Hello'->contains('h', ignore_case)")]
+        [InlineData("echo 'Hello'->replace('h', 'j', ignore_case)")]
         [InlineData("echo [1, 2]->difference([2], by: fn(n) => $n)")]
         [InlineData("echo { a: 1 }->map_keys(fn(key) => $key->upper())")]
         [InlineData("echo 'a b'->wrap(width: 10)")]

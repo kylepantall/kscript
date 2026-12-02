@@ -345,6 +345,15 @@ shops = [{ name: 'corner', price: 3 }, { name: 'market', price: 2 }]
 echo $shops->min(by: .price).name   // 'market' because it is the cheapest
 ```
 
+## ->numbers()
+
+`->numbers()` gives every number in the list, in order. Numbers stay as they are, text gives the numbers written in it (as text's `->numbers()` does), and lists inside are read too. Anything else is skipped:
+
+```kscript
+echo ['-3 4', 5]->numbers()            // [-3, 4, 5] because the text holds -3 and 4
+echo [[1, 2], 'and 3', true]->numbers() // [1, 2, 3] because true isn't a number
+```
+
 ## ->only()
 
 `->only(what)` keeps the items of one type, written as a bare word: `->only(number)`, `->only(string)`. On a list of a native type it also takes that type's own filters, such as `->only(prereleases)` on a `semver[]`:
