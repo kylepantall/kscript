@@ -115,7 +115,7 @@ type NoteEditor extends Component {
     return ```html
     <label>Title <input @bind($title, on: blur)></label>
     <label><input type="checkbox" @bind($done)> Done</label>
-    <button type="button" @on-click(title = ''; done = false)>Clear</button>
+    <button type="button" @on-click($title = ''; $done = false)>Clear</button>
     ```
   }
 }
@@ -125,7 +125,7 @@ Mount it with `<note-editor />` or give it an initial title with `<note-editor t
 
 KScript restores fields the instance changed on later actions. Fields the component only reads can pick up fresh values from the caller on each render. A browser can submit edits only for controls rendered with a matching binding. Use the current server session to authorize writes.
 
-Put KScript behavior in directives on the opening HTML tag. For example, `@bind($title, on: blur)` takes a field and options, `@live-disable()` is a flag, and `@on-click(count += 1)` takes KScript statements. The IDE completes directive names after `@`, checks binding names, and checks each option's value. The HTML spellings `bind="$title"` and `on-click="count += 1"` work too. A binding names its field with `$`: `@bind('title')` and `bind="title"` are errors with a quick fix to `@bind($title)`.
+Put KScript behavior in directives on the opening HTML tag. For example, `@bind($title, on: blur)` takes a field and options, `@live-disable()` is a flag, and `@on-click($count += 1)` takes KScript statements. The IDE completes directive names after `@`, checks binding names, and checks each option's value. The HTML spellings `bind="$title"` and `on-click="$count += 1"` work too. A binding names its field with `$`: `@bind('title')` and `bind="title"` are errors with a quick fix to `@bind($title)`.
 
 Every directive, shorthand, modifier and `$event` field is listed in [Page directives](/reference/directives).
 
@@ -462,7 +462,7 @@ A command it doesn't read is an error that names it, so nothing is left out with
 
 ## Actions and browser events
 
-Handlers contain KScript statements and can call imported functions. A handler can also be a function or one of the component's methods, which is called, so `@on-click($save)` runs `fn save()`. To flip a bool field, use the `toggle:` shorthand: `@on-click(toggle: $open)` is the same as `@on-click(open = not $open)`. A bare bool such as `@on-click($open)` is an error with a quick fix to `toggle:`.
+Handlers contain KScript statements and can call imported functions. A handler can also be a function or one of the component's methods, which is called, so `@on-click($save)` runs `fn save()`. To flip a bool field, use the `toggle:` shorthand: `@on-click(toggle: $open)` is the same as `@on-click($open = not $open)`. A bare bool such as `@on-click($open)` is an error with a quick fix to `toggle:`.
 
 ### Handler shorthands
 
@@ -539,7 +539,7 @@ Use `prevent: true` in a handler to cancel a browser default synchronously, and 
 
 ### Events between components
 
-Emit an event from an action with `@emit_event('notes-changed', data: $note.id, target: 'summary')`. Omit the target to broadcast. Each receiving block runs its first matching listener, such as `on-event="latest = $event.data" event-name="notes-changed"`. The handler can read `$event.name`, `$event.data` and `$event.source`.
+Emit an event from an action with `@emit_event('notes-changed', data: $note.id, target: 'summary')`. Omit the target to broadcast. Each receiving block runs its first matching listener, such as `on-event="$latest = $event.data" event-name="notes-changed"`. The handler can read `$event.name`, `$event.data` and `$event.source`.
 
 ### Drag, drop and sorting
 
@@ -611,7 +611,7 @@ A form with `on-submit` can send several bindings in one action. Paste this bloc
 <live id="greeting-form">
   <state name="name" value="''" />
   <state name="message" value="''" />
-  <form on-submit="message = 'Hello, ' + $name + '!'">
+  <form on-submit="$message = 'Hello, ' + $name + '!'">
     <label>Name <input @bind($name, on: action) required></label>
     <button live-disable>Greet</button>
   </form>
@@ -711,7 +711,7 @@ A portal moves its template contents to a matching HTML container outside the li
   <state name="open" value="true" />
   <if test="$open">
     <template live-portal="#overlay-root">
-      <aside><button on-click="open = false">Close</button></aside>
+      <aside><button on-click="$open = false">Close</button></aside>
     </template>
   </if>
 </live>

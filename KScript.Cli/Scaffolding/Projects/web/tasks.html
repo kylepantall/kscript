@@ -9,7 +9,7 @@
 
     <form
       class="add-task"
-      on-submit="tasks = @add_task($tasks, title: $draft); draft = ''">
+      on-submit="$tasks = @add_task($tasks, title: $draft); $draft = ''">
       <input @bind($draft) placeholder="What needs doing?" autocomplete="off">
       <button>Add</button>
     </form>
@@ -20,18 +20,18 @@
           <label><input
             type="checkbox"
             checked="{$t.done}"
-            on-change="tasks = @toggle_task($tasks, id: $t.id)"> {$t.title}</label>
+            on-change="$tasks = @toggle_task($tasks, id: $t.id)"> {$t.title}</label>
           <button
             class="remove"
             title="Remove"
-            on-click="tasks = @remove_task($tasks, id: $t.id)">✕</button>
+            on-click="$tasks = @remove_task($tasks, id: $t.id)">✕</button>
         </li>
       </for>
     </ul>
 
     <p class="note">{ @tasks_left($tasks) }</p>
     <button
-      on-click="tasks = @clear_done($tasks)"
+      on-click="$tasks = @clear_done($tasks)"
       disabled="{ not $tasks->any(.done) }">Clear done</button>
   </live>
 </layout>

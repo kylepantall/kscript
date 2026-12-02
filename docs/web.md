@@ -290,7 +290,7 @@ A signed state is not used up: the browser may send the same one again (the back
 <live id="todo">
   <state name="items" value="[{ id: 1, title: 'Milk' }]" />
   <for each="item" in="$items">
-    <li>{$item.title} <button on-click="items = $items->reject(fn(i) => $i.id == $item.id)">Remove</button></li>
+    <li>{$item.title} <button on-click="$items = $items->reject(fn(i) => $i.id == $item.id)">Remove</button></li>
   </for>
 </live>
 ```
@@ -322,7 +322,7 @@ A bound value is what a form control sends: text, a number, true or false, or a 
 `on-tick="…" every="200ms"` runs a handler every 200 milliseconds for as long as the element is in the block, counted from when the last answer arrived. Give it `@if` to start and stop it:
 
 ```html
-<span on-tick="frame += 1" every="100ms" @if($playing)></span>
+<span on-tick="$frame += 1" every="100ms" @if($playing)></span>
 ```
 
 ### Dragging and sorting
@@ -339,7 +339,7 @@ To reorder siblings, use `on-sort` on their container and a unique `sort-item="{
 <live id="note">
   <state name="draft" value="''" />
   <textarea @bind($draft)></textarea>
-  <button on-click="draft = $draft->trim()" live-disable>Save</button>
+  <button on-click="$draft = $draft->trim()" live-disable>Save</button>
   <p live-loading>Saving…</p>
   <p live-dirty>Unsaved changes</p>
   <span role="alert" live-error></span>

@@ -1645,7 +1645,7 @@ Statements and their arguments follow one set of rules in every package, and `ks
 
 Three kinds of name are not functions and stay bare: a controller (`Resource(to: people)` is the name a script is imported as), the names in a middleware list (`[log, throttle:30, my_check]`, where built-ins, groups and functions share one list), and a variable or type being declared. In XML the same arguments are attributes with the same names, and a function is written without the `@` (`<spawn fn="job" />`); `kscript convert` adds and removes it.
 
-In a page, `on-click` and the other handlers sit on HTML tags (`<button on-click="count += 1">`), so they keep HTML's hyphen. On KScript's own elements, such as `Button`, the argument is `on_click`.
+In a page, `on-click` and the other handlers sit on HTML tags (`<button on-click="$count += 1">`), so they keep HTML's hyphen. On KScript's own elements, such as `Button`, the argument is `on_click`.
 
 A name from before these rules is an error that says the new one (`'to' is now into.`), and `kscript check --fix` renames it. Letting a statement be assigned (`$name = input "Name? "`) is not part of the language yet.
 
