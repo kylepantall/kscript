@@ -11,7 +11,7 @@ public class PrivateMemberTests
     private const string Counter = """
         type Counter {
           construct({ start: int = 0 }) {
-            count = $start
+            .count = $start
           }
 
           private count: int
@@ -114,7 +114,7 @@ public class PrivateMemberTests
           private clicks: int
 
           private fn count() {
-            clicks += 1
+            .clicks += 1
           }
 
           fn render() => ```html

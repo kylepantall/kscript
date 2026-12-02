@@ -5,7 +5,7 @@ usage: <Name> [--fields "order_id: int, total: number"]
 --fields: The fields, comma separated, as name: type, with ? for optional and = for a default (default: none)
 example: kscript make event OrderPlaced --fields "order_id: int, total: number"
 example: kscript make event UserSignedUp --fields "user_id: int"
-$checks: fields=fields
+checks: fields=fields
 to: {{ paths.events }}/{{ dir }}{{ kebab }}{{ ext }}
 hint: Dispatch it: @dispatch_event({{ pascal }}(...)), and listen for it with kscript make listener {{ pascal }}
 ---

@@ -19,8 +19,8 @@ public class ComponentElementTests
           clicks: int
 
           fn toggle() {
-            open = not $open
-            clicks += 1
+            .open = not .open
+            .clicks += 1
           }
 
           fn render() {

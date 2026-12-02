@@ -411,7 +411,7 @@ public sealed class ProjectDocsTests : IDisposable
         Write("site/routes.ks.xml", "<KScript.Routes>\n  <Get path=\"/a\" name=\"x\" view=\"a\" />\n  <Get path=\"/b\" name=\"x\" view=\"b\" />\n</KScript.Routes>\n");
         string md = ProjectDocsOutput.Markdown(ProjectGuide.Read(Path.Combine(dir, "site"), null));
         Assert.Contains("```kscript\nimport \"lib/a.kscript\"\n```", md);
-        Assert.Contains("```kscript\nconst size = 3\n```", md);
+        Assert.Contains("```kscript\nconst $size = 3\n```", md);
         Assert.Contains("The routes couldn't be read: ", md);
         Assert.DoesNotContain("Standard:", md);
 

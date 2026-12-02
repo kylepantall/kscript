@@ -563,7 +563,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void FormatsKscriptFiles()
         {
-            const string code = "x=1\nif $x > 0 {\necho \"hi\"\n}\n";
+            const string code = "$x=1\nif $x > 0 {\necho \"hi\"\n}\n";
             string path = Write("code.kscript", code);
             Write("a.ks.xml", Tidy);
 

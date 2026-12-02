@@ -16,7 +16,7 @@ public sealed class RefinementMethodTests
     {
         string printed = Run($$"""
             fn trim_key(text: string, suffix: string = '') => $text->trim() + $suffix
-            trim_key_callback = @trim_key
+            $trim_key_callback = @trim_key
             type PasskeySessionKey with [string] {
               min: 8
               normalize: {{normalizer}}
@@ -26,7 +26,7 @@ public sealed class RefinementMethodTests
               }
             }
             fn key_length(key: PasskeySessionKey) => $key->break()
-            key = PasskeySessionKey('  passkey_Login  ')
+            $key = PasskeySessionKey('  passkey_Login  ')
             echo $key
             echo $key->break()
             echo @key_length($key)
@@ -48,7 +48,7 @@ public sealed class RefinementMethodTests
               pattern: /^passkey_[a-zA-Z]+$/
               fn trim_key(key: string) => $key->trim()
             }
-            key = PasskeySessionKey(' passkey_login ')
+            $key = PasskeySessionKey(' passkey_login ')
             echo $key
             echo $key->trim_key(' other ')
             echo PasskeySessionKey->check(' passkey_abc123 ')->count()

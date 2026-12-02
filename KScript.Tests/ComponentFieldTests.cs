@@ -20,7 +20,7 @@ public class ComponentFieldTests
           revision: int = 3
 
           fn increment() {
-            count += 1
+            .count += 1
           }
 
           fn render(): Component {
@@ -112,7 +112,7 @@ public class ComponentFieldTests
     [Fact]
     public void An_uninitialized_domain_type_explains_how_to_supply_a_default()
     {
-        using var site = Site(Source.Replace("$color: color = 'yellow'", "color: color"));
+        using var site = Site(Source.Replace("color: color = 'yellow'", "color: color"));
         var ctx = new PageContext(site.Root);
         var error = Assert.Throws<PageException>(() => Mount(ctx, new() { ["label"] = "Editor" }));
         Assert.Contains("NoteEditor.color needs an initial value for color", error.Message);

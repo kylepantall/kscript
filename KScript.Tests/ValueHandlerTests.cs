@@ -19,7 +19,7 @@ public class ValueHandlerTests
           label: string = 'x'
 
           fn add() {
-            count += 2
+            .count += 2
           }
 
           fn render(): Component {

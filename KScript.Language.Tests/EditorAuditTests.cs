@@ -132,7 +132,7 @@ namespace KScript.Language.Tests
         {
             Assert.Equal(
                 Lines("$s = 'a'", "if $s == 'a' {", "  $m = { a: 1 }", "  echo $m", "} else {", "  echo 'no'", "}", "for c in 'abc' {", "  echo $c", "}"),
-                Fmt(Lines("$s = 'a'", "if $s == 'a' { m={a:1}; echo $m }", "else { echo 'no' }", "for c in 'abc' { echo $c }")));
+                Fmt(Lines("$s = 'a'", "if $s == 'a' { $m={a:1}; echo $m }", "else { echo 'no' }", "for c in 'abc' { echo $c }")));
         }
 
         [Fact]

@@ -64,8 +64,8 @@ public class MoreNativeTypesTests
     [InlineData("card", "'4242 4242 4242 4242'", "•••• 4242")]
     public void EachTypeReadsAndTidiesItsValues(string type, string value, string expected)
     {
-        Assert.Equal(expected, Code($"x: {type} = {value}\necho $x"));
-        Assert.Equal(type == "port" ? "number" : type, Code($"x: {type} = {value}\necho $x->type()"));
+        Assert.Equal(expected, Code($"$x: {type} = {value}\necho $x"));
+        Assert.Equal(type == "port" ? "number" : type, Code($"$x: {type} = {value}\necho $x->type()"));
     }
 
     [Theory]
@@ -98,7 +98,7 @@ public class MoreNativeTypesTests
     [InlineData("card", "'4242 4242 4242 4241'", "needs a card")]
     public void ValuesOfTheWrongFormFailWhereTheyAreMade(string type, string value, string message)
     {
-        Assert.Contains(message, Fails($"x: {type} = {value}\necho $x"));
+        Assert.Contains(message, Fails($"$x: {type} = {value}\necho $x"));
     }
 
     [Theory]
@@ -139,7 +139,7 @@ public class MoreNativeTypesTests
     public void JwtClaimsCanBeRead()
     {
         string token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqb2FuIiwiZXhwIjoxNzAwMDAwMDAwfQ.sig";
-        Assert.Equal("HS256 joan true 2023", Code($"t: jwt = '{token}'\necho \"{{ $t.header.alg }} {{ $t.claims.sub }} {{ $t.is_expired }} {{ $t.expires->format('yyyy') }}\""));
+        Assert.Equal("HS256 joan true 2023", Code($"$t: jwt = '{token}'\necho \"{{ $t.header.alg }} {{ $t.claims.sub }} {{ $t.is_expired }} {{ $t.expires->format('yyyy') }}\""));
         Assert.Equal("null false", Code("$t: jwt = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.'\necho \"{ $t.expires ?? 'null' } { $t.is_expired }\""));
     }
 
@@ -238,7 +238,7 @@ public class MoreNativeTypesTests
             Assert.NotNull(NativeTypeRegistry.Get(info.Name));
             string value = info.Example.StartsWith('\'') ? info.Example : "'" + info.Example + "'";
             if (info.Name == "port") value = info.Example;
-            Assert.Equal(info.Name == "port" ? "number" : info.Name, Code($"x: {info.Name} = {value}\necho $x->type()"));
+            Assert.Equal(info.Name == "port" ? "number" : info.Name, Code($"$x: {info.Name} = {value}\necho $x->type()"));
         }
         Assert.Throws<ArgumentException>(() => new NativeTypeInfo("Bad", "x", "x"));
     }

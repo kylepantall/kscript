@@ -250,7 +250,7 @@ namespace KScript.Language.Tests
             (DocumentAnalysis a, int offset) = At("/// @param who The person.\n/// @arg gr‸\nfn greet(who, greeting: string = 'Hi') => $greeting + $who", "test.kscript");
             CompletionItem item = Assert.Single(Service.GetCompletions(a, offset));
             Assert.Equal("greeting", item.Label);
-            Assert.Equal("$greeting: string = 'Hi'", item.Detail);
+            Assert.Equal("greeting: string = 'Hi'", item.Detail);
             Assert.Equal(offset - 2, item.ReplaceSpan.Start);
 
             (DocumentAnalysis b, int at) = At("/// @param $‸\nfn greet(who) => $who", "test.kscript");

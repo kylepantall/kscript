@@ -291,7 +291,7 @@ public class CodeFormatTests
     {
         var error = Assert.Throws<KScriptException>(() => Run("$a = 1\n\n$b = $a +* 2"));
         Assert.Equal(3, error.Line);
-        Assert.Equal(9, error.Column);
+        Assert.Equal(10, error.Column);
 
         var thrown = Assert.Throws<KScriptException>(() => Run("try {\n  throw Validation \"bad {1 + 1}\"\n} catch err when $err.type == 'Other' {\n  echo \"no\"\n}"));
         Assert.Equal("Validation", thrown.Type);
@@ -309,11 +309,11 @@ public class CodeFormatTests
         Assert.Contains("type R(extra: keep) {\n  a: string\n  b: int from x\n}\n",
             Code("<type name=\"R\" fields=\"a: string\" extra=\"keep\"><field name=\"b\" type=\"int\" from=\"x\" /></type>"));
         // Anything that isn't a plain list of fields is left as it is.
-        foreach (string odd in new[] { "a: string,, b: int", "a b: string", "$a: string = 'x", "$a: string = [1" })
+        foreach (string odd in new[] { "a: string,, b: int", "a b: string", "a: string = 'x", "a: string = [1" })
         {
             Assert.StartsWith("type Odd(fields: ", Code($"<type name=\"Odd\" fields=\"{odd}\" />").Trim());
         }
-        Assert.Equal(new[] { "$a: string = \"it's, ok\"", "b: int" }, KScript.Syntax.Markup.ScriptConverter.FieldsAsLines("$a: string = \"it's, ok\", b: int"));
+        Assert.Equal(new[] { "a: string = \"it's, ok\"", "b: int" }, KScript.Syntax.Markup.ScriptConverter.FieldsAsLines("a: string = \"it's, ok\", b: int"));
         Assert.Null(KScript.Syntax.Markup.ScriptConverter.FieldsAsLines(" "));
     }
 

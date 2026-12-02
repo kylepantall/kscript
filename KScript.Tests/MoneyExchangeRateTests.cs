@@ -63,7 +63,7 @@ public class MoneyExchangeRateTests
     [InlineData("{ EUR: 1, eur: 2 }")]
     public void InvalidExchangeTablesFailWhenBindingTheMoneyValue(string table)
     {
-        var error = Assert.Throws<KScriptException>(() => Run($"amount: money(rates: {table}) = 'GBP 1'\necho $amount"));
+        var error = Assert.Throws<KScriptException>(() => Run($"$amount: money(rates: {table}) = 'GBP 1'\necho $amount"));
         Assert.Equal("Type", error.Type);
         Assert.Contains("rate", error.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -74,7 +74,7 @@ public class MoneyExchangeRateTests
     [InlineData("GBP 2", "1.5")]
     public void AnInvalidInlineRateFailsEvenWithAUsableStoredRate(string incoming, string rate)
     {
-        string code = $"balance: money(rates: {{ USD: 0.75 }}) = 'GBP 1'\nother: money = '{incoming}'\necho $balance->add($other, rate: {rate})";
+        string code = $"$balance: money(rates: {{ USD: 0.75 }}) = 'GBP 1'\n$other: money = '{incoming}'\necho $balance->add($other, rate: {rate})";
         Assert.Equal("Argument", Assert.Throws<KScriptException>(() => Run(code)).Type);
     }
 
@@ -84,7 +84,7 @@ public class MoneyExchangeRateTests
     [InlineData("$balance > $euro")]
     public void StoredRatesDoNotImplicitlyConvertOtherOperators(string expression)
     {
-        string code = $"balance: money(rates: {{ EUR: 0.8 }}) = 'GBP 1'\neuro: money = 'EUR 1'\necho {expression}";
+        string code = $"$balance: money(rates: {{ EUR: 0.8 }}) = 'GBP 1'\n$euro: money = 'EUR 1'\necho {expression}";
         Assert.Equal("Type", Assert.Throws<KScriptException>(() => Run(code)).Type);
     }
 

@@ -270,7 +270,7 @@ namespace KScript.Language.Tests
             CompletionItem code = Assert.Single(Complete("import KScript.Test\n‸", Code), i => i.Label == "after_each");
             Assert.StartsWith("**after_each**", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("in its file or `describe`, even", code.Documentation, StringComparison.Ordinal);
-            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {\n  cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
+            Assert.Contains("```kscript-code\nimport KScript.Test\n\nafter_each {\n  $cart = []\n}\n```", code.Documentation, StringComparison.Ordinal);
             Assert.Contains("| Argument |", Assert.Single(Complete("import KScript.Terminal\n‸", Code), i => i.Label == "input").Documentation, StringComparison.Ordinal);
 
             CompletionItem xml = Assert.Single(Complete("<kscript>\n<import package=\"KScript.Test\" />\n<‸\n</kscript>", Xml), i => i.Label == "after_each");

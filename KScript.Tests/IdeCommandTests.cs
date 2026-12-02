@@ -348,13 +348,13 @@ namespace KScript.Tests
         public void OnlyTheXmlFormUsesAnXmlModeAndProjectsAreFoundByKscriptJson()
         {
             string neovim = Run(new FakeHost(), "config", "neovim").Out;
-            Assert.Contains("$extension = { kscript = 'kscript' }", neovim);
+            Assert.Contains("extension = { kscript = 'kscript' }", neovim);
             Assert.Contains("vim.treesitter.language.register('xml', 'kscriptxml')", neovim);
             Assert.DoesNotContain("register('xml', 'kscript')", neovim);
             Assert.Contains("'kscript.json'", neovim);
 
             string helix = Run(new FakeHost(), "config", "helix").Out;
-            string kscript = helix.Substring(helix.IndexOf("$name = \"kscript\"", StringComparison.Ordinal), helix.IndexOf("$name = \"kscript-xml\"", StringComparison.Ordinal) - helix.IndexOf("$name = \"kscript\"", StringComparison.Ordinal));
+            string kscript = helix.Substring(helix.IndexOf("name = \"kscript\"", StringComparison.Ordinal), helix.IndexOf("name = \"kscript-xml\"", StringComparison.Ordinal) - helix.IndexOf("name = \"kscript\"", StringComparison.Ordinal));
             Assert.Contains("file-types = [\"kscript\"]", kscript);
             Assert.DoesNotContain("grammar", kscript);
             Assert.Contains("\"kscript.json\"", helix);

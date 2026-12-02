@@ -28,8 +28,8 @@ namespace KScript.Language.Tests
         public static TheoryData<string, string, string> Receivers => new TheoryData<string, string, string>
         {
             { KType.Uuid, $"echo {Uuid}->‸", "convert" },
-            { KType.Uuid, $"u: uuid = {Uuid}\necho $u->‸", "convert" },
-            { KType.Uuid, $"u = {Uuid}\necho $u->‸", "convert" },
+            { KType.Uuid, $"$u: uuid = {Uuid}\necho $u->‸", "convert" },
+            { KType.Uuid, $"$u = {Uuid}\necho $u->‸", "convert" },
             { KType.Email, "echo joan@example.com->‸", "count" },
             { KType.Email, "$e: email = joan@example.com\necho $e->‸", "count" },
             { KType.Handle, "$h: handle = @joan\necho $h->‸", "count" },

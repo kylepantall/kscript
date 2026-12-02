@@ -53,7 +53,7 @@ namespace KScript.Language.Tests
                 "  1 => echo 'one'",
                 "}",
                 "$r = @greet('x')",
-                "$x = = 1",
+                "x = = 1",
                 "if $x { }",
                 "try {",
                 "  echo 't'",
@@ -119,7 +119,7 @@ namespace KScript.Language.Tests
                 "  <do>",
                 "    <echo>inside</echo>",
                 "  </do>",
-                "  <let>x = = 1</let>",
+                "  <let>$x = = 1</let>",
                 "</kscript>",
                 ""), r.Text);
             Assert.Contains(r.Warnings, w => w.Contains("declares new variables"));

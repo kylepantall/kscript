@@ -71,8 +71,8 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("$n = 1\nn++\necho $n\n", "KScript has no ++. Write n += 1.", "$n = 1\n$n += 1\necho $n\n")]
-        [InlineData("$n = 1\nn--\necho $n\n", "KScript has no --. Write n -= 1.", "$n = 1\n$n -= 1\necho $n\n")]
+        [InlineData("$n = 1\nn++\necho $n\n", "KScript has no ++. Write $n += 1.", "$n = 1\n$n += 1\necho $n\n")]
+        [InlineData("$n = 1\nn--\necho $n\n", "KScript has no --. Write $n -= 1.", "$n = 1\n$n -= 1\necho $n\n")]
         public void IncrementIsWrittenOut(string text, string message, string expected)
         {
             Diagnostic d = Assert.Single(Errors(text));
@@ -125,7 +125,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("return 5\n", "'return' only works inside fn.")]
         [InlineData("$x = 1\nif $x == 1 && $x == 1 {\n}\n", "Use 'and' instead of '&&'.")]
-        [InlineData("$x = 1\nif $x = 1 {\n}\n", "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: x = 1.")]
+        [InlineData("$x = 1\nif $x = 1 {\n}\n", "Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: $x = 1.")]
         [InlineData("for i in 0..3 {\n  echo $i\n", "This for block is missing its closing }.")]
         public void CodeFilesAreNotToldAboutXml(string text, string message)
         {
@@ -147,7 +147,7 @@ namespace KScript.Language.Tests
         [InlineData("typeof", "KScript has no @typeof. Use the type method: $value->type().")]
         public void CommandsOfOtherLanguagesNameTheMethod(string name, string message)
         {
-            Diagnostic d = Assert.Single(Errors($"nums = [1, 2]\necho @{name}($nums)\n"));
+            Diagnostic d = Assert.Single(Errors($"$nums = [1, 2]\necho @{name}($nums)\n"));
             Assert.Equal(DiagnosticCodes.UnknownCommand, d.Code);
             Assert.Equal(message, d.Message);
         }
@@ -238,7 +238,7 @@ namespace KScript.Language.Tests
             // The names inside the text are real uses: an unknown one is an error, a known one counts as used.
             Diagnostic d = Assert.Single(Analyze("$g = \"Hello $nobody and { $missing->upper() }\"\necho $g\n").Diagnostics, x => x.Message.Contains("$nobody"));
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
-            Assert.Equal(12, d.Span.Start);
+            Assert.Equal(13, d.Span.Start);
             Assert.Contains(Analyze("$n = 5\n$g = \"{ $n->upper() }\"\necho $g\n").Diagnostics, x => x.Code == DiagnosticCodes.TypeMismatch);
             // A brace always holds an expression, whatever it opens with: a type, a number, a bracket.
             Assert.Empty(Analyze("type P {\n  n: int\n}\n$g = \"{ P(n: 1).n } { 1 + 2 } { (3) } { [1, 2]->count() }\"\necho $g\n").Diagnostics);

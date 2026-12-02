@@ -127,7 +127,7 @@ namespace KScript.Data
                 ("record->increment", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task->increment(points, by: 2)</do>\n<echo>{ $task.points } { Task->find(1).points }</echo>"),
                 ("record->decrement", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<do>$task->decrement(points)</do>\n<echo>{ $task.points }</echo>"),
                 ("record->touch", "<model name=\"Note\" with=\"Timestamps\" fields=\"text: string\" />\n<do>$db->create_table(Note)</do>\n<let name=\"note\" value=\"Note->create(text: 'Hi')\" />\n<do>$note->touch()</do>\n<echo>{ $note.updated_at >= $note.created_at }</echo>"),
-                ("record->replicate", Tasks + "<let name=\"copy\" value=\"Task->find(1)->replicate(except: [title])\" />\n<do>copy.title = 'Write more docs'</do>\n<do>$copy->save()</do>\n<echo>{ $copy.id }: { $copy.title }, { $copy.points } points</echo>"),
+                ("record->replicate", Tasks + "<let name=\"copy\" value=\"Task->find(1)->replicate(except: [title])\" />\n<do>$copy.title = 'Write more docs'</do>\n<do>$copy->save()</do>\n<echo>{ $copy.id }: { $copy.title }, { $copy.points } points</echo>"),
                 ("record->is_saved", Tasks + "<let name=\"task\" value=\"Task->find(1)\" />\n<echo>{ $task->is_saved() }</echo>"),
 
                 // A password field's value.

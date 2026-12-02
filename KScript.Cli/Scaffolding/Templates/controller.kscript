@@ -9,7 +9,7 @@ example: kscript make controller people --resource
 example: kscript make controller reports --actions index,export
 example: kscript make controller admin/users --resource
 example: kscript make controller posts --model Post
-$defaults: actions=index
+defaults: actions=index
 to: {{ paths.controllers }}/{{ dir }}{{ kebab }}{{ ext }}
 hint: Give it a route: {{#if model}}Resource(path: /{{ url }}, to: {{ snake }}, model: {{ model }}) asks {{ model }}'s policy before each action{{else}}kscript make route {{ path }}{{#if resource}} --resource{{/if}}{{/if}}
 ---

@@ -53,10 +53,10 @@ namespace KScript.Language.Tests
                   <button @on-click($delete)>Delete</button>
                 </article>
                 <p @pending(['busy', 'dim'])>Saving</p>
-                <article @drag(front: true, skip: '.thumb', threshold: 6) @on-dragend(title = "{$event.x},{$event.y}")>a</article>
+                <article @drag(front: true, skip: '.thumb', threshold: 6) @on-dragend($title = "{$event.x},{$event.y}")>a</article>
                 <button @drag(copy: true, value: $title, ghost: 'ghost')>pad</button>
-                <div @drop-files('upload') @drop-class('file-over') @on-dblclick(title = $event.x)>
-                  <label><input type="file" name="upload" live-upload @on-change(title = '')></label>
+                <div @drop-files('upload') @drop-class('file-over') @on-dblclick($title = $event.x)>
+                  <label><input type="file" name="upload" live-upload @on-change($title = '')></label>
                 </div>
                 """));
         }

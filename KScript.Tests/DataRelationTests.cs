@@ -590,7 +590,7 @@ public sealed class DataRelationTests : DataFixture
             $db->create_table(Post)
             $db->sql("insert into users (name) values ('Ada')")
             Post->create(title: 'Engines', author_id: 1)
-            post = Post->first()
+            $post = Post->first()
             echo $post.author.name
             echo $post.author->posts()->count()
             """);

@@ -302,10 +302,10 @@ public class ComponentDocumentTests
             Before \[ a = b \] after
             $$ c = d $$
             \begin{equation}\label{eq}
-              $N = 1
+              N = 1
             \end{equation}
             \begin{equation*}
-              $M = 2
+              M = 2
             \end{equation*}
             \begin{align}
               x &= 1 \\

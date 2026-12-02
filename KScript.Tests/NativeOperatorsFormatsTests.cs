@@ -29,7 +29,7 @@ public class NativeOperatorsFormatsTests
     [InlineData("1.9.9", ">=", "1.10.0", "false")]
     public void Semver_compares_by_precedence(string a, string op, string b, string expected)
     {
-        Assert.Equal(expected, Code($"a: semver = '{a}'\nb: semver = '{b}'\necho $a {op} $b"));
+        Assert.Equal(expected, Code($"$a: semver = '{a}'\n$b: semver = '{b}'\necho $a {op} $b"));
     }
 
     [Fact]
@@ -167,9 +167,9 @@ public class NativeOperatorsFormatsTests
     public void Jwt_compares_by_token_and_has_no_order()
     {
         const string Token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.";
-        Assert.Equal("true", Code($"a: jwt = '{Token}'\nb: jwt = 'Bearer {Token}'\necho $a == $b"));
-        Assert.Contains("Jwt values have no order", Fails($"a: jwt = '{Token}'\nb: jwt = '{Token}'\necho $a < $b"));
-        Assert.Contains("Jwt values have no '+'", Fails($"a: jwt = '{Token}'\necho $a + 1"));
+        Assert.Equal("true", Code($"$a: jwt = '{Token}'\n$b: jwt = 'Bearer {Token}'\necho $a == $b"));
+        Assert.Contains("Jwt values have no order", Fails($"$a: jwt = '{Token}'\n$b: jwt = '{Token}'\necho $a < $b"));
+        Assert.Contains("Jwt values have no '+'", Fails($"$a: jwt = '{Token}'\necho $a + 1"));
     }
 
     [Fact]

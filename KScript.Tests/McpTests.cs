@@ -472,7 +472,7 @@ public sealed class McpTests : IDisposable
         var (kscript, error) = Call(server, "check_code", new { code = "$x = @nope(1)\necho \"{ $x }\"" });
         Assert.True(error);
         Assert.Contains("1 error", kscript);
-        Assert.Contains("1:5: error KS5001: Unknown command @nope.", kscript);
+        Assert.Contains("1:6: error KS5001: Unknown command @nope.", kscript);
 
         // An XML snippet gets a <kscript> root, without moving its columns.
         var (xml, _) = Call(server, "check_code", new { code = "<let name=\"x\" value=\"@nope(1)\" />\n<echo>$x</echo>" });
@@ -482,7 +482,7 @@ public sealed class McpTests : IDisposable
         Assert.Equal("No problems found.\n", Call(server, "check_code", new { code = "echo \"hi\"" }).Text);
         var (warning, warningIsError) = Call(server, "check_code", new { code = "$x = 1" });
         Assert.False(warningIsError);
-        Assert.Equal("0 errors, 1 warning:\n1:1: warning KS6003: The variable $x is never used.\n", warning);
+        Assert.Equal("0 errors, 1 warning:\n1:2: warning KS6003: The variable $x is never used.\n", warning);
 
         // A file is checked with its project's lint rules: here, unused variables are info and else is a hint.
         Write("proj/kscript.json", "{ \"lint\": { \"rules\": { \"KS6003\": \"info\", \"KS6001\": \"hint\" } } }");
@@ -515,7 +515,7 @@ public sealed class McpTests : IDisposable
         Assert.Contains("\n    <echo>hi</echo>", Call(server, "format_code", new { path = "p/a.ks.xml" }).Text);
         Assert.Equal("<kscript><echo>hi</echo></kscript>", File.ReadAllText(script));
 
-        Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", Call(server, "format_code", new { code = "x=1\nif $x > 0 { echo \"hi\" }" }).Text);
+        Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", Call(server, "format_code", new { code = "$x=1\nif $x > 0 { echo \"hi\" }" }).Text);
         var (kscript, error) = Call(server, "format_code", new { code = "if yes {\necho 1\n" });
         Assert.True(error);
         Assert.Contains("The code was left as it is.", kscript);

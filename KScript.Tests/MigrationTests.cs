@@ -277,7 +277,7 @@ public sealed class MigrationTests : DataFixture
         Ok("migrate");
         Keep("User->create(name: 'Ada', email: 'ada@example.com')");
 
-        Models(user: User.Replace("  name: string(max: 80)\n", "  name: string(max: 120)\n  bio?: string\n  $score: number = 1.5\n")
+        Models(user: User.Replace("  name: string(max: 80)\n", "  name: string(max: 120)\n  bio?: string\n  score: number = 1.5\n")
             .Replace("enum Role { member, admin }", "enum Role { member, editor, admin }")
             .Replace("unique: [email])", "unique: [email], index: [[name, active]])"),
             post: Post.Replace("  views: int = 0\n", string.Empty));
@@ -322,7 +322,7 @@ public sealed class MigrationTests : DataFixture
     [Fact]
     public void AnEnumDefaultIsTheSameDefaultHoweverItIsSpelled()
     {
-        string rank = "  views: int = 0\n  $rank: int = -1\n";
+        string rank = "  views: int = 0\n  rank: int = -1\n";
         Models(post: Post.Replace("  views: int = 0\n", rank));
         Ok("diff");
         Assert.Contains("Field(name: 'rank', type: int, default: -1)", Migration("create_"));
@@ -331,7 +331,7 @@ public sealed class MigrationTests : DataFixture
         // Every spelling of the word reads as the language reads it, so the column hasn't changed.
         foreach (string spelling in new[] { "Role.member", ".member", "member", "\"member\"" })
         {
-            Models(user: User.Replace("$role: Role = 'member'", "$role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
+            Models(user: User.Replace("role: Role = 'member'", "role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
             Assert.True(Ok("diff").Contains("Nothing to write", StringComparison.Ordinal), spelling);
         }
 
@@ -340,12 +340,12 @@ public sealed class MigrationTests : DataFixture
         string imported = User.Replace("enum Role { member, admin }", "import \"../types/role.kscript\"");
         foreach (string spelling in new[] { "Role.member", ".member", "member" })
         {
-            Models(user: imported.Replace("$role: Role = 'member'", "$role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
+            Models(user: imported.Replace("role: Role = 'member'", "role: Role = " + spelling), post: Post.Replace("  views: int = 0\n", rank));
             Assert.True(Ok("diff").Contains("Nothing to write", StringComparison.Ordinal), "imported " + spelling);
         }
 
         // A real change keeps the default.
-        Models(user: User.Replace("$role: Role = 'member'", "$role: Role = .member").Replace("enum Role { member, admin }", "enum Role { member, editor, admin }"),
+        Models(user: User.Replace("role: Role = 'member'", "role: Role = .member").Replace("enum Role { member, admin }", "enum Role { member, editor, admin }"),
             post: Post.Replace("  views: int = 0\n", rank));
         Ok("diff", "add_editor");
         Assert.Contains("ChangeField(table: 'users', name: 'role', type: enum, values: [member, editor, admin], default: 'member')", Migration("add_editor"));
@@ -924,7 +924,7 @@ public sealed class MigrationTests : DataFixture
         Models();
         Ok("diff");
         Ok("migrate");
-        Models(post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  $draft: bool = false\n"));
+        Models(post: Post.Replace("  views: int = 0\n", "  views: int = 0\n  draft: bool = false\n"));
         string json = Ok("status", "--output", "json");
         Assert.Contains("\"ran\": true", json);
         Assert.Contains("\"batch\": 1", json);

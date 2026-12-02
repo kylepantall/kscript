@@ -244,7 +244,7 @@ namespace KScript.Language.Tests
                 .Select(h => text.Substring(0, h.Offset).Split('\n').Last().Trim() + "⟦" + h.Label + "⟧").ToList();
 
             // Only the inferred one is shown, spelled as the source would write it.
-            Assert.Equal(new[] { "saved⟦: number[]⟧" }, hints);
+            Assert.Equal(new[] { "$saved⟦: number[]⟧" }, hints);
         }
 
         [Fact]

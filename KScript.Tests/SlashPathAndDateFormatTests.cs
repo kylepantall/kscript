@@ -26,13 +26,13 @@ public class SlashPathAndDateFormatTests
     [InlineData("/v1/users/12", "/v1/users/12")]
     [InlineData("/docs/mix", "/docs/mix")]
     public void PathsAreTidiedWhenTheyAreMade(string value, string expected) =>
-        Assert.Equal(expected, Code($"p: slash_path = {value}\necho $p"));
+        Assert.Equal(expected, Code($"$p: slash_path = {value}\necho $p"));
 
     [Theory]
     [InlineData("'/a/../..'", "goes above /")]
     [InlineData("'C:\\Apps'", "not \\")]
     public void PathsThatCantBeMadeSayWhy(string value, string message) =>
-        Assert.Contains(message, Fails($"p: slash_path = {value}"));
+        Assert.Contains(message, Fails($"$p: slash_path = {value}"));
 
     [Theory]
     [InlineData("echo $p.segments", "My Apps, Notes, Today")]

@@ -27,7 +27,7 @@ public class NestedDeclarationTests
             if $items->count() >= $limit {
               throw Full()
             }
-            items = $items->push(Item(title: $title))
+            .items = .items->push(Item(title: $title))
           }
 
           fn render(): Component {

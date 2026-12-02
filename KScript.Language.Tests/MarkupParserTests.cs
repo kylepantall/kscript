@@ -121,7 +121,7 @@ namespace KScript.Language.Tests
         [InlineData("@live-action('move->board')", "move->board", '\'')]
         public void NamedActionShorthandKeepsSourceRanges(string directive, string actionName, char quote)
         {
-            string source = $"<span hidden {directive} on-action='save = true'></span>";
+            string source = $"<span hidden {directive} on-action='$save = true'></span>";
             var document = Html(source);
             Assert.Empty(document.Diagnostics);
             var action = Assert.Single(document.RootElements).GetAttribute("live-action");
@@ -140,7 +140,7 @@ namespace KScript.Language.Tests
         [InlineData("live-action='other' @live-action('save')", DiagnosticCodes.DuplicateAttribute)]
         public void ReportsInvalidNamedActionAndRecoversAtNextAttribute(string directive, string code)
         {
-            var doc = Html($"<span {directive} on-action='save = true'></span>");
+            var doc = Html($"<span {directive} on-action='$save = true'></span>");
             Assert.Equal(code, Assert.Single(doc.Diagnostics).Code);
             Assert.Equal("$save = true", Assert.Single(doc.RootElements).GetAttributeValue("on-action"));
         }
@@ -149,7 +149,7 @@ namespace KScript.Language.Tests
         [InlineData("@bind($draft)", "bind", "$draft")]
         [InlineData("@live-disable()", "live-disable", null)]
         [InlineData("@live-use-autosize()", "live-use-autosize", null)]
-        [InlineData("@on-click(count += (')'->count() + (1 + 2)))", "on-click", "$count += (')'->count() + (1 + 2))")]
+        [InlineData("@on-click($count += (')'->count() + (1 + 2)))", "on-click", "$count += (')'->count() + (1 + 2))")]
         public void LiveDirectivesPreserveArgumentAndNameSpans(string directive, string name, string value)
         {
             string source = $"<button {directive} title='ordinary'></button>";
@@ -190,7 +190,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnUnfinishedHandlerStopsAtItsTagAndKeepsFollowingMarkup()
         {
-            var doc = Html("<button @on-click(count += 1>Run</button><input @bind($draft)>");
+            var doc = Html("<button @on-click($count += 1>Run</button><input @bind($draft)>");
             var diagnostic = Assert.Single(doc.Diagnostics);
             Assert.Equal(DiagnosticCodes.InvalidAttribute, diagnostic.Code);
             Assert.Equal("$count += 1", doc.RootElements.First().GetAttributeValue("on-click"));

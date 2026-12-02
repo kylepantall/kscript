@@ -83,11 +83,11 @@ namespace KScript.Language.Tests.Editor
                 string value = op.Text == "??=" ? "5" : "$hours";
                 foreach ((string spacing, string before, string after) in Spacings)
                 {
-                    string assign = "minutes" + before + op.Text + after + value;
+                    string assign = "$minutes" + before + op.Text + after + value;
                     yield return Script($"{id}-{spacing}-clean", $"{assign}‸\necho $minutes", ReportsNoErrors());
-                    yield return Script($"{id}-{spacing}-hover", $"minutes{before}‸{op.Text}{after}{value}\necho $minutes", Hovers(op.Summary.Substring(0, 12)));
+                    yield return Script($"{id}-{spacing}-hover", $"$minutes{before}‸{op.Text}{after}{value}\necho $minutes", Hovers(op.Summary.Substring(0, 12)));
                 }
-                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"minutes {left} {right}‸ {value}\necho $minutes"))
+                foreach (EditorScenario split in Splits(op.Text, (left, right) => $"$minutes {left} {right}‸ {value}\necho $minutes"))
                 {
                     yield return split;
                 }
@@ -142,7 +142,7 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-shift-left", $"echo $minutes{b}<<‸{a}2", ReportsError("Move the bits left with $a->bits(shift: 2)"));
                 yield return Script($"{id}-shift-right", $"echo $minutes{b}>>‸{a}2", ReportsError("Move the bits right with $a->bits(shift: -2)"));
                 yield return Script($"{id}-caret", $"echo $minutes{b}^‸{a}2", Expect.All(ReportsError("bits(xor: $b)"), Offers("Change to **")));
-                yield return Script($"{id}-and-assigned", $"mask = $minutes{b}&‸{a}$hours\necho $mask", ReportsError("'&' isn't an operator in KScript"));
+                yield return Script($"{id}-and-assigned", $"$mask = $minutes{b}&‸{a}$hours\necho $mask", ReportsError("'&' isn't an operator in KScript"));
             }
         }
 

@@ -121,7 +121,7 @@ namespace KScript.UI
                 Disabled }).ToArray()))
             {
                 Context = ElementContext.Script,
-                Example = "<TextBox bind=\"name\" trim=\"true\" placeholder=\"Your name\" on_enter=\"greeting = 'Hi ' + $name\" />",
+                Example = "<TextBox bind=\"name\" trim=\"true\" placeholder=\"Your name\" on_enter=\"$greeting = 'Hi ' + $name\" />",
             }, run => UIElements.Node(run, "TextBox", text: false));
 
             p.Element(new ElementInfo("CheckBox", "A tick box tied to a true/false variable. Its text is the label.", ContentKind.Template, With(Box, Bind, OnChange, Disabled))
@@ -153,7 +153,7 @@ namespace KScript.UI
                 new A("border", K.Template, "A border colour.") }.Concat(Shorthands("on_click")).ToArray()))
             {
                 Context = ElementContext.Script,
-                Example = "<Box width=\"20\" height=\"20\" background=\"{ $on ? 'lime' : '#222' }\" on_click=\"on = not $on\" />",
+                Example = "<Box width=\"20\" height=\"20\" background=\"{ $on ? 'lime' : '#222' }\" on_click=\"$on = not $on\" />",
             }, run => UIElements.Node(run, "Box", text: false));
 
             p.Element(new ElementInfo("Spacer", "Empty space.", ContentKind.Empty,
@@ -169,7 +169,7 @@ namespace KScript.UI
                 new A("on_tick", K.Statements, "Runs on every tick.", true))
             {
                 Context = ElementContext.Script,
-                Example = "<Timer every=\"100ms\" when=\"$playing\" on_tick=\"frame += 1\" />",
+                Example = "<Timer every=\"100ms\" when=\"$playing\" on_tick=\"$frame += 1\" />",
             }, run => UIElements.Node(run, "Timer", text: false));
 
             p.Command("close_window", "", "Closes the window, so the script carries on after </KScript.Window>.", KType.Null, c =>

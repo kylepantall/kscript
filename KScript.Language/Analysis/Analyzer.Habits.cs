@@ -38,8 +38,8 @@ namespace KScript.Language.Analysis
             {
                 string op = after[0] == '+' ? "+=" : "-=";
                 ReportHabit(e, lineEnd, TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2),
-                    $"KScript has no {after.Substring(0, 2)}. Write {name} {op} 1.",
-                    new QuickFix($"Change to {name} {op} 1", new TextChange(TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2), $"{name} {op} 1")));
+                    $"KScript has no {after.Substring(0, 2)}. Write ${name} {op} 1.",
+                    new QuickFix($"Change to ${name} {op} 1", new TextChange(TextSpan.FromBounds(e.NameSpan.Start, afterStart + 2), $"${name} {op} 1")));
                 return true;
             }
 
@@ -47,8 +47,8 @@ namespace KScript.Language.Analysis
             {
                 int length = after.StartsWith("===", StringComparison.Ordinal) ? 3 : 2;
                 ReportHabit(e, lineEnd, TextSpan.FromBounds(e.NameSpan.Start, afterStart + length),
-                    $"This compares {name} and does nothing with the answer. To give {name} a value, write {name} = ...; to test it, write if ${name} == ... {{ }}.",
-                    new QuickFix($"Change {after.Substring(0, length)} to =", new TextChange(new TextSpan(afterStart, length), "=")));
+                    $"This compares {name} and does nothing with the answer. To give ${name} a value, write ${name} = ...; to test it, write if ${name} == ... {{ }}.",
+                    new QuickFix($"Change {after.Substring(0, length)} to =", new TextChange(new TextSpan(e.NameSpan.Start, 0), "$"), new TextChange(new TextSpan(afterStart, length), "=")));
                 return true;
             }
 

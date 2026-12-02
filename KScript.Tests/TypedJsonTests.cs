@@ -190,7 +190,7 @@ public class TypedJsonTests
     [InlineData("login, id?", "{ login: 'k', id: 3 }", "k 3")]
     [InlineData("login: string, id: int = 1 + 1", "{ login: 'k', id: null }", "k 2")]
     [InlineData("login: string, tags: string[] = ['a', 'b']", "{ login: 'k' }", "k a")]
-    [InlineData("$login = 'x,y=z', tags: list = [{ a: (1) }]", "{}", "x,y=z {\"a\":1}")]
+    [InlineData("login = 'x,y=z', tags: list = [{ a: (1) }]", "{}", "x,y=z {\"a\":1}")]
     public void InlineFieldsTakeDefaultsAndOptionalMarks(string fields, string data, string expected)
     {
         Assert.Equal(expected + "\n", RunBody($"<type name=\"T\" fields=\"{fields}\" /><let name=\"t\" value=\"T({data})\" />"

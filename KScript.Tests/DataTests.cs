@@ -1346,8 +1346,8 @@ public sealed class DataCoverageTests : DataFixture
             echo @db(pings)->insert({})
             echo @db(pings)->count()
             echo User->where({}, name: 'Ada')->count()
-            s = User->select(id, name)->first()
-            s.age = 99
+            $s = User->select(id, name)->first()
+            $s.age = 99
             echo $s->dirty()
             $s->save()
             echo User->find(1).age

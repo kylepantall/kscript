@@ -100,15 +100,15 @@ namespace KScript.Language.Tests.Editor
             {
                 const string Read = "Read the cells with ->cells(column: 0, as: LineValues[])";
                 // The opening ```csv carries the error: before it, inside its tag and at the end of its line.
-                foreach ((int at, string text) in Carets($"const data{colon}LineValues = |```c|sv|{Readings.Substring(6)}\necho $data"))
+                foreach ((int at, string text) in Carets($"const $data{colon}LineValues = |```c|sv|{Readings.Substring(6)}\necho $data"))
                     yield return new EditorScenario($"csv-declared-type-{spacing}-{at}", File, null, Numbers + text + "\n",
                         Expect.All(Expect.Reports("KS5005", DiagnosticSeverity.Error, "This ```csv block is csv text, not LineValues: its 2 lines are rows of cells. Read them with ->cells(column: 0, as: LineValues[]), or declare it as csv."),
                             Expect.Offers(Read), Expect.ReportsCount(1)));
-                yield return new EditorScenario($"csv-declared-type-fix-{spacing}", File, null, Numbers + $"const data{colon}LineValues = {Readings}‸\necho $data\n",
+                yield return new EditorScenario($"csv-declared-type-fix-{spacing}", File, null, Numbers + $"const $data{colon}LineValues = {Readings}‸\necho $data\n",
                     FixWrites("Read the cells with ->cells(column: 0, as: LineValues[])", "  ```->cells(column: 0, as: LineValues[])\n"));
-                yield return new EditorScenario($"csv-declared-csv-{spacing}", File, null, $"const data{colon}csv = {Readings}‸\necho $data\n", Expect.ReportsNothing());
+                yield return new EditorScenario($"csv-declared-csv-{spacing}", File, null, $"const $data{colon}csv = {Readings}‸\necho $data\n", Expect.ReportsNothing());
                 yield return new EditorScenario($"csv-declared-records-{spacing}", File, null,
-                    $"type Price {{\n  fruit: string\n  price: int\n}}\n\nconst data{colon}Price[] = ```csv‸\n  fruit,price\n  apple,3\n  ```\necho $data\n",
+                    $"type Price {{\n  fruit: string\n  price: int\n}}\n\nconst $data{colon}Price[] = ```csv‸\n  fruit,price\n  apple,3\n  ```\necho $data\n",
                     Expect.All(Expect.Reports("KS5005", DiagnosticSeverity.Error, "Read them with ->cells(as: Price), or declare it as csv."), Expect.Offers("Read the cells with ->cells(as: Price)")));
             }
             // ->rows() and ->column() are folded into ->cells(), with fixes that keep the arguments.
@@ -132,7 +132,7 @@ namespace KScript.Language.Tests.Editor
                 yield return Typed($"csv-flag-true-{spacing}", $"echo $prices->cells(row: 0, header{colon}true‸)", Expect.All(
                     Expect.Reports("KS6024", DiagnosticSeverity.Warning, "write it as a flag: header."),
                     FixWrites("Write header", "echo $prices->cells(row: 0, header)\n")));
-                yield return Typed($"csv-flag-variable-{spacing}", $"wanted = false\necho $prices->cells(header{colon}$wanted‸)", Expect.DoesNotReport("KS6024"));
+                yield return Typed($"csv-flag-variable-{spacing}", $"$wanted = false\necho $prices->cells(header{colon}$wanted‸)", Expect.DoesNotReport("KS6024"));
             }
             yield return Typed("csv-flag-bare", "echo $prices->cells(not hea‸der)", Expect.ReportsNothing());
             // Kyle's chain: space-split numbers, the first row, and the numbers in it.
@@ -141,7 +141,7 @@ namespace KScript.Language.Tests.Editor
                 Expect.ReportsNothing());
             // The hover's example holds ```csv blocks, so its fence is longer: one code block, ending before the docs link.
             yield return Script("csv-cells-hover-fence", "echo $prices->ce‸lls()", Expect.All(
-                Expect.Hovers("**Example**\n````kscript-code\nprices = ```csv\n  fruit,price"),
+                Expect.Hovers("**Example**\n````kscript-code\n$prices = ```csv\n  fruit,price"),
                 Expect.Hovers("echo $puzzle->cells(columns)\n````"), Expect.HoverLinksDocs("cells", "cells"),
                 HoverFencesClose()));
             // Every row with rows, every column with columns; one of each pair, at every spacing.
@@ -185,7 +185,7 @@ namespace KScript.Language.Tests.Editor
             }
             yield return Typed("type-argument-hover", Price + "$x = $prices->cells(as: Price[])\necho $x->first().fr‸uit", Expect.ReportsNoErrors());
             foreach ((string spacing, string open, string close) in Spacings)
-                yield return Script($"csv-quoted-not-csv-{spacing}", $"broken: csv = 'a,\"b'‸\necho $broken->cells{open}{close}",
+                yield return Script($"csv-quoted-not-csv-{spacing}", $"$broken: csv = 'a,\"b'‸\necho $broken->cells{open}{close}",
                     Expect.Reports("KS5012", DiagnosticSeverity.Error, "isn't valid csv: it is malformed CSV near line 1."));
         }
     }

@@ -390,7 +390,7 @@ Document(paper: ""legal"", to: ""legal.pdf"") {
 }
 ");
         Assert.Contains("en-GB", Read("styled.html"));
-        Assert.Contains("$w:orient=\"landscape\"", Docx("styled.docx"));
+        Assert.Contains("w:orient=\"landscape\"", Docx("styled.docx"));
         Assert.Contains("helvet", Read("styled.tex"));
         Assert.Contains("paperwidth=425.", Read("custom.tex"));
         Assert.True(File.Exists(PathOf("legal.pdf")));

@@ -10,7 +10,7 @@ namespace KScript.Language.Tests
         public void ReadsTheTagTheValueAndWhereEachCharacterCameFrom()
         {
             string text = "$x = ```sql  \r\n    SELECT 1\r\n\r\n      FROM t\r\n    ```)";
-            StringBlock block = StringBlock.Read(text, 4);
+            StringBlock block = StringBlock.Read(text, 5);
             Assert.Null(block.Error);
             Assert.Equal("sql", block.Tag);
             Assert.Equal("sql", block.Language);

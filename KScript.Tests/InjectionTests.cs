@@ -72,7 +72,7 @@ public sealed class InjectionTests : DataFixture
 
             type Summary {
               construct({ post: Post = @inject() }) {
-                length = $post.title->count()
+                .length = $post.title->count()
               }
 
               length: int

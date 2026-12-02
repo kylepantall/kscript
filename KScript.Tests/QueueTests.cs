@@ -699,7 +699,7 @@ public sealed class QueueTests : StorageFixture
         Code("import \"jobs/welcome.kscript\"\nWelcome(user_id: 4, email: 'c@example.com')->dispatch()");
         string output = Code($$"""
             import KScript.Queue
-            q = @queue('mail')
+            $q = @queue('mail')
             echo "{$q.name} {$q.connection} {$q} {$q->size()} {$q->waiting()[0].fields.user_id} {$q->failed()[0].error.type}"
             echo "{$q->retry('{{id}}')} {$q->size()} {$q->clear()} {$q->size()} {@queue()->size()} {@queue('x', 'sync')->size()}"
             """);
@@ -1374,8 +1374,8 @@ public sealed class QueueTests : StorageFixture
 
         string check = Code($$"""
             import KScript.Queue
-            ok = @queue()->batch('{{ids[0]}}')
-            bad = @queue()->batch('{{ids[1]}}')
+            $ok = @queue()->batch('{{ids[0]}}')
+            $bad = @queue()->batch('{{ids[1]}}')
             echo "{$ok.processed} {$ok.failed_count} {$ok.progress} {$ok.is_finished} {$ok.finished_at != null}"
             echo "{$bad.processed} {$bad.failed_count} {$bad.failed_ids->count()} {$bad.progress} {$bad.is_finished}"
             echo @queue()->batch('nope') ?? 'none'
@@ -1478,7 +1478,7 @@ public sealed class QueueTests : StorageFixture
         string id = driver.Failed()[0].Id;
         string output = Code($$"""
             import KScript.Queue
-            q = @queue()
+            $q = @queue()
             echo $q->remove('{{id}}')
             echo $q->remove('{{id}}')
             echo $q->retry(all)

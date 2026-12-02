@@ -8,7 +8,7 @@ namespace KScript.Language.Tests.Editor
 {
     /// <summary>
     /// Constants from other scripts in the project, as VS Code shows them: lib/puzzle-input.kscript declares
-    /// <c>const puzzle_input</c>, and main.kscript at the project's root uses it. Imported, typing <c>puz</c> or
+    /// <c>const $puzzle_input</c>, and main.kscript at the project's root uses it. Imported, typing <c>puz</c> or
     /// <c>$puz</c> offers it; not imported, the same suggestion adds the import when picked, and a written
     /// <c>$puzzle_input</c> says where it is declared, with a fix that imports it. Every case runs at each caret
     /// position and with each spacing.
@@ -86,7 +86,7 @@ namespace KScript.Language.Tests.Editor
             yield return S("const-import-after-sigil", "echo 1\necho $‸", ShowsAfterTyping("$", "puzzle_input", "route_pattern"));
             yield return S("const-import-from-subfolder", "echo 1\necho $max_li‸", PickAdds("max_links", "import \"lib/posts.kscript\""));
             // What isn't offered: the file's own constants twice, and a constant inside a function of another file.
-            yield return new EditorScenario("const-import-not-own-file", "lib/puzzle-input.kscript", "const route_pattern", "echo $puz‸\nconst route_pattern",
+            yield return new EditorScenario("const-import-not-own-file", "lib/puzzle-input.kscript", "const $route_pattern", "echo $puz‸\nconst $route_pattern",
                 PickAddsNothing("puzzle_input"));
             yield return S("const-import-not-locals", "echo 1\necho $to‸", CompletesNone("top", "tags", "post"));
 

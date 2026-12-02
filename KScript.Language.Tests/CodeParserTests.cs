@@ -94,7 +94,7 @@ namespace KScript.Language.Tests
         [InlineData("input(into: name) \"Name: \"", "kscript { input(into: name) \"Name:\" }")]
         [InlineData("move(from: $a, to: \"x, y\")", "kscript { move(from: $a, to: x, y) }")]
         [InlineData("Row(gap: 8, wrap) { Text \"Hi\" }", "kscript { Row(gap: 8, wrap: yes) { Text \"Hi\" } }")]
-        [InlineData("Button(on_click: \"n = $n + 1\") \"Add\"", "kscript { Button(on_click: $n = $n + 1) \"Add\" }")]
+        [InlineData("Button(on_click: \"$n = $n + 1\") \"Add\"", "kscript { Button(on_click: $n = $n + 1) \"Add\" }")]
         [InlineData("type User { login: string; id: int }", "kscript { type(name: User) { field(name: login, type: string); field(name: id, type: int) } }")]
         [InlineData("type User(fields: \"login: string\", extra: error)", "kscript { type(name: User, fields: login: string, extra: error) }")]
         [InlineData("type Repo {\n  stars: int from stargazers_count\n  owner from \"owner.login\"\n  tags?: string[] = []\n  label => $name + '!'\n}",

@@ -65,7 +65,7 @@ public class StdlibBehaviourTests
     [InlineData("1w", "1w", 604800)]
     public void A_duration_is_written_as_a_number_and_a_unit(string written, string shown, double seconds)
     {
-        Assert.Equal($"duration {shown} {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}", Code($"d = {written}\necho \"{{ $d->type() }} {{ $d }} {{ $d.seconds }}\""));
+        Assert.Equal($"duration {shown} {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}", Code($"$d = {written}\necho \"{{ $d->type() }} {{ $d }} {{ $d.seconds }}\""));
     }
 
     [Theory]
@@ -148,10 +148,10 @@ public class StdlibBehaviourTests
     {
         Assert.Equal(expected, Code($"echo {expression}"));
         Assert.Equal($"n={expected}", Code($"echo \"n={{ {expression} }}\""));
-        Assert.Equal(expected, Code($"n = {expression}\necho $n->to_string()"));
+        Assert.Equal(expected, Code($"$n = {expression}\necho $n->to_string()"));
         // JSON may use an exponent, but it holds the same number: reading it back prints the same digits.
-        Assert.Equal(expected, Code($"n = {expression}\necho [$n]->convert(to: json)->convert(from: json)[0]"));
-        Assert.Equal("true", Code($"n = {expression}\necho \"{{ [$n]->convert(to: json)->convert(from: json)[0] == $n }}\""));
+        Assert.Equal(expected, Code($"$n = {expression}\necho [$n]->convert(to: json)->convert(from: json)[0]"));
+        Assert.Equal("true", Code($"$n = {expression}\necho \"{{ [$n]->convert(to: json)->convert(from: json)[0] == $n }}\""));
     }
 
     [Fact]

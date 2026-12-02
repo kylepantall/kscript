@@ -35,7 +35,7 @@ public sealed class DeclarationCatchTests
     public void MissingRecoveryPreservesTheOriginalErrorAndSkipsSiblings(string recovery)
     {
         string output = Run($$"""
-            fallback = null
+            $fallback = null
             error Unavailable(status: 503) extends Network { code: string }
             type Service {
               fn read() {

@@ -90,7 +90,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                 """Get(path: "/edit/{id}", view: "editor", middleware: [auth:session, cache_response:1m])""",
                 """Get(path: "/edit/{id}", middleware: [auth:session]) { return @view('editor') }"""));
         Write("_components/counter.html", "<import package='KScript.IO' />" + Read("_components/counter.html")
-            .Replace("$count += 1", "@write_text('saved.txt', 'saved')"));
+            .Replace("count += 1", "@write_text('saved.txt', 'saved')"));
         var browser = new Browser(App());
         browser.Get("/sign-in");
         var page = browser.Get("/edit/7");
@@ -125,7 +125,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                 <state name="moves" value="0" />
                 <state name="draft" value="''" />
                 <input bind="$draft">
-                <span hidden {{action}} on-action="moves += 1"></span>
+                <span hidden {{action}} on-action="$moves += 1"></span>
                 <p>{$moves}</p>
                 ```
               }
@@ -151,9 +151,9 @@ public sealed class RoutedLiveTests : AuthSiteFixture
         const string controls = """
             <input bind="$count"><input bind="$mode">
             <select bind="$numbers" multiple><option value="2">Two</option></select>
-            <button on-click="count += 1">Add</button>
+            <button on-click="$count += 1">Add</button>
             <button on-click="$this->increment()">Add via the class</button>
-            <button on-click="numbers[0] = 'bad'">Invalid item</button>
+            <button on-click="$numbers[0] = 'bad'">Invalid item</button>
             <p>{$caption}|{$count}|{$this.count}|{$.count}|{$mode}|{$numbers->first()}</p>
             """;
         string template = explicitRoot ? "<live id='board'>\n" + controls + "\n</live>" : controls;
@@ -166,7 +166,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
               count: int = 0
               mode: DisplayMode = 'compact'
               numbers: int[] = [1]
-              fn increment() { count += 1 }
+              fn increment() { .count += 1 }
               fn render(): Component {
                 return ```html
                 CONTROLS

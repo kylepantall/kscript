@@ -24,7 +24,7 @@ public class TestHookScopeTests
         var service = new LanguageService();
         var use = code.IndexOf("$sample.key", StringComparison.Ordinal);
         var definition = Assert.Single(service.GetDefinition(analysis, use + 1));
-        Assert.Equal(code.IndexOf("$sample = ", StringComparison.Ordinal), definition.Span.Start);
+        Assert.Equal(code.IndexOf("$sample = ", StringComparison.Ordinal) + 1, definition.Span.Start);
     }
 
     [Fact]

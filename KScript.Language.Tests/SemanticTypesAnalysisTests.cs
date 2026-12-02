@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
         [InlineData("extend string { override fn trim() => 'valid' }\ntype Flexible with [string] { normalize: $value->trim(); pattern: /^valid$/ }", "Flexible", "raw_{$id}")]
         public void LiteralBracesAndOpaqueNormalizersDoNotProduceFalseErrors(string declarations, string type, string raw)
         {
-            AssertClean(WithoutUnused(Code($"{declarations}\nkey: {type} = {raw}\necho $key")));
+            AssertClean(WithoutUnused(Code($"{declarations}\n$key: {type} = {raw}\necho $key")));
         }
 
         [Fact]

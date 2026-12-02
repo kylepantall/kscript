@@ -399,7 +399,7 @@ public sealed class DiagnosticConventionTests
         KScriptException xml = ScriptRunner.Fails("<echo>{ $nope }</echo>");
         Assert.Equal("$nope is not defined. Declare it with <let name=\"nope\" value=\"...\" />.", xml.Message);
         KScriptException code = Assert.Throws<KScriptException>(() => RunCode("echo $nope\n"));
-        Assert.Equal("$nope is not defined. Declare it with nope = ....", code.Message);
+        Assert.Equal("$nope is not defined. Declare it with $nope = ....", code.Message);
 
         Assert.Equal("<llm> needs a prompt: write it inside the element, such as <llm into=\"answer\">What is KScript?</llm>.", ScriptRunner.Fails("<llm into=\"a\"></llm>", "KScript.AI").Message);
         Assert.Equal("llm needs a prompt: write it inside the statement, such as llm(into: answer) \"What is KScript?\".",

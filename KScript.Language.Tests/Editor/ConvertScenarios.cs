@@ -90,7 +90,7 @@ namespace KScript.Language.Tests.Editor
                     Expect.Completes("json", "csv", "html"));
                 yield return Script($"convert-as-type-{spacing}", $"echo $reply->convert(from{colon}json, as{colon}‸)",
                     Expect.Completes("Price"));
-                yield return Script($"convert-as-list-clean-{spacing}", $"rows = $reply->convert(from{colon}json, as{colon}Price[])\necho $rows[0].pri‸ce",
+                yield return Script($"convert-as-list-clean-{spacing}", $"$rows = $reply->convert(from{colon}json, as{colon}Price[])\necho $rows[0].pri‸ce",
                     Expect.ReportsNoErrors());
                 yield return Script($"convert-unknown-format-{spacing}", $"echo $reply->convert(from{colon}jso‸n_x)",
                     Expect.ReportsError());

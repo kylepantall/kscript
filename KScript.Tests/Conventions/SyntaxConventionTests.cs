@@ -91,6 +91,8 @@ public class SyntaxConventionTests
             skip = DiagnosticCodes.QuoteText;
             // A template isn't a script until it is filled in: read it with its {{#if}} lines dropped and a word in
             // each {{ placeholder }}, which keeps the code around them readable.
+            // The --- make header says how the template is filled in; it isn't code. Blank lines keep the numbering.
+            text = Regex.Replace(text, @"\A--- make\r?\n.*?\n---\r?\n", m => new string('\n', m.Value.Count(c => c == '\n')), RegexOptions.Singleline);
             text = Regex.Replace(text, @"\{\{\s*[#/][^}]*\}\}", string.Empty);
             // {{ pascal }} is where a type's name goes, so its word is a type's name.
             text = Regex.Replace(text, @"\{\{\s*pascal\s*\}\}", "X");

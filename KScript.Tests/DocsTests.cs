@@ -1422,7 +1422,7 @@ public sealed class DocsTests
 
         // Headings, the table of contents and cross references carry both names; the page shows the reader's.
         Assert.Contains("<span class=\"f-xml\"><code>&lt;break&gt;</code></span><span class=\"f-ks\"><code>break</code></span>", core.Body);
-        Assert.Contains("<span class=\"f-xml\"><code>&lt;let&gt;</code></span><span class=\"f-ks\"><code>name = value</code></span>", core.Body);
+        Assert.Contains("<span class=\"f-xml\"><code>&lt;let&gt;</code></span><span class=\"f-ks\"><code>$name = value</code></span>", core.Body);
         Assert.Contains("<span class=\"f-xml\"><code>&lt;for&gt;</code></span><span class=\"f-ks\"><code>for item in list</code></span>", core.Body);
         Assert.Contains("<h2 id=\"elements\"><span class=\"f-xml\">Elements</span><span class=\"f-ks\">Statements</span></h2>", core.Body);
         Assert.Contains("A loop: <code>break</code> and <code>continue</code> work inside.", core.Body);

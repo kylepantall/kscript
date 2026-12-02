@@ -104,7 +104,7 @@ namespace KScript.Language.Tests
         }
     
         [Theory]
-        [InlineData("@boards.mo‸ve('a', 1)\n", "$x: number = 0)\n```\n\nImported as boards from lib/boards.kscript")]
+        [InlineData("@boards.mo‸ve('a', 1)\n", "x: number = 0)\n```\n\nImported as boards from lib/boards.kscript")]
         [InlineData("$note = @boards.find_n‸ote('a', 1)\necho $note\n", "Finds one of the owner's notes.\n\nImported as boards from lib/boards.kscript")]
         public void HoverOnAnImportedFunctionNamesItsSourceOnce(string body, string ending)
         {

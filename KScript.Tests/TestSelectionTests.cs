@@ -80,7 +80,7 @@ public sealed class TestSelectionTests : IDisposable
         Assert.Equal(new[] { "waves" }, Ran(Test().Out));
 
         // A field is part of the type: every test that used User runs.
-        Edit("types/user.kscript", "  name: string\n", "  name: string\n  $age: int = 0\n");
+        Edit("types/user.kscript", "  name: string\n", "  name: string\n  age: int = 0\n");
         Assert.Equal(new[] { "greets", "waves" }, Ran(Test().Out));
 
         Edit("services/billing.kscript", "* 2", "* 2 + 0");
@@ -216,7 +216,7 @@ public sealed class TestSelectionTests : IDisposable
     private void Git(params string[] args)
     {
         var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = site.Root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (string a in new[] { "-c", "$user.email=test@example.com", "-c", "$user.name=test", "-c", "$commit.gpgsign=false" }.Concat(args)) start.ArgumentList.Add(a);
+        foreach (string a in new[] { "-c", "user.email=test@example.com", "-c", "user.name=test", "-c", "commit.gpgsign=false" }.Concat(args)) start.ArgumentList.Add(a);
         using var git = System.Diagnostics.Process.Start(start)!;
         git.StandardOutput.ReadToEnd();
         string error = git.StandardError.ReadToEnd();

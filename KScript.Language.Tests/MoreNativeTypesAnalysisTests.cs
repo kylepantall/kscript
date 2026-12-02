@@ -85,8 +85,8 @@ namespace KScript.Language.Tests
             Assert.Equal(-1, Lexer.UrlEnd("ahttps://x.com", 1, 14));
             Assert.Equal(-1, Lexer.UrlEnd("https:///x", 0, 10));
             Assert.Equal(19, Lexer.UrlEnd("https://example.com.", 0, 20));
-            Assert.True(Lexer.AfterUrlScheme("$x = https://a.b", 10));
-            Assert.False(Lexer.AfterUrlScheme("$x = 1 // c", 6));
+            Assert.True(Lexer.AfterUrlScheme("x = https://a.b", 10));
+            Assert.False(Lexer.AfterUrlScheme("x = 1 // c", 6));
         }
 
         private static string TempProject(params (string Path, string Text)[] files)

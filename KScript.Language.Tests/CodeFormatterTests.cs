@@ -271,7 +271,7 @@ namespace KScript.Language.Tests
                 "$f = (t) => $t",
                 "if $x > 1 {",
                 "  echo $x // big",
-                "}"), Fmt("x=add(1 ,2)\n$m = {a:1,b:[1,2]}\n$f = (t)=>$t\nif $x > 1{\n  echo $x// big\n}\n"));
+                "}"), Fmt("$x=add(1 ,2)\n$m = {a:1,b:[1,2]}\n$f = (t)=>$t\nif $x > 1{\n  echo $x// big\n}\n"));
         }
 
         [Fact]
@@ -282,7 +282,7 @@ namespace KScript.Language.Tests
                 "$hour %%= 24",
                 "$total += 1",
                 "$name ??= 'guest'",
-                "$same = $a == $b"), Fmt("$seconds~/=60\n$hour%%=24\n$total+=1\n$name??='guest'\nsame=$a == $b\n"));
+                "$same = $a == $b"), Fmt("$seconds~/=60\n$hour%%=24\n$total+=1\n$name??='guest'\n$same=$a == $b\n"));
         }
 
         [Fact]
@@ -386,7 +386,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void JoinsAFunctionSignatureAndTypeAnnotationsWithoutChangingTheirMeaning()
         {
-            string expected = Lines("fn greet(): string(min: 1) {", "  who: string(min: 1) = 'hello'", "  return $who", "}",
+            string expected = Lines("fn greet(): string(min: 1) {", "  $who: string(min: 1) = 'hello'", "  return $who", "}",
                 "type Person {", "  names: string(min: 1)[](max: 5)", "}", "enum Size { small, large }");
             string spaced = expected.Replace("greet(", "greet (").Replace("string(", "string (").Replace("[](", "[] (");
             Assert.Equal(expected, Fmt(spaced));
@@ -472,7 +472,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void OffAndOnCommentsKeepARegion()
         {
-            string input = "a=1\n// kscript-fmt: off\n$b   =   2\nif yes {   echo 1 }\n// kscript-fmt: on\nc=3\n";
+            string input = "$a=1\n// kscript-fmt: off\n$b   =   2\nif yes {   echo 1 }\n// kscript-fmt: on\n$c=3\n";
             Assert.Equal(Lines(
                 "$a = 1",
                 "// kscript-fmt: off",
@@ -485,7 +485,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void OffRegionEndsWithItsBlock()
         {
-            string input = "if yes {\n// kscript-fmt: off\n$b   =   2\n}\nc=3\n";
+            string input = "if yes {\n// kscript-fmt: off\n$b   =   2\n}\n$c=3\n";
             string output = Fmt(input);
             Assert.Contains("\n$b   =   2\n", output);
             Assert.EndsWith("}\n$c = 3\n", output);
@@ -494,7 +494,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void IgnoreCommentKeepsTheNextStatement()
         {
-            string input = "// kscript-fmt-ignore\n$grid = [1,0,\n        0,1]\nx=1\n";
+            string input = "// kscript-fmt-ignore\n$grid = [1,0,\n        0,1]\n$x=1\n";
             Assert.Equal(Lines(
                 "// kscript-fmt-ignore",
                 "$grid = [1,0,",
@@ -524,7 +524,7 @@ namespace KScript.Language.Tests
             Assert.False(CodeMeaning.Same(CodeParser.Parse("$x = a b\n"), CodeParser.Parse("$x = ab\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("$a = 1\n$b = 2\n"), CodeParser.Parse("$a = 1\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("// one\n"), CodeParser.Parse("// two\n"), out _));
-            Assert.True(CodeMeaning.Same(CodeParser.Parse("x=add(1 ,2)\n\n"), CodeParser.Parse("$x = add(1, 2)\n"), out _));
+            Assert.True(CodeMeaning.Same(CodeParser.Parse("$x=add(1 ,2)\n\n"), CodeParser.Parse("$x = add(1, 2)\n"), out _));
         }
 
         [Fact]
@@ -550,9 +550,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void IgnoreCommentSkipsBlankLinesAndComments()
         {
-            string input = "// kscript-fmt-ignore\n\n// why\n$grid = [1,0]\nx=1\n";
+            string input = "// kscript-fmt-ignore\n\n// why\n$grid = [1,0]\n$x=1\n";
             Assert.Equal("// kscript-fmt-ignore\n\n// why\n$grid = [1,0]\n$x = 1\n", Fmt(input));
-            Assert.Equal("$x = 1\n// kscript-fmt-ignore\n", Fmt("x=1\n// kscript-fmt-ignore\n"));
+            Assert.Equal("$x = 1\n// kscript-fmt-ignore\n", Fmt("$x=1\n// kscript-fmt-ignore\n"));
             Assert.Equal("// kscript-fmt-ignore\n\n$grid = [1,0]\n", Fmt("// kscript-fmt-ignore\n   \n$grid = [1,0]\n"));
         }
 
@@ -579,8 +579,8 @@ namespace KScript.Language.Tests
             CodeFormatter.Tamper = t => t.Contains("$x = 1") ? t.Replace("1", "2") : t;
             try
             {
-                FormatResult result = Formatter.Format("x=1\n", "test.kscript");
-                Assert.Equal("x=1\n", result.Text);
+                FormatResult result = Formatter.Format("$x=1\n", "test.kscript");
+                Assert.Equal("$x=1\n", result.Text);
                 Assert.Equal("only partly formatted: the full rules would change what it does (text changed at line 1). Please report it.", result.Warning);
             }
             finally

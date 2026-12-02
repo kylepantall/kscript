@@ -62,7 +62,7 @@ namespace KScript.Language.Tests
         public void Event_data_takes_the_type_of_what_the_matching_emit_sends()
         {
             Write("NoteCard", "<button @on-click(@emit_event('note-deleted', data: 42))>Delete</button>");
-            var board = Write("Board", "<span hidden @on-event(deleted_id = $event.data) event-name=\"note-deleted\"></span>");
+            var board = Write("Board", "<span hidden @on-event($deleted_id = $event.data) event-name=\"note-deleted\"></span>");
 
             TestHelpers.AssertClean(board.Analysis);
             string data = Hover(board, "$event.data", "$event.".Length + 1);
@@ -75,7 +75,7 @@ namespace KScript.Language.Tests
         {
             Write("NoteCard", "<button @on-click(@emit_event('note-deleted', 'first'))>Delete</button>");
             var board = Write("Board", """
-                <span hidden @on-event(title = $event.data) event-name="note-deleted"></span>
+                <span hidden @on-event($title = $event.data) event-name="note-deleted"></span>
                 <button @on-click(@emit_event('note-deleted', data: 'again'))>Again</button>
                 """);
 
@@ -88,7 +88,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Event_data_says_when_nothing_emits_the_event()
         {
-            var board = Write("Board", "<span hidden @on-event(title = $event.data) event-name=\"nobody-sends-this\"></span>");
+            var board = Write("Board", "<span hidden @on-event($title = $event.data) event-name=\"nobody-sends-this\"></span>");
 
             string data = Hover(board, "$event.data", "$event.".Length + 1);
             Assert.Contains("No @emit_event call for 'nobody-sends-this' was found", data);
@@ -98,7 +98,7 @@ namespace KScript.Language.Tests
         public void An_emit_without_data_gives_null()
         {
             Write("NoteCard", "<button @on-click(@emit_event('note-deleted'))>Delete</button>");
-            var board = Write("Board", "<span hidden @on-event(title = $event.data ?? $event.name) event-name=\"note-deleted\"></span>");
+            var board = Write("Board", "<span hidden @on-event($title = $event.data ?? $event.name) event-name=\"note-deleted\"></span>");
 
             Assert.Contains(".data: null", Hover(board, "$event.data", "$event.".Length + 1));
             Assert.Contains(".name: string", Hover(board, "$event.name", "$event.".Length + 1));
@@ -107,7 +107,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Hovering_event_shows_its_type_and_fields_without_losing_words()
         {
-            var board = Write("Board", "<button @on-click(title = $event.key)>Go</button>");
+            var board = Write("Board", "<button @on-click($title = $event.key)>Go</button>");
 
             string hover = Hover(board, "$event.key", 1);
             Assert.Contains("built-in $event: event", hover);
@@ -122,9 +122,9 @@ namespace KScript.Language.Tests
         public void Each_handler_offers_only_the_fields_its_event_has()
         {
             var board = Write("Board", """
-                <ul @on-sort(moved = $event.order)><li sort-item="a">a</li></ul>
-                <button @on-click(title = $event.key)>Go</button>
-                <span hidden @on-event(title = $event.source)></span>
+                <ul @on-sort($moved = $event.order)><li sort-item="a">a</li></ul>
+                <button @on-click($title = $event.key)>Go</button>
+                <span hidden @on-event($title = $event.source)></span>
                 """);
 
             List<string> sort = FieldsAfter(board, "$moved = $event.");
@@ -138,14 +138,14 @@ namespace KScript.Language.Tests
             Assert.DoesNotContain("order", click);
             Assert.DoesNotContain("data", click);
 
-            Assert.Contains("data", FieldsAfter(board, "@on-event(title = $event."));
+            Assert.Contains("data", FieldsAfter(board, "@on-event($title = $event."));
         }
 
         [Theory]
-        [InlineData("@on-click(title = $event.value) @on-drop(title = $event.drag_value)")]
-        [InlineData("@on-dblclick(title = 'x') @on-drop(title = $event.drag_value)")]
-        [InlineData("@on-drop(title = $event.drag_value) @on-click(title = $event.value)")]
-        [InlineData("@on-click(title = $event.key) @on-dragend(title = \"{$event.vx}\") @on-sort(moved = $event.order)")]
+        [InlineData("@on-click($title = $event.value) @on-drop($title = $event.drag_value)")]
+        [InlineData("@on-dblclick($title = 'x') @on-drop($title = $event.drag_value)")]
+        [InlineData("@on-drop($title = $event.drag_value) @on-click($title = $event.value)")]
+        [InlineData("@on-click($title = $event.key) @on-dragend($title = \"{$event.vx}\") @on-sort($moved = $event.order)")]
         public void Each_handler_on_a_tag_gets_its_own_event(string handlers)
         {
             // #205: the second handler's $event was typed as the first one's.
@@ -158,30 +158,30 @@ namespace KScript.Language.Tests
         {
             // #205: the second handler on a tag was checked against the first handler's $event.
             var board = Write("Board", """
-                <div @on-click(title = $event.value) @on-drop(title = $event.drag_value)>a</div>
-                <div @on-dblclick(title = 'x') @on-drop(title = $event.drag_value)>b</div>
-                <div @on-click(title = $event.key) @on-dragend(title = $event.z)>c</div>
-                <div @on-click(title = $event.key) @on-event(title = $event.source) event-name="x"></div>
-                <ul @on-click(title = $event.key) @on-sort(moved = $event.order)><li sort-item="a">a</li></ul>
+                <div @on-click($title = $event.value) @on-drop($title = $event.drag_value)>a</div>
+                <div @on-dblclick($title = 'x') @on-drop($title = $event.drag_value)>b</div>
+                <div @on-click($title = $event.key) @on-dragend($title = $event.z)>c</div>
+                <div @on-click($title = $event.key) @on-event($title = $event.source) event-name="x"></div>
+                <ul @on-click($title = $event.key) @on-sort($moved = $event.order)><li sort-item="a">a</li></ul>
                 """);
 
             Assert.DoesNotContain(board.Analysis.Diagnostics, d => d.Code == "KS5010");
-            Assert.Contains("drag_value", FieldsAfter(board, "@on-drop(title = $event."));
-            Assert.DoesNotContain("drag_value", FieldsAfter(board, "@on-click(title = $event."));
+            Assert.Contains("drag_value", FieldsAfter(board, "@on-drop($title = $event."));
+            Assert.DoesNotContain("drag_value", FieldsAfter(board, "@on-click($title = $event."));
             Assert.Contains("order", FieldsAfter(board, "$moved = $event."));
         }
 
         [Fact]
         public void A_handler_field_from_the_wrong_handler_on_the_same_tag_is_still_reported()
         {
-            var board = Write("Board", "<div @on-drop(title = $event.drag_value) @on-click(title = $event.drag_value)>a</div>");
+            var board = Write("Board", "<div @on-drop($title = $event.drag_value) @on-click($title = $event.drag_value)>a</div>");
             Assert.Single(board.Analysis.Diagnostics, d => d.Message.StartsWith("event has no field 'drag_value'", StringComparison.Ordinal));
         }
 
         [Fact]
         public void A_field_the_event_does_not_have_is_reported()
         {
-            var board = Write("Board", "<button @on-click(title = $event.dta)>Go</button>");
+            var board = Write("Board", "<button @on-click($title = $event.dta)>Go</button>");
             Assert.Contains(board.Analysis.Diagnostics, d => d.Message.StartsWith("event has no field 'dta'", StringComparison.Ordinal));
         }
 

@@ -29,7 +29,7 @@ namespace KScript.Language.Tests.Editor
         private static EditorScenario Script(string id, string body, EditorCheck check) => new EditorScenario(id, File, null, Prices + body + "\n", check);
 
         /// <summary>A block function in ->map(), with the caret marked inside its body.</summary>
-        private static string InMap(string head, string body) => $"with_tax = $prices->map({head}\n  {body}\n  return $taxed\n}})\necho $with_tax";
+        private static string InMap(string head, string body) => $"$with_tax = $prices->map({head}\n  {body}\n  return $taxed\n}})\necho $with_tax";
 
         public static IEnumerable<EditorScenario> All()
         {
@@ -44,7 +44,7 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-local-variable", InMap(head, "$taxed = $price * 1.2\n  echo $tax‸ed"), Hovers("$taxed: number"));
                 yield return Script($"{id}-error-inside", InMap(head, "$taxed = $price * 1.2\n  echo $nope‸"), Reports("KS4001", DiagnosticSeverity.Error));
                 yield return Script($"{id}-parameter-count",
-                    $"total = $prices->reduce({head}‸\n  return $price\n}}, 0)\necho $total",
+                    $"$total = $prices->reduce({head}‸\n  return $price\n}}, 0)\necho $total",
                     Reports("KS5005", DiagnosticSeverity.Error, "so it needs at least 2, but this one takes 1 parameter."));
             }
 

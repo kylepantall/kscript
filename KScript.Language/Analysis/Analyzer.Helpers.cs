@@ -253,7 +253,7 @@ namespace KScript.Language.Analysis
             }
             string message = isWrite
                 ? (IsCode
-                    ? $"${name} is not defined, so it can't be updated. Give it a starting value first: {name} = ..."
+                    ? $"${name} is not defined, so it can't be updated. Give it a starting value first: ${name} = ..."
                     : $"${name} is not defined. Declare it first with <let name=\"{name}\" ... />.")
                 : $"${name} is not defined." + (suggestion != null ? $" Did you mean ${suggestion}?" : string.Empty);
             Report(span, DiagnosticSeverity.Error, isWrite ? DiagnosticCodes.SetUndeclared : DiagnosticCodes.UndefinedVariable, message,

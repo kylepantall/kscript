@@ -16,8 +16,8 @@ public class ConstructorTests
             x: number,
             y: number = 2,
           }) {
-            sum = $x + $y
-            label = "({$x}, {$y})"
+            .sum = $x + $y
+            .label = "({$x}, {$y})"
           }
 
           sum: number
@@ -74,13 +74,13 @@ public class ConstructorTests
             }
             type Logged {
               construct({ id: int }) {
-                trail = $trail->push('logged')
+                .trail = .trail->push('logged')
               }
               trail: string[]
             }
             type Entry with [Named, Logged] {
               construct({ note: string = 'none' }) {
-                trail = $trail->push('entry')
+                .trail = .trail->push('entry')
               }
             }
             $e = Entry(name: 'a', id: 1)
@@ -126,7 +126,7 @@ public class ConstructorTests
             title: string,
             open: bool = false,
           }) {
-            heading = $title->upper()
+            .heading = $title->upper()
           }
 
           heading: string

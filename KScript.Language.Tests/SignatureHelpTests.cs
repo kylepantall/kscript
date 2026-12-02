@@ -26,7 +26,7 @@ namespace KScript.Language.Tests
         [InlineData("$t = 'a'\necho $t->replace(‸)", "old")]
         [InlineData("$t = 'a'\necho $t->replace(new: ‸)", "new")]
         [InlineData("echo @round(3.14, ‸)", "digits?")]
-        [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(greeting: 'Yo', ‸)", "$greeting = 'Hi'")]
+        [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(greeting: 'Yo', ‸)", "greeting = 'Hi'")]
         [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(‸)", "who")]
         public void CallsHighlightTheArgumentBeingWritten(string code, string active) => Assert.Equal(active, ActiveLabel(Help(code)));
 

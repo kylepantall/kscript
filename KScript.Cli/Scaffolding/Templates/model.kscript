@@ -15,7 +15,7 @@ example: kscript make model User --fields "name: string, email: email, password:
 example: kscript make model BlogPost --fields "title: string, body: string, published: bool = false" --soft-deletes
 example: kscript make model Note --fields "title: string, body: string" --component
 example: kscript make model Post --fields "title: string, body: string" --timestamps --all
-$checks: fields=fields
+checks: fields=fields
 to: {{ paths.models }}/{{ dir }}{{ kebab }}{{ ext }}
 hint: Import it with import "{{ paths.models }}/{{ dir }}{{ kebab }}{{ ext }}", make its table with $db->create_table({{ pascal }}), then query it: {{ pascal }}->where(...)->get()
 ---

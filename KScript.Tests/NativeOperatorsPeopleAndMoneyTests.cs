@@ -50,8 +50,8 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("'KWD 1.5'", "KWD 1.500")]
     public void MoneyIsReadAndTidied(string value, string expected)
     {
-        Assert.Equal(expected, Code($"x: money = {value}\necho $x"));
-        Assert.Equal("money", Code($"x: money = {value}\necho $x->type()"));
+        Assert.Equal(expected, Code($"$x: money = {value}\necho $x"));
+        Assert.Equal("money", Code($"$x: money = {value}\necho $x->type()"));
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("''", "it is empty")]
     public void MoneyOfTheWrongFormFails(string value, string message)
     {
-        string error = Fails($"x: money = {value}\necho $x");
+        string error = Fails($"$x: money = {value}\necho $x");
         Assert.Contains("needs a money", error);
         Assert.Contains(message, error);
     }
@@ -91,9 +91,9 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("'GBP 100'", "allocate([1, 0])", "GBP 100.00, GBP 0.00")]
     public void SplittingKeepsEveryPenny(string value, string call, string expected)
     {
-        Assert.Equal(expected, Code($"x: money = {value}\necho $x->{call}"));
-        Assert.Equal(Code($"x: money = {value}\necho $x"),
-            Code($"x: money = {value}\nparts = $x->{call}\ntotal = $parts[0]\nfor p in $parts->slice(1) {{ total = $total + $p }}\necho $total"));
+        Assert.Equal(expected, Code($"$x: money = {value}\necho $x->{call}"));
+        Assert.Equal(Code($"$x: money = {value}\necho $x"),
+            Code($"$x: money = {value}\n$parts = $x->{call}\n$total = $parts[0]\nfor p in $parts->slice(1) {{ $total = $total + $p }}\necho $total"));
     }
 
     [Theory]
@@ -104,7 +104,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("allocate([1, -1])", "numbers of 0 or more")]
     public void SplittingNeedsSensibleParts(string call, string message)
     {
-        Assert.Contains(message, Fails($"x: money = 'GBP 10'\necho $x->{call}"));
+        Assert.Contains(message, Fails($"$x: money = 'GBP 10'\necho $x->{call}"));
     }
 
     // ---- money: operators ------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("($a * 2)->type()", "money")]
     public void MoneyDoesArithmeticInOneCurrency(string expression, string expected)
     {
-        Assert.Equal(expected, Code($"a: money = 'GBP 9.50'\nb: money = 'GBP 0.50'\necho {expression}"));
+        Assert.Equal(expected, Code($"$a: money = 'GBP 9.50'\n$b: money = 'GBP 0.50'\necho {expression}"));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("$a < $u", "Can't compare GBP 9.50 and USD 1.00")]
     public void MixingCurrenciesIsAnError(string expression, string message)
     {
-        Assert.Contains(message, Fails($"a: money = 'GBP 9.50'\nu: money = 'USD 1'\necho {expression}"));
+        Assert.Contains(message, Fails($"$a: money = 'GBP 9.50'\n$u: money = 'USD 1'\necho {expression}"));
     }
 
     [Theory]
@@ -154,7 +154,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("$a / ($a - $a)", "Division by zero")]
     public void OperatorsMoneyDoesNotTakeAreErrors(string expression, string message)
     {
-        Assert.Contains(message, Fails($"a: money = 'GBP 9.50'\necho {expression}"));
+        Assert.Contains(message, Fails($"$a: money = 'GBP 9.50'\necho {expression}"));
     }
 
     [Theory]
@@ -169,7 +169,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("[$a, $b, -$b]->sort()", "GBP -0.50, GBP 0.50, GBP 9.50")]
     public void MoneyComparesInOneCurrency(string expression, string expected)
     {
-        Assert.Equal(expected, Code($"a: money = 'GBP 9.50'\nb: money = 'GBP 0.50'\necho {expression}"));
+        Assert.Equal(expected, Code($"$a: money = 'GBP 9.50'\n$b: money = 'GBP 0.50'\necho {expression}"));
     }
 
     [Theory]
@@ -179,8 +179,8 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("'GBP -3'", "yes")]
     public void ZeroMoneyIsFalse(string value, string expected)
     {
-        Assert.Equal(expected, Code($"x: money = {value}\necho $x ? 'yes' : 'no'"));
-        Assert.Equal(expected == "no" ? "true" : "false", Code($"x: money = {value}\necho not $x"));
+        Assert.Equal(expected, Code($"$x: money = {value}\necho $x ? 'yes' : 'no'"));
+        Assert.Equal(expected == "no" ? "true" : "false", Code($"$x: money = {value}\necho not $x"));
     }
 
     [Fact]
@@ -215,13 +215,13 @@ public class NativeOperatorsPeopleAndMoneyTests
     public void TypesWithoutOperatorsSayWhat(string type, string value)
     {
         string name = char.ToUpperInvariant(type[0]) + type[1..];
-        Assert.Contains($"{name} values have no '+'", Fails($"x: {type} = {value}\necho $x + 1"));
-        Assert.Contains($"{name} values have no '*'", Fails($"x: {type} = {value}\necho $x * 2"));
+        Assert.Contains($"{name} values have no '+'", Fails($"$x: {type} = {value}\necho $x + 1"));
+        Assert.Contains($"{name} values have no '*'", Fails($"$x: {type} = {value}\necho $x * 2"));
         Assert.Empty(NativeTypes.Get(type).Operators);
         Assert.Null(NativeTypes.Get(type).Falsy);
-        Assert.Contains("can't be walked", Fails($"x: {type} = {value}\nfor c in $x {{ echo $c }}"));
+        Assert.Contains("can't be walked", Fails($"$x: {type} = {value}\nfor c in $x {{ echo $c }}"));
         // Every value is true: no zero.
-        Assert.Equal("yes", Code($"x: {type} = {value}\necho $x ? 'yes' : 'no'"));
+        Assert.Equal("yes", Code($"$x: {type} = {value}\necho $x ? 'yes' : 'no'"));
     }
 
     [Theory]
@@ -230,7 +230,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("locale", "'en-GB'", "'en'", "false true")]
     public void CodesSortAlphabetically(string type, string a, string b, string expected)
     {
-        Assert.Equal(expected, Code($"a: {type} = {a}\nb: {type} = {b}\necho \"{{ $a < $b }} {{ $a > $b }}\""));
+        Assert.Equal(expected, Code($"$a: {type} = {a}\n$b: {type} = {b}\necho \"{{ $a < $b }} {{ $a > $b }}\""));
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     public void NumbersHaveNoOrder(string type, string a, string b)
     {
         string name = char.ToUpperInvariant(type[0]) + type[1..];
-        Assert.Contains($"{name} values have no order", Fails($"a: {type} = {a}\nb: {type} = {b}\necho $a < $b"));
+        Assert.Contains($"{name} values have no order", Fails($"$a: {type} = {a}\n$b: {type} = {b}\necho $a < $b"));
     }
 
     [Theory]
@@ -259,7 +259,7 @@ public class NativeOperatorsPeopleAndMoneyTests
     [InlineData("card", "'4242-4242-4242-4242'", "'4242424242424242'", "'5555555555554444'")]
     public void EqualityIsByTheTidiedValue(string type, string value, string same, string other)
     {
-        Assert.Equal("true false", Code($"x: {type} = {value}\necho \"{{ $x == {same} }} {{ $x == {other} }}\""));
+        Assert.Equal("true false", Code($"$x: {type} = {value}\necho \"{{ $x == {same} }} {{ $x == {other} }}\""));
     }
 
     [Fact]

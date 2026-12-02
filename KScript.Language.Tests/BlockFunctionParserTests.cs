@@ -25,7 +25,7 @@ namespace KScript.Language.Tests
         [InlineData("fn(price)\t{")]
         public void TheBlockIsHeldByItsStatementWithItsStatements(string head)
         {
-            string source = $"with_tax = $prices->map({head}\n  taxed = $price * 1.2\n  return $taxed\n}})\necho $with_tax";
+            string source = $"$with_tax = $prices->map({head}\n  taxed = $price * 1.2\n  return $taxed\n}})\necho $with_tax";
             MarkupDocument doc = Code(source);
             MarkupElement statement = doc.RootElements.Single().ChildElements.First();
             MarkupElement block = Assert.Single(statement.FunctionBlocks);
