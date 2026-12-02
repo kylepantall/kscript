@@ -777,6 +777,8 @@ namespace KScript.LanguageServer
             {
                 foreach (CodeLens lens in service.GetCodeLenses(a))
                 {
+                    // The debugger runs a file and puts breakpoints on its lines: a new, unsaved script has none yet.
+                    if (lens.Command == LanguageService.DebugCommand && doc.Path == null) continue;
                     JsonArray arguments = new JsonArray(JsonValue.Create(doc.Uri));
                     if (lens.Target is TextSpan target)
                     {

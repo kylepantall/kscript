@@ -23,6 +23,17 @@ const { runTests } = require('@vscode/test-electron');
   fs.writeFileSync(path.join(workspace, 'stops here.kscript'), "import KScript.IO\n@files('missing folder')\n");
   fs.writeFileSync(path.join(workspace, 'cart.test.kscript'),
     "test(name: \"starts empty\") {\n  expect(0, equals: 0)\n}\ntest(name: \"fails\") {\n  expect(1, equals: 2)\n}\n");
+  // A script for the debugger: a breakpoint goes on line 6, the call into describe().
+  fs.writeFileSync(path.join(workspace, 'debugging.kscript'), [
+    'fn describe(item: string) {',
+    '  size = $item->count()',
+    "  return \"{$item}: {$size} letters\"",
+    '}',
+    "items = ['tea', 'cake']",
+    'label = @describe($items[0])',
+    'echo $label',
+    '',
+  ].join('\n'));
   for (const folder of ['tools', 'lib']) {
     fs.cpSync(path.join(__dirname, '../fixtures/diagnostics', folder), path.join(workspace, folder), { recursive: true });
   }

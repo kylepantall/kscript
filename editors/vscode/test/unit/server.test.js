@@ -87,14 +87,14 @@ test('the manifest is consistent', () => {
       assert.match(ignore, new RegExp('^!' + path.dirname(icon).replace('./', '') + '/\\*\\*$', 'm'), `${icon} is packaged`);
     }
   }
-  const used = ['extension.js', 'src/commands.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')).join('\n');
+  const used = ['extension.js', 'src/commands.js', 'src/debug.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')).join('\n');
   for (const c of pkg.contributes.commands) {
     assert.ok(used.includes(`'${c.command}'`), `${c.command} is registered`);
   }
   // Every command a menu, key or the language server's lenses use is one the extension contributes.
   const contributed = new Set(pkg.contributes.commands.map((c) => c.command));
   const menus = Object.values(pkg.contributes.menus).flat().map((m) => m.command);
-  for (const id of [...menus, ...pkg.contributes.keybindings.map((k) => k.command), 'kscript.run', 'kscript.runTest', 'kscript.runTestsInFile']) {
+  for (const id of [...menus, ...pkg.contributes.keybindings.map((k) => k.command), 'kscript.run', 'kscript.debug', 'kscript.runTest', 'kscript.runTestsInFile']) {
     assert.ok(contributed.has(id), `${id} is contributed`);
   }
   assert.deepStrictEqual(pkg.contributes.problemMatchers.map((m) => m.name), ['kscript-check']);

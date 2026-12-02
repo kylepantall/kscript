@@ -669,7 +669,10 @@ namespace KScript.Language.Tests
 
             const string uri = "file:///work/hello.kscript";
             OpenAs("kscript-code", "// Says hello\n$name = 'Joan'\necho \"Hello $name\"\n", uri);
-            JsonObject lens = Assert.Single(Request("textDocument/codeLens", Doc(uri))["result"].AsArray()).AsObject();
+            JsonArray lenses = Request("textDocument/codeLens", Doc(uri))["result"].AsArray();
+            Assert.Equal(new[] { "▶ Run", "Debug" }, lenses.Select(l => l["command"]["title"].GetValue<string>()));
+            Assert.Equal("kscript.debug", lenses[1]["command"]["command"].GetValue<string>());
+            JsonObject lens = lenses[0].AsObject();
             Assert.Equal("▶ Run", lens["command"]["title"].GetValue<string>());
             Assert.Equal("kscript.run", lens["command"]["command"].GetValue<string>());
             Assert.Equal(uri, Assert.Single(lens["command"]["arguments"].AsArray()).GetValue<string>());
