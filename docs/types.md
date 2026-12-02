@@ -147,7 +147,7 @@ echo "{ $pay } { $pay.brand }"
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
 | `json` | Text that holds valid JSON. | | `->convert(from: json)` |
-| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->cells(row?, column?, header?, as?)`, `->save(path)` |
+| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->cells()` with `row:` or `rows`, `column:` or `columns`, `header?`, `as?`, `->save(path)` |
 
 ### People and places
 
@@ -463,14 +463,17 @@ echo $prices.headers // ['fruit', 'price']: the first line names the columns
 
 ### Reading cells
 
-`->cells()` reads every cell of the csv, and `row:` and `column:` narrow it down. Rows count from 0 (-1 is the last), and a column is named by its header or counted from 0:
+`->cells()` reads the cells of the csv. On its own, or with the `rows` flag, it gives every row; with `columns`, every column. `row:` picks one row and `column:` one column. Rows count from 0 (-1 is the last), and a column is named by its header or counted from 0:
 
 ```kscript
 echo $prices->cells() // [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]: every row
+echo $prices->cells(columns) // { fruit: ['apple', 'plum'], price: [3, 5] }: every column, by its header
 echo $prices->cells(row: 0).fruit // 'apple': the header line names each row's keys
 echo $prices->cells(column: 'price') // [3, 5]: the cells under the price header
 echo $prices->cells(row: 1, column: 'price') // 5: where plum's row meets the price column
 ```
+
+`row:` and `rows` are one choice, and so are `column:` and `columns`: giving both of a pair is an error. One from each pair works together: `->cells(rows, column: 'price')` is every row's price, the same as `->cells(column: 'price')`. A one row and every column can't go together, because a row's cells are already one a column, so `->cells(row: 0, columns)` is an error that says to use `->cells(row: 0)`.
 
 Cells written as numbers come out as numbers, so they add up straight away. Other cells are text, and so are codes such as `007`, whose leading zero would be lost.
 
@@ -497,7 +500,11 @@ const numbers = ```csv
 
 echo $numbers->cells(row: 0) // [-903, -642, -518, -585, 446]: spaces split the numbers
 echo $numbers->cells(row: -1)->sum() // 1545: the last row, 692 + 853
+echo $numbers->cells(column: 2) // [-518]: the third number of each row long enough to have one
+echo $numbers->cells(columns) // [[-903, 692], [-642, 853], [-518], [-585], [446]]
 ````
+
+Without a header, a column skips the rows too short to reach it, so `column: 2` gives the third number of every row that has one, and `columns` gives shorter lists for the later columns. A column no row reaches is an error. Under a header every row has every column, so a short row there is an error.
 
 Give `as:` a type and the result is checked and turned into it. Rows become records of the type, with their cells turned into its field types:
 

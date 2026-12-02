@@ -344,7 +344,7 @@ namespace KScript.Language.Analysis
         /// hovers and suggestions show it formatted. Models, types, jobs and errors all describe themselves this way.
         /// </summary>
         internal static string DeclarationDescription(string description, string code) =>
-            (description != null ? description + "\n\n" : string.Empty) + "```kscript\n" + code + "\n```";
+            (description != null ? description + "\n\n" : string.Empty) + KScript.Syntax.Text.MarkdownFence.Wrap("kscript", code);
 
         /// <summary>The description read as a doc comment (summary, @param, @returns, @example, @deprecated), or null.</summary>
         public DocComment Doc => DocComment.Parse(Description);

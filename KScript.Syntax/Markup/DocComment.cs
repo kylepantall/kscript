@@ -379,7 +379,7 @@ namespace KScript.Syntax.Markup
             if (errors.Length > 0) Block(errors);
             foreach (string example in examples)
             {
-                Block("**Example**\n```kscript-code\n" + example + "\n```");
+                Block("**Example**\n" + KScript.Syntax.Text.MarkdownFence.Wrap("kscript-code", example));
             }
             if (prefer.Count > 0)
             {

@@ -478,16 +478,16 @@ namespace KScript.Language.Features
                 bool markup = text.StartsWith('<');
                 if (markup && IsPageMarkup(text))
                 {
-                    return "```html\n" + text + "\n```";
+                    return MarkdownFence.Wrap("html", text);
                 }
                 if (!markup && IsStylesheet(text))
                 {
-                    return "```kscript-css\n" + text + "\n```";
+                    return MarkdownFence.Wrap("kscript-css", text);
                 }
                 string shown = markup ? (asCode ? ExampleAsCode(text) : text)
                     : asCode ? Tidy(StatementLike(text) ? text : "echo " + text)
                     : "<echo>{ " + text.Replace("&", "&amp;").Replace("<", "&lt;") + " }</echo>";
-                return shown == null ? null : "```" + (asCode ? CodeFence : MarkupFence) + "\n" + shown + "\n```";
+                return shown == null ? null : MarkdownFence.Wrap(asCode ? CodeFence : MarkupFence, shown);
             });
         }
 

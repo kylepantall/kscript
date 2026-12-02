@@ -52,16 +52,21 @@ namespace KScript.Runtime
             m.Field("headers", L, "The names on its first line: ['fruit', 'price'] for a csv that starts fruit,price. Empty when the first line is all numbers, as that line is data.",
                 (t, _) => Csv.HasHeader(((NativeText)t).Text) && Cells((NativeText)t).FirstOrDefault() is List<object> first ? first.Select(Values.ToStr).Cast<object>().ToList() : new List<object>(),
                 Let + "<!-- ['fruit', 'price']: the first line names the columns -->\n<echo>{ $prices.headers }</echo>");
-            m.Method("cells", "row?: number, column?, header?: bool, as?: type",
-                "Its cells: every row, one row, one column, or the one cell where a row and a column meet. A row is counted from 0 (-1 is the last); a column is named by its header or counted from 0. "
-                + "Rows are maps keyed by the header line, or lists of cells when there isn't one. The first line is a header unless every cell on it is a number: say `header` or `not header` to choose. "
+            m.Method("cells", "(row: number | rows: bool)?, (column: any | columns: bool)?, header?: bool, as?: type",
+                "Its cells. On its own, or with `rows`, every row; with `columns`, every column. row: picks one row, counted from 0 (-1 is the last); column: picks one column, named by its header or counted from 0. "
+                + "A row and a column together give the one cell where they meet, and `rows` with column: gives every row's cell in that column. "
+                + "Rows are maps keyed by the header line, or lists of cells when there isn't one; columns are a map of lists keyed by the header line, or a list of lists. "
+                + "Without a header, rows may be different lengths: a column skips the rows too short to reach it. "
+                + "The first line is a header unless every cell on it is a number: say `header` or `not header` to choose. "
                 + "Cells written as numbers come out as numbers. Cells may be split by commas, tabs, semicolons, or spaces between numbers. With as: a type, the result is checked and turned into it.",
-                KType.Any, (t, c) => Shapes.MapJson(c, Cells(c, (NativeText)t), 3),
+                KType.Any, (t, c) => Shapes.MapJson(c, Cells(c, (NativeText)t), 5),
                 Let + "<!-- 'apple': the header line names each row's keys -->\n<echo>{ $prices->cells(row: 0).fruit }</echo>\n"
                     + "<!-- [3, 5]: the cells under the price header, as numbers -->\n<echo>{ $prices->cells(column: 'price') }</echo>\n"
                     + "<!-- 5: row 1 is plum, and its price is 5 -->\n<echo>{ $prices->cells(row: 1, column: 'price') }</echo>\n"
+                    + "<!-- { fruit: ['apple', 'plum'], price: [3, 5] }: every column, keyed by its header -->\n<echo>{ $prices->cells(columns) }</echo>\n"
                     + Numbers + "<!-- 2274: every line is a number, so there's no header and every line is a row -->\n<echo>{ $readings->cells(column: 0)->sum() }</echo>\n"
-                    + Spaced + "<!-- [-903, -642, 446]: spaces split the numbers on each line -->\n<echo>{ $puzzle->cells(row: 0) }</echo>");
+                    + Spaced + "<!-- [-903, -642, 446]: spaces split the numbers on each line -->\n<echo>{ $puzzle->cells(row: 0) }</echo>\n"
+                    + "<!-- [[-903, 200], [-642, 818], [446]]: the second row is too short for the third column -->\n<echo>{ $puzzle->cells(columns) }</echo>");
             m.Method("save", "path: string",
                 "Writes the CSV to a file. Adds .csv when the path has no extension.", KType.Null, (t, c) =>
                 {
@@ -85,14 +90,23 @@ namespace KScript.Runtime
         /// </summary>
         private static object Cells(CallContext call, NativeText csv)
         {
-            bool header = call.Has(2, "header") ? Values.Truthy(call.Arg(2, "header")) : Csv.HasHeader(csv.Text);
+            bool header = call.Has(4, "header") ? Values.Truthy(call.Arg(4, "header")) : Csv.HasHeader(csv.Text);
             List<(long Line, string[] Fields)> lines = Csv.Lines(call, csv.Text);
             string[] names = header && lines.Count > 0 ? lines[0].Fields : null;
             if (names != null && (names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
                 throw call.Error("CSV headers must be nonempty and unique. When the first line is data, say so: ->cells(not header).", ErrorTypes.Format);
             List<(long Line, string[] Fields)> rows = header ? lines.Skip(1).ToList() : lines;
-            object rowArg = call.Arg(0, "row"), columnArg = call.Arg(1, "column");
-            bool hasRow = call.Has(0, "row") && rowArg != null, hasColumn = call.Has(1, "column") && columnArg != null;
+            object rowArg = call.Arg(0, "row"), columnArg = call.Arg(2, "column");
+            bool hasRow = rowArg != null, hasColumn = columnArg != null;
+            bool allRows = Values.Truthy(call.Arg(1, "rows")), allColumns = Values.Truthy(call.Arg(3, "columns"));
+            if (hasRow && allRows)
+                throw call.Error("->cells() takes row: or rows, not both: row: 0 picks one row, and rows gives every row.", ErrorTypes.Argument);
+            if (hasColumn && allColumns)
+                throw call.Error("->cells() takes column: or columns, not both: column: 0 picks one column, and columns gives every column.", ErrorTypes.Argument);
+            if (allRows && allColumns)
+                throw call.Error("rows and columns read the same cells two ways, so give one: ->cells(rows) is a list of rows, and ->cells(columns) a list of columns.", ErrorTypes.Argument);
+            if (hasRow && allColumns)
+                throw call.Error($"A row's cells are already one a column, so columns adds nothing: use ->cells(row: {Values.ToStr(rowArg)}), or ->cells(row: {Values.ToStr(rowArg)}, column: 0) for one cell.", ErrorTypes.Argument);
 
             if (hasRow)
             {
@@ -107,14 +121,21 @@ namespace KScript.Runtime
             if (hasColumn)
             {
                 int at = ColumnIndex(call, names, columnArg);
-                var cells = new List<object>();
-                foreach ((long line, string[] fields) in rows)
+                if (hasRow)
                 {
+                    (long line, string[] fields) = rows[0];
                     if (at >= fields.Length)
                         throw call.Error($"Line {line} of the csv has {fields.Length} cell{(fields.Length == 1 ? "" : "s")}, so it has no column {at}.", ErrorTypes.Format);
-                    cells.Add(Csv.Cell(fields[at], typed: true));
+                    return Csv.Cell(fields[at], typed: true);
                 }
-                return hasRow ? cells[0] : cells;
+                return Column(call, rows, names, at);
+            }
+            if (allColumns)
+            {
+                int width = names?.Length ?? rows.Select(r => r.Fields.Length).DefaultIfEmpty(0).Max();
+                var columns = Enumerable.Range(0, width).Select(at => Column(call, rows, names, at)).ToList();
+                return names == null ? columns.Cast<object>().ToList()
+                    : names.Zip(columns).ToDictionary(column => column.First, column => (object)column.Second, StringComparer.Ordinal);
             }
             var result = new List<object>();
             foreach ((long line, string[] fields) in rows)
@@ -130,6 +151,28 @@ namespace KScript.Runtime
                 result.Add(names.Zip(fields).ToDictionary(field => field.First, field => Csv.Cell(field.Second, typed: true), StringComparer.Ordinal));
             }
             return hasRow ? result[0] : result;
+        }
+
+        /// <summary>
+        /// One column's cells, top to bottom. Under a header every row must reach it; without one, rows too short to
+        /// reach it are skipped, as puzzle input has rows of different lengths. No row reaching it at all is an error.
+        /// </summary>
+        private static List<object> Column(CallContext call, List<(long Line, string[] Fields)> rows, string[] names, int at)
+        {
+            var cells = new List<object>();
+            foreach ((long line, string[] fields) in rows)
+            {
+                if (at < fields.Length)
+                    cells.Add(Csv.Cell(fields[at], typed: true));
+                else if (names != null)
+                    throw call.Error($"Line {line} of the csv has {fields.Length} cell{(fields.Length == 1 ? "" : "s")}, so it has no column {at}.", ErrorTypes.Format);
+            }
+            if (cells.Count == 0 && rows.Count > 0)
+            {
+                int widest = rows.Max(r => r.Fields.Length);
+                throw call.Error($"No row of the csv reaches column {at}: the longest has {widest} cell{(widest == 1 ? "" : "s")}, so columns go from 0 to {widest - 1}.", ErrorTypes.Format);
+            }
+            return cells;
         }
 
         private static int ColumnIndex(CallContext call, string[] names, object at)

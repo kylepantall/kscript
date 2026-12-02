@@ -453,9 +453,17 @@ namespace KScript.Language.Analysis
                 {
                     case BindingRole.Flag:
                         pendingBare.Remove(a);
-                        if (slot is ParameterSlot target && !target.Flag && (target.IsEnum || target.TypeName != null || target.NonEmptyText))
-                            Report(region.Source.ToSource(a.Span), DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
-                                $"'{shape.Word}' isn't a true/false parameter of {display}, so it can't be written as a flag. Give it a value: {shape.Word}: ...");
+                        // ->cells(row) where rows is the flag: a value is wanted for row, and rows means every row.
+                        string plural = signature.FirstOrDefault(p => p.Flag && p.Name == shape.Word + "s").Name;
+                        if (slot is ParameterSlot target && !target.Flag && (plural != null || target.IsEnum || target.TypeName != null || target.NonEmptyText || target.Type is "number" or "int" or "float" or "string"))
+                        {
+                            TextSpan wordSpan = region.Source.ToSource(a.Span);
+                            Report(wordSpan, DiagnosticSeverity.Error, DiagnosticCodes.NamedArgument,
+                                plural != null
+                                    ? $"'{shape.Word}' picks one {shape.Word}, so it needs a value: {shape.Word}: 0. For every {shape.Word}, write {plural}."
+                                    : $"'{shape.Word}' isn't a true/false parameter of {display}, so it can't be written as a flag. Give it a value: {shape.Word}: ...",
+                                plural != null && !shape.Negated ? new[] { new QuickFix($"Change to {plural}", new TextChange(wordSpan, plural)) } : null);
+                        }
                         break;
                     case BindingRole.Word:
                         pendingBare.Remove(a);
@@ -566,7 +574,8 @@ namespace KScript.Language.Analysis
                     .Select(x => filled[x.Index]).OrderBy(a => a.Span.Start).ToList();
                 // A variable or call may be null (a helper passing its own post: $post, put: $put straight on), so two
                 // members are only an error here when both are values; the interpreter checks the rest when it runs.
-                var passed = given.Where(a => a.Value is LiteralNode or ListNode or MapNode or LambdaNode).ToList();
+                // A bare flag (rows) counts as passed; not rows doesn't.
+                var passed = given.Where(a => a.Value is LiteralNode or ListNode or MapNode or LambdaNode || (a.Name == null && BareWord(a) is (_, false, _))).ToList();
                 string problem = given.Count == 0
                     ? KScript.Syntax.ParameterList.GroupProblem(display, names, group.First().Slot.GroupOptional, 0)
                     : passed.Count > 1 ? KScript.Syntax.ParameterList.GroupProblem(display, names, group.First().Slot.GroupOptional, passed.Count) : null;

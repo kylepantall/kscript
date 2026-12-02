@@ -1,3 +1,4 @@
+using KScript.Language.Features;
 using KScript.Syntax;
 
 namespace KScript.Language.Tests.Editor
@@ -43,6 +44,25 @@ namespace KScript.Language.Tests.Editor
             TextChange change = fix.Changes.Single();
             string text = c.Text.Substring(0, change.Span.Start) + change.NewText + c.Text.Substring(change.Span.End);
             return text.Contains(expected, StringComparison.Ordinal) ? null : $"the fix wrote: {text}";
+        };
+
+        /// <summary>Every fence in the hover closes with the same fence it opened with, so no code spills into prose.</summary>
+        private static EditorCheck HoverFencesClose() => c =>
+        {
+            c.Service.DocsCommand = "kscript.openDocs";
+            HoverResult hover = c.Service.GetHover(c.Analysis, c.RequireCaret());
+            if (hover == null) return "no hover";
+            string open = null;
+            foreach (string line in hover.Markdown.Split('\n'))
+            {
+                int ticks = line.TakeWhile(ch => ch == '`').Count();
+                if (ticks < 3) continue;
+                if (open == null) open = new string('`', ticks);
+                else if (line == open) open = null;
+            }
+            if (open != null) return $"a {open} fence never closes: {hover.Markdown}";
+            return hover.Markdown.Contains("\n\n[Open docs](command:kscript.openDocs", StringComparison.Ordinal)
+                ? null : $"the docs link isn't on its own after the example: {hover.Markdown}";
         };
 
         public static IEnumerable<EditorScenario> All()
@@ -119,6 +139,31 @@ namespace KScript.Language.Tests.Editor
             yield return new EditorScenario("csv-spaced-numbers-chain", File, null,
                 "const numbers = ```csv\n  -903 -642 -518 -585 446\n  692 853\n  ```\n\necho $numbers->cells(row: 0)->numbers()->sum()‸\necho $numbers->cells()->first()->numbers()\n",
                 Expect.ReportsNothing());
+            // The hover's example holds ```csv blocks, so its fence is longer: one code block, ending before the docs link.
+            yield return Script("csv-cells-hover-fence", "echo $prices->ce‸lls()", Expect.All(
+                Expect.Hovers("**Example**\n````kscript-code\nprices = ```csv\n  fruit,price"),
+                Expect.Hovers("echo $puzzle->cells(columns)\n````"), Expect.HoverLinksDocs("cells", "cells"),
+                HoverFencesClose()));
+            // Every row with rows, every column with columns; one of each pair, at every spacing.
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                yield return Typed($"csv-cells-rows-{spacing}", $"echo $prices->cells{open}rows‸{close}", Expect.ReportsNothing());
+                yield return Typed($"csv-cells-columns-{spacing}", $"echo $prices->cells{open}columns‸{close}", Expect.ReportsNothing());
+                yield return Typed($"csv-cells-rows-column-{spacing}", $"echo $prices->cells{open}rows, column: 'price'‸{close}", Expect.ReportsNothing());
+                yield return Typed($"csv-cells-rows-and-row-{spacing}", $"echo $prices->cells{open}rows, row: 0‸{close}", Expect.All(
+                    Expect.Reports("KS5008", DiagnosticSeverity.Error, "->cells() takes row: or rows:, not both."), Expect.ReportsCount(1)));
+                yield return Typed($"csv-cells-columns-and-column-{spacing}", $"echo $prices->cells{open}column: 1, columns‸{close}", Expect.All(
+                    Expect.Reports("KS5008", DiagnosticSeverity.Error, "->cells() takes column: or columns:, not both."), Expect.ReportsCount(1)));
+                foreach ((int at, string text) in Carets($"echo $prices->cells{open}|r|ow|{close}"))
+                    yield return Typed($"csv-cells-bare-row-{spacing}-{at}", text, Expect.All(
+                        Expect.Reports("KS5008", DiagnosticSeverity.Error, "'row' picks one row, so it needs a value: row: 0. For every row, write rows."),
+                        Expect.ReportsCount(1), Expect.Offers("Change to rows"),
+                        FixWrites("Change to rows", $"echo $prices->cells{open}rows{close}\n")));
+                foreach ((int at, string text) in Carets($"echo $prices->cells{open}|colu|mn|{close}"))
+                    yield return Typed($"csv-cells-bare-column-{spacing}-{at}", text, Expect.All(
+                        Expect.Reports("KS5008", DiagnosticSeverity.Error, "For every column, write columns."), Expect.Offers("Change to columns")));
+            }
+            yield return Typed("csv-cells-not-rows", "echo $prices->cells(not rows, row: 0‸)", Expect.ReportsNothing());
             // as: takes a type as a declaration writes it: int, Price, int[], Price[].
             const string Price = "type Price {\n  fruit: string\n  price: int\n}\n\n";
             foreach ((string spacing, string colon) in new[] { ("tight", ":"), ("spaced", ": "), ("wide", ":   "), ("space-before", " : ") })
