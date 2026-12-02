@@ -164,7 +164,10 @@ describe(name: 'worlds') {
   }
 
   test(name: 'advance counts births and deaths and stops when nothing is alive') {
-    $w = @advance(@pattern_world('blinker', width: 5, height: 5), generations: 2)
+    $w = @advance(
+      @pattern_world('blinker', width: 5, height: 5),
+      generations: 2
+    )
     expect([$w.births, $w.deaths], equals: [4, 4])
     $dead = @advance(@new_world(['...', '.O.', '...']), generations: 10)
     expect($dead.generation, equals: 1)
@@ -194,7 +197,10 @@ describe(name: 'front ends') {
   }
 
   test(name: 'the terminal version reports unknown patterns') {
-    $run = @run_script('../life.kscript', options: { args: ['no-such-pattern'] })
+    $run = @run_script(
+      '../life.kscript',
+      options: { args: ['no-such-pattern'] }
+    )
     expect($run.code, equals: 3)
     expect($run.output, contains: 'a pattern name or a file')
   }

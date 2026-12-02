@@ -11,7 +11,11 @@ describe(name: 'List transformations') {
   }
 
   test(name: 'indexing stock updates by SKU retains the latest row for each item') {
-    $updates = [{ sku: 'A', qty: 3 }, { sku: 'B', qty: 7 }, { sku: 'A', qty: 0 }]
+    $updates = [
+      { sku: 'A', qty: 3 },
+      { sku: 'B', qty: 7 },
+      { sku: 'A', qty: 0 }
+    ]
     $latest = $updates->to_map(.sku)
     expect($latest['A'], same: { sku: 'A', qty: 0 })
     expect($latest['B'], same: { sku: 'B', qty: 7 })

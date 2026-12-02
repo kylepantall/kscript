@@ -16,7 +16,10 @@ describe(name: 'Call binding') {
   }
 
   test(name: 'piped methods bind their named arguments to the receiver') {
-    $label = '  North Gate  ' |> trim() |> replace(new: '-', old: ' ') |> lower()
+    $label = '  North Gate  '
+      |> trim()
+      |> replace(new: '-', old: ' ')
+      |> lower()
     expect($label, same: 'north-gate')
   }
 
