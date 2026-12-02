@@ -416,6 +416,8 @@ namespace KScript.Debugging
             {
                 this.adapter = adapter;
                 this.category = category;
+                // The Debug Console takes \n on every system, as VS Code's own debuggers send it.
+                NewLine = "\n";
             }
 
             public override Encoding Encoding => Encoding.UTF8;
@@ -445,7 +447,7 @@ namespace KScript.Debugging
                 lock (pending)
                 {
                     if (pending.Length == 0) return;
-                    text = pending.ToString();
+                    text = pending.Replace("\r\n", "\n").ToString();
                     pending.Clear();
                 }
                 adapter.Output(category, text);
