@@ -3,9 +3,7 @@ import KScript.IO
 // Expressions, interpolation and variables
 n = 3
 name = 'Kyle'
-if $n < 10 and $name != '' {
-  echo "{ $n == 1 ? 'item' : 'items' }"
-}
+if $n < 10 and $name != '' => echo "{ $n == 1 ? 'item' : 'items' }"
 price = 2.5
 qty = 4
 total = 0
@@ -95,9 +93,7 @@ try {
 }
 age = -1
 try {
-  if $age < 0 {
-    throw Validation "Age must be positive, got {$age}"
-  }
+  if $age < 0 => throw Validation "Age must be positive, got {$age}"
 } catch Validation as err {
   echo "{$err.type}: {$err.message}"
 }

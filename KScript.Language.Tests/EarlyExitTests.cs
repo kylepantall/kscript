@@ -258,6 +258,34 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void OneLineIfRemovesElse()
+        {
+            string text = "fn sign(n) {\n  if $n < 0 => return 'negative'\n  else => return 'positive'\n}\n";
+            DocumentAnalysis a = Code(text);
+            Diagnostic d = AssertSingle(a, DiagnosticCodes.PreferEarlyExit);
+            Assert.Equal("else", a.Source[d.Span]);
+            Assert.Equal("fn sign(n) {\n  if $n < 0 => return 'negative'\n  return 'positive'\n}\n", Fix(a, text, "test.kscript"));
+        }
+
+        [Fact]
+        public void OneLineIfSplitsElif()
+        {
+            string text = "fn grade(score) {\n  if $score >= 90 => return 'A'\n  elif $score >= 75 => return 'B'\n  return 'C'\n}\n";
+            string fixedText = Fix(Code(text), text, "test.kscript");
+            Assert.Equal("fn grade(score) {\n  if $score >= 90 => return 'A'\n  if $score >= 75 => return 'B'\n  return 'C'\n}\n", fixedText);
+            AssertClean(Code(fixedText));
+        }
+
+        [Fact]
+        public void OneLineIfOpensABlockForTheAddedExit()
+        {
+            // A ; after the one statement would end the one-line if, so continue would run every time: a block is opened.
+            string text = "for i in 0..5 {\n  if $i % 2 == 0 => echo \"even\"\n  else => echo \"odd\"\n}\n";
+            Assert.Equal("for i in 0..5 {\n  if $i % 2 == 0 {\n    echo \"even\"\n    continue\n  }\n  echo \"odd\"\n}\n",
+                Fix(Code(text), text, "test.kscript"));
+        }
+
+        [Fact]
         public void CanBeTurnedOffInKscriptJson()
         {
             string dir = Path.Combine(Path.GetTempPath(), "kscript-ks6001-" + Guid.NewGuid().ToString("N"));

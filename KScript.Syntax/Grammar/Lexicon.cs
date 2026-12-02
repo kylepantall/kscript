@@ -89,17 +89,17 @@ namespace KScript.Syntax.Grammar
             new Statement("if", Flow)
             {
                 Follows = StatementFollows.Condition, Snippet = "if ${1:condition} {\n\t$0\n}",
-                Help = "Runs a block when its condition is true. Write `if $ready { ... }`, followed by optional `elif condition { ... }` and `else { ... }` branches.",
+                Help = "Runs a block when its condition is true. Write `if $ready { ... }`, or `if $ready => @start()` for one statement on the same line, followed by optional `elif condition { ... }` and `else { ... }` branches.",
             },
             new Statement("elif", Continuation)
             {
                 ContinuesAfter = "if", Follows = StatementFollows.Condition, Snippet = "elif ${1:condition} {\n\t$0\n}",
-                Help = "Tests another condition after an if or elif branch. Write `elif $ready { ... }`.",
+                Help = "Tests another condition after an if or elif branch. Write `elif $ready { ... }`, or `elif $ready => @start()` for one statement.",
             },
             new Statement("else", Continuation)
             {
                 ContinuesAfter = "if", Snippet = "else {\n\t$0\n}",
-                Help = "Runs the fallback branch. Write `else { ... }` after an if, elif, or for block.",
+                Help = "Runs the fallback branch. Write `else { ... }` after an if, elif, or for block, or `else => @stop()` for one statement.",
             },
             new Statement("guard", Flow)
             {

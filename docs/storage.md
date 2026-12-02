@@ -73,9 +73,7 @@ echo $notes
 import KScript.Storage
 
 recent = @storage(state)->read_json('recent.json', default: [])
-if not @storage(state)->exists('recent.json') {
-  echo 'Nothing opened yet'
-}
+if not @storage(state)->exists('recent.json') => echo 'Nothing opened yet'
 echo $recent
 ```
 

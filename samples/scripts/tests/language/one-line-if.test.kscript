@@ -1,0 +1,69 @@
+fn grade(score: int) {
+  if $score >= 90 => return 'A'
+  if $score >= 75 => return 'B'
+  return 'C'
+}
+
+fn load(ok: bool) {
+  if not $ok => throw NotFound "nothing to load"
+  return true
+}
+
+describe(name: 'One-line if') {
+  test(name: 'the statement runs only when the condition holds') {
+    said = []
+    if 3 > 2 => said = $said->push('bigger')
+    if 2 > 3 => said = $said->push('smaller')
+    expect($said, equals: ['bigger'])
+  }
+
+  test(name: 'return in a one-line if leaves the function early') {
+    expect(@grade(95), equals: 'A')
+    expect(@grade(80), equals: 'B')
+    expect(@grade(10), equals: 'C')
+  }
+
+  test(name: 'elif and else take the same form and only one branch runs') {
+    temperature = 18
+    label = ''
+    if $temperature < 5 => label = 'cold'
+    elif $temperature < 20 => label = 'mild'
+    else => label = 'warm'
+    expect($label, equals: 'mild')
+  }
+
+  test(name: 'continue and break work from a one-line if') {
+    kept = []
+    for fruit in ['apple', 'plum', 'pear', 'stop', 'fig'] {
+      if $fruit == 'stop' => break
+      if $fruit == 'plum' => continue
+      kept = $kept->push($fruit)
+    }
+    expect($kept, equals: ['apple', 'pear'])
+  }
+
+  test(name: 'a lambda arrow in the condition belongs to the condition') {
+    found = 'no'
+    if ['ada', 'grace']->any(fn(name) => $name == 'ada') => found = 'yes'
+    expect($found, equals: 'yes')
+  }
+
+  test(name: 'a catch arrow in the condition belongs to the condition') {
+    loaded = 'no'
+    if @load(false) catch => false => loaded = 'yes'
+    expect($loaded, equals: 'no')
+    if @load(true) catch => false => loaded = 'yes'
+    expect($loaded, equals: 'yes')
+  }
+
+  test(name: 'the statement after the arrow is the only one the condition guards') {
+    count = 0
+    if false => count += 1
+    count += 10
+    expect($count, equals: 10)
+  }
+
+  test(name: 'a throw in a one-line if reaches the caller') {
+    expect(@load(false), throws: NotFound)
+  }
+}

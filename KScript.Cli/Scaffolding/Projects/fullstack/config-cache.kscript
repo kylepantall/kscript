@@ -7,9 +7,7 @@ to: config{{ ext }}
 // returns is laid over the "config" section of kscript.json. Tests use the
 // settings in kscript.test.json instead.
 fn configure(environment: string) {
-  if $environment == 'test' {
-    return {}
-  }
+  if $environment == 'test' => return {}
   return {
     cache: { store: @env('CACHE_STORE', default: 'memory') }
   }

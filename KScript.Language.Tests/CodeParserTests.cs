@@ -136,6 +136,45 @@ namespace KScript.Language.Tests
                 Shape(Root("match $c {\n  1, 2 => echo \"low\"\n  _ when $c > 9 => { echo \"high\" }\n  _ => echo \"?\"\n}")));
         }
 
+        [Theory]
+        // The first => outside brackets ends the condition; the statement after it is the if's one child.
+        [InlineData("if $continue => @method_call()", "kscript { if(test: $continue) { do \"@method_call()\" } }")]
+        [InlineData("if $n>2=>echo 'big'", "kscript { if(test: $n>2) { echo(value: 'big') } }")]
+        [InlineData("if $n > 2\t=>\tcount += 1", "kscript { if(test: $n > 2) { do \"count += 1\" } }")]
+        // => inside brackets, after fn(...) or after catch belongs to the condition.
+        [InlineData("if $names->any(fn(name) => $name == 'ada') => echo 'found'", "kscript { if(test: $names->any(fn(name) => $name == 'ada')) { echo(value: 'found') } }")]
+        [InlineData("if fn() => true => echo 'odd'", "kscript { if(test: fn() => true) { echo(value: 'odd') } }")]
+        [InlineData("if @load() catch => false => echo 'loaded'", "kscript { if(test: @load() catch => false) { echo(value: 'loaded') } }")]
+        [InlineData("if @load() catch NotFound as e => false => echo 'loaded'", "kscript { if(test: @load() catch NotFound as e => false) { echo(value: 'loaded') } }")]
+        // elif and else take the same form, and mix with blocks.
+        [InlineData("if $a => echo 'a'\nelif $b => echo 'b'\nelse => echo 'c'", "kscript { if(test: $a) { echo(value: 'a') }; elif(test: $b) { echo(value: 'b') }; else { echo(value: 'c') } }")]
+        [InlineData("if $a {\n  echo 'a'\n} else => echo 'c'", "kscript { if(test: $a) { echo(value: 'a') }; else { echo(value: 'c') } }")]
+        // The statement ends with its line (or a ;): what follows is a statement of its own.
+        [InlineData("if $a => echo 'a'; echo 'b'", "kscript { if(test: $a) { echo(value: 'a') }; echo(value: 'b') }")]
+        [InlineData("for x in $xs {\n  if $x == 2 => continue\n  echo $x\n}", "kscript { for(each: x, in: $xs) { if(test: $x == 2) { continue }; echo(value: $x) } }")]
+        public void OneLineIf(string source, string shape)
+        {
+            MarkupElement root = Root(source);
+            Assert.Equal(shape, Shape(root));
+            IEnumerable<MarkupElement> All(MarkupElement e) => e.ChildElements.SelectMany(c => All(c).Prepend(c));
+            // Every if, elif and else written with => says so (the formatter and converter rely on it).
+            foreach (MarkupElement branch in All(root).Where(e => e.Name is "if" or "elif" or "else"))
+                Assert.Equal(!source.Substring(branch.Span.Start, branch.Span.Length).Contains('{') || branch.Name == "else", branch.IsArrowBody);
+        }
+
+        [Theory]
+        [InlineData("if $ready => { echo 'yes' }", "Drop the =>")]
+        [InlineData("if $ready =>", "Write what to do after =>")]
+        [InlineData("if $ready =>\n  echo 'yes'", "Write what to do after =>")]
+        [InlineData("if $ready => for x in $xs { echo $x }", "A one-line if does one simple statement")]
+        [InlineData("if $ready => if $other => echo 'both'", "A one-line if does one simple statement")]
+        [InlineData("if $ready => echo 'a' else => echo 'b'", "Put else on a new line")]
+        public void OneLineIfMistakes(string source, string message)
+        {
+            MarkupDocument doc = CodeParser.Parse(source);
+            Assert.Contains(doc.Diagnostics, d => d.Message.Contains(message, StringComparison.Ordinal));
+        }
+
         [Fact]
         public void ExpressionsContinueOverLines()
         {

@@ -23,9 +23,7 @@ fn list(query: map) {
 
 fn page(id: int) {
   person = @find($id)
-  if $person == null {
-    @abort(404, message: 'Nobody has that id.')
-  }
+  if $person == null => @abort(404, message: 'Nobody has that id.')
   return @view('people/show', person: $person)
 }
 

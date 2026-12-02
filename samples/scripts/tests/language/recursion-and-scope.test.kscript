@@ -7,16 +7,12 @@ fn total_branch(branch: map) {
 }
 
 fn even_count(n: int) {
-  if $n == 0 {
-    return true
-  }
+  if $n == 0 => return true
   return @odd_count($n - 1)
 }
 
 fn odd_count(n: int) {
-  if $n == 0 {
-    return false
-  }
+  if $n == 0 => return false
   return @even_count($n - 1)
 }
 

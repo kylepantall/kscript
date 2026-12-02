@@ -169,7 +169,7 @@ namespace KScript.Language.Features
             char before = p == 0 ? '\n' : text[p - 1];
             if (analysis.Markup.Syntax == SourceSyntax.Code)
             {
-                return before is '{' or ';' || (before is '\n' or '\r' && !ContinuesExpression(analysis, p - 1));
+                return before is '{' or ';' || (before is '\n' or '\r' && !ContinuesExpression(analysis, p - 1)) || AfterIfArrow(analysis, p);
             }
             if (!(before is '\n' or '\r' or '>'))
             {
@@ -181,6 +181,11 @@ namespace KScript.Language.Features
                 || analysis.Markup.RootElements.FirstOrDefault() == parent
                 || Catalog.GetElement(parent.Name)?.Content is ContentKind.Statements;
         }
+
+        /// <summary>True when <paramref name="p"/> is just after the <c>=&gt;</c> of a one-line if (<c>if $done =&gt; ‸</c>), where its statement starts.</summary>
+        private static bool AfterIfArrow(DocumentAnalysis analysis, int p) =>
+            p >= 2 && analysis.Source.Text[p - 2] == '=' && analysis.Source.Text[p - 1] == '>'
+            && analysis.Markup.DescendantNodes().OfType<MarkupElement>().Any(e => e.IsArrowBody && e.StartTagSpan.Start < p && p <= e.StartTagSpan.End);
 
         /// <summary>True when the line before <paramref name="newline"/> ends with an operator, so the next line continues its expression.</summary>
         private static bool ContinuesExpression(DocumentAnalysis analysis, int newline)

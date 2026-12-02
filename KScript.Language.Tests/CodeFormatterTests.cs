@@ -39,6 +39,17 @@ namespace KScript.Language.Tests
         public void EnumsFitOnOneLineOrTakeOneValuePerLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Theory]
+        // A one-line if stays on its line, in a block too, with its arrow spaced like any other.
+        [InlineData("if $ready => @greet('Ada')\n", "if $ready => @greet('Ada')\n")]
+        [InlineData("if $ready=>echo 'yes'\n", "if $ready => echo 'yes'\n")]
+        [InlineData("for x in [1, 2] {\nif $x == 1 => continue\necho $x\n}\n", "for x in [1, 2] {\n  if $x == 1 => continue\n  echo $x\n}\n")]
+        [InlineData("if $a => echo 'a'\nelif $b => echo 'b'\nelse => echo 'c'\n", "if $a => echo 'a'\nelif $b => echo 'b'\nelse => echo 'c'\n")]
+        [InlineData("if $a {\n  echo 'a'\n}\nelse => echo 'c'\n", "if $a {\n  echo 'a'\n} else => echo 'c'\n")]
+        // Two statements after the arrow: the second was never part of the if, so it gets its own line.
+        [InlineData("if $a => echo 'a'; echo 'b'\n", "if $a => echo 'a'\necho 'b'\n")]
+        public void OneLineIfStaysOnOneLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
+        [Theory]
         // A file path is one value: its / never gets spaces, and its braces aren't a block.
         [InlineData("lines = @read_lines(./data/input.txt)\n", "lines = @read_lines(./data/input.txt)\n")]
         [InlineData("lines = @read_lines( ./data/input.txt )\n", "lines = @read_lines( ./data/input.txt )\n")]
