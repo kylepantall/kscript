@@ -89,6 +89,17 @@ describe(name: 'Reading a csv') {
     expect($prices->cells(row: -1).fruit, same: 'plum')
   }
 
+  test(name: 'every column, keyed by the header line') {
+    expect(
+      $prices->cells(columns),
+      same: { fruit: ['apple', 'plum'], price: [3, 5] }
+    )
+    expect(
+      $prices->cells(columns, not header)->first(),
+      same: ['fruit', 'apple', 'plum']
+    )
+  }
+
   test(name: 'a column by its header name') {
     expect($prices->cells(column: 'fruit'), same: ['apple', 'plum'])
   }
@@ -135,14 +146,34 @@ describe(name: 'Numbers split by spaces') {
     expect($numbers->cells(row: 0)->sum(), same: -2202)
   }
 
-  test(name: 'one column stops at a row that is too short') {
+  test(name: 'a column skips the rows too short to reach it') {
     expect($numbers->cells(column: 1), same: [-642, 818, 853])
+    expect($numbers->cells(column: 2), same: [-518, 657])
     expect_error(
       type: Format,
-      contains: 'Line 3 of the csv has 2 cells, so it has no column 2.'
+      contains: 'No row of the csv reaches column 5: the longest has 5 cells, so columns go from 0 to 4.'
     ) {
-      echo $numbers->cells(column: 2)
+      echo $numbers->cells(column: 5)
     }
+  }
+
+  test(name: 'every row, or every column, ragged rows and all') {
+    expect($numbers->cells(rows), same: $numbers->cells())
+    expect($numbers->cells(rows)->count(), same: 3)
+    expect(
+      $numbers->cells(columns),
+      same: [
+        [-903, 200, 692],
+        [-642, 818, 853],
+        [-518, 657],
+        [-585, -55],
+        [446, -181]
+      ]
+    )
+  }
+
+  test(name: 'rows with a column is every row in that column') {
+    expect($numbers->cells(rows, column: 0), same: [-903, 200, 692])
   }
 
   test(name: 'tabs and semicolons split cells too') {

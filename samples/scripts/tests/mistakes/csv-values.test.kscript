@@ -77,6 +77,42 @@ describe(name: 'Mistakes reading cells') {
     }
   }
 
+  test(name: 'one of each pair: row or rows, column or columns') {
+    expect_error(type: Argument, contains: 'takes row: or rows:, not both') {
+      echo $prices->cells(rows, row: 0)
+    }
+    expect_error(
+      type: Argument,
+      contains: 'takes column: or columns:, not both'
+    ) {
+      echo $prices->cells(columns, column: 0)
+    }
+  }
+
+  test(name: 'rows and columns together, or one row and every column, make no sense') {
+    expect_error(
+      type: Argument,
+      contains: 'rows and columns read the same cells two ways'
+    ) {
+      echo $prices->cells(rows, columns)
+    }
+    expect_error(type: Argument, contains: 'use ->cells(row: 0)') {
+      echo $prices->cells(row: 0, columns)
+    }
+  }
+
+  test(name: 'a bare row needs a value, and kscript check points to rows') {
+    messages = @check_script('csv-values.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "'row' picks one row, so it needs a value: row: 0. For every row, write rows."
+    )
+    expect_error(contains: "The 'row' argument needs a number") {
+      echo $prices->cells(row)
+    }
+  }
+
   test(name: 'rows and column are now cells') {
     expect_error(contains: '->rows() is no longer part of KScript. Use ->cells(), or ->cells(row: 0) for one row.') {
       echo $prices->rows(not header)

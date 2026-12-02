@@ -60,26 +60,40 @@ namespace KScript.Language.Tests
             }
         }
 
+        /// <summary>The language a fenced block is tagged with, whatever the fence's length, or null when it isn't one.</summary>
+        private static string FenceLanguage(string block)
+        {
+            if (block == null) return null;
+            int fence = block.TakeWhile(c => c == '`').Count();
+            int end = block.IndexOf('\n');
+            return fence < 3 || end < 0 ? null : block[fence..end];
+        }
+
         [Theory]
         [MemberData(nameof(Examples))]
         public void ExampleIsCleanCurrentKScript(string key)
         {
             (string example, string package) = Find(key);
 
+            // An example holding a ```csv block gets a longer fence (````), so the block stays inside it.
             string xml = LanguageService.ExampleBlock(example, code: false);
-            Assert.True(xml != null && (xml.StartsWith("```kscript\n", StringComparison.Ordinal) || xml.StartsWith("```html\n", StringComparison.Ordinal) || xml.StartsWith("```kscript-css\n", StringComparison.Ordinal)),
+            string xmlLanguage = FenceLanguage(xml);
+            Assert.True(xmlLanguage is "kscript" or "html" or "kscript-css",
                 $"{key}: in a .ks.xml file the example should be a ```kscript block:\n{xml}");
 
             string block = LanguageService.ExampleBlock(example, code: true);
             Assert.True(block != null, $"{key}: the example doesn't convert to .kscript cleanly, so a .kscript file shows no example:\n{example}");
-            if (block.StartsWith("```html\n", StringComparison.Ordinal) || block.StartsWith("```kscript-css\n", StringComparison.Ordinal))
+            string language = FenceLanguage(block);
+            if (language is "html" or "kscript-css")
             {
                 // A page's HTML or a stylesheet: shown as that file is, in both kinds of script.
                 Assert.Equal(block, xml);
                 return;
             }
-            Assert.StartsWith("```kscript-code\n", block, StringComparison.Ordinal);
-            string code = block["```kscript-code\n".Length..^"\n```".Length];
+            Assert.Equal("kscript-code", language);
+            int fence = block.TakeWhile(c => c == '`').Count();
+            Assert.EndsWith("\n" + new string('`', fence), block, StringComparison.Ordinal);
+            string code = block[(fence + language.Length + 1)..^(fence + 1)];
 
             // It reads back without errors (names from around the fragment aside).
             string imports = package != null && package != "KScript.Core" && !code.Contains("import " + package, StringComparison.Ordinal) ? $"import {package}\n\n" : string.Empty;
