@@ -374,9 +374,7 @@ job WaitForPayment(tries: 1) {
   paid: bool
 
   fn handle() {
-    if not .paid {
-      @release_job(after: 1m)
-    }
+    if not .paid => @release_job(after: 1m)
     echo "Order {.order_id} is paid"
   }
 }

@@ -57,6 +57,7 @@ Each statement has an XML spelling. `kscript convert` turns one into the other:
 | `echo "Hello, { $name }"` | `<echo>Hello, { $name }</echo>` |
 | `echo $list[1]`, `echo(format: json) $data` | `<echo value="$list[1]" />` |
 | `if a { } elif b { } else { }` | `<if test>`, `<elif test>`, `<else>` |
+| `if a => return`, `elif b => @f()`, `else => echo "c"` | the same, with the one statement inside |
 | `for item in $list { }`, `for key, value in $map { }` | `<for each in>` |
 | `for item at i in $list { }` | `<for each="item" at="i" in="$list">` |
 | `while test { }`, `break`, `continue` | `<while test>`, `<break/>`, `<continue/>` |
@@ -138,6 +139,7 @@ These rules decide how a `.kscript` file is read.
 
 - A statement ends at a new line, `;` or the `}` that closes its block. It carries on when a bracket is open, the line ends with an operator (`|>`, `->`, `+`, `,`, `and`, ...), or the next line starts with `|>`, `->`, `?`, `:`, `.`, `and` or `or`.
 - In the head of `if`, `elif`, `for`, `while` and `match`, the first `{` outside brackets opens the block. Wrap a map literal in parentheses there.
+- An `if`, `elif` or `else` that does one statement can be written on one line with `=>`: `if $done => return`. The first `=>` outside brackets ends the condition (one in `fn(x) => ...` or `catch =>` belongs to the expression), and the statement runs to the end of the line.
 - A `match` holds arms, `pattern => result`: `1, 2 => echo "low"`, `_ when $x > 9 => { }` for a test and `_ => { }` for anything else. The result is one statement on the arm's line or a `{ }` block, and arms are separated by a new line or a comma. A match used as a value (`label = match $x { 1 => 'one', _ => 'other' }`) writes its arms the same way.
 - `"double quotes"` interpolate expressions enclosed in `{ }`, as in `greeting = "Hello { $name }"`. A `{ }` always holds an expression, and `{{` and `}}` are braces. `\"` and `\\` are the only escapes (plus a `\` at the end of a line, which joins it to the next: see [Long strings and blocks of text](#long-strings-and-blocks-of-text)). `'single quotes'` are string literals inside expressions and are kept exactly as written.
 - In `name(...)` a value runs to the next `,` or `)` outside brackets; quote it to include a comma. A bare name such as `wrap` means `wrap="true"`.

@@ -70,9 +70,7 @@ echo $theme
 import KScript.Cache
 
 $cache->set('token', 'abc123', ttl: 15m)
-if $cache->has('token') {
-  echo "The token runs out in { $cache->ttl('token') }"
-}
+if $cache->has('token') => echo "The token runs out in { $cache->ttl('token') }"
 echo $cache->keys()
 ```
 
@@ -138,9 +136,7 @@ import KScript.Cache
 
 store = @cache(file)
 report = $store->lock('report:daily', ttl: 5m, wait: 10s, work: fn() => 'built')
-if $report == null {
-  echo "Another worker is building it"
-}
+if $report == null => echo "Another worker is building it"
 ```
 
 Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process, the file store across processes on one machine, and the database store across every server that uses the database.
@@ -153,9 +149,7 @@ Each lock is kept under `lock:` and its key, with a token only its holder knows,
 import KScript.Cache
 
 limit = @rate_limit('login:ann@example.com', limit: 5, per: 1m)
-if $limit->is_limited() {
-  echo "Try again in { $limit->available_in() }"
-}
+if $limit->is_limited() => echo "Try again in { $limit->available_in() }"
 $limit->hit()
 echo "{ $limit->remaining() } tries left"
 $limit->clear()

@@ -5,9 +5,7 @@ unless: db is none
 // returns is laid over the "config" section of kscript.json. Tests use the
 // settings in kscript.test.json instead.
 fn configure(environment: string) {
-  if $environment == 'test' {
-    return {}
-  }
+  if $environment == 'test' => return {}
   url = @env('DATABASE_URL', default: '')
 {{#if db is sqlite}}
   main = $url->is_blank() ? {} : { url: $url }

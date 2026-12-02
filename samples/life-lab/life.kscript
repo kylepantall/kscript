@@ -42,9 +42,7 @@ fn play(world: map, generations: int) {
       @draw($w, 'playing ' + ($i + 1) + '/' + $generations)
       wait(duration: $frame_time)
     }
-    if @population($w.grid) == 0 {
-      break
-    }
+    if @population($w.grid) == 0 => break
   }
   return $w
 }

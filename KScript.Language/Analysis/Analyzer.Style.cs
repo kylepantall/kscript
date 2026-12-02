@@ -265,6 +265,16 @@ namespace KScript.Language.Analysis
                     {
                         return null;
                     }
+                    if (branch.IsArrowBody)
+                    {
+                        // if $a => echo 1: a ; would end the one-line body, so the exit would always run. Open a block.
+                        int arrow = text.LastIndexOf("=>", branch.ContentSpan.Start, StringComparison.Ordinal);
+                        string inner = LineIndent(branch.Span.Start) + "  ";
+                        changes.Add(new TextChange(TextSpan.FromBounds(arrow, branch.ContentSpan.End),
+                            "{" + newline + inner + text.Substring(branch.ContentSpan.Start, branch.ContentSpan.Length).TrimEnd()
+                            + newline + inner + statement + newline + LineIndent(branch.Span.Start) + "}"));
+                        continue;
+                    }
                     int at = InsertionPoint(last.Span.End, branch.ContentSpan.End, code);
                     string inserted = LineOf(last.Span.Start) == LineOf(branch.Span.Start)
                         ? (code ? "; " : " ") + statement
@@ -275,7 +285,8 @@ namespace KScript.Language.Analysis
 
             if (e.Name == "else")
             {
-                string body = e.SelfClosing ? string.Empty : Dedent(text.Substring(e.ContentSpan.Start, e.ContentSpan.Length), indent, newline);
+                string body = e.IsArrowBody ? indent + text.Substring(e.ContentSpan.Start, e.ContentSpan.Length).TrimEnd()
+                    : e.SelfClosing ? string.Empty : Dedent(text.Substring(e.ContentSpan.Start, e.ContentSpan.Length), indent, newline);
                 changes.Add(new TextChange(TextSpan.FromBounds(previous.Span.End, e.Span.End), body.Length == 0 ? string.Empty : newline + body));
                 return new QuickFix($"Remove the else and put its body after the {(code ? "if" : "<if>")}", changes.ToArray());
             }

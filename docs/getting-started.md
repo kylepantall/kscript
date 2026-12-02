@@ -142,9 +142,7 @@ Your own functions and the built-in commands are both called with `@`. Arguments
 
 ```kscript try
 fn check_age(age: int) {
-  if $age < 0 {
-    throw Validation "Age must be positive, got {$age}"
-  }
+  if $age < 0 => throw Validation "Age must be positive, got {$age}"
   return $age
 }
 

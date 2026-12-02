@@ -38,6 +38,11 @@ namespace KScript.Language.Features
             return at < offset && at > 0 && text[at - 1] is ',' or '(' or ':' or '=' ? text[at - 1] : null;
         }
 
+        /// <summary>True when the <c>{</c> just before <paramref name="offset"/> opens a statement's block: <c>for x in $xs {‸</c>.</summary>
+        private static bool OpensBlock(DocumentAnalysis analysis, int offset) =>
+            analysis.Markup.Syntax == SourceSyntax.Code && offset > 0 && analysis.Source.Text[offset - 1] == '{'
+            && analysis.Markup.FindElementAt(offset - 1) is MarkupElement block && block.StartTagSpan.End == offset - 1;
+
         /// <summary>True when the spaces that end at <paramref name="offset"/> follow an arrow: <c>$x-&gt; ‸</c>.</summary>
         private static bool ArrowBeforeSpaces(string text, int offset)
         {
@@ -125,9 +130,9 @@ namespace KScript.Language.Features
         {
             if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
 
-            // Typing the function's opening brace should leave Enter free to start its first statement.
-            if (trigger == "{" && analysis.Markup.Syntax == SourceSyntax.Code && offset > 0 && analysis.Source.Text[offset - 1] == '{'
-                && analysis.Markup.FindElementAt(offset - 1) is { Name: "fn" } fn && fn.StartTagSpan.End == offset - 1)
+            // Typing the brace that opens a block (fn, if, else, for, while, try, catch, a type...) leaves Enter free to start
+            // its first line. Record literals and { } in text aren't blocks, so they still suggest.
+            if (trigger == "{" && OpensBlock(analysis, offset))
             {
                 return new List<CompletionItem>();
             }

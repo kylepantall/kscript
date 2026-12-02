@@ -13,9 +13,7 @@ describe(name: 'Block functions') {
   test(name: 'filter keeps the items whose block returns true') {
     scores = [42, 97, 61, 88]
     passed = $scores->filter(fn(score) {
-      if $score < 60 {
-        return false
-      }
+      if $score < 60 => return false
       return $score % 2 == 0
     })
     expect($passed, same: [88])

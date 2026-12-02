@@ -187,6 +187,42 @@ match $choice {
 
 Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
 
+### One-line if
+
+When an `if` does a single thing, write it on one line: the condition, `=>`, then the statement. It reads like the arms of a `match` and like `fn(name) => ...`, and it keeps guard checks and early exits to one line each.
+
+```kscript try
+basket = ['apple', 'plum', 'pear']
+budget = 3
+
+// The guard is one line, so the main path stays at the left edge.
+if $basket->is_empty() => exit
+
+// 3 items and a budget of 3: the test is true, so the line prints.
+if $basket->count() >= $budget => echo "The basket is full"
+
+for fruit in $basket {
+  // 'plum' is skipped, because continue moves on to the next fruit.
+  if $fruit == 'plum' => continue
+  echo $fruit
+}
+// apple
+// pear
+```
+
+`elif` and `else` take the same form, one branch per line:
+
+```kscript try
+temperature = 18
+
+// 18 is not below 5, but it is below 20, so 'Mild' is printed.
+if $temperature < 5 => echo 'Cold'
+elif $temperature < 20 => echo 'Mild'
+else => echo 'Warm'
+```
+
+The statement after `=>` can be anything that fits on a line: a call (`if $continue => @method_call()`), an assignment (`if $count > 2 => label = 'many'`), `echo`, `return`, `break`, `continue`, `throw` or `exit`. It ends where the line ends, so `if $ready => echo 1; echo 2` prints `2` either way. For more than one statement, or for a loop, a `match` or another `if`, use a `{ }` block. The first `=>` outside brackets ends the condition, so `fn(fruit) => ...` inside a call and `@load() catch => false` stay part of it. `if $ready => { }` is an error: a block follows the condition without an arrow. XML has no one-line form, so `kscript convert` writes `<if>` with the statement inside.
+
 In XML, `<if>`, `<elif>`, `<while>` and `<match>` take their expression straight in the start tag: `<if $user.is_logged_in>` is short for `<if test="$user.is_logged_in">`, and `<match $choice>` for `<match value="$choice">`. Both forms work in scripts and pages; use the long one when the tag has other attributes. Inside the tag, `<`, `>` and quotes need no escaping, so `<if $n > 3>` and `<if $name == "Joan">` work. A `>` ends the tag unless it has a space on both sides with more of the condition after it, so write `$n > 3`, not `$n>3`. `kscript convert` and the editor's `<if>` snippet use the short form.
 
 Shorthand tags make a `.ks.xml` file KScript markup rather than strict XML: KScript's own parser, formatter and editor support read it, but generic XML tools such as `xmllint` will reject it. Stick to `test="…"` if a file has to stay valid XML.
@@ -197,12 +233,8 @@ Inside a function or a loop, end a branch early instead of writing `else`: `retu
 
 ```kscript try
 fn grade(score: number) {
-  if $score >= 90 {
-    return 'A'
-  }
-  if $score >= 75 {
-    return 'B'
-  }
+  if $score >= 90 => return 'A'
+  if $score >= 75 => return 'B'
   return 'C'
 }
 
@@ -1253,12 +1285,8 @@ type Directory {
   fallback: string
 
   fn lookup(key: string) {
-    if !$key->is_blank() {
-      return $key
-    }
-    if !$this.fallback->is_blank() {
-      return $this.fallback
-    }
+    if !$key->is_blank() => return $key
+    if !$this.fallback->is_blank() => return $this.fallback
     throw Validation "A key is required"
   }
 } catch Validation as err {
@@ -1328,9 +1356,7 @@ Some failures go away on their own: a busy database, a network blip, an API that
 
 ```kscript
 fn fetch_rates(attempt: int) {
-  if $attempt < 3 {
-    throw Timeout "The rates service is busy"
-  }
+  if $attempt < 3 => throw Timeout "The rates service is busy"
   return { eur: 0.86 }
 }
 
@@ -1409,9 +1435,7 @@ A name in `catch` or `throw` that is neither declared nor built in still works (
 ```kscript
 echo $config.app.name
 timeout = $config->get('http.timeout', 30) // a path, and a default when it isn't set
-if $config->has('features') {
-  echo "{ $config.features->join(', ') }"
-}
+if $config->has('features') => echo "{ $config.features->join(', ') }"
 key = $config->require('api.key') // stops with a clear message when it's missing
 ```
 
@@ -1478,9 +1502,7 @@ $log->info('Saved', { id: $id, size: $bytes })
 
 db = $log->named('db')->with({ host: $config.database.host })
 $db->debug('Connected') // category db, with a host field
-if $log->is_enabled(debug) {
-  $log->debug($everything->convert(to: json))
-}
+if $log->is_enabled(debug) => $log->debug($everything->convert(to: json))
 
 try {
   @read_json(./missing.json)

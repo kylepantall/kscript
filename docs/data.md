@@ -431,9 +431,7 @@ model Post extends Timestamps {
   }
 
   fn deleting() {
-    if $this.is_pinned {
-      throw Conflict "Unpin the post before deleting it."
-    }
+    if $this.is_pinned => throw Conflict "Unpin the post before deleting it."
   }
 }
 ```
@@ -894,9 +892,7 @@ fn configure(environment: string) {
     username: @env('DB_USER', default: 'app')
     password: @env('DB_PASSWORD', default: '')
   }
-  if !$url->is_blank() {
-    main = { url: $url }
-  }
+  if !$url->is_blank() => main = { url: $url }
   return { database: { connections: { main: $main } } }
 }
 ```

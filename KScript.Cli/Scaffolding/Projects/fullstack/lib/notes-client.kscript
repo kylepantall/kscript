@@ -11,9 +11,7 @@ import KScript.Net
 fn list_notes() {
   answer = @api(/api/notes)
 {{#if auth}}
-  if $answer.status == 401 {
-    return null
-  }
+  if $answer.status == 401 => return null
 {{/if}}
   return $answer->check()->convert(from: json)
 }
@@ -22,9 +20,7 @@ fn list_notes() {
 /// blank title), or null when it was added.
 fn add_note(title: string) {
   answer = @api(/api/notes, post: { title: $title->trim() })
-  if $answer.status == 422 {
-    return 'Give the note a title.'
-  }
+  if $answer.status == 422 => return 'Give the note a title.'
   $answer->check()
   return null
 }

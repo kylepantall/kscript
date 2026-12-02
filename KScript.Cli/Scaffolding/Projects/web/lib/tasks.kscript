@@ -5,9 +5,7 @@
 /// The list with a new task at the end. A blank title leaves the list as it is.
 fn add_task(tasks: list, title: string) {
   clean = $title->trim()
-  if $clean == '' {
-    return $tasks
-  }
+  if $clean == '' => return $tasks
   id = $tasks->count() == 0 ? 1 : $tasks->map(.id)->max() + 1
   return $tasks->push({ id: $id, title: $clean, done: false })
 }

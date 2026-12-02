@@ -101,6 +101,23 @@ namespace KScript.Language.Tests.Editor
             return missing.Length == 0 ? null : $"after typing '{trigger}', VS Code shows {Show(got)}: missing [{string.Join(", ", missing)}]";
         };
 
+        /// <summary>VS Code shows exactly these after typing <paramref name="trigger"/>, in any order.</summary>
+        public static EditorCheck ShowsOnly(string trigger, params string[] labels) => c =>
+        {
+            List<string> got = ShownInEditor(c, trigger);
+            return got.ToHashSet().SetEquals(labels) ? null : $"after typing '{trigger}', expected VS Code to show only [{string.Join(", ", labels)}], got {Show(got)}";
+        };
+
+        /// <summary>
+        /// VS Code opens no suggestions after typing <paramref name="trigger"/>, so Enter writes a new line rather than
+        /// picking one (see <see cref="ShownInEditor"/>).
+        /// </summary>
+        public static EditorCheck ShowsNothingAfterTyping(string trigger) => c =>
+        {
+            List<string> got = ShownInEditor(c, trigger);
+            return got.Count == 0 ? null : $"after typing '{trigger}', VS Code shows {Show(got)}: Enter would pick the first instead of a new line";
+        };
+
         /// <summary>VS Code lists these first (as sorted), in this order, after typing <paramref name="trigger"/>.</summary>
         public static EditorCheck ShowsFirst(string trigger, params string[] labels) => c =>
         {

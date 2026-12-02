@@ -181,6 +181,12 @@ namespace KScript.Syntax.Markup
         /// <summary>True for the body of a block function (<c>fn(n) { ... }</c>): a nameless &lt;fn&gt; in its statement's <see cref="FunctionBlocks"/>.</summary>
         public bool IsFunctionBlock { get; internal set; }
 
+        /// <summary>
+        /// True for an if, elif or else written on one line with <c>=&gt;</c> (<c>if $done =&gt; return</c>): its one
+        /// child is the statement after the arrow.
+        /// </summary>
+        public bool IsArrowBody { get; internal set; }
+
         /// <summary>The start tag, from '&lt;' to '&gt;' (or as far as it got if unfinished).</summary>
         public TextSpan StartTagSpan { get; internal set; }
 

@@ -4,15 +4,9 @@ fn issue_product(
   database_url: string,
   ledger: map
 ) {
-  if $products->count() != 1 {
-    throw Validation "Supply exactly one product"
-  }
-  if $context != 'portal' {
-    throw Validation "Run through the portal"
-  }
-  if $database_url->is_blank() {
-    throw Validation "Configure the database"
-  }
+  if $products->count() != 1 => throw Validation "Supply exactly one product"
+  if $context != 'portal' => throw Validation "Run through the portal"
+  if $database_url->is_blank() => throw Validation "Configure the database"
   ledger.issued = $ledger.issued->push($products[0])
   return "License for {$products[0]}"
 }
