@@ -240,6 +240,7 @@ Run `kscript docs` to open the full documentation in your browser. It is built i
 - [Desktop apps](docs/desktop.md): `Window { }` and its elements, from `KScript.UI`
 - [Programs](docs/compile.md): `kscript compile`, targets, icons and what a program holds
 - [Testing](docs/testing.md): `kscript test` and every check
+- [Debugging](docs/debugging.md): breakpoints, stepping and the Variables view in VS Code, with `kscript debug`
 - [Formatting](docs/formatting.md): `kscript fmt`, Format Document and the `format` settings
 - [Coding agents](docs/agents.md): `kscript agents`, AGENTS.md, agent doc tags and `kscript check --output json`
 - [Standards](docs/standards.md): shareable lint and format standards, `kscript:recommended` and `kscript check --print-config`

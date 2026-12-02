@@ -29,6 +29,12 @@ namespace KScript.Runtime
         public bool ProjectExtensions { get; set; } = true;
 
         public CancellationToken Cancellation { get; set; }
+
+        /// <summary>
+        /// A step debugger told about each statement before it runs (kscript debug sets one). Null: none, and the run
+        /// keeps no call stack for it.
+        /// </summary>
+        public Debugging.ScriptDebugger Debugger { get; set; }
     }
 
     /// <summary>
@@ -156,6 +162,9 @@ namespace KScript.Runtime
         /// <summary>The methods the project's extension files add, shared by every script in the project (null outside one).</summary>
         internal ProjectExtensionSet ProjectExtensions;
         internal readonly Dictionary<string, VariableDefinition> Variables = new Dictionary<string, VariableDefinition>(StringComparer.Ordinal);
+
+        /// <summary>The names of the variables the script's packages give it, such as <c>args</c> and <c>env</c>.</summary>
+        public IEnumerable<string> PackageVariableNames => Variables.Keys;
         internal readonly Dictionary<string, EchoFormatter> EchoFormats = new Dictionary<string, EchoFormatter>(StringComparer.OrdinalIgnoreCase);
         internal readonly Dictionary<string, ImportNamespace> Aliases = new Dictionary<string, ImportNamespace>(StringComparer.Ordinal);
 

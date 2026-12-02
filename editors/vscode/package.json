@@ -22,7 +22,10 @@
     "workspaceContains:**/_components/*.html",
     "workspaceContains:**/_layout.html",
     "workspaceContains:**/_layouts/*.html",
-    "workspaceContains:**/kscript.json"
+    "workspaceContains:**/kscript.json",
+    "onDebugResolve:kscript",
+    "onDebugInitialConfigurations",
+    "onDebugDynamicConfigurations:kscript"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [
@@ -241,6 +244,12 @@
         "icon": "$(play)"
       },
       {
+        "command": "kscript.debug",
+        "title": "Debug Script",
+        "category": "KScript",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "kscript.runProject",
         "title": "Run Project (main.kscript)",
         "category": "KScript"
@@ -302,6 +311,86 @@
         "category": "KScript"
       }
     ],
+    "breakpoints": [
+      { "language": "kscript" },
+      { "language": "kscript-code" }
+    ],
+    "debuggers": [
+      {
+        "type": "kscript",
+        "label": "KScript",
+        "languages": ["kscript", "kscript-code"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "default": "${file}",
+                "markdownDescription": "The script to debug. `${file}` is the one open in the editor."
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "default": [],
+                "markdownDescription": "Arguments for the script: its `$args`, as after `kscript run script.kscript`."
+              },
+              "cwd": {
+                "type": "string",
+                "default": "${workspaceFolder}",
+                "markdownDescription": "The folder the script runs in. Defaults to the script's own folder."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "default": {},
+                "markdownDescription": "Environment variables to set for the script."
+              },
+              "environment": {
+                "type": "string",
+                "markdownDescription": "The environment for `$config`, as `kscript --env staging` picks it: lays `kscript.staging.json` over `kscript.json`."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "markdownDescription": "Pause before the script's first statement, without a breakpoint."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "kscript",
+            "request": "launch",
+            "name": "Debug script",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "KScript: Debug script",
+            "description": "Debug the script open in the editor.",
+            "body": {
+              "type": "kscript",
+              "request": "launch",
+              "name": "Debug script",
+              "program": "^\"\\${file}\""
+            }
+          },
+          {
+            "label": "KScript: Debug the project's entry script",
+            "description": "Debug main.kscript, with arguments.",
+            "body": {
+              "type": "kscript",
+              "request": "launch",
+              "name": "Debug main.kscript",
+              "program": "^\"\\${workspaceFolder}/main.kscript\"",
+              "args": []
+            }
+          }
+        ]
+      }
+    ],
     "jsonValidation": [
       {
         "fileMatch": "kscript.json",
@@ -343,6 +432,11 @@
           "command": "kscript.run",
           "when": "(editorLangId == kscript || editorLangId == kscript-code) && !(resourceFilename =~ /\\.test\\.(ks\\.xml|kscript)$/)",
           "group": "navigation"
+        },
+        {
+          "command": "kscript.debug",
+          "when": "resourceScheme == file && (editorLangId == kscript || editorLangId == kscript-code) && !(resourceFilename =~ /\\.test\\.(ks\\.xml|kscript)$/)",
+          "group": "navigation@1"
         },
         {
           "command": "kscript.runTestsInFile",
@@ -803,7 +897,7 @@
     ]
   },
   "scripts": {
-    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js",
+    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js",
     "test": "node --test test/unit/*.test.js",
     "smoke": "node test/smoke.js",
     "package": "vsce package --no-dependencies --skip-license -o kscript-vscode.vsix",

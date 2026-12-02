@@ -230,6 +230,20 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void The_debugger_talks_over_the_given_streams()
+    {
+        static byte[] Message(string json) => Encoding.ASCII.GetBytes($"Content-Length: {json.Length}\r\n\r\n{json}");
+        byte[] input = Message("{\"seq\":1,\"type\":\"request\",\"command\":\"initialize\"}")
+            .Concat(Message("{\"seq\":2,\"type\":\"request\",\"command\":\"disconnect\"}")).ToArray();
+        var output = new MemoryStream();
+        var (code, _, _) = Run(new[] { "debug" }, (o, e) => new CommandLine { StandardInput = () => new MemoryStream(input), StandardOutput = () => output });
+        Assert.Equal(0, code);
+        string written = Encoding.UTF8.GetString(output.ToArray());
+        Assert.Contains("\"supportsConditionalBreakpoints\":true", written);
+        Assert.Contains("\"command\":\"disconnect\"", written);
+    }
+
+    [Fact]
     public void Scripts_run_with_their_project_and_environment()
     {
         Write("proj/kscript.json", "{ \"bogus\": 1, \"config\": { \"greeting\": \"hello\" } }");

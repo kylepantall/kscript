@@ -141,8 +141,8 @@ namespace KScript.Language.Tests
             LanguageService service = new LanguageService(files: EmptyFileSystem.Instance);
             DocumentAnalysis a = service.Analyze(text, Path.Combine(Path.GetTempPath(), "kscript-uses", "sums.kscript"));
             List<CodeLens> lenses = service.GetCodeLenses(a);
-            Assert.Equal(new[] { "▶ Run", "2 uses", "1 use" }, lenses.Select(l => l.Title));
-            CodeLens uses = lenses[1];
+            Assert.Equal(new[] { "▶ Run", "Debug", "2 uses", "1 use" }, lenses.Select(l => l.Title));
+            CodeLens uses = lenses[2];
             Assert.Equal(LanguageService.ShowUsesCommand, uses.Command);
             Assert.Equal("double", text.Substring(uses.Target.Value.Start, uses.Target.Value.Length));
             Assert.Equal(0, uses.Span.Start);
@@ -174,7 +174,7 @@ namespace KScript.Language.Tests
 
             LanguageService service = new LanguageService(files: files);
             List<CodeLens> lenses = service.GetCodeLenses(service.Analyze(libText, lib));
-            Assert.Equal(new[] { "▶ Run", "used in other files" }, lenses.Select(l => l.Title));
+            Assert.Equal(new[] { "▶ Run", "Debug", "used in other files" }, lenses.Select(l => l.Title));
         }
     }
 }

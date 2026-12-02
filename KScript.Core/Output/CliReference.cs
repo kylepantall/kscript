@@ -305,6 +305,12 @@ namespace KScript
                     O("--vsix file", "With install: an extension file you already have, instead of downloading one."),
                 },
                 Ex(("kscript ide install", "Installs the KScript extension in every editor it finds."), ("kscript ide config neovim", "Prints the settings to use the language server in Neovim.")), "install") { Group = "tools" },
+            new CliCommand("debug", "kscript debug", "Start the step debugger (Debug Adapter Protocol over stdio).", Array.Empty<CliOption>(),
+                Ex(("kscript debug", "Starts the debugger. VS Code runs it for you when you press F5 in a script.")), "debugging")
+            {
+                Group = "tools",
+                Details = "Editors start it and talk to it on stdin and stdout: it runs the script, stops at breakpoints, steps in, over and out, and shows the variables of every call on the stack.",
+            },
             new CliCommand("lsp", "kscript lsp", "Start the language server (LSP over stdio).", Array.Empty<CliOption>(), Ex(("kscript lsp", "Starts the language server. Editors run it for you; kscript ide config shows how.")), "install") { Group = "tools" },
             new CliCommand("update", "kscript update [--check] [--force] [--version <tag>]",
                 "Update to the latest release.",
@@ -329,7 +335,7 @@ namespace KScript
             ("queue", new[] { "worker", "queue", "schedule" }),
             ("build", new[] { "make", "publish", "repo", "lib", "compile" }),
             ("docs", new[] { "docs", "mcp" }),
-            ("tools", new[] { "ide", "lsp", "update", "version" }),
+            ("tools", new[] { "ide", "lsp", "debug", "update", "version" }),
         };
 
         /// <summary>The options every command takes.</summary>
