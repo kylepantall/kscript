@@ -38,11 +38,11 @@ namespace KScript.Language.Tests
                 fn optional(action: fn? = null) => $action
                 fn use_callback(action: fn) => $action(1)
                 @with_loopback_json(47231, action: null)
-                missing = null
+                $missing = null
                 @use_callback($missing)
                 @fallback(null)
                 @optional(null)
-                callback = @handler
+                $callback = @handler
                 @use_callback($callback)
                 @use_callback(fn(x) => $x)
                 """, "callbacks.kscript");
@@ -54,7 +54,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("key: SessionKey", "@describe(null)")]
         [InlineData("key: SessionKey", "@describe(key: null)")]
-        [InlineData("key: SessionKey = 'ready'", "@describe(null)")]
+        [InlineData("$key: SessionKey = 'ready'", "@describe(null)")]
         [InlineData("key: SessionKey[]", "@describe(null)")]
         [InlineData("key: string(min: 1)", "@describe(null)")]
         public void SuppliedNullCannotSatisfyAScriptParameterShape(string parameter, string call)
@@ -76,7 +76,7 @@ namespace KScript.Language.Tests
             var analysis = Service.Analyze("""
                 type Badge { serial: int }
                 type Reader { fn read(badge: Badge) => $badge.serial }
-                reader = Reader()
+                $reader = Reader()
                 echo $reader->read(badge: null)
                 """, "method.kscript");
             var problem = AssertSingle(analysis, DiagnosticCodes.TypeMismatch);
@@ -256,12 +256,16 @@ namespace KScript.Language.Tests
             labels = Service.GetCompletions(a, offset).Select(c => c.Label).ToList();
             Assert.Contains("large", labels);
             Assert.Contains("gift", labels);
-            Assert.Contains("not gift", labels);
+            // One entry a flag: not gift is the same word, offered once not is typed.
+            Assert.DoesNotContain("not gift", labels);
+            Assert.DoesNotContain("gift:", labels);
+            (a, offset) = At(Script(Pack + "<echo>{ @pack(not ‸) }</echo>"));
+            Assert.Contains("gift", Service.GetCompletions(a, offset).Select(c => c.Label));
 
             (a, offset) = At(Script(IO + "<echo>{ @files('.', ‸) }</echo>"));
             labels = Service.GetCompletions(a, offset).Select(c => c.Label).ToList();
             Assert.Contains("recursive", labels);
-            Assert.Contains("not recursive", labels);
+            Assert.DoesNotContain("not recursive", labels);
         }
 
         [Fact]
@@ -300,11 +304,13 @@ namespace KScript.Language.Tests
         public void OpeningAMethodCallSuggestsItsNamedArguments()
         {
             // Typing '(' after a method (or a command or function) opens the list with its parameters' names.
-            List<CompletionItem> items = CodeCompletions("t = 'abc'\necho $t->replace(‸)", "(");
-            Assert.Equal(new[] { "old:", "new:", "ignore_case:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
+            List<CompletionItem> items = CodeCompletions("$t = 'abc'\necho $t->replace(‸)", "(");
+            Assert.Equal(new[] { "old:", "new:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
+            // A yes/no parameter is offered once, as its flag.
+            Assert.Contains(items, i => i.Label == "ignore_case" && i.Detail == "flag");
             Assert.Contains(items, i => i.Label == "$t");
 
-            List<CompletionItem> after = CodeCompletions("t = 'abc'\necho $t->replace('a',‸)", ",");
+            List<CompletionItem> after = CodeCompletions("$t = 'abc'\necho $t->replace('a',‸)", ",");
             CompletionItem next = after.First(i => i.Kind == CompletionKind.Parameter);
             Assert.Equal("new:", next.Label);
             Assert.Equal(" new: ", next.InsertText);
@@ -312,7 +318,7 @@ namespace KScript.Language.Tests
             Assert.All(after, i => Assert.StartsWith(" ", i.InsertText));
 
             // A space already typed after the comma is kept as it is.
-            Assert.Equal("new: ", CodeCompletions("t = 'abc'\necho $t->replace('a', ‸)", ",").First(i => i.Kind == CompletionKind.Parameter).InsertText);
+            Assert.Equal("new: ", CodeCompletions("$t = 'abc'\necho $t->replace('a', ‸)", ",").First(i => i.Kind == CompletionKind.Parameter).InsertText);
         }
 
         [Fact]
@@ -328,15 +334,15 @@ namespace KScript.Language.Tests
             Assert.Equal(new[] { "small", "large" }, values.Where(i => i.Kind == CompletionKind.Value).Select(i => i.Label));
 
             List<CompletionItem> flags = CodeCompletions(decl + "echo @pack(large,‸)", ",");
-            Assert.Contains(flags, i => i.Label == "wrap" && i.Detail == "flag");
-            Assert.True(flags.Single(i => i.Label == "wrap:").SuggestAgain);
-            Assert.False(CodeCompletions("t = 'abc'\necho $t->replace(‸)", "(").Single(i => i.Label == "old:").SuggestAgain);
+            Assert.Contains(flags, i => i.Label == "wrap" && i.Detail == "flag" && i.ShowsSignature);
+            Assert.DoesNotContain(flags, i => i.Label == "wrap:");
+            Assert.False(CodeCompletions("$t = 'abc'\necho $t->replace(‸)", "(").Single(i => i.Label == "old:").SuggestAgain);
         }
 
         [Theory]
-        [InlineData("x = (‸)", "(")]
-        [InlineData("x = [1,‸]", ",")]
-        [InlineData("x = { a: 1,‸ }", ",")]
+        [InlineData("$x = (‸)", "(")]
+        [InlineData("$x = [1,‸]", ",")]
+        [InlineData("$x = { a: 1,‸ }", ",")]
         [InlineData("fn f() => 1\necho @f(‸)", "(")]
         [InlineData("fn f(a) => 1\necho @f(1,‸)", ",")]
         public void BracketsAndCommasOutsideACallWithNamesToOfferStayQuiet(string code, string trigger) =>
@@ -345,8 +351,8 @@ namespace KScript.Language.Tests
         [Fact]
         public void AskingWithoutATriggerStillListsEverything()
         {
-            Assert.NotEmpty(CodeCompletions("x = (‸)", null));
-            Assert.NotEmpty(CodeCompletions("x = [1, ‸]", "["));
+            Assert.NotEmpty(CodeCompletions("$x = (‸)", null));
+            Assert.NotEmpty(CodeCompletions("$x = [1, ‸]", "["));
         }
     }
 }

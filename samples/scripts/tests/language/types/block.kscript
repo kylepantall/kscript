@@ -1,0 +1,7 @@
+/// Four #s packed into a square.
+type Block extends Mask {
+  layout: ```text
+    ##
+    ##
+    ```
+}

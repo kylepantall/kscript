@@ -132,7 +132,7 @@ public sealed class BuiltInTests : IDisposable
             string.Concat(expressions.Select(e => $"<echo value=\"{e}\" />"));
         Assert.Equal(expected, Body(xml));
         var output = new StringWriter { NewLine = "\n" };
-        string code = $"rows = {rows}\nkey = 'name'\n" + string.Join("\n", expressions.Select(e => "echo " + e));
+        string code = $"$rows = {rows}\n$key = 'name'\n" + string.Join("\n", expressions.Select(e => "echo " + e));
         new Interpreter(KScriptHost.ForText(output)).RunText(code, Path.Combine(dir, "pluck.kscript"));
         Assert.Equal(expected, output.ToString());
         Assert.Equal("Argument", Fails("<echo value=\"[]->pluck([12])\" />").Type);

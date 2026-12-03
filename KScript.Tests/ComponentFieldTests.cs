@@ -20,7 +20,7 @@ public class ComponentFieldTests
           revision: int = 3
 
           fn increment() {
-            count += 1
+            .count += 1
           }
 
           fn render(): Component {
@@ -59,7 +59,7 @@ public class ComponentFieldTests
         Assert.Empty(Assert.IsType<Dictionary<string, object>>(options));
         Assert.NotSame(record["options"], options);
 
-        ctx.Runtime.Execute("count = '41'", first.Scope, first.Module, declare: false);
+        ctx.Runtime.Execute("$count = '41'", first.Scope, first.Module, declare: false);
         ctx.Runtime.Evaluate("$this->increment()", first.Scope, first.Module);
         Assert.Equal(42d, record["count"]);
         Assert.True(first.Scope.TryGet("count", out object count));

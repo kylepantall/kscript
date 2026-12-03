@@ -36,8 +36,8 @@ namespace KScript.Language.Analysis
                 if (!hasText)
                 {
                     Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
-                        isLet ? new Wording("<let> needs a name and a value: <let name=\"x\" value=\"3\" /> or <let>x = 3</let>.", "A variable needs a name and a value: x = 3.")
-                              : new Wording("<set> needs a name and a value: <set name=\"x\" value=\"3\" /> or <set>x = 3</set>.", "An assignment needs a name and a value: x = 3."));
+                        isLet ? new Wording("<let> needs a name and a value: <let name=\"x\" value=\"3\" /> or <let>$x = 3</let>.", "A variable needs a name and a value: $x = 3.")
+                              : new Wording("<set> needs a name and a value: <set name=\"x\" value=\"3\" /> or <set>$x = 3</set>.", "An assignment needs a name and a value: $x = 3."));
                     return;
                 }
                 AnalyzeStatementsContent(e, scope, declare: isLet);

@@ -19,7 +19,7 @@ namespace KScript.LanguageServer
     /// </summary>
     public sealed partial class KScriptLanguageServer
     {
-        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp" };
+        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp", "comment" };
         public static readonly string[] TokenModifiers = { "declaration", "readonly", "defaultLibrary", "oneOf", "signature", "key", "native" };
 
         private readonly JsonRpcConnection connection;
@@ -382,7 +382,7 @@ namespace KScript.LanguageServer
                     ["resolveProvider"] = false,
                 },
                 ["hoverProvider"] = true,
-                ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", ","), ["retriggerCharacters"] = new JsonArray(",") },
+                ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", ",", ":"), ["retriggerCharacters"] = new JsonArray(",", ":", " ") },
                 ["definitionProvider"] = true,
                 ["referencesProvider"] = true,
                 ["documentHighlightProvider"] = true,
@@ -599,6 +599,7 @@ namespace KScript.LanguageServer
                 if (item.FilterText != null) json["filterText"] = item.FilterText;
                 if (item.Deprecated) json["tags"] = new JsonArray(1);
                 if (item.SuggestAgain) json["command"] = new JsonObject { ["title"] = "Suggest", ["command"] = "editor.action.triggerSuggest" };
+                else if (item.ShowsSignature) json["command"] = new JsonObject { ["title"] = "Show signature", ["command"] = "editor.action.triggerParameterHints" };
                 if (item.Preselect) json["preselect"] = true;
                 if (item.AdditionalEdits != null)
                 {
@@ -777,6 +778,8 @@ namespace KScript.LanguageServer
             {
                 foreach (CodeLens lens in service.GetCodeLenses(a))
                 {
+                    // The debugger runs a file and puts breakpoints on its lines: a new, unsaved script has none yet.
+                    if (lens.Command == LanguageService.DebugCommand && doc.Path == null) continue;
                     JsonArray arguments = new JsonArray(JsonValue.Create(doc.Uri));
                     if (lens.Target is TextSpan target)
                     {

@@ -305,6 +305,11 @@ namespace KScript.Syntax.Markup
         {
             int start = pos;
             string doc = TakeDoc();
+            if (text[pos] == '$' && LooksLikeAssignment())
+            {
+                ParseAssignment(parent, start, doc);
+                return;
+            }
             if (!Lexer.IsIdentStart(text[pos]))
             {
                 ParseDo(parent, start);
@@ -350,14 +355,14 @@ namespace KScript.Syntax.Markup
                 case "set":
                 case "var":
                     {
-                        // One way to assign: x = 3 declares x the first time and changes it after that.
+                        // One way to assign: $x = 3 declares $x the first time and changes it after that.
                         int keywordEnd = pos + word.Length;
                         pos = keywordEnd;
                         SkipSpaces();
                         if (LooksLikeAssignment())
                         {
                             Error(TextSpan.FromBounds(start, keywordEnd), DiagnosticCodes.RetiredElement,
-                                $"Drop '{word}': in a .kscript file, x = 3 declares x the first time and changes it after that.",
+                                $"Drop '{word}': in a .kscript file, $x = 3 declares $x the first time and changes it after that.",
                                 new QuickFix($"Remove '{word}'", new TextChange(TextSpan.FromBounds(start, pos), string.Empty)));
                             ParseAssignment(parent, pos, doc);
                             return;
@@ -505,7 +510,19 @@ namespace KScript.Syntax.Markup
         {
             MarkupElement e = Begin(parent, "let", start, new TextSpan(start, keywordLength));
             SkipSpaces();
+            // $total: int = 0, const $tax = 0.2: a variable keeps its $ where it is set, as where it is read.
+            bool sigil = Peek(0) == '$';
+            if (sigil)
+            {
+                pos++;
+            }
             TextSpan name = ReadNameSpan(allowDash: false);
+            if (name.Length > 0 && !sigil)
+            {
+                string bare = text.Substring(name.Start, name.Length);
+                Error(name, DiagnosticCodes.BareDeclaration, OldSpellings.AssignBare(bare),
+                    new QuickFix($"Change to ${bare}", new TextChange(new TextSpan(name.Start, 0), "$")));
+            }
             if (name.Length == 0)
             {
                 Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the constant's name after 'const'.");
@@ -548,6 +565,10 @@ namespace KScript.Syntax.Markup
         private void ParseAssignment(MarkupElement parent, int start, string doc)
         {
             int save = pos;
+            if (Peek(0) == '$')
+            {
+                pos++;
+            }
             TextSpan name = ReadNameSpan(allowDash: false);
             SkipSpaces();
             if (name.Length > 0 && Peek(0) == ':' && Peek(1) != ':')

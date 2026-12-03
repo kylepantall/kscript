@@ -55,7 +55,7 @@ public sealed class InjectionTests : DataFixture
 
               fn render() => ```html
                 <p>{$post.title}: {$likes}</p>
-                <button @on-click(likes += 1)>Like</button>
+                <button @on-click($likes += 1)>Like</button>
                 ```
             }
             """);
@@ -72,7 +72,7 @@ public sealed class InjectionTests : DataFixture
 
             type Summary {
               construct({ post: Post = @inject() }) {
-                length = $post.title->count()
+                .length = $post.title->count()
               }
 
               length: int
@@ -194,16 +194,16 @@ public sealed class InjectionTests : DataFixture
             }
 
             """;
-        Assert.Contains("Card needs 'post': nothing was passed, and there is no route to take a Post from.", Fails(types + "x = Card()").Message);
-        Assert.Contains("There is no route to take a Post from.", Fails(types + "x = @inject(Post)").Message);
-        Assert.Contains("@inject() on its own needs the model to find: @inject(Post).", Fails(types + "x = @inject()").Message);
-        Assert.Contains("@inject() takes a model, such as @inject(Post), but got", Fails(types + "x = @inject(3)").Message);
-        Assert.Contains("@inject() takes a model, and there is no model named Nope here.", Fails(types + "x = @inject(Nope)").Message);
+        Assert.Contains("Card needs 'post': nothing was passed, and there is no route to take a Post from.", Fails(types + "$x = Card()").Message);
+        Assert.Contains("There is no route to take a Post from.", Fails(types + "$x = @inject(Post)").Message);
+        Assert.Contains("@inject() on its own needs the model to find: @inject(Post).", Fails(types + "$x = @inject()").Message);
+        Assert.Contains("@inject() takes a model, such as @inject(Post), but got", Fails(types + "$x = @inject(3)").Message);
+        Assert.Contains("@inject() takes a model, and there is no model named Nope here.", Fails(types + "$x = @inject(Nope)").Message);
         KScript.Runtime.Injection.AddSource(RequestContextSource);
         KScript.Runtime.Injection.AddSource(RequestContextSource);
-        Assert.Contains("@inject() fills an input whose type is a model, and 'count' is int.", Fails(types + "x = Wrong()").Message);
-        Assert.Contains("@inject() finds the record of a model, and Plain isn't a model.", Fails(types + "x = NotAModel()").Message);
-        Assert.Contains("There is no route to take a Post from.", Fails(types + "x = @inject(Post, from: 'a')").Message);
+        Assert.Contains("@inject() fills an input whose type is a model, and 'count' is int.", Fails(types + "$x = Wrong()").Message);
+        Assert.Contains("@inject() finds the record of a model, and Plain isn't a model.", Fails(types + "$x = NotAModel()").Message);
+        Assert.Contains("There is no route to take a Post from.", Fails(types + "$x = @inject(Post, from: 'a')").Message);
     }
 
     [Fact]

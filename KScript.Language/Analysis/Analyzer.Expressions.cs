@@ -115,7 +115,11 @@ namespace KScript.Language.Analysis
                         FlushBare(m.Arguments, region, scope);
                         return;
                     }
+                    TypeShape outerReceiver = methodReceiver;
+                    methodReceiver = receiver;
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
+                    methodReceiver = outerReceiver;
+                    CheckShapesCall(m, receiver, region);
                     CheckPrivate(receiver, m.Name, method: true, region.Source.ToSource(m.NameSpan), region);
                     if (m.Name == "sql" && receiver.Type == KType.Database)
                     {
@@ -128,6 +132,7 @@ namespace KScript.Language.Analysis
                 }
 
                 case CallNode call:
+                    NoteMaskSymbols(call, region);
                     AnalyzeCall(call, region, scope);
                     FlushBare(call.Arguments, region, scope);
                     return;
@@ -303,6 +308,13 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>The receiver of the method call being checked, so a function filling ->combinations()' picks fits its callback.</summary>
+        private TypeShape methodReceiver;
+
+        /// <summary>True when each item of <paramref name="receiver"/> is a pick that fills a function with this many parameters.</summary>
+        private static bool FillsPicks(TypeShape receiver, int parameters) =>
+            parameters >= 2 && (receiver.Picks == parameters || receiver.Picks == -1);
+
         /// <summary>
         /// The shapes of a lambda's parameters when it is passed to a list method: in
         /// <c>$people-&gt;filter(fn(p) =&gt; $p.age &gt; 18)</c>, $p is one of $people's items, so $p. completes its fields.
@@ -321,6 +333,12 @@ namespace KScript.Language.Analysis
                 .SelectMany(c => c.Signatures).SelectMany(s => s.Parameters)
                 .Select(p => p.FunctionSignature).FirstOrDefault(f => f != null && f.IsCallback);
             TypeShape item = receiver.Element is { Type: not KType.Any } element ? element : TypeShape.Unknown;
+            // ->combinations(2)->count_of(fn(left, right) => ...): a pair fills both parameters, each one of the picked items.
+            if (args?.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode lambda && FillsPicks(receiver, lambda.Parameters.Count))
+            {
+                TypeShape picked = item.Element is { Type: not KType.Any } one ? one : TypeShape.Unknown;
+                return picked.Type == KType.Any ? null : Enumerable.Repeat(picked, lambda.Parameters.Count).ToArray();
+            }
             // A method whose argument is a value or a function (->index_of(fn(t) => ...), ->count_of(...)): the function gets an item.
             if (callback == null) return receiver.Type == KType.List && item.Type != KType.Any ? new[] { item } : null;
             TypeShape initial = null;
@@ -565,6 +583,8 @@ namespace KScript.Language.Analysis
             }
 
             TextSpan span = region.Source.ToSource(id.Span);
+            // any in a mask's symbols ({ '.': any }) is the word for a cell that isn't part of the shape.
+            if (id.Name == MaskContract.Any && maskAnySpans.Contains(span)) return;
             Symbol symbol = scope.Lookup(id.Name, span.Start);
             if (symbol == null && allowPattern && TryPatternLiteral(id, region, scope)) return;
             List<QuickFix> fixes = new List<QuickFix>();

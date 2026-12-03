@@ -10,8 +10,22 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>Calls f with an item, and its index too when f can take one: @greet(who) gets only the item.</summary>
-        private static object Apply(CallContext c, ICallable f, object item, int index) =>
-            TakesIndex(f) ? c.Call(f, item, (double)index) : c.Call(f, item);
+        private static object Apply(CallContext c, ICallable f, object item, int index)
+        {
+            // A pick from ->combinations() or ->permutations() fills a function that names one parameter per picked item:
+            // ->combinations(2)->count_of(fn(left, right) => ...) gets the two picked items, and ->combinations(3) fills fn(first, second, third).
+            if (Values.Unwrap(item) is Arrangement picked && picked.Count >= 2 && ParameterCount(f) == picked.Count)
+                return c.Call(f, picked.ToArray());
+            return TakesIndex(f) ? c.Call(f, item, (double)index) : c.Call(f, item);
+        }
+
+        /// <summary>How many parameters a script's function names; null for a built-in one.</summary>
+        private static int? ParameterCount(ICallable f) => f switch
+        {
+            Lambda l => l.Parameters.Count,
+            UserFunction u => u.Parameters.Count,
+            _ => null,
+        };
 
         private static bool TakesIndex(ICallable f) => f switch
         {
@@ -114,6 +128,7 @@ namespace KScript.Runtime
             RegisterStringMethods(p);
             RegisterNativeMethods(p);
             RegisterSequenceMethods(p);
+            RegisterShapeMethods(p);
         }
 
         private static void RegisterListMethods(PackageBuilder p)

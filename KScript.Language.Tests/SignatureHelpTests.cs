@@ -23,10 +23,11 @@ namespace KScript.Language.Tests
         [InlineData("$log->info(‸)", "message")]
         [InlineData("$log->info('a', ‸)", "fields?")]
         [InlineData("$log->log(level: ‸)", "level: trace|debug|info|warn|error|fatal")]
-        [InlineData("t = 'a'\necho $t->replace(‸)", "old")]
-        [InlineData("t = 'a'\necho $t->replace(new: ‸)", "new")]
+        [InlineData("$t = 'a'\necho $t->replace(‸)", "old")]
+        [InlineData("$t = 'a'\necho $t->replace(new: ‸)", "new")]
         [InlineData("echo @round(3.14, ‸)", "digits?")]
-        [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(greeting: 'Yo', ‸)", "greeting = 'Hi'")]
+        // greeting is given by name, so a value written next fills who.
+        [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(greeting: 'Yo', ‸)", "who")]
         [InlineData("fn greet(who, greeting = 'Hi') => $who\necho @greet(‸)", "who")]
         public void CallsHighlightTheArgumentBeingWritten(string code, string active) => Assert.Equal(active, ActiveLabel(Help(code)));
 

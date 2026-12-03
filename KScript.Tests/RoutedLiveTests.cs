@@ -125,7 +125,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                 <state name="moves" value="0" />
                 <state name="draft" value="''" />
                 <input bind="$draft">
-                <span hidden {{action}} on-action="moves += 1"></span>
+                <span hidden {{action}} on-action="$moves += 1"></span>
                 <p>{$moves}</p>
                 ```
               }
@@ -151,9 +151,9 @@ public sealed class RoutedLiveTests : AuthSiteFixture
         const string controls = """
             <input bind="$count"><input bind="$mode">
             <select bind="$numbers" multiple><option value="2">Two</option></select>
-            <button on-click="count += 1">Add</button>
+            <button on-click="$count += 1">Add</button>
             <button on-click="$this->increment()">Add via the class</button>
-            <button on-click="numbers[0] = 'bad'">Invalid item</button>
+            <button on-click="$numbers[0] = 'bad'">Invalid item</button>
             <p>{$caption}|{$count}|{$this.count}|{$.count}|{$mode}|{$numbers->first()}</p>
             """;
         string template = explicitRoot ? "<live id='board'>\n" + controls + "\n</live>" : controls;
@@ -166,7 +166,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
               count: int = 0
               mode: DisplayMode = 'compact'
               numbers: int[] = [1]
-              fn increment() { count += 1 }
+              fn increment() { .count += 1 }
               fn render(): Component {
                 return ```html
                 CONTROLS
@@ -234,7 +234,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                   draft: string = ''
                   fn render(): Component {
                     return ```html
-                    <input bind="$draft"><button on-click="count += 1">Add</button>
+                    <input bind="$draft"><button on-click="$count += 1">Add</button>
                     <mini-counter parent-count="{$count}" />
                     ```
                   }
@@ -247,7 +247,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                   count: int = 0
                   fn render(): Component {
                     return ```html
-                    <p>{$count}</p><small>Parent {$parent_count}</small><button on-click="count += 1">Add</button>
+                    <p>{$count}</p><small>Parent {$parent_count}</small><button on-click="$count += 1">Add</button>
                     ```
                   }
                 }

@@ -10,12 +10,12 @@ import KScript.Math
 /// A pattern that can't be read or loaded.
 error Pattern extends Validation
 
-const alive_cell = 'O'
-const dead_cell = '.'
-const history_size = 12
+const $alive_cell = 'O'
+const $dead_cell = '.'
+const $history_size = 12
 
 // Each pattern is drawn with O and . (the plaintext .cells format).
-const patterns = {
+const $patterns = {
   glider: { about: 'The smallest spaceship: it walks one cell diagonally every 4 generations.',
     rows: ['.O.', '..O', 'OOO'] },
   blinker: { about: 'The smallest oscillator, period 2.', rows: ['OOO'] },
@@ -84,8 +84,8 @@ fn population(grid: string[]) => $grid->sum(->count_of($alive_cell))
 
 /// A copy of the grid with one cell made alive or dead.
 fn set_cell(grid: string[], x: int, y: int, alive: bool) {
-  row = $grid[$y]
-  cell = $alive ? $alive_cell : $dead_cell
+  $row = $grid[$y]
+  $cell = $alive ? $alive_cell : $dead_cell
   return $grid->map(fn(r, i) =>
     $i == $y ? $row->slice(start: 0, end: $x) + $cell + $row->slice(start: $x + 1) : $r)
 }
@@ -103,15 +103,15 @@ fn toggle(grid: string[], x: int, y: int) {
 /// Draws a pattern onto a grid, centred unless left and top are given. Cells
 /// off the edge are dropped.
 fn place(grid: string[], rows: string[], left = null, top = null) {
-  x0 = $left ?? ((@width($grid) - @width($rows)) / 2)->floor()
-  y0 = $top ?? ((@height($grid) - @height($rows)) / 2)->floor()
-  out = $grid
+  $x0 = $left ?? ((@width($grid) - @width($rows)) / 2)->floor()
+  $y0 = $top ?? ((@height($grid) - @height($rows)) / 2)->floor()
+  $out = $grid
   for row at dy in $rows {
     for c at dx in $row->chars() {
-      x = $x0 + $dx
-      y = $y0 + $dy
+      $x = $x0 + $dx
+      $y = $y0 + $dy
       if $c == $alive_cell and $x >= 0 and $y >= 0 and $x < @width($grid) and $y < @height($grid) {
-        out = @set_cell($out, x: $x, y: $y, alive)
+        $out = @set_cell($out, x: $x, y: $y, alive)
       }
     }
   }
@@ -129,11 +129,11 @@ fn random_grid(width: int, height: int, density = 30) {
 /// Reads a pattern in the plaintext .cells format: lines of O and ., with !
 /// comment lines. Any of O, o, *, # or X counts as alive.
 fn parse_cells(text: string) {
-  lines = $text->lines()->map(->trim(end))->reject(->starts_with('!'))
-  w = $lines->map(->count())->max() ?? 0
+  $lines = $text->lines()->map(->trim(end))->reject(->starts_with('!'))
+  $w = $lines->map(->count())->max() ?? 0
   if $w == 0 => throw Pattern "That pattern has no cells in it."
-  padded = $lines->map(->pad($w, char: '.'))
-  alive = $padded->map(->replace(/[oO*#X]/, $alive_cell))
+  $padded = $lines->map(->pad($w, char: '.'))
+  $alive = $padded->map(->replace(/[oO*#X]/, $alive_cell))
   return $alive->map(->replace(/[^O]/, $dead_cell))
 }
 
@@ -141,20 +141,20 @@ fn parse_cells(text: string) {
 /// How many of the 8 cells around x, y are alive. With wrap, the edges join up
 /// like a torus.
 fn neighbours(grid: string[], x: int, y: int, wrap = true) {
-  w = @width($grid)
-  h = @height($grid)
-  count = 0
+  $w = @width($grid)
+  $h = @height($grid)
+  $count = 0
   for dy in [-1, 0, 1] {
     for dx in [-1, 0, 1] {
       if $dx != 0 or $dy != 0 {
-        nx = $x + $dx
-        ny = $y + $dy
+        $nx = $x + $dx
+        $ny = $y + $dy
         if $wrap {
-          nx = $nx %% $w
-          ny = $ny %% $h
+          $nx = $nx %% $w
+          $ny = $ny %% $h
         }
         if $nx >= 0 and $ny >= 0 and $nx < $w and $ny < $h and $grid[$ny][$nx] == $alive_cell {
-          count += 1
+          $count += 1
         }
       }
     }
@@ -172,12 +172,12 @@ fn next_state(alive: bool, neighbours: int) {
 fn next_generation(grid: string[], wrap = true) {
   // Adds up each column of three cells once, then each cell's neighbours are
   // three of those sums minus itself.
-  w = @width($grid)
-  h = @height($grid)
-  ones = $grid->map(fn(row) =>
+  $w = @width($grid)
+  $h = @height($grid)
+  $ones = $grid->map(fn(row) =>
     $row->chars()->map(fn(c) => $c == $alive_cell ? 1 : 0))
-  none = (0..$w)->map(fn(_x) => 0)
-  row_at = fn(y) =>
+  $none = (0..$w)->map(fn(_x) => 0)
+  $row_at = fn(y) =>
     $wrap ? $ones[$y %% $h] : ($y >= 0 and $y < $h ? $ones[$y] : $none)
   return (0..$h)
     ->map(fn(y) => @next_row(
@@ -191,8 +191,8 @@ fn next_generation(grid: string[], wrap = true) {
 
 /// One row of the next generation, from the rows above and below it.
 fn next_row(above: number[], row: number[], below: number[], w: int, wrap: bool) {
-  sums = (0..$w)->map(fn(x) => $above[$x] + $row[$x] + $below[$x])
-  sum_at = fn(x) =>
+  $sums = (0..$w)->map(fn(x) => $above[$x] + $row[$x] + $below[$x])
+  $sum_at = fn(x) =>
     $wrap ? $sums[$x %% $w] : ($x >= 0 and $x < $w ? $sums[$x] : 0)
   return (0..$w)->map(fn(x) =>
     @next_state(
@@ -253,7 +253,7 @@ fn edit_world(world: map, grid: string[]) {
 /// The world with one cell flipped, where is "column,row" from 0 (what a board
 /// button sends). Anything else leaves the world as it is.
 fn flip(world: map, where: string?) {
-  xy = ($where ?? '')->split(',')->map(->trim()->to_int(default: -1))
+  $xy = ($where ?? '')->split(',')->map(->trim()->to_int(default: -1))
   if $xy->count() != 2 or $xy[0] < 0 or $xy[1] < 0 or $xy[0] >= @width($world.grid) or $xy[1] >= @height($world.grid) {
     return $world
   }
@@ -263,19 +263,19 @@ fn flip(world: map, where: string?) {
 /// Runs a world forward, counting births and deaths and keeping a short history
 /// for spotting cycles. Stops early once nothing is left alive.
 fn advance(world: map, generations: int = 1) {
-  w = $world
+  $w = $world
   for _i in 0..$generations {
     if @population($w.grid) == 0 => break
-    before = $w.grid->join('')
-    next = @next_generation($w.grid, wrap: $w.wrap)
-    after = $next->join('')
-    born = (0..$after->count())
+    $before = $w.grid->join('')
+    $next = @next_generation($w.grid, wrap: $w.wrap)
+    $after = $next->join('')
+    $born = (0..$after->count())
       ->count_of(fn(k) =>
         $after[$k] == $alive_cell and $before[$k] != $alive_cell)
-    died = (0..$after->count())
+    $died = (0..$after->count())
       ->count_of(fn(k) =>
         $before[$k] == $alive_cell and $after[$k] != $alive_cell)
-    w = $w->merge({
+    $w = $w->merge({
       grid: $next,
       generation: $w.generation + 1,
       history: $w.history->push($after)->slice(start: -$history_size),
@@ -288,8 +288,8 @@ fn advance(world: map, generations: int = 1) {
 /// The length of the cycle the world is in (1 for a still life), or 0 if it
 /// hasn't repeated within the history.
 fn period(world: map) {
-  h = $world.history
-  now = $h->last()
+  $h = $world.history
+  $now = $h->last()
   for back in 1..$h->count() {
     if $h[-1 - $back] == $now => return $back
   }
@@ -298,7 +298,7 @@ fn period(world: map) {
 
 /// A short description of what the world is doing.
 fn status(world: map) {
-  p = @period($world)
+  $p = @period($world)
   return match true {
     @population($world.grid) == 0 => 'Extinct',
       $p == 1 => 'Still life',
@@ -309,8 +309,8 @@ fn status(world: map) {
 
 /// The numbers both front ends show under the grid.
 fn summary(world: map) {
-  pop = @population($world.grid)
-  cells = @width($world.grid) * @height($world.grid)
+  $pop = @population($world.grid)
+  $cells = @width($world.grid) * @height($world.grid)
   return {
     generation: $world.generation,
     population: $pop,

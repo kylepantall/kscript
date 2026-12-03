@@ -4,11 +4,11 @@ fn label(
   shout: bool,
 ) => $shout ? $name->upper() : $name
 
-rolls = [
+$rolls = [
   4,
   6,
 ]
-sizes = {
+$sizes = {
   small: 1,
   large: 3,
 }

@@ -19,7 +19,7 @@ describe(name: 'notes client') {
 
   test(name: 'adding, ticking and deleting a note') {
     expect(@add_note('  Buy milk  '), equals: null)
-    notes = @list_notes()
+    $notes = @list_notes()
     expect($notes->map(.title), equals: ['Buy milk'])
     @toggle_note($notes[0])
     expect(@list_notes()[0].done, equals: true)
@@ -33,7 +33,7 @@ describe(name: 'notes client') {
 }
 {{/if}}
 
-counts = [
+$counts = [
   { done: 0, text: '2 notes left' },
   { done: 1, text: '1 note left' },
   { done: 2, text: '0 notes left' },
@@ -41,7 +41,7 @@ counts = [
 
 for case in $counts {
   test(name: "'{$case.text}' when {$case.done} of 2 are done") {
-    notes = [{ done: $case.done >= 1 }, { done: $case.done >= 2 }]
+    $notes = [{ done: $case.done >= 1 }, { done: $case.done >= 2 }]
     expect(@notes_left($notes), equals: $case.text)
   }
 }

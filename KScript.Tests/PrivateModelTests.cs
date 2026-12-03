@@ -16,8 +16,8 @@ public class PrivateModelTests : DataFixture
             }
 
             $db->create_table(Account)
-            a = Account->create(name: 'Ada')
-            found = Account->find($a.id)
+            $a = Account->create(name: 'Ada')
+            $found = Account->find($a.id)
             echo $found->hint()
             echo $found->convert(to: json)
             try {

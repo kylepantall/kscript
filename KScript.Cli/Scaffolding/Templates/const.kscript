@@ -12,7 +12,7 @@ hint: Import it with import "{{ paths.lib }}/{{ dir }}{{ kebab }}{{ ext }}", the
 // {{ title }}: values that can't change. Scripts that import this file see each
 // one as $name.
 {{#each values}}
-const {{ item }}
+const ${{ item }}
 {{else}}
-const {{ snake }}_limit = 10
+const ${{ snake }}_limit = 10
 {{/each}}

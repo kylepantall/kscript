@@ -14,7 +14,7 @@ unless: auth
 
     <form
       class="add-note"
-      on-submit="problem = @add_note($draft) ?? ''; draft = $problem == '' ? '' : $draft">
+      on-submit="$problem = @add_note($draft) ?? ''; $draft = $problem == '' ? '' : $draft">
       <input
         @bind($draft)
         placeholder="What do you want to remember?"

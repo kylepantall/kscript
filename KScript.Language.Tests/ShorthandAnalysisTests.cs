@@ -215,8 +215,8 @@ namespace KScript.Language.Tests
         {
             HoverResult hover = At("<button @on-click(add: $draft, t\u2038o: $tags)>x</button>").Hover;
             Assert.Contains("**add:** (handler shorthand)", hover.Markdown);
-            Assert.Contains("Same as `tags = $tags->push($draft)`.", hover.Markdown);
-            Assert.Contains("Same as `open = not $open`", At("<button @on-click(tog\u2038gle: $open)>x</button>").Hover.Markdown);
+            Assert.Contains("Same as `$tags = $tags->push($draft)`.", hover.Markdown);
+            Assert.Contains("Same as `$open = not $open`", At("<button @on-click(tog\u2038gle: $open)>x</button>").Hover.Markdown);
             Assert.DoesNotContain("Same as", At("<button @on-click(ca\u2038ll: $clear)>x</button>").Hover.Markdown);
         }
     }

@@ -5,26 +5,26 @@ type PackingSlip {
 
 describe(name: 'String interpolation and blocks') {
   test(name: 'interpolation combines member access, arithmetic and a method call') {
-    order = { sku: 'ab12', cartons: 2, pieces: 6 }
-    label = "{$order.sku->upper()}: { $order.cartons * $order.pieces } pieces"
+    $order = { sku: 'ab12', cartons: 2, pieces: 6 }
+    $label = "{$order.sku->upper()}: { $order.cartons * $order.pieces } pieces"
     expect($label, same: 'AB12: 12 pieces')
   }
 
   test(name: 'a route template keeps its argument braces beside interpolated text') {
-    prefix = 'shops'
-    template = '/shops/{id}'
+    $prefix = 'shops'
+    $template = '/shops/{id}'
     expect("/{$prefix}/{{id}}", same: $template)
   }
 
   test(name: 'a line continuation builds one sentence without indentation') {
-    reader = 'Joan'
-    greeting = "Hello {$reader}, \
+    $reader = 'Joan'
+    $greeting = "Hello {$reader}, \
       your order is ready."
     expect($greeting, same: 'Hello Joan, your order is ready.')
   }
 
   test(name: 'a fenced string retains indentation, blank lines and placeholder text') {
-    notice = ```text
+    $notice = ```text
       Hello {name},
 
         Collection after 4
@@ -36,7 +36,7 @@ describe(name: 'String interpolation and blocks') {
   }
 
   test(name: 'a typed block checks and converts a packing slip as it is read') {
-    slip = ```<PackingSlip>
+    $slip = ```<PackingSlip>
       { "item": "Tea", "qty": "3" }
       ```
     expect($slip.item, same: 'Tea')

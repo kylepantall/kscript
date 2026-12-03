@@ -11,7 +11,7 @@ namespace KScript.Language.Analysis
     public sealed class TypeInference
     {
         private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
-            "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at", "transpose" };
+            "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at" };
 
         /// <summary>List methods that give lists of the receiver's items: [1, 2, 3]->combinations(2) is a number[][].</summary>
         private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window", "split" };
@@ -568,6 +568,13 @@ namespace KScript.Language.Analysis
                         ? new TypeShape(KType.String) { ValueChoices = EnumWordsOf(declaredEnum) }
                     : null;
             }
+            if (shape == null && t == KScript.Syntax.Markup.MaskContract.Contract)
+            {
+                // Any type that extends Mask: a layout and what each of its characters matches.
+                shape = new TypeShape(KType.Map) { Name = t, Declared = depth == 0 };
+                shape.Fields[KScript.Syntax.Markup.MaskContract.Layout] = new FieldInfo(KScript.Syntax.Markup.MaskContract.Layout, new TypeShape(KType.String), default, "The mask's picture, one character a cell.");
+                shape.Fields[KScript.Syntax.Markup.MaskContract.Symbols] = new FieldInfo(KScript.Syntax.Markup.MaskContract.Symbols, new TypeShape(KType.Map), default, "What each character of the layout matches.");
+            }
             for (int i = 0; i < depth && shape != null; i++)
             {
                 shape = new TypeShape(KType.List) { Element = shape };
@@ -711,12 +718,77 @@ namespace KScript.Language.Analysis
         internal static Symbol ScopeOf(TypeShape receiver, string name) =>
             (receiver.Kind == KType.Model || receiver.Type == KType.Query) && receiver.Instance != null && receiver.Instance.Scopes.TryGetValue(name, out Symbol scope) ? scope : null;
 
+        /// <summary>How many items each pick of ->combinations(size) holds: the size when it is written as a number, else -1.</summary>
+        private static int PickSize(IReadOnlyList<ArgumentNode> args) =>
+            args.FirstOrDefault(a => a.Name is null or "size")?.Value is LiteralNode { Kind: LiteralKind.Number } size && int.TryParse(size.Value, out int n) ? n : -1;
+
+        /// <summary>
+        /// ->shapes() gives matches { kind, points }. From text, a list of values, a grid or a 3D list each point is a
+        /// cell { row, column, value }, with symbol when a mask is looked for, and layer in 3D (a 3D list, or a mask with layers).
+        /// </summary>
+        private TypeShape ShapesResult(TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            args ??= Array.Empty<ArgumentNode>();
+            ExprNode maskArgument = args.FirstOrDefault(a => a.Name == "mask")?.Value
+                ?? (args.Count > 0 && args[0].Name == null && args[0].Value is not IdentifierNode { Name: "square" or "rectangle" or "line" or "circle" or "rotated" } ? args[0].Value : null);
+            List<MaskDeclaration> masks = MasksNamed(maskArgument, region);
+            TypeShape cell = receiver.Type == KType.String ? new TypeShape(KType.String) : receiver.Element;
+            int depth = 1;
+            while (cell?.Type == KType.List && depth < 3)
+            {
+                cell = cell.Element;
+                depth++;
+            }
+            TypeShape spot;
+            if (receiver.Type == KType.List && depth == 1 && maskArgument == null)
+            {
+                // A list of points: each match gives the points back.
+                spot = receiver.Element;
+            }
+            else
+            {
+                // Its fields are all it has once the input's depth and every mask are known: .layer on a flat match is a mistake.
+                int named = maskArgument is ListNode items ? items.Items.Count : maskArgument is IdentifierNode ? 1 : -1;
+                bool known = (receiver.Type == KType.String || cell != null && cell.Type != KType.Any) && (maskArgument == null || named == masks.Count);
+                spot = new TypeShape(KType.Map) { Name = known ? "A point of a match" : null, Closed = known };
+                if (depth == 3 || masks.Any(m => m.Layers > 1)) spot.Fields["layer"] = new FieldInfo("layer", new TypeShape(KType.Number), null, "Which layer the cell is in, from 0 at the top.");
+                spot.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                spot.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                spot.Fields["value"] = new FieldInfo("value", cell ?? TypeShape.Unknown, null);
+                if (maskArgument != null) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null, "The character of the mask's layout drawn over this cell.");
+            }
+            var match = new TypeShape(KType.Map);
+            // Its kinds, once every mask is known: each mask's name and each built-in shape written.
+            bool masksKnown = maskArgument == null || (maskArgument is ListNode all ? all.Items.Count : maskArgument is IdentifierNode ? 1 : -1) == masks.Count;
+            List<string> kinds = masks.Select(m => m.Type.GetAttributeValue("name")?.Trim())
+                .Concat(args.Where(a => a.Name == null).Select(a => a.Value).OfType<IdentifierNode>().Select(i => i.Name).Where(n => n is "square" or "rectangle" or "line" or "circle"))
+                .Where(n => n != null).Distinct().ToList();
+            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String) { ValueChoices = masksKnown && kinds.Count > 0 ? kinds : null }, null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
+            match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
+            return new TypeShape(KType.List) { Element = match };
+        }
+
+        /// <summary>The masks a ->shapes() argument names (Tree, or [Block, Ell]) that are declared where the editor can read them.</summary>
+        internal List<MaskDeclaration> MasksNamed(ExprNode value, ExpressionRegion region)
+        {
+            var masks = new List<MaskDeclaration>();
+            if (value == null) return masks;
+            foreach (IdentifierNode id in (value is ListNode list ? list.Items.AsEnumerable() : new[] { value }).OfType<IdentifierNode>())
+            {
+                int at = region.Source.ToSource(id.Span.Start);
+                if (MaskDeclaration.Read(result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at))) is MaskDeclaration mask)
+                    masks.Add(mask);
+            }
+            return masks;
+        }
+
         private TypeShape InferMethod(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
             if (result.DeclaredMethod(receiver, name) is Symbol own)
             {
                 return own.ReturnShape;
             }
+            if (name == "shapes" && (receiver.Type == KType.List || receiver.Type == KType.String)) return ShapesResult(receiver, args, region);
             if (receiver.Type == KType.List)
             {
                 if (name == "pluck" && args.Count == 1) return PluckedShape(receiver.Element, args[0].Value);
@@ -734,13 +806,31 @@ namespace KScript.Language.Analysis
                         return new TypeShape(KType.List) { Element = receiver.Element?.Type == element.Type ? receiver.Element : element };
                     }
                 }
+                // ->cells() on a list of lists: every row or column has the rows' shape, one row or column is a row, and
+                // a row and a column together are one cell. $grid->cells(row: 0, column: 2) is a string.
+                if (name == "cells")
+                {
+                    bool row = args.Any(a => a.Name == "row"), column = args.Any(a => a.Name == "column");
+                    TypeShape grid = receiver.RefinementBase ?? receiver;
+                    if (row && column) return grid.Element?.Element ?? TypeShape.Unknown;
+                    if (row || column) return grid.Element ?? new TypeShape(KType.List);
+                    return grid;
+                }
                 if (SameShapeListMethods.Contains(name))
                 {
                     return receiver.RefinementBase ?? receiver;
                 }
                 if (ListOfListMethods.Contains(name))
                 {
-                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver };
+                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver, Picks = name is "combinations" or "permutations" ? PickSize(args) : 0 };
+                }
+                // $grid->positions_of('#') is a list of points: { row, column }.
+                if (name == "positions_of")
+                {
+                    var point = new TypeShape(KType.Map);
+                    point.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                    point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                    return new TypeShape(KType.List) { Element = point };
                 }
                 if (ItemListMethods.Contains(name))
                 {

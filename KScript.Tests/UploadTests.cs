@@ -73,10 +73,10 @@ public class UploadTests
                 import KScript.Storage
 
                 fn store(form, files) {
-                  avatar = $files.avatar->first()
-                  folder = @storage(data, app: 'uploads')
+                  $avatar = $files.avatar->first()
+                  $folder = @storage(data, app: 'uploads')
                   $folder->write_bytes("avatars/{ $avatar.name }", $avatar.bytes)
-                  saved = $folder->file("avatars/{ $avatar.name }")
+                  $saved = $folder->file("avatars/{ $avatar.name }")
                   return { name: $form.name, size: $saved.size, mime: "{ $saved.mime }", text: $folder->read_bytes("avatars/{ $avatar.name }")->decode() }
                 }
 

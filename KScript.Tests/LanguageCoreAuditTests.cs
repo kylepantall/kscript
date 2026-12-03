@@ -26,12 +26,12 @@ public sealed class LanguageCoreAuditTests : IDisposable
               port: int = 80
             }
             type Name with [string] { min: 2 }
-            c = Config({ host: 'x' })
-            d = Config(host: 'y')
+            $c = Config({ host: 'x' })
+            $d = Config(host: 'y')
             echo "{ $c->type() } { $c.host } { $d.port } { Name('ab') }"
             """;
         Assert.Equal("Config x 80 ab\n", Run(code));
-        Assert.Equal("Shape", Fails("type Name with [string] { min: 2 }\nn = Name('a')").Type);
+        Assert.Equal("Shape", Fails("type Name with [string] { min: 2 }\n$n = Name('a')").Type);
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public sealed class LanguageCoreAuditTests : IDisposable
     {
         string code = """
             echo "  - item"
-            pad = 'x'->pad(5, start)
+            $pad = 'x'->pad(5, start)
             echo "{ $pad }|"
             echo "{ $pad }"
-            lines = ['    if x:', '        return 1']->join("
+            $lines = ['    if x:', '        return 1']->join("
             ")
             echo "{ $lines }"
             echo " "
@@ -78,8 +78,8 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Dates_that_differ_by_seconds_are_not_equal()
     {
         string code = """
-            a = '2026-03-29 10:00:45'->to_date()
-            b = '2026-03-29 10:00:10'->to_date()
+            $a = '2026-03-29 10:00:45'->to_date()
+            $b = '2026-03-29 10:00:10'->to_date()
             echo "{ $a == $b } { $a != $b } { [$a]->contains($b) } { $a in [$b] } { $a == '2026-03-29 10:00:45'->to_date() }"
             """;
         Assert.Equal("false true false false true\n", Run(code));
@@ -88,9 +88,9 @@ public sealed class LanguageCoreAuditTests : IDisposable
     [Fact]
     public void A_function_the_script_declares_wins_over_an_imported_one_and_imported_consts_stay_const()
     {
-        File.WriteAllText(Path.Combine(dir, "lib.kscript"), "const greeting = 'hi'\nfn helper() => 'imported'\nfn other() => 'other'\n");
+        File.WriteAllText(Path.Combine(dir, "lib.kscript"), "const $greeting = 'hi'\nfn helper() => 'imported'\nfn other() => 'other'\n");
         Assert.Equal("local other hi\n", Run("import \"lib.kscript\"\nimport other from \"lib.kscript\"\nfn helper() => 'local'\necho \"{ @helper() } { @other() } { $greeting }\""));
-        Assert.Equal("Const", Fails("import \"lib.kscript\"\ngreeting = 'changed'").Type);
+        Assert.Equal("Const", Fails("import \"lib.kscript\"\n$greeting = 'changed'").Type);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
             fn none() {
               return null
             }
-            m = { a: null }
+            $m = { a: null }
             echo "{ $never ?? 'a' } { $m.a.b ?? 'b' } { $m.zz.b.c ?? 'c' } { @none().name ?? 'd' } { @none().a.b ?? 'e' }"
             """;
         Assert.Equal("a b c d e\n", Run(code));
@@ -153,7 +153,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Repeating_text_too_many_times_and_far_indexes_do_not_wrap_around()
     {
         Assert.Equal("Limit", Fails("echo \"{ 'ab' * 3000000000 }\"").Type);
-        Assert.Equal("abab none\n", Run("l = [1, 2]\necho \"{ 'ab' * 2 } { $l[3000000000] ?? 'none' }\""));
+        Assert.Equal("abab none\n", Run("$l = [1, 2]\necho \"{ 'ab' * 2 } { $l[3000000000] ?? 'none' }\""));
     }
 
     [Theory]
@@ -170,17 +170,17 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Typed_data_for_an_int_must_be_a_whole_number()
     {
         string types = "type Repo {\n  stars: int\n}\ntype Age with [int] { min: 0 }\n";
-        KScriptException field = Fails(types + "r = Repo({ stars: '12.9' })");
+        KScriptException field = Fails(types + "$r = Repo({ stars: '12.9' })");
         Assert.Equal("Shape", field.Type);
         Assert.Contains("needs a whole number", field.Message);
-        Assert.Equal("Shape", Fails(types + "a = Age(-0.5)").Type);
-        Assert.Equal("12 7 3\n", Run(types + "r = Repo({ stars: '12' })\necho \"{ $r.stars } { Age(7.0) } { 3.9 as int }\""));
+        Assert.Equal("Shape", Fails(types + "$a = Age(-0.5)").Type);
+        Assert.Equal("12 7 3\n", Run(types + "$r = Repo({ stars: '12' })\necho \"{ $r.stars } { Age(7.0) } { 3.9 as int }\""));
     }
 
     [Theory]
     [InlineData("fn f() {\n  continue\n}\nfor i in 0..2 {\n  @f()\n}", "continue", 2)]
     [InlineData("fn f() {\n  break\n}\nwhile true {\n  @f()\n}", "break", 2)]
-    [InlineData("x = 1\nbreak", "break", 2)]
+    [InlineData("$x = 1\nbreak", "break", 2)]
     public void A_break_or_continue_never_reaches_a_loop_outside_its_function(string code, string word, int line)
     {
         KScriptException error = Fails(code);
@@ -229,7 +229,7 @@ public sealed class LanguageCoreAuditTests : IDisposable
     {
         // Noon UTC, so the day is the same in any machine's time zone.
         Assert.Equal("2026-12-03 1796040000\n",
-            Run("d = 1796040000->to_date()\necho \"{ ($d + 3d)->format() } { $d->timestamp() }\""));
+            Run("$d = 1796040000->to_date()\necho \"{ ($d + 3d)->format() } { $d->timestamp() }\""));
         Assert.Equal("Format", Fails("echo \"{ 99999999999999->to_date() }\"").Type);
     }
 

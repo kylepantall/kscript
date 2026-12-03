@@ -18,19 +18,19 @@ namespace KScript.Language.Tests
         [Fact]
         public void Rate_limits_offer_their_methods()
         {
-            List<string> methods = Complete("import KScript.Cache\nl = @rate_limit('k', limit: 5, per: 1m)\nx = $l->‸");
+            List<string> methods = Complete("import KScript.Cache\n$l = @rate_limit('k', limit: 5, per: 1m)\n$x = $l->‸");
             foreach (string method in new[] { "attempt", "available_in", "clear", "hit", "is_limited", "remaining" }) Assert.Contains(method, methods);
             Assert.DoesNotContain("lock", methods);
-            Assert.Contains("rate_limit", Complete("import KScript.Cache\nx = @‸"));
+            Assert.Contains("rate_limit", Complete("import KScript.Cache\n$x = @‸"));
         }
 
         [Fact]
         public void Caches_offer_lock_and_pull_and_sessions_offer_pull_and_clear()
         {
-            List<string> cache = Complete("import KScript.Cache\nx = $cache->‸");
+            List<string> cache = Complete("import KScript.Cache\n$x = $cache->‸");
             Assert.Contains("lock", cache);
             Assert.Contains("pull", cache);
-            List<string> session = Complete("import KScript.Auth\nx = $session->‸");
+            List<string> session = Complete("import KScript.Auth\n$x = $session->‸");
             Assert.Contains("pull", session);
             Assert.Contains("clear", session);
         }
@@ -38,9 +38,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void Signed_links_and_encryption_are_offered()
         {
-            Assert.Contains("encrypt", Complete("x = @‸"));
-            Assert.Contains("decrypt", Complete("x = @‸"));
-            Assert.Contains("signed_url", Complete("import KScript.Http\nx = @‸"));
+            Assert.Contains("encrypt", Complete("$x = @‸"));
+            Assert.Contains("decrypt", Complete("$x = @‸"));
+            Assert.Contains("signed_url", Complete("import KScript.Http\n$x = @‸"));
             Assert.Contains("has_valid_signature", Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return $request.‸\n  }\n}"));
             Assert.Contains("signed", Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\", redirect: \"/\", middleware: ‸)\n}"));
         }

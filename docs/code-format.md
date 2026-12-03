@@ -13,7 +13,7 @@ import KScript.IO
 /// @param text The text to change.
 fn slugify(text: string) => $text->lower()->replace(' ', '-')
 
-people = [{ name: 'Joseph', age: 28 }, { name: 'Joan', age: 82 }]
+$people = [{ name: 'Joseph', age: 28 }, { name: 'Joan', age: 82 }]
 for p in $people {
   if $p.age < 18 {
     echo "{ $p.name } is not an adult"
@@ -29,16 +29,16 @@ Every folder under `samples/` is written this way. `samples/xml/` has the script
 
 ## Assignment
 
-There is one way to assign a variable: `x = 3`. The first assignment declares `x` in the current block; after that, the same statement changes it, including from inside a nested block or a function. Other operators update an existing variable: `total += 1`, `name ??= 'guest'`, `point.x = 3`, `list[0] = 'a'`.
+There is one way to assign a variable: `$x = 3`. The `$` is part of the variable's name wherever it is written, so it is set the way it is read. The first assignment declares `$x` in the current block; after that, the same statement changes it, including from inside a nested block or a function. Other operators update an existing variable: `$total += 1`, `$name ??= 'guest'`, `$point.x = 3`, `$list[0] = 'a'`.
 
 ```
-total = 0
+$total = 0
 for item in $cart {
-  total += $item.price      // changes the total above
-  line = $item.name         // new: only exists inside the loop
+  $total += $item.price     // changes the total above
+  $line = $item.name        // new: only exists inside the loop
 }
-const tax = 0.2             // can't be changed
-count: int = $raw           // declared with a type (converted, or an error)
+const $tax = 0.2            // can't be changed
+$count: int = $raw          // declared with a type (converted, or an error)
 ```
 
 `let` and `set` aren't used in .kscript files; writing them is an error that says to drop the word. In XML they keep their meaning (`<let>` declares in the current scope, `<set>` changes), and `kscript convert` picks the right one.
@@ -49,10 +49,10 @@ Each statement has an XML spelling. `kscript convert` turns one into the other:
 
 | .kscript | XML |
 | --- | --- |
-| `n = 3` (first time) | `<let name="n" value="3" />` |
-| `n = 4`, `total += 1` (after) | `<set name="n" value="4" />`, `<set name="total" op="+=" value="1" />` |
-| `const config = { retries: 3 }` | `<const name="config" value="…" />` |
-| `count: int = $raw` | `<let name="count" type="int" value="$raw" />` |
+| `$n = 3` (first time) | `<let name="n" value="3" />` |
+| `$n = 4`, `$total += 1` (after) | `<set name="n" value="4" />`, `<set name="total" op="+=" value="1" />` |
+| `const $config = { retries: 3 }` | `<const name="config" value="…" />` |
+| `$count: int = $raw` | `<let name="count" type="int" value="$raw" />` |
 | `@greet('Hi')` | `<do>@greet('Hi')</do>` |
 | `echo "Hello, { $name }"` | `<echo>Hello, { $name }</echo>` |
 | `echo $list[1]`, `echo(format: json) $data` | `<echo value="$list[1]" />` |
@@ -97,7 +97,7 @@ Row(gap: 8, wrap) {
 End a line inside a string with `\` to carry the string on to the next line. The new line and the next line's indentation aren't part of the string, so a long string can follow the code's indentation:
 
 ```kscript try
-name = 'Kyle'
+$name = 'Kyle'
 echo "Hello { $name }. KScript reads your whole script, checks it, \
   and only then runs it."
 ```
@@ -112,12 +112,12 @@ echo ```
   your order has shipped.
   ```
 
-query = ```sql
+$query = ```sql
   SELECT * FROM users
   WHERE active = 1
   ```
 
-repo = ```<Repo>
+$repo = ```<Repo>
   { "name": "kscript", "stars": 12 }
   ```
 ````
@@ -145,7 +145,7 @@ These rules decide how a `.kscript` file is read.
 - In `name(...)` a value runs to the next `,` or `)` outside brackets; quote it to include a comma. A bare name such as `wrap` means `wrap="true"`.
 - A list of names is an array: `Middleware(use: [secure_headers, json_only])`, `Resource(..., only: [index, show])`. The XML form writes the same list as text, `use="secure_headers, json_only"`, and `kscript convert` turns one into the other. The string form (`use: "a, b"`) is an error in `.kscript` (KS6006) that `kscript check --fix` rewrites.
 - Comparisons are symbols (`<`, `<=`, `>`, `>=`, `==`, `!=`) and logic is words (`and`, `or`, `not`). The comparison words `lt`, `le`, `gt`, `ge`, `eq` and `ne` are the XML spellings: `kscript convert` writes the symbols, and a word left in a `.kscript` file is reported (KS6012) with a fix.
-- A name is declared bare and read with `$`: `total = 0`, `total += 1`, `for item in $list`, `fn double(n)`, `fn(n) => $n * 2`. Writing `$total = 0`, `fn double($n)` or `fn($n)` is reported (KS6010) with a fix.
+- A variable has its `$` where it is set as well as where it is read: `$total = 0`, `$total += 1`, `const $tax = 0.2`. Names a statement introduces, parameters and loop items, are written bare: `for item in $list`, `fn double(n)`, `fn(n) => $n * 2`. Writing `total = 0`, `fn double($n)` or `fn($n)` is reported (KS6010) with a fix.
 - The file is the body of an implied `<kscript>`, so `kscript { }` around it is optional. `import` goes at that top level, not inside another block.
 - A package is named only in `import KScript.UI`. A statement is never written with the `KScript.` prefix: write `import KScript.UI` and then `Window(...) { }`, not `KScript.Window(...) { }` (which is an error that says so). An XML file names the package in its root tag instead, `<KScript.Window>`, and `kscript convert` turns one into the other.
 - `//` and `/* */` are comments. Either can go on its own lines, at the end of a line, or inside an expression that spans lines (`[1, /* first */ 2]`). `kscript convert` keeps them; XML has one kind of comment, so they come back from XML as `//` lines.
@@ -188,7 +188,7 @@ kscript convert scripts/ --syntax kscript   # every XML script in a folder, test
 kscript convert tour.ks.xml --stdout    # print instead of writing
 ```
 
-Options: `--syntax kscript|xml`, `--out file`, `--stdout`, `--force` (replace an existing file). Comments, doc comments and blank lines are kept, and expressions are copied as written. Where one meaning has two spellings, the converter picks one (`<call fn="greet" args="'x'" />` becomes `@greet('x')`; `x = 3` becomes `<let>` or `<set>`; `const x = 1` becomes `<const>`), so the first conversion may tidy a file, and converting back and forth after that changes nothing. It warns when something can't be carried over exactly, such as a `<let>` inside a block that hides an outer variable of the same name.
+Options: `--syntax kscript|xml`, `--out file`, `--stdout`, `--force` (replace an existing file). Comments, doc comments and blank lines are kept, and expressions are copied as written. Where one meaning has two spellings, the converter picks one (`<call fn="greet" args="'x'" />` becomes `@greet('x')`; `$x = 3` becomes `<let>` or `<set>`; `const $x = 1` becomes `<const>`), so the first conversion may tidy a file, and converting back and forth after that changes nothing. It warns when something can't be carried over exactly, such as a `<let>` inside a block that hides an outer variable of the same name.
 
 Converting keeps a project working in the new format:
 

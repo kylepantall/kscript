@@ -32,7 +32,7 @@ public sealed class OwnableTests : StorageFixture
         Routes {
           Get(path: /notes) { return Note->mine()->order_by(id)->pluck(title) }
           Post(path: /notes) {
-            note = Note->create(title: $json.title)
+            $note = Note->create(title: $json.title)
             return { user: $note.user_id, guest: $note.guest_id }
           }
           Get(path: /notes/{id}) { return Note->mine()->find_or_fail($id).title }
@@ -63,7 +63,7 @@ public sealed class OwnableTests : StorageFixture
             import "models/note.kscript"
 
             test(name: 'keeps rows to their owner') {
-              first = @acting_as_guest()
+              $first = @acting_as_guest()
               expect(@api('/api/notes', post: { title: 'milk' })->convert(from: json), equals: { user: null, guest: "{ $first }" })
               @api('/api/notes', post: { title: 'eggs' })
               expect(@api('/api/notes')->convert(from: json), equals: ['milk', 'eggs'])
@@ -74,7 +74,7 @@ public sealed class OwnableTests : StorageFixture
               expect(@api('/api/notes')->convert(from: json), equals: [])
               expect(@api('/api/notes/1').status, equals: 404)
 
-              ada = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
+              $ada = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
               @acting_as($ada)
               expect(@guest(), equals: null)
               expect(@api('/api/notes')->convert(from: json), equals: [])
@@ -86,10 +86,10 @@ public sealed class OwnableTests : StorageFixture
             }
 
             test(name: 'acts as a known guest') {
-              id = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'
+              $id = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'
               expect(@acting_as_guest($id), equals: $id)
               expect(@guest(), equals: $id)
-              note = Note->create(title: 'x')
+              $note = Note->create(title: 'x')
               expect($note->is_mine(), equals: true)
               expect($note.guest->is($id), equals: true)
               @acting_as_guest()
@@ -97,8 +97,8 @@ public sealed class OwnableTests : StorageFixture
             }
 
             test(name: 'refuses another owner and a changed owner') {
-              ada = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
-              ben = @register('ben@example.test', 'correct-horse-battery-9', name: 'Ben')
+              $ada = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
+              $ben = @register('ben@example.test', 'correct-horse-battery-9', name: 'Ben')
               @acting_as($ada)
               expect_error(type: Forbidden) {
                 Note->create(title: 'x', user: $ben)
@@ -106,7 +106,7 @@ public sealed class OwnableTests : StorageFixture
               expect_error(type: Forbidden) {
                 Note->create(title: 'x', guest: '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f')
               }
-              note = Note->create(title: 'x', user: $ada)
+              $note = Note->create(title: 'x', user: $ada)
               expect($note.user->is($ada), equals: true)
               expect_error(type: Forbidden) {
                 $note->update(user: $ben)
@@ -142,7 +142,7 @@ public sealed class OwnableTests : StorageFixture
               expect_error(type: Argument) {
                 Note->create(title: 'x', user: 1, guest: '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f')
               }
-              ada = User->create(name: 'Ada', email: 'ada@example.test', password: 'correct-horse-battery-9')
+              $ada = User->create(name: 'Ada', email: 'ada@example.test', password: 'correct-horse-battery-9')
               Note->create(title: 'seeded', user: $ada)
               Note->create(title: 'kept', guest: '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f')
               expect(Note->mine(as: $ada)->pluck(title), equals: ['seeded'])
@@ -159,17 +159,17 @@ public sealed class OwnableTests : StorageFixture
             import KScript.Net
 
             test(name: 'gives a guest an id once') {
-              first = @api('/api/guest')
-              guest = $first->convert(from: json).guest
+              $first = @api('/api/guest')
+              $guest = $first->convert(from: json).guest
               expect($guest->is_a(uuid), equals: true)
-              cookie = $first.headers['Set-Cookie']
+              $cookie = $first.headers['Set-Cookie']
               expect($cookie->starts_with("ks_guest={ $guest }; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"), equals: true)
 
-              again = @api('/api/guest', options: { headers: { Cookie: "ks_guest={ $guest }" } })
+              $again = @api('/api/guest', options: { headers: { Cookie: "ks_guest={ $guest }" } })
               expect($again->convert(from: json).guest, equals: $guest)
               expect($again.headers['Set-Cookie'], equals: null)
 
-              made_up = @api('/api/guest', options: { headers: { Cookie: 'ks_guest=not-a-uuid' } })
+              $made_up = @api('/api/guest', options: { headers: { Cookie: 'ks_guest=not-a-uuid' } })
               expect($made_up->convert(from: json).guest == 'not-a-uuid', equals: false)
             }
             """);
@@ -187,7 +187,7 @@ public sealed class OwnableTests : StorageFixture
             import "models/note.kscript"
 
             test(name: 'numbers guests') {
-              first = @acting_as_guest()
+              $first = @acting_as_guest()
               expect($first, equals: 1)
               expect(Guest->count(), equals: 1)
               expect(Note->create(title: 'x').guest_id, equals: 1)
@@ -216,9 +216,9 @@ public sealed class OwnableTests : StorageFixture
             import "models/note.kscript"
 
             test(name: 'uses the copies') {
-              ada = @register('ada@example.test', 'correct-horse-battery-9', handle: 'ada')
+              $ada = @register('ada@example.test', 'correct-horse-battery-9', handle: 'ada')
               @acting_as($ada)
-              note = Note->create(title: 'x')
+              $note = Note->create(title: 'x')
               expect($note.user_uid, equals: $ada.uid)
               expect($note.user.handle, equals: 'ada')
               expect(Note->mine()->count(), equals: 1)
@@ -249,7 +249,7 @@ public sealed class OwnableTests : StorageFixture
                   guest?: Guest
 
                   fn mine(query, as: any = null) {
-                    owner = $as ?? @user()
+                    $owner = $as ?? @user()
                     if $owner != null {
                       return $query->where(user: $owner)
                     }
@@ -295,18 +295,18 @@ public sealed class OwnableTests : StorageFixture
             import "models/note.kscript"
 
             test(name: 'signs in') {
-              user = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
-              guest = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'
+              $user = @register('ada@example.test', 'correct-horse-battery-9', name: 'Ada')
+              $guest = '3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f'
               Note->create(title: 'milk', guest: $guest)
               Note->create(title: 'gone', guest: $guest)->delete()
               Note->create(title: 'theirs', guest: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d')
 
-              reply = @api('/api/signin', post: { email: 'ada@example.test' }, options: { headers: { Cookie: "ks_guest={ $guest }" } })
+              $reply = @api('/api/signin', post: { email: 'ada@example.test' }, options: { headers: { Cookie: "ks_guest={ $guest }" } })
               expect($reply->convert(from: json).notes, equals: ADOPTED)
               expect(Note->with_trashed()->mine(as: $user)->count(), equals: COUNT)
               expect(Note->with_trashed()->where(guest: $guest)->count(), equals: LEFT)
               expect(Note->where(guest: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d')->count(), equals: 1)
-              cleared = $reply.headers['Set-Cookie']->convert(to: json)->contains('ks_guest=; Path=/')
+              $cleared = $reply.headers['Set-Cookie']->convert(to: json)->contains('ks_guest=; Path=/')
               expect($cleared, equals: CLEARED)
             }
             """.Replace("ADOPTED", adopt ? "['milk']" : "[]").Replace("COUNT", adopt ? "2" : "0").Replace("LEFT", adopt ? "0" : "2").Replace("CLEARED", adopt ? "true" : "false"), adopt);
@@ -324,10 +324,10 @@ public sealed class OwnableTests : StorageFixture
               @register('bea@example.test', 'correct-horse-battery-9', name: 'Bea')
               @acting_as_guest(id: '0f8fad5b-d9cb-469f-a165-70867728950e')
               @api('/api/notes', post: { title: 'milk' })
-              reply = @api('/api/signin', post: { email: 'bea@example.test' })
+              $reply = @api('/api/signin', post: { email: 'bea@example.test' })
               expect($reply->convert(from: json).notes, equals: ['milk'])
-              cookie = $reply.cookies.ks_session
-              signed_in = { headers: { Cookie: "ks_session={ $cookie }" } }
+              $cookie = $reply.cookies.ks_session
+              $signed_in = { headers: { Cookie: "ks_session={ $cookie }" } }
               expect(@api('/api/notes', options: $signed_in)->convert(from: json), equals: ['milk'])
               // Without the session, the request is still the guest's, whose rows are now Bea's.
               expect(@api('/api/notes')->convert(from: json), equals: [])

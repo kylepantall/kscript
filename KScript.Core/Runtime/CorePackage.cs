@@ -50,14 +50,14 @@ namespace KScript.Runtime
                 run.RunChildren();
                 return null;
             });
-            p.Element(new ElementInfo("let", "Declares a variable in the current scope. The value goes in `value`, or in the element text for longer values. Without `name`, the text is assignment statements such as `x = 3`.",
+            p.Element(new ElementInfo("let", "Declares a variable in the current scope. The value goes in `value`, or in the element text for longer values. Without `name`, the text is assignment statements such as `$x = 3`.",
                 ContentKind.Expression,
                 new A("name", K.DeclareVariable, "The variable to declare."),
                 new A("value", K.Expression, "The initial value. Can be written as the element's text instead."),
                 new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()),
                 new A("const", K.Bool, "true makes a later <set> an error."))
             {
-                Example = "<let name=\"count\" value=\"0\" />\n<let name=\"people\">[{ name: 'Joan', age: 82 }]</let>\n<let>x = 3</let>",
+                Example = "<let name=\"count\" value=\"0\" />\n<let name=\"people\">[{ name: 'Joan', age: 82 }]</let>\n<let>$x = 3</let>",
             }, run => Assign(run, declare: true));
 
             p.Element(new ElementInfo("const", "Declares a value that can't change: the same as <let const=\"true\">. Top-level consts are exported to scripts that import this one.",
@@ -191,12 +191,12 @@ namespace KScript.Runtime
                 new A("op", K.Enum, "Update instead of replace: op=\"+=\" value=\"1\".") { Type = "'='|'+='|'-='|'*='|'/='|'??='" },
                 new A("type", K.TypeName, "Convert the value to this type, or fail: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()))
             {
-                Example = "<let name=\"total\" value=\"0\" />\n<let name=\"count\" value=\"0\" />\n<set name=\"total\" value=\"$total + 2.50 * 3\" />\n<set>count += 1</set>\n<echo>$count item, $total</echo>",
+                Example = "<let name=\"total\" value=\"0\" />\n<let name=\"count\" value=\"0\" />\n<set name=\"total\" value=\"$total + 2.50 * 3\" />\n<set>$count += 1</set>\n<echo>$count item, $total</echo>",
             }, run => Assign(run, declare: false));
 
             p.Element(new ElementInfo("do", "Runs assignment statements and calls, separated by `;`.", ContentKind.AssignmentStatements)
             {
-                Example = "<let name=\"total\" value=\"10\" />\n<do>total += 5; total *= 2</do>\n<echo>$total</echo>",
+                Example = "<let name=\"total\" value=\"10\" />\n<do>$total += 5; $total *= 2</do>\n<echo>$total</echo>",
             }, run =>
             {
                 // In a .kscript file x = 3 declares x if it isn't in scope yet.
@@ -476,7 +476,7 @@ namespace KScript.Runtime
             if (!run.Has("name"))
             {
                 if (!run.HasContent)
-                    throw run.Error($"<{run.Name}> needs a name and value, e.g. <{run.Name} name=\"count\" value=\"0\" />, or a statement like <{run.Name}>count = 0</{run.Name}>.", null, ErrorTypes.Syntax);
+                    throw run.Error($"<{run.Name}> needs a name and value, e.g. <{run.Name} name=\"count\" value=\"0\" />, or a statement like <{run.Name}>$count = 0</{run.Name}>.", null, ErrorTypes.Syntax);
                 run.RunStatements(declare);
                 return null;
             }

@@ -22,9 +22,9 @@ fn show_login() => @view('auth/login', data: {})
 /// POST /login: a wrong email or password shows the form again. After a few
 /// wrong tries, @attempt makes them wait.
 fn sign_in(form: map) {
-  user = null
+  $user = null
   try {
-    user = @attempt($form.email ?? '', $form.password ?? '', remember: $form.remember == 'yes')
+    $user = @attempt($form.email ?? '', $form.password ?? '', remember: $form.remember == 'yes')
   } catch TooManyRequests as err {
     return @view('auth/login', data: { error: $err.message, email: $form.email }, status: 429)
   }
@@ -42,10 +42,10 @@ fn show_register() => @view('auth/register', data: {})
 /// POST /register: makes the account, signs it in and emails a link that
 /// verifies its address.
 fn sign_up(form: map, request: map) {
-  user = null
+  $user = null
   try {
-    data = SignUp($form)
-    user = @register($data.email, $data.password, name: $data.name->trim())
+    $data = SignUp($form)
+    $user = @register($data.email, $data.password, name: $data.name->trim())
   } catch Shape | Validation as err {
     return @view('auth/register', data: { problems: $err.problems ?? [], name: $form.name, email: $form.email }, status: 422)
   }
@@ -59,7 +59,7 @@ fn site(request: map) => ($request.scheme ?? 'http') + '://' + ($request.headers
 
 /// Emails a user the link that verifies their address.
 fn send_verification(user: map, request: map) {
-  link = @site($request) + @route('verification.verify', token: @verification_token($user, expires: 24h))
+  $link = @site($request) + @route('verification.verify', token: @verification_token($user, expires: 24h))
   @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
 }
 
@@ -69,7 +69,7 @@ fn show_verify_notice() => @view('auth/verify-email', data: {})
 
 /// GET /email/verify/:token: the link in the email.
 fn verify(token: string) {
-  user = @verify_email($token)
+  $user = @verify_email($token)
   if $user == null {
     return @view('auth/verify-email', data: { error: "That link has expired or isn't right. Ask for a new one." }, status: 422)
   }
@@ -98,9 +98,9 @@ fn show_forgot() => @view('auth/forgot-password', data: {})
 /// POST /forgot-password: the answer is the same whether or not the email has
 /// an account.
 fn send_reset(form: map, request: map) {
-  token = @reset_token($form.email ?? '')
+  $token = @reset_token($form.email ?? '')
   if $token != null {
-    link = @site($request) + @route('password.reset', token: $token)
+    $link = @site($request) + @route('password.reset', token: $token)
     @send_mail(to: $form.email, subject: 'Reset your password', view: 'mail/reset-password', data: { link: $link })
   }
   $session->flash('status', 'If that email has an account, a link to reset its password is on its way.')
@@ -113,14 +113,14 @@ fn show_reset(token: string) => @view('auth/reset-password', data: { token: $tok
 /// POST /reset-password: sets the new password, ends the account's other
 /// sessions and signs it in here.
 fn reset(form: map) {
-  user = null
+  $user = null
   try {
-    user = @reset_password($form.token ?? '', $form.password ?? '')
+    $user = @reset_password($form.token ?? '', $form.password ?? '')
   } catch Validation as err {
     return @view('auth/reset-password', data: { token: $form.token, error: $err.message }, status: 422)
   }
   if $user == null {
-    expired = 'That link has expired or was already used. Ask for a new one.'
+    $expired = 'That link has expired or was already used. Ask for a new one.'
     return @view('auth/forgot-password', data: { error: $expired }, status: 422)
   }
   @login($user)
@@ -135,7 +135,7 @@ fn reset(form: map) {
 /// POST {{ api_prefix }}/tokens with a JSON email and password: answers with a
 /// new API token.
 fn issue_token(json: map) {
-  user = @attempt($json.email ?? '', $json.password ?? '', not session)
+  $user = @attempt($json.email ?? '', $json.password ?? '', not session)
   if $user == null {
     throw Unauthorized "That email and password don't match an account."
   }

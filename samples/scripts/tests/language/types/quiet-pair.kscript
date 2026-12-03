@@ -1,0 +1,7 @@
+/// Two free seats side by side, with a taken seat on each side.
+type QuietPair extends Mask {
+  layout: ```text
+    tfft
+    ```
+  symbols: { t: 'taken', f: 'free' }
+}

@@ -52,6 +52,8 @@ namespace KScript.Runtime
             // One method reads a csv's cells: every row, one row, one column, or one cell.
             ("csv", "rows", "Use ->cells(), or ->cells(row: 0) for one row.", "cells"),
             ("csv", "column", "Use ->cells(column: 'price'), or ->cells(column: 0) to count from 0.", "cells(column:"),
+            // A list of lists, such as a ->grid(), is read the same way: ->cells(rows), ->cells(columns), row:, column:.
+            ("list", "transpose", "Use ->cells(columns): it gives every column, which turns rows into columns.", "cells(columns"),
             ("document", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
             ("document", "html", "Use ->convert(to: html).", "convert(to: html"),
             ("markdown", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
@@ -105,6 +107,19 @@ namespace KScript.Runtime
             ("string", "camel_case", "Use ->case(camel).", null),
             ("string", "pascal_case", "Use ->case(pascal).", null),
             ("string", "replace_pattern", "Use ->replace(pattern, replacement): ->replace() takes a regex, /(\\d+)/, and $1 or ${name} in the replacement.", null));
+
+        /// <summary>
+        /// Named arguments that were removed from a call, by "call:name" where call is how errors name it
+        /// (<c>->shapes()</c>), with what to write instead. The run and the editor both stop on them with this wording.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string> Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            // The mask goes first: ->shapes(Tree), as the built-in shapes do (->shapes(square, of: '#')).
+            ["->shapes():like"] = KScript.Syntax.Markup.MaskContract.LikeRemoved,
+        };
+
+        /// <summary>What to write instead of the removed argument <paramref name="name"/> of <paramref name="call"/>, or null.</summary>
+        public static string Argument(string call, string name) => Arguments.GetValueOrDefault(call + ":" + name);
 
         /// <summary>The retired methods called <paramref name="name"/>, on any type.</summary>
         public static IEnumerable<RetiredInfo> Named(string name) =>

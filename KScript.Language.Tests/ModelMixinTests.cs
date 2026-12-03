@@ -63,7 +63,7 @@ namespace KScript.Language.Tests
                   title: string
                 }
 
-                post = Post->find(1)
+                $post = Post->find(1)
                 echo $post.created_at
                 echo $post.updated_at
                 echo $post.deleted_at

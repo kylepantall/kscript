@@ -6,7 +6,7 @@ when: desktop
 import KScript.UI
 
 Window(title: {{ title | quoted }}, width: 400, height: 300, theme: system) {
-  count = 0
+  $count = 0
 
   Text(size: 24, weight: bold) "{{ title }}"
   Text "Clicked {$count} times"

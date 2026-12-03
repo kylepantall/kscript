@@ -6,7 +6,7 @@ import "../types/status.kscript"
 import "../types/link.kscript"
 
 // The most links one post holds.
-const max_links = 5
+const $max_links = 5
 
 /// An author's posts, best ranked first.
 /// @public
@@ -20,8 +20,8 @@ fn find(author: string, id: any) =>
 /// Writes a new post.
 /// @public
 fn write(author: string, title: string, status: Status = 'draft') {
-  top = Post->where(author: $author)->max(rank) ?? 0
-  post = Post->create(
+  $top = Post->where(author: $author)->max(rank) ?? 0
+  $post = Post->create(
     author: $author,
     title: $title,
     status: $status,
@@ -37,9 +37,9 @@ fn score(seed: int) => ($seed * 7) % 10
 /// Pins a tag.
 /// @public
 fn tag(author: string, id: any, name: string) {
-  post = @find($author, $id)
-  tags = $post.tags
-  found = $tags->index_of(fn(t) => $t.name == $name)
+  $post = @find($author, $id)
+  $tags = $post.tags
+  $found = $tags->index_of(fn(t) => $t.name == $name)
   if $found != null and $found >= 0 {
     return
   }
@@ -49,11 +49,11 @@ fn tag(author: string, id: any, name: string) {
 /// Adds a link to a post.
 /// @public
 fn link(author: string, id: any, url: string, label: string = '') {
-  post = @find($author, $id)
+  $post = @find($author, $id)
   if $post.links->count() >= $max_links {
     return null
   }
-  added = Link(id: @uuid(), label: $label->trim(), url: $url->trim())
+  $added = Link(id: @uuid(), label: $label->trim(), url: $url->trim())
   $post->update(links: $post.links->push($added))
   return $added
 }

@@ -1,10 +1,10 @@
 fn has_error(reply: map, state: map) {
-  state.checks = $state.checks + 1
+  $state.checks = $state.checks + 1
   return $reply->has('e')
 }
 
 fn error_message(reply: map, state: map) {
-  state.messages = $state.messages + 1
+  $state.messages = $state.messages + 1
   return "Host refused: {$reply.e.message}"
 }
 
@@ -18,14 +18,14 @@ fn result(reply: map, state: map) {
 }
 
 test(name: 'success skips error fields and evaluates the condition once') {
-  state = { checks: 0, messages: 0 }
+  $state = { checks: 0, messages: 0 }
   expect(@result({ r: 'success' }, $state), equals: 'success')
   expect($state, equals: { checks: 1, messages: 0 })
 }
 
 test(name: 'the caller catches the typed error with its original code') {
-  state = { checks: 0, messages: 0 }
-  reply = { e: { code: 'denied', message: 'No access' } }
+  $state = { checks: 0, messages: 0 }
+  $reply = { e: { code: 'denied', message: 'No access' } }
   expect_error(type: Network, as: err) {
     @result($reply, $state)
   }
@@ -54,7 +54,7 @@ test(name: 'nested fields retain maps and lists in the caught error') {
 }
 
 test(name: 'the guard uses the value of a condition rather than key presence alone') {
-  reply = { failed: false }
+  $reply = { failed: false }
   throw if $reply.failed {
     type: 'Network'
     message: 'unexpected failure'

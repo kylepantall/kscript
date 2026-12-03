@@ -60,7 +60,7 @@ fn configure(environment: string) {
 ```kscript
 import KScript.Mail
 
-sent = @send_mail(to: 'joan@example.com', subject: 'Your receipt', text: 'Thanks for your order.')
+$sent = @send_mail(to: 'joan@example.com', subject: 'Your receipt', text: 'Thanks for your order.')
 echo $sent.subject
 ```
 
@@ -137,7 +137,7 @@ import KScript.Test
 import KScript.Mail
 
 test(name: 'sign-up sends a welcome email') {
-  mail = @fake_mail()
+  $mail = @fake_mail()
   @send_mail(to: 'joan@example.com', subject: 'Welcome', text: 'Hi Joan', queue)
   expect($mail->has_sent('joan@example.com'), equals: true)
   expect($mail->sent('joan@example.com')[0].subject, equals: 'Welcome')

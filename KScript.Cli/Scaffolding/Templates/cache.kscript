@@ -16,19 +16,19 @@ import KScript.IO
 
 // File paths are relative to this script, so {{ up }} leads back to the project
 // folder.
-const file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ kebab }}.json{{/unless}}'
+const $file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ kebab }}.json{{/unless}}'
 
 fn saved() => @exists($file) ? @read_json($file) : {}
 
 /// The cached value for key, or what make() returns, which is kept for next
 /// time.
 fn remember(key: string, make: fn, minutes = {{ minutes ?? 10 }}) {
-  entries = @saved()
-  entry = $entries[$key]
+  $entries = @saved()
+  $entry = $entries[$key]
   if $entry != null and $entry.expires->to_date() > @now() {
     return $entry.value
   }
-  value = $make()
+  $value = $make()
   @write_json($file, $entries->set($key, { value: $value, expires: @now() + $minutes * 1m }))
   return $value
 }

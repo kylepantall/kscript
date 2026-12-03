@@ -152,6 +152,9 @@ namespace KScript.Language.Analysis
             if (!refined && shape.Type == KType.Map)
             {
                 FillFields(e, shape);
+                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
+                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
+                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
                 if (IsModelElement(e) && !IsModelMixin(e))
                 {
                     FillModelFields(e, shape);
@@ -399,11 +402,38 @@ namespace KScript.Language.Analysis
                 description = description != null && detail != null ? description + " " + detail : description ?? detail;
                 bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
                 bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
-                shape.Fields[name] = new FieldInfo(name, type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown : TypeShape.Unknown, TrimmedSpan(nameAttr.Value), description, type, optional)
+                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
+                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
+                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
                 {
                     OwnState = own,
                     PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
                 };
+            }
+        }
+
+        /// <summary>
+        /// The type of a field written with a value and no type (<c>layout: ```text ... ```</c>, <c>symbols: { '#': '#' }</c>):
+        /// the value's own, read from how it's written.
+        /// </summary>
+        private static TypeShape ValueShape(string value) => ExpressionParser.ParseExpression(value) is { Success: true, Root: ExprNode root } ? LiteralShape(root) : TypeShape.Unknown;
+
+        private static TypeShape LiteralShape(ExprNode node)
+        {
+            switch (node)
+            {
+                case LiteralNode lit:
+                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind));
+                case ListNode list:
+                    return new TypeShape(KType.List) { Element = list.Items.Count > 0 ? LiteralShape(list.Items[0]) : null };
+                case MapNode map:
+                {
+                    var shape = new TypeShape(KType.Map);
+                    foreach (MapEntryNode entry in map.Entries) shape.Fields.TryAdd(entry.Key, new FieldInfo(entry.Key, LiteralShape(entry.Value), default));
+                    return shape;
+                }
+                default:
+                    return TypeShape.Unknown;
             }
         }
 
@@ -535,6 +565,7 @@ namespace KScript.Language.Analysis
             CheckTypeOptionKinds(e, instance);
             CheckInheritedMembers(e);
             if (IsModelElement(e)) CheckModelHooks(e);
+            CheckMaskLayout(e);
             CheckMethodContract(e, instance);
             // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
             // A field's default is worked out before the record exists, so the fields aren't variables there. Its scope is
@@ -636,7 +667,8 @@ namespace KScript.Language.Analysis
             if (instance == null || field.Parent != type || !IsKScriptElementName(field, "field") || !IsKScriptElementName(type, "type")) return false;
             string option = field.GetAttributeValue("name")?.Trim();
             if (option is not ("extra" or "path")) return false;
-            string written = field.GetAttributeValue("type")?.Trim();
+            // extra: error reads as a field of type error; extra: 'error' as a field whose value is 'error'.
+            string written = (field.GetAttributeValue("type") ?? field.GetAttributeValue("default"))?.Trim();
             if (string.IsNullOrEmpty(written)) return false;
             bool quoted = written.Length >= 2 && written[0] is '\'' or '"' && written[^1] == written[0];
             string value = quoted ? written.Substring(1, written.Length - 2) : written;
@@ -682,6 +714,13 @@ namespace KScript.Language.Analysis
                 // CheckTypeOptionKinds says extends is for types with fields.
                 return;
             }
+            if (contract == MaskContract.Contract)
+            {
+                // A mask needs its picture; CheckMaskLayout checks what's in it.
+                if (!shape.Fields.ContainsKey(MaskContract.Layout))
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name));
+                return;
+            }
             IEnumerable<KScript.Runtime.MethodSignature> signatures;
             if (contract == ComponentScript.Contract)
                 signatures = KScript.Runtime.MethodSignature.Component;
@@ -691,6 +730,16 @@ namespace KScript.Language.Analysis
                 if (symbol.SourcePath == null && symbol.DeclarationSpan.Start > type.Span.Start)
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Declare {contract} before {shape.Name}.");
                 signatures = declared.Values;
+            }
+            else if (result.RootScope.Lookup(contract, type.Span.Start) == null)
+            {
+                // extends Mas: a name nothing declares, most often a contract half typed.
+                IEnumerable<string> contracts = new[] { MaskContract.Contract, ComponentScript.Contract }
+                    .Concat(result.RootScope.VisibleAt(type.Span.Start).Where(s => s.Shape.Instance?.Signatures.Count > 0).Select(s => s.Name));
+                string close = Spelling.Closest(contract, contracts);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : string.Empty),
+                    close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+                return;
             }
             else
             {

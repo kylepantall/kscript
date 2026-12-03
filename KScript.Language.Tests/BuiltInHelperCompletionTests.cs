@@ -22,7 +22,7 @@ namespace KScript.Language.Tests
         private static List<string> Labels(string marked, string file = "main.kscript") => Complete(marked, file).Select(i => i.Label).ToList();
 
         [Theory]
-        [InlineData("name = 'Order Total'\necho $name->‸", "main.kscript")]
+        [InlineData("$name = 'Order Total'\necho $name->‸", "main.kscript")]
         [InlineData("<let name=\"name\" value=\"'Order Total'\" />\n<echo>{ $name->‸ }</echo>", "main.ks.xml")]
         public void Text_offers_its_case_hash_and_cutting_helpers(string code, string file)
         {
@@ -36,18 +36,18 @@ namespace KScript.Language.Tests
         [Fact]
         public void Accepting_a_text_helper_inserts_its_call()
         {
-            CompletionItem item = Assert.Single(Complete("name = 'a'\necho $name->cas‸"), i => i.Label == "case");
+            CompletionItem item = Assert.Single(Complete("$name = 'a'\necho $name->cas‸"), i => i.Label == "case");
             Assert.StartsWith("case(", item.InsertText ?? item.Label + "(", StringComparison.Ordinal);
         }
 
         [Fact]
         public void Lists_offer_set_operations_and_windows_but_text_and_maps_do_not()
         {
-            List<string> list = Labels("items = [1, 2]\necho $items->‸");
+            List<string> list = Labels("$items = [1, 2]\necho $items->‸");
             foreach (string name in new[] { "difference", "intersect", "union", "count_by", "common", "take_while", "skip_while", "window", "replace_at" })
                 Assert.Contains(name, list);
             Assert.DoesNotContain("case", list);
-            List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
+            List<string> map = Labels("$stock = { apples: 3 }\necho $stock->‸");
             Assert.DoesNotContain("window", map);
             Assert.DoesNotContain("difference", map);
         }
@@ -55,7 +55,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Maps_offer_the_list_callbacks()
         {
-            List<string> map = Labels("stock = { apples: 3 }\necho $stock->‸");
+            List<string> map = Labels("$stock = { apples: 3 }\necho $stock->‸");
             foreach (string name in new[] { "reject", "any", "all", "find", "reduce", "map_keys", "sort" })
                 Assert.Contains(name, map);
         }
@@ -63,14 +63,14 @@ namespace KScript.Language.Tests
         [Fact]
         public void An_hmac_algorithm_is_one_of_its_words()
         {
-            List<CompletionItem> items = Complete("body = 'x'\necho $body->hmac('key', ‸)");
+            List<CompletionItem> items = Complete("$body = 'x'\necho $body->hmac('key', ‸)");
             Assert.Contains(items, i => i.Kind == CompletionKind.Value && i.Label == "sha512");
             Assert.Contains(items, i => i.Kind == CompletionKind.Value && i.Label == "sha1");
             Assert.DoesNotContain(items, i => i.Kind == CompletionKind.Value && i.Label == "md5");
         }
 
         [Theory]
-        [InlineData("d = @today()\necho $d.‸", "main.kscript")]
+        [InlineData("$d = @today()\necho $d.‸", "main.kscript")]
         [InlineData("<let name=\"d\" value=\"@today()\" />\n<echo>{ $d.‸ }</echo>", "main.ks.xml")]
         public void Dates_offer_their_calendar_facts_as_fields(string code, string file)
         {
@@ -83,17 +83,17 @@ namespace KScript.Language.Tests
         [Fact]
         public void Dates_offer_their_calendar_methods_and_lists_do_not()
         {
-            List<string> date = Labels("d = @today()\necho $d->‸");
+            List<string> date = Labels("$d = @today()\necho $d->‸");
             foreach (string name in new[] { "start_of", "end_of", "add", "subtract", "since", "is_same" })
                 Assert.Contains(name, date);
             Assert.DoesNotContain("is_weekend", date);
-            Assert.DoesNotContain("start_of", Labels("items = [1]\necho $items->‸"));
+            Assert.DoesNotContain("start_of", Labels("$items = [1]\necho $items->‸"));
         }
 
         [Theory]
-        [InlineData("d = @today()\necho $d->start_of(‸)")]
-        [InlineData("d = @today()\necho $d->end_of(‸)")]
-        [InlineData("d = @today()\necho $d->is_same(@now(), ‸)")]
+        [InlineData("$d = @today()\necho $d->start_of(‸)")]
+        [InlineData("$d = @today()\necho $d->end_of(‸)")]
+        [InlineData("$d = @today()\necho $d->is_same(@now(), ‸)")]
         public void A_calendar_unit_is_one_of_its_words(string code)
         {
             List<CompletionItem> values = Complete(code).Where(i => i.Kind == CompletionKind.Value).ToList();
@@ -105,7 +105,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_week_start_is_a_day_of_the_week()
         {
-            List<CompletionItem> values = Complete("d = @today()\necho $d->start_of(week, week_start: ‸)").Where(i => i.Kind == CompletionKind.Value).ToList();
+            List<CompletionItem> values = Complete("$d = @today()\necho $d->start_of(week, week_start: ‸)").Where(i => i.Kind == CompletionKind.Value).ToList();
             Assert.Contains(values, i => i.Label == "monday");
             Assert.Contains(values, i => i.Label == "sunday");
             Assert.DoesNotContain(values, i => i.Label == "quarter");
@@ -114,10 +114,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void Durations_uuids_and_urls_offer_their_new_members()
         {
-            Assert.Contains("days", Labels("x: duration = 1h\necho $x.‸"));
-            Assert.Contains("subtract", Labels("x: duration = 1h\necho $x->‸"));
-            Assert.Contains("timestamp", Labels("id = @uuid(v: 7)\necho $id.‸"));
-            List<string> url = Labels("u: url = 'https://example.com'\necho $u->‸");
+            Assert.Contains("days", Labels("$x: duration = 1h\necho $x.‸"));
+            Assert.Contains("subtract", Labels("$x: duration = 1h\necho $x->‸"));
+            Assert.Contains("timestamp", Labels("$id = @uuid(v: 7)\necho $id.‸"));
+            List<string> url = Labels("$u: url = 'https://example.com'\necho $u->‸");
             Assert.Contains("with", url);
             Assert.Contains("without", url);
             Assert.DoesNotContain("with_query", url);

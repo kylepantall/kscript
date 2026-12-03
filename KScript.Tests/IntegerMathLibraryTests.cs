@@ -10,7 +10,7 @@ public sealed class IntegerMathLibraryTests
     {
         var interpreter = new Interpreter(new KScriptHost(TextWriter.Null), packages,
             new InterpreterOptions { Timeout = TimeSpan.FromSeconds(5) });
-        var module = interpreter.LoadText($"import {import} as integers\nanswer = @integers.{call}",
+        var module = interpreter.LoadText($"import {import} as integers\n$answer = @integers.{call}",
             ScriptRunner.RepoFile("libraries", "caller.kscript"));
         interpreter.Run(module);
         Assert.True(module.Globals.TryGet("answer", out object answer));

@@ -5,8 +5,8 @@ Text is a `string`: anything in quotes. `'Single quotes'` keep what you write ex
 Text methods never change the text they are called on; each gives new text (or a number, a list or a bool), so chain them or keep the result in a variable:
 
 ```kscript
-name = '  ada LOVELACE '
-tidy = $name->trim()->title()
+$name = '  ada LOVELACE '
+$tidy = $name->trim()->title()
 echo $tidy   // 'Ada Lovelace' because the spaces go and each word gets a capital
 echo $name   // '  ada LOVELACE ' because the text itself is unchanged
 ```
@@ -19,7 +19,7 @@ Positions count from 0, and a negative position counts from the end. A character
 
 **Tidy and change it:** [trim](#-trim) · [squish](#-squish) · [strip](#-strip) · [replace](#-replace) · [upper](#-upper) · [lower](#-lower) · [capitalize](#-capitalize) · [title](#-title) · [case](#-case) · [pad](#-pad) · [repeat](#-repeat) · [reverse](#-reverse) · [wrap](#-wrap) · [mask](#-mask) · [normalize_unicode](#-normalize_unicode)
 
-**Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid)
+**Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid) · [shapes](#-shapes)
 
 **Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../language.md#converting-between-formats-convert)
 
@@ -30,7 +30,7 @@ Positions count from 0, and a negative position counts from the end. A character
 `->after(text, last?)` gives the text after the first time `text` occurs, or after the last time with `last`. When `text` isn't there, you get the whole text back:
 
 ```kscript
-file = 'archive.tar.gz'
+$file = 'archive.tar.gz'
 echo $file->after('.')          // 'tar.gz' because it cuts at the first dot
 echo $file->after('.', last)    // 'gz' because it cuts at the last dot
 echo 'no-at-sign'->after('@')   // 'no-at-sign' because there is no @ to cut at
@@ -41,7 +41,7 @@ echo 'no-at-sign'->after('@')   // 'no-at-sign' because there is no @ to cut at
 `->before(text, last?)` gives the text before the first time `text` occurs, or before the last time with `last`. When `text` isn't there, you get the whole text back:
 
 ```kscript
-email = 'joan@example.com'
+$email = 'joan@example.com'
 echo $email->before('@')                 // 'joan'
 echo 'archive.tar.gz'->before('.', last) // 'archive.tar' because it cuts at the last dot
 ```
@@ -51,7 +51,7 @@ echo 'archive.tar.gz'->before('.', last) // 'archive.tar' because it cuts at the
 `->blocks()` splits the text at blank lines, so each block is a group of lines. A single line break stays inside a block; only an empty line starts a new one. Each block is trimmed of the line breaks around it:
 
 ````kscript
-pantry = ```text
+$pantry = ```text
 tea
 milk
 
@@ -60,7 +60,7 @@ sugar
 eggs
 ```
 
-shelves = $pantry->blocks()
+$shelves = $pantry->blocks()
 echo $shelves->count()                  // 2 because one blank line splits the text in two
 echo $shelves->map(.lines()->count())   // [2, 3] because the first block has 2 lines and the second 3
 ````
@@ -173,24 +173,26 @@ echo 'dGVh'->from_base64()   // 'tea'
 `->grid()` turns lines of characters into rows of single characters, so `$grid[row][column]` is one character. Row 0 is the top line and column 0 the first character. A line break at the end adds no empty row:
 
 ````kscript
-garden = ```text
+$garden = ```text
 #.#
 ..#
 ```
 
-plot = $garden->grid()
+$plot = $garden->grid()
 echo $plot          // [['#', '.', '#'], ['.', '.', '#']]
 echo $plot[0][1]    // '.' because row 0 is #.# and column 1 is its middle
 echo $plot[1][2]    // '#' because row 1 is ..# and column 2 is its last
 ````
+
+To go through the rows or the columns, read the grid with [`->cells(rows)` or `->cells(columns)`](list.md#-cells).
 
 ## ->hmac()
 
 `->hmac(key, algorithm?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. It is how webhooks prove where a message came from. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:
 
 ```kscript
-body = '{"id": 1}'
-signature = $body->hmac('whsec_test')
+$body = '{"id": 1}'
+$signature = $body->hmac('whsec_test')
 echo $signature->count()                                    // 64 because SHA-256 in hex is 64 characters
 echo @secure_equals($signature, $body->hmac('whsec_test'))  // true because the same key signs the same text the same way
 ```
@@ -247,7 +249,7 @@ echo 'tea'->last()   // 'a'
 `->lines()` gives one text per line. A blank line gives an empty text, so you can find the breaks between groups:
 
 ````kscript
-note = ```text
+$note = ```text
 tea
 milk
 
@@ -378,12 +380,36 @@ echo 'tea'->sha256() == 'Tea'->sha256()        // false because one letter chang
 echo 'tea'->sha512()->count()   // 128
 ```
 
+## ->shapes()
+
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. See [list ->shapes()](list.md#-shapes) for every argument.
+
+````kscript
+$orchard = ```text
+#.#.#
+.#...
+#.#.#
+```
+
+type Tree extends Mask {
+  layout: ```text
+    #.#
+    .#.
+    ```
+  symbols: { '.': any }
+}
+
+echo $orchard->shapes(Tree)->count()                      // 1 because the V of three trees fits only at the top left
+echo $orchard->shapes(Tree, rotated)->count()             // 4 because turned upside down and on its sides it fits three more places
+echo $orchard->shapes(Tree)->first().points->map(.column) // [0, 2, 1] because the points come in reading order: the top two, then the middle
+````
+
 ## ->slice()
 
 `->slice(start, end?)` gives the characters from position `start` up to, but not including, `end`, or to the end of the text. Negative positions count from the end:
 
 ```kscript
-word = 'teapot'
+$word = 'teapot'
 echo $word->slice(0, 3)   // 'tea' because it stops before position 3
 echo $word->slice(3)      // 'pot'
 echo $word->slice(-3)     // 'pot' because -3 is three from the end
@@ -460,7 +486,7 @@ echo '0'->to_bool()      // false
 `->to_date(format?)` reads text as a date. Dates written the ISO way, such as `'2026-11-22'` or `'2026-11-22 14:30'`, need no format; for any other way, give the pattern it is written in:
 
 ```kscript
-day = '2026-11-22'->to_date()
+$day = '2026-11-22'->to_date()
 echo $day.year                                // 2026
 echo '22-11-2026'->to_date(dd-MM-yyyy).month  // 11 because the pattern says the month is in the middle
 ```
@@ -543,7 +569,7 @@ echo "Don't stop"->words()->count()     // 2 because don't is one word
 `->wrap(width)` puts line breaks between words so that no line is longer than `width`, unless a single word is. It suits text for a terminal, such as one `@terminal_width()` wide:
 
 ```kscript
-lines = 'Ann went home early'->wrap(width: 9)->lines()
+$lines = 'Ann went home early'->wrap(width: 9)->lines()
 echo $lines   // ['Ann went', 'home', 'early'] because home early would be 10 characters
 ```
 

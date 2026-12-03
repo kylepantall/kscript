@@ -75,7 +75,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void The_checker_knows_the_fields_and_refuses_own_state_from_a_caller()
         {
-            TestHelpers.AssertClean(Check("ok.kscript", Point + "p = Point(x: 1)\necho \"{$p.x} {$p.y} {$p.sum}\"\n"));
+            TestHelpers.AssertClean(Check("ok.kscript", Point + "$p = Point(x: 1)\necho \"{$p.x} {$p.y} {$p.sum}\"\n"));
             string problems = Messages(Check("bad.kscript", Point + "echo Point(x: 1, sum: 3)\n"));
             Assert.Contains("KS5007 'sum' is Point's own state and can't be passed in. construct takes: x, y.", problems);
         }
@@ -183,12 +183,12 @@ namespace KScript.Language.Tests
                 import KScript.UI
 
                 Window(title: 'Flip') {
-                  open = false
-                  label = 'x'
+                  $open = false
+                  $label = 'x'
 
                   /// @deprecated Use open.
                   fn add() {
-                    open = true
+                    $open = true
                   }
 
                   Text "{$open}{$label}"

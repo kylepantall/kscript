@@ -56,7 +56,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("fn get(person: int) => $person->trim()->title()\n", "a.kscript")]
         [InlineData("<kscript><fn name=\"get\" params=\"person: int\" value=\"$person->trim()\" /></kscript>", "a.ks.xml")]
-        [InlineData("count: int = 3\necho $count->upper()\n", "a.kscript")]
+        [InlineData("$count: int = 3\necho $count->upper()\n", "a.kscript")]
         public void DeclaredNumbersHaveNoStringMethods(string text, string file)
         {
             Diagnostic d = Analyze(text, file).Diagnostics.Single(x => x.Code == DiagnosticCodes.TypeMismatch);
@@ -68,7 +68,7 @@ namespace KScript.Language.Tests
         public void UndeclaredNumbersAreWarnedAboutStringMethods()
         {
             // n = 3 holds a number at run time, which has no ->upper(), so the editor warns (not an error: its type wasn't written).
-            Diagnostic d = Analyze("n = 3\necho $n->upper()\n", "a.kscript").Diagnostics.Single(x => x.Code == DiagnosticCodes.TypeMismatch);
+            Diagnostic d = Analyze("$n = 3\necho $n->upper()\n", "a.kscript").Diagnostics.Single(x => x.Code == DiagnosticCodes.TypeMismatch);
             Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
             Assert.Contains("Use ->to_string()->upper()", d.Message);
             // A parameter without a type may be anything, so text methods are fine on it.
@@ -85,10 +85,10 @@ namespace KScript.Language.Tests
         [Fact]
         public void ComparisonsChainOneWayOnly()
         {
-            Assert.DoesNotContain(Analyze("n = 5\necho 1 < $n < 10\necho 10 >= $n > 1\necho (1 < $n) == true\n", "a.kscript").Diagnostics, x => x.Severity == DiagnosticSeverity.Error);
-            Diagnostic d = Analyze("n = 5\necho 1 < $n > 0\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(Analyze("$n = 5\necho 1 < $n < 10\necho 10 >= $n > 1\necho (1 < $n) == true\n", "a.kscript").Diagnostics, x => x.Severity == DiagnosticSeverity.Error);
+            Diagnostic d = Analyze("$n = 5\necho 1 < $n > 0\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error);
             Assert.Contains("A chain of comparisons goes one way", d.Message);
-            Assert.Contains("can't follow another comparison", Analyze("n = 5\necho $n == 5 == true\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error).Message);
+            Assert.Contains("can't follow another comparison", Analyze("$n = 5\necho $n == 5 == true\n", "a.kscript").Diagnostics.Single(x => x.Severity == DiagnosticSeverity.Error).Message);
         }
 
         [Fact]

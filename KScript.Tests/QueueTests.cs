@@ -151,7 +151,7 @@ public sealed class QueueTests : StorageFixture
         string output = Code("""
             import "jobs/welcome.kscript"
             Welcome(user_id: 1, email: 'joan@example.com', name: 'Joan')->run()
-            job = Welcome(user_id: 2, email: 'ann@example.com')
+            $job = Welcome(user_id: 2, email: 'ann@example.com')
             echo "{$job.user_id} {$job.email} {$job.job} {$job.fields.user_id} {$job->type()}"
             echo "{$job}"
             """);
@@ -210,7 +210,7 @@ public sealed class QueueTests : StorageFixture
     {
         string output = Code("""
             import "jobs/welcome.kscript"
-            q = Welcome(user_id: 2, email: 'ann@example.com')->dispatch()
+            $q = Welcome(user_id: 2, email: 'ann@example.com')->dispatch()
             echo "{$q.job} {$q.queue} {$q.connection}"
             Welcome(user_id: 3, email: 'bo@example.com', name: 'Bo')->dispatch()
             """);
@@ -331,9 +331,9 @@ public sealed class QueueTests : StorageFixture
         FileOf("jobs/slow.kscript", """
             job Slow(timeout: 0.2s, tries: 1) {
               fn handle() {
-                n = 0
+                $n = 0
                 while true {
-                  n = $n + 1
+                  $n = $n + 1
                 }
               }
             }
@@ -348,10 +348,10 @@ public sealed class QueueTests : StorageFixture
     {
         string output = Code("""
             import "jobs/welcome.kscript"
-            a = Welcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 10m, queue: 'later')
-            b = Welcome(user_id: 2, email: 'b@example.com')->dispatch(at: '2026-11-21T10:00:00Z'->to_date(), queue: 'later')
-            c = Welcome(user_id: 3, email: 'c@example.com')->dispatch(delay: 30, queue: 'later', connection: 'memory')
-            d = Welcome(user_id: 4, email: 'd@example.com')->dispatch(at: '2000-01-01', queue: 'later')
+            $a = Welcome(user_id: 1, email: 'a@example.com')->dispatch(delay: 10m, queue: 'later')
+            $b = Welcome(user_id: 2, email: 'b@example.com')->dispatch(at: '2026-11-21T10:00:00Z'->to_date(), queue: 'later')
+            $c = Welcome(user_id: 3, email: 'c@example.com')->dispatch(delay: 30, queue: 'later', connection: 'memory')
+            $d = Welcome(user_id: 4, email: 'd@example.com')->dispatch(at: '2000-01-01', queue: 'later')
             echo "{$a.available_at->format('HH:mm')} {$b.available_at->format('HH:mm')} {$c.connection} {$d.available_at->format('HH:mm')}"
             """);
         Assert.Equal("09:10 10:00 memory 09:00\n", output);
@@ -398,7 +398,7 @@ public sealed class QueueTests : StorageFixture
         string output = Code("""
             import KScript.Queue
             import "jobs/step.kscript"
-            c = @chain([Step(n: 1), Step(n: 2), Step(n: 3)])
+            $c = @chain([Step(n: 1), Step(n: 2), Step(n: 3)])
             echo "{$c->count()} {$c}"
             $c->dispatch(queue: 'steps')
             """);
@@ -447,7 +447,7 @@ public sealed class QueueTests : StorageFixture
     public void ClearingAQueueFreesItsUniqueJobs()
     {
         FileOf("jobs/sync.kscript", "job SyncUser(unique_for: 10m) {\n  user_id: int\n\n  fn handle() {\n    echo \"sync {$user_id}\"\n  }\n}");
-        const string dispatch = "import \"jobs/sync.kscript\"\nq = SyncUser(user_id: 1)->dispatch()\necho \"{$q == null}\"";
+        const string dispatch = "import \"jobs/sync.kscript\"\n$q = SyncUser(user_id: 1)->dispatch()\necho \"{$q == null}\"";
         foreach (string connection in new[] { "file", "memory", "database" })
         {
             UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" } }");
@@ -479,7 +479,7 @@ public sealed class QueueTests : StorageFixture
               }
             }
             """);
-        const string dispatch = "import \"jobs/sync.kscript\"\nq = SyncUser(user_id: 1, note: 'x')->dispatch()\necho \"{$q == null}\"";
+        const string dispatch = "import \"jobs/sync.kscript\"\n$q = SyncUser(user_id: 1, note: 'x')->dispatch()\necho \"{$q == null}\"";
         Assert.Equal("False\n", Code(dispatch).Replace("false", "False"));
         Assert.Equal("True\n", Code(dispatch.Replace("'x'", "'y'")).Replace("true", "True"));
         Work();
@@ -639,7 +639,7 @@ public sealed class QueueTests : StorageFixture
     {
         UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"sync\" } }");
         Assert.Equal("Welcome there <a@example.com> #1 attempt 1 of 3 on mail\nnull\n",
-            Code("import \"jobs/welcome.kscript\"\nq = Welcome(user_id: 1, email: 'a@example.com')->dispatch()\necho \"{$q ?? 'null'}\""));
+            Code("import \"jobs/welcome.kscript\"\n$q = Welcome(user_id: 1, email: 'a@example.com')->dispatch()\necho \"{$q ?? 'null'}\""));
         Assert.Equal("unlucky", CodeFails("import \"jobs/welcome.kscript\"\nWelcome(user_id: 13, email: 'a@example.com')->dispatch()").Message);
         Assert.Contains("nothing for a worker to do", Assert.Throws<KScriptException>(() => Work()).Message);
         Assert.Contains("no queue to look at", Cli("status").Error);
@@ -663,7 +663,7 @@ public sealed class QueueTests : StorageFixture
         string output = Code("""
             import KScript.Queue
             import "jobs/welcome.kscript"
-            q = @fake_queue()
+            $q = @fake_queue()
             Welcome(user_id: 1, email: 'a@example.com')->dispatch()
             Welcome(user_id: 2, email: 'b@example.com')->dispatch(delay: 1m, queue: 'later', connection: 'x')
             @chain([Welcome(user_id: 3, email: 'c@example.com')])->dispatch()
@@ -672,7 +672,7 @@ public sealed class QueueTests : StorageFixture
             """);
         Assert.Equal("3 3 0 2 later x 60 fake queue (3 pushed)\nWelcome there <a@example.com> #1 attempt 1 of 3 on mail\nWelcome there <b@example.com> #2 attempt 1 of 3 on mail\nWelcome there <c@example.com> #3 attempt 1 of 3 on mail\n3 ran, 0 left, 0\n", output);
         Assert.Empty(Driver().Waiting(null));
-        Assert.Contains("pushed() takes a job type", CodeFails("import KScript.Queue\nq = @fake_queue()\n$q->pushed(5)").Message);
+        Assert.Contains("pushed() takes a job type", CodeFails("import KScript.Queue\n$q = @fake_queue()\n$q->pushed(5)").Message);
         Assert.Contains("10,000 jobs", CodeFails("""
             import KScript.Queue
             job Again {
@@ -680,7 +680,7 @@ public sealed class QueueTests : StorageFixture
                 Again()->dispatch()
               }
             }
-            q = @fake_queue()
+            $q = @fake_queue()
             Again()->dispatch()
             $q->run_all()
             """).Message);
@@ -699,7 +699,7 @@ public sealed class QueueTests : StorageFixture
         Code("import \"jobs/welcome.kscript\"\nWelcome(user_id: 4, email: 'c@example.com')->dispatch()");
         string output = Code($$"""
             import KScript.Queue
-            q = @queue('mail')
+            $q = @queue('mail')
             echo "{$q.name} {$q.connection} {$q} {$q->size()} {$q->waiting()[0].fields.user_id} {$q->failed()[0].error.type}"
             echo "{$q->retry('{{id}}')} {$q->size()} {$q->clear()} {$q->size()} {@queue()->size()} {@queue('x', 'sync')->size()}"
             """);
@@ -713,19 +713,19 @@ public sealed class QueueTests : StorageFixture
         string output = Code("""
             import KScript.Queue
             import "jobs/welcome.kscript"
-            c = @chain([Welcome(user_id: 1, email: 'a@example.com')])
+            $c = @chain([Welcome(user_id: 1, email: 'a@example.com')])
             echo "{Welcome.description} {Welcome.connection ?? 'none'} {$c.jobs[0].user_id}"
             """);
         Assert.Equal("Says welcome. none 1\n", output);
         Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\necho Welcome.nope").Message);
         Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\nWelcome->nope()").Message);
-        Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\nx = Welcome(user_id: 1, email: 'a@example.com')\n$x->nope()").Message);
-        Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\nx = Welcome(user_id: 1, email: 'a@example.com')\necho $x.nope").Message);
-        Assert.Contains("nope", CodeFails("import KScript.Queue\nimport \"jobs/welcome.kscript\"\nx = @chain([Welcome(user_id: 1, email: 'a@example.com')])\necho $x.nope").Message);
-        Assert.Contains("nope", CodeFails("import KScript.Queue\nimport \"jobs/welcome.kscript\"\nx = @chain([Welcome(user_id: 1, email: 'a@example.com')])\n$x->nope()").Message);
-        Assert.Contains("nope", CodeFails("import KScript.Queue\nx = @fake_queue()\n$x->nope()").Message);
-        Assert.Contains("nope", CodeFails("import KScript.Queue\nx = @queue()\necho $x.nope").Message);
-        Assert.Contains("nope", CodeFails("import KScript.Queue\nx = @queue()\n$x->nope()").Message);
+        Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\n$x = Welcome(user_id: 1, email: 'a@example.com')\n$x->nope()").Message);
+        Assert.Contains("nope", CodeFails("import \"jobs/welcome.kscript\"\n$x = Welcome(user_id: 1, email: 'a@example.com')\necho $x.nope").Message);
+        Assert.Contains("nope", CodeFails("import KScript.Queue\nimport \"jobs/welcome.kscript\"\n$x = @chain([Welcome(user_id: 1, email: 'a@example.com')])\necho $x.nope").Message);
+        Assert.Contains("nope", CodeFails("import KScript.Queue\nimport \"jobs/welcome.kscript\"\n$x = @chain([Welcome(user_id: 1, email: 'a@example.com')])\n$x->nope()").Message);
+        Assert.Contains("nope", CodeFails("import KScript.Queue\n$x = @fake_queue()\n$x->nope()").Message);
+        Assert.Contains("nope", CodeFails("import KScript.Queue\n$x = @queue()\necho $x.nope").Message);
+        Assert.Contains("nope", CodeFails("import KScript.Queue\n$x = @queue()\n$x->nope()").Message);
 
         var host = KScriptHost.ForText(new StringWriter());
         host.WorkingDirectory = Project;
@@ -941,7 +941,7 @@ public sealed class QueueTests : StorageFixture
         UseDatabase();
         string output = Code("""
             import "jobs/welcome.kscript"
-            q = Welcome(user_id: 2, email: 'ann@example.com')->dispatch()
+            $q = Welcome(user_id: 2, email: 'ann@example.com')->dispatch()
             echo "{$q.connection}"
             Welcome(user_id: 3, email: 'bo@example.com', name: 'Bo')->dispatch()
             Welcome(user_id: 4, email: 'cy@example.com')->dispatch(delay: 5m)
@@ -1098,7 +1098,7 @@ public sealed class QueueTests : StorageFixture
         Assert.True(driver.Lock("k", now.AddMinutes(1), now));
 
         FileOf("jobs/sync.kscript", "job SyncUser(unique_for: \"10m\", unique_by: [user_id]) {\n  user_id: int\n\n  fn handle() {\n    echo \"sync {$user_id}\"\n  }\n}");
-        const string dispatch = "import \"jobs/sync.kscript\"\nq = SyncUser(user_id: 1)->dispatch()\necho \"{$q == null}\"";
+        const string dispatch = "import \"jobs/sync.kscript\"\n$q = SyncUser(user_id: 1)->dispatch()\necho \"{$q == null}\"";
         Assert.Equal("false\n", Code(dispatch).ToLowerInvariant());
         Assert.Equal("true\n", Code(dispatch).ToLowerInvariant());
         Work();
@@ -1292,7 +1292,7 @@ public sealed class QueueTests : StorageFixture
         string output = Code("""
             import KScript.Data
             import "jobs/steps.kscript"
-            q = @fake_queue()
+            $q = @fake_queue()
             fn inside() {
               Report(what: 'kept')->dispatch()
               echo "inside: {$q->count()}"
@@ -1353,8 +1353,8 @@ public sealed class QueueTests : StorageFixture
         FileOf("jobs/steps.kscript", StepJobs);
         string output = Code("""
             import "jobs/steps.kscript"
-            ok = @batch([Step(n: 1), Step(n: 3)])->then(Report(what: 'all done'))->finally(Report(what: 'finally'))->dispatch()
-            bad = @batch([Step(n: 1), Step(n: 2), Step(n: 4)])->then(Report(what: 'never'))->catch(Report(what: 'a step failed'))->finally(Report(what: 'bad finally'))->dispatch()
+            $ok = @batch([Step(n: 1), Step(n: 3)])->then(Report(what: 'all done'))->finally(Report(what: 'finally'))->dispatch()
+            $bad = @batch([Step(n: 1), Step(n: 2), Step(n: 4)])->then(Report(what: 'never'))->catch(Report(what: 'a step failed'))->finally(Report(what: 'bad finally'))->dispatch()
             echo "{$ok.total} {$ok.pending} {$ok.progress} {$ok.is_finished}"
             echo "{$ok.id}|{$bad.id}"
             """);
@@ -1374,8 +1374,8 @@ public sealed class QueueTests : StorageFixture
 
         string check = Code($$"""
             import KScript.Queue
-            ok = @queue()->batch('{{ids[0]}}')
-            bad = @queue()->batch('{{ids[1]}}')
+            $ok = @queue()->batch('{{ids[0]}}')
+            $bad = @queue()->batch('{{ids[1]}}')
             echo "{$ok.processed} {$ok.failed_count} {$ok.progress} {$ok.is_finished} {$ok.finished_at != null}"
             echo "{$bad.processed} {$bad.failed_count} {$bad.failed_ids->count()} {$bad.progress} {$bad.is_finished}"
             echo @queue()->batch('nope') ?? 'none'
@@ -1390,7 +1390,7 @@ public sealed class QueueTests : StorageFixture
         FileOf("jobs/steps.kscript", StepJobs);
         string output = Code("""
             import "jobs/steps.kscript"
-            b = @batch([Step(n: 1), Step(n: 2)])->then(Report(what: 'then'))->catch(Report(what: 'catch'))->finally(Report(what: 'finally'))->dispatch()
+            $b = @batch([Step(n: 1), Step(n: 2)])->then(Report(what: 'then'))->catch(Report(what: 'catch'))->finally(Report(what: 'finally'))->dispatch()
             echo "{$b.processed} of {$b.total}, {$b.failed_count} failed"
             try {
               @batch([Step(n: 2)])->dispatch()
@@ -1478,7 +1478,7 @@ public sealed class QueueTests : StorageFixture
         string id = driver.Failed()[0].Id;
         string output = Code($$"""
             import KScript.Queue
-            q = @queue()
+            $q = @queue()
             echo $q->remove('{{id}}')
             echo $q->remove('{{id}}')
             echo $q->retry(all)
@@ -1585,7 +1585,7 @@ public sealed class QueueTests : StorageFixture
               echo $fake->count_of(Receipt)
             }
 
-            fake = @fake_queue()
+            $fake = @fake_queue()
             $db->transaction(fn() => @place($fake))
             echo $fake->count_of(Receipt)
             """, "commit.kscript");

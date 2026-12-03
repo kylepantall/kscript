@@ -6,6 +6,28 @@ namespace KScript.Syntax.Markup
     /// </summary>
     public static class TypeBody
     {
+        /// <summary>
+        /// True when the text at <paramref name="p"/>, after a field's ':', is a value rather than a type: a text block,
+        /// quoted text, a map, a list, a number, a regex, a $variable, or true, false or null on their own. Such a field
+        /// (<c>layout: ```text ... ```</c>, <c>symbols: { '#': '#' }</c>) takes its type from the value.
+        /// </summary>
+        public static bool ValueAt(string text, int p)
+        {
+            if (p >= text.Length) return false;
+            char c = text[p];
+            if (c is '`' or '\'' or '"' or '{' or '[' or '/' or '$' || char.IsDigit(c)) return true;
+            if (c == '-' && p + 1 < text.Length && char.IsDigit(text[p + 1])) return true;
+            foreach (string word in new[] { "true", "false", "null" })
+            {
+                if (string.CompareOrdinal(text, p, word, 0, word.Length) != 0) continue;
+                int after = p + word.Length;
+                if (after < text.Length && Lexer.IsIdentChar(text[after])) continue;
+                while (after < text.Length && text[after] is ' ' or '\t') after++;
+                return after >= text.Length || text[after] is '\n' or '\r' or ';' or '}' or '/';
+            }
+            return false;
+        }
+
         /// <summary>The type's &lt;construct&gt;, or null: <c>construct({ note: Note }) { ... }</c>.</summary>
         public static MarkupElement Constructor(MarkupElement type) =>
             type?.ChildElements.FirstOrDefault(c => c.Name == CodeParser.ConstructWord);

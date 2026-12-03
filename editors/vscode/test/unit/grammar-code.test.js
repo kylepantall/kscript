@@ -89,11 +89,11 @@ test('a length of time is one token', async () => {
 });
 
 test('assignment targets and constants', async () => {
-  const tokens = tokenize(await load(), "total = 0\ncount: int = $raw\ntotal += 1\nconst tax = 0.2\nok = $a == true");
-  assert.match(scopeOf(tokens, 'total'), /variable\.other\.assignment\.kscript/);
-  assert.match(scopeOf(tokens, 'total', 1), /variable\.other\.assignment\.kscript/);
-  assert.match(scopeOf(tokens, 'count'), /variable\.other\.assignment\.kscript/);
-  assert.match(scopeOf(tokens, 'tax'), /variable\.other\.constant\.kscript/);
+  const tokens = tokenize(await load(), "$total = 0\n$count: int = $raw\n$total += 1\nconst $tax = 0.2\n$ok = $a == true");
+  assert.match(scopeOf(tokens, '$total'), /variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$total', 1), /variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$count'), /variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$tax'), /variable\.other\.constant\.kscript/);
   assert.match(scopeOf(tokens, '0.2'), /constant\.numeric\.kscript/);
   assert.match(scopeOf(tokens, 'true'), /constant\.language\.kscript/);
   assert.match(scopeOf(tokens, '=='), /keyword\.operator\.kscript/);
@@ -121,11 +121,11 @@ test('negation and a negated method are highlighted inside interpolation', async
 
 test('a quoted URL distinguishes code, properties, escaped braces and path text', async () => {
   const tokens = tokenize(await load(), [
-    'result = @join("{$config.passkeys.url}/{$kind}/finish")',
-    'nested = "before { @pick({ part: $kind }, \'a}b\')->trim() } after"',
-    'escaped = "{{literal}} {$kind}"',
-    'bare = "Contact user@example.com or see $config.passkeys.url and @format($kind)"',
-    'single = \'{$config.passkeys.url}/{$kind}/finish\'',
+    '$result = @join("{$config.passkeys.url}/{$kind}/finish")',
+    '$nested = "before { @pick({ part: $kind }, \'a}b\')->trim() } after"',
+    '$escaped = "{{literal}} {$kind}"',
+    '$bare = "Contact user@example.com or see $config.passkeys.url and @format($kind)"',
+    '$single = \'{$config.passkeys.url}/{$kind}/finish\'',
   ].join('\n'));
   for (const field of ['passkeys', 'url']) {
     assert.match(scopeOf(tokens, field), /meta\.embedded\.expression\.kscript .*variable\.other\.property/);
@@ -188,7 +188,7 @@ test('types: with lists, annotations, rules and typed literals', async () => {
     '}',
     'id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f',
     'e: email = joan@example.com',
-    'half = 10 / 2 / 5',
+    '$half = 10 / 2 / 5',
   ].join('\n'));
   assert.match(scopeOf(tokens, 'type'), /storage\.type\.kscript/);
   assert.match(scopeOf(tokens, 'Username'), /entity\.name\.type\.kscript/);
@@ -211,11 +211,11 @@ test('types: with lists, annotations, rules and typed literals', async () => {
 test('a file path is one value, and dots that start members or ranges are not paths', async () => {
   const grammar = await load();
   const tokens = tokenize(grammar, [
-    'lines = @read_lines(./data/input.txt)',
-    'rates = @read_json( ../shared/rates.json )',
-    'notes = @read_text(~/notes.md)',
-    'day = @read_text(./days/day{ $n }.txt)',
-    'here = ./',
+    '$lines = @read_lines(./data/input.txt)',
+    '$rates = @read_json( ../shared/rates.json )',
+    '$notes = @read_text(~/notes.md)',
+    '$day = @read_text(./days/day{ $n }.txt)',
+    '$here = ./',
     'for i in 0..2 {',
     '  echo .size',
     '}',
@@ -242,12 +242,12 @@ test('every sample tokenizes without leaving a string or block open', async () =
 });
 
 test('a backslash at the end of a line joins a string to the next line', async () => {
-  const tokens = tokenize(await load(), "echo \"Hello, \\\n    { $name }\"\nx = 'abc \\\n  def'\ny = 1");
+  const tokens = tokenize(await load(), "echo \"Hello, \\\n    { $name }\"\n$x = 'abc \\\n  def'\n$y = 1");
   assert.match(scopeOf(tokens, '\\'), /string\.quoted\.double\.kscript constant\.character\.escape\.line-continuation\.kscript/);
   assert.match(scopeOf(tokens, '$name'), /meta\.embedded\.expression\.kscript .*variable\.other\.kscript/);
   assert.match(scopeOf(tokens, '\\', 1), /string\.quoted\.single\.kscript constant\.character\.escape\.line-continuation\.kscript/);
   assert.match(scopeOf(tokens, 'def'), /string\.quoted\.single\.kscript/);
-  assert.match(scopeOf(tokens, 'y'), /variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$y'), /variable\.other\.assignment\.kscript/);
 });
 
 test('``` blocks: text, a language or a <Type>, closed by a fence of their own', async () => {
@@ -255,17 +255,17 @@ test('``` blocks: text, a language or a <Type>, closed by a fence of their own',
     'echo ```text',
     '  Hi $name',
     '  ```',
-    'query = ```sql',
+    '$query = ```sql',
     '  SELECT 1',
     '  ```',
-    'repo = ```<Repo>',
+    '$repo = ```<Repo>',
     '  { "a": 1 }',
     '  ```',
     'Math(id: x) ````latex',
     '  ```',
     '  \\frac{1}{2}',
     '  ````',
-    'z = 2',
+    '$z = 2',
   ].join('\n'));
   assert.match(scopeOf(tokens, '$name'), /string\.unquoted\.block\.kscript variable\.other\.kscript/);
   assert.match(scopeOf(tokens, 'sql'), /meta\.block\.fenced\.kscript entity\.name\.tag\.language\.kscript/);
@@ -274,33 +274,33 @@ test('``` blocks: text, a language or a <Type>, closed by a fence of their own',
   assert.match(scopeOf(tokens, '\\frac{1}{2}'), /meta\.embedded\.block\.latex/);
   // Three backticks don't close a block opened with four.
   assert.match(scopeOf(tokens, '```', 6), /meta\.embedded\.block\.latex/);
-  assert.match(scopeOf(tokens, 'z'), /variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$z'), /variable\.other\.assignment\.kscript/);
 });
 
 test('fenced source uses the grammar of each tagged language', async () => {
   const tokens = tokenize(await load(), [
-    'guide = ```',
+    '$guide = ```',
     '  # Title',
     '  ```',
-    'shell = ```ps1',
+    '$shell = ```ps1',
     '  Write-Output $name',
     '  ```',
-    'sample = ```kscript',
-    '  count = 1',
+    '$sample = ```kscript',
+    '  $count = 1',
     '  ```',
-    'theme = ```ks.css',
+    '$theme = ```ks.css',
     '  .card { color: red; }',
     '  ```',
-    'sass = ```scss',
+    '$sass = ```scss',
     '  $accent: red;',
     '  ```',
-    'script = ```typescript',
+    '$script = ```typescript',
     '  const amount = 1;',
     '  ```',
   ].join('\n'));
   assert.match(scopeOf(tokens, '# Title'), /meta\.embedded\.block\.markdown/);
   assert.match(scopeOf(tokens, 'Write-Output $name'), /meta\.embedded\.block\.powershell/);
-  assert.match(scopeOf(tokens, 'count'), /meta\.embedded\.block\.kscript.*variable\.other\.assignment\.kscript/);
+  assert.match(scopeOf(tokens, '$count'), /meta\.embedded\.block\.kscript.*variable\.other\.assignment\.kscript/);
   assert.match(scopeOf(tokens, '.card { color: red; }'), /meta\.embedded\.block\.kscript-css/);
   assert.match(scopeOf(tokens, '$accent: red;'), /meta\.embedded\.block\.scss/);
   assert.match(scopeOf(tokens, 'const amount = 1;'), /meta\.embedded\.block\.typescript/);
@@ -308,15 +308,15 @@ test('fenced source uses the grammar of each tagged language', async () => {
 
 test('only the operators the language has are coloured as operators', async () => {
   const tokens = tokenize(await load(), [
-    'count += 1',
-    'total = $total % 3',
+    '$count += 1',
+    '$total = $total % 3',
     'if $a === $b and $c ?? $d { }',
-    'x = $list?.first',
-    'y = 2 ** 8',
+    '$x = $list?.first',
+    '$y = 2 ** 8',
     'if $a is $b { }',
     'count++',
     'total %= 3',
-    'done = yes',
+    '$done = yes',
   ].join('\n'));
   for (const op of ['+=', '%', '===', '??', '?.', '**', '%=']) assert.match(scopeOf(tokens, op), /keyword\.operator\.kscript/, op);
   assert.match(scopeOf(tokens, 'and'), /keyword\.operator\.word\.kscript/);
@@ -337,8 +337,8 @@ test('single quotes have no escapes; double quotes have only \\" and \\\\', asyn
 test('casts highlight the type and preserve import aliases and named arguments', async () => {
   const tokens = tokenize(await load(), [
     'import "lib.kscript" as lib',
-    'items = $raw as Product[]',
-    'items = @json($raw, as: Product)',
+    '$items = $raw as Product[]',
+    '$items = @json($raw, as: Product)',
   ].join('\n'));
   assert.match(scopeOf(tokens, 'as'), /keyword\.control\.import\.kscript/);
   assert.match(scopeOf(tokens, 'as', 1), /keyword\.operator\.word\.kscript/);

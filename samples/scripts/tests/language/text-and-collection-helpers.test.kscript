@@ -17,7 +17,7 @@ describe(name: 'Text helpers') {
       same: 'b82fcb791acec57859b989b430a826488ce2e479fdf92326bd0a2e8375a42ba4'
     )
     expect('payload'->hmac('secret', sha1)->count(), same: 40)
-    signature = 'payload'->hmac('secret')
+    $signature = 'payload'->hmac('secret')
     expect(@secure_equals($signature, 'payload'->hmac('secret')), same: true)
     expect(@secure_equals($signature, 'forged'), same: false)
   }
@@ -73,7 +73,7 @@ describe(name: 'Collection helpers') {
       same: ['tea', 'milk']
     )
     expect([1, 2, 3]->union([3, 4]), same: [1, 2, 3, 4])
-    people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
+    $people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
     expect(
       $people->difference([{ id: 2 }], by: fn(p) => $p.id)->pluck(name),
       same: ['Ada']
@@ -125,7 +125,7 @@ describe(name: 'Collection helpers') {
   }
 
   test(name: 'maps have the list callbacks, given value and key') {
-    stock = { apples: 3, pears: 0, plums: 2 }
+    $stock = { apples: 3, pears: 0, plums: 2 }
     expect($stock->reject(fn(n) => $n > 0), same: { pears: 0 })
     expect($stock->any(fn(n) => $n == 0), same: true)
     expect($stock->all(fn(n) => $n > 0), same: false)
@@ -151,8 +151,8 @@ describe(name: 'Collection helpers') {
     expect(@percentile([1, 2, 3, 4], 100), same: 4)
   }
 
-  test(name: 'numbers, blocks, grids, products, combinations, scan, transpose, and rotate') {
-    nl = @char_of(10)
+  test(name: 'numbers, blocks, grids, products, combinations, scan, and rotate') {
+    $nl = @char_of(10)
     expect('x=-3, y=12 and 1-3: 4.5'->numbers(), same: [-3, 12, 1, 3, 4.5])
     expect(
       ('a' + $nl + 'b' + $nl + $nl + $nl + 'c' + $nl)->blocks(),
@@ -169,14 +169,10 @@ describe(name: 'Collection helpers') {
     expect([1, 2, 3]->permutations(2)->first(), same: [1, 2])
     expect([1, 2, 3]->scan(fn(total, n) => $total + $n), same: [1, 3, 6])
     expect([1, 2, 3]->scan(fn(total, n) => $total * $n, 10), same: [10, 20, 60])
-    expect([[1, 2], [3, 4]]->transpose(), same: [[1, 3], [2, 4]])
     expect([1, 2, 3, 4]->rotate(1), same: [2, 3, 4, 1])
     expect([1, 2, 3, 4]->rotate(-1), same: [4, 1, 2, 3])
     expect_error(type: Limit) {
       (1..20)->permutations()
-    }
-    expect_error(type: Argument) {
-      [[1, 2], [3]]->transpose()
     }
   }
 }

@@ -5,7 +5,7 @@ import "../models/product.kscript"
 // migrations, and undoes each test's changes when it ends.
 describe(name: 'Product') {
   test(name: 'is saved and found again') {
-    tea = Product->create(sku: 'TEA-9', name: 'Black tea', price: 5)
+    $tea = Product->create(sku: 'TEA-9', name: 'Black tea', price: 5)
     expect(Product->find($tea.id).name, equals: 'Black tea')
     expect($tea.stock, equals: 0)
   }
@@ -23,7 +23,7 @@ describe(name: 'Product') {
 
   test(name: 'lists products in one query') {
     Product->fake_many(3)
-    names = Product->order_by(name)->pluck(name)
+    $names = Product->order_by(name)->pluck(name)
     expect($names, count: 3)
     expect(@queries(), count_at_most: 4)
   }
@@ -37,13 +37,13 @@ describe(name: 'Product') {
     expect(Product->count(), same: 2)
     expect(Product->where(sku: 'TEA-9')->first().name, same: 'Green tea')
 
-    first = Product->cursor_paginate(per_page: 1)
+    $first = Product->cursor_paginate(per_page: 1)
     expect($first.has_more, same: true)
-    second = Product->cursor_paginate(per_page: 1, after: $first.next)
+    $second = Product->cursor_paginate(per_page: 1, after: $first.next)
     expect($second.items->first().name, same: 'Blue mug')
     expect($second.has_more, same: false)
 
-    description = @db()->describe_table(Product)
+    $description = @db()->describe_table(Product)
     expect(
       $description.columns->pluck('name')->contains('sku'),
       same: true

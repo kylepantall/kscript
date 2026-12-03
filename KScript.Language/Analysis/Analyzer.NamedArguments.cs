@@ -208,7 +208,7 @@ namespace KScript.Language.Analysis
                         CommandCallNode { ArgumentList: null } command => region.Scope.Lookup(command.Name, region.Source.ToSource(command.Span.Start))?.PositionalSignature,
                         _ => null,
                     };
-                    if (actualSignature != null && (contract.IsCallback
+                    if (actualSignature != null && !(methodReceiver != null && FillsPicks(methodReceiver, actualSignature.Parameters.Count)) && (contract.IsCallback
                         ? !ParameterInfo.FitsCallback(actualSignature, contract) : !actualSignature.AcceptsPositionalCall(contract)))
                         Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                             KScript.Syntax.ParameterList.CallbackDoesNotFit(display ?? "The call", slot.PositionalOnly ? null : slot.Name, contract, actualSignature));
@@ -236,6 +236,13 @@ namespace KScript.Language.Analysis
                 // Plain string coerces null to empty text. A refinement, record or list goes through shape validation.
                 Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"The '{slot.Name}' argument needs {slot.Type}, but this value is null.");
+                return;
+            }
+            if (slot.ScriptParameter && TypeRef.Parse(slot.Type) is { } maskType && maskType.Name == MaskContract.Contract
+                && result.RootScope.Lookup(MaskContract.Contract, int.MaxValue) == null)
+            {
+                // fn count(shape: Mask) takes any type that extends Mask (Mask[] a list of them).
+                CheckMasksNamed(a.Value, region, $"The '{slot.Name}' argument");
                 return;
             }
             if (slot.Type is "number" or "int" or "float")
@@ -352,6 +359,8 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckNamedArguments(string display, IReadOnlyList<ArgumentNode> args, int piped, List<List<ParameterSlot>> signatures, ExpressionRegion region, TextSpan callSpan)
         {
+            // f(square, ‸, of: '#'): an empty slot holds no value and fills no parameter. Its comma is reported already.
+            args = args.Where(a => a.Name != null || a.Value is not ErrorNode { Span.Length: 0 }).ToList();
             argumentCall = (display, callSpan, args.Count);
             // Every command, method and function has at least one signature.
             bool special = args.Any(a => a.Name != null || BareWord(a) != null || pendingRaw.Contains(a))
@@ -393,6 +402,8 @@ namespace KScript.Language.Analysis
                 foreach (BindingProblem problem in unknown)
                 {
                     ArgumentNode a = NodeAt(problem.Argument);
+                    // A removed argument has its own error where the call is checked, with a fix: ->shapes(like: Tree) in CheckShapesCall.
+                    if (KScript.Runtime.RetiredMembers.Argument(display, a.Name) != null) continue;
                     TextSpan span = region.Source.ToSource(a.NameSpan);
                     string suggestion = Spelling.Closest(a.Name, known);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
@@ -400,6 +411,10 @@ namespace KScript.Language.Analysis
                         + (known.Count > 0 ? $" Its parameters are: {string.Join(", ", known)}." : $" {display} takes no named arguments."),
                         suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(span, suggestion)) } : null);
                 }
+                // With only a removed argument wrong, its fix keeps the rest: the flags beside it (rotated) are still flags.
+                if (unknown.All(p => NodeAt(p.Argument) is ArgumentNode r && KScript.Runtime.RetiredMembers.Argument(display, r.Name) != null))
+                    foreach (ArgumentNode flag in args.Where(a => pendingBare.Contains(a) && BareWord(a) is (string word, _, _) && known.Contains(word)).ToList())
+                        pendingBare.Remove(flag);
                 return true;
             }
 

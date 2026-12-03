@@ -21,7 +21,7 @@ public class MultilineStringTests
     public void ABackslashAtTheEndOfALineJoinsText()
     {
         Assert.Equal("Hello, Kyle, and welcome.\n", Run(Lines(
-            "name = 'Kyle'",
+            "$name = 'Kyle'",
             "echo \"Hello, \\",
             "      { $name }, and \\",
             "\twelcome.\"")));
@@ -31,11 +31,11 @@ public class MultilineStringTests
     public void ABackslashAtTheEndOfALineJoinsExpressionStrings()
     {
         Assert.Equal("abc def!\n", Run(Lines(
-            "x = 'abc \\",
+            "$x = 'abc \\",
             "     def' + '!'",
             "echo $x")));
         // A Windows line ending joins too.
-        Assert.Equal("ab\n", Run("x = 'a\\\r\n   b'\r\necho $x\r\n"));
+        Assert.Equal("ab\n", Run("$x = 'a\\\r\n   b'\r\necho $x\r\n"));
     }
 
     [Fact]
@@ -46,14 +46,14 @@ public class MultilineStringTests
             "echo \"a\\\\",
             "b \\( x \\) c\\ d\"")));
         // A \ followed by spaces before the new line isn't a join.
-        Assert.Equal("a\\ \nb\n", Run("x = 'a\\ \nb'\necho $x\n"));
+        Assert.Equal("a\\ \nb\n", Run("$x = 'a\\ \nb'\necho $x\n"));
     }
 
     [Fact]
     public void ABlockIsTextWithTheClosingFencesIndentationRemoved()
     {
         Assert.Equal("Hi Kyle,\n  indented\n\nshipped.\n", Run(Lines(
-            "name = 'Kyle'",
+            "$name = 'Kyle'",
             "if true {",
             "  echo ```",
             "      Hi { $name },",
@@ -68,7 +68,7 @@ public class MultilineStringTests
     public void ALanguageTagKeepsTheBlockAsAString()
     {
         Assert.Equal("SELECT *\n  FROM users|\n", Run(Lines(
-            "query = ```sql",
+            "$query = ```sql",
             "  SELECT *",
             "    FROM users",
             "  ```",
@@ -79,7 +79,7 @@ public class MultilineStringTests
     public void FourBackticksHoldThree()
     {
         Assert.Equal("```\ncode\n```\n", Run(Lines(
-            "x = ````md",
+            "$x = ````md",
             "  ```",
             "  code",
             "  ```",
@@ -91,7 +91,7 @@ public class MultilineStringTests
     public void CodeCanCarryOnAfterTheClosingFence()
     {
         Assert.Equal("INSIDE\n", Run(Lines(
-            "msg = (```text",
+            "$msg = (```text",
             "    inside",
             "    ```)->upper()",
             "echo $msg")));
@@ -101,7 +101,7 @@ public class MultilineStringTests
     public void AJsonTagParsesTheBlock()
     {
         Assert.Equal("3 2\n", Run(Lines(
-            "data = ```<json>",
+            "$data = ```<json>",
             "  { \"items\": [1, 2, 3],",
             "    \"name\": \"two\" }",
             "  ```",
@@ -113,13 +113,13 @@ public class MultilineStringTests
     {
         string type = Lines("type Repo {", "  name: string", "  stars: int", "}");
         Assert.Equal("kscript 12\n", Run(type + Lines(
-            "repo = ```<Repo>",
+            "$repo = ```<Repo>",
             "    { \"name\": \"kscript\", \"stars\": 12 }",
             "    ```",
             "echo \"{ $repo.name } { $repo.stars }\"")));
 
         var error = Assert.Throws<KScriptException>(() => Run(type + Lines(
-            "repo = ```<Repo>",
+            "$repo = ```<Repo>",
             "    { \"name\": \"kscript\" }",
             "    ```")));
         Assert.Contains("stars", error.Message);
@@ -128,7 +128,7 @@ public class MultilineStringTests
     [Fact]
     public void ATextOrStringTagIsJustTheText()
     {
-        Assert.Equal("{ \"a\": 1 }\n", Run(Lines("x = ```<text>", "  { \"a\": 1 }", "  ```", "echo $x")));
+        Assert.Equal("{ \"a\": 1 }\n", Run(Lines("$x = ```<text>", "  { \"a\": 1 }", "  ```", "echo $x")));
     }
 
     [Fact]
@@ -142,10 +142,10 @@ public class MultilineStringTests
         Assert.Equal(2, CodeParser.Parse(shallow).Source.GetPosition(less.Span.Start).Line);
 
         // In an expression, the expression parser does.
-        Assert.Contains("missing its closing ```", Fails(Lines("x = ```", "  a")));
-        Assert.Contains("indented less than the closing fence", Fails(Lines("x = ```", "    a", "  b", "    ```")));
-        Assert.Contains("isn't a language, file extension or <Type>", Fails(Lines("x = ```sql query", "  a", "  ```")));
-        Assert.Contains("closing fence on a line of its own", Fails("x = ```a```\n"));
+        Assert.Contains("missing its closing ```", Fails(Lines("$x = ```", "  a")));
+        Assert.Contains("indented less than the closing fence", Fails(Lines("$x = ```", "    a", "  b", "    ```")));
+        Assert.Contains("isn't a language, file extension or <Type>", Fails(Lines("$x = ```sql query", "  a", "  ```")));
+        Assert.Contains("closing fence on a line of its own", Fails("$x = ```a```\n"));
     }
 
     private static string Fails(string code) => Assert.ThrowsAny<Exception>(() => Run(code)).Message;
@@ -165,10 +165,10 @@ public class MultilineStringTests
     public void ConvertingToXmlAndBackKeepsWhatAScriptDoes()
     {
         string code = Lines(
-            "name = 'Kyle'",
+            "$name = 'Kyle'",
             "echo \"Hello, \\",
             "  { $name }.\"",
-            "q = ```sql",
+            "$q = ```sql",
             "    SELECT 1",
             "      FROM t",
             "    ```",
@@ -193,18 +193,18 @@ public sealed class MultilineDocumentTests : DocumentFixture
               \section{Before}
               ```
             echo @paper()->type()
-            doc = @document(@paper())
+            $doc = @document(@paper())
             echo $doc->convert(to: latex)
             echo $doc->find('Before')
             $doc->replace('Before', 'After')->save('paper', as: latex)
 
-            notes = ```
+            $notes = ```
               # Notes
               ```
             echo $notes->type()
             @document($notes)->insert(@document(' Added.'))->save('notes', as: pdf)
 
-            script = ```ps1
+            $script = ```ps1
               Write-Output 'Hi'
               ```
             echo $script.extension

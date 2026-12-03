@@ -11,7 +11,7 @@ From a script in the project root, give `cached` a key and a function. It runs t
 ```kscript
 import "lib/app-cache/index.kscript" as cache
 
-answer = @cache.cached('answer', fn() => 6 * 7)
+$answer = @cache.cached('answer', fn() => 6 * 7)
 echo $answer
 @cache.forget_cached('answer')
 ```

@@ -11,6 +11,7 @@ const { commentEnter } = require('./src/comments');
 const { autoCloseChange } = require('./src/autoclose');
 const { registerCommands } = require('./src/commands');
 const { registerTestExplorer } = require('./src/testing');
+const { registerDebugger } = require('./src/debug');
 const { registerManifestCompletion } = require('./src/manifest');
 const { registerDocsMcp } = require('./src/mcp');
 const { fenceScheme, embeddedFormatting } = require('./src/embedded-formatting');
@@ -206,6 +207,7 @@ async function activate(context) {
 
   const kscript = () => resolveServer(config().get('server.path', ''), []);
   registerCommands(vscode, context, kscript);
+  registerDebugger(vscode, context, kscript);
   registerTestExplorer(vscode, context, kscript, () => client);
   registerManifestCompletion(vscode, context, () => client?.state === State.Running ? client : null);
   registerDocsMcp(vscode, context);

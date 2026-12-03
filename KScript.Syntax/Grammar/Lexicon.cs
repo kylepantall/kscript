@@ -82,7 +82,7 @@ namespace KScript.Syntax.Grammar
             },
             new Statement("const", Declaration)
             {
-                Snippet = "const ${1:name} = $0", CodeForm = "const name = value",
+                Snippet = "const \\$${1:name} = $0", CodeForm = "const $name = value",
                 Help = "Defines a constant. Write `const limit = 10`.",
             },
             new Statement("echo", StatementKind.Value) { Follows = StatementFollows.Value, Snippet = "echo $0" },

@@ -81,7 +81,7 @@ public sealed class DiagnosticConventionTests
     [Fact]
     public void A_planned_element_or_command_is_reported_as_KS5006()
     {
-        var diagnostics = Analyzer.Analyze("render into: \"#out\" {\n}\nbox = @dom('#name')\n", "page.kscript", EmptyFileSystem.Instance).Diagnostics;
+        var diagnostics = Analyzer.Analyze("render into: \"#out\" {\n}\n$box = @dom('#name')\n", "page.kscript", EmptyFileSystem.Instance).Diagnostics;
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.PlannedFeature && d.Message == "render is planned but not built yet, so it can't run.");
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.PlannedFeature && d.Message.StartsWith("@dom()", StringComparison.Ordinal));
     }
@@ -399,7 +399,7 @@ public sealed class DiagnosticConventionTests
         KScriptException xml = ScriptRunner.Fails("<echo>{ $nope }</echo>");
         Assert.Equal("$nope is not defined. Declare it with <let name=\"nope\" value=\"...\" />.", xml.Message);
         KScriptException code = Assert.Throws<KScriptException>(() => RunCode("echo $nope\n"));
-        Assert.Equal("$nope is not defined. Declare it with nope = ....", code.Message);
+        Assert.Equal("$nope is not defined. Declare it with $nope = ....", code.Message);
 
         Assert.Equal("<llm> needs a prompt: write it inside the element, such as <llm into=\"answer\">What is KScript?</llm>.", ScriptRunner.Fails("<llm into=\"a\"></llm>", "KScript.AI").Message);
         Assert.Equal("llm needs a prompt: write it inside the statement, such as llm(into: answer) \"What is KScript?\".",

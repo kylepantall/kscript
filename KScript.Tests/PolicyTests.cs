@@ -41,8 +41,8 @@ public sealed class PolicyTests : DataFixture
 
     private const string Seed = """
         $db->create_table(Post)
-        mine = Post->create(title: 'Mine', author_id: 1)
-        live = Post->create(title: 'Live', author_id: 2, published: true)
+        $mine = Post->create(title: 'Mine', author_id: 1)
+        $live = Post->create(title: 'Live', author_id: 2, published: true)
 
         """;
 

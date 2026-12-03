@@ -1,6 +1,6 @@
 fn facts_at_noon() {
-  morning = '2026-11-19 09:00'->to_date()
-  tomorrow = '2026-11-20 09:00'->to_date()
+  $morning = '2026-11-19 09:00'->to_date()
+  $tomorrow = '2026-11-20 09:00'->to_date()
   return [
     $morning.is_past,
     $morning.is_today,
@@ -12,7 +12,7 @@ fn facts_at_noon() {
 
 describe(name: 'Calendar helpers') {
   test(name: 'start_of and end_of bound a day, week, month, quarter and year') {
-    at = '2026-11-19 14:30'->to_date()
+    $at = '2026-11-19 14:30'->to_date()
     expect(
       $at->start_of(day)->format('yyyy-MM-dd HH:mm'),
       same: '2026-11-19 00:00'
@@ -36,7 +36,7 @@ describe(name: 'Calendar helpers') {
   }
 
   test(name: 'calendar facts are fields') {
-    at = '2026-11-19'->to_date()
+    $at = '2026-11-19'->to_date()
     expect($at.quarter, same: 4)
     expect($at.day_of_year, same: 323)
     expect($at.week, same: 47)
@@ -46,7 +46,7 @@ describe(name: 'Calendar helpers') {
   }
 
   test(name: 'past, future and today follow the test clock') {
-    noon = '2026-11-19 12:00'->to_date()
+    $noon = '2026-11-19 12:00'->to_date()
     expect(
       @with_clock($noon, @facts_at_noon),
       same: [true, true, true, false, '3 hours ago']
@@ -54,7 +54,7 @@ describe(name: 'Calendar helpers') {
   }
 
   test(name: 'whole years and months count like birthdays') {
-    born = '1990-12-01'->to_date()
+    $born = '1990-12-01'->to_date()
     expect('2026-11-19'->to_date()->since($born, in: years), same: 35)
     expect('2026-12-01'->to_date()->since($born, in: years), same: 36)
     expect(
@@ -85,21 +85,21 @@ describe(name: 'Calendar helpers') {
   }
 
   test(name: 'durations have days and minus') {
-    stay: duration = 1d12h
+    $stay: duration = 1d12h
     expect($stay.days, same: 1.5)
     expect($stay->subtract(12h), same: 1d)
     expect(@format_duration(1h30m, 'en'), same: '1 hour 30 minutes')
   }
 
   test(name: 'version 7 UUIDs carry their time') {
-    id = @with_clock('2026-11-19T12:00:00Z'->to_date(), fn() => @uuid(v: 7))
+    $id = @with_clock('2026-11-19T12:00:00Z'->to_date(), fn() => @uuid(v: 7))
     expect($id.version, same: 7)
     expect($id.timestamp->format('yyyy-MM-dd'), same: '2026-11-19')
     expect(@uuid().timestamp, same: null)
   }
 
   test(name: 'urls change their path, fragment and query') {
-    page: url = 'https://example.com/docs?page=2&q=tea#intro'
+    $page: url = 'https://example.com/docs?page=2&q=tea#intro'
     expect(
       $page->with(path: '/blog')->to_string(),
       same: 'https://example.com/blog?page=2&q=tea#intro'

@@ -270,6 +270,9 @@ namespace KScript.Runtime
         /// <summary>True for a type that extends Component, or joins one that does.</summary>
         public bool IsComponent { get; internal set; }
 
+        /// <summary>True for a type that extends Mask: a shape ->shapes(like:) can look for.</summary>
+        public bool IsMask { get; internal set; }
+
         /// <summary>Inherited record methods evaluate their bodies, defaults and catches in the defining module.</summary>
         /// <summary>
         /// The type that declares a private field or method called <paramref name="name"/>, or null when this type

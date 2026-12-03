@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kylepantall/kscript/actions/workflows/ci.yml/badge.svg)](https://github.com/kylepantall/kscript/actions/workflows/ci.yml)
 
-**One readable language for your scripts, your websites and your desktop apps.**
+**One readable language for your scripts, your websites and your desktop apps.** [kscript.orimovo.co.uk](https://kscript.orimovo.co.uk)
 
 KScript is an open source language for scripts, web pages and desktop apps. You write it in the short `.kscript` format, or as XML that looks like the HTML you already know; both run the same. The same statements, expressions and functions run a terminal script, render a web page, update that page live as people click and type, and draw native desktop windows, all from one small binary on Windows, macOS and Linux. There is no JavaScript to write, no build step, no `node_modules` and no virtual environment.
 
@@ -20,7 +20,7 @@ kscript hello.kscript
 ## Why KScript
 
 - **Learn it once, use it everywhere.** Scripts and web pages run on the same interpreter, so a function you write for a script works in a page unchanged. Import it with `import "lib/text.kscript"` and call it.
-- **Interactive pages with no JavaScript.** Put a `<live>` block in a page and its buttons, inputs and forms run KScript handlers like `on-click="count += 1"` on the server. Only that block is redrawn. You write no JavaScript and no API, and there is no build step.
+- **Interactive pages with no JavaScript.** Put a `<live>` block in a page and its buttons, inputs and forms run KScript handlers like `on-click="$count += 1"` on the server. Only that block is redrawn. You write no JavaScript and no API, and there is no build step.
 - **Mistakes show up before anything runs.** Unknown elements, bad attributes, missing imports and syntax errors are reported before the first line runs, so a typo near the end can't leave a job half done. The errors say what to write instead.
 - **An editor that understands your code.** The VS Code extension knows the type of every value, so `$person.` offers that person's fields and `$name->` offers string methods, including what your own functions return.
 - **Batteries included, loaded only when used.** Files, HTTP, maths, Markdown, terminal prompts and web pages come as packages. A script imports the ones it needs, and a terminal script never loads the web server.
@@ -35,8 +35,8 @@ Find everything over 1 MB in a folder, list it largest first, and offer to move 
 import KScript.IO
 import KScript.Terminal
 
-folder = $args[0] ?? @known_folder(downloads)
-big = @files($folder, pattern: '*', recursive)
+$folder = $args[0] ?? @known_folder(downloads)
+$big = @files($folder, pattern: '*', recursive)
   |> filter(fn(f) => $f.size > 1000000)
   |> sort(by: fn(f) => -$f.size)
 
@@ -60,7 +60,7 @@ You get real values (strings, numbers, lists, maps, dates, files), methods on al
 
 ```kscript
 import KScript.Net
-repo = @api('https://api.github.com/repos/kylepantall/kscript')->check()->convert(from: json)
+$repo = @api('https://api.github.com/repos/kylepantall/kscript')->check()->convert(from: json)
 echo "{$repo.full_name} has {$repo.stargazers_count} stars"
 ```
 
@@ -72,7 +72,7 @@ type Repo {
   stars: int from stargazers_count
   owner: string from owner.login
 }
-repo = @api($url)->check()->convert(from: json, as: Repo)
+$repo = @api($url)->check()->convert(from: json, as: Repo)
 echo "{$repo.name} by {$repo.owner} has {$repo.stars} stars"
 ```
 
@@ -155,9 +155,9 @@ After `import KScript.UI`, a `Window { }` block opens a native window on macOS, 
 import KScript.UI
 
 Window(title: 'Counter', width: 320, height: 200) {
-  count = 0
+  $count = 0
   Text(size: 32) "{$count}"
-  Button(variant: primary, on_click: count += 1) "Add one"
+  Button(variant: primary, on_click: $count += 1) "Add one"
 }
 ```
 
@@ -240,6 +240,7 @@ Run `kscript docs` to open the full documentation in your browser. It is built i
 - [Desktop apps](docs/desktop.md): `Window { }` and its elements, from `KScript.UI`
 - [Programs](docs/compile.md): `kscript compile`, targets, icons and what a program holds
 - [Testing](docs/testing.md): `kscript test` and every check
+- [Debugging](docs/debugging.md): breakpoints, stepping and the Variables view in VS Code, with `kscript debug`
 - [Formatting](docs/formatting.md): `kscript fmt`, Format Document and the `format` settings
 - [Coding agents](docs/agents.md): `kscript agents`, AGENTS.md, agent doc tags and `kscript check --output json`
 - [Standards](docs/standards.md): shareable lint and format standards, `kscript:recommended` and `kscript check --print-config`

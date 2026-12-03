@@ -142,14 +142,14 @@ import KScript.Auth
 import "../requests/sign-up.kscript"
 
 fn sign_up(form: map) {
-  data = SignUp($form)
-  user = @register($data.email, $data.password, name: $data.name)
+  $data = SignUp($form)
+  $user = @register($data.email, $data.password, name: $data.name)
   @login($user)
   return @redirect(@intended())
 }
 
 fn sign_in(form: map) {
-  user = @attempt($form.email, $form.password, remember: $form.remember == 'yes')
+  $user = @attempt($form.email, $form.password, remember: $form.remember == 'yes')
   if $user == null {
     return @view('auth/login', data: { error: "That email and password don't match an account." }, status: 422)
   }
@@ -175,9 +175,9 @@ After `http.auth.attempts` (5) failures for the same email and address within `h
 
 ```kscript
 fn sign_in(form: map) {
-  user = null
+  $user = null
   try {
-    user = @attempt($form.email, $form.password)
+    $user = @attempt($form.email, $form.password)
   } catch err when $err.type == 'TooManyRequests' {
     return @view('auth/login', data: { error: $err.message }, status: 429)
   }
@@ -425,7 +425,7 @@ import "../models/post.kscript"
 import "../models/user.kscript"
 
 test(name: 'only the author may update a post') {
-  post = Post->create(title: 'Mine', author_id: 1)
+  $post = Post->create(title: 'Mine', author_id: 1)
 
   @acting_as(User(id: 1))
   expect(@can(update, $post), equals: true)
@@ -468,7 +468,7 @@ Scripts in the page send `@csrf_token()` as an `X-CSRF-Token` header instead. A 
 import KScript.Auth
 
 $session->set('theme', 'dark')
-theme = $session->get('theme', 'light')
+$theme = $session->get('theme', 'light')
 $session->flash('status', 'Your profile was saved.')
 ```
 
@@ -612,8 +612,8 @@ test(name: 'a guest keeps their notes when they sign in') {
   @register('bea@example.test', 'correct-horse-battery-9', name: 'Bea')
   @acting_as_guest()
   @api('/api/notes', post: { title: 'milk' })
-  signed_in = @api('/api/signin', post: { email: 'bea@example.test' }).cookies.ks_session
-  notes = @api('/api/notes', options: { headers: { Cookie: "ks_session={ $signed_in }" } })
+  $signed_in = @api('/api/signin', post: { email: 'bea@example.test' }).cookies.ks_session
+  $notes = @api('/api/notes', options: { headers: { Cookie: "ks_session={ $signed_in }" } })
   expect($notes->convert(from: json), equals: ['milk'])
 }
 ```
@@ -640,9 +640,9 @@ import KScript.Auth
 import KScript.Mail
 
 fn send_reset(form: map, request: map) {
-  token = @reset_token($form.email)
+  $token = @reset_token($form.email)
   if $token != null {
-    link = 'https://' + $request.headers.host + @route('password.reset', token: $token)
+    $link = 'https://' + $request.headers.host + @route('password.reset', token: $token)
     @send_mail(to: $form.email, subject: 'Reset your password', view: 'mail/reset-password', data: { link: $link })
   }
   $session->flash('status', 'If that email has an account, a link is on its way.')
@@ -664,7 +664,7 @@ import KScript.Auth
 import KScript.Mail
 
 fn send_verification(user: map, request: map) {
-  link = 'https://' + $request.headers.host + @route('verification.verify', token: @verification_token($user, expires: 24h))
+  $link = 'https://' + $request.headers.host + @route('verification.verify', token: @verification_token($user, expires: 24h))
   @send_mail(to: $user, subject: 'Verify your email address', view: 'mail/verify-email', data: { name: $user.name, link: $link })
 }
 ```
@@ -676,7 +676,7 @@ import KScript.Http
 import KScript.Auth
 
 fn verify(token: string) {
-  user = @verify_email($token)
+  $user = @verify_email($token)
   if $user == null {
     return @view('auth/verify-email', data: { error: 'That link has expired. Ask for a new one.' }, status: 422)
   }
@@ -710,7 +710,7 @@ import KScript.Http
 import KScript.Auth
 
 fn issue_token(json: map) {
-  user = @attempt($json.email, $json.password, not session)
+  $user = @attempt($json.email, $json.password, not session)
   if $user == null {
     throw Unauthorized "That email and password don't match an account."
   }

@@ -10,7 +10,7 @@ To get started, import the package and use `$cache`:
 import KScript.Cache
 import KScript.Net
 
-repos = $cache->remember('repos', fn() => @api('https://api.example.com/repos')->convert(from: json), ttl: 10m)
+$repos = $cache->remember('repos', fn() => @api('https://api.example.com/repos')->convert(from: json), ttl: 10m)
 echo "{ $repos->count() } repos"
 ```
 
@@ -34,7 +34,7 @@ echo $cache->get('greeting')
 ```kscript
 import KScript.Cache
 
-weather = @cache(file)
+$weather = @cache(file)
 $weather->set('london', { high: 14, low: 6 }, ttl: 3h)
 echo $weather->get('london').high
 ```
@@ -44,7 +44,7 @@ echo $weather->get('london').high
 ```kscript
 import KScript.Cache
 
-shared = @cache(database, name: 'reports')
+$shared = @cache(database, name: 'reports')
 $shared->increment('built')
 echo "{ $shared->get('built') } reports built"
 ```
@@ -60,7 +60,7 @@ Give a store a name to keep its keys apart from other stores': `@cache(file, nam
 ```kscript
 import KScript.Cache
 
-theme = $cache->get('theme', default: 'light')
+$theme = $cache->get('theme', default: 'light')
 echo $theme
 ```
 
@@ -96,7 +96,7 @@ import KScript.Cache
 
 fn slow_total() => [1, 2, 3, 4]->sum()
 
-total = $cache->remember('total', fn() => @slow_total(), ttl: 1h)
+$total = $cache->remember('total', fn() => @slow_total(), ttl: 1h)
 echo $total
 ```
 
@@ -107,8 +107,8 @@ echo $total
 ```kscript
 import KScript.Cache
 
-store = @cache(file, name: 'visits')
-count = $store->increment('today', ttl: 1d)
+$store = @cache(file, name: 'visits')
+$count = $store->increment('today', ttl: 1d)
 $store->increment('downloads', by: 5)
 echo "Visit { $count } today"
 ```
@@ -123,7 +123,7 @@ import KScript.Cache
 $cache->set('draft', 'Dear Joan')
 $cache->remove('draft')
 $cache->set('code', 123456, ttl: 10m)
-code = $cache->pull('code')
+$code = $cache->pull('code')
 echo "Cleared { $cache->clear() } values"
 ```
 
@@ -134,8 +134,8 @@ echo "Cleared { $cache->clear() } values"
 ```kscript
 import KScript.Cache
 
-store = @cache(file)
-report = $store->lock('report:daily', ttl: 5m, wait: 10s, work: fn() => 'built')
+$store = @cache(file)
+$report = $store->lock('report:daily', ttl: 5m, wait: 10s, work: fn() => 'built')
 if $report == null => echo "Another worker is building it"
 ```
 
@@ -148,7 +148,7 @@ Each lock is kept under `lock:` and its key, with a token only its holder knows,
 ```kscript
 import KScript.Cache
 
-limit = @rate_limit('login:ann@example.com', limit: 5, per: 1m)
+$limit = @rate_limit('login:ann@example.com', limit: 5, per: 1m)
 if $limit->is_limited() => echo "Try again in { $limit->available_in() }"
 $limit->hit()
 echo "{ $limit->remaining() } tries left"
@@ -173,7 +173,7 @@ A group is a small cache of its own inside a store, with the same methods. Its k
 ```kscript
 import KScript.Cache
 
-rates = $cache->group('rates')
+$rates = $cache->group('rates')
 $rates->set('GBP', 1.0)
 $rates->set('EUR', 1.17)
 echo "Removed { $cache->clear_group('rates') } rates"

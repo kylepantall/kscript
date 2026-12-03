@@ -57,13 +57,13 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("r = '{}'->convert(from: json, as: Repo)\necho $r.name")]
-        [InlineData("r = Repo({ name: 'k' })\necho $r.name")]
-        [InlineData("r = Repo(name: 'k', stars: 3)\necho $r.stars")]
-        [InlineData("r = { name: 'k' } |> Repo()\necho $r.name")]
-        [InlineData("a = Age(7)\necho $a")]
-        [InlineData("s = Size('small')\necho $s")]
-        [InlineData("t = Repo\necho $t.name")]
+        [InlineData("$r = '{}'->convert(from: json, as: Repo)\necho $r.name")]
+        [InlineData("$r = Repo({ name: 'k' })\necho $r.name")]
+        [InlineData("$r = Repo(name: 'k', stars: 3)\necho $r.stars")]
+        [InlineData("$r = { name: 'k' } |> Repo()\necho $r.name")]
+        [InlineData("$a = Age(7)\necho $a")]
+        [InlineData("$s = Size('small')\necho $s")]
+        [InlineData("$t = Repo\necho $t.name")]
         [InlineData("echo Repo->check({ name: 'k' }).ok")]
         [InlineData("fn show(repo: Repo?) {\n  echo $repo?.name\n}\n@show(null)")]
         [InlineData("try {\n  throw Missing(what: 'x')\n} catch Missing as e {\n  echo $e.what\n}")]
@@ -74,11 +74,11 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("r = '{}'->convert(from: json, as: $Repo)\necho $r.name", "r = '{}'->convert(from: json, as: Repo)\necho $r.name")]
-        [InlineData("r = $Repo({ name: 'k' })\necho $r.name", "r = Repo({ name: 'k' })\necho $r.name")]
+        [InlineData("$r = '{}'->convert(from: json, as: $Repo)\necho $r.name", "$r = '{}'->convert(from: json, as: Repo)\necho $r.name")]
+        [InlineData("$r = $Repo({ name: 'k' })\necho $r.name", "$r = Repo({ name: 'k' })\necho $r.name")]
         [InlineData("echo $Repo->check({ name: 'k' }).ok", "echo Repo->check({ name: 'k' }).ok")]
-        [InlineData("s = $Size('small')\necho $s", "s = Size('small')\necho $s")]
-        [InlineData("a = $Age(7)\necho $a", "a = Age(7)\necho $a")]
+        [InlineData("$s = $Size('small')\necho $s", "$s = Size('small')\necho $s")]
+        [InlineData("$a = $Age(7)\necho $a", "$a = Age(7)\necho $a")]
         public void ADollarOnATypeIsReportedAndFixed(string code, string better)
         {
             Diagnostic d = Assert.Single(TypeForms(Types + code));
@@ -91,7 +91,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AVariableKeepsItsDollar()
         {
-            Assert.Empty(TypeForms(Types + "repo = Repo(name: 'k')\necho $repo.name"));
+            Assert.Empty(TypeForms(Types + "$repo = Repo(name: 'k')\necho $repo.name"));
         }
 
         [Theory]
@@ -157,29 +157,29 @@ namespace KScript.Language.Tests
         [Fact]
         public void FromAndNewAreGone()
         {
-            Diagnostic from = Assert.Single(Check(Types + "r = Repo->from({ name: 'k' })\necho $r"));
+            Diagnostic from = Assert.Single(Check(Types + "$r = Repo->from({ name: 'k' })\necho $r"));
             Assert.Equal(DiagnosticSeverity.Error, from.Severity);
             Assert.Equal(DiagnosticCodes.UnknownMethod, from.Code);
             Assert.Contains("->from() is gone: call the type to make a value of it, Repo($data).", from.Message);
-            Assert.Equal(Types + "r = Repo({ name: 'k' })\necho $r", AfterFix(Types + "r = Repo->from({ name: 'k' })\necho $r", from));
+            Assert.Equal(Types + "$r = Repo({ name: 'k' })\necho $r", AfterFix(Types + "$r = Repo->from({ name: 'k' })\necho $r", from));
 
-            Diagnostic made = Assert.Single(Check(Types + "e = Missing->new(what: 'x')\necho $e"));
+            Diagnostic made = Assert.Single(Check(Types + "$e = Missing->new(what: 'x')\necho $e"));
             Assert.Equal(DiagnosticCodes.UnknownMethod, made.Code);
             Assert.Contains("->new() is gone", made.Message);
-            Assert.Equal(Types + "e = Missing(what: 'x')\necho $e", AfterFix(Types + "e = Missing->new(what: 'x')\necho $e", made));
+            Assert.Equal(Types + "$e = Missing(what: 'x')\necho $e", AfterFix(Types + "$e = Missing->new(what: 'x')\necho $e", made));
         }
 
         [Fact]
         public void ATypeIsCalledWithItsFieldsOrItsData()
         {
-            Assert.Contains(Check(Types + "r = Repo(nope: 1)\necho $r"), d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nope"));
-            Assert.Contains(Check(Types + "r = Repo({}, {})\necho $r"), d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Contains(Check(Types + "$r = Repo(nope: 1)\necho $r"), d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nope"));
+            Assert.Contains(Check(Types + "$r = Repo({}, {})\necho $r"), d => d.Severity == DiagnosticSeverity.Error);
         }
 
         [Fact]
         public void ANameThatIsNoTypeSaysSo()
         {
-            Diagnostic d = Assert.Single(Check("x = Nope\necho $x"));
+            Diagnostic d = Assert.Single(Check("$x = Nope\necho $x"));
             Assert.Equal(DiagnosticCodes.UndefinedVariable, d.Code);
             Assert.Equal("No type named Nope is declared or imported here. Text needs quotes ('Nope').", d.Message);
         }

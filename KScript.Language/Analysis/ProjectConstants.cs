@@ -4,7 +4,7 @@ using KScript.Syntax.Markup;
 namespace KScript.Language.Analysis
 {
     /// <summary>
-    /// The constants a project's scripts declare at their top level (<c>const puzzle_input = ...</c> in
+    /// The constants a project's scripts declare at their top level (<c>const $puzzle_input = ...</c> in
     /// lib/puzzle-input.kscript), found by reading the project's script files: what completion offers with the import
     /// it needs, and what an undefined <c>$puzzle_input</c> points to.
     /// </summary>
@@ -17,7 +17,7 @@ namespace KScript.Language.Analysis
         private static readonly HashSet<string> Skipped = new HashSet<string>(StringComparer.Ordinal) { "node_modules", "bin", "obj", "_templates", "vendor" };
 
         /// <summary>A constant at the start of a line of a .kscript file: top-level code isn't indented.</summary>
-        private static readonly Regex Code = new Regex(@"^const[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b", RegexOptions.Multiline | RegexOptions.Compiled);
+        private static readonly Regex Code = new Regex(@"^const[ \t]+\$?([A-Za-z_][A-Za-z0-9_]*)\b", RegexOptions.Multiline | RegexOptions.Compiled);
 
         /// <summary>A constant in a .ks.xml file: &lt;const name="..."&gt; or &lt;let name="..." const="yes"&gt;.</summary>
         private static readonly Regex Xml = new Regex(@"<(?:const\b[^>]*?\bname=""\$?([A-Za-z_][A-Za-z0-9_]*)""|let\b(?=[^>]*\bconst=""(?:yes|true)"")[^>]*?\bname=""\$?([A-Za-z_][A-Za-z0-9_]*)"")", RegexOptions.Compiled);

@@ -92,7 +92,7 @@ namespace KScript.Language.Features
             {
                 Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
                 InsertText = i.InsertText, ReplaceSpan = i.ReplaceSpan, SortText = i.SortText, FilterText = i.FilterText,
-                Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits, Preselect = true,
+                Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, ShowsSignature = i.ShowsSignature, AdditionalEdits = i.AdditionalEdits, Preselect = true,
             };
             return items;
         }
@@ -120,7 +120,7 @@ namespace KScript.Language.Features
                 {
                     Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
                     InsertText = i.InsertText ?? i.Label, ReplaceSpan = i.ReplaceSpan, SortText = i.SortText, FilterText = prefix + filter,
-                    Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits,
+                    Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, ShowsSignature = i.ShowsSignature, AdditionalEdits = i.AdditionalEdits,
                 };
             }
             return items;
@@ -136,6 +136,9 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            // A key of a mask's symbols: the layout's characters it doesn't list yet.
+            if (MaskSymbolCompletions(analysis, offset) is List<CompletionItem> symbols) return symbols;
+            if (MaskValueCompletions(analysis, offset) is List<CompletionItem> maskValues) return maskValues;
             if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             if (LeadingDotCompletions(analysis, offset) is List<CompletionItem> dotMembers) return dotMembers;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
@@ -184,6 +187,9 @@ namespace KScript.Language.Features
                 // <log ‸>: a space in an XML start tag starts an attribute.
                 return AttributeCompletions(analysis, tag.TagElement, offset);
             }
+            // f(not ‸): the flags left, each as the word after not.
+            if (trigger == " " && separator == null && declarationOptions == null && AfterWord(analysis.Source.Text, offset, "not"))
+                return GetCompletionsAt(analysis, offset).Where(i => i.Kind == CompletionKind.Keyword && i.Detail == "flag").ToList();
             if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { IsField: true })
                 return new List<CompletionItem>();
             List<CompletionItem> items = declarationOptions ?? GetCompletionsAt(analysis, offset);
@@ -206,7 +212,7 @@ namespace KScript.Language.Features
                     Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
                     InsertText = " " + (i.InsertText ?? i.Label),
                     ReplaceSpan = i.ReplaceSpan, SortText = i.SortText, FilterText = i.FilterText ?? i.Label, Deprecated = i.Deprecated,
-                    SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits,
+                    SuggestAgain = i.SuggestAgain, ShowsSignature = i.ShowsSignature, AdditionalEdits = i.AdditionalEdits,
                 }).ToList();
             }
             return items;
@@ -293,6 +299,14 @@ namespace KScript.Language.Features
             if (SigilCompletions(analysis, offset) is List<CompletionItem> sigil)
             {
                 return sigil;
+            }
+            if (MaskArgumentCompletions(analysis, offset) is List<CompletionItem> masks)
+            {
+                return masks;
+            }
+            if (NamedOnlyArgumentCompletions(analysis, offset) is List<CompletionItem> namesOnly)
+            {
+                return namesOnly;
             }
             if (ExpectedValueCompletions(analysis, offset) is List<CompletionItem> expected)
             {
@@ -946,6 +960,11 @@ namespace KScript.Language.Features
             (Catalog.GetElement("field")?.GetAttribute("type")?.Options ?? Array.Empty<string>()).Select(t => (t, "0"))
                 .Concat(TypeNames(analysis).Select(t => (t, "1")))
                 .Select(t => new CompletionItem { Label = t.Item1, Kind = CompletionKind.Value, Detail = "type", ReplaceSpan = replace, SortText = t.Item2 + t.Item1 })
+                .Append(new CompletionItem
+                {
+                    Label = MaskContract.Contract, Kind = CompletionKind.Value, Detail = "type",
+                    Documentation = MaskContract.Description, ReplaceSpan = replace, SortText = "1" + MaskContract.Contract,
+                })
                 .Concat(ProjectTypeCompletions(analysis, replace))
                 .ToList();
 
@@ -1225,10 +1244,12 @@ namespace KScript.Language.Features
                 return ErrorTypeCompletions(analysis, offset, replace);
             }
 
-            List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel);
-            if (parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
+            List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel, out bool takesValue);
+            if (!takesValue || parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
             {
-                // Link(‸): a record is made from its fields by name, so the fields are what goes here.
+                // Link(‸): a record is made from its fields by name, so the fields are what goes here. And where no value
+                // fits (->shapes(Tree, rotated, ‸)), the call's remaining names and flags are all there is to write, and
+                // when every one is written, nothing is.
                 return parameterNames;
             }
             List<CompletionItem> namedValues = NamedValueCompletions(analysis, region, wordStart, replace, out bool namedModel);
@@ -1675,7 +1696,7 @@ namespace KScript.Language.Features
         private static CompletionItem WithSort(CompletionItem i, string sort) => new CompletionItem
         {
             Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet, InsertText = i.InsertText,
-            ReplaceSpan = i.ReplaceSpan, SortText = sort, FilterText = i.FilterText, Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain,
+            ReplaceSpan = i.ReplaceSpan, SortText = sort, FilterText = i.FilterText, Deprecated = i.Deprecated, SuggestAgain = i.SuggestAgain, ShowsSignature = i.ShowsSignature,
             AdditionalEdits = i.AdditionalEdits,
         };
 
@@ -1727,6 +1748,25 @@ namespace KScript.Language.Features
         /// The value of a typed variable (<c>tz: timezone = Eu‸</c>): the values the type accepts first (time zones, an
         /// enum's values, durations), then the variables and commands that could give one. Null when no type is known.
         /// </summary>
+        /// <summary>
+        /// f(a, rotated, ‸, of: '#'): where only a name or a flag fits, the call's names and flags left (or nothing). Asked
+        /// before the expected-value readers, which would take the empty slot for a value of the next parameter in order.
+        /// Null anywhere a value can go.
+        /// </summary>
+        private List<CompletionItem> NamedOnlyArgumentCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.RegionAt(offset) is not ExpressionRegion region) return null;
+            int index = region.Source.FromSource(offset);
+            if (index < 0) return null;
+            string text = region.Source.Value;
+            index = Math.Clamp(index, 0, text.Length);
+            int wordStart = WordStart(text, index);
+            if (wordStart > 0 && text[wordStart - 1] is '$' or '@' or '.' or '>') return null;
+            TextSpan replace = region.Source.ToSource(TextSpan.FromBounds(wordStart, index));
+            List<CompletionItem> names = ParameterNameCompletions(analysis, region, wordStart, replace, out _, out bool takesValue);
+            return takesValue ? null : names;
+        }
+
         private List<CompletionItem> ExpectedValueCompletions(DocumentAnalysis analysis, int offset)
         {
             string text = analysis.Source.Text;

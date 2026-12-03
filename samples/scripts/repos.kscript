@@ -3,7 +3,7 @@
 import KScript.IO
 import "types/repo.kscript"
 
-repos = @read_json(./data/repos.json, as: Repo)
+$repos = @read_json(./data/repos.json, as: Repo)
 for repo in $repos {
   echo "{ $repo.label } by { $repo.owner.login }, licence: \
     { $repo.license ?? 'none' }"
@@ -12,7 +12,7 @@ for repo in $repos {
 // The same works for a live API: @api($url, as: Repo) with
 // KScript.Net.
 try {
-  bad = Repo({
+  $bad = Repo({
     name: 'x',
     stargazers_count: 'lots',
     visibility: 'secret'

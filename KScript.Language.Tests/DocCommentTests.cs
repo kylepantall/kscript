@@ -77,7 +77,7 @@ namespace KScript.Language.Tests
                   fn info() => .size
                 }
 
-                box = Box()
+                $box = Box()
                 echo $box->in‸fo()
                 """;
             (DocumentAnalysis analysis, int offset) = At(text, "box.kscript");
@@ -237,7 +237,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ParameterTagsAreLeftOutForAConstant()
         {
-            (DocumentAnalysis a, int offset) = At("/// The limit.\n/// @‸\nconst limit = 3\necho $limit", "test.kscript");
+            (DocumentAnalysis a, int offset) = At("/// The limit.\n/// @‸\nconst $limit = 3\necho $limit", "test.kscript");
             string[] labels = Service.GetCompletions(a, offset).Select(i => i.Label).ToArray();
             Assert.DoesNotContain("@param", labels);
             Assert.DoesNotContain("@returns", labels);

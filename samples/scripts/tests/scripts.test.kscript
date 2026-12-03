@@ -1,7 +1,7 @@
 // Whole scripts can be tested too: @run_script runs one on its own and returns
 // its output and exit code.
 test(name: 'oldest.kscript finds Joan') {
-  result = @run_script('../oldest.kscript')
+  $result = @run_script('../oldest.kscript')
   expect($result.code, equals: 0)
   expect(
     $result.output->lines(),
@@ -10,19 +10,19 @@ test(name: 'oldest.kscript finds Joan') {
 }
 
 test(name: 'imports.kscript prints the slug twice') {
-  result = @run_script('../imports.kscript')
+  $result = @run_script('../imports.kscript')
   expect($result.output->lines(), count: 2)
   expect($result.output, contains: 'hello-world')
 }
 
 describe(name: 'a shopping cart') {
-  cart = []
+  $cart = []
   fn add(item: string) {
-    cart = $cart->push($item)
+    $cart = $cart->push($item)
   }
 
   before_each {
-    cart = ['apple']
+    $cart = ['apple']
   }
 
   test(name: 'starts with one item') {

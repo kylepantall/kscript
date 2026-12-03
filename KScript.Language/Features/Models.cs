@@ -46,6 +46,12 @@ namespace KScript.Language.Features
         /// <summary>True when the editor should suggest again straight after the insert, as after <c>size: </c> for an enum's values.</summary>
         public bool SuggestAgain { get; init; }
 
+        /// <summary>
+        /// True when the editor should show the call's signature straight after the insert, as after a flag
+        /// (<c>rotated</c>) or a parameter's name, so the parameter just written stays highlighted.
+        /// </summary>
+        public bool ShowsSignature { get; init; }
+
         /// <summary>Edits made with the insert, such as the import a package's command needs.</summary>
         public IReadOnlyList<TextChange> AdditionalEdits { get; init; }
 
@@ -56,7 +62,7 @@ namespace KScript.Language.Features
         public CompletionItem AlsoEditing(IReadOnlyList<TextChange> edits) => new CompletionItem
         {
             Label = Label, Kind = Kind, Detail = Detail, Documentation = Documentation, InsertText = InsertText, IsSnippet = IsSnippet,
-            ReplaceSpan = ReplaceSpan, SortText = SortText, FilterText = FilterText, Deprecated = Deprecated, SuggestAgain = SuggestAgain,
+            ReplaceSpan = ReplaceSpan, SortText = SortText, FilterText = FilterText, Deprecated = Deprecated, SuggestAgain = SuggestAgain, ShowsSignature = ShowsSignature,
             AdditionalEdits = (AdditionalEdits ?? Array.Empty<TextChange>()).Concat(edits).ToList(), Preselect = Preselect,
         };
 
@@ -166,6 +172,9 @@ namespace KScript.Language.Features
         Namespace,
         Type,
         Regexp,
+
+        /// <summary>Dimmed, as a comment is: a mask layout's any cells, which aren't part of the shape.</summary>
+        Comment,
     }
 
     [Flags]

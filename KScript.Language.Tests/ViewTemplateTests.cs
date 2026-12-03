@@ -20,7 +20,7 @@ namespace KScript.Language.Tests
             "fn account() =>\n" +
             "  @view('auth/account', data: { user: @user(), tokens: @api_tokens(@user()) })\n\n" +
             "fn make_token(form: map) {\n" +
-            "  token = @api_token(@user(), name: $form.name ?? 'token')\n" +
+            "  $token = @api_token(@user(), name: $form.name ?? 'token')\n" +
             "  return @view('auth/account', data: { user: @user(), new_token: $token })\n" +
             "}\n\n" +
             "fn show(id: string) => @view('people/show.html', { person: { name: 'Ada', age: 36 } }, title: 'Person')\n";
@@ -165,7 +165,7 @@ namespace KScript.Language.Tests
         public void A_call_outside_a_function_names_only_its_file()
         {
             ViewInputs.ClearCache();
-            MemoryFiles files = Files().Add(At("preview.kscript"), "import KScript.Http\n\npage = @view('solo', title: 'Hi')\n");
+            MemoryFiles files = Files().Add(At("preview.kscript"), "import KScript.Http\n\n$page = @view('solo', title: 'Hi')\n");
             LanguageService service = new LanguageService(files: files);
             (string text, int offset) = TestHelpers.WithCaret("<h1>{ $ti‸tle }</h1>");
             string file = At("views", "solo.html");

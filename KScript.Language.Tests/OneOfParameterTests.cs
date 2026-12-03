@@ -102,7 +102,7 @@ namespace KScript.Language.Tests
             List<string> labels = Service.GetCompletions(Check(text), offset).Select(c => c.Label).ToList();
             Assert.Contains("add:", labels);
             Assert.Contains("remove:", labels);
-            Assert.Contains("notify:", labels);
+            Assert.Contains("notify", labels);
             CompletionItem add = Service.GetCompletions(Check(text), offset).Single(c => c.Label == "add:");
             Assert.Equal("add|remove: string", add.Detail);
             Assert.Contains("One of add: or remove: pass only one.", add.Documentation);
@@ -111,7 +111,7 @@ namespace KScript.Language.Tests
             labels = Service.GetCompletions(Check(text), offset).Select(c => c.Label).ToList();
             Assert.DoesNotContain("remove:", labels);
             Assert.DoesNotContain("add:", labels);
-            Assert.Contains("notify:", labels);
+            Assert.Contains("notify", labels);
         }
 
         [Fact]

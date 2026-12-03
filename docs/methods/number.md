@@ -2,14 +2,14 @@
 
 A number is written as it reads: `42`, `3.5`, `-7`. Whole numbers stay exact however large they grow, so `2 ** 100` gives every digit, and numbers with a decimal point work to about 15 significant digits.
 
-Number methods give a new number and never change a variable, so keep the result: `total = $total->round(digits: 2)`.
+Number methods give a new number and never change a variable, so keep the result: `$total = $total->round(digits: 2)`.
 
 A minus written straight onto a number is part of it, so `-5->abs()` is `5`. With a variable, the minus applies to the whole chain: `-$change->abs()` is minus the size of the change, and `(-$change)->abs()` brackets it first.
 
 To check that a number is inside a range, chain comparisons as you would in maths. Both ends count with `<=`:
 
 ```kscript
-age = 18
+$age = 18
 echo 13 <= $age <= 19   // true because 18 is a teenage age
 echo 0 <= $age <= 17    // false because 18 is past 17
 ```
@@ -29,7 +29,7 @@ echo 0 <= $age <= 17    // false because 18 is past 17
 `->abs()` gives the number without its minus sign: how far it is from zero. It suits a difference where you care how big it is but not which way it went:
 
 ```kscript
-change = 4 - 9
+$change = 4 - 9
 echo $change          // -5
 echo $change->abs()   // 5 because the sign is dropped
 echo -5->abs()        // 5 because -5 is one number, and its size is 5
@@ -40,9 +40,9 @@ echo -5->abs()        // 5 because -5 is one number, and its size is 5
 `->bits(and|or|xor|shift: number)` or `->bits(invert)` works on the binary digits of a whole number, one step per call. It suits flags packed into one number, where each bit means one thing:
 
 ```kscript
-read = 4
-write = 2
-permissions = 6                              // read and write, because 4 + 2 is 6
+$read = 4
+$write = 2
+$permissions = 6                              // read and write, because 4 + 2 is 6
 echo $permissions->bits(and: $read) == $read // true because 6 has the 4 bit set
 echo $permissions->bits(or: 1)               // 7 because or: turns the 1 bit on
 echo $permissions->bits(xor: $write)         // 4 because xor: flips the 2 bit off
@@ -56,7 +56,7 @@ echo $permissions->bits(invert)              // -7 because every bit flips
 `->ceil()` rounds up to the next whole number, or leaves a whole number as it is. It suits counting what you need to hold everything:
 
 ```kscript
-people = 23
+$people = 23
 echo ($people / 4)->ceil()   // 6 because 23 / 4 is 5.75, and 5 tables of 4 would leave 3 people standing
 echo 6->ceil()               // 6 because it is already whole
 echo -2.5->ceil()          // -2 because up means towards the larger number
@@ -77,8 +77,8 @@ echo 42->clamp(0, 100)    // 42 because it is already in range
 `->decrement()` is the number minus 1. `->increment()` adds 1:
 
 ```kscript
-lives = 3
-lives = $lives->decrement()
+$lives = 3
+$lives = $lives->decrement()
 echo $lives   // 2
 ```
 
@@ -87,7 +87,7 @@ echo $lives   // 2
 `->floor()` rounds down to the whole number below, or leaves a whole number as it is. It suits counting how many whole things fit:
 
 ```kscript
-budget = 20
+$budget = 20
 echo ($budget / 3)->floor()   // 6 because 20 / 3 is 6.67, and only 6 whole tickets at £3 fit in £20
 echo 3.99->floor()            // 3 because the decimals are always dropped downwards
 echo -2.5->floor()          // -3 because down means towards the smaller number
@@ -109,8 +109,8 @@ echo 7->format('000')            // '007' because each 0 is a digit that must be
 `->increment()` is the number plus 1. `->decrement()` takes 1 away:
 
 ```kscript
-visits = 41
-visits = $visits->increment()
+$visits = 41
+$visits = $visits->increment()
 echo $visits   // 42
 ```
 
@@ -130,7 +130,7 @@ echo 2.5->is_even()       // false because it isn't a whole number
 `->is_odd()` is true for a whole number that leaves 1 over when divided by 2. It suits striping every other row:
 
 ```kscript
-rows = ['tea', 'milk', 'juice']
+$rows = ['tea', 'milk', 'juice']
 echo $rows->map(fn(drink, index) => $index->is_odd() ? 'grey' : 'white')   // ['white', 'grey', 'white'] because rows 0 and 2 are even
 echo 2.5->is_odd()   // false because it isn't a whole number
 ```
@@ -140,7 +140,7 @@ echo 2.5->is_odd()   // false because it isn't a whole number
 `->max(other)` gives the larger of the number and `other`. It suits setting a floor: the answer is never below `other`:
 
 ```kscript
-balance = -12
+$balance = -12
 echo $balance->max(0)   // 0 because 0 is larger than -12, so the shown balance never goes below 0
 echo 30->max(0)         // 30
 ```
@@ -150,8 +150,8 @@ echo 30->max(0)         // 30
 `->min(other)` gives the smaller of the number and `other`. It suits setting a ceiling: the answer is never above `other`:
 
 ```kscript
-wanted = 12
-in_stock = 10
+$wanted = 12
+$in_stock = 10
 echo $wanted->min($in_stock)   // 10 because you can't sell more than the 10 there are
 ```
 
@@ -181,7 +181,7 @@ echo 0->times(fn(i) => $i)               // [] because there is nothing to count
 `->to_date()` reads the number as a Unix timestamp, the number of seconds since the start of 1 January 1970 in UTC, which is how many systems and APIs send dates. `$date->timestamp()` turns a date back into one. Only whole numbers can become dates this way; to move a date along, add a duration such as `3d` instead:
 
 ```kscript
-sent = 1795996800->to_date()
+$sent = 1795996800->to_date()
 echo $sent->format('d MMMM yyyy')   // '30 November 2026'
 echo $sent->timestamp()             // 1795996800 because ->timestamp() reverses ->to_date()
 ```

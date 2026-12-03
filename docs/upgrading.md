@@ -18,10 +18,10 @@ What is left as a warning is style, not spelling: an `else` after a `return` (KS
 | Before | Now | |
 | --- | --- | --- |
 | `Section(title: Results)` | `Section(title: "Results")`: text in an argument goes in quotes, and a bare word is a name | fix (KS6009) |
-| `Button(on_click: "count += 1")` | `Button(on_click: count += 1)`, or `on_click: { count += 1 }`: double quotes always make text | |
+| `Button(on_click: "count += 1")` | `Button(on_click: $count += 1)`, or `on_click: { $count += 1 }`: double quotes always make text | |
 | `'Hello $name'` | `"Hello { $name }"`: double quotes evaluate expressions in braces. Single quotes keep text as written | |
-| `route = "/users/{id}"`, `"\d{3}"`, `"a { color: red }"` | `'/users/{id}'`, `'\d{3}'`, `'a { color: red }'`, or doubled braces (`"/users/{{id}}"`): a `{ }` in double quotes always holds an expression, whatever it opens with, so `"{ User->count() } users"` and `"{ 1 + 2 }"` fill in | |
-| `$total = 3`, `$total += 1` | `total = 3`, `total += 1`: a name being set has no `$` | fix (KS6010) |
+| `$route = "/users/{id}"`, `"\d{3}"`, `"a { color: red }"` | `'/users/{id}'`, `'\d{3}'`, `'a { color: red }'`, or doubled braces (`"/users/{{id}}"`): a `{ }` in double quotes always holds an expression, whatever it opens with, so `"{ User->count() } users"` and `"{ 1 + 2 }"` fill in | |
+| `total = 3`, `total += 1`, `const tax = 0.2` | `$total = 3`, `$total += 1`, `const $tax = 0.2`: a variable has its `$` where it is set, too | fix (KS6010) |
 | `fn($n) => $n * 2` | `fn(n) => $n * 2` | fix (KS6010) |
 | `numbered: no`, `new_page: yes` | `numbered: false`, `new_page: true` (or the flag on its own: `new_page`) | fix (KS6011) |
 | `spawn(fn: job)`, `tools: lookup` | `spawn(fn: @job)`, `tools: [@lookup]`: a function is named as `@name` | fix (KS6012) |
@@ -70,13 +70,13 @@ Migration {
   AddField(table: 'notes', name: 'guest_id', type: uuid, optional, references: 'guests', on_delete: cascade)
   Run {
     for row in @db('notes')->get() {
-      owner = $row.owner ?? ''
+      $owner = $row.owner ?? ''
       if $owner->starts_with('user:') {
         @db('notes')->where(id: $row.id)->update(user_id: $owner->replace('user:', '')->to_int())
         continue
       }
       if $owner->starts_with('guest:') {
-        guest = $owner->replace('guest:', '')
+        $guest = $owner->replace('guest:', '')
         if @db('guests')->where(id: $guest)->count() == 0 {
           @db('guests')->insert({ id: $guest, created_at: @now(), updated_at: @now() })
         }
@@ -243,6 +243,11 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | any value | `->to_json(indented?)`, `->to_yaml()`, a list's `->to_csv(headers?)` | `->convert(to: json, indented)`, `->convert(to: yaml)`, `->convert(to: csv, headers: [...])`; `->to(type: json)` is the short form |
 | a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |
 | csv | `->rows(header?, as?)`, `->column(at, header?, as?)` | `->cells(header?, as?)`, `->cells(column: at, header?, as?)`; `->cells(row: 0)` reads one row, `->cells(columns)` every column and `->cells(row: 0, column: 'price')` one cell. Cells written as numbers are numbers, and the header is worked out from the first line |
+| a mask for `->shapes(like:)` | any type with `layout: string = ...` and `symbols: map = ...` | `type Tree extends Mask { layout: ..., symbols: { ... } }`: only a type that extends `Mask` is a mask, and its members need no types |
+| a mask | `$grid->shapes(like: Tree, rotated)` | `$input->shapes(Tree, rotated)`: the mask goes first, and text, a list or a 3D list work as well as a grid, so `->grid()` isn't needed first. `like:` is an error with a fix that rewrites the call |
+| a mask | `symbols: { '#': '#', '.': null }`, every character listed | `symbols: { '.': any }`: a character matches itself unless symbols says otherwise, so a mask with none to change needs no symbols. `null` is an error with a fix that writes `any`, and `'#': '#'` is a warning (KS6025) with a fix that removes it |
+| a mask | `layout = ...`, `symbols = ...` | `layout: ...`, `symbols: ...`: a mask's members are written with a colon, and the editor's fix rewrites `=`. A mask holds only `layout`, `symbols` and methods |
+| a list of lists | `->transpose()` | `->cells(columns)`, which reads a `->grid()` or any list of lists the way a csv is read: `->cells(rows)`, `->cells(row: 0)`, `->cells(column: 2)` and `->cells(row: 0, column: 2)`. Rows of different lengths are allowed: a column skips the rows too short to reach it |
 
 ## The command line
 
@@ -254,8 +259,12 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | `kscript make`, `kscript docs`, `kscript mcp` | `--format kscript\|xml` | `--syntax kscript\|xml` |
 | `kscript convert` | `--to kscript\|xml` | `--syntax kscript\|xml` |
 | `kscript make` | `kscript make:component Hero` | `kscript make component Hero` |
+| Any command | `--debug` (show the .NET stack trace behind an error) | `--stack-trace` |
+| Any command | `KSCRIPT_DEBUG=1` | `KSCRIPT_STACK_TRACE=1` |
 
 `--output` is always how the result is printed, and `--syntax` is always which of the two forms a script is written in.
+
+`--debug` now runs a script in the [terminal debugger](debugging.md#debugging-in-the-terminal). With any other command it is an error that names `--stack-trace`.
 
 The keys `kscript check --output json` writes are snake_case: `end_line`, `end_column` and `new_text` (they were `endLine`, `endColumn` and `newText`), like every other key in KScript's own JSON. Exit codes are the same for every command: 1 when a check or a test failed, 2 for a mistake on the command line or in the settings, 3 when a script stopped with an error.
 

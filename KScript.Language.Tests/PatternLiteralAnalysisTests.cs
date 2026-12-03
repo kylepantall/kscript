@@ -13,7 +13,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ARecognizedWordIsAnInstanceAndNavigatesWithoutRenamingItsText()
         {
-            (string text, int at) = WithCaret(KeyType + "k = passkey_‸login\nquoted = 'passkey_login'\necho $k");
+            (string text, int at) = WithCaret(KeyType + "$k = passkey_‸login\n$quoted = 'passkey_login'\necho $k");
             DocumentAnalysis a = Analyze(text, "main.kscript");
             AssertClean(a);
             Assert.Equal("SessionKey", a.Symbols.Single(s => s.Name == "k").Shape.Name);
@@ -31,7 +31,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void MatcherChecksTheWholeWordAndUsesTheDeclaredRegexFlags()
         {
-            DocumentAnalysis a = Analyze("type Tag with [string] { pattern: /TAG|TAG_[a-z]+/i }\nfound = tag_blue\nother = prefixed_tag_blue", "main.kscript");
+            DocumentAnalysis a = Analyze("type Tag with [string] { pattern: /TAG|TAG_[a-z]+/i }\n$found = tag_blue\n$other = prefixed_tag_blue", "main.kscript");
             Assert.Equal("Tag", a.Symbols.Single(s => s.Name == "found").Shape.Name);
             Assert.Equal("prefixed_tag_blue", a.Source[AssertSingle(a, DiagnosticCodes.BareIdentifier).Span]);
         }
@@ -40,9 +40,9 @@ namespace KScript.Language.Tests
         public void SelectingTheTypeChecksConstraintsAndDefersRuntimeNormalization()
         {
             const string type = "type Tag with [string] { min: 8; pattern: /tag_[a-z]+/ }\n";
-            DocumentAnalysis bad = Analyze(type + "tag = tag_x", "main.kscript");
+            DocumentAnalysis bad = Analyze(type + "$tag = tag_x", "main.kscript");
             Assert.Contains("at least 8", AssertSingle(bad, DiagnosticCodes.InvalidTypedValue).Message);
-            DocumentAnalysis normalizes = Analyze(type.Replace("min: 8", "normalize: $value + 'long'; min: 8") + "tag = tag_x", "main.kscript");
+            DocumentAnalysis normalizes = Analyze(type.Replace("min: 8", "normalize: $value + 'long'; min: 8") + "$tag = tag_x", "main.kscript");
             AssertClean(normalizes);
         }
 
@@ -52,9 +52,9 @@ namespace KScript.Language.Tests
             DocumentAnalysis a = Analyze("""
                 type Zebra with [string] { pattern: /word_[a-z]+/ }
                 type Alpha with [string] { pattern: /word_.*/ }
-                k = word_test
-                explicit: Zebra = word_test
-                quoted = 'word_test'
+                $k = word_test
+                $explicit: Zebra = word_test
+                $quoted = 'word_test'
                 """, "main.kscript");
             Diagnostic error = AssertSingle(a, DiagnosticCodes.InvalidTypedValue);
             Assert.Equal("word_test", a.Source[error.Span]);
@@ -68,12 +68,12 @@ namespace KScript.Language.Tests
             DocumentAnalysis a = Analyze("""
                 type Alpha with [string] { pattern: /word_[a-z]+/ }
                 type Zebra with [string] { pattern: /word_.+/ }
-                kind = 'test'
-                picked = word_test as Alpha
-                dynamic = "word_{$kind}" as Zebra
-                wrong = wrong_word as Alpha
-                word_bound = 'word_ok'
-                needs_sigil = word_bound as Alpha
+                $kind = 'test'
+                $picked = word_test as Alpha
+                $dynamic = "word_{$kind}" as Zebra
+                $wrong = wrong_word as Alpha
+                $word_bound = 'word_ok'
+                $needs_sigil = word_bound as Alpha
                 """, "main.kscript");
             Assert.Equal("wrong_word", a.Source[AssertSingle(a, DiagnosticCodes.InvalidTypedValue).Span]);
             Assert.Equal("word_bound", a.Source[AssertSingle(a, DiagnosticCodes.BareIdentifier).Span]);
@@ -90,10 +90,10 @@ namespace KScript.Language.Tests
                 type Token with [string] { pattern: /[a-z]+/ }
                 enum Size { large, small }
                 fn show(item, size: Size, urgent: bool = false) => $item
-                first = @show(apple, large, urgent)
-                second = @show(item: apple, size: small)
-                rows = [{ apple: 1 }]
-                picked = $rows->pluck(apple)
+                $first = @show(apple, large, urgent)
+                $second = @show(item: apple, size: small)
+                $rows = [{ apple: 1 }]
+                $picked = $rows->pluck(apple)
                 """, "main.kscript");
             Assert.DoesNotContain(a.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
             var literals = a.References.Where(r => r.IsPatternLiteral).ToList();
@@ -108,9 +108,9 @@ namespace KScript.Language.Tests
                 type Alpha with [string] { pattern: /word_[a-zA-Z]+/ }
                 type Row { tag: Zebra; tags: Zebra[]; label: string }
                 fn pass(tags: Alpha[]) => $tags
-                first = Zebra(word_lower)
-                second = Row(tag: word_lower, tags: [word_lower], label: word_UPPER)
-                third = @pass([word_lower])
+                $first = Zebra(word_lower)
+                $second = Row(tag: word_lower, tags: [word_lower], label: word_UPPER)
+                $third = @pass([word_lower])
                 """, "main.kscript");
             Assert.DoesNotContain(a.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
             SymbolReference literal = Assert.Single(a.References, r => r.IsPatternLiteral);
@@ -121,7 +121,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ExistingVariableAndFunctionSpellingsKeepTheirDiagnostics()
         {
-            DocumentAnalysis a = Analyze(KeyType + "fn passkey_fn() => 1\npasskey_var = 2\na = passkey_fn\nb = passkey_var", "main.kscript");
+            DocumentAnalysis a = Analyze(KeyType + "fn passkey_fn() => 1\n$passkey_var = 2\n$a = passkey_fn\n$b = passkey_var", "main.kscript");
             Assert.Equal(2, a.Diagnostics.Count(d => d.Code == DiagnosticCodes.BareIdentifier));
             Assert.DoesNotContain(a.References, r => r.IsPatternLiteral);
         }
@@ -130,9 +130,9 @@ namespace KScript.Language.Tests
         public void ReusingTheSameWordHonorsAParameterThatShadowsItsType()
         {
             DocumentAnalysis a = Analyze(KeyType + """
-                before = passkey_login
+                $before = passkey_login
                 fn with_shadow(SessionKey: string) => passkey_login
-                after = passkey_login
+                $after = passkey_login
                 """, "main.kscript");
             Diagnostic error = AssertSingle(a, DiagnosticCodes.BareIdentifier);
             Assert.Equal(2, a.Source.GetPosition(error.Span.Start).Line);
@@ -164,26 +164,26 @@ namespace KScript.Language.Tests
                 string main = Path.Combine(dir, "main.kscript");
                 string typeFile = Path.Combine(dir, "key.kscript");
                 File.WriteAllText(typeFile, KeyType);
-                DocumentAnalysis imported = Service.Analyze("import \"key.kscript\"\nk = passkey_login\necho $k", main);
+                DocumentAnalysis imported = Service.Analyze("import \"key.kscript\"\n$k = passkey_login\necho $k", main);
                 AssertClean(imported);
                 Assert.Equal(typeFile, Assert.Single(Service.GetDefinition(imported, imported.Source.Text.IndexOf("passkey_login", StringComparison.Ordinal))).Path);
-                DocumentAnalysis alias = Service.Analyze("import \"key.kscript\" as lib\nk = passkey_login", main);
+                DocumentAnalysis alias = Service.Analyze("import \"key.kscript\" as lib\n$k = passkey_login", main);
                 AssertSingle(alias, DiagnosticCodes.BareIdentifier);
 
                 // An alias-only module can declare its own type of the same name with different constraints.
                 string hidden = Path.Combine(dir, "hidden.kscript");
                 File.WriteAllText(hidden, KeyType.Replace("pattern:", "min: 50; pattern:"));
-                DocumentAnalysis visible = Service.Analyze("import \"hidden.kscript\" as lib\nimport \"key.kscript\"\nk = passkey_login", main);
+                DocumentAnalysis visible = Service.Analyze("import \"hidden.kscript\" as lib\nimport \"key.kscript\"\n$k = passkey_login", main);
                 Assert.DoesNotContain(visible.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
                 string native = Path.Combine(dir, "natives", "key.kscript");
                 File.Move(typeFile, native);
-                DocumentAnalysis implicitImport = Service.Analyze("k = passkey_login\necho $k", main);
+                DocumentAnalysis implicitImport = Service.Analyze("$k = passkey_login\necho $k", main);
                 AssertClean(implicitImport);
                 Assert.Equal("SessionKey", implicitImport.Symbols.Single(s => s.Name == "k").Shape.Name);
                 // A later edit with the same word re-resolves it against the current file contents.
                 File.WriteAllText(native, KeyType.Replace("passkey_", "other_"));
-                AssertSingle(Service.Analyze("k = passkey_login", main), DiagnosticCodes.BareIdentifier);
+                AssertSingle(Service.Analyze("$k = passkey_login", main), DiagnosticCodes.BareIdentifier);
             }
             finally
             {

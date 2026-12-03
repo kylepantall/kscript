@@ -167,7 +167,7 @@ job RebuildSearchIndex(unique_for: 10m, unique_by: [user_id]) {
 import KScript.Queue
 import "jobs/send-welcome.kscript"
 
-queued = SendWelcome(user_id: 7, email: 'joan@example.com')->dispatch()
+$queued = SendWelcome(user_id: 7, email: 'joan@example.com')->dispatch()
 echo "Queued {$queued?.id}"
 ```
 
@@ -198,7 +198,7 @@ model Order {
 }
 
 fn place_order(total: number) {
-  order = Order->create(total: $total)
+  $order = Order->create(total: $total)
   SendReceipt(order_id: $order.id)->dispatch()    // queued once the order is saved
 }
 
@@ -239,7 +239,7 @@ import "jobs/orders.kscript"
 import KScript.Queue
 import "jobs/import.kscript"
 
-batch = @batch($rows->map(fn(row) => ImportRow(id: $row.id)))
+$batch = @batch($rows->map(fn(row) => ImportRow(id: $row.id)))
   ->then(ImportFinished(file: $path))
   ->catch(ImportFailed(file: $path))
   ->dispatch()
@@ -252,7 +252,7 @@ The queue keeps each batch, so you can ask how far it has got from anywhere, suc
 ```kscript
 import KScript.Queue
 
-batch = @queue()->batch($id)
+$batch = @queue()->batch($id)
 echo "{$batch.progress}% done, {$batch.failed_count} failed"
 ```
 
@@ -329,7 +329,7 @@ listener for OrderPlaced {
   }
 }
 
-reached = @dispatch_event(OrderPlaced(order_id: 7, total: 25))
+$reached = @dispatch_event(OrderPlaced(order_id: 7, total: 25))
 echo "{$reached} listeners"
 ```
 
@@ -355,7 +355,7 @@ job SendReceipt(listens_to: OrderPlaced, queue: 'mail') {
   }
 }
 
-queue = @fake_queue()
+$queue = @fake_queue()
 @dispatch_event(OrderPlaced(order_id: 7, total: 25))
 echo $queue->count_of(SendReceipt)
 ```
@@ -512,7 +512,7 @@ Add `--output json` to read the output from another program. A script may do the
 ```kscript
 import KScript.Queue
 
-mail = @queue('mail')
+$mail = @queue('mail')
 echo "{ $mail->size() } emails waiting, { $mail->failed()->count() } failed"
 ```
 
@@ -526,7 +526,7 @@ echo "{ $mail->size() } emails waiting, { $mail->failed()->count() } failed"
 import KScript.Queue
 import "jobs/send-welcome.kscript"
 
-queue = @fake_queue()
+$queue = @fake_queue()
 SendWelcome(user_id: 7, email: 'joan@example.com')->dispatch()
 
 echo "{$queue->count_of(SendWelcome)} welcome email queued for user {$queue->pushed(SendWelcome)[0].user_id}"

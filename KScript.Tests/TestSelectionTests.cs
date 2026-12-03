@@ -117,7 +117,7 @@ public sealed class TestSelectionTests : IDisposable
         // The file's top-level code (an import here) is shared by its tests, so they all run.
         Edit("tests/math.test.kscript", "test(", "import KScript.Math\n\ntest(");
         Assert.Equal(new[] { "adds up" }, Ran(Test().Out));
-        Edit("tests/greeter.test.kscript", "import \"../types/order.kscript\"\n", "import \"../types/order.kscript\"\nlimit = 3\n");
+        Edit("tests/greeter.test.kscript", "import \"../types/order.kscript\"\n", "import \"../types/order.kscript\"\n$limit = 3\n");
         Assert.Equal(new[] { "greets", "waves", "bills" }, Ran(Test().Out));
 
         // A new test runs on its own.
@@ -369,7 +369,7 @@ public sealed class TestSelectionTests : IDisposable
     [Fact]
     public void Fingerprints_split_a_script_into_its_declarations_methods_tests_and_the_rest()
     {
-        const string text = "import \"x.kscript\"\n\nlimit = 3\n\n/// A user.\ntype User {\n  name: string\n\n  fn shout() => $name->upper()\n}\n\nfn greet() => 'hi'\n\ntest(name: \"t\") {\n  expect(1, equals: 1)\n}\n";
+        const string text = "import \"x.kscript\"\n\n$limit = 3\n\n/// A user.\ntype User {\n  name: string\n\n  fn shout() => $name->upper()\n}\n\nfn greet() => 'hi'\n\ntest(name: \"t\") {\n  expect(1, equals: 1)\n}\n";
         SourceFingerprint print = SourceFingerprint.Of("a.test.kscript", text);
         Assert.Equal(new[] { "fn:greet", "type:User", "type:User/fn:shout" }, print.Declarations.Keys.OrderBy(k => k, StringComparer.Ordinal));
         Assert.Single(print.Tests);
@@ -379,7 +379,7 @@ public sealed class TestSelectionTests : IDisposable
         Assert.Equal(print.Of("type:User"), method.Of("type:User"));
         Assert.NotEqual(print.Of("type:User/fn:shout"), method.Of("type:User/fn:shout"));
 
-        SourceFingerprint rest = SourceFingerprint.Of("a.test.kscript", text.Replace("limit = 3", "limit = 4"));
+        SourceFingerprint rest = SourceFingerprint.Of("a.test.kscript", text.Replace("$limit = 3", "$limit = 4"));
         Assert.NotEqual(print.RestHash, rest.RestHash);
         Assert.Equal(print.Of("fn:greet"), rest.Of("fn:greet"));
 

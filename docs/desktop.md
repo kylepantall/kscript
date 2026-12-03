@@ -10,12 +10,12 @@ To get started, import the package and write a `Window { }` block (`<KScript.Win
 import KScript.UI
 
 Window(title: 'Counter', width: 320, height: 200) {
-  count = 0
+  $count = 0
 
   Text(size: 32) "{$count}"
   Row {
-    Button(variant: primary, on_click: count += 1) "Add one"
-    Button(on_click: count = 0, disabled: $count == 0) "Reset"
+    Button(variant: primary, on_click: $count += 1) "Add one"
+    Button(on_click: $count = 0, disabled: $count == 0) "Reset"
   }
 }
 ```
@@ -34,8 +34,8 @@ After every handler runs, KScript draws the layout again from the variables. `if
 import KScript.UI
 
 Window(title: 'Shopping') {
-  items = ['Milk', 'Bread']
-  item = ''
+  $items = ['Milk', 'Bread']
+  $item = ''
 
   Column(gap: 8) {
     for name in $items {
@@ -44,7 +44,7 @@ Window(title: 'Shopping') {
     if $items->count() == 0 {
       Text(color: 'gray') "Nothing to buy"
     }
-    TextBox(bind: $item, placeholder: 'Add an item', on_enter: items = $items->push($item))
+    TextBox(bind: $item, placeholder: 'Add an item', on_enter: $items = $items->push($item))
   }
 }
 ```
@@ -59,10 +59,10 @@ A handler holds statements, or a function to call. `on_click: $save` calls the f
 import KScript.UI
 
 Window(title: 'Notes') {
-  saved = 0
+  $saved = 0
 
   fn save() {
-    saved += 1
+    $saved += 1
   }
 
   Button(on_click: $save) "Save"
@@ -82,10 +82,10 @@ If a handler fails, the error is shown at the top of the window and the window c
 import KScript.UI
 
 Window(title: 'Stopwatch') {
-  seconds = 0
-  running = false
+  $seconds = 0
+  $running = false
 
-  Timer(every: 1s, when: $running, on_tick: seconds += 1)
+  Timer(every: 1s, when: $running, on_tick: $seconds += 1)
   Text(size: 32) "{$seconds}s"
   Button(toggle: $running) "Start or stop"
 }
@@ -99,10 +99,10 @@ Window(title: 'Stopwatch') {
 import KScript.UI
 
 Window(title: 'Settings') {
-  name = ''
-  dark = false
-  size = 14
-  theme = 'teal'
+  $name = ''
+  $dark = false
+  $size = 14
+  $theme = 'teal'
 
   Column(gap: 8) {
     TextBox(bind: $name, placeholder: 'Your name')
@@ -121,7 +121,7 @@ A `TextBox` takes the same binding options as `@bind` on a page. `on:` is `input
 import KScript.UI
 
 Window(title: 'Age') {
-  age = 0
+  $age = 0
 
   TextBox(bind: $age, on: blur, trim: true, as: int)
   Text "Next year you'll be {$age + 1}"

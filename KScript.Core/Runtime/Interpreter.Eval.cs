@@ -525,6 +525,8 @@ namespace KScript.Runtime
                         return errorType;
                     }
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
+                    // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
+                    if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
@@ -1565,7 +1567,7 @@ namespace KScript.Runtime
 
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {
-            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true));
+            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
             CallableInfoCheck(method.Info, call);
             if (method.Receiver != KType.Any) target = Values.Unwrap(target);
             if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);

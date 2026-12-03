@@ -13,7 +13,7 @@ public class DuplicateLiteralPatternTests
             type First with [string] { pattern: /key_[a-z]+/im }
             type Second with [string] { pattern: /key_[a-z]+/mi }
             type Different with [string] { pattern: /key_[a-z]+/ }
-            chosen: First = key_one
+            $chosen: First = key_one
             """, "types.kscript");
 
         var warning = AssertSingle(analysis, DiagnosticCodes.DuplicateLiteralPattern);
@@ -49,7 +49,7 @@ public class DuplicateLiteralPatternTests
         var analysis = Analyze("""
             type Key with [string] { pattern: /key_[a-z]+/ }
             type ShortKey with [Key] { max: 12 }
-            chosen = key_one
+            $chosen = key_one
             """, "types.kscript");
 
         Assert.DoesNotContain(analysis.Diagnostics, d => d.Code == DiagnosticCodes.DuplicateLiteralPattern || d.Severity == DiagnosticSeverity.Error);

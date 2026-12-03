@@ -10,7 +10,7 @@ public class CompactMoneyLiteralTests
     [InlineData("USD99999999999999999999999999999999", "too large")]
     public void CompactMoneyUsesTheNativePrecisionAndRangeChecks(string literal, string reason)
     {
-        var error = Assert.Throws<KScriptException>(() => ScriptRunner.Run("price = " + literal, path: "price.kscript"));
+        var error = Assert.Throws<KScriptException>(() => ScriptRunner.Run("$price = " + literal, path: "price.kscript"));
         Assert.Equal("Syntax", error.Type);
         Assert.Contains(reason, error.Message);
     }

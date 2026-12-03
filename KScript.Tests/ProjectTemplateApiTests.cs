@@ -472,7 +472,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         using var site = new TempSite(
             ("kscript.json", "{ \"name\": \"local\" }"),
             ("routes/api.kscript", "import KScript.Http\n\nRoutes {\n  Get(path: \"/echo\") {\n    return { query: $request.query, auth: $request.headers.authorization ?? '', cookie: $request.cookies.sid ?? '' }\n  }\n  Post(path: \"/echo\") {\n    return @response({ body: $request.body, type: $request.headers['content-type'] }, status: 201)\n  }\n  Get(path: \"/loop\") {\n    return @api('/api/loop')->convert(from: json)\n  }\n  Get(path: \"/again\") {\n    return @api('/api/echo')->convert(from: json)\n  }\n}\n"),
-            ("scripts/ask.kscript", "import KScript.Net\nr = @api('/api/echo?a=1&b=two+words&flag')\necho $r.status\necho $r->convert(from: json).query\necho @api('/api/echo', post: 'plain')->convert(from: json)\necho @api('/api/echo', post: { x: 1 }, options: { headers: { 'Content-Type': 'application/merge+json' } })->convert(from: json).type\necho @api('/nothing').status\necho @api('/api/missing').status\n"),
+            ("scripts/ask.kscript", "import KScript.Net\n$r = @api('/api/echo?a=1&b=two+words&flag')\necho $r.status\necho $r->convert(from: json).query\necho @api('/api/echo', post: 'plain')->convert(from: json)\necho @api('/api/echo', post: { x: 1 }, options: { headers: { 'Content-Type': 'application/merge+json' } })->convert(from: json).type\necho @api('/nothing').status\necho @api('/api/missing').status\n"),
             ("scripts/loop.kscript", "import KScript.Net\necho @api('/api/loop').status\n"));
         var (output, error) = RunScript(Path.Combine(site.Root, "scripts", "ask.kscript"));
         Assert.Null(error);

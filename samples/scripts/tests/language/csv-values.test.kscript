@@ -6,40 +6,40 @@ type Price {
   price: int
 }
 
-const prices = ```csv
+const $prices = ```csv
   fruit,price
   apple,3
   plum,5
   ```
 
-const readings = ```csv
+const $readings = ```csv
   387
   942
   945
   ```
 
-const numbers = ```csv
+const $numbers = ```csv
   -903 -642 -518 -585 446
   200 818 657 -55 -181
   692 853
   ```
 
-const codes = ```csv
+const $codes = ```csv
   code,count
   007,3
   ```
 
-const tabbed = ```csv
+const $tabbed = ```csv
   fruit	price
   apple	3
   ```
 
-const semicolons = ```csv
+const $semicolons = ```csv
   fruit;price
   plum;5
   ```
 
-const names = ```csv
+const $names = ```csv
   Ada Lovelace
   Alan Turing
   ```
@@ -56,14 +56,14 @@ describe(name: 'A ```csv block is a csv value') {
   }
 
   test(name: 'quoted text given the csv type is one too') {
-    totals: csv = 'month,total'
+    $totals: csv = 'month,total'
     expect($totals->type(), same: 'csv')
     expect($totals.headers, same: ['month', 'total'])
   }
 
   test(name: 'two csv values are equal when their cells are') {
-    tight: csv = 'a,b'
-    quoted: csv = '"a","b"'
+    $tight: csv = 'a,b'
+    $quoted: csv = '"a","b"'
     expect($tight == $quoted, same: true)
   }
 }
@@ -125,7 +125,7 @@ describe(name: 'Reading a csv') {
   }
 
   test(name: 'as: a type turns each row into a record') {
-    rows = $prices->cells(as: Price)
+    $rows = $prices->cells(as: Price)
     expect($rows->last().price, same: 5)
     expect($readings->cells(column: 0, as: int[])->sum(), same: 2274)
   }

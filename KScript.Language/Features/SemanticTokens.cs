@@ -21,7 +21,7 @@ namespace KScript.Language.Features
         private static void AddTypeNameTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
         {
             HashSet<string> declared = new HashSet<string>(analysis.Symbols.Where(s => s.EnumValues != null || s.Shape?.Type == KType.Type).Select(s => s.Name), StringComparer.Ordinal);
-            bool IsType(string name) => BuiltInTypeNames.Contains(name) || declared.Contains(name) || name is ComponentScript.Contract or ComponentScript.StyleContract;
+            bool IsType(string name) => BuiltInTypeNames.Contains(name) || declared.Contains(name) || name is ComponentScript.Contract or ComponentScript.StyleContract or MaskContract.Contract;
             HashSet<string> errors = analysis.Symbols.Where(s => s.Shape?.Type == KType.ErrorType).Select(s => s.Name)
                 .Concat(KScript.Runtime.ErrorTypes.BuiltIn.Keys).ToHashSet(StringComparer.Ordinal);
             bool code = analysis.Markup.Syntax == SourceSyntax.Code;
@@ -325,6 +325,7 @@ namespace KScript.Language.Features
                 if (element.EndNameSpan is TextSpan end) tokens.Add(new SemanticToken(end, type, modifiers));
             }
             AddTypeNameTokens(analysis, tokens);
+            AddMaskLayoutTokens(analysis, tokens);
 
             // A .kscript statement written as a call (Index(columns: [...]), Get(path: ...), Field(...)) is coloured as
             // the built-in function it reads as. Lower-case statements (if, for, echo) are keywords the grammar colours.
@@ -363,6 +364,30 @@ namespace KScript.Language.Features
                     tokens.Add(new SemanticToken(name.Value.SourceSpan, SemanticTokenType.Method, SemanticTokenModifiers.Declaration | SemanticTokenModifiers.Signature));
             }
             return WithoutOverlaps(tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start));
+        }
+
+        /// <summary>
+        /// A mask's layout is a picture, so each of its characters is coloured by what it matches: itself or a value like
+        /// text, a regex like a regex, a fn(cell) like a function, and any (not part of the shape) dimmed like a comment.
+        /// </summary>
+        private static void AddMaskLayoutTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code) return;
+            foreach (MarkupElement type in analysis.Markup.DescendantElements().Where(e => e.Name == "type"))
+            {
+                if (MaskDeclaration.Read(type) is not MaskDeclaration mask) continue;
+                foreach (MaskDeclaration.Cell cell in mask.Cells)
+                {
+                    SemanticTokenType colour = mask.MeaningOf(cell.Symbol) switch
+                    {
+                        MaskDeclaration.Meaning.Anything or MaskDeclaration.Meaning.Null => SemanticTokenType.Comment,
+                        MaskDeclaration.Meaning.Regex => SemanticTokenType.Regexp,
+                        MaskDeclaration.Meaning.Test => SemanticTokenType.Function,
+                        _ => SemanticTokenType.String,
+                    };
+                    tokens.Add(new SemanticToken(cell.Span, colour, SemanticTokenModifiers.None));
+                }
+            }
         }
 
         /// <summary>

@@ -70,7 +70,7 @@ namespace KScript.Language.Tests
                 for p in $Product->get() {
                   echo $p.name
                 }
-                kind = Product
+                $kind = Product
                 echo $kind
                 """, files);
             List<Diagnostic> found = a.Diagnostics.Where(d => d.Code == DiagnosticCodes.TypeForm).ToList();
@@ -85,18 +85,18 @@ namespace KScript.Language.Tests
             DocumentAnalysis a = Code("""
                 import KScript.Queue
 
-                queue = @fake_queue()
+                $queue = @fake_queue()
                 echo $queue->count_of(SendWelcome)
                 """);
             Assert.DoesNotContain(a.Diagnostics, d => d.Code == DiagnosticCodes.ArgumentCount);
             Assert.Contains(a.Diagnostics, d => d.Code == DiagnosticCodes.UndefinedVariable && d.Message.Contains("SendWelcome", StringComparison.Ordinal));
 
             // With nothing given, the argument is still asked for.
-            DocumentAnalysis none = Code("import KScript.Queue\n\nqueue = @fake_queue()\necho $queue->count_of()\n");
+            DocumentAnalysis none = Code("import KScript.Queue\n\n$queue = @fake_queue()\necho $queue->count_of()\n");
             Assert.Contains(none.Diagnostics, d => d.Code == DiagnosticCodes.ArgumentCount);
 
             var files = new AnalyzerCoverageTests.Files(("jobs/send-welcome.kscript", "import KScript.Queue\n\njob SendWelcome {\n  user_id: int\n\n  fn handle() {\n    echo $user_id\n  }\n}\n"));
-            TestHelpers.AssertClean(Code("import KScript.Queue\nimport \"jobs/send-welcome.kscript\"\n\nqueue = @fake_queue()\necho $queue->count_of(SendWelcome)\n", files));
+            TestHelpers.AssertClean(Code("import KScript.Queue\nimport \"jobs/send-welcome.kscript\"\n\n$queue = @fake_queue()\necho $queue->count_of(SendWelcome)\n", files));
         }
 
         private static List<string> Completions(string textWithCaret, string file)
@@ -158,11 +158,11 @@ namespace KScript.Language.Tests
                   itemId: int
                 }
 
-                const MaxItems = 5
+                const $MaxItems = 5
 
                 fn showRepo(repoInfo: repo_info, Count: int = 1) {
-                  totalStars = $repoInfo.stars * $Count
-                  totalStars += $MaxItems
+                  $totalStars = $repoInfo.stars * $Count
+                  $totalStars += $MaxItems
                   for eachOne in [1, 2] {
                     echo $eachOne + $totalStars
                   }
@@ -186,7 +186,7 @@ namespace KScript.Language.Tests
             Diagnostic variable = a.Diagnostics.Single(d => d.Message.StartsWith("Name the variable total_stars", StringComparison.Ordinal));
             string renamed = Apply(code, variable.Fixes[0]);
             Assert.DoesNotContain("totalStars", renamed);
-            Assert.Contains("total_stars = $repoInfo.stars * $Count\n  total_stars += $MaxItems", renamed.Replace("\r", string.Empty));
+            Assert.Contains("$total_stars = $repoInfo.stars * $Count\n  $total_stars += $MaxItems", renamed.Replace("\r", string.Empty));
             Assert.Contains("echo $eachOne + $total_stars", renamed);
             Diagnostic loop = a.Diagnostics.Single(d => d.Message.StartsWith("Name the variable each_one", StringComparison.Ordinal));
             Assert.Contains("for each_one in [1, 2] {", Apply(code, loop.Fixes[0]));
@@ -207,13 +207,13 @@ namespace KScript.Language.Tests
 
                 enum Size { small, large }
 
-                const max_items = 5
+                const $max_items = 5
 
                 fn _unused_helper(_ignored: int) => 1
 
                 fn show_repo(repo: RepoInfo, count: int = 1) {
-                  x2 = $count + $max_items
-                  taken = $x2
+                  $x2 = $count + $max_items
+                  $taken = $x2
                   for _ in [1, 2] {
                     echo $repo.full_name + $taken
                   }
@@ -225,7 +225,7 @@ namespace KScript.Language.Tests
             Assert.Empty(Names(a));
 
             // A variable isn't renamed onto a name the file already has.
-            DocumentAnalysis taken = Code("total_stars = 1\ntotalStars = 2\necho $total_stars + $totalStars\n".Replace("\\n", "\n"));
+            DocumentAnalysis taken = Code("$total_stars = 1\n$totalStars = 2\necho $total_stars + $totalStars\n".Replace("\\n", "\n"));
             Diagnostic d = Assert.Single(taken.Diagnostics, x => x.Code == DiagnosticCodes.NamingStyle);
             Assert.True(d.Fixes == null || d.Fixes.Count == 0);
         }

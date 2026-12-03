@@ -25,7 +25,7 @@ namespace KScript.Language.Tests
         [InlineData("fn(price)\t{")]
         public void TheBlockIsHeldByItsStatementWithItsStatements(string head)
         {
-            string source = $"with_tax = $prices->map({head}\n  taxed = $price * 1.2\n  return $taxed\n}})\necho $with_tax";
+            string source = $"$with_tax = $prices->map({head}\n  taxed = $price * 1.2\n  return $taxed\n}})\necho $with_tax";
             MarkupDocument doc = Code(source);
             MarkupElement statement = doc.RootElements.Single().ChildElements.First();
             MarkupElement block = Assert.Single(statement.FunctionBlocks);
@@ -51,7 +51,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void NestedBlocksAreHeldByTheStatementInTheOuterBlock()
         {
-            string source = "sums = $rows->map(fn(row) {\n  return $row->map(fn(cell) {\n    return $cell * 2\n  })\n})";
+            string source = "$sums = $rows->map(fn(row) {\n  return $row->map(fn(cell) {\n    return $cell * 2\n  })\n})";
             MarkupDocument doc = Code(source);
             MarkupElement outer = doc.FunctionBlockAt(source.IndexOf('{'));
             MarkupElement inner = doc.FunctionBlockAt(source.LastIndexOf("fn(cell) {", StringComparison.Ordinal) + "fn(cell) ".Length);
@@ -62,10 +62,10 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("double = fn(n) => $n * 2")]
-        [InlineData("x = $obj->fn(1)")]
-        [InlineData("x = @fn(1)")]
-        [InlineData("x = $fn(1)")]
+        [InlineData("$double = fn(n) => $n * 2")]
+        [InlineData("$x = $obj->fn(1)")]
+        [InlineData("$x = @fn(1)")]
+        [InlineData("$x = $fn(1)")]
         public void OnlyFnWithABlockIsABlockFunction(string source)
         {
             Assert.Empty(CodeParser.Parse(source).FunctionBlocks);
@@ -74,7 +74,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnUnclosedBlockIsReported()
         {
-            MarkupDocument doc = CodeParser.Parse("doubled = $prices->map(fn(price) {\n  return $price * 2\n");
+            MarkupDocument doc = CodeParser.Parse("$doubled = $prices->map(fn(price) {\n  return $price * 2\n");
             Assert.Contains(doc.Diagnostics, d => d.Message.Contains("missing its closing }", StringComparison.Ordinal));
         }
     }

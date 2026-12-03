@@ -14,15 +14,15 @@ import "lib/life.kscript"
 
 // Two characters per cell keeps the board roughly square in most terminal
 // fonts.
-board_w = @min(40, ((@terminal_width() - 4) / 2)->floor())
-board_h = 20
-frame_time = 70ms
+$board_w = @min(40, ((@terminal_width() - 4) / 2)->floor())
+$board_h = 20
+$frame_time = 70ms
 
 fn draw(world: map, title = '') {
   if @is_terminal() {
     clear
   }
-  s = @summary($world)
+  $s = @summary($world)
   echo "{ @bold('Life Lab') } { @dim('·') } { $world.pattern } \
     { $title != '' ? @dim('· ' + $title) : '' }"
   echo "{ $world.grid->map(fn(row) => '  ' + $row->chars()->map(fn(c) => $c == $alive_cell ? @color('██', color: 'green') : @dim('· '))->join(''))->join(@char_of(10)) }"
@@ -35,9 +35,9 @@ fn draw(world: map, title = '') {
 fn play(world: map, generations: int) {
   // Animates at a terminal; when the output is redirected only the last frame
   // is printed.
-  w = $world
+  $w = $world
   for i in 0..$generations {
-    w = @advance($w, generations: 1)
+    $w = @advance($w, generations: 1)
     if @is_terminal() {
       @draw($w, 'playing ' + ($i + 1) + '/' + $generations)
       wait(duration: $frame_time)
@@ -60,7 +60,7 @@ fn load_pattern(name_or_path: string, wrap = true) {
     throw Pattern "'{$name_or_path}' isn't a pattern name or a file. Patterns: \
       { $patterns->keys()->join(', ') }."
   }
-  rows = @parse_cells(@read_text($name_or_path))
+  $rows = @parse_cells(@read_text($name_or_path))
   return @new_world(
     @place(
       @blank(
@@ -77,8 +77,8 @@ fn load_pattern(name_or_path: string, wrap = true) {
 // kscript life.kscript <pattern> [generations]: play and stop.
 if $args->count() > 0 {
   try {
-    world = @load_pattern($args[0])
-    world = @play(
+    $world = @load_pattern($args[0])
+    $world = @play(
       $world,
       generations: ($args[1] ?? '100')->to_int(default: 100)
     )
@@ -91,8 +91,8 @@ if $args->count() > 0 {
 }
 
 // Interactive
-world = @select_pattern('glider', width: $board_w, height: $board_h)
-actions = {
+$world = @select_pattern('glider', width: $board_w, height: $board_h)
+$actions = {
   'Step one generation': 'step',
   'Play 25 generations': 'play25',
   'Play 100 generations': 'play100',
@@ -111,18 +111,18 @@ while true {
   menu(into: action, options: $actions) "What next?"
   match $action {
     'step' => {
-      world = @advance($world, generations: 1)
+      $world = @advance($world, generations: 1)
     }
     'play25' => {
-      world = @play($world, generations: 25)
+      $world = @play($world, generations: 25)
     }
     'play100' => {
-      world = @play($world, generations: 100)
+      $world = @play($world, generations: 100)
     }
     'pattern' => {
       menu(into: name, options: $patterns->keys()) "Which pattern?"
       echo "{ @dim($patterns[$name].about) }"
-      world = @select_pattern(
+      $world = @select_pattern(
         $name,
         width: $board_w,
         height: $board_h,
@@ -132,7 +132,7 @@ while true {
     'random' => {
       input(into: density, type: number, default: 30) "How full, in percent? \
         [30] "
-      world = @new_world(
+      $world = @new_world(
         @random_grid(
           width: $board_w,
           height: $board_h,
@@ -144,7 +144,7 @@ while true {
     }
     'edit' => {
       input(into: where) "Cell to flip, as column row (from 1, e.g. 5 3): "
-      xy = $where
+      $xy = $where
         ->trim()
         ->split(' ')
         ->reject(fn(p) => $p == '')
@@ -154,7 +154,7 @@ while true {
         wait(duration: 1s)
         continue
       }
-      world = @edit_world(
+      $world = @edit_world(
         $world,
         grid: @toggle($world.grid, x: $xy[0], y: $xy[1])
       )
@@ -162,15 +162,15 @@ while true {
     'file' => {
       input(into: path) "Pattern file: "
       try {
-        world = @load_pattern($path->trim(), wrap: $world.wrap)
+        $world = @load_pattern($path->trim(), wrap: $world.wrap)
       } catch err {
         echo "{ @color($err.message, color: 'red') }"
         wait(duration: 1.5s)
       }
     }
-    'edges' => world = $world->merge({ wrap: not $world.wrap })
+    'edges' => $world = $world->merge({ wrap: not $world.wrap })
     'clear' => {
-      world = @new_world(
+      $world = @new_world(
         @blank(width: @width($world.grid), height: @height($world.grid)),
         wrap: $world.wrap
       )

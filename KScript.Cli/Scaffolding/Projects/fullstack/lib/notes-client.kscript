@@ -9,7 +9,7 @@ import KScript.Net
 
 /// The notes, newest first{{#if auth}}, or null when nobody is signed in{{/if}}.
 fn list_notes() {
-  answer = @api(/api/notes)
+  $answer = @api(/api/notes)
 {{#if auth}}
   if $answer.status == 401 => return null
 {{/if}}
@@ -19,7 +19,7 @@ fn list_notes() {
 /// Adds a note. Gives what was wrong as text when the API turns it away (a
 /// blank title), or null when it was added.
 fn add_note(title: string) {
-  answer = @api(/api/notes, post: { title: $title->trim() })
+  $answer = @api(/api/notes, post: { title: $title->trim() })
   if $answer.status == 422 => return 'Give the note a title.'
   $answer->check()
   return null
@@ -27,7 +27,7 @@ fn add_note(title: string) {
 
 /// Ticks a note, or unticks it.
 fn toggle_note(note: map) {
-  changed = { title: $note.title, body: $note.body, done: not $note.done }
+  $changed = { title: $note.title, body: $note.body, done: not $note.done }
   @api(/api/notes/$note.id, put: $changed)->check()
 }
 
@@ -38,6 +38,6 @@ fn delete_note(id: int) {
 
 /// How many notes are not done yet, as text: '1 note left'.
 fn notes_left(notes: list) {
-  n = $notes->count_of(fn(n) => not $n.done)
+  $n = $notes->count_of(fn(n) => not $n.done)
   return $n + ($n == 1 ? ' note left' : ' notes left')
 }

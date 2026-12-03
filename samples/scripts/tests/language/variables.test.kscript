@@ -1,0 +1,71 @@
+// A variable has its $ everywhere: where it is declared, where it is changed
+// and where it is read.
+
+const $greeting = 'Hello'
+
+fn count_up(to: int) {
+  $total = 0
+  for step in 1..=$to {
+    $total += $step
+  }
+  return $total
+}
+
+describe(name: 'Variables') {
+  test(name: 'the first $name = value declares the variable') {
+    $apples = 12
+    expect($apples, equals: 12)
+  }
+
+  test(name: 'the same statement changes it after that') {
+    $apples = 12
+    $apples = 13
+    expect($apples, equals: 13)
+  }
+
+  test(name: 'operators change it in place') {
+    $basket = 10
+    $basket += 5     // 15 because 5 is added to 10
+    $basket *= 2     // 30 because 15 is doubled
+    $basket -= 4     // 26 because 4 is taken off
+    expect($basket, equals: 26)
+  }
+
+  test(name: '??= sets it only while it is null') {
+    $nickname = null
+    $nickname ??= 'guest'
+    $nickname ??= 'someone else'
+    expect($nickname, equals: 'guest')
+  }
+
+  test(name: 'a type after the name converts the value') {
+    $pears: int = '7'
+    expect($pears + 1, equals: 8)
+  }
+
+  test(name: 'const declares a value that never changes') {
+    expect($greeting, equals: 'Hello')
+  }
+
+  test(name: 'a field or an item is set through its variable') {
+    $order = { fruit: 'plum', count: 1 }
+    $order.count = 3
+    $shelf = ['apple', 'pear']
+    $shelf[1] = 'plum'
+    expect($order.count, equals: 3)
+    expect($shelf, equals: ['apple', 'plum'])
+  }
+
+  test(name: 'a block changes a variable declared outside it') {
+    expect(@count_up(to: 4), equals: 10)
+  }
+
+  test(name: 'a loop can hand its value to a variable outside it') {
+    $seen = 'outside'
+    for fruit in ['plum'] {
+      $inner = $fruit
+      $seen = $inner
+    }
+    expect($seen, equals: 'plum')
+  }
+}

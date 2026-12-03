@@ -1,0 +1,174 @@
+import KScript.Test
+import "types/tree.kscript"
+import "types/block.kscript"
+import "types/ell.kscript"
+import "types/step.kscript"
+import "types/quiet-pair.kscript"
+import "types/plain-shape.kscript"
+
+const $orchard = ```text
+  #.#.#
+  .#...
+  #.#.#
+  ```
+
+const $roof = ```text
+  ###.
+  ###.
+  ...#
+  ```
+
+const $tower = ```text
+  #..
+  ...
+
+  ##.
+  .#.
+  ```
+
+fn count_in(input: string, shape: Mask): int => $input->shapes($shape)->count()
+
+fn count_all(input: string, shapes: Mask[]): int => $input
+  ->shapes($shapes)
+  ->count()
+
+describe(name: 'Declaring a mask') {
+  test(name: 'every character matches itself unless symbols says otherwise') {
+    expect($roof->shapes(Block)->count(), same: 2)
+  }
+
+  test(name: 'the layout loses the indentation its lines share') {
+    $match = $orchard->shapes(Tree)->first()
+    expect($match.kind, same: 'Tree')
+    expect($match.points->map(.column), same: [0, 2, 0, 2])
+  }
+
+  test(name: 'any cells are not part of the match') {
+    expect(
+      $orchard->shapes(Tree)->first().points->map(.symbol),
+      same: ['#', '#', '#', '#']
+    )
+  }
+
+  test(name: 'symbols give a letter to cells that are not single characters') {
+    $row = ['free', 'taken', 'free', 'free', 'taken', 'taken']
+    expect($row->shapes(QuietPair)->count(), same: 1)
+    expect(
+      $row->shapes(QuietPair)->first().points->map(.column),
+      same: [1, 2, 3, 4]
+    )
+  }
+}
+
+describe(name: 'What a mask looks through') {
+  test(name: 'text, with no ->grid() first') {
+    expect($orchard->shapes(Tree)->count(), same: 2)
+    expect($orchard->grid()->shapes(Tree)->count(), same: 2)
+  }
+
+  test(name: 'a list of values is one row') {
+    $points = ['taken', 'free', 'free', 'taken']
+      ->shapes(QuietPair)
+      ->first().points
+    expect($points->map(.row), same: [0, 0, 0, 0])
+  }
+
+  test(name: 'a blank line in text starts the next layer') {
+    expect($tower->shapes(Step)->count(), same: 1)
+    expect($tower->shapes(Step)->first().points->map(.layer), same: [0, 1, 1])
+  }
+
+  test(name: 'a 3D list is a list of grids') {
+    $cube = [[['#', '.'], ['.', '.']], [['#', '#'], ['.', '#']]]
+    expect($cube->shapes(Step)->count(), same: 1)
+    expect($cube->shapes(Step, rotated)->count(), same: 2)
+  }
+
+  test(name: 'a flat mask is tried in every layer, and turned across them') {
+    expect($tower->shapes(Ell)->count(), same: 0)
+    expect($tower->shapes(Ell, rotated)->count(), same: 2)
+  }
+}
+
+describe(name: 'Finding masks') {
+  test(name: 'a solid block is found wherever it fits') {
+    $blocks = $roof->shapes(Block)
+    expect($blocks->count(), same: 2)
+    expect($blocks->first().points->map(.column), same: [0, 1, 0, 1])
+  }
+
+  test(name: 'rotated tries each quarter turn') {
+    expect($roof->shapes(Ell)->count(), same: 2)
+    expect($roof->shapes(Ell, rotated)->count(), same: 8)
+  }
+
+  test(name: 'rotated runs a one-line mask back to front along a row') {
+    $row = ['taken', 'free', 'free', 'taken', 'free', 'taken']
+    expect($row->shapes(QuietPair)->count(), same: 1)
+    expect($row->shapes(QuietPair, rotated)->count(), same: 1)
+  }
+
+  test(name: 'several masks at once, each named by its type') {
+    expect(
+      $roof->shapes([Block, Ell])->map(.kind)->unique(),
+      same: ['Block', 'Ell']
+    )
+  }
+
+  test(name: 'masks and built-in shapes in one call') {
+    expect(
+      $roof->shapes(Block, square, of: '#')->map(.kind)->unique(),
+      same: ['Block', 'square']
+    )
+  }
+
+  test(name: 'symbols can be changed where the mask is used') {
+    $loose = Block(symbols: { '#': /[#.]/ })
+    expect($roof->shapes($loose)->count(), same: 6)
+  }
+}
+
+describe(name: 'Mask as a type') {
+  test(name: 'a Mask parameter takes the type or one made from it') {
+    expect(@count_in($roof, Block), same: 2)
+    expect(@count_in($roof, Block(symbols: { '#': /[#.]/ })), same: 6)
+  }
+
+  test(name: 'a Mask[] parameter takes a list of them') {
+    expect(@count_all($roof, [Block, Ell]), same: 4)
+  }
+}
+
+describe(name: 'Mistakes with masks') {
+  test(name: 'only a type that extends Mask is a mask') {
+    expect_error(
+      type: Argument,
+      contains: '->shapes() takes a mask, a type that extends Mask'
+    ) {
+      echo $roof->shapes({ layout: '#' })
+    }
+  }
+
+  test(name: 'a Mask parameter refuses a type that does not extend Mask') {
+    expect_error(contains: 'needs a Mask, a type that extends Mask') {
+      $plain = PlainShape
+      echo @count_in($roof, $plain)
+    }
+  }
+
+  test(name: 'a mask with layers needs input with layers') {
+    expect_error(
+      type: Argument,
+      contains: 'Step has 2 layers, and this is one grid.'
+    ) {
+      echo $roof->shapes(Step)
+    }
+  }
+
+  test(name: 'a list of masks names at least one') {
+    expect_error(type: Argument, contains: 'Name at least one mask') {
+      $none = []
+      echo $roof->shapes($none)
+    }
+  }
+}

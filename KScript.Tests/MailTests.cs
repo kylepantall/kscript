@@ -44,7 +44,7 @@ public sealed class MailTests : StorageFixture
     public void A_fake_mailer_keeps_what_was_sent_and_matches_by_address()
     {
         (string output, _) = Code("""
-            mail = @fake_mail()
+            $mail = @fake_mail()
             @send_mail(to: ['joan@example.com', { email: 'ada@example.com' }], subject: 'Welcome', text: 'Hi', cc: 'boss@example.com')
             @send_mail(to: 'joan@example.com', subject: 'Later', html: '<p>Soon</p>', queue)
             echo "{ $mail->count() } { $mail->count_of('joan@example.com') } { $mail->has_sent('boss@example.com') } { $mail->has_sent('nobody@example.com') }"
@@ -57,7 +57,7 @@ public sealed class MailTests : StorageFixture
     [Fact]
     public void The_log_driver_writes_the_message_to_the_log()
     {
-        (string output, string error) = Code("m = @send_mail(to: 'joan@example.com', subject: 'Receipt', text: 'Thanks for your order.')\necho $m.is_queued");
+        (string output, string error) = Code("$m = @send_mail(to: 'joan@example.com', subject: 'Receipt', text: 'Thanks for your order.')\necho $m.is_queued");
         Assert.Equal("false\n", output);
         Assert.Contains("Mail to joan@example.com: Receipt", output + error);
         Assert.Contains("Thanks for your order.", output + error);
@@ -69,7 +69,7 @@ public sealed class MailTests : StorageFixture
         FileOf("views/mail/welcome.html", "<h1>Welcome, { $name }</h1>\n<p>Thanks for joining.</p>\n");
         (string output, _) = Code("""
             @fake_mail()
-            m = @send_mail(to: 'joan@example.com', subject: 'Welcome', view: 'mail/welcome', data: { name: 'Joan' })
+            $m = @send_mail(to: 'joan@example.com', subject: 'Welcome', view: 'mail/welcome', data: { name: 'Joan' })
             echo $m.html->trim()
             echo '--'
             echo $m.text
@@ -100,7 +100,7 @@ public sealed class MailTests : StorageFixture
     public void Queued_mail_waits_for_the_worker_which_sends_it()
     {
         Settings("\"from\": \"hello@example.com\", \"queue\": \"mail\"", "\"queue\": { \"default\": \"file\" }, ");
-        (string output, _) = Code("m = @send_mail(to: 'joan@example.com', subject: 'Queued', text: 'Later', queue)\necho $m.is_queued");
+        (string output, _) = Code("$m = @send_mail(to: 'joan@example.com', subject: 'Queued', text: 'Later', queue)\necho $m.is_queued");
         Assert.Equal("true\n", output);
 
         var context = new QueueContext(ProjectConfig.FindAndLoad(Project), Project, null);

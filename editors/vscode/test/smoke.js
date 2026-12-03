@@ -71,7 +71,7 @@ const diagnostics = new Promise((resolve) => {
   assert.ok(folds.some((f) => f.startLine === 0), 'the script folds');
 
   const lenses = await connection.sendRequest('textDocument/codeLens', { textDocument: { uri } });
-  assert.deepStrictEqual(lenses.map((l) => [l.command.title, l.command.command, l.command.arguments[0], l.range.start.line]), [['▶ Run', 'kscript.run', uri, 1], ['1 use', 'kscript.showReferences', uri, 5]], 'a Run lens on the first statement and a count of uses on the function');
+  assert.deepStrictEqual(lenses.map((l) => [l.command.title, l.command.command, l.command.arguments[0], l.range.start.line]), [['▶ Run', 'kscript.run', uri, 1], ['Debug', 'kscript.debug', uri, 1], ['1 use', 'kscript.showReferences', uri, 5]], 'Run and Debug lenses on the first statement and a count of uses on the function');
 
   const symbols = await connection.sendRequest('workspace/symbol', { query: 'doub' });
   assert.deepStrictEqual(symbols.map((f) => f.name), ['double'], 'a function is found by part of its name');
@@ -81,7 +81,7 @@ const diagnostics = new Promise((resolve) => {
   const untitledDiagnostics = new Promise((resolve) => {
     connection.onNotification('textDocument/publishDiagnostics', (p) => { if (p.uri === untitled) resolve(p.diagnostics); });
   });
-  connection.sendNotification('textDocument/didOpen', { textDocument: { uri: untitled, languageId: 'kscript-code', version: 1, text: "name = 'Joan'\necho \"Hello $nmae\"\n" } });
+  connection.sendNotification('textDocument/didOpen', { textDocument: { uri: untitled, languageId: 'kscript-code', version: 1, text: "$name = 'Joan'\necho \"Hello $nmae\"\n" } });
   const untitledProblems = await untitledDiagnostics;
   assert.ok(untitledProblems.some((d) => d.code === 'KS4001' && /Did you mean \$name/.test(d.message)), 'an untitled .kscript file is checked');
   assert.ok(untitledProblems.some((d) => d.code === 'KS6019' && d.severity === 1), 'unbraced interpolation is diagnosed as an error');

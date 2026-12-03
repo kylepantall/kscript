@@ -160,7 +160,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void LoopMetadataOnlyShadowsAnOuterVariableInsideTheBody()
         {
-            const string code = "loop = { items: [1] }\nfor item in $loop.items {\n  echo [$item, $loop.index]\n}\necho $loop.‸";
+            const string code = "$loop = { items: [1] }\nfor item in $loop.items {\n  echo [$item, $loop.index]\n}\necho $loop.‸";
             Assert.Equal(new[] { "items" }, Labels(code, "test.kscript"));
 
             const string unbound = "for item in $loop {\n  echo [$item, $loop.count]\n}\necho $loop";
@@ -355,7 +355,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void KeysAreMarkedSoEditorsColourThemLikeNamedArguments()
         {
-            string text = "let account = { id: 1, name: 'Ada' }\nlet row = {\n  id: $account.id,\n  label: \"{ $account.name }\",\n}\n";
+            string text = "let $account = { id: 1, name: 'Ada' }\nlet $row = {\n  id: $account.id,\n  label: \"{ $account.name }\",\n}\n";
             DocumentAnalysis a = Service.Analyze(text, "test.kscript");
             List<SemanticToken> tokens = Service.GetSemanticTokens(a);
             List<string> keys = tokens.Where(t => t.Modifiers.HasFlag(SemanticTokenModifiers.Key)).Select(t => a.Source[t.Span]).ToList();
@@ -368,7 +368,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void NativeValuesAreMarkedSoEditorsColourThemApartFromText()
         {
-            string text = "let mime = 'application/octet-stream'\nlet page = /api/health\nlet docs = '/docs'\nlet v = '1.4.2'\nlet greeting = 'hello'\n";
+            string text = "let $mime = 'application/octet-stream'\nlet $page = /api/health\nlet $docs = '/docs'\nlet $v = '1.4.2'\nlet $greeting = 'hello'\n";
             DocumentAnalysis a = Service.Analyze(text, "test.kscript");
             List<SemanticToken> tokens = Service.GetSemanticTokens(a);
             List<string> natives = tokens.Where(t => t.Modifiers.HasFlag(SemanticTokenModifiers.Native)).Select(t => a.Source[t.Span]).ToList();

@@ -16,7 +16,7 @@ public class BuiltInFieldNameTests
         return output.ToString();
     }
 
-    private const string Post = "type Post {\n  title: string\n  views: int\n}\np = Post({ title: 'Hi', views: 3 })\n";
+    private const string Post = "type Post {\n  title: string\n  views: int\n}\n$p = Post({ title: 'Hi', views: 3 })\n";
 
     [Fact]
     public void PickAndOmitTakeBareFieldNamesOnARecord()
@@ -33,5 +33,5 @@ public class BuiltInFieldNameTests
 
     [Fact]
     public void PlainMapsTakeAnyKey() =>
-        Assert.Equal("1\n", RunCode("m = { a: 1, b: 2 }\necho $m->pick([a, zz])->count()"));
+        Assert.Equal("1\n", RunCode("$m = { a: 1, b: 2 }\necho $m->pick([a, zz])->count()"));
 }

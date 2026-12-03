@@ -29,6 +29,16 @@ namespace KScript.Projects
 
         public string Name { get; set; }
 
+        /// <summary>
+        /// The KScript release the project is written for, from kscript.json's "kscript" setting: "0.51.0", or "0.51"
+        /// for the newest 0.51.x. Editors that fetch KScript for the project use this release. Null when not set.
+        /// </summary>
+        public string KScriptVersion { get; private set; }
+
+        /// <summary>Accepted "kscript" settings: 1, 1.2 or 1.2.3, with an optional v and pre-release suffix.</summary>
+        public static readonly System.Text.RegularExpressions.Regex KScriptVersionPattern =
+            new(@"^v?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         /// <summary>The time zone the project's stored dates are in, by its IANA name. Europe/London when not set.</summary>
         public string TimeZone { get; private set; } = DefaultTimeZone;
 
@@ -442,6 +452,13 @@ namespace KScript.Projects
                             break;
                         case "name":
                             config.Name = String(prop.Value, "name", config);
+                            break;
+                        case "kscript":
+                            if (String(prop.Value, "kscript", config) is string pinned)
+                            {
+                                if (KScriptVersionPattern.IsMatch(pinned.Trim())) config.KScriptVersion = pinned.Trim();
+                                else config.Warnings.Add($"kscript: '{pinned}' isn't a KScript version. Use a release such as \"0.51.0\", or \"0.51\" for the newest 0.51.x.");
+                            }
                             break;
                         case "timezone":
                             if (String(prop.Value, "timezone", config) is string zoneName)

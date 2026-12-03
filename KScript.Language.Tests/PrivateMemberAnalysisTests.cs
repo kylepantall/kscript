@@ -51,7 +51,7 @@ namespace KScript.Language.Tests
               fn same(other: Counter) => $other.count == .count
             }
 
-            c = Counter(start: 2)
+            $c = Counter(start: 2)
             echo $c->total()
             echo $c->same($c)
             echo Child()->show()
@@ -70,8 +70,8 @@ namespace KScript.Language.Tests
             string messages = Messages(Check("types.kscript", Types + """
                 echo $c.count
                 echo $c->tally()
-                c.count = 5
-                x = Counter(count: 4)
+                $c.count = 5
+                $x = Counter(count: 4)
                 echo Child().seed
                 type Other {
                   fn peek(b: Base) => $b.seed

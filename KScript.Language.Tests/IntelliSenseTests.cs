@@ -260,7 +260,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ScopedSigilCompletesAndKeepsTheVariableNameSpan()
         {
-            Assert.Contains("title", Labels("title = 'Draft'\necho $.‸", "title.kscript"));
+            Assert.Contains("title", Labels("$title = 'Draft'\necho $.‸", "title.kscript"));
             Assert.Contains("title", Labels("<let name=\"title\" value=\"'Draft'\" /><p>{$.‸}</p>"));
             Assert.Contains("title", Labels("<let name=\"title\" value=\"'Draft'\" /><p>{$‸}</p>"));
         }
@@ -413,7 +413,7 @@ namespace KScript.Language.Tests
             int offset = marked.IndexOf('‸');
             var analysis = Service.Analyze(marked.Remove(offset, 1), "contracts.kscript");
             List<CompletionItem> items = Service.GetCompletions(analysis, offset, trigger);
-            Assert.Equal(new[] { "Component", "Renderable" }, items.Select(i => i.Label));
+            Assert.Equal(new[] { "Component", "Mask", "Renderable" }, items.Select(i => i.Label));
             Assert.Equal(trigger == null ? "Co" : "", analysis.Source[items[0].ReplaceSpan]);
         }
 

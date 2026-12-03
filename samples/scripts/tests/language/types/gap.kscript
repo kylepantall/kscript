@@ -1,0 +1,7 @@
+/// Two trees with a clearing between them.
+type Gap extends Mask {
+  layout: ```text
+    tot
+    ```
+  symbols: { t: '#', o: '.' }
+}

@@ -19,6 +19,8 @@ namespace KScript.Runtime
         private readonly HashSet<string> loading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<Thread> spawned = new List<Thread>();
         private readonly ThreadLocal<int> callDepth = new ThreadLocal<int>();
+        // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
+        private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
         private readonly DateTime started = DateTime.UtcNow;
         private long steps;
 
@@ -708,6 +710,8 @@ namespace KScript.Runtime
 
         private int RunHere(Module module)
         {
+            bool debugging = Options.Debugger != null && debugStack.Value == null;
+            if (debugging) debugStack.Value = new Debugging.DebugStack(module);
             try
             {
                 RunModule(module);
@@ -724,6 +728,7 @@ namespace KScript.Runtime
             }
             finally
             {
+                if (debugging) debugStack.Value = null;
                 Host.FlushLogs();
             }
         }
@@ -959,6 +964,7 @@ namespace KScript.Runtime
         public bool? ExecuteElement(MarkupElement e, Scope scope, Module module, bool? chain)
         {
             Step();
+            if (Options.Debugger != null) DebugStatement(e, scope, module, chain);
             ElementDefinition def = ResolveElement(module, e);
             if (def.Handler == null)
                 throw Located(new KScriptException($"<{def.Name}> only works in web pages served by kscript serve.", ErrorTypes.Syntax), module, e.Span.Start);
@@ -969,7 +975,7 @@ namespace KScript.Runtime
             }
             catch (KScriptException ex)
             {
-                throw Located(ex, module, e.Span.Start);
+                throw DebugThrown(Located(ex, module, e.Span.Start));
             }
             catch (ControlSignal)
             {
@@ -981,8 +987,32 @@ namespace KScript.Runtime
             }
             catch (Exception ex) when (Wrap(ex) is KScriptException wrapped)
             {
-                throw Located(wrapped, module, e.Span.Start);
+                throw DebugThrown(Located(wrapped, module, e.Span.Start));
             }
+        }
+
+        /// <summary>
+        /// Tells the debugger a statement is about to run. Declarations aren't statements to stop at, and nor is an
+        /// &lt;else&gt; or &lt;elif&gt; whose chain has already run a branch.
+        /// </summary>
+        private void DebugStatement(MarkupElement e, Scope scope, Module module, bool? chain)
+        {
+            if (debugStack.Value is not Debugging.DebugStack stack) return;
+            if (e.Name is "import" or "else" || (e.Name == "elif" && chain == true) || IsTypeDeclaration(module, e) || IsExtension(module, e)) return;
+            if (e.Parent is MarkupElement owner && (IsTypeDeclaration(module, owner) || IsExtension(module, owner))) return;
+            stack.Top.At(module, e, scope);
+            Options.Debugger.Statement(this, stack);
+        }
+
+        /// <summary>Tells the debugger about an error where it was thrown, before the calls it came through end.</summary>
+        private KScriptException DebugThrown(KScriptException error)
+        {
+            if (Options.Debugger != null && debugStack.Value is Debugging.DebugStack stack && !ReferenceEquals(stack.LastThrown, error))
+            {
+                stack.LastThrown = error;
+                Options.Debugger.Thrown(this, stack, error);
+            }
+            return error;
         }
 
         internal UserFunction DeclareFunction(MarkupElement e, Scope scope, Module module,
@@ -1065,6 +1095,8 @@ namespace KScript.Runtime
             if (depth > Options.MaxCallDepth || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
                 throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", ErrorTypes.Limit);
             callDepth.Value = depth;
+            Debugging.DebugStack stack = Options.Debugger != null ? debugStack.Value : null;
+            Debugging.DebugFrame frame = stack?.Enter(fn);
             try
             {
                 return fn.Call(new CallContext(this, fn.Name, args, named, scope, module));
@@ -1072,6 +1104,7 @@ namespace KScript.Runtime
             finally
             {
                 callDepth.Value = depth - 1;
+                if (frame != null) stack.Leave(frame);
             }
         }
 

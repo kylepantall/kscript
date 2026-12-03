@@ -3,7 +3,7 @@ import "../lib/tasks{{ ext }}"
 
 describe(name: 'tasks') {
   test(name: 'adding gives each task the next id') {
-    tasks = @add_task(@add_task([], title: 'Write'), title: 'Test')
+    $tasks = @add_task(@add_task([], title: 'Write'), title: 'Test')
     expect($tasks->map(.id), equals: [1, 2])
     expect($tasks[1], equals: { id: 2, title: 'Test', done: false })
   }
@@ -19,18 +19,18 @@ describe(name: 'tasks') {
   }
 
   test(name: 'toggling ticks one task and leaves the others') {
-    tasks = @toggle_task(@starter_tasks(), id: 1)
+    $tasks = @toggle_task(@starter_tasks(), id: 1)
     expect($tasks->map(.done), equals: [true, false])
     expect(@toggle_task($tasks, id: 1)[0].done, equals: false)
   }
 
   test(name: 'removing and clearing') {
-    tasks = @toggle_task(@starter_tasks(), id: 2)
+    $tasks = @toggle_task(@starter_tasks(), id: 2)
     expect(@remove_task($tasks, id: 1)->map(.id), equals: [2])
     expect(@clear_done($tasks)->map(.id), equals: [1])
   }
 
-  counts = [
+  $counts = [
     { done: 0, text: '2 tasks left' },
     { done: 1, text: '1 task left' },
     { done: 2, text: '0 tasks left' },
@@ -38,9 +38,9 @@ describe(name: 'tasks') {
 
   for case in $counts {
     test(name: "'{$case.text}' when {$case.done} of 2 are done") {
-      tasks = @starter_tasks()
+      $tasks = @starter_tasks()
       for id in [1, 2]->take($case.done) {
-        tasks = @toggle_task($tasks, id: $id)
+        $tasks = @toggle_task($tasks, id: $id)
       }
       expect(@tasks_left($tasks), equals: $case.text)
     }

@@ -306,10 +306,25 @@ namespace KScript.Language.Tests
             JsonArray items = Request("textDocument/completion", At(3, 14).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = "(" }))["result"]["items"].AsArray();
             JsonNode size = items.Single(i => i["label"].GetValue<string>() == "size:");
             Assert.Equal("editor.action.triggerSuggest", size["command"]["command"].GetValue<string>());
-            Assert.Null(items.Single(i => i["label"].GetValue<string>() == "n:")["command"]);
+            // Any other name shows the call's signature once it is in, so the parameter just written stays highlighted.
+            Assert.Equal("editor.action.triggerParameterHints", items.Single(i => i["label"].GetValue<string>() == "n:")["command"]["command"].GetValue<string>());
             Assert.Contains(items, i => i["label"].GetValue<string>() == "large");
             JsonArray quiet = Request("textDocument/completion", At(4, 9).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = "(" }))["result"]["items"].AsArray();
             Assert.Empty(quiet);
+        }
+
+        [Fact]
+        public void SignatureHelpOpensAfterANameAndStaysOpenAcrossSpaces()
+        {
+            JsonObject help = Initialize()["result"]["capabilities"]["signatureHelpProvider"].AsObject();
+            Assert.Equal(new[] { "(", ",", ":" }, help["triggerCharacters"].AsArray().Select(t => t.GetValue<string>()));
+            Assert.Equal(new[] { ",", ":", " " }, help["retriggerCharacters"].AsArray().Select(t => t.GetValue<string>()));
+            // A flag picked from the list shows the signature too, with the flag highlighted.
+            const string code = "file:///work/pack.kscript";
+            Open("fn pack(size: string, wrap: bool = false) => 1\necho @pack('a', )", code);
+            JsonArray items = Request("textDocument/completion", At(1, 16, code).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = " " }))["result"]["items"].AsArray();
+            JsonNode wrap = items.Single(i => i["label"].GetValue<string>() == "wrap");
+            Assert.Equal("editor.action.triggerParameterHints", wrap["command"]["command"].GetValue<string>());
         }
 
         [Fact]
@@ -596,7 +611,7 @@ namespace KScript.Language.Tests
         {
             Initialize();
             const string uri = "file:///work/code.kscript";
-            string text = "x=1\nif $x > 0 {\necho \"hi\"\n}\n";
+            string text = "$x=1\nif $x > 0 {\necho \"hi\"\n}\n";
             Open(text, uri);
             JsonArray edits = Request("textDocument/formatting", Doc(uri))["result"].AsArray();
             JsonObject edit = Assert.Single(edits).AsObject();
@@ -604,7 +619,7 @@ namespace KScript.Language.Tests
             int start = source.GetOffset(edit["range"]["start"]["line"].GetValue<int>(), edit["range"]["start"]["character"].GetValue<int>());
             int end = source.GetOffset(edit["range"]["end"]["line"].GetValue<int>(), edit["range"]["end"]["character"].GetValue<int>());
             string formatted = text.Substring(0, start) + edit["newText"].GetValue<string>() + text.Substring(end);
-            Assert.Equal("x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", formatted);
+            Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", formatted);
         }
 
         [Fact]
@@ -668,8 +683,11 @@ namespace KScript.Language.Tests
             Notify("initialized", new JsonObject());
 
             const string uri = "file:///work/hello.kscript";
-            OpenAs("kscript-code", "// Says hello\nname = 'Joan'\necho \"Hello $name\"\n", uri);
-            JsonObject lens = Assert.Single(Request("textDocument/codeLens", Doc(uri))["result"].AsArray()).AsObject();
+            OpenAs("kscript-code", "// Says hello\n$name = 'Joan'\necho \"Hello $name\"\n", uri);
+            JsonArray lenses = Request("textDocument/codeLens", Doc(uri))["result"].AsArray();
+            Assert.Equal(new[] { "▶ Run", "Debug" }, lenses.Select(l => l["command"]["title"].GetValue<string>()));
+            Assert.Equal("kscript.debug", lenses[1]["command"]["command"].GetValue<string>());
+            JsonObject lens = lenses[0].AsObject();
             Assert.Equal("▶ Run", lens["command"]["title"].GetValue<string>());
             Assert.Equal("kscript.run", lens["command"]["command"].GetValue<string>());
             Assert.Equal(uri, Assert.Single(lens["command"]["arguments"].AsArray()).GetValue<string>());
@@ -725,7 +743,7 @@ namespace KScript.Language.Tests
             Open("<kscript><echo>hi</echo></kscript>");
             Assert.Empty(Request("kscript/tests", Doc())["result"]["tests"].AsArray());
             Assert.Empty(Request("kscript/tests", Doc("file:///work/closed.test.kscript"))["result"]["tests"].AsArray());
-            OpenAs("kscript-code", "// No tests yet\nx = 1\n", "file:///work/tests/none.test.kscript");
+            OpenAs("kscript-code", "// No tests yet\n$x = 1\n", "file:///work/tests/none.test.kscript");
             Assert.Empty(Request("textDocument/codeLens", Doc("file:///work/tests/none.test.kscript"))["result"].AsArray());
         }
 
@@ -752,7 +770,7 @@ namespace KScript.Language.Tests
         {
             Initialize();
             const string uri = "untitled:Untitled-1";
-            OpenAs("kscript-code", "name = 'Joan'\necho \"Hello { $nmae }\"\n", uri);
+            OpenAs("kscript-code", "$name = 'Joan'\necho \"Hello { $nmae }\"\n", uri);
             JsonObject d = Assert.Single(Diagnostics(uri), x => x["code"].GetValue<string>() == DiagnosticCodes.UndefinedVariable).AsObject();
             Assert.Contains("Did you mean $name", d["message"].GetValue<string>());
             JsonArray items = Request("textDocument/completion", At(1, 18, uri))["result"]["items"].AsArray();
@@ -784,7 +802,7 @@ namespace KScript.Language.Tests
             // The editor said it opens the docs, so hovers end with a link that does.
             string hover = Request("textDocument/hover", At(2, 7, uri))["result"]?["contents"]?["value"]?.GetValue<string>();
             Assert.DoesNotContain("Open docs", hover ?? string.Empty);
-            OpenAs("kscript-code", "name = 'Joan'\necho $name->upper()\n", "file:///work/name.kscript");
+            OpenAs("kscript-code", "$name = 'Joan'\necho $name->upper()\n", "file:///work/name.kscript");
             hover = Request("textDocument/hover", At(1, 13, "file:///work/name.kscript"))["result"]["contents"]["value"].GetValue<string>();
             Assert.Contains("[Open docs](command:kscript.openDocs?", hover);
         }
@@ -793,7 +811,7 @@ namespace KScript.Language.Tests
         public void OpenScriptsAreSearchedForSymbols()
         {
             Assert.True(Initialize()["result"]["capabilities"]["workspaceSymbolProvider"].GetValue<bool>());
-            OpenAs("kscript-code", "const LIMIT = 3\nfn slugify(text) => $text->lower()\nfn slug_of(text) => @slugify(text: $text)\ncount = 1\n", "file:///work/strings.kscript");
+            OpenAs("kscript-code", "const $LIMIT = 3\nfn slugify(text) => $text->lower()\nfn slug_of(text) => @slugify(text: $text)\n$count = 1\n", "file:///work/strings.kscript");
             OpenAs("html", "<p>{ 1 + 1 }</p>", "file:///work/page.html");
 
             JsonArray found = Request("workspace/symbol", new JsonObject { ["query"] = "slug" })["result"].AsArray();

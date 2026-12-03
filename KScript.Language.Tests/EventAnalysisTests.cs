@@ -73,7 +73,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_variable_called_event_or_listener_is_still_a_variable()
         {
-            Assert.Equal(string.Empty, Messages(Check("plain.kscript", "event = 3\nlistener = $event + 1\necho $listener\n")));
+            Assert.Equal(string.Empty, Messages(Check("plain.kscript", "$event = 3\n$listener = $event + 1\necho $listener\n")));
             MarkupDocument doc = MarkupParser.Parse(new SourceText("listener forty = 1\n"), MarkupParser.KindFromPath("a.kscript"), "a.kscript");
             Assert.DoesNotContain(doc.DescendantElements(), e => e.Name == "listener" && e.GetAttribute("for") != null);
         }

@@ -162,12 +162,14 @@ namespace KScript.Language.Features
             SignatureHelpResult help = new SignatureHelpResult();
             help.Signatures.AddRange(SignaturesFor(analysis, region, node, out int piped));
             active += piped;
+            int? form = ShapeForms(node, args, help.Signatures);
 
             // A named argument (name: value) highlights the parameter of that name.
             ArgumentNode current = args.Arguments.LastOrDefault(a => a.Span.Start <= index);
             if (current?.Name != null && CountCommas(region.Source.Value, current.Span.Start, index) == 0)
             {
-                int signature = help.Signatures.FindIndex(sig => sig.Parameters.Any(p => ParameterName(p.Label) == current.Name));
+                bool Has(SignatureInfo sig) => sig.Parameters.Any(p => ParameterName(p.Label) == current.Name);
+                int signature = form is int picked && Has(help.Signatures[picked]) ? picked : help.Signatures.FindIndex(Has);
                 if (signature >= 0)
                 {
                     help.ActiveSignature = signature;
@@ -183,9 +185,20 @@ namespace KScript.Language.Features
 
             int count = Math.Max(0, active) + 1;
             int best = help.Signatures.FindIndex(s => s.Parameters.Count >= count || s.Parameters.Any(p => p.Label.EndsWith("...")));
-            help.ActiveSignature = best < 0 ? 0 : best;
+            help.ActiveSignature = form ?? (best < 0 ? 0 : best);
             help.ActiveParameter = active;
-            if (help.Signatures[help.ActiveSignature].ParameterGroups is IReadOnlyList<int> groups)
+            SignatureInfo chosen = help.Signatures[help.ActiveSignature];
+            if (chosen.ParameterGroups == null && chosen.Details != null)
+            {
+                // A flag (rotated, not rotated) highlights its own parameter. Anywhere else, the parameter a value written
+                // here would fill: flags and names given earlier fill their own, not the next in order. Where no value fits
+                // (that parameter is a flag, or every one is filled), the one parameter left, or none.
+                bool inCurrent = current != null && CountCommas(region.Source.Value, current.Span.Start, index) == 0;
+                int flag = inCurrent && FlagName(current) is string word ? chosen.Details.ToList().FindIndex(d => d.Flag && d.Name == word) : -1;
+                help.ActiveParameter = flag >= 0 ? flag : SlotParameter(chosen, args, inCurrent ? current.Span.Start : index, piped);
+                return help;
+            }
+            if (chosen.ParameterGroups is IReadOnlyList<int> groups)
             {
                 // A group's members are passed by name, so the nth positional argument is the nth parameter outside a group.
                 int positional = piped + args.Arguments.Count(a => a.Name == null && a.Span.End < index);
