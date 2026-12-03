@@ -255,6 +255,12 @@ namespace KScript.Syntax
         /// <summary><c>header: false</c>: a yes/no option given true or false by name is written as a flag, <c>not header</c>.</summary>
         public const string FlagValue = "KS6024";
 
+        /// <summary>A mask's symbols entry that maps a character to itself (<c>'#': '#'</c>): every character already matches itself.</summary>
+        public const string MaskSymbolItself = "KS6025";
+
+        /// <summary>A mask's symbols entry for a character its layout doesn't use.</summary>
+        public const string UnusedMaskSymbol = "KS6026";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             "https://github.com/kylepantall/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();
@@ -262,10 +268,10 @@ namespace KScript.Syntax
         public static bool IsBuiltIn(string code) => BuiltInCodes.Contains(code);
 
         /// <summary>
-        /// True for the unused-code rules (KS6002-KS6005). Editors show their code faded, as unnecessary, as well as
+        /// True for the unused-code rules (KS6002-KS6005, KS6026). Editors show their code faded, as unnecessary, as well as
         /// (or instead of) underlining it.
         /// </summary>
         public static bool IsUnnecessary(string code) =>
-            code == UnusedFunction || code == UnusedVariable || code == UnusedParameter || code == UnusedImport;
+            code == UnusedFunction || code == UnusedVariable || code == UnusedParameter || code == UnusedImport || code == UnusedMaskSymbol;
     }
 }

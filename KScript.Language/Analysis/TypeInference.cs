@@ -722,12 +722,65 @@ namespace KScript.Language.Analysis
         private static int PickSize(IReadOnlyList<ArgumentNode> args) =>
             args.FirstOrDefault(a => a.Name is null or "size")?.Value is LiteralNode { Kind: LiteralKind.Number } size && int.TryParse(size.Value, out int n) ? n : -1;
 
+        /// <summary>
+        /// ->shapes() gives matches { kind, points }. From text, a list of values, a grid or a 3D list each point is a
+        /// cell { row, column, value }, with symbol when a mask is looked for, and layer in 3D (a 3D list, or a mask with layers).
+        /// </summary>
+        private TypeShape ShapesResult(TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            args ??= Array.Empty<ArgumentNode>();
+            ExprNode maskArgument = args.FirstOrDefault(a => a.Name == "mask")?.Value
+                ?? (args.Count > 0 && args[0].Name == null && args[0].Value is not IdentifierNode { Name: "square" or "rectangle" or "line" or "circle" or "rotated" } ? args[0].Value : null);
+            List<MaskDeclaration> masks = MasksNamed(maskArgument, region);
+            TypeShape cell = receiver.Type == KType.String ? new TypeShape(KType.String) : receiver.Element;
+            int depth = 1;
+            while (cell?.Type == KType.List && depth < 3)
+            {
+                cell = cell.Element;
+                depth++;
+            }
+            TypeShape spot;
+            if (receiver.Type == KType.List && depth == 1 && maskArgument == null)
+            {
+                // A list of points: each match gives the points back.
+                spot = receiver.Element;
+            }
+            else
+            {
+                spot = new TypeShape(KType.Map);
+                if (depth == 3 || masks.Any(m => m.Layers > 1)) spot.Fields["layer"] = new FieldInfo("layer", new TypeShape(KType.Number), null, "Which layer the cell is in, from 0 at the top.");
+                spot.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                spot.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                spot.Fields["value"] = new FieldInfo("value", cell ?? TypeShape.Unknown, null);
+                if (maskArgument != null) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null, "The character of the mask's layout drawn over this cell.");
+            }
+            var match = new TypeShape(KType.Map);
+            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String), null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
+            match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
+            return new TypeShape(KType.List) { Element = match };
+        }
+
+        /// <summary>The masks a ->shapes() argument names (Tree, or [Block, Ell]) that are declared where the editor can read them.</summary>
+        internal List<MaskDeclaration> MasksNamed(ExprNode value, ExpressionRegion region)
+        {
+            var masks = new List<MaskDeclaration>();
+            if (value == null) return masks;
+            foreach (IdentifierNode id in (value is ListNode list ? list.Items.AsEnumerable() : new[] { value }).OfType<IdentifierNode>())
+            {
+                int at = region.Source.ToSource(id.Span.Start);
+                if (MaskDeclaration.Read(result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at))) is MaskDeclaration mask)
+                    masks.Add(mask);
+            }
+            return masks;
+        }
+
         private TypeShape InferMethod(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
             if (result.DeclaredMethod(receiver, name) is Symbol own)
             {
                 return own.ReturnShape;
             }
+            if (name == "shapes" && (receiver.Type == KType.List || receiver.Type == KType.String)) return ShapesResult(receiver, args, region);
             if (receiver.Type == KType.List)
             {
                 if (name == "pluck" && args.Count == 1) return PluckedShape(receiver.Element, args[0].Value);
@@ -770,23 +823,6 @@ namespace KScript.Language.Analysis
                     point.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
                     point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
                     return new TypeShape(KType.List) { Element = point };
-                }
-                // ->shapes() gives matches { kind, points }: from a grid each point is a cell { row, column, value }.
-                if (name == "shapes")
-                {
-                    TypeShape spot = receiver.Element;
-                    if (spot?.Type == KType.List)
-                    {
-                        spot = new TypeShape(KType.Map);
-                        spot.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
-                        spot.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
-                        spot.Fields["value"] = new FieldInfo("value", receiver.Element.Element ?? TypeShape.Unknown, null);
-                        if (args.Any(a => a.Name == "like")) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null);
-                    }
-                    var match = new TypeShape(KType.Map);
-                    match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String), null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
-                    match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
-                    return new TypeShape(KType.List) { Element = match };
                 }
                 if (ItemListMethods.Contains(name))
                 {

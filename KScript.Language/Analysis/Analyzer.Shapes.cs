@@ -152,6 +152,9 @@ namespace KScript.Language.Analysis
             if (!refined && shape.Type == KType.Map)
             {
                 FillFields(e, shape);
+                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
+                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
+                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
                 if (IsModelElement(e) && !IsModelMixin(e))
                 {
                     FillModelFields(e, shape);
@@ -713,10 +716,9 @@ namespace KScript.Language.Analysis
             }
             if (contract == MaskContract.Contract)
             {
-                // A mask needs its picture and what each character of it matches; CheckMaskLayout checks they agree.
-                var missing = new[] { MaskContract.Layout, MaskContract.Symbols }.Where(f => !shape.Fields.ContainsKey(f)).ToList();
-                if (missing.Count > 0)
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name, missing));
+                // A mask needs its picture; CheckMaskLayout checks what's in it.
+                if (!shape.Fields.ContainsKey(MaskContract.Layout))
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name));
                 return;
             }
             IEnumerable<KScript.Runtime.MethodSignature> signatures;

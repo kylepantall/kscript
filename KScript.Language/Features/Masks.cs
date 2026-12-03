@@ -6,19 +6,19 @@ using KScript.Syntax.Text;
 namespace KScript.Language.Features
 {
     /// <summary>
-    /// A mask in the editor: a type with a <c>layout</c> (a picture, one character a cell) and <c>symbols</c> (what each
-    /// character matches), used by <c>-&gt;shapes(like: Tree)</c>. Hovers say what each character matches, and completion
+    /// A mask in the editor: a type with a <c>layout</c> (a picture, one character a cell) and <c>symbols</c> (what a
+    /// character matches when it isn't itself), used by <c>-&gt;shapes(Tree)</c>. Hovers say what each character matches, and completion
     /// writes the two lines and the symbols the layout still needs. All of it reads the mask through <see cref="MaskDeclaration"/>.
     /// </summary>
     public sealed partial class LanguageService
     {
         internal const string LayoutHelp =
-            "The mask's picture: one character a cell, laid out as the shape is. `symbols` says what each character matches, "
-            + "and `->shapes(like: {0})` finds every place in a grid the picture fits. The indentation every line shares isn't part of it.";
+            "The picture. One character is one cell, and each matches a cell holding the same character unless `symbols` says otherwise. "
+            + "A blank line starts the next layer. `$input->shapes({0})` finds every place the picture fits. The indentation every line shares isn't part of it.";
 
         internal const string SymbolsHelp =
-            "What each character of the layout matches: a value (`'#'`), a regex (`/[#@]/`), a `fn(cell)` that gives true, "
-            + "or `null` for anything. Every character the layout uses must be here.";
+            "What a layout character matches, when it is not itself: a value (`t: 'taken'`), a regex (`/[#@]/`), a `fn(cell)` that gives true, "
+            + "or `any` for a cell that isn't part of the shape.";
 
         private static readonly System.Text.RegularExpressions.Regex WrittenKeys = new System.Text.RegularExpressions.Regex(@"'((?:\\.|[^'\\])+)'\s*:", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -28,7 +28,7 @@ namespace KScript.Language.Features
             if (analysis.Markup.Syntax != SourceSyntax.Code) return null;
             MarkupElement e = analysis.Markup.FindElementAt(offset);
             while (e != null && e.Name != "type") e = e.Parent;
-            return MaskDeclaration.Read(e, analysis.Source.Text);
+            return MaskDeclaration.Read(e);
         }
 
         /// <summary>The word Mask where a type is written (shape: Mask, Mask[], extends Mask), when the script has no Mask of its own.</summary>
@@ -60,13 +60,14 @@ namespace KScript.Language.Features
             if (mask.Cells.FirstOrDefault(c => c.Span.Start <= offset && offset < c.Span.End) is MaskDeclaration.Cell cell)
             {
                 int uses = mask.Cells.Count(c => c.Symbol == cell.Symbol);
-                return new HoverResult($"**{name}** layout, line {cell.Row + 1}, column {cell.Column + 1}\n\n{mask.Describe(cell.Symbol)}\n\n"
-                    + $"The layout uses '{cell.Symbol}' {Times(uses)}.", cell.Span);
+                string layer = mask.Layers > 1 ? $"layer {cell.Layer + 1}, " : string.Empty;
+                return new HoverResult($"**{name}** layout, {layer}row {cell.Row + 1}, column {cell.Column + 1}\n\n{mask.Describe(cell.Symbol)}\n\n"
+                    + $"Used {Times(uses)}.", cell.Span);
             }
             if (mask.Symbols?.Values.FirstOrDefault(s => s.KeySpan.Start <= offset && offset <= s.KeySpan.End) is MaskDeclaration.Symbol symbol)
             {
                 int uses = mask.Cells.Count(c => c.Symbol == symbol.Character);
-                string where = uses == 0 && mask.Cells.Count > 0 ? "The layout doesn't use it, so it can go." : $"The layout uses it {Times(uses)}.";
+                string where = uses == 0 && mask.Cells.Count > 0 ? $"The layout has no '{symbol.Character}'." : $"The layout uses it {Times(uses)}.";
                 return new HoverResult($"**{name}** symbol '{symbol.Character}'\n\n{mask.Describe(symbol.Character)}\n\n{where}", symbol.KeySpan);
             }
             foreach ((MarkupElement field, string help) in new[] { (mask.LayoutField, string.Format(LayoutHelp, name)), (mask.SymbolsField, SymbolsHelp) })
@@ -75,9 +76,7 @@ namespace KScript.Language.Features
                 TextSpan span = word.Value.SourceSpan;
                 if (offset < span.Start || offset > span.End) continue;
                 string label = field == mask.LayoutField ? "layout: string" : "symbols: map";
-                string missing = field == mask.SymbolsField && mask.Unmapped.Any()
-                    ? $"\n\nStill to add: {string.Join(", ", mask.Unmapped.Select(c => "'" + c + "'"))}." : string.Empty;
-                return new HoverResult($"```kscript-code\n{name}.{label}\n```\n{help}{missing}", span);
+                return new HoverResult($"```kscript-code\n{name}.{label}\n```\n{help}", span);
             }
             return null;
         }
@@ -86,7 +85,7 @@ namespace KScript.Language.Features
 
         /// <summary>
         /// Inside the { } of a mask's symbols, where a key goes: each character the layout uses and symbols doesn't
-        /// list yet, as <c>'#': </c>, first in the order the layout uses them.
+        /// list yet, as <c>'.': any</c>, in the order the layout uses them.
         /// </summary>
         private static List<CompletionItem> MaskSymbolCompletions(DocumentAnalysis analysis, int offset)
         {
@@ -112,8 +111,8 @@ namespace KScript.Language.Features
                 Label = "'" + c + "'",
                 Kind = CompletionKind.Field,
                 Detail = "a character of the layout",
-                Documentation = $"'{c}' is in the layout. Say what it matches: a value, a regex, a fn(cell) or null for anything.",
-                InsertText = "'" + c.Replace("\\", "\\\\").Replace("'", "\\'") + "': ${1:null}",
+                Documentation = $"'{c}' is in the layout, and matches '{c}' until symbols says otherwise: a value, a regex, a fn(cell), or any for a cell that isn't part of the shape.",
+                InsertText = "'" + c.Replace("\\", "\\\\").Replace("'", "\\'") + "': ${1:any}",
                 IsSnippet = true,
                 // The quote the editor closed after the caret ('‸') goes too.
                 ReplaceSpan = TextSpan.FromBounds(start, start < offset && offset < text.Length && text[offset] == text[start] ? offset + 1 : offset),
@@ -123,12 +122,12 @@ namespace KScript.Language.Features
         }
 
         /// <summary>
-        /// A new line in a type: <c>layout</c>, which makes it a mask, and once it has one, <c>symbols</c> written out
-        /// with a key for each character the layout uses.
+        /// A new line in a mask: <c>layout</c>, and once it has one, <c>symbols</c> with a character of the layout as
+        /// its key, for a character that isn't itself.
         /// </summary>
         private static IEnumerable<CompletionItem> MaskLineCompletions(DocumentAnalysis analysis, MarkupElement type, TextSpan replace)
         {
-            MaskDeclaration mask = MaskDeclaration.Read(type, analysis.Source.Text);
+            MaskDeclaration mask = MaskDeclaration.Read(type);
             // A field already written counts, except the one the caret is naming now.
             bool Has(string name) => type.ChildElements.Any(f => f.Name == "field" && f.GetAttributeValue("name")?.Trim().TrimEnd('?') == name
                 && f.GetAttribute("name")?.Value?.SourceSpan is TextSpan word && !(word.Start <= replace.Start && replace.Start <= word.End));
@@ -139,7 +138,7 @@ namespace KScript.Language.Features
                 {
                     Label = "layout",
                     Kind = CompletionKind.Field,
-                    Detail = "mask picture for ->shapes(like:)",
+                    Detail = "mask picture for ->shapes()",
                     Documentation = string.Format(LayoutHelp, name),
                     InsertText = "layout: ```text\n\t${1:#.#}\n```",
                     IsSnippet = true,
@@ -147,17 +146,17 @@ namespace KScript.Language.Features
                     SortText = "2layout",
                 };
             }
-            if (mask != null && !Has("symbols"))
+            if (mask?.LayoutField != null && !Has("symbols"))
             {
-                int tab = 1;
-                IEnumerable<string> keys = mask.Characters.Select(c => "\t'" + c.Replace("\\", "\\\\").Replace("'", "\\'") + "': ${" + tab++ + ":null},");
+                // The key is a character of the layout, the one after its first: the first is most often the shape itself (#).
+                string key = mask.Characters.Skip(1).FirstOrDefault() ?? mask.Characters.FirstOrDefault() ?? ".";
                 yield return new CompletionItem
                 {
                     Label = "symbols",
                     Kind = CompletionKind.Field,
-                    Detail = "what each layout character matches",
+                    Detail = "what a layout character matches, when it is not itself",
                     Documentation = SymbolsHelp,
-                    InsertText = mask.Characters.Count == 0 ? "symbols: { $0 }" : "symbols: {\n" + string.Join("\n", keys) + "\n}",
+                    InsertText = "symbols: { '${1:" + key.Replace("\\", "\\\\").Replace("'", "\\'").Replace("}", "\\}").Replace("$", "\\$") + "}': ${2:any} }",
                     IsSnippet = true,
                     ReplaceSpan = replace,
                     SortText = "0symbols",

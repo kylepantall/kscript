@@ -543,6 +543,7 @@ namespace KScript.Runtime
 
         private static KScriptException UnknownName(CallContext call, string name, IEnumerable<string> parameters)
         {
+            if (RetiredMembers.Argument(call.Display, name) is string removed) return new KScriptException(removed, ErrorTypes.Retired);
             List<string> names = parameters.ToList();
             string close = Spelling.Closest(name, names);
             string list = names.Count == 0 ? $"{call.Display} takes no named arguments." : $"Its parameters are: {string.Join(", ", names)}.";

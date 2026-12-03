@@ -632,6 +632,7 @@ namespace KScript.Language.Analysis
                 if (let.Name != "let" && let.Name != "const")
                 {
                     importedTypes.Add((path, nameAttr.ValueText.Trim().TrimStart('$')));
+                    if (let.Name == "type") result.ImportedTypeElements[(path, nameAttr.ValueText.Trim())] = let;
                 }
                 if (let.Name == "enum")
                 {

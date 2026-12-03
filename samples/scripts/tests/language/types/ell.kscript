@@ -4,5 +4,5 @@ type Ell extends Mask {
     #.
     ##
     ```
-  symbols: { '#': '#', '.': null }
+  symbols: { '.': any }
 }

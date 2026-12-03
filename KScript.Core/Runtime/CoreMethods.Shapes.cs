@@ -14,40 +14,55 @@ namespace KScript.Runtime
         /// </summary>
         private static void RegisterShapeMethods(PackageBuilder p)
         {
-            p.Method(KType.List, "shapes", "square?: bool, rectangle?: bool, line?: bool, circle?: bool, like?: any, of?: any, rotated?: bool, size?: number, radius?: number, distance?: straight|steps|moves",
-                "Every square, rectangle, line or circle (name one or several: ->shapes(square, circle, of: '#')) made by the points of a list { row, column }, or by the cells of a grid that hold of: (a value, or a regex). "
-                + "Each match comes once, as its points in reading order; from a grid, each point is a cell { row, column, value }. Other points may sit inside a shape. "
-                + "Without rotated, shapes stand level: squares and rectangles with level sides, lines across and down. With rotated, they may lean: a square can be a diamond, and a line can run diagonally. "
-                + "A line needs size: (how many points), and a circle radius: and distance: straight (as the crow flies, the default), steps (across and down, a diamond on a grid) or moves (diagonals too, a square ring). "
-                + "Each match is { kind, points }, and a match is given once even when it fits several kinds: a square is a square, not also a rectangle. "
-                + "like: takes a mask, or a list of them: a type that extends Mask, with a layout (a text block) and symbols (what each character of the layout means: a value, a regex, a fn(cell), or null for anything), and finds every place in a grid it fits; with rotated, turned too.",
-                KType.List, (t, c) => FindShapes(c, L(t)));
+            const string signature = "mask?: any, square?: bool, rectangle?: bool, line?: bool, circle?: bool, of?: any, rotated?: bool, size?: number, radius?: number, distance?: straight|steps|moves";
+            const string help = "Every place a mask fits (->shapes(Tree), or ->shapes([Block, Ell]) for several), and every square, rectangle, line or circle "
+                + "(name one or several: ->shapes(square, circle, of: '#')) made by the cells that hold of: (a value, or a regex). "
+                + "It looks through text (each line a row, each character a cell, a blank line between layers), a list of values (one row), a grid ($grid[row][column]) "
+                + "or a 3D list ($cube[layer][row][column]); the built-in shapes also take a list of points { row, column }. "
+                + "A mask is a type that extends Mask: its layout is a picture, one character a cell, and each character matches a cell holding the same character, unless its symbols say otherwise "
+                + "(a value, a regex, a fn(cell), or any for a cell that isn't part of the shape). "
+                + "Each match is { kind, points }: kind is the mask's name or the shape, and each point is { row, column, value } (with symbol for a mask, and layer in 3D). "
+                + "With rotated, a mask is tried turned every way the input allows (back to front in a row, the four quarter turns in a grid, all 24 ways round in 3D), "
+                + "and squares, rectangles and lines may lean. A line needs size:, and a circle radius: and distance: straight (the default), steps or moves.";
+            p.Method(KType.List, "shapes", signature, help, KType.List, (t, c) => FindShapes(c, L(t)));
+            p.Method(KType.String, "shapes", signature, help, KType.List, (t, c) => FindShapes(c, TextCells(S(t))));
+        }
+
+        /// <summary>
+        /// Text as cells, as ->shapes() reads it: each line a row and each character a cell, as ->grid() reads it. A blank
+        /// line between lines starts the next layer, so text with blank lines is a 3D list.
+        /// </summary>
+        private static List<object> TextCells(string text)
+        {
+            List<List<string[]>> layers = KScript.Syntax.Text.MaskLayout.Layers(text, keepIndentation: true);
+            List<object> Grid(List<string[]> rows) => rows.Select(r => (object)r.Cast<object>().ToList()).ToList();
+            return layers.Count == 1 ? Grid(layers[0]) : layers.Select(l => (object)Grid(l)).ToList();
         }
 
         private static List<object> FindShapes(CallContext call, List<object> items)
         {
-            List<string> kinds = ShapeKinds.Where((kind, i) => Values.Truthy(call.Arg(i, kind))).ToList();
-            bool hasLike = call.Has(4, "like") && call.Arg(4, "like") != null;
-            if (kinds.Count > 0 == hasLike)
-                throw call.Error(hasLike ? "->shapes() takes shapes or like:, not both: ->shapes(square, of: '#') or ->shapes(like: Cross)."
-                    : "->shapes() needs a shape (square, rectangle, line or circle; name several to find them all), or like: and a mask: ->shapes(square, of: '#') or ->shapes(like: Cross).", ErrorTypes.Argument);
+            List<string> kinds = ShapeKinds.Where((kind, i) => Values.Truthy(call.Arg(i + 1, kind))).ToList();
+            object masks = call.Has(0, "mask") ? call.Arg(0, "mask") : null;
+            if (kinds.Count == 0 && masks == null)
+                throw call.Error("->shapes() needs a mask or a shape: ->shapes(Tree), or ->shapes(square, of: '#') (square, rectangle, line or circle; name several to find them all).", ErrorTypes.Argument);
             bool rotated = Values.Truthy(call.Arg(6, "rotated"));
-            if (hasLike)
+            var found = new List<object>();
+            if (masks != null)
             {
-                NoArgument(call, "mask", (5, "of"), (7, "size"), (8, "radius"), (9, "distance"));
-                return MaskMatches(call, items, call.Arg(4, "like"), rotated);
+                if (kinds.Count == 0) NoArgument(call, "mask", (5, "of"), (7, "size"), (8, "radius"), (9, "distance"));
+                found.AddRange(MaskMatches(call, items, masks, rotated));
+                if (kinds.Count == 0) return found;
             }
             // ShapeKinds has the most exact first, so a square is a square, not also a rectangle.
             if (!kinds.Contains("line")) NoArgument(call, string.Join(" or ", kinds), (7, "size"));
             if (!kinds.Contains("circle")) NoArgument(call, string.Join(" or ", kinds), (8, "radius"), (9, "distance"));
-            if (rotated && kinds.All(k => k == "circle"))
+            if (rotated && kinds.All(k => k == "circle") && masks == null)
                 throw call.Error("A circle looks the same turned, so rotated adds nothing: use ->shapes(circle, radius: ...).", ErrorTypes.Argument);
             List<Spot> spots = SpotsOf(call, items, call.Has(5, "of") ? call.Arg(5, "of") : null, call.Has(5, "of"));
             var at = new Dictionary<(long, long), Spot>();
             foreach (Spot spot in spots) at.TryAdd((spot.Row, spot.Column), spot);
             var ordered = at.Values.OrderBy(s => s.Row).ThenBy(s => s.Column).ToList();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            var found = new List<object>();
 
             string shape = null;
             void Keep(IEnumerable<(long Row, long Column)> corners)
@@ -148,93 +163,212 @@ namespace KScript.Runtime
         private static Dictionary<string, object> Match(string kind, IEnumerable<object> points) =>
             new Dictionary<string, object>(StringComparer.Ordinal) { ["kind"] = kind, ["points"] = points.ToList() };
 
+        /// <summary>One cell of a mask: where it sits (layer, row, column) and the character drawn there.</summary>
+        private readonly record struct MaskCell(int Layer, int Row, int Column, string Symbol);
+
         /// <summary>
-        /// ->shapes(like: mask): every place in a grid where each character of the mask's layout fits the cell under it,
-        /// by what the mask's symbols say the character means. With rotated, the layout turned a quarter, a half and three
-        /// quarters too. Each place is given once, as the cells it matched { row, column, value, symbol }.
+        /// ->shapes(Tree): every place in the input where each character of the mask's layout fits the cell under it. A
+        /// character matches a cell holding the same character, unless the mask's symbols say otherwise; a character whose
+        /// symbol is any isn't part of the shape. With rotated, the mask turned every way the input allows too. Each place
+        /// is given once, as the cells it matched { row, column, value, symbol }, with layer in 3D.
         /// </summary>
-        private static List<object> MaskMatches(CallContext call, List<object> items, object like, bool rotated)
+        private static List<object> MaskMatches(CallContext call, List<object> items, object masks, bool rotated)
         {
+            Cells input = Cells.Of(call, items);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var found = new List<object>();
-            foreach (object mask in OneOrMany(like)) found.AddRange(MaskMatches(call, items, mask, rotated, seen));
+            List<object> each = OneOrMany(masks);
+            if (each.Count == 0) throw call.Error(MaskContract.NoMasks, ErrorTypes.Argument);
+            foreach (object mask in each) found.AddRange(MaskMatches(call, input, mask, rotated, seen));
             return found;
         }
 
-        private static List<object> MaskMatches(CallContext call, List<object> items, object like, bool rotated, HashSet<string> seen)
+        private static List<object> MaskMatches(CallContext call, Cells input, object given, bool rotated, HashSet<string> seen)
         {
-            object mask = Values.Unwrap(like);
+            object mask = Values.Unwrap(given);
             RecordType maskType = mask as RecordType ?? (mask as Record)?.Type;
-            if (maskType is not { IsMask: true }) throw call.Error(MaskContract.NotAMask(Values.Describe(like)), ErrorTypes.Argument);
+            if (maskType is not { IsMask: true }) throw call.Error(MaskContract.NotAMask(Values.Describe(given)), ErrorTypes.Argument);
             string kind = maskType.Name;
             if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new Dictionary<string, object>());
-            if (mask is not Dictionary<string, object> fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue) || !fields.TryGetValue(MaskContract.Symbols, out object symbolsValue))
-                throw call.Error(MaskContract.NotAMask(Values.Describe(like)), ErrorTypes.Argument);
-            if (Values.Unwrap(symbolsValue) is not Dictionary<string, object> symbols)
-                throw call.Error($"A mask's symbols is a map from each character of its layout to what it matches, not {Values.Describe(symbolsValue)}.", ErrorTypes.Argument);
-            List<string[]> layout = KScript.Syntax.Text.MaskLayout.Lines(Values.ToStr(layoutValue));
-            foreach (string symbol in layout.SelectMany(line => line).Distinct())
-                if (!symbols.ContainsKey(symbol))
-                    throw call.Error(MaskContract.Unmapped(symbol), ErrorTypes.Argument);
-            var rows = items.Select((r, i) => Values.Unwrap(r) as List<object>
-                ?? throw call.Error($"->shapes(like:) looks through a grid (a list of lists), but item {i} is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList();
-
-            var turns = new List<List<string[]>> { layout };
-            if (rotated)
-                for (int i = 0; i < 3; i++) turns.Add(Turn(turns[^1]));
-            var seenLayouts = new HashSet<string>(StringComparer.Ordinal);
-            var found = new List<object>();
-            int width = rows.Select(r => r.Count).DefaultIfEmpty(0).Max();
-            foreach (List<string[]> turn in turns)
+            if (mask is not Dictionary<string, object> fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue))
+                throw call.Error(MaskContract.NotAMask(Values.Describe(given)), ErrorTypes.Argument);
+            var symbols = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (fields.TryGetValue(MaskContract.Symbols, out object symbolsValue) && Values.Unwrap(symbolsValue) is not null)
             {
-                if (!seenLayouts.Add(string.Join("\n", turn.Select(line => string.Concat(line))))) continue;
-                // The characters that match something: the others (null) match anything, even past the edge.
-                var places = new List<(int Row, int Column, string Symbol)>();
-                for (int r = 0; r < turn.Count; r++)
-                    for (int col = 0; col < turn[r].Length; col++)
-                        if (symbols.TryGetValue(turn[r][col], out object meaning) && Values.Unwrap(meaning) != null) places.Add((r, col, turn[r][col]));
-                if (places.Count == 0) continue;
-                int height = turn.Count, across = turn.Max(line => line.Length);
-                for (int top = -height + 1; top < rows.Count; top++)
-                {
-                    for (int left = -across + 1; left < width; left++)
+                if (Values.Unwrap(symbolsValue) is not Dictionary<string, object> written)
+                    throw call.Error(MaskContract.SymbolsNotAMap(Values.Describe(symbolsValue)), ErrorTypes.Argument);
+                foreach (var entry in written) symbols[entry.Key] = entry.Value;
+            }
+            List<List<string[]>> layers = KScript.Syntax.Text.MaskLayout.Layers(Values.ToStr(layoutValue));
+            if (layers.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);
+
+            // The cells that are part of the shape: every character but those whose symbol is any.
+            var shape = new List<MaskCell>();
+            for (int l = 0; l < layers.Count; l++)
+                for (int r = 0; r < layers[l].Count; r++)
+                    for (int c = 0; c < layers[l][r].Length; c++)
                     {
-                        var cells = new List<(int Row, int Column, object Value, string Symbol)>();
-                        bool fits = true;
-                        foreach ((int r, int col, string symbol) in places)
-                        {
-                            int row = top + r, column = left + col;
-                            if (row < 0 || row >= rows.Count || column < 0 || column >= rows[row].Count || !SymbolMatches(call, symbols[symbol], rows[row][column]))
-                            {
-                                fits = false;
-                                break;
-                            }
-                            cells.Add((row, column, rows[row][column], symbol));
-                        }
-                        if (!fits) continue;
-                        var ordered = cells.OrderBy(cell => cell.Row).ThenBy(cell => cell.Column).ToList();
-                        if (!seen.Add(string.Join(";", ordered.Select(cell => $"{cell.Row},{cell.Column}")))) continue;
-                        found.Add(Match(kind, ordered.Select(cell => (object)new Dictionary<string, object>(StringComparer.Ordinal)
-                        {
-                            ["row"] = (double)cell.Row, ["column"] = (double)cell.Column, ["value"] = cell.Value, ["symbol"] = cell.Symbol,
-                        })));
+                        string symbol = layers[l][r][c];
+                        if (!(symbols.TryGetValue(symbol, out object meaning) && IsAny(meaning))) shape.Add(new MaskCell(l, r, c, symbol));
                     }
-                }
+            if (shape.Count == 0) throw call.Error(MaskContract.AllAny(kind), ErrorTypes.Argument);
+            if (layers.Count > 1 && input.Dimensions < 3) throw call.Error(MaskContract.TooManyDimensions(kind, layers.Count, input.Dimensions), ErrorTypes.Argument);
+
+            var turns = new List<List<MaskCell>>();
+            var seenTurns = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Func<MaskCell, MaskCell> turn in Turns(rotated ? input.Dimensions : 0))
+            {
+                List<MaskCell> turned = Normalised(shape.Select(turn));
+                if (seenTurns.Add(string.Join(";", turned.Select(c => $"{c.Layer},{c.Row},{c.Column},{c.Symbol}")))) turns.Add(turned);
+            }
+            if (input.Dimensions == 1 && turns.All(t => t.Any(c => c.Row > 0)))
+                throw call.Error(MaskContract.TooManyDimensions(kind, layers.Count, 1, rows: layers.Max(l => l.Count)), ErrorTypes.Argument);
+
+            var found = new List<object>();
+            foreach (List<MaskCell> turn in turns)
+            {
+                int depth = turn.Max(c => c.Layer), height = turn.Max(c => c.Row), across = turn.Max(c => c.Column);
+                for (int layer = 0; layer + depth < input.Layers; layer++)
+                    for (int top = 0; top + height < input.Rows(layer); top++)
+                        for (int left = 0; left + across < input.Width(layer); left++)
+                        {
+                            var cells = new List<(MaskCell At, object Value)>();
+                            bool fits = true;
+                            foreach (MaskCell c in turn)
+                            {
+                                var at = new MaskCell(layer + c.Layer, top + c.Row, left + c.Column, c.Symbol);
+                                if (!input.TryGet(at.Layer, at.Row, at.Column, out object value)
+                                    || !SymbolMatches(call, symbols.TryGetValue(c.Symbol, out object meaning) ? meaning : c.Symbol, value))
+                                {
+                                    fits = false;
+                                    break;
+                                }
+                                cells.Add((at, value));
+                            }
+                            if (!fits) continue;
+                            var ordered = cells.OrderBy(x => x.At.Layer).ThenBy(x => x.At.Row).ThenBy(x => x.At.Column).ToList();
+                            if (!seen.Add(string.Join(";", ordered.Select(x => $"{x.At.Layer},{x.At.Row},{x.At.Column}")))) continue;
+                            found.Add(Match(kind, ordered.Select(x =>
+                            {
+                                var point = new Dictionary<string, object>(StringComparer.Ordinal);
+                                if (input.Dimensions == 3) point["layer"] = (double)x.At.Layer;
+                                point["row"] = (double)x.At.Row;
+                                point["column"] = (double)x.At.Column;
+                                point["value"] = x.Value;
+                                point["symbol"] = x.At.Symbol;
+                                return (object)point;
+                            })));
+                        }
             }
             return found;
         }
 
-        /// <summary>A layout turned a quarter clockwise: its first column, read upwards, becomes its first line. Past the end of a short line is \\0, which matches anything.</summary>
-        private static List<string[]> Turn(List<string[]> layout)
+        /// <summary>A symbol's any: the cell isn't part of the shape.</summary>
+        private static bool IsAny(object meaning) => Values.Unwrap(meaning) is AnySymbol;
+
+        /// <summary>The cells moved so the smallest layer, row and column are 0.</summary>
+        private static List<MaskCell> Normalised(IEnumerable<MaskCell> cells)
         {
-            int height = layout.Count, width = layout.Max(line => line.Length);
-            return Enumerable.Range(0, width).Select(col => Enumerable.Range(0, height).Select(r => layout[height - 1 - r])
-                .Select(line => col < line.Length ? line[col] : "\0").ToArray()).ToList();
+            var list = cells.ToList();
+            int l = list.Min(c => c.Layer), r = list.Min(c => c.Row), col = list.Min(c => c.Column);
+            return list.Select(c => new MaskCell(c.Layer - l, c.Row - r, c.Column - col, c.Symbol))
+                .OrderBy(c => c.Layer).ThenBy(c => c.Row).ThenBy(c => c.Column).ToList();
+        }
+
+        /// <summary>
+        /// The ways a mask can be turned in an input of <paramref name="dimensions"/> (0 for no turning): back to front in
+        /// a row, the four quarter turns in a grid (a one-line mask then runs down the columns too), and all 24 ways round in 3D.
+        /// </summary>
+        private static IEnumerable<Func<MaskCell, MaskCell>> Turns(int dimensions)
+        {
+            yield return c => c;
+            if (dimensions == 1) yield return c => new MaskCell(c.Layer, c.Row, -c.Column, c.Symbol);
+            if (dimensions == 2)
+            {
+                yield return c => new MaskCell(c.Layer, c.Column, -c.Row, c.Symbol);
+                yield return c => new MaskCell(c.Layer, -c.Row, -c.Column, c.Symbol);
+                yield return c => new MaskCell(c.Layer, -c.Column, c.Row, c.Symbol);
+            }
+            if (dimensions != 3) yield break;
+            // Every way to point the three axes, keeping the turn a turn (not a mirror image): 24.
+            int[][] orders = { new[] { 0, 1, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 0, 2, 1 }, new[] { 2, 1, 0 }, new[] { 1, 0, 2 } };
+            for (int o = 0; o < orders.Length; o++)
+                for (int signs = 0; signs < 8; signs++)
+                {
+                    int flips = (signs & 1) + ((signs >> 1) & 1) + ((signs >> 2) & 1);
+                    // An even order (the first three) keeps its handedness with an even number of flips; an odd one needs an odd number.
+                    if ((o < 3) != (flips % 2 == 0)) continue;
+                    if (o == 0 && signs == 0) continue;
+                    int[] order = orders[o];
+                    int s = signs;
+                    yield return c =>
+                    {
+                        int[] axes = { c.Layer, c.Row, c.Column };
+                        int Axis(int i) => ((s >> i) & 1) == 1 ? -axes[order[i]] : axes[order[i]];
+                        return new MaskCell(Axis(0), Axis(1), Axis(2), c.Symbol);
+                    };
+                }
+        }
+
+        /// <summary>
+        /// What ->shapes() looks through, as layers of rows of cells: a list of values is one row, a grid one layer, a
+        /// 3D list its layers. Rows may differ in length.
+        /// </summary>
+        private sealed class Cells
+        {
+            private readonly List<List<List<object>>> layers;
+
+            private Cells(List<List<List<object>>> layers, int dimensions)
+            {
+                this.layers = layers;
+                Dimensions = dimensions;
+            }
+
+            public int Dimensions { get; }
+            public int Layers => layers.Count;
+            public int Rows(int layer) => layers[layer].Count;
+            public int Width(int layer) => layers[layer].Select(r => r.Count).DefaultIfEmpty(0).Max();
+
+            public bool TryGet(int layer, int row, int column, out object value)
+            {
+                value = null;
+                if (layer < 0 || layer >= layers.Count || row < 0 || row >= layers[layer].Count || column < 0 || column >= layers[layer][row].Count) return false;
+                value = layers[layer][row][column];
+                return true;
+            }
+
+            public static Cells Of(CallContext call, List<object> items)
+            {
+                List<object> List(object value) => Values.Unwrap(value) as List<object>;
+                if (items.Count == 0 || List(items[0]) == null)
+                {
+                    if (items.Any(i => List(i) != null)) throw Mixed(call);
+                    return new Cells(new() { new() { items.Select(Values.Unwrap).ToList() } }, 1);
+                }
+                List<object> firstRow = List(items[0]);
+                bool cube = firstRow.Count > 0 && List(firstRow[0]) != null;
+                var layers = new List<List<List<object>>>();
+                foreach (object item in items)
+                {
+                    List<object> rows = List(item) ?? throw Mixed(call);
+                    if (!cube)
+                    {
+                        if (rows.Any(c => List(c) != null)) throw Mixed(call);
+                        continue;
+                    }
+                    layers.Add(rows.Select(r => (List(r) ?? throw Mixed(call)).Select(Values.Unwrap).ToList()).ToList());
+                }
+                if (!cube) layers.Add(items.Select(r => List(r).Select(Values.Unwrap).ToList()).ToList());
+                return new Cells(layers, cube ? 3 : 2);
+            }
+
+            private static KScriptException Mixed(CallContext call) => call.Error(MaskContract.MixedInput, ErrorTypes.Argument);
         }
 
         /// <summary>A cell fits a symbol that is a value equal to it, a regex it matches, or a fn(cell) that is true for it.</summary>
         private static bool SymbolMatches(CallContext call, object meaning, object cell) => Values.Unwrap(meaning) switch
         {
+            AnySymbol => true,
             RegexValue regex => regex.Regex.IsMatch(Values.ToStr(cell)),
             ICallable check => Values.Truthy(call.Call(check, cell)),
             object value => Values.LooseEquals(cell, value),

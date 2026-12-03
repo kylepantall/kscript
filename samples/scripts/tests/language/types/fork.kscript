@@ -4,5 +4,5 @@ type Fork extends Mask {
     t~t
     ~t~
     ```
-  symbols: { t: /[#@]/, '~': null }
+  symbols: { t: /[#@]/, '~': any }
 }

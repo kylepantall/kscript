@@ -1,0 +1,277 @@
+using KScript.Language.Features;
+using KScript.Syntax;
+
+namespace KScript.Language.Tests.Editor
+{
+    /// <summary>
+    /// Masks as VS Code shows them, from the masks plan (docs/language.md, "Masks"): declaring one (a layout, symbols only
+    /// for the characters that aren't themselves, any for cells that aren't part of the shape, layers split by a blank
+    /// line) and using one (<c>$input-&gt;shapes(Tree, rotated)</c> on text, a list, a grid or a 3D list). Each case runs
+    /// at the caret it marks, in every spacing and indentation it lists.
+    /// </summary>
+    public static class MaskScenarios
+    {
+        private const string File = "lib/scratch.kscript";
+
+        /// <summary>The ways the space inside a call's brackets is written.</summary>
+        private static readonly (string Name, string Open, string Close)[] Spacings =
+        {
+            ("tight", "(", ")"), ("spaced", "( ", " )"), ("wide", "(   ", "   )"), ("tab", "(\t", "\t)"),
+        };
+
+        /// <summary>The ways a member's or a key's colon is written.</summary>
+        private static readonly (string Name, string Colon)[] Colons =
+        {
+            ("tight", ":"), ("spaced", ": "), ("wide", ":   "), ("space-before", " : "), ("tab", ":\t"),
+        };
+
+        /// <summary>The ways the inside of a map's braces is written.</summary>
+        private static readonly (string Name, string Open, string Close)[] Braces =
+        {
+            ("tight", "{", "}"), ("spaced", "{ ", " }"), ("wide", "{   ", "   }"), ("lines", "{\n        ", "\n    }"), ("tab", "{\t", "\t}"),
+        };
+
+        private const string Layout = "type Tree extends Mask {\n    layout: ```text\n        #.#\n        ...\n        #.#\n    ```\n";
+
+        /// <summary>Kyle's Tree with <paramref name="symbols"/> written after its layout.</summary>
+        private static string Tree(string symbols) => Layout + "    symbols: " + symbols + "\n}\n";
+
+        private static readonly string Filled = Tree("{ '.': any }");
+
+        private const string Text = "$orchard = ```text\n  #.#.#\n  .#...\n  #.#.#\n  ```\n";
+
+        private const string Step = "type Step extends Mask {\n    layout: ```text\n        #.\n\n        ##\n    ```\n    symbols: { '.': any }\n}\n";
+
+        private const string Plain = "type Plain {\n    layout: string = '#'\n}\n";
+
+        private static EditorScenario At(string id, string text, EditorCheck check) => new EditorScenario(id, File, null, text, check);
+
+        /// <summary>Each caret position in <paramref name="text"/> marked with |, as a separate case.</summary>
+        private static IEnumerable<(int Index, string Text)> Carets(string text)
+        {
+            string[] parts = text.Split('|');
+            for (int i = 1; i < parts.Length; i++)
+                yield return (i, string.Concat(parts.Take(i)) + "‸" + string.Concat(parts.Skip(i)));
+        }
+
+        /// <summary>The fix, applied: the document's text after its changes.</summary>
+        private static EditorCheck FixWrites(string title, string expected) => c =>
+        {
+            QuickFix fix = c.Analysis.Diagnostics.SelectMany(d => d.Fixes ?? Array.Empty<QuickFix>()).FirstOrDefault(f => f.Title == title);
+            if (fix == null) return $"no '{title}' fix, got {c.DescribeDiagnostics()}";
+            string text = c.Text;
+            foreach (TextChange change in fix.Changes.OrderByDescending(ch => ch.Span.Start))
+                text = text.Substring(0, change.Span.Start) + change.NewText + text.Substring(change.Span.End);
+            return text.Contains(expected, StringComparison.Ordinal) ? null : $"the fix wrote: {text}";
+        };
+
+        public static IEnumerable<EditorScenario> All() =>
+            Declaring().Concat(Checks()).Concat(Hovers()).Concat(Completion()).Concat(Colours()).Concat(Using()).Concat(Parameters());
+
+        /// <summary>
+        /// Kyle's Tree in every indentation, gap and fence placement, with symbols left out, empty or saying any: none of
+        /// it is a problem, as every character matches itself unless symbols says otherwise.
+        /// </summary>
+        private static IEnumerable<EditorScenario> Declaring()
+        {
+            var indents = new[] { ("two", "  "), ("four", "    "), ("tab", "\t") };
+            var gaps = new[] { ("no-gap", ""), ("gap", "\n"), ("two-gaps", "\n\n") };
+            var fences = new[] { ("fence-less", false), ("fence-level", true) };
+            foreach ((string indentName, string i) in indents)
+            foreach ((string gapName, string gap) in gaps)
+            foreach ((string fenceName, bool level) in fences)
+            {
+                string content = level ? i + i : i + i + i;
+                string fence = level ? i + i : i;
+                string Written(string symbols, string colon = ": ") =>
+                    $"type Tree extends Mask {{\n{i}layout{colon}```text\n{content}#.#\n{content}...\n{content}#.#\n{fence}```\n"
+                    + (symbols == null ? string.Empty : $"{gap}{i}symbols{colon}{symbols.Replace("{i}", i)}\n") + "}\n";
+                string id = $"{indentName}-{gapName}-{fenceName}";
+                yield return At($"mask-declare-layout-only-{id}", Written(null), Expect.ReportsNothing());
+                foreach ((string emptyName, string empty) in new[] { ("inline", "{}"), ("spaced", "{ }"), ("lines", "{\n\n{i}}") })
+                    yield return At($"mask-declare-empty-symbols-{emptyName}-{id}", Written(empty), Expect.ReportsNothing());
+                foreach ((string colonName, string colon) in Colons)
+                    yield return At($"mask-declare-any-{colonName}-{id}", Written($"{{ '.'{colon}any }}", colon), Expect.ReportsNothing());
+            }
+            yield return At("mask-declare-quoted-layout", "type Pair extends Mask {\n    layout: 'tt'\n    symbols: { t: '#' }\n}\n", Expect.ReportsNothing());
+            yield return At("mask-declare-layers", Step, Expect.ReportsNothing());
+            yield return At("mask-declare-method", Filled.Replace("\n}\n", "\n\n    fn size(): int => 4\n}\n"), Expect.ReportsNoErrors());
+            yield return At("mask-declare-needs-layout", "type Tree extends M‸ask {\n}\n",
+                Expect.All(Expect.Reports("KS3005", DiagnosticSeverity.Error, "Tree extends Mask, so it needs a layout"), Expect.ReportsCount(1)));
+        }
+
+        /// <summary>What the editor says about a mask written wrong, with the fix that puts it right.</summary>
+        private static IEnumerable<EditorScenario> Checks()
+        {
+            // = is the old way to write a member.
+            foreach ((string name, string spacing) in new[] { ("tight", "="), ("spaced", " = "), ("wide", "   =   ") })
+            {
+                yield return At($"mask-check-layout-equals-{name}", Filled.Replace("layout: ", "layout" + spacing), Expect.All(
+                    Expect.Reports("KS3004", DiagnosticSeverity.Error, "Write layout: with a colon."), Expect.ReportsCount(1),
+                    FixWrites("Write layout:", "    layout: ```text\n")));
+                yield return At($"mask-check-symbols-equals-{name}", Filled.Replace("symbols: ", "symbols" + spacing), Expect.All(
+                    Expect.Reports("KS3004", DiagnosticSeverity.Error, "Write symbols: with a colon."), Expect.ReportsCount(1),
+                    FixWrites("Write symbols:", "    symbols: { '.': any }")));
+            }
+            foreach ((string name, string open, string close) in Braces)
+            {
+                yield return At($"mask-check-null-{name}", Tree(open + "'.': null" + close), Expect.All(
+                    Expect.Reports("KS3004", DiagnosticSeverity.Error, "null was renamed to any"), Expect.ReportsCount(1),
+                    FixWrites("Write any", "'.': any")));
+                yield return At($"mask-check-itself-last-{name}", Tree(open + "'#': '#'" + close), Expect.All(
+                    Expect.Reports("KS6025", DiagnosticSeverity.Warning, "'#' already matches '#'."), Expect.ReportsCount(1),
+                    FixWrites("Remove symbols", "    ```\n}\n")));
+                yield return At($"mask-check-itself-{name}", Tree(open + "'#': '#', '.': any" + close), Expect.All(
+                    Expect.Reports("KS6025", DiagnosticSeverity.Warning, "'#' already matches '#'."), Expect.ReportsCount(1),
+                    FixWrites("Remove '#'", "symbols: " + open + "'.': any" + close)));
+                yield return At($"mask-check-unused-{name}", Tree(open + "'.': any, 'x': any" + close), Expect.All(
+                    Expect.Reports("KS6026", DiagnosticSeverity.Warning, "The layout has no 'x'."), Expect.ReportsCount(1),
+                    FixWrites("Remove 'x'", "symbols: " + open + "'.': any" + close)));
+                yield return At($"mask-check-twice-{name}", Tree(open + "'.': any, '.': '#'" + close), Expect.All(
+                    Expect.Reports("KS4004", DiagnosticSeverity.Error, "'.' is listed twice."), Expect.ReportsCount(1)));
+                yield return At($"mask-check-long-key-{name}", Tree(open + "'.': any, 'ab': any" + close), Expect.All(
+                    Expect.Reports("KS3006", DiagnosticSeverity.Error, "A symbol is one character"), Expect.ReportsCount(1)));
+            }
+            yield return At("mask-check-other-field", Filled.Replace("\n}\n", "\n    size: int\n}\n"), Expect.All(
+                Expect.Reports("KS3007", DiagnosticSeverity.Error, "A mask holds only layout, symbols and methods."), Expect.ReportsCount(1)));
+            yield return At("mask-check-empty-layout", "type Tree extends Mask {\n    layout: ```text\n    ```\n}\n", Expect.All(
+                Expect.Reports("KS3006", DiagnosticSeverity.Error, "The layout is empty."), Expect.ReportsCount(1)));
+            yield return At("mask-check-layout-not-text", "type Tree extends Mask {\n    layout: 4\n}\n", Expect.All(
+                Expect.Reports("KS5005", DiagnosticSeverity.Error, "layout is a text block"), Expect.ReportsCount(1)));
+            yield return At("mask-check-all-any", Tree("{ '#': any, '.': any }"), Expect.All(
+                Expect.Reports("KS3006", DiagnosticSeverity.Error, "Every character of Tree's layout is any"), Expect.ReportsCount(1)));
+            yield return At("mask-check-tab", Filled.Replace("        ...\n", "        .\t.\n"), Expect.All(
+                Expect.Reports("KS3006", DiagnosticSeverity.Error, "A tab is not a cell."), Expect.ReportsCount(1)));
+            yield return At("mask-check-short-layer", Step.Replace("        ##\n", "        ##\n        ##\n"), Expect.All(
+                Expect.Reports("KS3006", DiagnosticSeverity.Error, "Layer 2 has 2 rows and layer 1 has 1."), Expect.ReportsCount(1)));
+            yield return At("mask-check-symbols-not-map", Tree("'#'"), Expect.All(
+                Expect.Reports("KS5005", DiagnosticSeverity.Error, "A mask's symbols is a map"), Expect.ReportsCount(1)));
+            // any is a word only a mask's symbols know.
+            yield return At("mask-check-any-elsewhere", "$value = an‸y\necho $value\n", Expect.Reports("KS2004", DiagnosticSeverity.Error, "'any' isn't a value."));
+        }
+
+        /// <summary>Hovers on the parts of a mask, at every caret position of the word or character.</summary>
+        private static IEnumerable<EditorScenario> Hovers()
+        {
+            foreach ((int at, string text) in Carets(Filled.Replace("    layout:", "    |l|a|y|o|u|t|:")))
+                yield return At($"mask-hover-layout-{at}", text, Expect.All(Expect.Hovers("Tree.layout: string"), Expect.Hovers("A blank line starts the next layer.")));
+            foreach ((int at, string text) in Carets(Filled.Replace("    symbols:", "    |s|y|m|b|o|l|s|:")))
+                yield return At($"mask-hover-symbols-{at}", text, Expect.All(Expect.Hovers("Tree.symbols: map"), Expect.Hovers("What a layout character matches, when it is not itself")));
+            yield return At("mask-hover-itself", Filled.Replace("        #.#\n        ...", "        ‸#.#\n        ..."),
+                Expect.All(Expect.Hovers("row 1, column 1"), Expect.Hovers("'#' matches a cell holding '#'."), Expect.Hovers("Used 4 times.")));
+            yield return At("mask-hover-any", Filled.Replace("        ...", "        .‸.."),
+                Expect.All(Expect.Hovers("row 2, column 2"), Expect.Hovers("'.' is any: not part of the shape."), Expect.Hovers("Used 5 times.")));
+            yield return At("mask-hover-layer", Step.Replace("        ##\n", "        #‸#\n"), Expect.All(Expect.Hovers("layer 2, row 1, column 2")));
+            foreach ((int at, string text) in Carets(Filled.Replace("'.': any", "|'|.|'|: any")))
+                yield return At($"mask-hover-symbol-key-{at}", text, Expect.All(Expect.Hovers("symbol '.'"), Expect.Hovers("The layout uses it 5 times.")));
+            yield return At("mask-hover-symbol-regex", Tree("{ '‸#': /[#@]/, '.': any }"), Expect.Hovers("whose text fits `/[#@]/`"));
+            yield return At("mask-hover-symbol-fn", Tree("{ '‸#': fn(cell) => $cell == '#', '.': any }"), Expect.Hovers("when `fn(cell) => $cell == '#'` gives true"));
+            yield return At("mask-hover-symbol-unused", Tree("{ '.': any, 'x': any }").Replace("'x'", "'‸x'"), Expect.Hovers("The layout has no 'x'."));
+            yield return At("mask-hover-contract", Filled.Replace("extends Mask", "extends Ma‸sk"), Expect.Hovers("A shape you draw, for ->shapes()"));
+        }
+
+        /// <summary>Completion inside a mask: the keys of symbols, the layout and symbols lines, and Mask after extends.</summary>
+        private static IEnumerable<EditorScenario> Completion()
+        {
+            foreach ((string spacing, string open, string close) in Braces)
+            {
+                yield return At($"mask-keys-empty-{spacing}", Tree(open + "‸" + close), Expect.All(
+                    Expect.ShowsFirst(null, "'#'", "'.'"), Expect.EnterWrites(null, "'.'", "'.': ${1:any}")));
+                yield return At($"mask-keys-after-one-{spacing}", Tree(open + "'.': any, ‸" + close), Expect.ShowsOnly(" ", "'#'"));
+                yield return At($"mask-keys-before-one-{spacing}", Tree(open + "‸, '.': any" + close), Expect.ShowsOnly(null, "'#'"));
+                yield return At($"mask-keys-quote-typed-{spacing}", Tree(open + "'‸'" + close), Expect.ShowsFirst("'", "'#'", "'.'"));
+                yield return At($"mask-keys-all-written-{spacing}", Tree(open + "'#': /#/, '.': any, ‸" + close), Expect.ShowsNothingAfterTyping(" "));
+                yield return At($"mask-keys-not-in-value-{spacing}", Tree(open + "'.': ‸" + close), Expect.CompletesNone("'#'", "'.'"));
+            }
+            yield return At("mask-keys-quote-closed-by-editor", Tree("{ '‸' }"), Expect.EnterWrites("'", "'.'", "'.': ${1:any}"));
+
+            foreach ((int at, string text) in Carets("type Tree extends Mask {\n    |l|a|y|\n}\n"))
+                yield return At($"mask-line-layout-{at}", text, Expect.All(Expect.ShowsAfterTyping(null, "layout"),
+                    Expect.EnterWrites(null, "layout", "layout: ```text\n\t${1:#.#}\n```")));
+            foreach ((int at, string text) in Carets(Layout + "    |s|y|m|\n}\n"))
+                yield return At($"mask-line-symbols-{at}", text, Expect.All(Expect.ShowsAfterTyping(null, "symbols"), Expect.CompletesNone("layout"),
+                    Expect.EnterWrites(null, "symbols", "symbols: { '${1:.}': ${2:any} }")));
+            yield return At("mask-line-no-symbols-without-layout", "type Tree extends Mask {\n    ‸\n}\n", Expect.CompletesNone("symbols"));
+            yield return At("mask-line-no-symbols-twice", Filled.Replace("\n}\n", "\n    ‸\n}\n"), Expect.CompletesNone("symbols", "layout"));
+            yield return At("mask-line-not-in-plain-type", "type Tree {\n    ‸\n}\n", Expect.CompletesNone("layout", "symbols"));
+            foreach ((int at, string text) in Carets("type Tree extends |M|a|s|\n"))
+                yield return At($"mask-extends-offers-mask-{at}", text, Expect.ShowsAfterTyping(null, "Mask"));
+            yield return At("mask-extends-after-space", "type Tree extends ‸", Expect.ShowsAfterTyping(" ", "Mask", "Component"));
+        }
+
+        /// <summary>The layout is coloured by what each character matches; any cells are dimmed.</summary>
+        private static IEnumerable<EditorScenario> Colours()
+        {
+            yield return At("mask-colours-itself", Filled.Replace("        #.#\n        ...", "        ‸#.#\n        ..."), Expect.Colours("#", SemanticTokenType.String));
+            yield return At("mask-colours-any", Filled.Replace("        ...", "        ‸..."), Expect.Colours(".", SemanticTokenType.Comment));
+            yield return At("mask-colours-regex", Tree("{ '#': /[#@]/, '.': any }").Replace("        #.#\n        ...", "        ‸#.#\n        ..."), Expect.Colours("#", SemanticTokenType.Regexp));
+            yield return At("mask-colours-no-overlap", Filled, Expect.TokensDoNotOverlap());
+            yield return At("mask-colours-contract", Filled.Replace("extends Mask", "extends ‸Mask"), Expect.Colours("Mask", SemanticTokenType.Type));
+        }
+
+        /// <summary>
+        /// <c>-&gt;shapes(Tree, rotated)</c> on text, a grid, a list and a 3D list: the mask goes first, like: and the
+        /// built-in shapes' arguments are errors with fixes, and the matches' fields follow the input.
+        /// </summary>
+        private static IEnumerable<EditorScenario> Using()
+        {
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                yield return At($"mask-use-text-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tr‸ee, rotated{close}->count()\n", Expect.ReportsNothing());
+                yield return At($"mask-use-grid-{spacing}", Filled + Text + $"echo $orchard->grid()->shapes{open}Tr‸ee{close}->count()\n", Expect.ReportsNothing());
+                yield return At($"mask-use-list-{spacing}", Filled + Text + $"echo $orchard->shapes{open}[Tr‸ee]{close}->count()\n", Expect.ReportsNothing());
+                yield return At($"mask-use-with-shape-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree, square, of: '#'‸{close}->count()\n", Expect.ReportsNothing());
+                yield return At($"mask-use-like-{spacing}", Filled + Text + $"echo $orchard->shapes{open}li‸ke: Tree, rotated{close}\n", Expect.All(
+                    Expect.Reports("KS3004", DiagnosticSeverity.Error, "like: was removed. Write the mask first: ->shapes(Tree)"), Expect.ReportsCount(1),
+                    FixWrites("Write ->shapes(Tree)", $"$orchard->shapes{open}Tree, rotated{close}")));
+                yield return At($"mask-use-like-after-{spacing}", Filled + Text + $"echo $orchard->shapes{open}rotated, li‸ke: Tree{close}\n",
+                    FixWrites("Write ->shapes(Tree)", $"$orchard->shapes{open}Tree, rotated{close}"));
+                foreach (string extra in new[] { "of: '#'", "size: 2", "radius: 1", "distance: steps" })
+                {
+                    string name = extra.Substring(0, extra.IndexOf(':'));
+                    yield return At($"mask-use-{name}-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree, {extra}‸{close}\n", Expect.All(
+                        Expect.Reports("KS5007", DiagnosticSeverity.Error, $"{name}: is for the built-in shapes. Tree's own characters say what it matches."),
+                        FixWrites($"Remove {name}:", $"$orchard->shapes{open}Tree{close}")));
+                }
+                yield return At($"mask-use-plain-{spacing}", Plain + Text + $"echo $orchard->shapes{open}Pla‸in{close}\n", Expect.All(
+                    Expect.Reports("KS5005", DiagnosticSeverity.Error, "->shapes() takes a mask, a type that extends Mask"),
+                    FixWrites("Make Plain extend Mask", "type Plain extends Mask {\n")));
+                yield return At($"mask-use-plain-in-list-{spacing}", Plain + Text + $"echo $orchard->shapes{open}[Pla‸in]{close}\n",
+                    Expect.Reports("KS5005", DiagnosticSeverity.Error, "->shapes() takes a mask"));
+                yield return At($"mask-use-empty-list-{spacing}", Text + $"echo $orchard->shapes{open}[‸]{close}\n",
+                    Expect.Reports("KS5009", DiagnosticSeverity.Error, "Name at least one mask"));
+                yield return At($"mask-use-made-{spacing}", Tree("{ '.': any }") + Text + $"echo $orchard->shapes{open}Tree(symbols: {{ '#': /[#@]/, '.': an‸y }}){close}\n", Expect.ReportsNothing());
+                yield return At($"mask-use-point-fields-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree{close}->first().points->first().‸\n",
+                    Expect.ShowsAfterTyping(".", "row", "column", "value", "symbol"));
+                yield return At($"mask-use-no-layer-flat-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree{close}->first().points->first().‸\n",
+                    Expect.CompletesNone("layer"));
+                yield return At($"mask-use-layer-from-mask-{spacing}", Step + Text + $"echo $orchard->shapes{open}Step{close}->first().points->first().‸\n",
+                    Expect.ShowsAfterTyping(".", "layer", "row", "column", "value", "symbol"));
+                yield return At($"mask-use-layer-from-cube-{spacing}", Filled + $"$cube = [[['#']]]\necho $cube->shapes{open}Tree{close}->first().points->first().‸\n",
+                    Expect.ShowsAfterTyping(".", "layer", "row", "column"));
+                yield return At($"mask-use-match-fields-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree{close}->first().‸\n", Expect.ShowsAfterTyping(".", "kind", "points"));
+            }
+        }
+
+        /// <summary>Mask as a type: a parameter takes any type that extends Mask, Mask[] a list of them.</summary>
+        private static IEnumerable<EditorScenario> Parameters()
+        {
+            string Counting(string colon, string type, string call) => Filled + Plain
+                + $"fn count_in(input: string, shape{colon}{type}): int => $input->shapes($shape)->count()\necho {call}\n";
+            foreach ((string colonName, string colon) in Colons)
+            {
+                yield return At($"mask-param-type-{colonName}", Counting(colon, "Mask", "@count_in('#', Tree)"), Expect.ReportsNoErrors());
+                yield return At($"mask-param-made-{colonName}", Counting(colon, "Mask", "@count_in('#', Tree(symbols: { '.': any }))"), Expect.ReportsNoErrors());
+                yield return At($"mask-param-list-{colonName}", Counting(colon, "Mask[]", "@count_in('#', [Tree])"), Expect.ReportsNoErrors());
+                yield return At($"mask-param-plain-{colonName}", Counting(colon, "Mask", "@count_in('#', Pla‸in)"), Expect.All(
+                    Expect.Reports("KS5005", DiagnosticSeverity.Error, "The 'shape' argument takes a mask, a type that extends Mask"),
+                    FixWrites("Make Plain extend Mask", "type Plain extends Mask {\n")));
+                foreach ((int at, string text) in Carets($"fn count_in(shape{colon}|M|a|s|): int => 1\n"))
+                    yield return At($"mask-param-completes-{colonName}-{at}", text, Expect.ShowsAfterTyping(null, "Mask"));
+                foreach ((int at, string text) in Carets($"fn count_in(shape{colon}|M|a|s|k|): int => 1\n"))
+                    yield return At($"mask-param-hover-{colonName}-{at}", text, Expect.Hovers("takes any type that extends Mask"));
+            }
+            yield return At("mask-hint-quoted-keys", "$symbols = { '#': '#', '.': 1 }\necho $sym‸bols\n", Expect.Hovers("{ '#': string, '.': number }"));
+        }
+    }
+}

@@ -367,22 +367,20 @@ namespace KScript.Language.Features
         }
 
         /// <summary>
-        /// A mask's layout is a picture, so each of its characters is coloured by what symbols says it matches: a value
-        /// like text, a regex like a regex, a fn(cell) like a function, and null (anything) like the null keyword. A
-        /// character symbols doesn't list stays plain, under its error.
+        /// A mask's layout is a picture, so each of its characters is coloured by what it matches: itself or a value like
+        /// text, a regex like a regex, a fn(cell) like a function, and any (not part of the shape) dimmed like a comment.
         /// </summary>
         private static void AddMaskLayoutTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
         {
             if (analysis.Markup.Syntax != SourceSyntax.Code) return;
             foreach (MarkupElement type in analysis.Markup.DescendantElements().Where(e => e.Name == "type"))
             {
-                if (MaskDeclaration.Read(type, analysis.Source.Text) is not { Symbols: not null } mask) continue;
+                if (MaskDeclaration.Read(type) is not MaskDeclaration mask) continue;
                 foreach (MaskDeclaration.Cell cell in mask.Cells)
                 {
-                    if (!mask.Symbols.TryGetValue(cell.Symbol, out MaskDeclaration.Symbol symbol)) continue;
-                    SemanticTokenType colour = symbol.Meaning switch
+                    SemanticTokenType colour = mask.MeaningOf(cell.Symbol) switch
                     {
-                        MaskDeclaration.Meaning.Anything => SemanticTokenType.Keyword,
+                        MaskDeclaration.Meaning.Anything or MaskDeclaration.Meaning.Null => SemanticTokenType.Comment,
                         MaskDeclaration.Meaning.Regex => SemanticTokenType.Regexp,
                         MaskDeclaration.Meaning.Test => SemanticTokenType.Function,
                         _ => SemanticTokenType.String,

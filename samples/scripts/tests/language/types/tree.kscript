@@ -1,5 +1,5 @@
-/// Four trees at the corners of a square, anything between, written the short
-/// way: no types, and the closing ``` less indented than the picture.
+/// Four trees at the corners of a square, anything between, written in four
+/// spaces with the closing ``` less indented than the picture.
 // kscript-fmt-ignore: kept as written in four spaces, to test that form
 type Tree extends Mask {
     layout: ```text
@@ -9,7 +9,6 @@ type Tree extends Mask {
     ```
 
     symbols: {
-        '#': '#',
-        '.': null
+        '.': any
     }
 }

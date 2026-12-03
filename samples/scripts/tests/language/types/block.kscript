@@ -4,5 +4,4 @@ type Block extends Mask {
     ##
     ##
     ```
-  symbols: { '#': '#' }
 }

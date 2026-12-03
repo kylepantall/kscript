@@ -10,14 +10,17 @@ namespace KScript.Syntax.Text
     /// </summary>
     public static class MaskLayout
     {
-        /// <summary>The layout's layers, each a list of lines, each line its characters.</summary>
-        public static List<List<string[]>> Layers(string layout)
+        /// <summary>
+        /// The layout's layers, each a list of lines, each line its characters. <paramref name="keepIndentation"/> keeps
+        /// the indentation the lines share, for text being searched rather than a picture.
+        /// </summary>
+        public static List<List<string[]>> Layers(string layout, bool keepIndentation = false)
         {
             List<string> lines = layout.Replace("\r\n", "\n").Split('\n').ToList();
             // Blank lines at either end aren't part of the picture.
             while (lines.Count > 0 && lines[0].Trim().Length == 0) lines.RemoveAt(0);
             while (lines.Count > 0 && lines[^1].Trim().Length == 0) lines.RemoveAt(lines.Count - 1);
-            int shared = Shared(lines);
+            int shared = keepIndentation ? 0 : Shared(lines);
             var layers = new List<List<string[]>>();
             var layer = new List<string[]>();
             foreach (string line in lines)
