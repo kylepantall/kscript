@@ -237,4 +237,123 @@ public sealed class DocsExportTests : IDisposable
             Assert.Contains($"{option} goes with --export-to", error.ToString());
         }
     }
+
+    [Fact]
+    public void A_published_copy_has_no_playground_edit_links_or_notes_about_the_export()
+    {
+        string folder = NewFolder();
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, DocsCommand.Run(new[] { "--export-to", folder, "--published" }, output, error));
+        Assert.Equal(string.Empty, error.ToString());
+
+        Assert.False(File.Exists(Path.Combine(folder, "playground.html")));
+        foreach (string page in Directory.GetFiles(folder, "*.html", SearchOption.AllDirectories))
+        {
+            string html = File.ReadAllText(page);
+            Assert.DoesNotContain("Edit this page on GitHub</a>", html);
+            Assert.DoesNotContain("playground.html", html);
+            Assert.DoesNotContain("written by <code>kscript docs --export-to</code>", html);
+        }
+        string home = File.ReadAllText(Path.Combine(folder, "index.html"));
+        Assert.Contains("run it with <code>kscript</code>", home);
+        Assert.DoesNotContain(">Playground<", home);
+        Assert.DoesNotContain("playground", File.ReadAllText(Path.Combine(folder, "assets", "search.js")));
+
+        // The served docs and a plain export keep them.
+        Assert.Contains("Edit this page on GitHub", File.ReadAllText(Path.Combine(Folder, "guide", "language.html")));
+        Assert.True(File.Exists(Path.Combine(Folder, "playground.html")));
+    }
+
+    [Fact]
+    public void Hide_leaves_out_pages_paths_and_entries_with_every_link_to_them()
+    {
+        string folder = NewFolder();
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, DocsCommand.Run(new[] { "--export-to", folder, "--hide", "guide/roadmap, /reference/methods/*,/reference/ai#cmd-chat,edit-links" }, output, error));
+        Assert.Equal(string.Empty, error.ToString());
+
+        Assert.False(File.Exists(Path.Combine(folder, "guide", "roadmap.html")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "reference", "methods")));
+        Assert.True(File.Exists(Path.Combine(folder, "playground.html")));
+        string ai = File.ReadAllText(Path.Combine(folder, "reference", "ai.html"));
+        Assert.DoesNotContain("id=\"cmd-chat\"", ai);
+        Assert.Contains("id=\"el-llm\"", ai);
+        Assert.DoesNotContain("Roadmap", File.ReadAllText(Path.Combine(folder, "guide.html")));
+        foreach (string page in Directory.GetFiles(folder, "*.html", SearchOption.AllDirectories))
+        {
+            string html = File.ReadAllText(page);
+            Assert.DoesNotContain("roadmap.html", html);
+            Assert.DoesNotContain("href=\"reference/methods/", html.Replace("../", string.Empty));
+            Assert.DoesNotContain("#cmd-chat\"", html);
+            Assert.DoesNotContain("Edit this page on GitHub</a>", html);
+        }
+        string search = File.ReadAllText(Path.Combine(folder, "assets", "search.js"));
+        Assert.DoesNotContain("roadmap", search);
+        Assert.DoesNotContain("#cmd-chat", search);
+    }
+
+    [Fact]
+    public void A_config_file_replaces_pages_adds_content_and_copies_files()
+    {
+        string config = NewFolder();
+        Directory.CreateDirectory(Path.Combine(config, "files", "illustrations"));
+        File.WriteAllText(Path.Combine(config, "files", "illustrations", "flow.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+        File.WriteAllText(Path.Combine(config, "install.md"), "# Install\n\nDownload it from our site.\n");
+        File.WriteAllText(Path.Combine(config, "hero.md"), "![How a script runs](/illustrations/flow.svg)\n\n## Before you start\n\nRead this.\n");
+        File.WriteAllText(Path.Combine(config, "end.md"), "Questions? Ask us.\n");
+        File.WriteAllText(Path.Combine(config, "docs.json"), """
+            { "published": true, "hide": ["/guide/roadmap"], "pages": { "/guide/install": "install.md" },
+              "before": { "/guide/language": "hero.md" }, "after": { "/": "end.md" }, "files": "files",
+              "stylesheet": "/assets/site.css", "syntax": "xml" }
+            """);
+        string folder = NewFolder();
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, DocsCommand.Run(new[] { "--export-to", folder, "--config", Path.Combine(config, "docs.json") }, output, error));
+        Assert.Equal(string.Empty, error.ToString());
+
+        Assert.False(File.Exists(Path.Combine(folder, "playground.html")));
+        Assert.False(File.Exists(Path.Combine(folder, "guide", "roadmap.html")));
+        Assert.True(File.Exists(Path.Combine(folder, "illustrations", "flow.svg")));
+        string install = File.ReadAllText(Path.Combine(folder, "guide", "install.html"));
+        Assert.Contains("Download it from our site.", install);
+        Assert.DoesNotContain("kscript update", install);
+        string language = File.ReadAllText(Path.Combine(folder, "guide", "language.html"));
+        Assert.Contains("<img src=\"../illustrations/flow.svg\" alt=\"How a script runs\"", language);
+        Assert.Contains("href=\"#before-you-start\">Before you start</a>", language);
+        Assert.True(language.IndexOf("Before you start", StringComparison.Ordinal) > language.IndexOf("</h1>", StringComparison.Ordinal));
+        string home = File.ReadAllText(Path.Combine(folder, "index.html"));
+        Assert.Contains("Questions? Ask us.", home);
+        Assert.Contains("data-format=\"xml\"", home);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"/assets/site.css\"></head>", home);
+    }
+
+    [Fact]
+    public void Export_settings_that_match_nothing_write_nothing()
+    {
+        string folder = NewFolder();
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(2, DocsCommand.Run(new[] { "--export-to", folder, "--hide", "/guide/nope,/reference/ai#nope" }, output, error));
+        Assert.Contains("The docs have no /guide/nope, /reference/ai#nope", error.ToString());
+        Assert.False(Directory.Exists(folder));
+
+        string config = Path.Combine(NewFolder(), "docs.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(config));
+        File.WriteAllText(config, "{ \"hidden\": [] }");
+        Assert.Equal(2, DocsCommand.Run(new[] { "--export-to", folder, "--config", config }, output, error));
+        Assert.Contains("\"hidden\", which isn't a docs export setting", error.ToString());
+        File.WriteAllText(config, "{ \"pages\": { \"/guide/install\": \"missing.md\" } }");
+        Assert.Equal(2, DocsCommand.Run(new[] { "--export-to", folder, "--config", config }, output, error));
+        Assert.Contains("there's no", error.ToString());
+
+        foreach (string option in new[] { "--hide", "--config", "--published" })
+        {
+            error = new StringWriter();
+            Assert.Equal(2, DocsCommand.Run(option == "--published" ? new[] { option } : new[] { option, "x" }, output, error));
+            Assert.Contains($"{option} goes with --export-to", error.ToString());
+        }
+    }
 }

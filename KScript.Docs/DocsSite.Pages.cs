@@ -155,7 +155,7 @@ namespace KScript.Docs
                 if (at < order.Count - 1) sb.Append($"<a class=\"next\" href=\"{order[at + 1].Path}\"><span>Next</span>{Html.H(order[at + 1].Title)}</a>");
                 sb.Append("</nav>");
             }
-            if (page.Source != null) sb.Append($"<p class=\"edit\"><a href=\"{Repository}/blob/master/docs/{page.Source}\">Edit this page on GitHub</a></p>");
+            if (page.Source != null && EditLinks) sb.Append($"<p class=\"edit\"><a href=\"{Repository}/blob/master/docs/{page.Source}\">Edit this page on GitHub</a></p>");
             sb.Append("</main>");
 
             sb.Append("<aside class=\"toc\" aria-label=\"On this page\">");

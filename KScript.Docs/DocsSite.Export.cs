@@ -56,7 +56,7 @@ namespace KScript.Docs
         {
             string body = page.Body;
             if (page.Path == "/playground") body = ExportedPlayground();
-            else if (page.Path == "/") body = body.Replace(TryItIntro, ExportedTryItIntro);
+            else if (page.Path == "/") body = body.Replace(TryItIntro, Published ? PublishedTryItIntro : ExportedTryItIntro);
             int number = 0;
             string slug = PageFile(page.Path).Replace(".html", string.Empty).Replace('/', '-');
             body = TryBox.Replace(body, m => ExamplePlaceholder(m.Groups[1].Value, slug + "-" + ++number));
