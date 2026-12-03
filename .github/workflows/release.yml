@@ -19,7 +19,11 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.rid }})
-    runs-on: ${{ matrix.os }}
+    # Tag builds for macOS run on home-ci-macos (runner-warden: a fresh runner per job in a macOS VM): the Native AOT
+    # compiler peaks at about 6.4 GB, and GitHub's standard macOS runner (3 cores, 7 GB) swaps, taking 3 to 18
+    # minutes against about 4 on Linux. Tag pushes and runs by hand (both need write access) use it; pull requests stay
+    # on GitHub's runners, so code from a pull request never runs on home-ci.
+    runs-on: ${{ matrix.release-runner && github.event_name != 'pull_request' && 'home-ci-macos' || matrix.os }}
     container: ${{ matrix.image }}
     strategy:
       fail-fast: false
@@ -31,8 +35,8 @@ jobs:
           - { rid: linux-arm64, os: ubuntu-24.04-arm, ext: '', image: 'mcr.microsoft.com/dotnet/sdk:8.0-bookworm-slim@sha256:1b955f179b02df4f0eb5fadedaa898cbe44d620a64aab52eec72c8e91d1355b5' }
           # macOS binaries are built on macOS so they get the ad-hoc code signature Apple Silicon requires.
           # The Intel build is cross-compiled on Apple Silicon.
-          - { rid: osx-arm64,   os: macos-latest,     ext: '' }
-          - { rid: osx-x64,     os: macos-latest,     ext: '' }
+          - { rid: osx-arm64,   os: macos-latest,     ext: '', release-runner: true }
+          - { rid: osx-x64,     os: macos-latest,     ext: '', release-runner: true }
           - { rid: win-x64,     os: windows-latest,   ext: '.exe' }
 
     steps:
@@ -280,7 +284,9 @@ jobs:
   verify:
     name: Verify installers (${{ matrix.os }})
     needs: release
-    runs-on: ${{ matrix.os }}
+    # The macOS check runs on home-ci-macos too, so a release never waits for one of GitHub's macOS runners (an account
+    # can run only 5 macOS jobs at once, shared with every pull request).
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && 'home-ci-macos' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
