@@ -1067,6 +1067,101 @@ echo $plot[0][1]   // '.' because row 0 is '#.#' and column 1 is its second char
 echo $plot[1][2]   // '#' because row 1 is '..#' and column 2 is its last character
 ````
 
+#### Going through rows and columns: cells
+
+`->cells()` reads a grid the way you'd read a table. On its own, or with `rows`, it gives every row; with `columns` it gives every column, top to bottom. That is how you loop over a grid in either direction:
+
+````kscript
+$garden = ```text
+#.#
+..#
+```
+
+$plot = $garden->grid()
+
+for row in $plot->cells(rows) {
+  echo $row->join('')
+}
+// '#.#' then '..#' because each row is one line of the picture
+
+for column in $plot->cells(columns) {
+  echo $column->join('')
+}
+// '#.' then '..' then '##' because each column reads one character from every line, top to bottom
+
+echo $plot->cells(columns)->map(fn(column) => $column->count_of('#'))
+// [1, 0, 2] because only the last column has a # in both rows
+````
+
+`row:` picks one row and `column:` one column, each counted from 0, and `-1` is the last. Give both to get the one cell where they meet:
+
+````kscript
+$garden = ```text
+#.#
+..#
+```
+
+$plot = $garden->grid()
+echo $plot->cells(row: 0)              // ['#', '.', '#'] because row 0 is the top line
+echo $plot->cells(column: -1)          // ['#', '#'] because -1 is the last column, and both lines end in #
+echo $plot->cells(row: 1, column: 0)   // '.' because row 1 is '..#' and column 0 is its first character
+````
+
+Lines can be different lengths, as in a ragged map. A column then skips the rows too short to reach it, so nothing is made up to fill the gap:
+
+````kscript
+$steps = ```text
+#.#
+#
+```
+
+echo $steps->grid()->cells(columns)
+// [['#', '#'], ['.'], ['#']] because the second line only reaches column 0
+````
+
+`->cells()` works on any list of lists, not only a grid: `[[1, 2], [3, 4]]->cells(columns)` is `[[1, 3], [2, 4]]`, which turns rows into columns.
+
+#### Finding things in a grid: positions_of
+
+`->positions_of(item)` gives every place an item is in a grid, as points with a `.row` and a `.column`, row by row and left to right. Given a function, it gives the places where the function is true for the cell:
+
+````kscript
+$garden = ```text
+#.#
+..#
+```
+
+$trees = $garden->grid()->positions_of('#')
+// [{ row: 0, column: 0 }, { row: 0, column: 2 }, { row: 1, column: 2 }] because those are the three #s, top line first
+
+echo $trees->contains({ row: 1, column: 2 })   // true because there is a # at row 1, column 2
+echo $trees->contains({ row: 1, column: 0 })   // false because row 1 starts with a .
+````
+
+Points work well with `->combinations(2)`, which gives every pair once with the earlier point first. A function with two parameters gets the pair's two points one by one. This counts the squares whose four corners are all trees, even with other trees between the corners:
+
+````kscript
+$field = ```text
+#.##.
+.....
+.#...
+##.##
+```
+
+$trees = $field->grid()->positions_of('#')
+echo $trees->combinations(2)->count_of(fn(left, right) {
+  // only two trees on the same row can be a square's top corners
+  if $left.row != $right.row {
+    return false
+  }
+  // the gap between them is the square's width, so the bottom corners sit that many rows down
+  $size = $right.column - $left.column
+  return $trees->contains({ row: $left.row + $size, column: $left.column })
+    and $trees->contains({ row: $left.row + $size, column: $right.column })
+})
+// 1 because only the trees at columns 0 and 3 of row 0 have trees 3 rows below both of them
+````
+
 ### Working through sequences
 
 #### Multiplying: product
@@ -1120,6 +1215,23 @@ $pair = $prices->combinations(2)->find(fn(two) => $two->sum() == 65)
 // [40, 25] because 15 + 40, 15 + 25 and 15 + 60 aren't 65, but 40 + 25 is
 ```
 
+A function with one parameter per picked item gets the items one by one, so you can name them instead of reading `$two[0]` and `$two[1]`. This works for any size: picks of 3 fill `fn(first, second, third)`. A function with one parameter still gets the whole pick:
+
+```kscript
+$prices = [15, 40, 25, 60]
+echo $prices->combinations(2)->count_of(fn(cheaper, dearer) => $cheaper + $dearer > 70)
+// 3 because 15 + 60, 40 + 60 and 25 + 60 are over 70, and no other pair is
+
+$sides = [3, 4, 5, 9]
+echo $sides->combinations(3)->count_of(fn(shortest, middle, longest) => $shortest ** 2 + $middle ** 2 == $longest ** 2)
+// 1 because only 3, 4 and 5 make a right-angled triangle: 9 + 16 is 25
+
+echo $sides->combinations(3)->map(fn(three) => $three->sum())
+// [12, 16, 17, 18] because a function with one parameter gets each pick as a list
+```
+
+Because the picked items fill the parameters, such a function doesn't get the index as well: with pairs, `fn(first, second)` is the pair's two items.
+
 #### Every order: permutations
 
 `->permutations(size?)` gives every ordering, where the order does matter, so `['tea', 'milk']` and `['milk', 'tea']` are both there. Without `size` each ordering uses every item:
@@ -1134,18 +1246,6 @@ echo ['tea', 'milk', 'juice']->permutations(2)->count()
 ```
 
 Combinations and permutations grow fast (10 items have 3,628,800 orderings), so past a million lists they stop with a Limit error rather than run out of memory.
-
-#### Rows and columns: transpose
-
-`->transpose()` turns rows into columns: the first item of every row becomes the first row, the second items the second row, and so on. Every row must be the same length:
-
-```kscript
-$scores = [
-  ['ada', 'bo'],
-  [12, 9],
-]
-echo $scores->transpose()  // [['ada', 12], ['bo', 9]] because each column is now a row
-```
 
 #### Turning round: rotate
 

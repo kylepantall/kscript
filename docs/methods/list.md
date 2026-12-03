@@ -25,7 +25,7 @@ Methods that take a function call it once for each item. The function gets the i
 
 **Combine into one value:** [sum](#-sum) · [product](#-product) · [average](#-average) · [reduce](#-reduce) · [scan](#-scan) · [join](#-join) · [common](#-common) · [count_by](#-count_by)
 
-**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [transpose](#-transpose) · [combinations](#-combinations) · [permutations](#-permutations)
+**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [cells](#-cells) · [positions_of](#-positions_of) · [combinations](#-combinations) · [permutations](#-permutations)
 
 ## ->all()
 
@@ -71,6 +71,31 @@ echo $orders->average(.total) // 20 because 10 + 30 is 40, and 40 / 2 is 20
 echo []->average()            // null because there is nothing to average
 ```
 
+## ->cells()
+
+`->cells(rows?, columns?, row:?, column:?)` reads a list of lists, such as a `->grid()`, like a table. On its own, or with `rows`, it gives every row; with `columns` it gives every column, top to bottom. `row:` picks one row and `column:` one column, each counted from 0 with `-1` for the last, and the two together give the one cell where they meet. Rows may be different lengths: a column skips the rows too short to reach it.
+
+````kscript
+$garden = ```text
+#.#
+..#
+```
+
+$plot = $garden->grid()
+echo $plot->cells(rows)               // [['#', '.', '#'], ['.', '.', '#']] because each line is a row
+echo $plot->cells(columns)            // [['#', '.'], ['.', '.'], ['#', '#']] because each column takes one character from every line
+
+for column in $plot->cells(columns) {
+  echo $column->join('')
+}
+// '#.' then '..' then '##' because the loop goes through the columns left to right
+
+echo $plot->cells(row: 0)             // ['#', '.', '#'] because row 0 is the top line
+echo $plot->cells(column: -1)         // ['#', '#'] because -1 is the last column
+echo $plot->cells(row: 1, column: 2)  // '#' because row 1 is '..#' and column 2 is its last character
+echo [[1, 2], [3, 4]]->cells(columns) // [[1, 3], [2, 4]] because any list of lists has columns too
+````
+
 ## ->chunk()
 
 `->chunk(size)` cuts the list into lists of `size` items, in order. The last list holds whatever is left, so it can be shorter:
@@ -102,6 +127,8 @@ echo $pair   // [40, 25] because 15 + 40, 15 + 25 and 15 + 60 aren't 65, but 40 
 ```
 
 The number of picks grows fast, so past a million lists it stops with a Limit error rather than run out of memory.
+
+A function with one parameter per picked item gets them one by one, at any size: `$prices->combinations(2)->count_of(fn(cheaper, dearer) => $cheaper + $dearer > 70)` gets each pair as `cheaper` and `dearer`, and `->combinations(3)` fills `fn(first, second, third)`. It then doesn't get the index.
 
 ## ->common()
 
@@ -411,6 +438,47 @@ echo $stack->pop()   // ['plate', 'bowl'] because cup was on top
 
 To read the last item, use [`->last()`](#-last).
 
+## ->positions_of()
+
+`->positions_of(item)` gives every place an item is in a list of lists, such as a `->grid()`, as points with a `.row` and a `.column`, row by row and left to right. Cells match with `==`, or when a function given instead is true for them. Look a point up with `->contains({ row: ..., column: ... })`:
+
+````kscript
+$garden = ```text
+#.#
+..#
+```
+
+$trees = $garden->grid()->positions_of('#')
+echo $trees                                    // [{ row: 0, column: 0 }, { row: 0, column: 2 }, { row: 1, column: 2 }] because those are the three #s, top line first
+echo $trees->contains({ row: 1, column: 2 })   // true because row 1 ends in #
+echo $garden->grid()->positions_of(fn(cell) => $cell != '#')->count()
+// 3 because three cells are not trees
+````
+
+With `->combinations(2)`, a function with two parameters gets each pair of points one by one. This counts the squares whose four corners are all trees:
+
+````kscript
+$field = ```text
+#.##.
+.....
+.#...
+##.##
+```
+
+$trees = $field->grid()->positions_of('#')
+echo $trees->combinations(2)->count_of(fn(left, right) {
+  // only two trees on the same row can be a square's top corners
+  if $left.row != $right.row {
+    return false
+  }
+  // the gap between them is the square's width, so the bottom corners sit that many rows down
+  $size = $right.column - $left.column
+  return $trees->contains({ row: $left.row + $size, column: $left.column })
+    and $trees->contains({ row: $left.row + $size, column: $right.column })
+})
+// 1 because only the trees at columns 0 and 3 of row 0 have trees 3 rows below both of them
+````
+
 ## ->prepend()
 
 `->prepend(items...)` gives a new list with the items put at the start, in the order given:
@@ -607,15 +675,6 @@ echo $temperatures->take_while(fn(degrees) => $degrees >= 10)   // [12, 14, 17] 
 $people = [{ id: 'a1', name: 'Ada' }, { id: 'b2', name: 'Bo' }]
 $by_id = $people->to_map(.id)
 echo $by_id.b2.name   // 'Bo' because Bo is stored under b2
-```
-
-## ->transpose()
-
-`->transpose()` turns rows into columns: the first item of every row becomes the first row, the second items the second row, and so on. Every row must be the same length, or it is an Argument error:
-
-```kscript
-$scores = [['ada', 'bo'], [12, 9]]
-echo $scores->transpose()   // [['ada', 12], ['bo', 9]] because each column becomes a row
 ```
 
 ## ->union()

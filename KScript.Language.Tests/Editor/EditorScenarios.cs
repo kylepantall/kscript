@@ -263,7 +263,7 @@ namespace KScript.Language.Tests.Editor
                 Bare("dot-in-split-filters-while-typing", Rows + "echo $rows->split(.is_e‸)", ShowsFirst(null, "is_empty")),
                 Bare("dot-in-split-enter-writes-the-call", Rows + "echo $rows->split(.‸)", EnterWrites(".", "is_empty", "is_empty()")),
                 Bare("dot-in-map-offers-text-methods", Rows + "echo $rows->map(.‸)", ShowsAfterTyping(".", "lines", "upper", "count")),
-                Bare("dot-in-map-no-list-methods-on-text", Rows + "echo $rows->map(.‸)", Expect.All(NeverOffers("flatten"), NeverOffers("transpose"))),
+                Bare("dot-in-map-no-list-methods-on-text", Rows + "echo $rows->map(.‸)", Expect.All(NeverOffers("flatten"), NeverOffers("cells"))),
                 Bare("dot-in-filter-on-numbers", "$nums = [3, 7]\necho $nums->filter(.‸)", ShowsAfterTyping(".", "is_even", "is_odd")),
                 Bare("dot-in-sort-by-record-fields", "$people = [{ name: 'Ada', age: 36 }]\necho $people->sort(by: .‸)", ShowsAfterTyping(".", "name", "age")),
                 Bare("dot-on-blocks-offers-text-methods", "$text = 'a'\necho $text->blocks()->map(.‸)", ShowsAfterTyping(".", "lines", "numbers", "grid")),

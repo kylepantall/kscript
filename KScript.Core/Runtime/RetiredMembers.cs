@@ -52,6 +52,8 @@ namespace KScript.Runtime
             // One method reads a csv's cells: every row, one row, one column, or one cell.
             ("csv", "rows", "Use ->cells(), or ->cells(row: 0) for one row.", "cells"),
             ("csv", "column", "Use ->cells(column: 'price'), or ->cells(column: 0) to count from 0.", "cells(column:"),
+            // A list of lists, such as a ->grid(), is read the same way: ->cells(rows), ->cells(columns), row:, column:.
+            ("list", "transpose", "Use ->cells(columns): it gives every column, which turns rows into columns.", "cells(columns"),
             ("document", "latex", "Use ->convert(to: latex).", "convert(to: latex"),
             ("document", "html", "Use ->convert(to: html).", "convert(to: html"),
             ("markdown", "latex", "Use ->convert(to: latex).", "convert(to: latex"),

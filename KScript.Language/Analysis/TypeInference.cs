@@ -11,7 +11,7 @@ namespace KScript.Language.Analysis
     public sealed class TypeInference
     {
         private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
-            "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at", "transpose" };
+            "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at" };
 
         /// <summary>List methods that give lists of the receiver's items: [1, 2, 3]->combinations(2) is a number[][].</summary>
         private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window", "split" };
@@ -711,6 +711,10 @@ namespace KScript.Language.Analysis
         internal static Symbol ScopeOf(TypeShape receiver, string name) =>
             (receiver.Kind == KType.Model || receiver.Type == KType.Query) && receiver.Instance != null && receiver.Instance.Scopes.TryGetValue(name, out Symbol scope) ? scope : null;
 
+        /// <summary>How many items each pick of ->combinations(size) holds: the size when it is written as a number, else -1.</summary>
+        private static int PickSize(IReadOnlyList<ArgumentNode> args) =>
+            args.FirstOrDefault(a => a.Name is null or "size")?.Value is LiteralNode { Kind: LiteralKind.Number } size && int.TryParse(size.Value, out int n) ? n : -1;
+
         private TypeShape InferMethod(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
             if (result.DeclaredMethod(receiver, name) is Symbol own)
@@ -734,13 +738,31 @@ namespace KScript.Language.Analysis
                         return new TypeShape(KType.List) { Element = receiver.Element?.Type == element.Type ? receiver.Element : element };
                     }
                 }
+                // ->cells() on a list of lists: every row or column has the rows' shape, one row or column is a row, and
+                // a row and a column together are one cell. $grid->cells(row: 0, column: 2) is a string.
+                if (name == "cells")
+                {
+                    bool row = args.Any(a => a.Name == "row"), column = args.Any(a => a.Name == "column");
+                    TypeShape grid = receiver.RefinementBase ?? receiver;
+                    if (row && column) return grid.Element?.Element ?? TypeShape.Unknown;
+                    if (row || column) return grid.Element ?? new TypeShape(KType.List);
+                    return grid;
+                }
                 if (SameShapeListMethods.Contains(name))
                 {
                     return receiver.RefinementBase ?? receiver;
                 }
                 if (ListOfListMethods.Contains(name))
                 {
-                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver };
+                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver, Picks = name is "combinations" or "permutations" ? PickSize(args) : 0 };
+                }
+                // $grid->positions_of('#') is a list of points: { row, column }.
+                if (name == "positions_of")
+                {
+                    var point = new TypeShape(KType.Map);
+                    point.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                    point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                    return new TypeShape(KType.List) { Element = point };
                 }
                 if (ItemListMethods.Contains(name))
                 {

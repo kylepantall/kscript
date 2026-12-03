@@ -243,6 +243,7 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | any value | `->to_json(indented?)`, `->to_yaml()`, a list's `->to_csv(headers?)` | `->convert(to: json, indented)`, `->convert(to: yaml)`, `->convert(to: csv, headers: [...])`; `->to(type: json)` is the short form |
 | a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |
 | csv | `->rows(header?, as?)`, `->column(at, header?, as?)` | `->cells(header?, as?)`, `->cells(column: at, header?, as?)`; `->cells(row: 0)` reads one row, `->cells(columns)` every column and `->cells(row: 0, column: 'price')` one cell. Cells written as numbers are numbers, and the header is worked out from the first line |
+| a list of lists | `->transpose()` | `->cells(columns)`, which reads a `->grid()` or any list of lists the way a csv is read: `->cells(rows)`, `->cells(row: 0)`, `->cells(column: 2)` and `->cells(row: 0, column: 2)`. Rows of different lengths are allowed: a column skips the rows too short to reach it |
 
 ## The command line
 

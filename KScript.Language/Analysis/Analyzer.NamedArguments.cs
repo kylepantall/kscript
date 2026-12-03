@@ -208,7 +208,7 @@ namespace KScript.Language.Analysis
                         CommandCallNode { ArgumentList: null } command => region.Scope.Lookup(command.Name, region.Source.ToSource(command.Span.Start))?.PositionalSignature,
                         _ => null,
                     };
-                    if (actualSignature != null && (contract.IsCallback
+                    if (actualSignature != null && !(methodReceiver != null && FillsPicks(methodReceiver, actualSignature.Parameters.Count)) && (contract.IsCallback
                         ? !ParameterInfo.FitsCallback(actualSignature, contract) : !actualSignature.AcceptsPositionalCall(contract)))
                         Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                             KScript.Syntax.ParameterList.CallbackDoesNotFit(display ?? "The call", slot.PositionalOnly ? null : slot.Name, contract, actualSignature));

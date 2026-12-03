@@ -89,6 +89,13 @@ namespace KScript.Language.Analysis
         /// </summary>
         public string Kind { get; init; }
 
+        /// <summary>
+        /// For the lists ->combinations() and ->permutations() give: each item is a pick of this many items (-1 when the
+        /// size isn't known, 0 for any other list), and a function with one parameter per picked item gets them one by one:
+        /// <c>-&gt;combinations(2)-&gt;count_of(fn(left, right) =&gt; ...)</c>.
+        /// </summary>
+        public int Picks { get; init; }
+
         /// <summary>For a &lt;type&gt; value (<c>Repo</c>): the shape of the records it makes.</summary>
         public TypeShape Instance { get; init; }
 
