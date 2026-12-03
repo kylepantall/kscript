@@ -1,6 +1,4 @@
-<import path="lib/releases.kscript" />
 <let name="site" value="@read_json('_data/site.json')" />
-<let name="latest" value="@latest_release()" />
 <let
   name="on_windows"
   value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
@@ -9,10 +7,7 @@
   <section class="hero band">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <a
-          class="eyebrow"
-          href="https://github.com/kylepantall/kscript/releases/latest"
-          @if($latest != null)><span class="dot"></span>Version {$latest} is out</a>
+        <latest-release-badge />
         <h1>One readable language for scripts, sites and <span class="glow">desktop apps</span>.</h1>
         <p class="lede">KScript runs a terminal script, renders a live web page and draws a native window, all from one small binary on Windows, macOS and Linux.</p>
         <div class="btn-row">

@@ -18,6 +18,12 @@ namespace KScript.Language.Tests
             public string ReadText(string path) => files.TryGetValue(Path.GetFullPath(path), out string t) ? t : null;
             public IEnumerable<string> ListFiles(string directory, string pattern) =>
                 files.Keys.Where(f => Path.GetDirectoryName(f) == Path.GetFullPath(directory) && f.EndsWith(pattern.TrimStart('*'), StringComparison.Ordinal));
+            public IEnumerable<string> ListDirectories(string directory)
+            {
+                string root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+                return files.Keys.Where(f => f.StartsWith(root, StringComparison.Ordinal) && f.IndexOf(Path.DirectorySeparatorChar, root.Length) > 0)
+                    .Select(f => root + f.Substring(root.Length).Split(Path.DirectorySeparatorChar)[0]).Distinct();
+            }
         }
 
         private static readonly string Site = Path.Combine(Path.GetTempPath(), "kscript-intellisense");
