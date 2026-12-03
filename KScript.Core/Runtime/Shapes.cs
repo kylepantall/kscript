@@ -53,6 +53,18 @@ namespace KScript.Runtime
             return null;
         }
 
+        /// <summary>
+        /// For a function's parameters and result: a number or true/false never becomes the text a string asks for
+        /// (<c>@count_trees(1)</c> for <c>input: string</c>), matching what the editor reports. Write <c>'1'</c> or
+        /// <c>$n->to_string()</c> to pass it as text.
+        /// </summary>
+        internal static void CheckText(object value, string type, string what)
+        {
+            if (TypeRef.Parse(type) is not { IsSimple: true, IsBuiltIn: true, Name: "string" }) return;
+            if (Values.Unwrap(value) is double or System.Numerics.BigInteger or bool or int or long)
+                throw new KScriptException($"{what} needs text, but got {Values.Describe(value)}. Write it in quotes, or use ->to_string().", ErrorTypes.Type);
+        }
+
         internal static object Convert(Interpreter interpreter, object value, TypeRef type, string what, Scope scope, Module module, bool normalize = true)
         {
             value = DotMembers.ForType(value, type, scope, module);

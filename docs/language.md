@@ -443,6 +443,18 @@ $rolls->common(1, by: 3)
 | true or false (`bool`) | text that reads as true or false, such as `'yes'` | a number, a list, a map or a function |
 | a list, a map or a function | | anything else |
 
+A function you declare is stricter about text: a parameter or result declared as `string` takes text only. A number or true/false is an error in the editor, in `kscript check` and at run time, so a call that passes the wrong value can't quietly turn it into text. Put a value written in the call in quotes, or turn a number into text with `->to_string()`. The editor offers both as quick fixes.
+
+```kscript wrong KS5005
+fn count_trees(input: string) => $input->grid()->count()
+
+@count_trees(1)
+// Error: The 'input' argument needs string, but this value is a number, not text.
+@count_trees('1')                  // fine: '1' is text
+$trees = 3
+@count_trees($trees->to_string())  // fine: the number 3, turned into the text '3'
+```
+
 A `{ }` is always a map, even when it is written over two lines after an argument's name, so `least: {` and `}` on the next line is a map, not a block. The editor offers to replace `least: { }` with `least`.
 
 ### Trailing commas
