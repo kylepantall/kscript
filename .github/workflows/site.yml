@@ -6,10 +6,10 @@ name: Site
 #     files at /v/<version>/ (the platform builds, SHA256SUMS,
 #     kscript-vscode.vsix and its language files under languages/), with
 #     /v/latest/ and /v/index.json, and every release's docs at
-#     /docs/<version>/ (kscript docs --export), with /docs/ the newest
+#     /docs/<version>/ (kscript docs --export-to), with /docs/ the newest
 # release.yml calls this after publishing a release, which also publishes
 # that release's files and docs; run it by hand with a version to publish an
-# older one (its docs only if that kscript has docs --export, 0.55.0 on). A
+# older one (its docs only if that kscript has docs --export-to, 0.55.0 on). A
 # pull request that touches the site builds both images and checks the site
 # answers.
 #
@@ -127,14 +127,14 @@ jobs:
           case "$(uname -m)" in aarch64|arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac
           mkdir -p kscript-release docs-out
           tar -xzf "dist/kscript-$rid.tar.gz" -C kscript-release
-          # Exits 78 for a kscript from before docs --export (0.54.0 and older).
+          # Exits 78 for a kscript from before docs --export-to (0.54.0 and older).
           status=0
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" --entrypoint sh "$WEB_IMAGE" -c '
-              /opt/k/kscript docs --help | grep -q -- --export || exit 78
-              /opt/k/kscript docs --export "/out/$1" --base "/docs/$1" --versions /docs/versions.json --stylesheet /assets/docs-theme.css' \
+              /opt/k/kscript docs --help | grep -q -- --export-to || exit 78
+              /opt/k/kscript docs --export-to "/out/$1" --versions /docs/versions.json --stylesheet /assets/docs-theme.css' \
             sh "$version" || status=$?
-          if [ "$status" = 78 ]; then echo "::notice::kscript $version has no docs --export, so its docs aren't published."; exit 0; fi
+          if [ "$status" = 78 ]; then echo "::notice::kscript $version has no docs --export-to, so its docs aren't published."; exit 0; fi
           [ "$status" = 0 ] || exit "$status"
           echo "DOCS=docs-out/$version" >> "$GITHUB_ENV"
 

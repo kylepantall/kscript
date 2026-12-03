@@ -8,7 +8,7 @@
 #       Uploads <dir> (a release's files) to /v/<version>/, then rewrites
 #       /v/index.json and points /v/latest/ at the newest release.
 #   ship.sh docs <version> <dir>
-#       Uploads <dir> (the release's kscript docs --export) to /docs/<version>/,
+#       Uploads <dir> (the release's kscript docs --export-to) to /docs/<version>/,
 #       then rewrites /docs/versions.json and points /docs/latest/ at the newest.
 #
 # Needs DROPLET_SSH_KEY (a private key the server's ubuntu user accepts; it is

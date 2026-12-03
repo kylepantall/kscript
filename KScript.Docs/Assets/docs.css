@@ -101,11 +101,6 @@ code, kbd, pre, textarea.code-input { font-family: var(--mono); }
 .brand:hover { text-decoration: none; }
 .brand-docs { color: var(--fg-soft); font-weight: 500; }
 .version { font-size: 12px; color: var(--fg-soft); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
-.version-pick { position: relative; padding: 0; display: inline-flex; }
-.version-pick select { appearance: none; -webkit-appearance: none; font: inherit; color: inherit; background: transparent; border: 0; border-radius: 999px; padding: 1px 20px 1px 8px; cursor: pointer; }
-.version-pick::after { content: ""; position: absolute; right: 8px; top: 50%; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-.version-pick select option { color: var(--fg); background: var(--bg); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--fg-soft); cursor: pointer; }
 .icon:hover { background: var(--bg-soft); color: var(--fg); }
 .menu-toggle { display: none; }
@@ -169,8 +164,6 @@ mark { background: none; color: var(--accent); font-weight: 700; }
   body.nav-open .sidebar { transform: none; }
   .content { padding: 26px 20px 70px; }
   .version, .search-key, .brand-docs { display: none; }
-  .version.version-pick { display: inline-flex; }
-  .top:has(.version-pick) .brand > span { display: none; }
   .top { gap: 8px; padding: 0 12px; }
   .search { width: auto; flex: 1; }
 }
@@ -338,3 +331,14 @@ td .deprecation { margin: 0 0 4px; }
 
 /* A method signature (fn label(): string;) is in italics, as in the editor. */
 .sig { font-style: italic; }
+
+/* The version picker of a copy written with --export-to --versions. */
+.version-pick { position: relative; padding: 0; display: inline-flex; }
+.version-pick select { appearance: none; -webkit-appearance: none; font: inherit; color: inherit; background: transparent; border: 0; border-radius: 999px; padding: 1px 20px 1px 8px; cursor: pointer; }
+.version-pick::after { content: ""; position: absolute; right: 8px; top: 50%; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.version-pick select option { color: var(--fg); background: var(--bg); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 900px) {
+  .version.version-pick { display: inline-flex; }
+  .top:has(.version-pick) .brand > span { display: none; }
+}

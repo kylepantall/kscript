@@ -18,7 +18,7 @@ kscript check site
 
 On the server (`deploy/server`), nginx sits in front: it serves every
 release's files at `/v/<version>/` and every release's docs, written by
-`kscript docs --export`, at `/docs/<version>/` (`/docs/` is the newest), and
+`kscript docs --export-to`, at `/docs/<version>/` (`/docs/` is the newest), and
 passes everything else to this site. The download page reads
 `_releases/index.json`, which is the server's `v/index.json` mounted in; without
 it the site still works, it just names no version. `site.yml` builds and

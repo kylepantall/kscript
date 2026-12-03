@@ -1,5 +1,5 @@
 /* The glass theme for the docs at /docs/ (one folder per release). Each release's docs are
-   kscript docs --export, which links this after its own stylesheet, so the
+   kscript docs --export-to --stylesheet, which links this after its own stylesheet, so the
    docs keep their layout and search and wear the site's colours and fonts.
    The palette is the site's own, _data/palette.json. */
 <let name="palette" value="@read_json('_data/palette.json')" />
