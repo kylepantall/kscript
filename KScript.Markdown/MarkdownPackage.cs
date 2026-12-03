@@ -104,6 +104,9 @@ namespace KScript.Markdown
                 "<let name=\"post\" value=\"@read_markdown('posts/hello.md')\" />");
             // ->convert(from: markdown, to: html). KScript.Document writes it too, with maths, and comes first when loaded.
             KScript.Runtime.Conversions.AddWriter(Name, "html", (c, value) => KScript.Runtime.Values.Unwrap(value) is KScript.Runtime.FencedFile { TypeName: KType.Markdown } doc ? MarkdownText.ToHtml(doc.ToText()) : null);
+            p.Method(KType.String, "highlight", "lang?: string",
+                "The code as highlighted HTML for a <pre>, coloured with the grammars the VS Code extension uses: each token in a <span class=\"hl-kw\"> (hl-com, hl-str, hl-num, hl-kw, hl-op, hl-fn, hl-type, hl-var, hl-tag, hl-attr, hl-expr, hl-re) for a stylesheet to colour. lang is kscript (the default), ks.xml, html (a page), ks.css, text, or a language VS Code knows: css, js, ts, json, sql, sh, yaml, python...",
+                KType.String, (t, c) => KScript.Markdown.Highlighting.CodeHighlighter.ToHtml((string)t, c.Str(0, "kscript")));
             p.Method(KType.String, "markdown_escape", "", "The text escaped so Markdown shows it as written.", KType.String, (t, c) => MarkdownText.Escape((string)t));
             RegisterExamples(p);
         }
@@ -112,7 +115,8 @@ namespace KScript.Markdown
         private static void RegisterExamples(PackageBuilder p)
         {
             p.Examples(
-                ("string->markdown_escape", "'2 * 3 = 6'->markdown_escape()"));
+                ("string->markdown_escape", "'2 * 3 = 6'->markdown_escape()"),
+                ("string->highlight", "<let name=\"code\" value=\"'$total = $price * 2 // with tax'\" />\n<echo>{ $code->highlight(lang: 'kscript') }</echo>"));
         }
     }
 }
