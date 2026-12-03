@@ -747,6 +747,10 @@ namespace KScript.Language.Features
                     sb.Append("\n\nConstants and types: ").Append(string.Join(", ", others));
                 }
             }
+            if (MaskDeclaration.Read(analysis.TypeElement(s))?.Picture() is string picture)
+            {
+                sb.Append("\n\n").Append(picture);
+            }
             if (ImportedFrom(s) is string from)
             {
                 sb.Append("\n\nImported as ").Append(s.Alias.Name).Append(" from ").Append(from);

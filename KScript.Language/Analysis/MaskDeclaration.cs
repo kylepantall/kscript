@@ -122,6 +122,36 @@ namespace KScript.Language.Analysis
             };
         }
 
+        /// <summary>
+        /// The layout drawn for a hover (a blank line between layers), then a legend line per character:
+        /// <c>'#' itself</c>, <c>'.' any</c>, <c>'t' 'taken'</c>, <c>'#' /[#@]/</c>.
+        /// </summary>
+        public string Picture()
+        {
+            if (Cells.Count == 0) return null;
+            var lines = new List<string>();
+            foreach (IGrouping<int, Cell> layer in Cells.GroupBy(c => c.Layer).OrderBy(g => g.Key))
+            {
+                if (lines.Count > 0) lines.Add(string.Empty);
+                foreach (IGrouping<int, Cell> row in layer.GroupBy(c => c.Row).OrderBy(g => g.Key))
+                {
+                    var line = new System.Text.StringBuilder();
+                    foreach (Cell cell in row.OrderBy(c => c.Column))
+                    {
+                        line.Append(' ', Math.Max(0, cell.Column - line.Length)).Append(cell.Symbol);
+                    }
+                    lines.Add(line.ToString());
+                }
+            }
+            IEnumerable<string> legend = Characters.Select(c => $"'{c}' " + (MeaningOf(c) switch
+            {
+                Meaning.Self => "itself",
+                Meaning.Anything or Meaning.Null => MaskContract.Any,
+                _ => Symbols[c].Written,
+            }));
+            return "```text\n" + string.Join("\n", lines) + "\n```\n" + string.Join(" · ", legend);
+        }
+
         /// <summary>How a hover says what <paramref name="symbol"/> matches: <c>'#' matches a cell holding '#'</c>, <c>'.' is any</c>.</summary>
         public string Describe(string symbol)
         {
@@ -136,7 +166,7 @@ namespace KScript.Language.Analysis
             };
         }
 
-        private static Meaning MeaningOf(ExprNode value) => value switch
+        internal static Meaning MeaningOf(ExprNode value) => value switch
         {
             LiteralNode { Kind: LiteralKind.Null } => Meaning.Null,
             IdentifierNode { Name: MaskContract.Any } => Meaning.Anything,

@@ -16,9 +16,17 @@ namespace KScript.Language.Analysis
             if (call.Callee is not IdentifierNode id || call.ArgumentList == null) return;
             int at = region.Source.ToSource(id.Span.Start);
             if (!MaskContract.IsMaskType(result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at)))) return;
+            MarkupElement type = result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at));
             if (call.Arguments.FirstOrDefault(a => a.Name == MaskContract.Symbols)?.Value is not MapNode map) return;
             foreach (MapEntryNode entry in map.Entries)
                 if (entry.Value is IdentifierNode { Name: MaskContract.Any } any) maskAnySpans.Add(region.Source.ToSource(any.Span));
+            // The same checks as in the declaration, against the mask's own layout.
+            if (MaskDeclaration.Read(type) is not MaskDeclaration mask || map.Entries.Any(e => e.Value == null)) return;
+            string Written(ExprNode value) => region.Source.Value.Substring(value.Span.Start, value.Span.Length).Trim();
+            var made = map.Entries.Select(e => new MaskDeclaration.Symbol(e.Key, region.Source.ToSource(e.KeySpan), region.Source.ToSource(e.Value.Span),
+                MaskDeclaration.MeaningOf(e.Value), Written(e.Value))).ToList();
+            ArgumentNode symbols = call.Arguments.First(a => a.Name == MaskContract.Symbols);
+            CheckSymbols(mask, made, result.Source.Text, new QuickFix("Remove symbols:", new TextChange(ArgumentWithComma(call.Arguments, symbols, region), string.Empty)), made: true);
         }
 
         /// <summary>The bare flags of ->shapes(): its built-in shapes and rotated. Any other first argument is the mask.</summary>
@@ -38,8 +46,12 @@ namespace KScript.Language.Analysis
             IReadOnlyList<ArgumentNode> args = m.Arguments;
             if (args.FirstOrDefault(a => a.Name == "like") is ArgumentNode like) ReportLike(m, like, region);
             ArgumentNode mask = MaskArgument(args);
-            if (mask != null) CheckMasksNamed(mask.Value, region, "->shapes()");
+            if (mask != null) CheckMasksNamed(mask.Value, region, "->shapes()", InputDimensions(receiver));
             bool builtIn = args.Any(a => a.Name == null && a.Value is IdentifierNode { Name: "square" or "rectangle" or "line" or "circle" });
+            if (mask == null && !builtIn && m.ArgumentList.Closed && !args.Any(a => a.Name == "like"))
+            {
+                Report(region.Source.ToSource(m.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.NameOne);
+            }
             if (mask != null && !builtIn)
             {
                 foreach (ArgumentNode extra in args.Where(a => a.Name != null && BuiltInShapeArguments.Contains(a.Name)))
@@ -92,7 +104,18 @@ namespace KScript.Language.Analysis
         /// ->shapes(Tree), and an argument for a Mask parameter, name a type that must extend Mask; a type of this file that
         /// doesn't gets a fix that adds it. An empty list names no mask.
         /// </summary>
-        private void CheckMasksNamed(ExprNode value, ExpressionRegion region, string taker)
+        /// <summary>How many dimensions a list going into ->shapes() has (1 a row, 2 a grid, 3 layers), or null when its items aren't known.</summary>
+        private static int? InputDimensions(TypeShape receiver)
+        {
+            static bool Known(TypeShape t) => t != null && t.Type != KType.Any && t.Type != KType.List;
+            if (receiver.Type != KType.List || receiver.Element == null) return null;
+            if (Known(receiver.Element)) return 1;
+            if (receiver.Element.Type != KType.List || receiver.Element.Element == null) return null;
+            if (Known(receiver.Element.Element)) return 2;
+            return receiver.Element.Element.Type == KType.List ? 3 : null;
+        }
+
+        private void CheckMasksNamed(ExprNode value, ExpressionRegion region, string taker, int? dimensions = null)
         {
             if (value is ListNode { Items.Count: 0 })
             {
@@ -104,7 +127,18 @@ namespace KScript.Language.Analysis
             {
                 int at = region.Source.ToSource(id.Span.Start);
                 Symbol symbol = result.RootScope.Innermost(at).Lookup(id.Name, at);
-                if (result.TypeElement(symbol) is not MarkupElement type || MaskContract.IsMaskType(type)) continue;
+                if (result.TypeElement(symbol) is not MarkupElement type) continue;
+                if (MaskContract.IsMaskType(type))
+                {
+                    // A mask with more layers (or rows) than the input has dimensions can never fit it.
+                    if (dimensions is int dims && MaskDeclaration.Read(type) is { Cells.Count: > 0 } drawn
+                        && (drawn.Layers > 1 && dims < 3 || dims == 1 && drawn.LayerList.Max(l => l.Rows) > 1))
+                    {
+                        Report(region.Source.ToSource(id.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue,
+                            MaskContract.TooManyDimensions(id.Name, drawn.Layers, dims, drawn.LayerList.Max(l => l.Rows)));
+                    }
+                    continue;
+                }
                 QuickFix[] fixes = symbol.SourcePath == null && type.GetAttribute("name") is { Value: not null } name && type.GetAttribute("extends") == null
                     ? new[] { new QuickFix($"Make {id.Name} extend Mask", new TextChange(new TextSpan(name.Value.SourceSpan.End, 0), " extends " + MaskContract.Contract)) }
                     : Array.Empty<QuickFix>();
@@ -176,41 +210,52 @@ namespace KScript.Language.Analysis
                         Report(TrimmedSpan(symbolsValue.Value), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, MaskContract.SymbolsNotAMap("this"));
                     return;
                 }
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                foreach (MaskDeclaration.Symbol symbol in mask.SymbolList)
+                CheckSymbols(mask, mask.SymbolList, source, new QuickFix("Remove symbols", new TextChange(WholeLine(source, mask.SymbolsField.Span), string.Empty)));
+            }
+        }
+
+        /// <summary>
+        /// A mask's symbols, in its declaration or where one is made (Tree(symbols: { ... })): one character each, listed
+        /// once, any not null, used by the layout, and not a character mapped to itself. <paramref name="removeAll"/> is the
+        /// fix when the last needed entry goes.
+        /// </summary>
+        private void CheckSymbols(MaskDeclaration mask, IReadOnlyList<MaskDeclaration.Symbol> list, string source, QuickFix removeAll, bool made = false)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MaskDeclaration.Symbol symbol in list)
+            {
+                if (symbol.Meaning == MaskDeclaration.Meaning.Anything) maskAnySpans.Add(symbol.ValueSpan);
+                TextSpan entry = SymbolEntryWithComma(symbol, source);
+                QuickFix remove = new QuickFix($"Remove '{symbol.Character}'", new TextChange(entry, string.Empty));
+                if (System.Globalization.StringInfo.ParseCombiningCharacters(symbol.Character).Length != 1)
                 {
-                    if (symbol.Meaning == MaskDeclaration.Meaning.Anything) maskAnySpans.Add(symbol.ValueSpan);
-                    TextSpan entry = SymbolEntryWithComma(mask, symbol, source);
-                    QuickFix remove = new QuickFix($"Remove '{symbol.Character}'", new TextChange(entry, string.Empty));
-                    if (System.Globalization.StringInfo.ParseCombiningCharacters(symbol.Character).Length != 1)
-                    {
-                        Report(symbol.KeySpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, MaskContract.OneCharacter(symbol.Character));
-                        continue;
-                    }
-                    if (!seen.Add(symbol.Character))
-                    {
-                        Report(symbol.KeySpan, DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, MaskContract.ListedTwice(symbol.Character), new[] { remove });
-                        continue;
-                    }
-                    if (symbol.Meaning == MaskDeclaration.Meaning.Null)
-                    {
-                        Report(symbol.ValueSpan, DiagnosticSeverity.Error, DiagnosticCodes.RetiredAttribute, MaskContract.NullIsAny,
-                            new[] { new QuickFix("Write any", new TextChange(symbol.ValueSpan, MaskContract.Any)) });
-                    }
-                    if (mask.Cells.Count > 0 && !mask.Characters.Contains(symbol.Character))
-                    {
-                        Report(symbol.KeySpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedMaskSymbol, MaskContract.NotInLayout(symbol.Character), new[] { remove });
-                        continue;
-                    }
-                    if (symbol.Meaning == MaskDeclaration.Meaning.Value && IsItself(symbol))
-                    {
-                        // The last entry takes symbols with it, as a mask without exceptions doesn't need one.
-                        QuickFix fix = mask.SymbolList.Count(s => s.Meaning != MaskDeclaration.Meaning.Value || !IsItself(s)) == 0
-                            ? new QuickFix("Remove symbols", new TextChange(WholeLine(source, mask.SymbolsField.Span), string.Empty))
-                            : remove;
-                        Report(TextSpan.FromBounds(symbol.KeySpan.Start, symbol.ValueSpan.End), DiagnosticSeverity.Warning, DiagnosticCodes.MaskSymbolItself,
-                            MaskContract.AlreadyItself(symbol.Character), new[] { fix });
-                    }
+                    Report(symbol.KeySpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, MaskContract.OneCharacter(symbol.Character));
+                    continue;
+                }
+                if (!seen.Add(symbol.Character))
+                {
+                    Report(symbol.KeySpan, DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, MaskContract.ListedTwice(symbol.Character), new[] { remove });
+                    continue;
+                }
+                if (symbol.Meaning == MaskDeclaration.Meaning.Null)
+                {
+                    Report(symbol.ValueSpan, DiagnosticSeverity.Error, DiagnosticCodes.RetiredAttribute, MaskContract.NullIsAny,
+                        new[] { new QuickFix("Write any", new TextChange(symbol.ValueSpan, MaskContract.Any)) });
+                }
+                if (mask.Cells.Count > 0 && !mask.Characters.Contains(symbol.Character))
+                {
+                    Report(symbol.KeySpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedMaskSymbol, MaskContract.NotInLayout(symbol.Character), new[] { remove });
+                    continue;
+                }
+                // Where one is made, '#': '#' is needed when the declaration says '#' is something else.
+                if (symbol.Meaning == MaskDeclaration.Meaning.Value && IsItself(symbol) && !(made && mask.MeaningOf(symbol.Character) != MaskDeclaration.Meaning.Self))
+                {
+                    // The last entry takes symbols with it, as a mask without exceptions doesn't need one.
+                    QuickFix fix = list.Count(s => s.Meaning != MaskDeclaration.Meaning.Value || !IsItself(s)) == 0
+                        ? removeAll
+                        : remove;
+                    Report(TextSpan.FromBounds(symbol.KeySpan.Start, symbol.ValueSpan.End), DiagnosticSeverity.Warning, DiagnosticCodes.MaskSymbolItself,
+                        MaskContract.AlreadyItself(symbol.Character), new[] { fix });
                 }
             }
         }
@@ -229,7 +274,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>A symbols entry and the comma that joins it to the next (or the one before, when it's last).</summary>
-        private static TextSpan SymbolEntryWithComma(MaskDeclaration mask, MaskDeclaration.Symbol symbol, string source)
+        private static TextSpan SymbolEntryWithComma(MaskDeclaration.Symbol symbol, string source)
         {
             int start = symbol.KeySpan.Start, end = symbol.ValueSpan.End;
             int after = end;

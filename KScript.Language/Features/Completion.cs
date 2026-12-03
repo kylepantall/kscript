@@ -138,6 +138,7 @@ namespace KScript.Language.Features
             }
             // A key of a mask's symbols: the layout's characters it doesn't list yet.
             if (MaskSymbolCompletions(analysis, offset) is List<CompletionItem> symbols) return symbols;
+            if (MaskValueCompletions(analysis, offset) is List<CompletionItem> maskValues) return maskValues;
             if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             if (LeadingDotCompletions(analysis, offset) is List<CompletionItem> dotMembers) return dotMembers;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);

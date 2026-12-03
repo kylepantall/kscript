@@ -11,6 +11,32 @@ namespace KScript.Language.Features
         private static readonly System.Text.RegularExpressions.Regex ExtendsBeforeCaret =
             new(@"\G(?:\([^()]*\))?\s+extends\s+(?=\w*$)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+        /// <summary>
+        /// <c>type Tree ‸</c>: after a type's name, with nothing else written yet, the words that can come next:
+        /// extends, with and the block's {.
+        /// </summary>
+        private static List<CompletionItem> TypeHeaderWords(DocumentAnalysis analysis, MarkupElement declaration, int offset)
+        {
+            string text = analysis.Source.Text;
+            if (declaration.Name != "type" || analysis.Markup.Syntax != SourceSyntax.Code || declaration.GetAttribute("extends") != null
+                || declaration.GetAttribute("with") != null || declaration.GetAttribute("name") is not { Value: not null } name) return null;
+            int nameEnd = name.Value.SourceSpan.End;
+            int lineEnd = text.IndexOf('\n', offset) is int nl && nl >= 0 ? nl : text.Length;
+            if (nameEnd >= offset || text.Substring(nameEnd, offset - nameEnd).Any(c => c is not (' ' or '\t'))
+                || text.Substring(offset, lineEnd - offset).Trim().Length > 0) return null;
+            CompletionItem Word(string label, string insert, string detail, string sort) => new CompletionItem
+            {
+                Label = label, Kind = CompletionKind.Keyword, Detail = detail, InsertText = insert, IsSnippet = insert.Contains('$'),
+                ReplaceSpan = new TextSpan(offset, 0), SortText = sort, SuggestAgain = label != "{",
+            };
+            return new List<CompletionItem>
+            {
+                Word("extends", "extends ", "follow a contract, such as Mask or Component", "0"),
+                Word("with", "with ", "made from another type: with [int]", "1"),
+                Word("{", "{\n\t$0\n}", "the type's block: its fields and methods", "2"),
+            };
+        }
+
         private List<CompletionItem> InheritanceCompletionsAt(DocumentAnalysis analysis, int offset)
         {
             if (offset == 0 || analysis.Kind != DocumentKind.Script || analysis.MarkupAt(offset) != analysis.Markup)
@@ -22,6 +48,7 @@ namespace KScript.Language.Features
 
             bool model = declaration.Name == "model";
             string text = analysis.Source.Text;
+            if (TypeHeaderWords(analysis, declaration, offset) is List<CompletionItem> header) return header;
             MarkupAttribute attribute = declaration.GetAttribute(model ? "with" : "extends");
             int start, end;
             string written;
@@ -85,9 +112,13 @@ namespace KScript.Language.Features
                 {
                     Label = MaskContract.Contract,
                     Kind = CompletionKind.Value,
-                    Detail = "a shape for ->shapes(like:)",
+                    Detail = "a shape you draw, for ->shapes(Tree)",
                     Documentation = MaskContract.Description,
                     ReplaceSpan = replace,
+                    // With no block written yet, the block too, with its layout to draw.
+                    InsertText = text.IndexOf('{', offset) is int brace && (brace < 0 || text.Substring(offset, brace - offset).Contains('\n'))
+                        ? "Mask {\n\tlayout: ```text\n\t\t${1:#.#}\n\t```\n}" : null,
+                    IsSnippet = true,
                     SortText = "0" + MaskContract.Contract,
                 });
             }

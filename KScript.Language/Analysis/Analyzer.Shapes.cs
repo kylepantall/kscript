@@ -731,6 +731,16 @@ namespace KScript.Language.Analysis
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Declare {contract} before {shape.Name}.");
                 signatures = declared.Values;
             }
+            else if (result.RootScope.Lookup(contract, type.Span.Start) == null)
+            {
+                // extends Mas: a name nothing declares, most often a contract half typed.
+                IEnumerable<string> contracts = new[] { MaskContract.Contract, ComponentScript.Contract }
+                    .Concat(result.RootScope.VisibleAt(type.Span.Start).Where(s => s.Shape.Instance?.Signatures.Count > 0).Select(s => s.Name));
+                string close = Spelling.Closest(contract, contracts);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : string.Empty),
+                    close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+                return;
+            }
             else
             {
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"'{contract}' does not declare method signatures.");

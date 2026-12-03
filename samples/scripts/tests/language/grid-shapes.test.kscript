@@ -148,12 +148,6 @@ describe(name: 'Mistakes finding shapes') {
     }
   }
 
-  test(name: 'a mask or a shape is needed') {
-    expect_error(type: Argument, contains: '->shapes() needs a mask or a shape') {
-      echo $plot->shapes(of: '@')
-    }
-  }
-
   test(name: 'only a type that extends Mask is a mask') {
     expect_error(
       type: Argument,

@@ -747,7 +747,10 @@ namespace KScript.Language.Analysis
             }
             else
             {
-                spot = new TypeShape(KType.Map);
+                // Its fields are all it has once the input's depth and every mask are known: .layer on a flat match is a mistake.
+                int named = maskArgument is ListNode items ? items.Items.Count : maskArgument is IdentifierNode ? 1 : -1;
+                bool known = (receiver.Type == KType.String || cell != null && cell.Type != KType.Any) && (maskArgument == null || named == masks.Count);
+                spot = new TypeShape(KType.Map) { Name = known ? "A point of a match" : null, Closed = known };
                 if (depth == 3 || masks.Any(m => m.Layers > 1)) spot.Fields["layer"] = new FieldInfo("layer", new TypeShape(KType.Number), null, "Which layer the cell is in, from 0 at the top.");
                 spot.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
                 spot.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
@@ -755,7 +758,12 @@ namespace KScript.Language.Analysis
                 if (maskArgument != null) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null, "The character of the mask's layout drawn over this cell.");
             }
             var match = new TypeShape(KType.Map);
-            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String), null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
+            // Its kinds, once every mask is known: each mask's name and each built-in shape written.
+            bool masksKnown = maskArgument == null || (maskArgument is ListNode all ? all.Items.Count : maskArgument is IdentifierNode ? 1 : -1) == masks.Count;
+            List<string> kinds = masks.Select(m => m.Type.GetAttributeValue("name")?.Trim())
+                .Concat(args.Where(a => a.Name == null).Select(a => a.Value).OfType<IdentifierNode>().Select(i => i.Name).Where(n => n is "square" or "rectangle" or "line" or "circle"))
+                .Where(n => n != null).Distinct().ToList();
+            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String) { ValueChoices = masksKnown && kinds.Count > 0 ? kinds : null }, null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
             match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
             return new TypeShape(KType.List) { Element = match };
         }

@@ -26,6 +26,12 @@ namespace KScript.Syntax.Markup
         /// <summary>The word a symbol maps to for a cell that isn't part of the shape.</summary>
         public const string Any = "any";
 
+        /// <summary>What <c>any</c> means as a symbol's value.</summary>
+        public static readonly string AnyHelp = "Not part of the shape. Can hold anything, and can hang over the edge.";
+
+        /// <summary>The ->shapes() call with nothing in its brackets.</summary>
+        public static readonly string NameOne = "->shapes() needs a mask or a shape: ->shapes(Tree), or ->shapes(square, of: '#') (square, rectangle, line or circle; name several to find them all).";
+
         public static string NotAMask(string what, string taker = "->shapes()") =>
             $"{taker} takes a mask, a type that extends Mask (type Tree extends Mask {{ layout: ... }}), not {what}.";
 

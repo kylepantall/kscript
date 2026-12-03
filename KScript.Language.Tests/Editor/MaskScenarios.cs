@@ -342,9 +342,10 @@ namespace KScript.Language.Tests.Editor
             // Declaring.
             yield return At("row-after-name", "type Tree ‸\n", Expect.ShowsOnly(" ", "extends", "with", "{"));
             yield return At("row-extends-writes-block", "type Tree extends ‸\n", Expect.EnterWrites(" ", "Mask", "Mask {\n\tlayout: ```text\n\t\t${1:#.#}\n\t```\n}"));
-            yield return At("row-extends-unfinished", "type Tree extends Ma‸s\n", Expect.Reports(null, DiagnosticSeverity.Error, "Did you mean Mask?"));
-            yield return At("row-empty-body", "type Tree extends Mask {\n    ‸\n}\n", Expect.All(Expect.CompletesOnly("layout"),
-                Expect.Reports(null, DiagnosticSeverity.Error, "Tree extends Mask, so it needs a layout")));
+            yield return At("row-extends-unfinished", "type Tree extends Ma‸s\n", Expect.ReportsError("Did you mean Mask?"));
+            yield return At("row-empty-body", "type Tree extends Mask {\n    ‸\n}\n", Expect.CompletesOnly("layout"));
+            yield return At("row-empty-body-error", "type Tr‸ee extends Mask {\n}\n", Expect.ReportsError("Tree extends Mask, so it needs a layout"));
+            yield return At("row-layout-fn", Filled.Replace("\n}\n", "\n    ‸\n}\n"), Expect.CompletesOnly("fn"));
             foreach ((string colonName, string colon) in Colons)
             {
                 yield return At($"row-layout-value-{colonName}", $"type Tree extends Mask {{\n    layout{colon}‸\n}}\n", Expect.All(
@@ -358,22 +359,22 @@ namespace KScript.Language.Tests.Editor
                 yield return At($"row-hover-any-{at}", Tree(text), Expect.Hovers("Not part of the shape. Can hold anything, and can hang over the edge."));
             yield return At("row-hover-blank-layer", Step.Replace("        #.\n\n", "        #.\n‸\n"), Expect.Hovers("Layer 2 starts here."));
             foreach ((int at, string text) in Carets("echo $orchard->shapes(|Tr|ee|)\n"))
-                yield return At($"row-hover-mask-{at}", masks + text, Expect.All(Expect.Hovers("#.#"), Expect.Hovers("'.' any"), Expect.Defines(File, 0)));
+                yield return At($"row-hover-mask-{at}", masks + text, Expect.All(Expect.Hovers("#.#"), Expect.Hovers("'.' any"), Expect.Defines(File, 1)));
 
             // Using.
-            yield return At("row-empty-call", masks + "echo $orchard->shapes(‸)\n", Expect.Reports(null, DiagnosticSeverity.Error, "Name a mask or a shape."));
-            yield return At("row-rotated-twice", masks + "echo $orchard->shapes(Tree, rotated, rotated‸)\n", Expect.Reports(null, DiagnosticSeverity.Error, "rotated is given twice"));
+            yield return At("row-empty-call", masks + "echo $orchard->shapes(‸)\n", Expect.ReportsError("->shapes() needs a mask or a shape"));
+            yield return At("row-rotated-twice", masks + "echo $orchard->shapes(Tree, rotated, rotated‸)\n", Expect.ReportsError("'rotated' is given twice"));
             yield return At("row-rotated-true", masks + "echo $orchard->shapes(Tree, rotated: true‸)\n", Expect.Offers("Write rotated"));
             foreach ((string spacing, string open, string close) in Spacings)
             {
-                yield return At($"row-kind-names-{spacing}", masks + $"echo $orchard->shapes{open}[Tree, Step]{close}->filter(.kind == '‸')\n",
+                yield return At($"row-kind-names-{spacing}", masks + $"echo $orchard->shapes{open}[Tree, Step]{close}->filter(fn(found) => $found.kind == '‸')\n",
                     Expect.ShowsOnly("'", "Tree", "Step"));
                 yield return At($"row-made-offers-{spacing}", masks + $"echo $orchard->shapes{open}Tree‸{close}\n$t = Tree{open}‸{close}\n".Replace("Tree‸", "Tree"),
                     Expect.ShowsOnly(spacing == "tight" ? "(" : null, "symbols:", "layout:"));
                 yield return At($"row-made-keys-{spacing}", masks + $"$t = Tree{open}symbols: {{ ‸ }}{close}\n", Expect.ShowsFirst(null, "'#'", "'.'"));
                 yield return At($"row-made-checks-{spacing}", masks + $"$t = Tree{open}symbols: {{ 'x‸': any }}{close}\n", Expect.Reports("KS6026"));
                 yield return At($"row-flat-layered-{spacing}", masks + $"$row = ['#', '#']\necho $row->shapes{open}St‸ep{close}\n",
-                    Expect.Reports(null, DiagnosticSeverity.Error, "Step has 2 layers, and this is one row."));
+                    Expect.ReportsError("Step has 2 layers, and this is one row."));
                 yield return At($"row-flat-layer-field-{spacing}", masks + $"echo $orchard->shapes{open}Tree{close}->first().points->first().la‸yer\n",
                     Expect.ReportsError("layer"));
             }

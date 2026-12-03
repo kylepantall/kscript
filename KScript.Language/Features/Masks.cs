@@ -64,6 +64,14 @@ namespace KScript.Language.Features
                 return new HoverResult($"**{name}** layout, {layer}row {cell.Row + 1}, column {cell.Column + 1}\n\n{mask.Describe(cell.Symbol)}\n\n"
                     + $"Used {Times(uses)}.", cell.Span);
             }
+            if (mask.Symbols?.Values.FirstOrDefault(s => s.Meaning == MaskDeclaration.Meaning.Anything && s.ValueSpan.Start <= offset && offset <= s.ValueSpan.End) is MaskDeclaration.Symbol any)
+            {
+                return new HoverResult($"```kscript-code\n{MaskContract.Any}\n```\n{MaskContract.AnyHelp}\n\nIn {name}, '{any.Character}' is any.", any.ValueSpan);
+            }
+            if (BlankLayerLine(mask, analysis.Source.Text, offset) is (int startsLayer, TextSpan line))
+            {
+                return new HoverResult($"**{name}** layout\n\nLayer {startsLayer} starts here. A blank line in the layout starts the next layer.", line);
+            }
             if (mask.Symbols?.Values.FirstOrDefault(s => s.KeySpan.Start <= offset && offset <= s.KeySpan.End) is MaskDeclaration.Symbol symbol)
             {
                 int uses = mask.Cells.Count(c => c.Symbol == symbol.Character);
@@ -81,6 +89,19 @@ namespace KScript.Language.Features
             return null;
         }
 
+        /// <summary>The blank line inside a layout at this offset, and the number of the layer it starts.</summary>
+        private static (int Layer, TextSpan Line)? BlankLayerLine(MaskDeclaration mask, string text, int offset)
+        {
+            if (mask.LayerList.Count < 2) return null;
+            int start = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int end = text.IndexOf('\n', offset);
+            if (end < 0 || text.Substring(start, end - start).Trim().Length > 0) return null;
+            // The layer whose first row comes after this line, where the one before it starts above.
+            MaskDeclaration.Layer next = mask.LayerList.Skip(1).FirstOrDefault(l => l.FirstLine.Start > end);
+            if (next == null || mask.LayerList[next.Index - 1].FirstLine.Start >= start) return null;
+            return (next.Index + 1, TextSpan.FromBounds(start, end));
+        }
+
         private static string Times(int count) => count == 1 ? "once" : count == 2 ? "twice" : count + " times";
 
         /// <summary>
@@ -89,7 +110,13 @@ namespace KScript.Language.Features
         /// </summary>
         private static List<CompletionItem> MaskSymbolCompletions(DocumentAnalysis analysis, int offset)
         {
-            if (MaskAt(analysis, offset) is not { SymbolsBraces: TextSpan braces } mask) return null;
+            MaskDeclaration mask = MaskAt(analysis, offset);
+            bool made = false;
+            if (mask?.SymbolsBraces is not TextSpan braces)
+            {
+                if (MadeMaskAt(analysis, offset) is not (MaskDeclaration madeMask, TextSpan madeBraces)) return null;
+                (mask, braces, made) = (madeMask, madeBraces, true);
+            }
             string text = analysis.Source.Text;
             bool closed = text[braces.End - 1] == '}' && braces.Length > 1;
             if (offset <= braces.Start || (closed ? offset >= braces.End : offset > braces.End)) return null;
@@ -100,7 +127,7 @@ namespace KScript.Language.Features
             while (before > braces.Start && text[before - 1] is ' ' or '\t' or '\r' or '\n') before--;
             if (text[before - 1] is not ('{' or ',')) return null;
             // A key already being written (the '#' of '#': ...) isn't offered again.
-            HashSet<string> written = mask.Symbols != null
+            HashSet<string> written = mask.Symbols != null && !made
                 ? mask.Symbols.Values.Where(s => s.KeySpan.Start > offset || s.KeySpan.End < start).Select(s => s.Character).ToHashSet(StringComparer.Ordinal)
                 // While the map doesn't read yet ({ '#': '#', '‸' }), the keys written before and after the caret.
                 : WrittenKeys.Matches(text.Substring(braces.Start, braces.Length)).Where(m => braces.Start + m.Index + m.Length <= start || braces.Start + m.Index > offset)
@@ -119,6 +146,70 @@ namespace KScript.Language.Features
                 FilterText = "'" + c,
                 SortText = "0" + (order++).ToString("D3"),
             }).ToList();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex MaskMemberValue =
+            new System.Text.RegularExpressions.Regex(@"^[ \t]*(layout|symbols)[ \t]*:[ \t]*(\w*)$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly System.Text.RegularExpressions.Regex MaskSymbolValue =
+            new System.Text.RegularExpressions.Regex(@"'(?:\\.|[^'\\])*'[ \t]*:[ \t]*(\w*)$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// The value of a mask's member: after <c>layout:</c> the text block, after <c>symbols:</c> its braces, and after
+        /// a symbol's colon <c>any</c> first, then a value, a regex and a <c>fn(cell)</c>. Nothing else: no variables, no
+        /// types. Null anywhere else.
+        /// </summary>
+        private static List<CompletionItem> MaskValueCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (MaskAt(analysis, offset) is not MaskDeclaration mask) return null;
+            string text = analysis.Source.Text;
+            if (mask.SymbolsBraces is TextSpan braces && offset > braces.Start && offset <= braces.End)
+            {
+                int from = text.LastIndexOfAny(new[] { '{', ',' }, Math.Max(braces.Start, offset - 1));
+                if (from < braces.Start || MaskSymbolValue.Match(text, from + 1, offset - from - 1) is not { Success: true } value) return null;
+                TextSpan word = TextSpan.FromBounds(offset - value.Groups[1].Length, offset);
+                CompletionItem Item(string label, string insert, string detail, string doc, string sort) => new CompletionItem
+                {
+                    Label = label, Kind = label == MaskContract.Any ? CompletionKind.Keyword : CompletionKind.Snippet, Detail = detail, Documentation = doc,
+                    InsertText = insert, IsSnippet = true, ReplaceSpan = word, SortText = sort, FilterText = label == MaskContract.Any ? null : label.Substring(0, 1),
+                };
+                return new List<CompletionItem>
+                {
+                    Item(MaskContract.Any, MaskContract.Any, "not part of the shape", MaskContract.AnyHelp, "0"),
+                    Item("'…'", "'${1}'", "a cell holding this value", "Matches a cell holding this value: `'t': 'taken'`.", "1"),
+                    Item("/…/", "/${1}/", "a cell whose text fits", "Matches a cell whose text fits the regex: `'#': /[#@]/`.", "2"),
+                    Item("fn(cell) =>", "fn(cell) => ${1:\\$cell == '#'}", "a cell this gives true for", "Matches a cell when the function gives true: `'#': fn(cell) => $cell == '#'`.", "3"),
+                };
+            }
+            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            if (MaskMemberValue.Match(text.Substring(lineStart, offset - lineStart)) is not { Success: true } member) return null;
+            TextSpan replace = TextSpan.FromBounds(offset - member.Groups[2].Length, offset);
+            string name = mask.Type.GetAttributeValue("name")?.Trim() ?? "Mask";
+            return member.Groups[1].Value == MaskContract.Layout
+                ? new List<CompletionItem> { new CompletionItem
+                {
+                    Label = "```text", Kind = CompletionKind.Snippet, Detail = "the picture, one character a cell", Documentation = string.Format(LayoutHelp, name),
+                    InsertText = "```text\n\t${1:#.#}\n```", IsSnippet = true, ReplaceSpan = replace, FilterText = "```",
+                } }
+                : new List<CompletionItem> { new CompletionItem
+                {
+                    Label = "{ }", Kind = CompletionKind.Snippet, Detail = "what a layout character matches, when it is not itself", Documentation = SymbolsHelp,
+                    InsertText = "{ $0 }", IsSnippet = true, ReplaceSpan = replace, FilterText = "{", SuggestAgain = true,
+                } };
+        }
+
+        /// <summary>The mask made where the caret is in its symbols' braces (<c>Tree(symbols: { ‸ })</c>), and where they are.</summary>
+        private static (MaskDeclaration Mask, TextSpan Braces)? MadeMaskAt(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.RegionAt(offset) is not ExpressionRegion region) return null;
+            int index = region.Source.FromSource(offset);
+            if (InnermostCall(region, index) is not (CallNode { Callee: IdentifierNode id }, ArgumentList args)) return null;
+            ArgumentNode symbols = args.Arguments.FirstOrDefault(a => a.Name == MaskContract.Symbols && a.Value != null
+                && a.Value.Span.Start < index && index <= a.Value.Span.End && region.Source.Value[a.Value.Span.Start] == '{');
+            if (symbols == null) return null;
+            int at = region.Source.ToSource(id.Span.Start);
+            return MaskDeclaration.Read(analysis.TypeElement(analysis.RootScope.Innermost(at).Lookup(id.Name, at))) is MaskDeclaration mask
+                ? (mask, region.Source.ToSource(symbols.Value.Span)) : null;
         }
 
         /// <summary>

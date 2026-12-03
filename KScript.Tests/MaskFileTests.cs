@@ -68,6 +68,7 @@ public class MaskFileTests
     [InlineData("echo '#.#'->shapes(like: Fork)", "like: was removed. Write the mask first: ->shapes(Tree)")]
     [InlineData("echo '#.#'->shapes(Fork, of: '#')", "of: doesn't apply to a mask")]
     [InlineData("echo '#.#'->shapes()", "->shapes() needs a mask or a shape")]
+    [InlineData("echo '#.#'->shapes(of: '#')", "->shapes() needs a mask or a shape")]
     public void A_removed_or_misplaced_argument_stops_the_run(string call, string message)
     {
         var error = Assert.Throws<KScriptException>(() => ScriptRunner.Run(Fork + call, path: Path.Combine(Path.GetTempPath(), "masks.kscript")));

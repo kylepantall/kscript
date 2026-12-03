@@ -89,8 +89,11 @@ namespace KScript.Language.Features
                 return owner.Name switch
                 {
                     "model" => ModelLineCompletions(analysis, owner, span),
-                    "type" => TypeLineCompletions(owner, span, analysis.DeclaredTypes.GetValueOrDefault(owner)?.RefinementBase != null)
-                        .Concat(MaskContract.IsMaskType(owner) ? MaskLineCompletions(analysis, owner, span) : Enumerable.Empty<CompletionItem>()).ToList(),
+                    // A mask holds only its layout, its symbols and methods: the layout first, then the other two.
+                    "type" when MaskContract.IsMaskType(owner) => MaskLineCompletions(analysis, owner, span)
+                        .Concat(MaskDeclaration.Read(owner)?.LayoutField == null ? Enumerable.Empty<CompletionItem>()
+                            : new[] { BodyFnItem(span) }).ToList(),
+                    "type" => TypeLineCompletions(owner, span, analysis.DeclaredTypes.GetValueOrDefault(owner)?.RefinementBase != null).ToList(),
                     "job" => JobLineCompletions(owner, span),
                     "extend" => new List<CompletionItem> { BodyFnItem(span), OverrideFnItem(span) },
                     // An error's block holds its fields, whose names are new words.

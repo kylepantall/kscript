@@ -44,7 +44,7 @@ namespace KScript.Runtime
             List<string> kinds = ShapeKinds.Where((kind, i) => Values.Truthy(call.Arg(i + 1, kind))).ToList();
             object masks = call.Has(0, "mask") ? call.Arg(0, "mask") : null;
             if (kinds.Count == 0 && masks == null)
-                throw call.Error("->shapes() needs a mask or a shape: ->shapes(Tree), or ->shapes(square, of: '#') (square, rectangle, line or circle; name several to find them all).", ErrorTypes.Argument);
+                throw call.Error(MaskContract.NameOne, ErrorTypes.Argument);
             bool rotated = Values.Truthy(call.Arg(6, "rotated"));
             var found = new List<object>();
             if (masks != null)
