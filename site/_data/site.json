@@ -32,67 +32,83 @@
   "packages": [
     {
       "name": "KScript.Terminal",
-      "about": "Prompts, menus, confirmations, file pickers and colours"
+      "about": "Prompts, menus, confirmations, file pickers and colours",
+      "docs": "/docs/reference/terminal"
     },
     {
       "name": "KScript.IO",
-      "about": "Files, folders and paths"
+      "about": "Files, folders and paths",
+      "docs": "/docs/reference/io"
     },
     {
       "name": "KScript.Net",
-      "about": "HTTP requests and downloads"
+      "about": "HTTP requests and downloads",
+      "docs": "/docs/reference/net"
     },
     {
       "name": "KScript.Http",
-      "about": "Routes, controllers and middleware"
+      "about": "Routes, controllers and middleware",
+      "docs": "/docs/reference/http"
     },
     {
       "name": "KScript.Web",
-      "about": "Pages, layouts, components and live blocks"
+      "about": "Pages, layouts, components and live blocks",
+      "docs": "/docs/reference/web"
     },
     {
       "name": "KScript.Data",
-      "about": "Models, queries and migrations on SQLite, Postgres and MySQL"
+      "about": "Models, queries and migrations on SQLite, Postgres and MySQL",
+      "docs": "/docs/reference/data"
     },
     {
       "name": "KScript.Auth",
-      "about": "Accounts, passwords, passkeys and sessions"
+      "about": "Accounts, passwords, passkeys and sessions",
+      "docs": "/docs/reference/auth"
     },
     {
       "name": "KScript.UI",
-      "about": "Native desktop windows"
+      "about": "Native desktop windows",
+      "docs": "/docs/reference/ui"
     },
     {
       "name": "KScript.Document",
-      "about": "PDF, Word and LaTeX papers, reports and invoices"
+      "about": "PDF, Word and LaTeX papers, reports and invoices",
+      "docs": "/docs/reference/document"
     },
     {
       "name": "KScript.AI",
-      "about": "Language models, with Claude"
+      "about": "Language models, with Claude",
+      "docs": "/docs/reference/ai"
     },
     {
       "name": "KScript.Queue",
-      "about": "Background jobs with retries"
+      "about": "Background jobs with retries",
+      "docs": "/docs/reference/queue"
     },
     {
       "name": "KScript.Mail",
-      "about": "Email over SMTP, queued or now"
+      "about": "Email over SMTP, queued or now",
+      "docs": "/docs/reference/mail"
     },
     {
       "name": "KScript.Math",
-      "about": "Maths, random numbers and statistics"
+      "about": "Maths, random numbers and statistics",
+      "docs": "/docs/reference/math"
     },
     {
       "name": "KScript.Markdown",
-      "about": "Markdown to HTML"
+      "about": "Markdown to HTML",
+      "docs": "/docs/reference/markdown"
     },
     {
       "name": "KScript.Cache",
-      "about": "Memory and file caches, and ETags"
+      "about": "Memory and file caches, and ETags",
+      "docs": "/docs/reference/cache"
     },
     {
       "name": "KScript.Test",
-      "about": "Tests for kscript test"
+      "about": "Tests for kscript test",
+      "docs": "/docs/reference/test"
     }
   ],
   "tooling": [
