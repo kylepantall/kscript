@@ -133,28 +133,28 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 
 /* The logo */
 .ks-logo { flex: none; overflow: visible; }
-.ks-logo .ks-caret { transform-box: view-box; transform-origin: 37px 49px; transform: rotate(-27.6deg); }
-.ks-logo .ks-chev { stroke-dasharray: 1; stroke-dashoffset: 0; }
-.ks-logo.is-playing .ks-caret { animation: ks-caret 2.8s cubic-bezier(.45, 0, .2, 1) both; }
-.ks-logo.is-playing .ks-chev { animation: ks-chev 2.8s cubic-bezier(.45, 0, .2, 1) both; }
-@keyframes ks-caret {
-  0% { transform: translateX(13px) rotate(0deg) scaleY(.9); opacity: 1; }
-  9% { opacity: 1; }
-  10% { opacity: 0; }
-  19% { opacity: 0; }
-  20% { opacity: 1; transform: translateX(13px) rotate(0deg) scaleY(.9); }
-  30% { transform: translateX(31px) rotate(0deg) scaleY(.9); }
-  56% { transform: translateX(31px) rotate(0deg) scaleY(.9); }
-  84%, 100% { transform: translateX(0) rotate(-27.6deg) scaleY(1); opacity: 1; }
-}
-@keyframes ks-chev {
-  0%, 32% { stroke-dashoffset: 1; transform: translateX(-15px); }
-  50% { stroke-dashoffset: 0; transform: translateX(-15px); }
-  56% { transform: translateX(-15px); }
-  84%, 100% { stroke-dashoffset: 0; transform: translateX(0); }
+.ks-logo .ks-sel, .ks-logo .ks-cur { opacity: 0; }
+.ks-logo .ks-cur { transform-box: view-box; }
+.ks-logo.is-playing .ks-sel { animation: ks-sel 2.71s step-end both; }
+.ks-logo.is-playing .ks-bs { animation: ks-bs 2.71s step-end both; }
+.ks-logo.is-playing .ks-chev { animation: ks-chev 2.71s step-end both; }
+.ks-logo.is-playing .ks-cur { animation: ks-cur 2.71s step-end both; }
+/* A real caret jumps as you type, so every keyframe holds until the next: the
+   mark is selected, wiped, and typed again behind a terminal underscore. */
+@keyframes ks-sel { 0% { opacity: 0; } 9.23% { opacity: 1; } 27.68%, 100% { opacity: 0; } }
+@keyframes ks-bs { 0% { opacity: 1; } 27.68% { opacity: 0; } 37.27%, 100% { opacity: 1; } }
+@keyframes ks-chev { 0% { opacity: 1; } 27.68% { opacity: 0; } 41.33%, 100% { opacity: 1; } }
+@keyframes ks-cur {
+  0% { opacity: 0; transform: translateX(0); }
+  27.68% { opacity: 1; transform: translateX(0); }
+  37.27% { opacity: 1; transform: translateX(26px); }
+  41.33% { opacity: 1; transform: translateX(54px); }
+  60.89% { opacity: 0; transform: translateX(54px); }
+  80.44% { opacity: 1; transform: translateX(54px); }
+  100% { opacity: 0; transform: translateX(54px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ks-logo.is-playing .ks-caret, .ks-logo.is-playing .ks-chev { animation: none; }
+  .ks-logo.is-playing * { animation: none; }
 }
 
 /* Highlighted code (lib/highlight.kscript) */
