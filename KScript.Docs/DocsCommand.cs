@@ -36,6 +36,7 @@ namespace KScript.Docs
                 output.WriteLine("Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one.");
                 output.WriteLine("kscript docs --project writes .kscript/docs/project.md, the docs of this project's own code, and keeps it up to date from then on.");
                 output.WriteLine("kscript docs --export-to <folder> writes the docs as plain files that work offline: open the folder's index.html in a browser.");
+                output.WriteLine("--published, --hide and --config shape that copy for a website: what to leave out, add or replace.");
                 return 0;
             }
             if (CliReference.OptionProblem("docs", options) is string problem)
@@ -59,7 +60,7 @@ namespace KScript.Docs
                 error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
                 return ExitCodes.Usage;
             }
-            foreach (string exportOnly in new[] { "versions", "stylesheet" })
+            foreach (string exportOnly in new[] { "versions", "stylesheet", "config", "hide", "published" })
             {
                 if (options.Has(exportOnly) && !options.Has("export-to"))
                 {
@@ -80,9 +81,27 @@ namespace KScript.Docs
                     error.WriteLine("--export-to writes the KScript docs and --project writes this project's docs: use one at a time.");
                     return ExitCodes.Usage;
                 }
-                return Export(Path.GetFullPath(target, KScript.Runtime.WorkingFolder.Current), format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current), output, error,
-                    versionsUrl: options.Has("versions") ? options.Value("versions") : null,
-                    stylesheet: options.Has("stylesheet") ? options.Value("stylesheet") : null);
+                string here = KScript.Runtime.WorkingFolder.Current;
+                DocsExportOptions export;
+                try
+                {
+                    export = options.Has("config") ? DocsExportOptions.Read(Path.GetFullPath(options.Value("config"), here)) : new DocsExportOptions();
+                }
+                catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
+                {
+                    error.WriteLine(ex is FormatException ? ex.Message : $"Could not read {options.Value("config")}: {ex.Message}");
+                    return ExitCodes.Usage;
+                }
+                if (options.Has("hide")) export.Hide.AddRange(options.Value("hide").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                if (options.Flag("published") is bool published) export.Published = published;
+                if (options.Has("versions")) export.VersionsUrl = options.Value("versions");
+                if (options.Has("stylesheet")) export.Stylesheet = options.Value("stylesheet");
+                if (format == null && export.Syntax != null && (format = NormalizeFormat(export.Syntax)) == null)
+                {
+                    error.WriteLine("\"syntax\" in the config needs kscript or xml.");
+                    return ExitCodes.Usage;
+                }
+                return Export(Path.GetFullPath(target, here), format ?? ProjectFormat(here), output, error, export);
             }
             if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
             bool openBrowser = options.Flag("open") != false;
@@ -130,10 +149,10 @@ namespace KScript.Docs
         /// <summary>
         /// <c>kscript docs --export-to</c>: writes the docs into <paramref name="folder"/> as plain files that work
         /// offline (<see cref="DocsSite.Export"/>). Files already there are kept, and pages of the same name replaced.
-        /// <paramref name="versionsUrl"/> and <paramref name="stylesheet"/> are for a copy put on a website next to other
-        /// versions (<see cref="DocsSite.VersionsUrl"/>, <see cref="DocsSite.Stylesheet"/>).
+        /// <paramref name="options"/> shapes the copy: what to hide, add or replace, and whether it is published
+        /// (<see cref="DocsExportOptions"/>).
         /// </summary>
-        public static int Export(string folder, string format, TextWriter output, TextWriter error, string versionsUrl = null, string stylesheet = null)
+        public static int Export(string folder, string format, TextWriter output, TextWriter error, DocsExportOptions options = null)
         {
             if (File.Exists(folder))
             {
@@ -144,20 +163,40 @@ namespace KScript.Docs
             {
                 DocsSite site = DocsSite.Build();
                 site.Format = format ?? "kscript";
-                site.VersionsUrl = versionsUrl;
-                site.Stylesheet = stylesheet;
+                options ??= new DocsExportOptions();
+                List<string> missing = site.Customize(options);
+                if (missing.Count > 0)
+                {
+                    error.WriteLine($"The docs have no {string.Join(", ", missing)}, so nothing was written. Check the paths: a page is /guide/editor, an entry /reference/ai#ask, and /reference/methods/* is every page under a path.");
+                    return ExitCodes.Usage;
+                }
                 int pages = site.Export(folder);
+                if (options.Files != null) CopyFolder(options.Files, folder);
                 var cli = new KScript.Output.CliOutput(output);
                 cli.NewLine();
                 cli.Info($"Wrote {pages} pages of KScript docs to {folder}");
                 cli.NewLine();
-                cli.Comment($"  Open {Path.Combine(folder, "index.html")} in a browser. They work offline; examples can't run there.");
+                cli.Comment(options.Published
+                    ? $"  Put {folder} on your website, or open its index.html in a browser."
+                    : $"  Open {Path.Combine(folder, "index.html")} in a browser. They work offline; examples can't run there.");
                 return 0;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 KScript.Runtime.ErrorReport.Write(error, $"Could not write the docs to {folder}.", ex);
                 return 1;
+            }
+        }
+
+        private static void CopyFolder(string from, string to)
+        {
+            foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                // .gitkeep and the like are the folder's bookkeeping, not the site's.
+                if (Path.GetRelativePath(from, file).Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.'))) continue;
+                string target = Path.Combine(to, Path.GetRelativePath(from, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, overwrite: true);
             }
         }
 
