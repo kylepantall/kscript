@@ -7,10 +7,11 @@
 #       containers to them. If the site doesn't pass its health check within a
 #       minute, the previous images come back, and it fails.
 #   deploy.sh index [keep]
-#       Rewrites v/index.json and docs/versions.json from the version folders,
-#       points v/latest/ and docs/latest/ at the newest release, and removes the
-#       platform builds (not the language files or SHA256SUMS) of all but the
-#       newest [keep] releases (default 10), so the disk doesn't fill.
+#       Runs index.kscript in the website's image: it rewrites v/index.json and
+#       docs/versions.json from the version folders and removes the platform
+#       builds (not the language files or SHA256SUMS) of all but the newest
+#       [keep] releases (default 10). Then points v/latest/ and docs/latest/ at
+#       the newest release.
 set -euo pipefail
 
 CONTAINER=kscript-site
@@ -32,12 +33,9 @@ wait_healthy() {
   done
   return 1
 }
-# Version folders in v/ (or docs/), oldest first (pre-releases sort before their release).
-versions() {
-  find "${1:-v}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
-    grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' |
-    sed 's/-/~/' | sort -V | sed 's/~/-/'
-}
+# Says which command stopped the script, so a failed step on the server never
+# fails without a word.
+trap 'echo "::error::deploy.sh: \"$BASH_COMMAND\" failed (line $LINENO)" >&2' ERR
 
 case "${1:-}" in
   up)
@@ -69,35 +67,20 @@ case "${1:-}" in
     exit 1
     ;;
   index)
-    keep=${2:-10}
-    all=$(versions)
-    latest=$(printf '%s\n' "$all" | grep -v -- - | tail -1 || true)
-    old=$(printf '%s\n' "$all" | head -n -"$keep")
-    for v in $old; do
-      find "v/$v" -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.zip' \) -delete
-    done
-    {
-      printf '{"latest":"%s","versions":[' "$latest"
-      printf '%s\n' "$all" | grep . | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
-      printf ']}\n'
-    } > v/.index.json.new
-    chmod 644 v/.index.json.new
-    mv v/.index.json.new v/index.json
-    if [ -n "$latest" ]; then ln -sfn "$latest" v/.latest.new && mv -T v/.latest.new v/latest; fi
-    cat v/index.json
-    # The docs' version picker reads docs/versions.json.
-    install -d -m 755 docs
-    docs=$(versions docs)
-    docs_latest=$(printf '%s\n' "$docs" | grep -v -- - | tail -1 || true)
-    {
-      printf '{"latest":"%s","versions":[' "$docs_latest"
-      printf '%s\n' "$docs" | grep . | tac | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
-      printf ']}\n'
-    } > docs/.versions.json.new
-    chmod 644 docs/.versions.json.new
-    mv docs/.versions.json.new docs/versions.json
-    if [ -n "$docs_latest" ]; then ln -sfn "$docs_latest" docs/.latest.new && mv -T docs/.latest.new docs/latest; fi
-    cat docs/versions.json
+    # index.kscript does the work, in the website's image, which has kscript.
+    web_image=$(sed -n 's/^WEB_IMAGE=//p' .images 2>/dev/null)
+    [ -n "$web_image" ] || { echo "::error::No WEB_IMAGE in .images: run deploy.sh up first." >&2; exit 1; }
+    install -d -m 755 v docs
+    out=$(docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" -e HOME=/tmp \
+      -v "$PWD/index.kscript:/srv/index.kscript:ro" -v "$PWD/v:/srv/v" -v "$PWD/docs:/srv/docs" -w /srv \
+      "$web_image" kscript index.kscript "${2:-10}")
+    printf '%s\n' "$out"
+    chmod 644 v/index.json docs/versions.json
+    # v/latest/ and docs/latest/ follow the newest release.
+    while read -r folder latest; do
+      if [ -n "$latest" ]; then ln -sfn "$latest" "$folder/.latest.new" && mv -T "$folder/.latest.new" "$folder/latest"; fi
+    done <<< "$out"
+    cat v/index.json docs/versions.json
     ;;
   *)
     echo "usage: deploy.sh up <image> <web-image> | deploy.sh index [keep]" >&2

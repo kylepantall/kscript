@@ -53,12 +53,18 @@ namespace KScript.Language.Analysis
 
         private static readonly string[] SiteMarkers = { "kscript.json", "_layout.html", "_components", "_layouts" };
 
-        internal static string SiteRoot(IFileSystem files, string directory)
+        internal static string SiteRoot(IFileSystem files, string directory) => FindSiteRoot(files, directory) ?? directory;
+
+        /// <summary>
+        /// The nearest folder at or above <paramref name="directory"/> that is a site (it has kscript.json,
+        /// _layout.html, _components or _layouts), or null when none is.
+        /// </summary>
+        internal static string FindSiteRoot(IFileSystem files, string directory)
         {
             for (string dir = directory; dir != null; dir = Path.GetDirectoryName(dir))
                 if (SiteMarkers.Any(m => files.FileExists(Path.Combine(dir, m)) || files.DirectoryExists(Path.Combine(dir, m))))
                     return dir;
-            return directory;
+            return null;
         }
 
         internal static string ComponentFile(IFileSystem files, string directory, string tag)

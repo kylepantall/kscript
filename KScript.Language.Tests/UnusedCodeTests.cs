@@ -230,6 +230,28 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void ASiteFolderWithoutKscriptJsonIsTheProject()
+        {
+            // A site's pages sit above its lib/ folder: they count as callers even with no kscript.json.
+            const string lib = "<kscript><fn name=\"from_page\" value=\"1\" /><fn name=\"from_component\" value=\"1\" /><fn name=\"nobody\" value=\"1\" /></kscript>";
+            List<string> UnusedIn(string site, string marker)
+            {
+                MemoryFiles files = new MemoryFiles()
+                    .Add(At(site, marker), "<p>{ $content }</p>")
+                    .Add(At(site, "lib", "releases.ks.xml"), lib)
+                    .Add(At(site, "index.html"), "<import path=\"lib/releases.ks.xml\" />\n<p>{ @from_page() }</p>")
+                    .Add(At(site, "_components", "badge.ks.xml"),
+                        "<kscript><import path=\"../lib/releases.ks.xml\" as=\"releases\" /><echo>{ @releases.from_component() }</echo></kscript>");
+                string path = At(site, "lib", "releases.ks.xml");
+                return Unused(Analyzer.Analyze(lib, path, files));
+            }
+
+            Assert.Equal(new[] { "KS6002:nobody" }, UnusedIn("site-layout", "_layout.html"));
+            Assert.Equal(new[] { "KS6002:nobody" }, UnusedIn("site-layouts", Path.Combine("_layouts", "main.html")));
+            Assert.Null(ProjectUsage.ProjectRoot(At("site-layout", "lib"), new MemoryFiles()));
+        }
+
+        [Fact]
         public void RouteControllersAreUsed()
         {
             const string people = "<kscript><fn name=\"index\" value=\"1\" /><fn name=\"store\" value=\"1\" /><fn name=\"show\" params=\"id\" value=\"$id\" />"

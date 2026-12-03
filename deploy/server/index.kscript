@@ -1,0 +1,45 @@
+// The release index, run by `deploy.sh index [keep]` in the website's image
+// (which has kscript), with /opt/kscript-site as the working folder.
+//
+// Writes v/index.json (oldest first) and docs/versions.json (newest first),
+// each with the newest release (not a prerelease) as latest, or '' when there
+// is none yet. Removes the platform builds (.tar.gz, .zip) of all but the
+// newest [keep] releases, so the disk doesn't fill; their language files and
+// SHA256SUMS stay. Prints `v <latest>` and `docs <latest>` for deploy.sh to
+// point v/latest/ and docs/latest/ at.
+import KScript.IO
+
+const $version_name = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+
+/// The release folders in a folder, oldest first. None is fine.
+fn versions(folder: string): semver[] {
+  if not @is_folder($folder) {
+    return []
+  }
+  $names: semver[] = @folders($folder)
+    ->map(fn(found) => $found.name)
+    ->filter(fn(name) => $name->matches($version_name))
+  return $names->sort()
+}
+
+$keep = $args->count() > 0 ? $args[0]->to_int() : 10
+
+$releases = @versions('v')
+$latest = $releases->latest() ?? ''
+for old in $releases->take($releases->count() - $keep) {
+  for build in @files("v/{ $old }") {
+    if $build.name->ends_with('.tar.gz') or $build.name->ends_with('.zip') {
+      @delete($build)
+    }
+  }
+}
+@write_json('v/index.json', { latest: $latest, versions: $releases })
+echo "v { $latest }"
+
+$docs = @versions('docs')
+$docs_latest = $docs->latest() ?? ''
+@write_json(
+  'docs/versions.json',
+  { latest: $docs_latest, versions: $docs->reverse() }
+)
+echo "docs { $docs_latest }"
