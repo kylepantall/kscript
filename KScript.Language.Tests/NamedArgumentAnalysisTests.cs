@@ -256,12 +256,16 @@ namespace KScript.Language.Tests
             labels = Service.GetCompletions(a, offset).Select(c => c.Label).ToList();
             Assert.Contains("large", labels);
             Assert.Contains("gift", labels);
-            Assert.Contains("not gift", labels);
+            // One entry a flag: not gift is the same word, offered once not is typed.
+            Assert.DoesNotContain("not gift", labels);
+            Assert.DoesNotContain("gift:", labels);
+            (a, offset) = At(Script(Pack + "<echo>{ @pack(not ‸) }</echo>"));
+            Assert.Contains("gift", Service.GetCompletions(a, offset).Select(c => c.Label));
 
             (a, offset) = At(Script(IO + "<echo>{ @files('.', ‸) }</echo>"));
             labels = Service.GetCompletions(a, offset).Select(c => c.Label).ToList();
             Assert.Contains("recursive", labels);
-            Assert.Contains("not recursive", labels);
+            Assert.DoesNotContain("not recursive", labels);
         }
 
         [Fact]
@@ -301,7 +305,9 @@ namespace KScript.Language.Tests
         {
             // Typing '(' after a method (or a command or function) opens the list with its parameters' names.
             List<CompletionItem> items = CodeCompletions("$t = 'abc'\necho $t->replace(‸)", "(");
-            Assert.Equal(new[] { "old:", "new:", "ignore_case:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
+            Assert.Equal(new[] { "old:", "new:" }, items.Where(i => i.Kind == CompletionKind.Parameter).Select(i => i.Label));
+            // A yes/no parameter is offered once, as its flag.
+            Assert.Contains(items, i => i.Label == "ignore_case" && i.Detail == "flag");
             Assert.Contains(items, i => i.Label == "$t");
 
             List<CompletionItem> after = CodeCompletions("$t = 'abc'\necho $t->replace('a',‸)", ",");
@@ -328,8 +334,8 @@ namespace KScript.Language.Tests
             Assert.Equal(new[] { "small", "large" }, values.Where(i => i.Kind == CompletionKind.Value).Select(i => i.Label));
 
             List<CompletionItem> flags = CodeCompletions(decl + "echo @pack(large,‸)", ",");
-            Assert.Contains(flags, i => i.Label == "wrap" && i.Detail == "flag");
-            Assert.True(flags.Single(i => i.Label == "wrap:").SuggestAgain);
+            Assert.Contains(flags, i => i.Label == "wrap" && i.Detail == "flag" && i.ShowsSignature);
+            Assert.DoesNotContain(flags, i => i.Label == "wrap:");
             Assert.False(CodeCompletions("$t = 'abc'\necho $t->replace(‸)", "(").Single(i => i.Label == "old:").SuggestAgain);
         }
 
