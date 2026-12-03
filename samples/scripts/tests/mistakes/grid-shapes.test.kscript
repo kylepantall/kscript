@@ -1,0 +1,30 @@
+// Every shape mistake below is made on purpose. This folder is left out of
+// kscript check (lint.exclude in samples/scripts), so the file can run: each
+// test says what the run reports, and the last asks kscript check about this
+// same file, which reports the same mistakes.
+import KScript.Test
+
+const $field = ```text
+  #.##.
+  .....
+  ```
+
+describe(name: 'Shapes in a grid') {
+  test(name: 'a grid needs of:, as its cells can hold anything') {
+    expect_error(
+      type: Argument,
+      contains: "Say which cells of the grid make the shape: ->shapes(square, of: '#')."
+    ) {
+      echo $field->grid()->shapes(rectangle)
+    }
+  }
+
+  test(name: 'kscript check reports the missing of: with a fix') {
+    $messages = @check_script('grid-shapes.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "Say which cells of the grid make the rectangle: ->shapes(rectangle, of: '#'). A grid's cells can hold anything, so there's no default."
+    )
+  }
+}

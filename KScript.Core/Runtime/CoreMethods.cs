@@ -128,6 +128,7 @@ namespace KScript.Runtime
             RegisterStringMethods(p);
             RegisterNativeMethods(p);
             RegisterSequenceMethods(p);
+            RegisterShapeMethods(p);
         }
 
         private static void RegisterListMethods(PackageBuilder p)

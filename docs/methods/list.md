@@ -25,7 +25,7 @@ Methods that take a function call it once for each item. The function gets the i
 
 **Combine into one value:** [sum](#-sum) · [product](#-product) · [average](#-average) · [reduce](#-reduce) · [scan](#-scan) · [join](#-join) · [common](#-common) · [count_by](#-count_by)
 
-**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [cells](#-cells) · [positions_of](#-positions_of) · [combinations](#-combinations) · [permutations](#-permutations)
+**Group and reshape:** [group_by](#-group_by) · [to_map](#-to_map) · [chunk](#-chunk) · [window](#-window) · [split](#-split) · [flatten](#-flatten) · [zip](#-zip) · [cells](#-cells) · [positions_of](#-positions_of) · [shapes](#-shapes) · [combinations](#-combinations) · [permutations](#-permutations)
 
 ## ->all()
 
@@ -585,6 +585,34 @@ $spending = [5, 2, 8, 1]
 echo $spending->scan(fn(total, amount) => $total + $amount)       // [5, 7, 15, 16] because 5, then 5 + 2, then 7 + 8, then 15 + 1
 echo $spending->scan(fn(total, amount) => $total - $amount, 20)   // [15, 13, 5, 4] because a budget of 20 goes down by each amount
 ```
+
+## ->shapes()
+
+`->shapes(square?, rectangle?, line?, circle?, like?, of?, rotated?, size?, radius?, distance?)` finds shapes in a grid, or in a list of points `{ row, column }`. Name one shape or several, and on a grid say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` lets shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `like:` takes a mask, or a list of them: a type with a `layout` and `symbols` saying what each of its characters matches.
+
+````kscript
+$plot = ```text
+@@@.
+@..@
+@@@@
+```
+
+$grid = $plot->grid()
+echo $grid->shapes(square, of: '@')->count()                    // 1 because columns 0 and 2 of rows 0 and 2 are all @
+echo $grid->shapes(square, rectangle, of: '@')->map(.kind)      // ['square', 'rectangle', 'rectangle', 'rectangle'] because each match is counted once
+echo $grid->shapes(line, of: '@', size: 4)->first().points->map(.column)
+// [0, 1, 2, 3] because the bottom row is the only 4 @s in a row
+
+type Corner {
+  layout: string = ```text
+    xx
+    x.
+    ```
+  symbols: map = { x: '@', '.': null }
+}
+
+echo $grid->shapes(like: Corner, rotated)->count()             // 3 because the L of three @s fits at three corners of the plot
+````
 
 ## ->skip()
 

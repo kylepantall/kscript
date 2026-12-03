@@ -18,6 +18,7 @@ namespace KScript.Runtime
                 ("list->permutations", "['a', 'b', 'c']->permutations()"),
                 ("list->scan", "[1, 2, 3, 4]->scan(fn(total, n) => $total + $n)"),
                 ("list->cells", "[[1, 2, 3], [4, 5, 6]]->cells(columns)"),
+                ("list->shapes", "('##' + @char_of(10) + '##')->grid()->shapes(square, of: '#')->count()"),
                 ("list->positions_of", "('#.' + @char_of(10) + '.#')->grid()->positions_of('#')"),
                 ("list->rotate", "[1, 2, 3, 4]->rotate(1)"),
                 ("string->numbers", "'x=-3, y=12'->numbers()"),

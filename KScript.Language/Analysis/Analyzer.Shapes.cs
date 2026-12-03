@@ -535,6 +535,7 @@ namespace KScript.Language.Analysis
             CheckTypeOptionKinds(e, instance);
             CheckInheritedMembers(e);
             if (IsModelElement(e)) CheckModelHooks(e);
+            CheckMaskLayout(e);
             CheckMethodContract(e, instance);
             // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
             // A field's default is worked out before the record exists, so the fields aren't variables there. Its scope is

@@ -764,6 +764,23 @@ namespace KScript.Language.Analysis
                     point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
                     return new TypeShape(KType.List) { Element = point };
                 }
+                // ->shapes() gives matches { kind, points }: from a grid each point is a cell { row, column, value }.
+                if (name == "shapes")
+                {
+                    TypeShape spot = receiver.Element;
+                    if (spot?.Type == KType.List)
+                    {
+                        spot = new TypeShape(KType.Map);
+                        spot.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                        spot.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                        spot.Fields["value"] = new FieldInfo("value", receiver.Element.Element ?? TypeShape.Unknown, null);
+                        if (args.Any(a => a.Name == "like")) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null);
+                    }
+                    var match = new TypeShape(KType.Map);
+                    match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String), null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
+                    match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
+                    return new TypeShape(KType.List) { Element = match };
+                }
                 if (ItemListMethods.Contains(name))
                 {
                     return receiver.Element ?? TypeShape.Unknown;
