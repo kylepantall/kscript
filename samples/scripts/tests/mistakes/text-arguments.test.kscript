@@ -1,0 +1,84 @@
+// Every call below passes a number where a function asks for text, on purpose.
+// This folder is left out of kscript check (lint.exclude in samples/scripts),
+// so the file can run: each test says what the run reports, and the last group
+// asks kscript check about this same file, which reports the same mistakes.
+import KScript.Test
+
+type Tree extends Mask {
+  layout: ```text
+  #.#
+  ```
+
+  symbols: {
+    '.': null
+  }
+}
+
+fn label(name: string) => "[{ $name }]"
+
+fn score(): string => 42
+
+describe(name: 'A string parameter takes text') {
+  test(name: 'text goes in as it is') {
+    expect(@label('7'), same: '[7]')
+  }
+
+  test(name: 'a number made text goes in too') {
+    $trees = 7
+    expect(@label($trees->to_string()), same: '[7]')
+  }
+
+  test(name: 'a number is not text') {
+    expect_error(
+      type: Type,
+      contains: 'needs text, but got a number (1). Write it in quotes, or use ->to_string().'
+    ) {
+      echo @label(1)
+    }
+  }
+
+  test(name: 'true or false is not text') {
+    expect_error(type: Type, contains: 'needs text, but got a bool (true)') {
+      echo @label(true)
+    }
+  }
+
+  test(name: 'a function that returns text cannot give a number') {
+    expect_error(
+      type: Type,
+      contains: 'The result of score() needs text, but got a number (42).'
+    ) {
+      echo @score()
+    }
+  }
+}
+
+describe(name: "A mask's symbols") {
+  test(name: 'null was renamed to any, and the run says so') {
+    expect_error(
+      type: Argument,
+      contains: "Tree's symbols: null was renamed to any"
+    ) {
+      echo '#.#'->grid()->shapes(Tree)
+    }
+  }
+}
+
+describe(name: 'kscript check reports the same mistakes') {
+  test(name: 'with the words the editor shows') {
+    $messages = @check_script('text-arguments.test.kscript')
+      ->map(fn(problem) => $problem.message)
+    expect(
+      $messages,
+      contains: "The 'name' argument needs string, but this value is a number, not text."
+    )
+    expect(
+      $messages,
+      contains: 'This function returns string, but this value is a number, not text.'
+    )
+    expect(
+      $messages,
+      contains: "null was renamed to any: '.': any is a cell that isn't part of the shape."
+    )
+  }
+}

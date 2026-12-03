@@ -316,6 +316,21 @@ namespace KScript.Language.Tests.Editor
             return titles.Contains(title) ? null : $"expected the action '{title}', got {Show(titles)}";
         };
 
+        /// <summary>The quick fix with this title, offered at the caret, turns the caret's line into <paramref name="line"/>.</summary>
+        public static EditorCheck FixWrites(string title, string line) => c =>
+        {
+            int at = c.RequireCaret();
+            QuickFix fix = c.Service.GetQuickFixes(c.Analysis, new TextSpan(at, 0)).Select(f => f.Fix).FirstOrDefault(f => f.Title == title);
+            if (fix == null) return $"expected the quick fix '{title}', got {Show(Actions(c, new TextSpan(at, 0)))}";
+            string text = c.Text;
+            foreach (TextChange change in fix.Changes.OrderByDescending(ch => ch.Span.Start))
+                text = text.Substring(0, change.Span.Start) + change.NewText + text.Substring(change.Span.End);
+            int start = c.Text.LastIndexOf('\n', Math.Max(0, at - 1)) + 1;
+            int end = text.IndexOf('\n', start);
+            string written = end < 0 ? text.Substring(start) : text.Substring(start, end - start);
+            return written == line ? null : $"'{title}' should write '{line}', it writes '{written}'";
+        };
+
         /// <summary>What the light bulb lists for a range, as the language server builds it: quick fixes, then refactors.</summary>
         private static List<string> Actions(EditorContext c, TextSpan span) =>
             c.Service.GetQuickFixes(c.Analysis, span).Select(f => f.Fix.Title)
