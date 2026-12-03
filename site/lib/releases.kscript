@@ -21,3 +21,69 @@ fn all_releases() {
   }
   return (@read_json($index_file).versions ?? [])->reverse()
 }
+
+const $history_file = 'assets/releases.json'
+
+/// Every release GitHub had when the site was deployed, newest first, from
+/// assets/releases.json (written by .github/scripts/site-releases.sh before the
+/// image is built): tag, version, name, prerelease, published_at, notes
+/// (Markdown) and files ({name, size, url}). Empty on a computer without it.
+fn release_history() {
+  if not @is_file($history_file) {
+    return []
+  }
+  return @read_json($history_file)
+}
+
+/// A release's notes made to read well on the site: headings one level down
+/// (the release's version is the page's heading), braces in plain text kept
+/// as text, GitHub's "by @someone in <pull request>" credits and "Full
+/// Changelog" line dropped, and links to the docs on GitHub pointed at the
+/// site's own docs. Code, in ``` fences or `...`, is left as written.
+fn tidy_notes(notes: string): string {
+  $lines: string[] = []
+  $fence = ''
+  for line in $notes->lines() {
+    // A fence is three or more backticks, indented at most three spaces,
+    // closed by a run at least as long, as in CommonMark.
+    $run = $line->replace(/^ {0,3}(`*).*$/, '$1')
+    if $fence != '' {
+      if $run->count() >= $fence->count() and $line->trim() == $run {
+        $fence = ''
+      }
+      $lines = $lines->push($line)
+      continue
+    }
+    if $run->count() >= 3 {
+      $fence = $run
+      $lines = $lines->push($line)
+      continue
+    }
+    // Outside `code` and ``code``, { would start Markdown attributes, which
+    // swallow "{id}". A line whose backticks don't pair up is left alone.
+    $lines = $lines->push(
+      $line
+        ->replace(/^(#{1,5}) /, '#$1 ')
+        ->replace(/(?<=^(?:[^`]|`[^`]+`|``(?:[^`]|`(?!`))+``)*)\{/, '\{')
+    )
+  }
+  return $lines
+    ->join(@char_of(10))
+    ->replace(/ by @[\w-]+ in https:\/\/github\.com\/[^\s)]+\/pull\/\d+/, '')
+    ->replace(/(?m)^\*\*Full Changelog\*\*:.*$/, '')
+    ->replace(
+      /https:\/\/github\.com\/kylepantall\/kscript\/blob\/[^\/\s]+\/docs\/([\w-]+)\.md/,
+      '/docs/guide/$1'
+    )
+    ->trim()
+}
+
+/// Where to download a release's file: this site's own copy under /v/ when the
+/// server has it (_releases is the server's v/ folder), else the file itself
+/// from the release, for builds the server no longer keeps.
+fn download_url(version: string, file: map): string {
+  if @is_file("_releases/{ $version }/{ $file.name }") {
+    return "/v/{ $version }/{ $file.name }"
+  }
+  return $file.url
+}

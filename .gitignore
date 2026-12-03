@@ -265,3 +265,6 @@ __pycache__/
 # Databases the samples and tests make when they run
 samples/**/data/*.sqlite
 samples/auth-app/_data/
+
+# Written by .github/scripts/site-releases.sh when the site is deployed.
+site/assets/releases.json

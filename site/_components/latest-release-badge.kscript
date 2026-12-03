@@ -1,15 +1,15 @@
 import KScript.Web
 import "../lib/releases.kscript"
 
-/// "Version 0.55.0 is out", linking to its release notes. Nothing when the
-/// server doesn't know the latest release.
+/// "Version 0.55.0 is out", linking to its notes on the releases page. Nothing
+/// when the server doesn't know the latest release.
 type LatestReleaseBadge extends Component {
   fn render() {
     $latest = @latest_release()
     return ```html
     <a
       class="eyebrow"
-      href="https://github.com/kylepantall/kscript/releases/latest"
+      href="/releases#v{$latest}"
       @if($latest != null)><span class="dot"></span>Version {$latest} is out</a>
     ```
   }

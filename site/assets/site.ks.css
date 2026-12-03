@@ -274,6 +274,47 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .dl-versions a:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rim-2); }
 @media (max-width: 960px) { .dl-grid { grid-template-columns: repeat(2, 1fr); } }
 
+/* Releases */
+.rel-page h1 { font-size: clamp(38px, 5vw, 64px); }
+.rel-page .lede { max-width: 60ch; }
+.rel-list { display: grid; gap: 14px; margin-top: 40px; }
+.rel { padding: 0; overflow: hidden; }
+.rel-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; padding: 20px 26px; cursor: pointer; list-style: none; }
+.rel-head::-webkit-details-marker { display: none; }
+.rel-head::before { content: ''; align-self: center; width: 9px; height: 9px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.15s ease; margin-right: 4px; }
+.rel[open] > .rel-head::before { transform: rotate(45deg); }
+.rel-head:hover .rel-version { color: var(--mint); }
+.rel-version { font: 800 clamp(20px, 2.2vw, 26px)/1.2 var(--mono); letter-spacing: -0.01em; }
+.rel-tag { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: var(--night); background: var(--mint); }
+.rel-pre { background: var(--coral); }
+.rel-date { margin-left: auto; color: var(--ink-3); font-size: 15px; }
+.rel-body { padding: 0 26px 24px; border-top: 1px solid var(--line); }
+.rel-notes { max-width: 78ch; color: var(--ink-2); }
+.rel-notes h3, .rel-notes h4, .rel-notes h5 { color: var(--ink); margin-top: 1.4em; }
+.rel-notes h4 { font-size: 18px; }
+.rel-notes ul, .rel-notes ol { padding-left: 1.3em; margin: 0.6em 0 0; }
+.rel-notes li + li { margin-top: 0.35em; }
+.rel-notes strong { color: var(--ink); }
+.rel-notes a, .rel-more a { color: var(--mint); }
+.rel-notes code { padding: 1px 5px; border-radius: 6px; background: var(--glass-2); overflow-wrap: anywhere; }
+.rel-notes pre { padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); overflow-x: auto; }
+.rel-notes pre code { padding: 0; background: none; }
+.rel-notes table { border-collapse: collapse; margin-top: 0.8em; display: block; overflow-x: auto; }
+.rel-notes th, .rel-notes td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+.rel-dl-h { margin-top: 28px; font-size: 19px; }
+.rel-files { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.rel-files a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; text-decoration: none; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 0.15s ease; }
+.rel-files a:hover { box-shadow: inset 0 0 0 1px var(--rim-2); }
+.rel-files b { font-size: 15px; }
+.rel-files code { font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.rel-files span { font-size: 13px; color: var(--ink-3); }
+.rel-more { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; }
+@media (max-width: 600px) {
+  .rel-head { padding: 16px 18px; }
+  .rel-body { padding: 0 18px 20px; }
+  .rel-date { margin-left: 0; width: 100%; }
+}
+
 /* Not found */
 .nf { min-height: 60vh; display: grid; align-items: center; }
 .nf h1 { margin-top: 24px; font-size: clamp(36px, 5vw, 60px); }
