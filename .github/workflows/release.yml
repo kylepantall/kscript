@@ -2,7 +2,8 @@ name: Release
 
 # Builds `kscript` with Native AOT (kscript-<rid>: no .NET SDK or runtime needed), and the single-file build that
 # `kscript compile` makes programs from (kscript-runtime-<rid>).
-# Push a tag like v2.0.0 to publish a GitHub release, or run it by hand to get the binaries as
+# Change VERSION on master (tag-release.yml then tags it), or push a tag like v2.0.0, to publish a GitHub release.
+# Or run it by hand to get the binaries as
 # workflow artifacts.
 on:
   push:
