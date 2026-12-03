@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { rid: osx-arm64, os: macos-15-intel, note: 'cross', par: '' }
-          - { rid: osx-x64,   os: macos-15-intel, note: 'native', par: '' }
+          - { rid: osx-arm64, os: macos-latest,  note: 'size', par: '' }
+          - { rid: linux-x64, os: ubuntu-latest, note: 'size', par: '' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -25,13 +25,12 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; sysctl vm.swapusage; sw_vers; else nproc; free -m; fi
       - name: Build (IL only)
         shell: bash
-        run: dotnet build KScriptApp/KScriptApp.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true
+        run: dotnet build KScriptApp/KScriptApp.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:OptimizationPreference=Size
       - name: Publish kscript (Native AOT)
         shell: bash
         run: |
-          EXTRA=""
-          if [ -n "${{ matrix.par }}" ]; then EXTRA="-p:IlcMaxParallelism=${{ matrix.par }}"; fi
-          ( while true; do
+          EXTRA="-p:OptimizationPreference=Size"
+                    ( while true; do
               if [ "$RUNNER_OS" = macOS ]; then
                 echo "[mem $(date +%T)] $(sysctl -n vm.swapusage) | $(vm_stat | awk '/Pageouts|Swapouts|Pages free/ {printf "%s %s ", $(NF-1), $NF}') | ilc rss MB: $(ps -axo rss,comm | awk '/ilc/ {s+=$1} END {print int(s/1024)}')"
               else
