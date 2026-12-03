@@ -1,0 +1,66 @@
+// Opens every page of a published copy of the docs in Chromium and checks the
+// layout holds: the sidebar beside the page, nothing running past the page's
+// column or the window. A stray closing tag in a page breaks exactly this, and
+// no status code shows it.
+//
+//   node deploy/checks/docs-layout.cjs https://kscript.orimovo.co.uk/docs/0.56.0/
+//
+// site.yml runs it in Playwright's own image after publishing a release's
+// docs. Anywhere else it needs the playwright package and its Chromium.
+const { chromium } = require('playwright');
+
+(async () => {
+const root = new URL(process.argv[2] ?? 'https://kscript.orimovo.co.uk/docs/');
+const searchScript = await (await fetch(new URL('assets/search.js', root))).text();
+const entries = JSON.parse(searchScript.slice(searchScript.indexOf('['), searchScript.lastIndexOf(']') + 1));
+const pages = [...new Set(entries.map(entry => entry.u.split('#')[0].split('?')[0]))].sort();
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const problems = [];
+for (const path of pages) {
+  const url = new URL(path, root).href;
+  const response = await page.goto(url, { waitUntil: 'load' });
+  if (!response || response.status() !== 200) {
+    problems.push(`${path}: answered ${response?.status()}`);
+    continue;
+  }
+  const found = await page.evaluate(() => {
+    const out = [];
+    const box = element => element.getBoundingClientRect();
+    const nav = document.querySelector('.layout > nav');
+    const main = document.querySelector('.layout > main');
+    const article = main?.querySelector('article');
+    if (!nav || !main || !article) return ['the page has no sidebar, main column or article'];
+    if (box(main).left < box(nav).right - 1) out.push('the main column overlaps the sidebar');
+    // Everything after the article belongs inside it: a stray </div> moves it out to the edge.
+    const layout = document.querySelector('.layout');
+    for (const element of document.body.querySelectorAll('p, pre, table, h2, h3')) {
+      if (!layout.contains(element) && !element.closest('header, footer')) {
+        out.push(`"${element.textContent.trim().slice(0, 60)}" is outside the page's layout`);
+        break;
+      }
+    }
+    const column = box(article);
+    for (const child of article.children) {
+      const b = box(child);
+      if (b.width === 0) continue;
+      if (b.left < column.left - 1 || b.right > column.right + 1) {
+        out.push(`"${child.textContent.trim().slice(0, 60)}" runs past the page's column`);
+        break;
+      }
+    }
+    if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('the page scrolls sideways');
+    return out;
+  });
+  for (const problem of found) problems.push(`${path}: ${problem}`);
+}
+await browser.close();
+
+if (problems.length) {
+  for (const problem of problems) console.log(`::error::${problem}`);
+  console.log(`${problems.length} layout problems in ${pages.length} pages of ${root.href}`);
+  process.exit(1);
+}
+console.log(`ok: ${pages.length} pages of ${root.href} keep their layout`);
+})().catch(error => { console.log(`::error::${error.message}`); process.exit(1); });

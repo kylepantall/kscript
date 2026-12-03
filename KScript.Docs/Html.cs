@@ -13,11 +13,21 @@ namespace KScript.Docs
         public static string H(string text) =>
             (text ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
 
-        /// <summary>Markdown with GitHub's heading ids, so links written for GitHub (#settings-kscriptjson) work here too.</summary>
-        public static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-            .UseAutoIdentifiers(Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)
-            .UseAdvancedExtensions()
-            .Build();
+        /// <summary>
+        /// Markdown with GitHub's heading ids, so links written for GitHub (#settings-kscriptjson) work here too.
+        /// Without generic attributes, which GitHub doesn't have either: they read the <c>{id}</c> in a table
+        /// cell such as <c>/people/{id}</c> as attributes for the table, dropping the text.
+        /// </summary>
+        public static readonly MarkdownPipeline Pipeline = BuildPipeline();
+
+        private static MarkdownPipeline BuildPipeline()
+        {
+            MarkdownPipelineBuilder builder = new MarkdownPipelineBuilder()
+                .UseAutoIdentifiers(Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)
+                .UseAdvancedExtensions();
+            builder.Extensions.RemoveAll(extension => extension is Markdig.Extensions.GenericAttributes.GenericAttributesExtension);
+            return builder.Build();
+        }
 
         /// <summary>Markdown for one paragraph or less (descriptions in the catalog), without the &lt;p&gt; around it.</summary>
         public static string Inline(string markdown)
