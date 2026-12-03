@@ -1,0 +1,47 @@
+name: Tag release
+
+# Releases happen by changing the version on master: when VERSION names a
+# version that has no tag yet, this tags the commit v<version> and starts
+# release.yml on that tag. A tag pushed by hand still works as before.
+#
+# A tag made with GITHUB_TOKEN doesn't start other workflows, so this starts
+# release.yml itself (workflow_dispatch is the one event GITHUB_TOKEN can start).
+on:
+  push:
+    branches: [master]
+    paths: ['VERSION']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the new version and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::VERSION has no version I can read (got '$version')."
+            exit 1
+          fi
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists; nothing to release."
+            exit 0
+          fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+            -d "{\"ref\":\"$tag\"}"
+          echo "Tagged $tag and started release.yml." >> "$GITHUB_STEP_SUMMARY"
