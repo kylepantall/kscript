@@ -133,6 +133,32 @@ namespace KScript.Docs
         /// </summary>
         public string Format { get; set; } = "kscript";
 
+        internal const string PlaygroundPath = "/playground";
+
+        /// <summary>The folder the pages are served from, for <see cref="Export"/>: empty for the root of a site, or a path such as <c>/docs/0.55.0</c>.</summary>
+        public string Base
+        {
+            get => basePath;
+            set => basePath = NormalizeBase(value);
+        }
+        private string basePath = string.Empty;
+
+        /// <summary>True for a static copy (<see cref="Export"/>): nothing on the server runs code, so examples can't run and there's no playground.</summary>
+        public bool Hosted { get; set; }
+
+        /// <summary>A JSON list of the published versions, for the version picker of a static copy: <c>{"latest":"0.55.0","versions":["0.55.0","0.54.0"]}</c>.</summary>
+        public string VersionsUrl { get; set; }
+
+        /// <summary>A stylesheet loaded after the docs' own, so a static copy can match the site it lives in.</summary>
+        public string Stylesheet { get; set; }
+
+        /// <summary>"/docs/0.55.0/" and "docs/0.55.0" are both "/docs/0.55.0"; "/" and "" are the root, "".</summary>
+        public static string NormalizeBase(string path)
+        {
+            string trimmed = (path ?? string.Empty).Trim().Trim('/');
+            return trimmed.Length == 0 ? string.Empty : "/" + trimmed;
+        }
+
         private readonly bool includeInstallGuide;
 
         private DocsSite(LanguageCatalog catalog, string version, bool includeInstallGuide)
@@ -347,7 +373,7 @@ namespace KScript.Docs
 
         /// <summary>The sidebar: sections in order, each with its pages.</summary>
         public IEnumerable<(string Section, List<DocPage> Pages)> Navigation() =>
-            Pages.Where(p => p.Section != null && p.ParentPath == null)
+            Pages.Where(p => p.Section != null && p.ParentPath == null && !(Hosted && p.Path == PlaygroundPath))
                  .GroupBy(p => p.Section)
                  .OrderBy(g => Array.IndexOf(SectionOrder, g.Key) is int i && i >= 0 ? i : 99)
                  .Select(g => (g.Key, g.ToList()));
@@ -363,6 +389,7 @@ namespace KScript.Docs
             var entries = new JsonArray();
             foreach (SearchEntry s in Search)
             {
+                if (Hosted && (s.Url == PlaygroundPath || s.Url.StartsWith(PlaygroundPath + "#", StringComparison.Ordinal))) continue;
                 var entry = new JsonObject();
                 foreach ((string key, string value) in new[] { ("t", s.Title), ("c", s.CodeTitle), ("u", s.Url), ("s", s.Section), ("k", s.Kind), ("d", s.Text) })
                 {
@@ -392,6 +419,39 @@ namespace KScript.Docs
                 File.WriteAllText(System.IO.Path.Combine(assets, asset), ReadAsset(asset));
             File.WriteAllText(System.IO.Path.Combine(assets, "search.json"), SearchJson());
             File.WriteAllText(System.IO.Path.Combine(folder, "routes.ks.xml"), RoutesFile);
+        }
+
+        /// <summary>
+        /// The pages as a static site, for any web server: every page as a file (<c>/guide/language</c> is
+        /// <c>guide/language.html</c>, the home page <c>index.html</c>, the not-found page <c>404.html</c>), the assets and
+        /// the search index. Links start with <see cref="Base"/>, so the site can live in a folder of another
+        /// (<c>/docs/0.55.0</c>). Nothing runs code on a static site, so its examples can be copied but not run and there
+        /// is no playground.
+        /// </summary>
+        public void Export(string folder)
+        {
+            bool wasHosted = Hosted;
+            Hosted = true;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                foreach (DocPage page in Pages)
+                {
+                    if (page.Path == PlaygroundPath) continue;
+                    string file = System.IO.Path.Combine(folder, PageFile(page.Path));
+                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+                    File.WriteAllText(file, Render(page));
+                }
+                string assets = System.IO.Path.Combine(folder, "assets");
+                Directory.CreateDirectory(assets);
+                foreach (string asset in new[] { "docs.css", "docs.js", "favicon.svg" })
+                    File.WriteAllText(System.IO.Path.Combine(assets, asset), ReadAsset(asset));
+                File.WriteAllText(System.IO.Path.Combine(assets, "search.json"), SearchJson());
+            }
+            finally
+            {
+                Hosted = wasHosted;
+            }
         }
 
         /// <summary>The file a page is written to inside _pages: /guide/language is guide/language.html.</summary>

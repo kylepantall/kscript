@@ -106,6 +106,14 @@ kscript docs           # open the docs
 kscript docs replace   # open them with a search for "replace"
 ```
 
+To put the docs on a website, write them out as files:
+
+```sh
+kscript docs --export public/docs --base /docs
+```
+
+The folder holds a page for every guide and reference entry (`/guide/install` is `guide/install.html`), with `index.html`, `404.html` and the search index, for any web server that serves `name.html` for `/name`. `--base` is the path the folder is served from; leave it out for the root of a site. Examples there switch between XML and `.kscript` and can be copied, but nothing runs on a website, so there is no Run button and no playground. `--versions url` adds a version picker that reads a list such as `{"latest": "0.55.0", "versions": ["0.55.0", "0.54.0"]}`, and `--stylesheet url` loads your own CSS after the docs' own. The KScript website publishes each release's docs this way at `/docs/<version>/`.
+
 ## Editor support
 
 The KScript extension adds errors as you type, completion, hover, go to definition, rename and highlighting for scripts and `kscript serve` pages. Install it into VS Code, Cursor, VSCodium or Windsurf:

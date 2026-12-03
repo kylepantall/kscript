@@ -3,6 +3,9 @@
   'use strict';
 
   var root = document.documentElement;
+  // A static copy (kscript docs --export) lives under a folder such as /docs/0.55.0 and has no server to run code.
+  var BASE = root.dataset.base || '';
+  var HOSTED = root.hasAttribute('data-hosted');
   var THEME_KEY = 'kscript-docs-theme';
   var PLAYGROUND_KEY = 'kscript-docs-playground';
 
@@ -360,7 +363,7 @@
     if (open) {
       var code = open.closest('.code');
       store(PLAYGROUND_KEY, JSON.stringify({ code: code.querySelector('code').textContent + '\n', format: code.dataset.lang }));
-      location.href = '/playground';
+      location.href = BASE + '/playground';
     }
   });
 
@@ -414,7 +417,7 @@
     var copyButton = element('button', 'link', 'Copy'); copyButton.type = 'button';
     var resetButton = element('button', 'link', 'Reset'); resetButton.type = 'button'; resetButton.title = 'Go back to the example';
     var runButton = element('button', 'run', RUN_ICON + 'Run'); runButton.type = 'button'; runButton.title = 'Run (Ctrl+Enter)';
-    [inputButton, copyButton, resetButton, runButton].forEach(function (b) { bar.appendChild(b); });
+    (HOSTED ? [copyButton, resetButton] : [inputButton, copyButton, resetButton, runButton]).forEach(function (b) { bar.appendChild(b); });
 
     var editor = element('div', 'editor');
     var pre = element('pre', 'hl'); pre.setAttribute('aria-hidden', 'true');
@@ -466,6 +469,7 @@
       var to = b.dataset.format;
       var unchanged = sources[format] != null && area.value === sources[format].replace(/\n$/, '');
       if (unchanged && sources[to] != null) { setFormat(to); setCode(sources[to]); setPreferredFormat(to); return; }
+      if (HOSTED) { offline(); return; }
       post('/api/convert', { code: area.value, to: to }).then(function (r) {
         if (r.code == null) { showOutput({ bar: '<span class="status-err">Can\'t convert</span>', blocks: [{ cls: 'err', text: r.error || 'This code could not be converted.' }] }); return; }
         sources = {}; sources[to] = r.code;
@@ -475,10 +479,15 @@
     });
 
     function offline() {
+      if (HOSTED) {
+        showOutput({ bar: '<span class="status-err">Can\'t convert here</span>', blocks: [{ cls: 'err', text: 'Edited examples convert and run through kscript on your computer. Install KScript and open these docs with "kscript docs".' }] });
+        return;
+      }
       showOutput({ bar: '<span class="status-err">Not connected</span>', blocks: [{ cls: 'err', text: 'Examples run through kscript on your computer. Start the docs with "kscript docs" to run them.' }] });
     }
 
     function run() {
+      if (HOSTED) return;
       runButton.disabled = true;
       runButton.innerHTML = RUN_ICON + 'Running…';
       post('/api/run', { code: area.value, format: format, input: inputArea.value }).then(function (r) {
@@ -555,7 +564,7 @@
 
   function loadIndex() {
     if (index) return Promise.resolve(index);
-    if (!loading) loading = fetch('/assets/search.json').then(function (r) { return r.json(); }).then(function (data) {
+    if (!loading) loading = fetch(BASE + '/assets/search.json').then(function (r) { return r.json(); }).then(function (data) {
       // An element has an XML title (<break>) and a .kscript one (break): either matches.
       index = data.map(function (e) {
         var t = e.t.toLowerCase(), c = (e.c || '').toLowerCase();
@@ -621,7 +630,7 @@
           var text = ks && e.c ? e.c : e.t;
           var kind = ks && e.k === 'element' ? 'statement' : e.k === 'project' ? 'yours' : e.k;
           var title = code ? '<code>' + mark(text, q) + '</code>' : mark(text, q);
-          return '<a class="result' + (i === active ? ' active' : '') + '" role="option" href="' + esc(e.u) + '">' +
+          return '<a class="result' + (i === active ? ' active' : '') + '" role="option" href="' + esc(BASE + e.u) + '">' +
             '<div class="result-title"><span class="result-kind">' + esc(kind) + '</span>' + title + '<span class="result-section">' + esc(e.s || '') + '</span></div>' +
             (e.d ? '<div class="result-text">' + esc(e.d) + '</div>' : '') + '</a>';
         }).join('');
@@ -644,7 +653,7 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'Enter' && active >= 0 && shown[active]) { e.preventDefault(); location.href = shown[active].u; results.hidden = true; }
+      else if (e.key === 'Enter' && active >= 0 && shown[active]) { e.preventDefault(); location.href = BASE + shown[active].u; results.hidden = true; }
       else if (e.key === 'Escape') { results.hidden = true; input.blur(); }
     });
     document.addEventListener('keydown', function (e) {
@@ -654,6 +663,24 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.search')) results.hidden = true; });
     var q = new URLSearchParams(location.search).get('q');
     if (q) { input.value = q; input.focus(); showResults(); }
+  }
+
+  // ---------- Version picker ----------
+  // A static copy lists the published versions; picking one opens the same page in that version's docs.
+  var picker = document.getElementById('version-picker');
+  if (picker && picker.dataset.versions) {
+    fetch(picker.dataset.versions).then(function (r) { return r.json(); }).then(function (data) {
+      var current = picker.value;
+      var versions = (data.versions || []).slice();
+      if (versions.indexOf(current) < 0) versions.unshift(current);
+      picker.innerHTML = versions.map(function (v) {
+        return '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(v) + (v === data.latest ? ' (latest)' : '') + '</option>';
+      }).join('');
+    }, function () { });
+    picker.addEventListener('change', function () {
+      var page = location.pathname.indexOf(BASE) === 0 ? location.pathname.slice(BASE.length) : '/';
+      location.href = BASE.replace(/[^\/]*$/, encodeURIComponent(picker.value)) + (page || '/') + location.hash;
+    });
   }
 
   // ---------- On this page ----------

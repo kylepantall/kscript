@@ -1,0 +1,90 @@
+/* The glass theme for the docs at /docs/ (one folder per release). Each release's docs are
+   kscript docs --export, which links this after its own stylesheet, so the
+   docs keep their layout and search and wear the site's colours and fonts.
+   The palette is the site's own, _data/palette.json. */
+<let name="palette" value="@read_json('_data/palette.json')" />
+@font-face { font-family: 'Nunito Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 1000; src: url(/assets/fonts/nunito-sans-latin-wght-normal.woff2) format('woff2-variations'); }
+@font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations'); }
+
+/* Always the dark glass, whatever the reader's system asks for. */
+:root:root:root {
+  --bg: {$palette.night};
+  --bg-soft: rgba(140, 120, 255, 0.08);
+  --bg-code: rgba(20, 22, 70, 0.55);
+  --fg: {$palette.ink.ink};
+  --fg-soft: {$palette.ink['ink-2']};
+  --fg-faint: {$palette.ink['ink-3']};
+  --border: rgba(160, 170, 255, 0.14);
+  --accent: {$palette.light.mint};
+  --accent-soft: rgba(138, 80, 255, 0.22);
+  --accent-fg: {$palette.night};
+  --ok: {$palette.light.mint};
+  --err: {$palette.light.coral};
+  --err-bg: rgba(255, 111, 89, 0.1);
+  --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  --hl-tag: {$palette.code.tag};
+  --hl-attr: {$palette.code.attr};
+  --hl-str: {$palette.code.str};
+  --hl-var: {$palette.code.var};
+  --hl-cmd: {$palette.code.fn};
+  --hl-num: {$palette.code.num};
+  --hl-kw: {$palette.code.kw};
+  --hl-com: {$palette.code.com};
+  --hl-type: {$palette.code.type};
+  --hl-re: {$palette.code.fn};
+  --radius: 14px;
+  --sans: 'Nunito Sans Variable', 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+.theme-toggle { display: none; }
+
+body {
+  background:
+    radial-gradient(60vw 50vh at 85% -10%, rgba(138, 80, 255, 0.22), transparent 70%),
+    radial-gradient(50vw 40vh at -10% 20%, rgba(36, 92, 250, 0.16), transparent 70%),
+    linear-gradient(180deg, #0A1230, {$palette.night} 60%) fixed;
+  -webkit-font-smoothing: antialiased;
+}
+code, kbd, pre, textarea.code-input { font-variant-ligatures: none; }
+::selection { background: {$palette.light.violet}; color: #fff; }
+
+.top {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), color-mix(in srgb, {$palette.night} 75%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border-bottom-color: rgba(178, 158, 255, 0.16);
+}
+.brand { font-weight: 900; letter-spacing: -0.02em; }
+.brand img { border-radius: 7px; }
+.version { border-color: rgba(178, 158, 255, 0.3); color: {$palette.ink['ink-2']}; }
+.version-pick select option { background: {$palette.night}; }
+.search input { border-radius: 12px; }
+.results { background: color-mix(in srgb, {$palette.night} 94%, {$palette.light.violet}); border-color: rgba(178, 158, 255, 0.22); }
+.fmt-switch button[aria-pressed="true"], .fmt-switch button[aria-selected="true"] { color: {$palette.ink.ink}; }
+
+.sidebar { border-right-color: rgba(160, 170, 255, 0.1); }
+.nav-section a { border-radius: 10px; }
+.nav-section a[aria-current="page"] {
+  color: {$palette.ink.ink};
+  background: linear-gradient(90deg, rgba(138, 80, 255, 0.28), rgba(138, 80, 255, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(180, 140, 255, 0.18);
+}
+.toc li a.active { color: {$palette.ink.ink}; border-left-color: {$palette.light['violet-2']}; }
+
+.doc h1, .doc h2, .doc h3 { font-weight: 900; letter-spacing: -0.02em; }
+.doc a:not(.card):not(.button) { text-decoration: underline; text-decoration-color: rgba(48, 233, 193, 0.4); text-underline-offset: 3px; }
+.doc :not(pre) > code { background: rgba(160, 140, 255, 0.12); color: #E3D8FF; border-radius: 6px; }
+.code, .try {
+  background: linear-gradient(165deg, rgba(60, 50, 170, 0.22), rgba(10, 16, 48, 0.7));
+  border-color: rgba(178, 158, 255, 0.22);
+  border-radius: 16px;
+}
+.card {
+  background: rgba(120, 110, 255, 0.07);
+  border-color: rgba(160, 170, 255, 0.14);
+  border-radius: 18px;
+}
+.card:hover { background: rgba(140, 120, 255, 0.12); border-color: rgba(178, 158, 255, 0.36); }
+.button { border-radius: 999px; }
+.button.primary { color: #0A0626; border: 0; background: linear-gradient(135deg, #D9C8FF, {$palette.light['violet-2']} 40%, #7C8CFF); }

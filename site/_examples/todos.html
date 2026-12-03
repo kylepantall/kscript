@@ -1,0 +1,15 @@
+<live id="todos">
+  <state name="todos" value="[]" />
+  <state name="draft" value="''" />
+
+  <form on-submit="add: $draft, to: $todos, set: $draft, to: ''">
+    <input @bind($draft) placeholder="What needs doing?">
+    <button>Add</button>
+  </form>
+
+  <ul>
+    <for each="t" in="$todos"><li>{$t}</li></for>
+    <else><li>Nothing yet.</li></else>
+  </ul>
+  <p>{ $todos->count() } to do</p>
+</live>

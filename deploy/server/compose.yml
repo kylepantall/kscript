@@ -1,23 +1,47 @@
 # kscript.orimovo.co.uk on the orimovo shared server (/opt/kscript-site). The
 # edge Caddy (waggr-gb/orimovo-infra, caddy/sites/kscript.caddy) terminates TLS
 # and proxies to kscript-site:8080. ship.sh copies this file there; deploy.sh
-# sets IMAGE from .images.
+# sets IMAGE and WEB_IMAGE from .images and writes .secret once.
 name: kscript-site
 services:
+  # nginx: /v/ and /docs/ from the server's folders, everything else to web.
   site:
     image: ${IMAGE:?IMAGE is not set}
     container_name: kscript-site
     restart: unless-stopped
-    networks: [orimovo-edge]
+    networks: [orimovo-edge, kscript]
     mem_limit: 128m
     read_only: true
     tmpfs: [/tmp]
-    # Release files and index.json, uploaded by ship.sh publish.
+    # Release files and index.json, and each release's docs, uploaded by ship.sh.
     volumes:
       - ./v:/usr/share/nginx/html/v:ro
+      - ./docs:/usr/share/nginx/html/docs:ro
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  # The website: kscript serve, from site/ in the repo.
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE is not set}
+    container_name: kscript-web
+    restart: unless-stopped
+    networks: [kscript]
+    mem_limit: 256m
+    read_only: true
+    tmpfs: [/tmp]
+    env_file: [.secret]
+    environment:
+      KSCRIPT_ENV: production
+      KSCRIPT_STORAGE_ROOT: /tmp/storage
+      KSCRIPT_PROJECT_DATA_ROOT: /tmp/project
+      HOME: /tmp
+    # The download page lists the releases from v/index.json.
+    volumes:
+      - ./v:/app/_releases:ro
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
 networks:
   orimovo-edge:
     external: true
+  kscript: {}

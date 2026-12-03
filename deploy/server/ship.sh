@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Runs on the CI runner, against the orimovo shared server (OVH):
 #
-#   ship.sh up <image>
+#   ship.sh up <image> <web-image>
 #       Copies compose.yml and deploy.sh to /opt/kscript-site, logs the server
 #       in to ghcr.io for the pull, and runs `deploy.sh up` there.
 #   ship.sh publish <version> <dir>
 #       Uploads <dir> (a release's files) to /v/<version>/, then rewrites
 #       /v/index.json and points /v/latest/ at the newest release.
+#   ship.sh docs <version> <dir>
+#       Uploads <dir> (the release's kscript docs --export) to /docs/<version>/,
+#       then rewrites /docs/versions.json and points /docs/latest/ at the newest.
 #
 # Needs DROPLET_SSH_KEY (a private key the server's ubuntu user accepts; it is
 # in the docker group; DROPLET_USER overrides the user) and DROPLET_HOST; `up`
@@ -33,23 +36,23 @@ user=${DROPLET_USER:-ubuntu}
 on() { ssh "${opts[@]}" "$user@$DROPLET_HOST" "$@"; }
 
 sync_files() {
-  on "sudo install -d -o \"\$(id -un)\" -g \"\$(id -gn)\" -m 700 /opt/$APP && mkdir -p /opt/$APP/.docker && install -d -m 755 /opt/$APP/v" < /dev/null
+  on "sudo install -d -o \"\$(id -un)\" -g \"\$(id -gn)\" -m 700 /opt/$APP && mkdir -p /opt/$APP/.docker && install -d -m 755 /opt/$APP/v /opt/$APP/docs" < /dev/null
   scp -q "${opts[@]}" "$here/compose.yml" "$here/deploy.sh" "$user@$DROPLET_HOST:/opt/$APP/"
   on "chmod 700 /opt/$APP/deploy.sh" < /dev/null
 }
 
 case "${1:-}" in
   up)
-    image=${2:?image}
+    image=${2:?image} web_image=${3:?web image}
     : "${GHCR_USER:?}" "${GHCR_TOKEN:?}"
     sync_files
     printf '%s' "$GHCR_TOKEN" | on "DOCKER_CONFIG=/opt/$APP/.docker docker login ghcr.io -u '$GHCR_USER' --password-stdin > /dev/null"
-    on "/opt/$APP/deploy.sh up '$image'" < /dev/null
+    on "/opt/$APP/deploy.sh up '$image' '$web_image'" < /dev/null
     ;;
-  publish)
+  publish|docs)
     version=${2:?version} dist=${3:?dir}
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Not a version: $version" >&2; exit 2; }
-    v=/opt/$APP/v
+    v=/opt/$APP/$([ "$1" = docs ] && echo docs || echo v)
     sync_files
     on "rm -rf $v/.incoming-$version && install -d -m 755 $v/.incoming-$version" < /dev/null
     scp -q -r "${opts[@]}" "$dist"/. "$user@$DROPLET_HOST:$v/.incoming-$version/"
@@ -58,7 +61,7 @@ case "${1:-}" in
       /opt/$APP/deploy.sh index" < /dev/null
     ;;
   *)
-    echo "usage: ship.sh up <image> | ship.sh publish <version> <dir>" >&2
+    echo "usage: ship.sh up <image> <web-image> | ship.sh publish|docs <version> <dir>" >&2
     exit 2
     ;;
 esac

@@ -202,7 +202,7 @@ namespace KScript
                     O("--out file", "Write to a file instead of the terminal."),
                 },
                 Ex(("kscript openapi", "Prints the OpenAPI document for the project's routes, as JSON."), ("kscript openapi --output yaml --out openapi.yaml", "Writes it to openapi.yaml as YAML.")), "http") { Group = "web" },
-            new CliCommand("docs", "kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] [--project]",
+            new CliCommand("docs", "kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] [--project] [--export folder [--base path] [--versions url] [--stylesheet url]]",
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
@@ -210,8 +210,12 @@ namespace KScript
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
                     O("--project", "Write .kscript/docs/project.md, the docs of this project's own code (its conventions, routes, functions and types). From then on kscript watch, kscript serve and saving in the editor keep it up to date."),
+                    O("--export folder", "Write the docs to a folder as a static website, for any web server, instead of serving them. Examples can be copied there but not run."),
+                    O("--base path", "With --export: the folder of the website the docs are served from, e.g. /docs/0.55.0 (default: its root)."),
+                    O("--versions url", "With --export: a JSON list of published versions, {\"latest\": \"0.55.0\", \"versions\": [...]}, for a version picker in the header."),
+                    O("--stylesheet url", "With --export: a stylesheet to load after the docs' own, so they match the site they live in."),
                 },
-                Ex(("kscript docs", "Opens these docs in your browser."), ("kscript docs replace", "Opens them at the search results for replace."), ("kscript docs --syntax xml", "Shows the examples in XML."), ("kscript docs --project", "Writes .kscript/docs/project.md about this project's own code, and keeps it up to date."))) { Group = "docs", Details = "Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one." },
+                Ex(("kscript docs", "Opens these docs in your browser."), ("kscript docs replace", "Opens them at the search results for replace."), ("kscript docs --syntax xml", "Shows the examples in XML."), ("kscript docs --project", "Writes .kscript/docs/project.md about this project's own code, and keeps it up to date."), ("kscript docs --export public/docs --base /docs", "Writes the docs to public/docs as a website served at /docs."))) { Group = "docs", Details = "Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one." },
             new CliCommand("mcp", "kscript mcp [--syntax kscript|xml] [--dir folder] [--http [--port 4181]]",
                 "Serve these docs to AI coding assistants (Claude Code, Cursor, VS Code...) over MCP, offline.",
                 new[]

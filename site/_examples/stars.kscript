@@ -1,0 +1,11 @@
+import KScript.Net
+
+type Repo {
+  name: string
+  stars: int from stargazers_count
+  owner: string from owner.login
+}
+
+$url = 'https://api.github.com/repos/kylepantall/kscript'
+$repo = @api($url)->check()->convert(from: json, as: Repo)
+echo "{$repo.name} by {$repo.owner} has {$repo.stars} stars"

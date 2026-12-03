@@ -1108,6 +1108,67 @@ public sealed class DocsTests
     }
 
     [Fact]
+    public void Export_writes_a_static_site_whose_links_all_start_with_the_base()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "kscript-docs-export-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var output = new StringWriter();
+            var error = new StringWriter();
+            Assert.Equal(0, DocsCommand.Run(new[] { "--export", root, "--base", "/docs/1.2.3/", "--versions", "/docs/versions.json", "--stylesheet", "/docs/theme.css" }, output, error));
+            Assert.Equal(string.Empty, error.ToString());
+            Assert.Contains("served from /docs/1.2.3/", output.ToString());
+
+            foreach (string file in new[] { "index.html", "404.html", "guide.html", "guide/install.html", "reference.html", "cli.html", "assets/docs.css", "assets/docs.js", "assets/search.json" })
+                Assert.True(File.Exists(Path.Combine(root, file)), file);
+            Assert.False(File.Exists(Path.Combine(root, "playground.html")));
+            Assert.False(File.Exists(Path.Combine(root, "routes.ks.xml")));
+
+            string home = File.ReadAllText(Path.Combine(root, "index.html"));
+            Assert.Contains("data-hosted data-base=\"/docs/1.2.3\"", home);
+            Assert.Contains("href=\"/docs/1.2.3/assets/docs.css\"", home);
+            Assert.Contains("<link rel=\"stylesheet\" href=\"/docs/theme.css\"></head>", home);
+            Assert.Contains("data-versions=\"/docs/versions.json\"", home);
+            Assert.Contains("install KScript", home);
+            Assert.DoesNotContain("Playground", home);
+
+            // Every link to the site, on every page, opens a file in the export.
+            foreach (string page in Directory.GetFiles(root, "*.html", SearchOption.AllDirectories))
+            {
+                string html = File.ReadAllText(page);
+                Assert.DoesNotContain("open-playground", html);
+                foreach (Match link in Regex.Matches(html, @"\b(?:href|src)=""(/[^""#?]*)"))
+                {
+                    string url = link.Groups[1].Value;
+                    if (url.StartsWith("/docs/theme.css", StringComparison.Ordinal) || url.StartsWith("//", StringComparison.Ordinal)) continue;
+                    Assert.StartsWith("/docs/1.2.3/", url + (url == "/docs/1.2.3" ? "/" : string.Empty));
+                    string rel = url["/docs/1.2.3".Length..].Trim('/');
+                    string target = Path.Combine(root, rel.Length == 0 ? "index.html" : rel);
+                    Assert.True(File.Exists(target) || File.Exists(target + ".html"), $"{url} on {Path.GetRelativePath(root, page)}");
+                }
+            }
+            Assert.DoesNotContain("\"/playground", File.ReadAllText(Path.Combine(root, "assets", "search.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Export_options_need_export()
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(2, DocsCommand.Run(new[] { "--base", "/docs" }, output, error));
+        Assert.Contains("--base goes with --export", error.ToString());
+        Assert.Equal(2, DocsCommand.Run(new[] { "--export", "out", "--base", "https://example.com/docs" }, output, error));
+        Assert.Contains("--base needs a path on the website", error.ToString());
+        Assert.Equal("/docs/1.0", DocsSite.NormalizeBase("docs/1.0/"));
+        Assert.Equal(string.Empty, DocsSite.NormalizeBase("/"));
+    }
+
+    [Fact]
     public void Docs_command_options()
     {
         var output = new StringWriter();

@@ -59,6 +59,13 @@ namespace KScript.Docs
                 return ExitCodes.Usage;
             }
             if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
+            if (options.Has("export")) return Export(options, format, output, error);
+            foreach (string exportOnly in new[] { "base", "versions", "stylesheet" })
+                if (options.Has(exportOnly))
+                {
+                    error.WriteLine($"--{exportOnly} goes with --export, e.g. kscript docs --export public/docs --{exportOnly} ...");
+                    return ExitCodes.Usage;
+                }
             bool openBrowser = options.Flag("open") != false;
             // The words in the order given, methods (->map) among them.
             var words = args.Where(a => a.StartsWith("->", StringComparison.Ordinal) || options.Positional.Contains(a)).ToList();
@@ -98,6 +105,41 @@ namespace KScript.Docs
             finally
             {
                 TryDelete(folder);
+            }
+        }
+
+        /// <summary><c>kscript docs --export folder</c>: the docs as a static website, with the install guide, for any web server.</summary>
+        private static int Export(CliArgs options, string format, TextWriter output, TextWriter error)
+        {
+            string folder = options.Value("export");
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                error.WriteLine("--export needs a folder, e.g. kscript docs --export public/docs");
+                return ExitCodes.Usage;
+            }
+            string basePath = options.Has("base") ? options.Value("base") : string.Empty;
+            if (basePath != null && (basePath.Contains("://", StringComparison.Ordinal) || basePath.Any(c => char.IsWhiteSpace(c) || c == '"' || c == '<' || c == '>' || c == '?' || c == '#')))
+            {
+                error.WriteLine("--base needs a path on the website, e.g. --base /docs/0.55.0");
+                return ExitCodes.Usage;
+            }
+            string target = Path.GetFullPath(folder, KScript.Runtime.WorkingFolder.Current);
+            try
+            {
+                DocsSite site = DocsSite.Build();
+                site.Format = format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current);
+                site.Base = basePath;
+                site.VersionsUrl = options.Has("versions") ? options.Value("versions") : null;
+                site.Stylesheet = options.Has("stylesheet") ? options.Value("stylesheet") : null;
+                site.Export(target);
+                var cli = new KScript.Output.CliOutput(output);
+                cli.Info($"Wrote the KScript {site.Version} docs to {target} ({site.Pages.Count(p => p.Path != DocsSite.PlaygroundPath)} pages), served from {(site.Base.Length == 0 ? "/" : site.Base + "/")}.");
+                return 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                KScript.Runtime.ErrorReport.Write(error, $"Could not write the docs to {target}.", ex);
+                return 1;
             }
         }
 

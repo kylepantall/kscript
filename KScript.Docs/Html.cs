@@ -135,7 +135,7 @@ namespace KScript.Docs
             }
             else sb.Append("<span class=\"code-lang\">").Append(H(label)).Append("</span>");
             sb.Append("<span class=\"code-actions\">");
-            if (script) sb.Append("<button type=\"button\" class=\"link open-playground\" title=\"Edit and run this in the playground\">Open in playground</button>");
+            if (script) sb.Append(OpenPlaygroundButton);
             sb.Append("<button type=\"button\" class=\"link copy\" title=\"Copy to the clipboard\">Copy</button></span></div>");
             sb.Append("<pre><code class=\"hl lang-").Append(H(language)).Append("\">").Append(H(code.TrimEnd('\n', '\r'))).Append("</code></pre></div>");
             return sb.ToString();
@@ -145,6 +145,8 @@ namespace KScript.Docs
         /// An example the reader can edit and run. The page shows it as XML or .kscript (both are given when the code
         /// converts); without JavaScript it is a plain code block.
         /// </summary>
+        internal const string OpenPlaygroundButton = "<button type=\"button\" class=\"link open-playground\" title=\"Edit and run this in the playground\">Open in playground</button>";
+
         public static string Try(string code, string format = "xml", string title = null, string input = null)
         {
             format = format == "kscript" ? "kscript" : "xml";

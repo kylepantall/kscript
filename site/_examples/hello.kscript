@@ -1,0 +1,4 @@
+import KScript.Terminal
+
+input(into: name) "What's your name? "
+echo "Hello, { $name->trim()->title() }!"

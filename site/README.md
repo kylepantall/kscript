@@ -1,12 +1,25 @@
 # kscript.orimovo.co.uk
 
-The KScript website: the home page, a download page, and every guide in [`docs/`](../docs) rendered as `/docs/<name>/`. Code is highlighted with the VS Code extension's own grammars from [`editors/vscode/syntaxes`](../editors/vscode/syntaxes), so it looks the same as in the editor.
+The KScript website, written in KScript and served by `kscript serve`.
 
 ```sh
-cd site
-npm ci
-npm run dev      # http://localhost:4321
-npm run build    # writes deploy/server/public
+kscript serve site          # then open the address it prints
+kscript check site
 ```
 
-[`site.yml`](../.github/workflows/site.yml) builds it into the nginx image in [`deploy/server`](../deploy/server) and deploys on every push to `master` that touches `site/`, `docs/` or the grammars. Release files are served beside it at `/v/`. A guide added to `docs/` appears under "More" in the sidebar until it's given a place in [`src/data/docs-nav.ts`](src/data/docs-nav.ts).
+- `index.html`, `download.html` and `_404.html` are the pages, in `_layout.html`.
+- `_components/` holds the logo, the code windows, the copy-a-command line and
+  the install switcher, a live component that changes on the server.
+- `lib/highlight.kscript` colours the examples, which are real files in
+  `_examples/`. `lib/releases.kscript` reads the published releases.
+- `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
+  dresses the docs in it. Both read their colours from `_data/palette.json`.
+  The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
+
+On the server (`deploy/server`), nginx sits in front: it serves every
+release's files at `/v/<version>/` and every release's docs, written by
+`kscript docs --export`, at `/docs/<version>/` (`/docs/` is the newest), and
+passes everything else to this site. The download page reads
+`_releases/index.json`, which is the server's `v/index.json` mounted in; without
+it the site still works, it just names no version. `site.yml` builds and
+deploys both images, and publishes each release's files and docs.
