@@ -158,14 +158,14 @@ namespace KScript.Docs
                 sb.Append(group.Key.Length == 0 ? $"<h2 id=\"{id}\">Project</h2>" : $"<h2 id=\"{id}\"><code>{Html.H(group.Key)}</code></h2>");
                 page.Toc.Add((2, id, heading));
                 md.Append($"\n## {heading}\n\n| Setting | Type | Default | What it does |\n| --- | --- | --- | --- |\n");
-                sb.Append("<div class=\"table\"><table class=\"params\"><thead><tr><th>Setting</th><th>Type</th><th>Default</th><th>What it does</th></tr></thead><tbody>");
+                sb.Append("<div class=\"table\"><table class=\"params settings\"><thead><tr><th>Setting</th><th>Type</th><th>Default</th><th>What it does</th></tr></thead><tbody>");
                 foreach (var (path, schema) in group)
                 {
                     string rowId = "setting-" + Html.Slug(path.Replace('.', '-'));
                     string type = SettingType(schema).Replace(" | ", " or ");
                     string fallback = schema["default"]?.ToJsonString() ?? string.Empty;
                     string description = schema["description"]?.GetValue<string>() ?? string.Empty;
-                    sb.Append($"<tr id=\"{rowId}\"><td><code>{Html.H(path)}</code></td><td><span class=\"type\">{Html.H(type)}</span></td><td>{(fallback.Length > 0 ? $"<code>{Html.H(fallback)}</code>" : string.Empty)}</td><td>{Html.Inline(description)}</td></tr>");
+                    sb.Append($"<tr id=\"{rowId}\"><td><code>{Html.H(path)}</code></td><td data-label=\"Type\"><span class=\"type\">{Html.H(type)}</span></td><td data-label=\"Default\">{(fallback.Length > 0 ? $"<code>{Html.H(fallback)}</code>" : string.Empty)}</td><td>{Html.Inline(description)}</td></tr>");
                     md.Append($"| `{path}` | {type} | {(fallback.Length > 0 ? "`" + fallback + "`" : "")} | {description} |\n");
                     Search.Add(new SearchEntry { Title = path, Url = "/reference/settings#" + rowId, Section = "kscript.json", Kind = "setting", Text = Shorten(description) });
                 }
@@ -250,7 +250,7 @@ namespace KScript.Docs
                 sb.Append("<div class=\"table\"><table class=\"index\"><tbody>");
                 foreach (IndexEntry e in letter)
                 {
-                    sb.Append($"<tr><td><a href=\"{Html.H(e.Url)}\"><code>{Html.H(e.Name)}</code></a></td><td class=\"muted\">{Html.H(e.Kind)}</td><td>{Html.H(Shorten(Html.Text(Html.Inline(e.Description)), 110))}</td></tr>");
+                    sb.Append($"<tr><td><a href=\"{Html.H(e.Url)}\"><code>{Html.H(e.Name).Replace(".", ".<wbr>", StringComparison.Ordinal)}</code></a></td><td class=\"muted\">{Html.H(e.Kind)}</td><td>{Html.H(Shorten(Html.Text(Html.Inline(e.Description)), 110))}</td></tr>");
                     md.Append($"- [`{e.Name}`]({e.Url}) ({e.Kind}): {Shorten(e.Description, 110)}\n");
                 }
                 sb.Append("</tbody></table></div>");
