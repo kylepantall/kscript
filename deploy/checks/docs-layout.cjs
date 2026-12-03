@@ -1,6 +1,6 @@
 // Opens every page of a published copy of the docs in Chromium and checks the
 // layout holds: the sidebar beside the page, nothing running past the page's
-// column or the window. A stray closing tag in a page breaks exactly this, and
+// column or the window, and no table too wide to read without scrolling. A stray closing tag in a page breaks exactly this, and
 // no status code shows it.
 //
 //   node deploy/checks/docs-layout.cjs https://kscript.orimovo.co.uk/docs/0.56.0/
@@ -16,44 +16,54 @@ const entries = JSON.parse(searchScript.slice(searchScript.indexOf('['), searchS
 const pages = [...new Set(entries.map(entry => entry.u.split('#')[0].split('?')[0]))].sort();
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const problems = [];
-for (const path of pages) {
-  const url = new URL(path, root).href;
-  const response = await page.goto(url, { waitUntil: 'load' });
-  if (!response || response.status() !== 200) {
-    problems.push(`${path}: answered ${response?.status()}`);
-    continue;
+// A wide window and a laptop's: the page's column is narrowest at the second.
+for (const width of [1600, 1100]) {
+  const page = await browser.newPage({ viewport: { width, height: 1000 } });
+  for (const path of pages) {
+    const url = new URL(path, root).href;
+    const response = await page.goto(url, { waitUntil: 'load' });
+    if (!response || response.status() !== 200) {
+      problems.push(`${path}: answered ${response?.status()}`);
+      continue;
+    }
+    const found = await page.evaluate(() => {
+      const out = [];
+      const box = element => element.getBoundingClientRect();
+      const nav = document.querySelector('.layout > nav');
+      const main = document.querySelector('.layout > main');
+      const article = main?.querySelector('article');
+      if (!nav || !main || !article) return ['the page has no sidebar, main column or article'];
+      if (box(main).left < box(nav).right - 1) out.push('the main column overlaps the sidebar');
+      // Everything after the article belongs inside it: a stray </div> moves it out to the edge.
+      const layout = document.querySelector('.layout');
+      for (const element of document.body.querySelectorAll('p, pre, table, h2, h3')) {
+        if (!layout.contains(element) && !element.closest('header, footer')) {
+          out.push(`"${element.textContent.trim().slice(0, 60)}" is outside the page's layout`);
+          break;
+        }
+      }
+      const column = box(article);
+      for (const child of article.children) {
+        const b = box(child);
+        if (b.width === 0) continue;
+        if (b.left < column.left - 1 || b.right > column.right + 1) {
+          out.push(`"${child.textContent.trim().slice(0, 60)}" runs past the page's column`);
+          break;
+        }
+      }
+      // A table wider than the page scrolls sideways and clips its first column out of view.
+      for (const table of article.querySelectorAll('.table')) {
+        if (table.scrollWidth > table.clientWidth + 1) {
+          out.push(`the table under "${table.previousElementSibling?.textContent.trim().slice(0, 50) ?? ''}" is ${table.scrollWidth - table.clientWidth}px too wide for the page`);
+        }
+      }
+      if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('the page scrolls sideways');
+      return out;
+    });
+    for (const problem of found) problems.push(`${path} at ${width}px: ${problem}`);
   }
-  const found = await page.evaluate(() => {
-    const out = [];
-    const box = element => element.getBoundingClientRect();
-    const nav = document.querySelector('.layout > nav');
-    const main = document.querySelector('.layout > main');
-    const article = main?.querySelector('article');
-    if (!nav || !main || !article) return ['the page has no sidebar, main column or article'];
-    if (box(main).left < box(nav).right - 1) out.push('the main column overlaps the sidebar');
-    // Everything after the article belongs inside it: a stray </div> moves it out to the edge.
-    const layout = document.querySelector('.layout');
-    for (const element of document.body.querySelectorAll('p, pre, table, h2, h3')) {
-      if (!layout.contains(element) && !element.closest('header, footer')) {
-        out.push(`"${element.textContent.trim().slice(0, 60)}" is outside the page's layout`);
-        break;
-      }
-    }
-    const column = box(article);
-    for (const child of article.children) {
-      const b = box(child);
-      if (b.width === 0) continue;
-      if (b.left < column.left - 1 || b.right > column.right + 1) {
-        out.push(`"${child.textContent.trim().slice(0, 60)}" runs past the page's column`);
-        break;
-      }
-    }
-    if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('the page scrolls sideways');
-    return out;
-  });
-  for (const problem of found) problems.push(`${path}: ${problem}`);
+  await page.close();
 }
 await browser.close();
 

@@ -40,8 +40,18 @@ namespace KScript.Docs
             string html = Markdig.Markdown.ToHtml(string.Join("`", parts), Pipeline).Trim();
             if (html.StartsWith("<p>", StringComparison.Ordinal) && html.EndsWith("</p>", StringComparison.Ordinal) && html.IndexOf("<p>", 3, StringComparison.Ordinal) < 0)
                 html = html.Substring(3, html.Length - 7);
-            return html;
+            // A list of values in one code span ('string'|'int'|...) has no space to break at, so a table would grow
+            // as wide as all of it: it may break after each bar.
+            return CodeSpan.Replace(html, m => BreakAtBars(m.Value));
         }
+
+        /// <summary>HTML that may break after each | ('string'|'int'|...), so a list of values fits a table cell.</summary>
+        public static string BreakAtBars(string html) => html.Replace("|", "|<wbr>", StringComparison.Ordinal);
+
+        private static readonly Regex CodeSpan = new Regex("<code>[^<]*</code>", RegexOptions.Compiled);
+
+        /// <summary>A command longer than this sits above what it does, not beside it, so it never squeezes the description.</summary>
+        private const int LongCommand = 44;
 
         /// <summary>The words of some HTML, for search.</summary>
         public static string Text(string html)
@@ -80,8 +90,10 @@ namespace KScript.Docs
         /// </summary>
         public static string Commands(IEnumerable<(string Command, string Does)> examples)
         {
-            var sb = new StringBuilder("<div class=\"table commands\"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>");
-            foreach (var (command, does) in examples)
+            var rows = examples.ToList();
+            string layout = rows.Any(row => row.Command.Length > LongCommand) ? " stacked" : string.Empty;
+            var sb = new StringBuilder($"<div class=\"table commands{layout}\"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>");
+            foreach (var (command, does) in rows)
                 sb.Append("<tr><td><code class=\"sh\">").Append(H(command)).Append("</code></td><td>").Append(Inline(does)).Append("</td></tr>");
             return sb.Append("</tbody></table></div>").ToString();
         }
