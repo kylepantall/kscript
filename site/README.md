@@ -10,8 +10,9 @@ kscript check site
 - `index.html`, `download.html` and `_404.html` are the pages, in `_layout.html`.
 - `_components/` holds the logo, the code windows, the copy-a-command line and
   the install switcher, a live component that changes on the server.
-- `lib/highlight.kscript` colours the examples, which are real files in
-  `_examples/`. `lib/releases.kscript` reads the published releases.
+- The code windows colour the examples, which are real files in `_examples/`,
+  with `->highlight`, the same colours as the editor. `lib/releases.kscript`
+  reads the published releases.
 - `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
   dresses the docs in it. Both read their colours from `_data/palette.json`.
   The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
