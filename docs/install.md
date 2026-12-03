@@ -117,6 +117,8 @@ kscript docs --export-to kscript-docs --syntax xml   # with the examples shown a
 
 Open `kscript-docs/index.html` in a browser. Every page is its own `.html` file and every link is relative, so the folder works straight from the disk, with no server and no network, and keeps working when you copy or upload it. Search works too: its index comes in `assets/search.js`. Exporting into the same folder again replaces the pages and leaves any other files there alone.
 
+To put several versions on one website, export each into a folder named after its version, side by side (`docs/0.55.0/`, `docs/0.54.0/`). `--versions url` turns the version in the header into a picker that reads a list such as `{"latest": "0.55.0", "versions": ["0.55.0", "0.54.0"]}` and opens the same page in the version picked, and `--stylesheet url` loads a stylesheet of your own after the docs' own, so they match the rest of the site. The KScript website publishes every release's docs this way at `/docs/<version>/`.
+
 The examples can still be read, copied and switched between `.kscript` and XML, but they can't run, because running them needs `kscript docs`. So the *Run* boxes and the playground's editor are left out, and each runnable example leaves a hidden placeholder where its box was:
 
 ```html

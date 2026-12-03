@@ -1,0 +1,34 @@
+import KScript.Web
+
+/// The install command for macOS and Linux, or for Windows. It starts on the
+/// visitor's own system, and the tabs switch it on the server, so the page
+/// needs no script of its own for them.
+type InstallTabs extends Component {
+  os: string = 'unix'
+  unix: string
+  windows: string
+
+  fn render() {
+    return ```html
+    <div class="install-cmds">
+      <div class="tabs" role="tablist" aria-label="Your computer">
+        <button
+          role="tab"
+          type="button"
+          aria-selected="{$os == 'unix' ? 'true' : 'false'}"
+          @on-click(set: $os, to: 'unix')>macOS and Linux</button>
+        <button
+          role="tab"
+          type="button"
+          aria-selected="{$os == 'windows' ? 'true' : 'false'}"
+          @on-click(set: $os, to: 'windows')>Windows</button>
+      </div>
+      <div role="tabpanel">
+        <copy-line
+          command="{$os == 'windows' ? $windows : $unix}"
+          prompt="{$os == 'windows' ? 'PS>' : '$'}" />
+      </div>
+    </div>
+    ```
+  }
+}

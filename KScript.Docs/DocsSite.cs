@@ -133,6 +133,15 @@ namespace KScript.Docs
         /// </summary>
         public string Format { get; set; } = "kscript";
 
+        /// <summary>
+        /// An exported copy's list of published versions, <c>{"latest":"0.55.0","versions":["0.55.0","0.54.0"]}</c>:
+        /// the header's version becomes a picker that opens the same page in another version's folder next to this one.
+        /// </summary>
+        public string VersionsUrl { get; set; }
+
+        /// <summary>A stylesheet an exported copy loads after its own, so the docs can match the site they're put on.</summary>
+        public string Stylesheet { get; set; }
+
         private readonly bool includeInstallGuide;
 
         private DocsSite(LanguageCatalog catalog, string version, bool includeInstallGuide)

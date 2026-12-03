@@ -80,7 +80,11 @@ namespace KScript.Docs
             string root = RootFrom(page.Path);
             string html = Render(exported);
             html = html.Replace("<html lang=\"en\"", $"<html lang=\"en\" data-root=\"{root}\"");
-            return SiteLink.Replace(html, m => root + ExportedUrl(WebUtility.HtmlDecode(m.Value)));
+            html = SiteLink.Replace(html, m => root + ExportedUrl(WebUtility.HtmlDecode(m.Value)));
+            // Added after the links are made relative: it's a URL on the site the copy is put on, not a file of the copy.
+            if (!string.IsNullOrEmpty(Stylesheet))
+                html = html.Replace("</head>", $"<link rel=\"stylesheet\" href=\"{Html.H(Stylesheet)}\"></head>");
+            return html;
         }
 
         /// <summary>The way from a page's file to the top of the export: "" for index.html, "../" for guide/language.html.</summary>

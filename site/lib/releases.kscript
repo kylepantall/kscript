@@ -1,0 +1,23 @@
+// The published releases, from v/index.json on the server ({"latest": "0.55.0",
+// "versions": [...]}), which deploy.sh index writes and the container mounts at
+// _releases. On a computer without it, the site still works: it just doesn't
+// name a version.
+import KScript.IO
+
+const $index_file = '_releases/index.json'
+
+/// The newest release, such as '0.55.0', or null when none is published.
+fn latest_release() {
+  if not @is_file($index_file) {
+    return null
+  }
+  return @read_json($index_file).latest ?? null
+}
+
+/// Every published release, newest first.
+fn all_releases() {
+  if not @is_file($index_file) {
+    return []
+  }
+  return (@read_json($index_file).versions ?? [])->reverse()
+}

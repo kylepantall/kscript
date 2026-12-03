@@ -1,0 +1,137 @@
+<import path="lib/releases.kscript" />
+<let name="site" value="@read_json('_data/site.json')" />
+<let name="latest" value="@latest_release()" />
+<let
+  name="on_windows"
+  value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
+
+<layout path="_layout.html" current="home">
+  <section class="hero band">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <a
+          class="eyebrow"
+          href="https://github.com/kylepantall/kscript/releases/latest"
+          @if($latest != null)><span class="dot"></span>Version {$latest} is out</a>
+        <h1>One readable language for scripts, sites and <span class="glow">desktop apps</span>.</h1>
+        <p class="lede">KScript runs a terminal script, renders a live web page and draws a native window, all from one small binary on Windows, macOS and Linux.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="#install">Install KScript</a>
+          <a class="btn btn-ghost" href="/docs/guide/getting-started">Take the 10-minute tour</a>
+        </div>
+      </div>
+      <div class="hero-art ks-logo-host">
+        <div class="hero-logo"><ks-logo
+          name="hero"
+          size="{132}"
+          autoplay="{true}" /></div>
+        <code-window
+          file="hello.kscript"
+          output="{$site.hello_output}"
+          class="hero-window" />
+      </div>
+    </div>
+  </section>
+
+  <section class="band install" id="install">
+    <div class="wrap install-card glass">
+      <div class="install-copy">
+        <h2>Install</h2>
+        <p class="muted">One native program, <code>kscript</code>, on your PATH. Nothing else to install first.</p>
+      </div>
+      <div>
+        <install-tabs
+          os="{$on_windows ? 'windows' : 'unix'}"
+          unix="{$site.install.unix}"
+          windows="{$site.install.windows}" />
+        <p class="install-next">Then run <code>kscript ide install</code> for your editor, or <code>kscript make project my-app</code> to start. <a href="/docs/guide/install">More ways to install</a></p>
+      </div>
+    </div>
+  </section>
+
+  <for each="s" in="$site.showcase" at="i">
+    <section
+      class="band show {$i % 2 == 1 ? 'show-flip' : ''} show-{$s.id}"
+      id="{$s.id}">
+      <div class="wrap show-grid">
+        <div class="show-copy">
+          <p class="kicker">{$s.kicker}</p>
+          <h2>{$s.title}</h2>
+          <p class="show-body">{$s.body}</p>
+          <a class="arrow-link" href="{$s.link}">{$s.link_text} <span aria-hidden="true">→</span></a>
+        </div>
+        <code-window file="{$s.file}" lang="{$s.lang}" />
+      </div>
+    </section>
+  </for>
+
+  <section class="band why">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Why KScript</h2>
+      </div>
+      <div class="why-grid">
+        <for each="w" in="$site.why" at="i">
+          <article class="why-card glass">
+            <span class="why-num">{($i + 1)->to_string()->pad(2, '0')}</span>
+            <h3>{$w.title}</h3>
+            <p>{$w.body}</p>
+          </article>
+        </for>
+      </div>
+    </div>
+  </section>
+
+  <section class="band packages">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Import what you use</h2>
+        <p>The core language is always there. Everything else is a package a script imports, and a terminal script never loads the web server.</p>
+      </div>
+      <ul class="pkg-grid">
+        <for each="p" in="$site.packages">
+          <li class="pkg"><code>{$p.name}</code><span>{$p.about}</span></li>
+        </for>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band tools">
+    <div class="wrap tools-grid">
+      <div>
+        <div class="section-head">
+          <h2>Everything else is built in</h2>
+          <p>Generators, a test runner, a linter, a formatter, a server and a compiler all come with <code>kscript</code>. Tests are KScript too.</p>
+        </div>
+        <code-window
+          file="greeting.test.kscript"
+          title="tests/greeting.test.kscript" />
+      </div>
+      <figure class="window terminal">
+        <figcaption class="window-bar">
+          <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="window-title">Terminal</span>
+        </figcaption>
+        <dl class="cmds">
+          <for each="t" in="$site.tooling">
+            <div>
+              <dt><code><span aria-hidden="true">$ </span>{$t.command}</code></dt>
+              <dd>{$t.does}</dd>
+            </div>
+          </for>
+        </dl>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band cta">
+    <div class="wrap cta-card glass">
+      <ks-logo name="cta" size="{64}" />
+      <h2>Write your first script in ten minutes</h2>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="/docs/guide/getting-started">Getting started</a>
+        <a class="btn btn-ghost" href="https://github.com/kylepantall/kscript">KScript on GitHub</a>
+      </div>
+    </div>
+  </section>
+</layout>

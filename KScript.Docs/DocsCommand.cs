@@ -59,6 +59,14 @@ namespace KScript.Docs
                 error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
                 return ExitCodes.Usage;
             }
+            foreach (string exportOnly in new[] { "versions", "stylesheet" })
+            {
+                if (options.Has(exportOnly) && !options.Has("export-to"))
+                {
+                    error.WriteLine($"--{exportOnly} goes with --export-to, e.g. kscript docs --export-to kscript-docs --{exportOnly} ...");
+                    return ExitCodes.Usage;
+                }
+            }
             if (options.Has("export-to"))
             {
                 string target = options.Value("export-to");
@@ -72,7 +80,9 @@ namespace KScript.Docs
                     error.WriteLine("--export-to writes the KScript docs and --project writes this project's docs: use one at a time.");
                     return ExitCodes.Usage;
                 }
-                return Export(Path.GetFullPath(target, KScript.Runtime.WorkingFolder.Current), format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current), output, error);
+                return Export(Path.GetFullPath(target, KScript.Runtime.WorkingFolder.Current), format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current), output, error,
+                    versionsUrl: options.Has("versions") ? options.Value("versions") : null,
+                    stylesheet: options.Has("stylesheet") ? options.Value("stylesheet") : null);
             }
             if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
             bool openBrowser = options.Flag("open") != false;
@@ -120,8 +130,10 @@ namespace KScript.Docs
         /// <summary>
         /// <c>kscript docs --export-to</c>: writes the docs into <paramref name="folder"/> as plain files that work
         /// offline (<see cref="DocsSite.Export"/>). Files already there are kept, and pages of the same name replaced.
+        /// <paramref name="versionsUrl"/> and <paramref name="stylesheet"/> are for a copy put on a website next to other
+        /// versions (<see cref="DocsSite.VersionsUrl"/>, <see cref="DocsSite.Stylesheet"/>).
         /// </summary>
-        public static int Export(string folder, string format, TextWriter output, TextWriter error)
+        public static int Export(string folder, string format, TextWriter output, TextWriter error, string versionsUrl = null, string stylesheet = null)
         {
             if (File.Exists(folder))
             {
@@ -132,6 +144,8 @@ namespace KScript.Docs
             {
                 DocsSite site = DocsSite.Build();
                 site.Format = format ?? "kscript";
+                site.VersionsUrl = versionsUrl;
+                site.Stylesheet = stylesheet;
                 int pages = site.Export(folder);
                 var cli = new KScript.Output.CliOutput(output);
                 cli.NewLine();

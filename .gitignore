@@ -265,6 +265,3 @@ __pycache__/
 # Databases the samples and tests make when they run
 samples/**/data/*.sqlite
 samples/auth-app/_data/
-
-# The website, built from site/ by site.yml
-deploy/server/public/

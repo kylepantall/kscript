@@ -1,0 +1,28 @@
+import KScript.Web
+
+/// One command with a copy button.
+type CopyLine extends Component {
+  command: string
+  prompt: string = '$'
+
+  fn render() {
+    return ```html
+    <div class="copy-line">
+      <code><span class="prompt" aria-hidden="true">{$prompt}</span>{$command}</code>
+      <button
+        type="button"
+        class="copy-btn"
+        data-copy="{$command}"
+        aria-label="Copy the command">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect
+          x="8"
+          y="8"
+          width="12"
+          height="12"
+          rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+        <span class="copy-label">Copy</span>
+      </button>
+    </div>
+    ```
+  }
+}

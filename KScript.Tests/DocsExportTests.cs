@@ -206,4 +206,35 @@ public sealed class DocsExportTests : IDisposable
         Assert.Equal(0, DocsCommand.Run(new[] { "--help" }, output, error));
         Assert.Contains("--export-to folder", output.ToString());
     }
+
+    [Fact]
+    public void A_copy_on_a_website_gets_a_version_picker_and_the_site_s_stylesheet()
+    {
+        string folder = NewFolder();
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, DocsCommand.Run(new[] { "--export-to", folder, "--versions", "/docs/versions.json", "--stylesheet", "/assets/theme.css" }, output, error));
+        Assert.Equal(string.Empty, error.ToString());
+
+        foreach (string file in new[] { "index.html", "guide/language.html" })
+        {
+            string html = File.ReadAllText(Path.Combine(folder, file));
+            Assert.Contains("<select id=\"version-picker\" data-versions=\"/docs/versions.json\">", html);
+            Assert.Contains("<link rel=\"stylesheet\" href=\"/assets/theme.css\"></head>", html);
+            Assert.DoesNotContain("<span class=\"version\">", html);
+        }
+        Assert.DoesNotContain("version-picker", File.ReadAllText(Path.Combine(Folder, "index.html")));
+    }
+
+    [Fact]
+    public void Versions_and_stylesheet_need_export_to()
+    {
+        foreach (string option in new[] { "--versions", "--stylesheet" })
+        {
+            var output = new StringWriter();
+            var error = new StringWriter();
+            Assert.Equal(2, DocsCommand.Run(new[] { option, "/x" }, output, error));
+            Assert.Contains($"{option} goes with --export-to", error.ToString());
+        }
+    }
 }

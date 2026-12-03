@@ -1,0 +1,38 @@
+import KScript.IO
+import KScript.Web
+import "../lib/highlight.kscript"
+
+/// Code in a glass window with the three title-bar lights, as in the KScript
+/// glass art. The code is read from _examples/<file>, so every example on the
+/// site is a real file that kscript check reads. output adds the lines running
+/// it prints, under a divider.
+type CodeWindow extends Component {
+  file: string
+  title: string = ''
+  lang: string = 'kscript'
+  output: string[] = []
+  class: string = ''
+
+  fn render() {
+    $code = @read_text('_examples/' + .file)->trim(end)
+    $printed = .output
+      ->map(fn(line) => '<span>' + $line->escape() + '</span>')
+      ->join('')
+    return ```html
+    <figure class="window {$class}">
+      <figcaption class="window-bar">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="window-title">{$title == '' ? $file : $title}</span>
+      </figcaption>
+      <div class="window-code">
+        <pre><code>{! @highlight($code, $lang) }</code></pre>
+      </div>
+      <if test="$printed != ''">
+        <div class="window-out">
+          <pre>{! $printed }</pre>
+        </div>
+      </if>
+    </figure>
+    ```
+  }
+}

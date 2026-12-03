@@ -1,0 +1,5 @@
+fn greeting(name: string) => "Hello, {$name}!"
+
+test(name: 'greets by name') {
+  expect(@greeting('Joan'), equals: 'Hello, Joan!')
+}

@@ -1,0 +1,46 @@
+<import path="lib/releases.kscript" />
+<let name="site" value="@read_json('_data/site.json')" />
+<let name="latest" value="@latest_release()" />
+<let name="releases" value="@all_releases()" />
+
+<layout
+  path="_layout.html"
+  title="Download"
+  current="download"
+  description="Download KScript for macOS, Windows and Linux, or any earlier release.">
+  <section class="band dl">
+    <div class="wrap">
+      <h1>Download KScript</h1>
+      <p class="lede">The install script is the quickest way, and keeps you up to date with <code>kscript update</code>.</p>
+      <div class="dl-install">
+        <copy-line command="{$site.install.unix}" />
+        <copy-line command="{$site.install.windows}" prompt="PS>" />
+      </div>
+
+      <h2 class="dl-h">Latest release <span
+        class="dl-version"
+        @if($latest != null)>v{$latest}</span></h2>
+      <div class="dl-grid">
+        <for each="b" in="$site.builds">
+          <a class="dl-card glass" href="/v/latest/{$b.file}">
+            <b>{$b.os}</b>
+            <span>{$b.arch}</span>
+            <code>{$b.file}</code>
+          </a>
+        </for>
+      </div>
+      <p class="muted dl-note">Check a download against <a href="/v/latest/SHA256SUMS">SHA256SUMS</a>. The editor extension is <a href="/v/latest/kscript-vscode.vsix">kscript-vscode.vsix</a>, and <code>kscript ide install</code> adds it for you.</p>
+
+      <h2 class="dl-h">Every release</h2>
+      <ul class="dl-versions">
+        <for each="v" in="$releases">
+          <li><a href="/v/{$v}/">v{$v}</a></li>
+        </for>
+        <else>
+          <li><a href="/v/">Browse all releases</a></li>
+        </else>
+      </ul>
+      <p class="muted dl-note">Each release's files are at <code>/v/&lt;version&gt;/</code>, with the editor language files under <code>languages/</code>, and its docs at <code>/docs/&lt;version&gt;/</code>. <a href="/v/index.json">/v/index.json</a> lists every version and the latest, for tools. Release notes are on <a href="https://github.com/kylepantall/kscript/releases">GitHub</a>.</p>
+    </div>
+  </section>
+</layout>

@@ -685,4 +685,26 @@
     }, { rootMargin: '-60px 0px -60% 0px' });
     Object.keys(byId).forEach(function (id) { var el = document.getElementById(id); if (el) observer.observe(el); });
   }
+
+  // A copy written with --export-to --versions sits in a folder named after its version, next to the others
+  // (/docs/0.55.0/, /docs/0.54.0/): picking a version opens the same page in that version's folder.
+  var picker = document.getElementById('version-picker');
+  if (picker && picker.getAttribute('data-versions')) {
+    fetch(picker.getAttribute('data-versions')).then(function (r) { return r.json(); }).then(function (data) {
+      var current = picker.value;
+      var versions = (data.versions || []).slice();
+      if (versions.indexOf(current) < 0) versions.unshift(current);
+      picker.innerHTML = versions.map(function (v) {
+        return '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(v) + (v === data.latest ? ' (latest)' : '') + '</option>';
+      }).join('');
+    }, function () { });
+    picker.addEventListener('change', function () {
+      var top = new URL(root.getAttribute('data-root') || '', location.href);
+      var page = location.href.indexOf(top.href) === 0 ? location.href.slice(top.href.length) : '';
+      // The copy is in a version's folder (/docs/0.55.0/, or /docs/latest/), or served as the site's default docs (/docs/).
+      var name = top.pathname.split('/').slice(-2)[0];
+      var versions = /^(latest|[0-9][0-9A-Za-z.-]*)$/.test(name) ? new URL('../', top) : top;
+      location.href = new URL(encodeURIComponent(picker.value) + '/' + page, versions).href;
+    });
+  }
 })();
