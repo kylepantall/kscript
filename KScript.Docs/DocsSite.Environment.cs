@@ -24,7 +24,7 @@ namespace KScript.Docs
             var page = new DocPage { Path = EnvironmentPath, Title = title, NavTitle = "Environment variables", Section = "Reference", Description = "Every environment variable kscript reads: KSCRIPT_ENV, KSCRIPT_SECRET, KSCRIPT_STORAGE_ROOT and the rest, with defaults and examples." };
 
             const string intro = "Set a variable for one command by putting it in front, or export it in your shell, CI settings or Dockerfile. Values from a project's `.env` files become environment variables too, unless one is already set.";
-            const string example = "KSCRIPT_ENV=staging kscript serve\nexport KSCRIPT_DEBUG=1";
+            const string example = "KSCRIPT_ENV=staging kscript serve\nexport KSCRIPT_STACK_TRACE=1";
             sb.Append($"<p>{Html.Inline(intro)}</p>").Append(Html.Code(example, "sh"));
             md.Append($"\n{intro}\n\n```sh\n{example}\n```\n");
 

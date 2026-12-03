@@ -7,7 +7,7 @@ namespace KScript.Runtime
     /// How kscript shows an error to a person: always as a KScript error (<c>file:line: Type: message</c>), never as a
     /// .NET exception with a stack trace. Exceptions that didn't come from a script are turned into the KScript error
     /// type that fits (FileNotFound, IO, Network, ...), or Internal when nothing does. The .NET details are shown only
-    /// with <c>kscript --debug</c> or <c>KSCRIPT_DEBUG=1</c>.
+    /// with <c>kscript --stack-trace</c> or <c>KSCRIPT_STACK_TRACE=1</c>.
     /// </summary>
     /// <summary>
     /// An exception from a part of kscript that isn't a script (kscript.json, a template, a page) that knows which
@@ -35,11 +35,11 @@ namespace KScript.Runtime
         /// <summary>The error type for an exception kscript didn't expect: a bug in kscript, not in the script.</summary>
         public const string InternalType = "Internal";
 
-        /// <summary>The environment variable that turns on <see cref="Debug"/>.</summary>
-        public const string DebugVariable = EnvironmentVariables.Debug;
+        /// <summary>The environment variable that turns on <see cref="StackTrace"/>.</summary>
+        public const string StackTraceVariable = EnvironmentVariables.StackTrace;
 
-        /// <summary>True when errors also show the .NET exception and stack trace: --debug, or KSCRIPT_DEBUG set (and not 0 or false).</summary>
-        public static bool Debug { get; set; } = IsOn(Environment.GetEnvironmentVariable(DebugVariable));
+        /// <summary>True when errors also show the .NET exception and stack trace: --stack-trace, or KSCRIPT_STACK_TRACE set (and not 0 or false).</summary>
+        public static bool StackTrace { get; set; } = IsOn(Environment.GetEnvironmentVariable(StackTraceVariable));
 
         internal static bool IsOn(string value) => KScript.Syntax.Text.FlagText.Read(value) != false;
 
@@ -86,22 +86,22 @@ namespace KScript.Runtime
 
         /// <summary>
         /// The error as plain text: <c>file:line: Type: message</c>, each cause on its own line, and with
-        /// <see cref="Debug"/> the .NET details. This is what the CLI prints after its ERROR label and what error pages show.
+        /// <see cref="StackTrace"/> the .NET details. This is what the CLI prints after its ERROR label and what error pages show.
         /// </summary>
-        public static string Format(Exception ex, bool? debug = null)
+        public static string Format(Exception ex, bool? stackTrace = null)
         {
             KScriptException error = ToKScript(ex);
             var text = new StringBuilder(error.ToString());
             for (KScriptException cause = error.Cause; cause != null; cause = cause.Cause)
                 text.Append("\nCaused by ").Append(cause.ToString());
 
-            if (debug ?? Debug)
+            if (stackTrace ?? StackTrace)
             {
-                text.Append("\n\n.NET details (shown because of --debug or ").Append(DebugVariable).Append("):\n").Append(DotNetDetails(ex));
+                text.Append("\n\n.NET details (shown because of --stack-trace or ").Append(StackTraceVariable).Append("):\n").Append(DotNetDetails(ex));
             }
             else if (error.Type == InternalType)
             {
-                text.Append("\nThis is a problem in kscript, not in your script. Run the command again with --debug to see the details,")
+                text.Append("\nThis is a problem in kscript, not in your script. Run the command again with --stack-trace to see the details,")
                     .Append(" and report it at https://github.com/kylepantall/kscript/issues.");
             }
             return text.ToString();

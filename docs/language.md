@@ -1473,7 +1473,7 @@ An error nothing catches is printed as a KScript error, with where it happened a
    ERROR  app.kscript:2:11: Name: Unknown command @nope().
 ```
 
-kscript shows every failure this way, in scripts, `kscript serve` error pages and all the other commands, never as a .NET exception. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on), and one kscript didn't expect is an `Internal` error, which is a bug worth [reporting](https://github.com/kylepantall/kscript/issues). To see the .NET exception and stack trace behind an error, run with `--debug` (before the script's path: `kscript --debug app.kscript`) or set `KSCRIPT_DEBUG=1`, which also works for `kscript serve` and compiled programs.
+kscript shows every failure this way, in scripts, `kscript serve` error pages and all the other commands, never as a .NET exception. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on), and one kscript didn't expect is an `Internal` error, which is a bug worth [reporting](https://github.com/kylepantall/kscript/issues). To see the .NET exception and stack trace behind an error, run with `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or set `KSCRIPT_STACK_TRACE=1`, which also works for `kscript serve` and compiled programs.
 
 ### Handlers on functions and types
 

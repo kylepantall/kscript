@@ -5,7 +5,7 @@ using KScript.Runtime;
 
 namespace KScript.Tests;
 
-/// <summary>Errors are shown as KScript errors, never as .NET exceptions (unless --debug), and a deleted working folder is survived.</summary>
+/// <summary>Errors are shown as KScript errors, never as .NET exceptions (unless --stack-trace), and a deleted working folder is survived.</summary>
 public class ErrorReportTests
 {
     private static string Written(Exception ex, string doing = null)
@@ -54,7 +54,7 @@ public class ErrorReportTests
         // Something kscript didn't expect says so, and how to see more.
         string bug = Written(new NullReferenceException("Object reference not set to an instance of an object."));
         Assert.Contains("ERROR  Internal: Object reference", bug);
-        Assert.Contains("--debug", bug);
+        Assert.Contains("--stack-trace", bug);
         Assert.DoesNotContain("System.NullReferenceException", bug);
     }
 
@@ -64,7 +64,7 @@ public class ErrorReportTests
         Exception thrown;
         try { throw new InvalidOperationException("odd", new ArgumentException("why")); }
         catch (Exception ex) { thrown = ex; }
-        string text = ErrorReport.Format(thrown, debug: true);
+        string text = ErrorReport.Format(thrown, stackTrace: true);
         Assert.StartsWith("Error: odd", text);
         Assert.Contains("System.InvalidOperationException: odd", text);
         Assert.Contains("--- inner exception ---", text);
@@ -122,24 +122,43 @@ public class ErrorReportTests
     }
 
     [Fact]
-    public void The_debug_option_is_taken_before_the_script_or_anywhere_for_a_command()
+    public void The_stack_trace_option_is_taken_before_the_script_or_anywhere_for_a_command()
     {
         try
         {
-            var serve = CommandLine.TakeGlobalOptions(new[] { "serve", "--debug", "site" });
+            var serve = CommandLine.TakeGlobalOptions(new[] { "serve", "--stack-trace", "site" });
             Assert.Equal(new[] { "serve", "site" }, serve.Rest);
-            Assert.True(serve.Debug);
-            var script = CommandLine.TakeGlobalOptions(new[] { "--debug", "app.kscript", "--debug" });
-            Assert.Equal(new[] { "app.kscript", "--debug" }, script.Rest);
-            Assert.True(script.Debug);
-            var own = CommandLine.TakeGlobalOptions(new[] { "./app", "--debug" });
-            Assert.Equal(new[] { "./app", "--debug" }, own.Rest);
-            Assert.False(own.Debug);
+            Assert.True(serve.StackTrace);
+            var script = CommandLine.TakeGlobalOptions(new[] { "--stack-trace", "app.kscript", "--stack-trace" });
+            Assert.Equal(new[] { "app.kscript", "--stack-trace" }, script.Rest);
+            Assert.True(script.StackTrace);
+            var own = CommandLine.TakeGlobalOptions(new[] { "./app", "--stack-trace" });
+            Assert.Equal(new[] { "./app", "--stack-trace" }, own.Rest);
+            Assert.False(own.StackTrace);
         }
         finally
         {
-            ErrorReport.Debug = false;
+            ErrorReport.StackTrace = false;
         }
+    }
+
+    [Fact]
+    public void The_debug_option_runs_a_script_in_the_debugger_and_is_refused_for_other_commands()
+    {
+        var script = CommandLine.TakeGlobalOptions(new[] { "--debug", "--break", "12", "--break=lib/cart.kscript:4", "app.kscript", "--debug" });
+        Assert.Equal(new[] { "app.kscript", "--debug" }, script.Rest);
+        Assert.True(script.Debug);
+        Assert.Equal(new[] { "12", "lib/cart.kscript:4" }, script.Breaks);
+        Assert.False(script.StackTrace);
+
+        // --break on its own turns the debugger on; kscript run --debug with no script debugs the entry script.
+        Assert.True(CommandLine.TakeGlobalOptions(new[] { "run", "--break", "3", "app.kscript" }).Debug);
+        Assert.True(CommandLine.TakeGlobalOptions(new[] { "run", "--debug" }).Debug);
+
+        // The old --debug (stack traces) on a command says what it was renamed to.
+        var renamed = Assert.Throws<ArgumentException>(() => CommandLine.TakeGlobalOptions(new[] { "serve", "--debug", "site" }));
+        Assert.Contains("renamed to --stack-trace", renamed.Message);
+        Assert.Throws<ArgumentException>(() => CommandLine.TakeGlobalOptions(new[] { "--break" }));
     }
 
     [Fact]
