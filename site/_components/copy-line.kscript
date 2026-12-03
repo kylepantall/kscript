@@ -13,14 +13,16 @@ type CopyLine extends Component {
         type="button"
         class="copy-btn"
         data-copy="{$command}"
-        aria-label="Copy the command">
+        data-copied="{@t('copy.copied')}"
+        data-select="{@t('copy.select')}"
+        aria-label="{@t('copy.aria')}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect
           x="8"
           y="8"
           width="12"
           height="12"
           rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
-        <span class="copy-label">Copy</span>
+        <span class="copy-label">{@t('copy.label')}</span>
       </button>
     </div>
     ```

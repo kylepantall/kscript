@@ -20,13 +20,13 @@ type ReleaseHistory extends Component {
         @each($cards, as: card, at: i)>
         <summary class="rel-head">
           <h2 class="rel-version">v{$card.version}</h2>
-          <span class="rel-tag" @if($i == 0)>Latest</span>
-          <span class="rel-tag rel-pre" @if($card.prerelease)>Pre-release</span>
+          <span class="rel-tag" @if($i == 0)>{@t('releases.latest')}</span>
+          <span class="rel-tag rel-pre" @if($card.prerelease)>{@t('releases.prerelease')}</span>
           <time class="rel-date" datetime="{$card.published_at}">{$card.date}</time>
         </summary>
         <div class="rel-body">
           <div class="rel-notes prose">{! $card.html }</div>
-          <h3 class="rel-dl-h" @if(not $card.files->is_empty())>Downloads</h3>
+          <h3 class="rel-dl-h" @if(not $card.files->is_empty())>{@t('releases.downloads')}</h3>
           <ul class="rel-files" @if(not $card.files->is_empty())>
             <li @each($card.files, as: file)>
               <a href="{$file.href}" download>
@@ -37,12 +37,12 @@ type ReleaseHistory extends Component {
             </li>
           </ul>
           <p class="rel-more muted" @if($card.has_docs or $card.mirrored)>
-            <a href="/docs/{$card.version}/" @if($card.has_docs)>Docs for v{$card.version}</a>
-            <a href="/v/{$card.version}/" @if($card.mirrored)>All files</a>
+            <a href="/docs/{$card.version}/" @if($card.has_docs)>{@t('releases.docs_for', { version: $card.version })}</a>
+            <a href="/v/{$card.version}/" @if($card.mirrored)>{@t('releases.all_files')}</a>
           </p>
         </div>
       </details>
-      <p class="muted" @if($cards->is_empty())>The release notes are added when the site is deployed. Every release's files are under <a href="/v/">/v/</a>.</p>
+      <p class="muted" @if($cards->is_empty())>{! @t('releases.empty') }</p>
     </div>
     ```
   }
@@ -71,7 +71,7 @@ fn release_card(release: map, builds: list): map {
     version: $version,
     prerelease: $release.prerelease,
     published_at: $release.published_at,
-    date: $when->format('d MMMM yyyy'),
+    date: @format_date($when, 'long'),
     html: @markdown(@tidy_notes($release.notes)).html,
     files: $files,
     mirrored: @is_folder("_releases/{ $version }"),
@@ -87,10 +87,10 @@ fn file_label(name: string, builds: list): string {
     return "{ $build.os }, { $build.arch }"
   }
   if $name->ends_with('.vsix') {
-    return 'Editor extension'
+    return @t('releases.extension')
   }
   if $name == 'SHA256SUMS' {
-    return 'Checksums'
+    return @t('releases.checksums')
   }
   return $name
 }

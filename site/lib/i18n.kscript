@@ -1,0 +1,71 @@
+// The site's languages. Each page's words are in locales/<code>.json, and
+// /fr/download is the download page in French. A page without a language
+// prefix is always English, so every address shows one language and search
+// engines can tell them apart. The language switcher remembers a choice in a
+// lang cookie that orimovo.co.uk shares, so a visitor who picks French on one
+// Orimovo site lands on the French pages of the others.
+
+// The languages in the switcher's order: the code in the address, the name
+// in that language, and the Open Graph locale.
+const $languages = [
+  { code: 'en', name: 'English', og: 'en_GB' },
+  { code: 'es', name: 'Español', og: 'es_ES' },
+  { code: 'zh-CN', name: '简体中文', og: 'zh_CN' },
+  { code: 'fr', name: 'Français', og: 'fr_FR' },
+  { code: 'de', name: 'Deutsch', og: 'de_DE' },
+  { code: 'pt-BR', name: 'Português (Brasil)', og: 'pt_BR' },
+  { code: 'ja', name: '日本語', og: 'ja_JP' },
+  { code: 'ru', name: 'Русский', og: 'ru_RU' },
+  { code: 'ko', name: '한국어', og: 'ko_KR' }
+]
+
+/// The page's language, from its address: 'fr' for /fr/download, and English
+/// for /download, whatever the browser or the cookie asks for.
+fn page_language(request: map): string {
+  $code = $request.locale ?? 'en'
+  locale(set: $code)
+  return @locale()
+}
+
+/// Where to send a visitor whose lang cookie names another language than
+/// English, when they open an address without a prefix: /fr/download for
+/// /download. Null to show the page as it is, which is always the case with a
+/// prefix, or with ?lang= in the address.
+fn language_redirect(request: map) {
+  $wish = $request.cookies.lang ?? null
+  if $wish == null or $request.locale != null or $request.query.lang != null {
+    return null
+  }
+  locale(from: [$wish])
+  $chosen = @locale()
+  if $chosen == 'en' or not @has_language($chosen) {
+    return null
+  }
+  return @locale_path($request.url, $chosen)
+}
+
+/// True when the site has a language with this code.
+fn has_language(code: string): bool {
+  return not $languages
+    ->filter(fn(language) => $language.code == $code)
+    ->is_empty()
+}
+
+/// The language with this code, or English.
+fn language(code: string): map {
+  return $languages
+    ->filter(fn(language) => $language.code == $code)
+    ->first() ?? $languages[0]
+}
+
+/// A path on this site in the page's language: /fr/download for /download on
+/// a French page. The docs are only in English, so /docs/ stays as it is.
+fn site_path(path: string): string {
+  if $path->starts_with('/docs') or $path->starts_with('/v/') {
+    return $path
+  }
+  $hash = $path->contains('#') ? '#' + $path->after('#') : ''
+  $plain = $path->contains('#') ? $path->before('#') : $path
+  $local = @locale_path($plain == '' ? '/' : $plain)
+  return $local + $hash
+}
