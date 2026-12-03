@@ -252,9 +252,22 @@ jobs:
           mv ../SHA256SUMS SHA256SUMS
           cat SHA256SUMS
 
+      # Notes written for a release go in .github/release-notes/v<version>.md, above GitHub's generated list.
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          sparse-checkout: .github/release-notes
+
+      - name: Find the release notes
+        id: notes
+        run: |
+          file="source/.github/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$file" ]; then echo "body_path=$file" >> "$GITHUB_OUTPUT"; fi
+
       - uses: softprops/action-gh-release@v3
         with:
           files: assets/*
+          body_path: ${{ steps.notes.outputs.body_path }}
           generate_release_notes: true
 
   marketplace:
