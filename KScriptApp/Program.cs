@@ -1035,21 +1035,8 @@ namespace KScript
             var host = DebugBreaks != null ? new KScriptHost(Out, Error, TextReader.Null) : KScriptHost.Console();
             host.Arguments = scriptArgs;
             host.Config = config;
-            KScript.Debugging.DebugSession session = null;
-            if (DebugBreaks != null)
-            {
-                session = new KScript.Debugging.DebugSession();
-                try
-                {
-                    _ = new KScript.Debugging.TerminalDebugger(session, path, DebugBreaks, In, Out, KScript.Output.CliStyle.Supports(Out));
-                }
-                catch (KScriptException ex)
-                {
-                    new KScript.Output.CliOutput(Error).Error(ex.Message);
-                    return ExitCodes.Usage;
-                }
-                options.Debugger = session;
-            }
+            Func<bool> debuggerEnded = null;
+            if (DebugBreaks != null && !AttachDebugger(path, options, out debuggerEnded)) return ExitCodes.Usage;
 
             using var cancel = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
             options.Cancellation = cancel.Token;
@@ -1060,7 +1047,7 @@ namespace KScript
             {
                 return new Interpreter(host, options: options).RunFile(path);
             }
-            catch (Exception ex) when ((cancel.IsCancellationRequested || session?.HasEnded == true) && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
+            catch (Exception ex) when ((cancel.IsCancellationRequested || debuggerEnded?.Invoke() == true) && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
             {
                 // Stopped with Ctrl+C (or q in the debugger): the usual exit code for an interrupted command, without an error report.
                 return ExitCodes.Interrupted;
@@ -1083,6 +1070,28 @@ namespace KScript
             {
                 Console.CancelKeyPress -= stop;
             }
+        }
+
+        /// <summary>
+        /// Puts kscript --debug's terminal debugger on <paramref name="options"/>. A method of its own, so a compiled
+        /// program, which leaves the debugger's assembly out, never loads it. False when a --break is wrong.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        bool AttachDebugger(string path, InterpreterOptions options, out Func<bool> ended)
+        {
+            var session = new KScript.Debugging.DebugSession();
+            ended = () => session.HasEnded;
+            try
+            {
+                _ = new KScript.Debugging.TerminalDebugger(session, path, DebugBreaks, In, Out, KScript.Output.CliStyle.Supports(Out));
+            }
+            catch (KScriptException ex)
+            {
+                new KScript.Output.CliOutput(Error).Error(ex.Message);
+                return false;
+            }
+            options.Debugger = session;
+            return true;
         }
 
         /// <summary>The exit code for what stopped a script: 3 for the script's own error, 70 for a fault inside kscript.</summary>
