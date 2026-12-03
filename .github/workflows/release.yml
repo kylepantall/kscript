@@ -12,12 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { rid: osx-arm64, os: macos-latest,   note: 'a', par: '' }
-          - { rid: osx-arm64, os: macos-latest,   note: 'b', par: '' }
-          - { rid: osx-arm64, os: macos-15,       note: 'a', par: '' }
-          - { rid: osx-arm64, os: macos-latest,   note: 'par2', par: '2' }
-          - { rid: osx-x64,   os: macos-15-intel, note: 'a', par: '' }
-          - { rid: linux-x64, os: ubuntu-latest,  note: 'a', par: '' }
+          - { rid: osx-arm64, os: macos-15-intel, note: 'cross', par: '' }
+          - { rid: osx-x64,   os: macos-15-intel, note: 'native', par: '' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -50,3 +46,5 @@ jobs:
             | grep -E "Generating native|KScriptApp ->|ld:|error|Maximum resident|maximum resident|Elapsed|real|page faults|swaps|IlcCompile|LinkNative|Task \"Exec\"" || true
           kill $SAMPLER
           ls -l native
+          file native/KScript
+          codesign -dv native/KScript 2>&1 || true
