@@ -48,7 +48,7 @@ jobs:
           docker build -f deploy/server/Dockerfile \
             --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
             --label "org.opencontainers.image.revision=${{ github.sha }}" \
-            -t "$IMAGE" .
+            -t "$IMAGE" deploy/server
           docker push "$IMAGE"
 
       - name: Deploy
