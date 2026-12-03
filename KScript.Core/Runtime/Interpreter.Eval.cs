@@ -525,6 +525,8 @@ namespace KScript.Runtime
                         return errorType;
                     }
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
+                    // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
+                    if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:

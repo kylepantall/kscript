@@ -152,6 +152,9 @@ namespace KScript.Language.Analysis
             if (!refined && shape.Type == KType.Map)
             {
                 FillFields(e, shape);
+                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
+                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
+                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
                 if (IsModelElement(e) && !IsModelMixin(e))
                 {
                     FillModelFields(e, shape);
@@ -713,10 +716,9 @@ namespace KScript.Language.Analysis
             }
             if (contract == MaskContract.Contract)
             {
-                // A mask needs its picture and what each character of it matches; CheckMaskLayout checks they agree.
-                var missing = new[] { MaskContract.Layout, MaskContract.Symbols }.Where(f => !shape.Fields.ContainsKey(f)).ToList();
-                if (missing.Count > 0)
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name, missing));
+                // A mask needs its picture; CheckMaskLayout checks what's in it.
+                if (!shape.Fields.ContainsKey(MaskContract.Layout))
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name));
                 return;
             }
             IEnumerable<KScript.Runtime.MethodSignature> signatures;
@@ -728,6 +730,16 @@ namespace KScript.Language.Analysis
                 if (symbol.SourcePath == null && symbol.DeclarationSpan.Start > type.Span.Start)
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Declare {contract} before {shape.Name}.");
                 signatures = declared.Values;
+            }
+            else if (result.RootScope.Lookup(contract, type.Span.Start) == null)
+            {
+                // extends Mas: a name nothing declares, most often a contract half typed.
+                IEnumerable<string> contracts = new[] { MaskContract.Contract, ComponentScript.Contract }
+                    .Concat(result.RootScope.VisibleAt(type.Span.Start).Where(s => s.Shape.Instance?.Signatures.Count > 0).Select(s => s.Name));
+                string close = Spelling.Closest(contract, contracts);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : string.Empty),
+                    close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
+                return;
             }
             else
             {

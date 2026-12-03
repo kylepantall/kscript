@@ -588,7 +588,7 @@ echo $spending->scan(fn(total, amount) => $total - $amount, 20)   // [15, 13, 5,
 
 ## ->shapes()
 
-`->shapes(square?, rectangle?, line?, circle?, like?, of?, rotated?, size?, radius?, distance?)` finds shapes in a grid, or in a list of points `{ row, column }`. Name one shape or several, and on a grid say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` lets shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `like:` takes a mask, or a list of them: a type that `extends Mask`, with a `layout` and `symbols` saying what each of its characters matches. `Mask` is also a type for parameters: `fn count_in(grid: string[][], shape: Mask)` takes any of them.
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?)` finds shapes in text, a list, a grid or a 3D list, and the built-in ones in a list of points `{ row, column }` too. Text is read one row a line and one cell a character, so `->grid()` isn't needed first. A mask goes first, by name: a type that `extends Mask`, whose `layout` pictures the shape (or a list of them, `[Block, Ell]`). Every character of the layout matches itself, and `symbols` says what any other one matches, with `any` for a cell that isn't part of the shape. For the built-in shapes, name one or several, and say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` turns a mask every way the input allows and lets the built-in shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `Mask` is also a type for parameters: `fn count_in(input: string, shape: Mask)` takes any mask.
 
 ````kscript
 $plot = ```text
@@ -597,21 +597,20 @@ $plot = ```text
 @@@@
 ```
 
-$grid = $plot->grid()
-echo $grid->shapes(square, of: '@')->count()                    // 1 because columns 0 and 2 of rows 0 and 2 are all @
-echo $grid->shapes(square, rectangle, of: '@')->map(.kind)      // ['square', 'rectangle', 'rectangle', 'rectangle'] because each match is counted once
-echo $grid->shapes(line, of: '@', size: 4)->first().points->map(.column)
+echo $plot->shapes(square, of: '@')->count()                    // 1 because columns 0 and 2 of rows 0 and 2 are all @
+echo $plot->shapes(square, rectangle, of: '@')->map(.kind)      // ['square', 'rectangle', 'rectangle', 'rectangle'] because each match is counted once
+echo $plot->shapes(line, of: '@', size: 4)->first().points->map(.column)
 // [0, 1, 2, 3] because the bottom row is the only 4 @s in a row
 
 type Corner extends Mask {
   layout: ```text
-    xx
-    x.
+    @@
+    @.
     ```
-  symbols: { x: '@', '.': null }
+  symbols: { '.': any }
 }
 
-echo $grid->shapes(like: Corner, rotated)->count()             // 3 because the L of three @s fits at three corners of the plot
+echo $plot->shapes(Corner, rotated)->count()             // 3 because the L of three @s fits at three corners of the plot
 ````
 
 ## ->skip()

@@ -1,0 +1,9 @@
+/// A step: one block on the top layer, with two under it on the layer below.
+type Step extends Mask {
+  layout: ```text
+    #.
+
+    ##
+    ```
+  symbols: { '.': any }
+}

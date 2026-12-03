@@ -162,12 +162,14 @@ namespace KScript.Language.Features
             SignatureHelpResult help = new SignatureHelpResult();
             help.Signatures.AddRange(SignaturesFor(analysis, region, node, out int piped));
             active += piped;
+            int? form = ShapeForms(node, args, help.Signatures);
 
             // A named argument (name: value) highlights the parameter of that name.
             ArgumentNode current = args.Arguments.LastOrDefault(a => a.Span.Start <= index);
             if (current?.Name != null && CountCommas(region.Source.Value, current.Span.Start, index) == 0)
             {
-                int signature = help.Signatures.FindIndex(sig => sig.Parameters.Any(p => ParameterName(p.Label) == current.Name));
+                bool Has(SignatureInfo sig) => sig.Parameters.Any(p => ParameterName(p.Label) == current.Name);
+                int signature = form is int picked && Has(help.Signatures[picked]) ? picked : help.Signatures.FindIndex(Has);
                 if (signature >= 0)
                 {
                     help.ActiveSignature = signature;
@@ -183,7 +185,7 @@ namespace KScript.Language.Features
 
             int count = Math.Max(0, active) + 1;
             int best = help.Signatures.FindIndex(s => s.Parameters.Count >= count || s.Parameters.Any(p => p.Label.EndsWith("...")));
-            help.ActiveSignature = best < 0 ? 0 : best;
+            help.ActiveSignature = form ?? (best < 0 ? 0 : best);
             help.ActiveParameter = active;
             SignatureInfo chosen = help.Signatures[help.ActiveSignature];
             if (chosen.ParameterGroups == null && chosen.Details != null)

@@ -19,7 +19,7 @@ Positions count from 0, and a negative position counts from the end. A character
 
 **Tidy and change it:** [trim](#-trim) · [squish](#-squish) · [strip](#-strip) · [replace](#-replace) · [upper](#-upper) · [lower](#-lower) · [capitalize](#-capitalize) · [title](#-title) · [case](#-case) · [pad](#-pad) · [repeat](#-repeat) · [reverse](#-reverse) · [wrap](#-wrap) · [mask](#-mask) · [normalize_unicode](#-normalize_unicode)
 
-**Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid)
+**Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid) · [shapes](#-shapes)
 
 **Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../language.md#converting-between-formats-convert)
 
@@ -379,6 +379,30 @@ echo 'tea'->sha256() == 'Tea'->sha256()        // false because one letter chang
 ```kscript
 echo 'tea'->sha512()->count()   // 128
 ```
+
+## ->shapes()
+
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. See [list ->shapes()](list.md#-shapes) for every argument.
+
+````kscript
+$orchard = ```text
+#.#.#
+.#...
+#.#.#
+```
+
+type Tree extends Mask {
+  layout: ```text
+    #.#
+    .#.
+    ```
+  symbols: { '.': any }
+}
+
+echo $orchard->shapes(Tree)->count()                      // 1 because the V of three trees fits only at the top left
+echo $orchard->shapes(Tree, rotated)->count()             // 4 because turned upside down and on its sides it fits three more places
+echo $orchard->shapes(Tree)->first().points->map(.column) // [0, 2, 1] because the points come in reading order: the top two, then the middle
+````
 
 ## ->slice()
 

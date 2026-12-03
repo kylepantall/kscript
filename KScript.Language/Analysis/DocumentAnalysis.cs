@@ -114,6 +114,15 @@ namespace KScript.Language.Analysis
         // Model options are checked before relation foreign keys and count fields are added.
         internal Dictionary<MarkupElement, FieldInfo[]> ModelFieldsAtDeclaration { get; } = new();
 
+        /// <summary>The type blocks imported scripts declare, by file and name: what this script's checks ask of them (is it a mask?).</summary>
+        internal Dictionary<(string Path, string Name), MarkupElement> ImportedTypeElements { get; } = new();
+
+        /// <summary>The type block a symbol names, in this file or an imported one, or null when it isn't a type.</summary>
+        internal MarkupElement TypeElement(Symbol symbol) =>
+            symbol?.DeclaringElement is { Name: "type" } own ? own
+            : symbol?.SourcePath != null && ImportedTypeElements.TryGetValue((symbol.SourcePath, symbol.Name), out MarkupElement imported) ? imported
+            : null;
+
         /// <summary>The record each row of a table is (<c>columns: rows.item.fields[]</c>), by element, when its rows' fields are known.</summary>
         internal Dictionary<MarkupElement, TypeShape> RowRecords { get; } = new();
 

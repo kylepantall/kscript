@@ -2,6 +2,7 @@ using KScript.Language.Analysis;
 using KScript.Language.Features;
 using KScript.Language.Rules;
 using KScript.LanguageServer;
+using KScript.Runtime;
 using KScript.Syntax;
 
 namespace KScript.Tests;
@@ -17,7 +18,8 @@ public class MaskFileTests
 
     public static IEnumerable<object[]> Files() => new[]
     {
-        "masks.test.kscript", "types/tree.kscript", "types/tree-assigned.kscript", "types/block.kscript", "types/ell.kscript", "types/plain-shape.kscript",
+        "masks.test.kscript", "grid-shapes.test.kscript", "types/tree.kscript", "types/block.kscript", "types/ell.kscript", "types/step.kscript",
+        "types/quiet-pair.kscript", "types/fork.kscript", "types/gap.kscript", "types/plain-shape.kscript",
     }.Select(f => new object[] { f });
 
     [Theory]
@@ -46,7 +48,30 @@ public class MaskFileTests
     public void The_mask_tests_pass()
     {
         var output = new StringWriter();
-        int code = KScript.Testing.TestCommand.Run(new[] { Path.Combine(Folder, "masks.test.kscript") }, output, output, color: false);
+        int code = KScript.Testing.TestCommand.Run(new[] { Path.Combine(Folder, "masks.test.kscript"), Path.Combine(Folder, "grid-shapes.test.kscript") }, output, output, color: false);
         Assert.True(code == 0, output.ToString());
+    }
+
+    private const string Fork = """
+        type Fork extends Mask {
+          layout: ```text
+            t~t
+            ~t~
+            ```
+          symbols: { t: '#', '~': any }
+        }
+
+        """;
+
+    /// <summary>The spellings the plan removed stop the run with what to write instead (the editor reports them too, so they can't sit in a sample).</summary>
+    [Theory]
+    [InlineData("echo '#.#'->shapes(like: Fork)", "like: was removed. Write the mask first: ->shapes(Tree)")]
+    [InlineData("echo '#.#'->shapes(Fork, of: '#')", "of: doesn't apply to a mask")]
+    [InlineData("echo '#.#'->shapes()", "->shapes() needs a mask or a shape")]
+    [InlineData("echo '#.#'->shapes(of: '#')", "->shapes() needs a mask or a shape")]
+    public void A_removed_or_misplaced_argument_stops_the_run(string call, string message)
+    {
+        var error = Assert.Throws<KScriptException>(() => ScriptRunner.Run(Fork + call, path: Path.Combine(Path.GetTempPath(), "masks.kscript")));
+        Assert.Contains(message, error.Message);
     }
 }

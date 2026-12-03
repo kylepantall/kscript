@@ -172,6 +172,9 @@ namespace KScript.Language.Features
         Namespace,
         Type,
         Regexp,
+
+        /// <summary>Dimmed, as a comment is: a mask layout's any cells, which aren't part of the shape.</summary>
+        Comment,
     }
 
     [Flags]

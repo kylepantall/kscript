@@ -1165,7 +1165,7 @@ echo $trees->combinations(2)->count_of(fn(left, right) {
 
 #### Finding shapes: shapes
 
-`->shapes()` finds squares, rectangles, lines and circles in a grid. A grid's cells can hold anything, so `of:` says which cells make the shape: a value such as `'#'`, or a regex such as `/[#@]/`. Each match comes back once, as `{ kind, points }`, and each point is a cell `{ row, column, value }`. Other cells may sit between a shape's points:
+`->shapes()` finds shapes in text, a list, a grid or a 3D list: squares, rectangles, lines and circles that are built in, and masks, which are shapes you draw. Text is read as `->grid()` reads it, one row a line and one cell a character, so there's no need to call `->grid()` first. A grid's cells can hold anything, so for the built-in shapes `of:` says which cells make the shape: a value such as `'#'`, or a regex such as `/[#@]/`. Each match comes back once, as `{ kind, points }`, and each point is a cell `{ row, column, value }`. Other cells may sit between a shape's points:
 
 ````kscript
 $field = ```text
@@ -1175,8 +1175,7 @@ $field = ```text
 ##.##
 ```
 
-$grid = $field->grid()
-echo $grid->shapes(square, of: '#')->count()
+echo $field->shapes(square, of: '#')->count()
 // 1 because the #s at columns 0 and 3 of row 0 have #s 3 rows below both of them
 ````
 
@@ -1189,8 +1188,8 @@ $kite = ```text
 ..#..
 ```
 
-echo $kite->grid()->shapes(square, of: '#')->count()            // 0 because no four #s make a square with level sides
-echo $kite->grid()->shapes(square, of: '#', rotated)->count()   // 1 because the four #s make a diamond, a square on its corner
+echo $kite->shapes(square, of: '#')->count()            // 0 because no four #s make a square with level sides
+echo $kite->shapes(square, of: '#', rotated)->count()   // 1 because the four #s make a diamond, a square on its corner
 ````
 
 Name several shapes to find them all. A match is given once even when it fits more than one: a square is also a rectangle, so it comes back as a square, and `.kind` says which it is:
@@ -1202,13 +1201,12 @@ $plot = ```text
 @@@@
 ```
 
-$grid = $plot->grid()
-echo $grid->shapes(rectangle, of: '@')->count()                 // 4 because three rectangles share rows 0 and 2, and one shares rows 1 and 2
-echo $grid->shapes(square, rectangle, of: '@')->map(.kind)
+echo $plot->shapes(rectangle, of: '@')->count()                 // 4 because three rectangles share rows 0 and 2, and one shares rows 1 and 2
+echo $plot->shapes(square, rectangle, of: '@')->map(.kind)
 // ['square', 'rectangle', 'rectangle', 'rectangle'] because the 2 by 2 one is a square, so it isn't a rectangle as well
 
-echo $grid->shapes(line, of: '@', size: 4)->count()             // 1 because only the bottom row has 4 @s in a row
-echo $grid->shapes(line, of: '@', size: 3, rotated)->count()    // 4 because rotated lets lines run diagonally too
+echo $plot->shapes(line, of: '@', size: 4)->count()             // 1 because only the bottom row has 4 @s in a row
+echo $plot->shapes(line, of: '@', size: 3, rotated)->count()    // 4 because rotated lets lines run diagonally too
 ````
 
 A line needs `size:`, how many points it has. A circle needs `radius:`, and `distance:` says how far is far: `straight` (as the crow flies, the default), `steps` (across and down only, which draws a diamond) or `moves` (diagonals count as one, which draws a square ring):
@@ -1220,22 +1218,17 @@ $pond = ```text
 .~.
 ```
 
-echo $pond->grid()->shapes(circle, of: '~', radius: 1)->count()                   // 1 because the four ~s are each 1 away from the middle
-echo $pond->grid()->shapes(circle, of: '~', radius: 1, distance: moves)->count()  // 0 because with moves the corners are 1 away too, and they aren't ~
+echo $pond->shapes(circle, of: '~', radius: 1)->count()                   // 1 because the four ~s are each 1 away from the middle
+echo $pond->shapes(circle, of: '~', radius: 1, distance: moves)->count()  // 0 because with moves the corners are 1 away too, and they aren't ~
 ````
 
 `->shapes()` works on a list of points as well, such as `->positions_of()` gives or rows read from a csv. Then every point counts, so there's no `of:`: `$trees->shapes(square, rotated)`.
 
 #### Shapes of your own: masks
 
-A mask is a shape you draw. Built-in shapes only know where the points are; a mask says exactly what every cell must hold, gaps included. Declare it as a type that `extends Mask`, with two members:
+A mask is a shape you draw. Built-in shapes only know where the points are; a mask says exactly what every cell must hold, gaps included. Declare it as a type that `extends Mask`, and draw it in its `layout`: a text block that pictures the shape, one character a cell. Every character matches a cell that holds the same character. The indentation every line shares isn't part of the picture, so indent it with the code around it.
 
-- `layout`: a text block that pictures the shape, one character a cell. The indentation every line shares isn't part of it, so indent it with the code around it.
-- `symbols`: a map from each character of the layout to what it matches. A value (`'#'`) matches a cell that holds it, a regex (`/[#@]/`) a cell whose text fits, a `fn(cell)` a cell it gives true for, and `null` matches anything, even past the edge of the grid.
-
-Neither needs a type written: `Mask` already says the layout is text and the symbols a map.
-
-To find a solid two-by-two block of `#`s, draw it:
+To find a solid two-by-two block of `#`s, draw it, and pass the mask to `->shapes()` by name:
 
 ````kscript
 /// Four #s packed into a square.
@@ -1244,7 +1237,6 @@ type Block extends Mask {
     ##
     ##
     ```
-  symbols: { '#': '#' }
 }
 
 $roof = ```text
@@ -1253,14 +1245,13 @@ $roof = ```text
 ...#
 ```
 
-$grid = $roof->grid()                            // [['#', '#', '#', '.'], ['#', '#', '#', '.'], ['.', '.', '.', '#']]
-$blocks = $grid->shapes(like: Block)             // the matches, top left first
+$blocks = $roof->shapes(Block)                   // the matches, top left first
 echo $blocks->count()                            // 2 because the block fits at columns 0-1 and again at columns 1-2
 echo $blocks->first().kind                       // 'Block' because a mask's match is named after its type
 echo $blocks->first().points->map(.column)       // [0, 1, 0, 1] because the first block covers columns 0 and 1 of rows 0 and 1
 ````
 
-Gaps are characters too. To find four trees at the corners of a three-by-three square, with anything between them, give the gap its own character and let it match anything:
+`symbols` is only for the characters that mean something other than themselves. It maps a character to what it matches: a value (`t: 'taken'`) matches a cell that holds it, a regex (`/[#@]/`) a cell whose text fits, a `fn(cell)` a cell it gives true for, and `any` a cell that isn't part of the shape. An `any` cell can hold anything, can hang over the edge of the input, and is left out of the match's points. To find four trees at the corners of a three-by-three square, with anything between them:
 
 ````kscript
 /// Trees at the four corners of a 3x3 square, anything between.
@@ -1270,7 +1261,7 @@ type Corners extends Mask {
     ...
     #.#
     ```
-  symbols: { '#': '#', '.': null }
+  symbols: { '.': any }
 }
 
 $orchard = ```text
@@ -1279,26 +1270,27 @@ $orchard = ```text
 #.#.#
 ```
 
-$grid = $orchard->grid()
-echo $grid->shapes(like: Corners)->count()                         // 2 because the corners fit at columns 0-2 and at columns 2-4
-echo $grid->shapes(like: Corners)->first().points->map(.symbol)
-// ['#', '#', '#', '#'] because . is null, so its cells aren't part of the match, even the # in the middle
+echo $orchard->shapes(Corners)->count()                         // 2 because the corners fit at columns 0-2 and at columns 2-4
+echo $orchard->shapes(Corners)->first().points->map(.symbol)
+// ['#', '#', '#', '#'] because . is any, so its cells aren't part of the match, even the # in the middle
 ````
 
-Every character of the layout means only what `symbols` says, so each one must be listed. A character that isn't is an error, in the editor where the layout uses it first and when the mask is used:
+`symbols` earns its place when the cells aren't single characters. A row of seats is a list of words, and a list of values is one row, so the layout needs a letter for each word:
 
-```kscript wrong
-type Holes extends Mask {
+````kscript
+/// Two free seats side by side, with a taken seat on each side.
+type QuietPair extends Mask {
   layout: ```text
-    #o#
+    tfft
     ```
-  symbols: { '#': '#' }    // error: The mask's layout has 'o', but its symbols don't say what it matches. Add it to symbols, such as 'o': null for anything.
+  symbols: { t: 'taken', f: 'free' }
 }
-```
 
-A type that extends `Mask` without a `layout` or `symbols` is an error too, and `like:` takes only types that extend `Mask`: give it any other type and the editor offers to add `extends Mask`.
+$row = ['free', 'taken', 'free', 'free', 'taken', 'taken']
+echo $row->shapes(QuietPair)->count()   // 1 because only seats 1 to 4 read taken, free, free, taken
+````
 
-`like:` takes one mask or a list of them, and `rotated` tries each a quarter, a half and three quarters turned as well. Matches of several masks come back together, each named by its `.kind`:
+`->shapes()` takes one mask or a list of them, and `rotated` turns each every way the input allows: back to front along a row, a quarter, a half and three quarters in a grid, and all 24 ways round in 3D. Matches of several masks come back together, each named by its `.kind`, and masks and built-in shapes can be looked for in one call:
 
 ````kscript
 /// Three trees in a V, with anything between them.
@@ -1307,15 +1299,14 @@ type Fork extends Mask {
     t~t
     ~t~
     ```
-  symbols: { t: /[#@]/, '~': null }
+  symbols: { t: /[#@]/, '~': any }
 }
 
 /// Two trees with a clearing between them.
 type Gap extends Mask {
   layout: ```text
-    tot
+    #.#
     ```
-  symbols: { t: '#', o: '.' }
 }
 
 $wood = ```text
@@ -1324,16 +1315,42 @@ $wood = ```text
 #.#
 ```
 
-$grid = $wood->grid()
-echo $grid->shapes(like: Fork)->count()           // 1 because the V fits only with its point at the bottom
-echo $grid->shapes(like: Fork, rotated)->count()  // 4 because turned a quarter, a half and three quarters, it fits once each way
-echo $grid->shapes(like: [Fork, Gap], rotated)->map(.kind)
+echo $wood->shapes(Fork)->count()           // 1 because the V fits only with its point at the bottom
+echo $wood->shapes(Fork, rotated)->count()  // 4 because turned a quarter, a half and three quarters, it fits once each way
+echo $wood->shapes([Fork, Gap], rotated)->map(.kind)
 // ['Fork', 'Fork', 'Fork', 'Fork', 'Gap', 'Gap'] because the bottom row and the left column are each #.#
-echo $grid->shapes(like: Fork)->first().points->map(.symbol)
-// ['t', 't', 't'] because ~ is null, so its cells aren't part of the match
+echo $wood->shapes(Fork)->first().points->map(.symbol)
+// ['t', 't', 't'] because ~ is any, so its cells aren't part of the match
 ````
 
-A mask's symbols can be changed where it's used, as any field can: `Fork(symbols: { t: fn(cell) => $cell != '.', '~': null })` is the same V of anything but `.`.
+A mask's symbols can be changed where it's used, as any field can: `Fork(symbols: { t: fn(cell) => $cell != '.', '~': any })` is the same V of anything but `.`.
+
+A blank line in a layout starts the next layer, top layer first, as a blank line does in the text the mask looks through. Every layer has the same number of rows, and each point of a match in 3D has a `layer` too. A 3D list (`$cube[layer][row][column]`) is read the same way:
+
+````kscript
+/// A step: one block on the top layer, with two under it on the layer below.
+type Step extends Mask {
+  layout: ```text
+    #.
+
+    ##
+    ```
+  symbols: { '.': any }
+}
+
+$tower = ```text
+#..
+...
+
+##.
+.#.
+```
+
+echo $tower->shapes(Step)->count()                        // 1 because the one block on the top layer has a block under it, and another beside that
+echo $tower->shapes(Step)->first().points->map(.layer)    // [0, 1, 1] because one point is on the top layer and two are on the layer below
+````
+
+A mask with fewer layers or rows than the input slides through all of it: a one-line mask is tried along every row of a grid, and a flat mask in every layer of 3D text or a 3D list. A mask with more is an error that says so, such as "Step has 2 layers, and this is one grid."
 
 `Mask` is a type you can write for a parameter or a field. It takes any type that extends `Mask`, as the type itself (`Block`) or one made from it (`Block(symbols: ...)`), and `Mask[]` takes a list of them:
 
@@ -1344,11 +1361,10 @@ type Block extends Mask {
     ##
     ##
     ```
-  symbols: { '#': '#' }
 }
 
-fn count_in(grid: string[][], shape: Mask): int => $grid->shapes(like: $shape)->count()
-fn count_all(grid: string[][], shapes: Mask[]): int => $grid->shapes(like: $shapes)->count()
+fn count_in(input: string, shape: Mask): int => $input->shapes($shape)->count()
+fn count_all(input: string, shapes: Mask[]): int => $input->shapes($shapes)->count()
 
 $roof = ```text
 ###.
@@ -1356,13 +1372,23 @@ $roof = ```text
 ...#
 ```
 
-$grid = $roof->grid()
-echo @count_in($grid, Block)                                 // 2 because Block fits twice in the roof
-echo @count_in($grid, Block(symbols: { '#': /[#.]/ }))      // 6 because now a . counts as well, so every 2x2 window fits
-echo @count_all($grid, [Block, Block(symbols: { '#': '.' })]) // 2 because no 2x2 of the roof is all .s, so only Block's 2 count
+echo @count_in($roof, Block)                                 // 2 because Block fits twice in the roof
+echo @count_in($roof, Block(symbols: { '#': /[#.]/ }))      // 6 because now a . counts as well, so every 2x2 window fits
+echo @count_all($roof, [Block, Block(symbols: { '#': '.' })]) // 2 because no 2x2 of the roof is all .s, so only Block's 2 count
 ````
 
-In the editor, a mask is part of the language. `extends ‸` offers `Mask`, and inside a `Mask` type, typing `layout` writes the text block; once it has one, `symbols` comes written out with a key for each character the layout uses. Inside `symbols: { }`, completion offers the characters still missing. Hovering a character of the layout says what it matches and how often the layout uses it, and each character is coloured by what it matches: a value like text, a regex like a regex, and `null` like the `null` keyword.
+A mask holds `layout`, `symbols` and its own methods, written with `:`. The editor and `kscript check` report a mask written wrong, most with a fix: a missing or empty layout, a layout that is all `any`, a tab in the picture, layers of different heights, a symbol that is more than one character or is listed twice, `null` for `any`, `layout =` for `layout:`, and `like:`, which `->shapes()` no longer takes. A symbol the layout doesn't use is a warning ([KS6026](errors.md#ks6026)), and so is one that maps a character to itself ([KS6025](errors.md#ks6025)), since every character already matches itself:
+
+```kscript wrong KS6025
+type Block extends Mask {
+  layout: ```text
+    ##
+    ```
+  symbols: { '#': '#' }    // the warning: '#' already matches '#'.
+}
+```
+
+In the editor, a mask is part of the language. `extends ‸` offers `Mask`, and inside a `Mask` type, typing `layout` writes the text block; once it has one, `symbols` comes written out with a character of the layout and `any`. Inside `symbols: { }`, completion offers the layout's characters not yet listed. Hovering a character of the layout says what it matches and how often the layout uses it, and each character is coloured by what it matches: itself or a value like text, a regex like a regex, a `fn` like a function, and `any` dimmed like a comment.
 
 ### Working through sequences
 

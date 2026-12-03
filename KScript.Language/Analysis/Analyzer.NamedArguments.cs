@@ -402,6 +402,8 @@ namespace KScript.Language.Analysis
                 foreach (BindingProblem problem in unknown)
                 {
                     ArgumentNode a = NodeAt(problem.Argument);
+                    // A removed argument has its own error where the call is checked, with a fix: ->shapes(like: Tree) in CheckShapesCall.
+                    if (KScript.Runtime.RetiredMembers.Argument(display, a.Name) != null) continue;
                     TextSpan span = region.Source.ToSource(a.NameSpan);
                     string suggestion = Spelling.Closest(a.Name, known);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
@@ -409,6 +411,10 @@ namespace KScript.Language.Analysis
                         + (known.Count > 0 ? $" Its parameters are: {string.Join(", ", known)}." : $" {display} takes no named arguments."),
                         suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(span, suggestion)) } : null);
                 }
+                // With only a removed argument wrong, its fix keeps the rest: the flags beside it (rotated) are still flags.
+                if (unknown.All(p => NodeAt(p.Argument) is ArgumentNode r && KScript.Runtime.RetiredMembers.Argument(display, r.Name) != null))
+                    foreach (ArgumentNode flag in args.Where(a => pendingBare.Contains(a) && BareWord(a) is (string word, _, _) && known.Contains(word)).ToList())
+                        pendingBare.Remove(flag);
                 return true;
             }
 

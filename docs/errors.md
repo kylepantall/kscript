@@ -359,7 +359,7 @@ The KS6xxx codes come in two kinds.
 
 **Old spellings are errors.** KS6006, KS6009, KS6010, KS6011, KS6012 and KS6014 each mark a spelling that was replaced by one that is kept. In a `.kscript` file the script doesn't run: the engine stops with the same message `kscript check` gives, and no standard or `lint.rules` setting turns it down. `kscript check --fix` rewrites every one of them. XML scripts keep the forms that are XML's own (`lt` and `ge`, a comma list in an attribute, `fields="x: int, y: int"`), and get a warning where a rule applies to both forms (KS6010).
 
-**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6024 can be adjusted through a [standard](standards.md).
+**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6026 can be adjusted through a [standard](standards.md).
 
 ## KS6001
 
@@ -467,3 +467,30 @@ $rows = $readings->cells(not header) // the same call, written as a flag
 ```
 
 The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.
+
+## KS6025
+
+**A mask's symbol that maps a character to itself.** Every character of a mask's layout already matches a cell that holds the same character, so `symbols` is only for the ones that mean something else.
+
+```kscript wrong KS6025
+type Block extends Mask {
+  layout: ```text
+    ##
+    ```
+  symbols: { '#': '#' } // the warning: '#' already matches '#'.
+}
+```
+
+```kscript
+type Block extends Mask {
+  layout: ```text
+    ##
+    ```
+}
+```
+
+The mask still works, so this is a warning. **Remove '#'** takes the entry out, and **Remove symbols** takes `symbols` out when it was the last entry.
+
+## KS6026
+
+**A mask's symbol the layout doesn't use.** `symbols: { 'x': any }` says what `x` matches, but no `x` is drawn in the layout, so it changes nothing. The editor shows it faded. Usually the layout was changed and the symbol was left behind, or the key has a typo. **Remove 'x'** takes the entry out.

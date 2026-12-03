@@ -19,7 +19,7 @@ namespace KScript.LanguageServer
     /// </summary>
     public sealed partial class KScriptLanguageServer
     {
-        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp" };
+        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp", "comment" };
         public static readonly string[] TokenModifiers = { "declaration", "readonly", "defaultLibrary", "oneOf", "signature", "key", "native" };
 
         private readonly JsonRpcConnection connection;

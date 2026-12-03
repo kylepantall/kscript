@@ -244,6 +244,9 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |
 | csv | `->rows(header?, as?)`, `->column(at, header?, as?)` | `->cells(header?, as?)`, `->cells(column: at, header?, as?)`; `->cells(row: 0)` reads one row, `->cells(columns)` every column and `->cells(row: 0, column: 'price')` one cell. Cells written as numbers are numbers, and the header is worked out from the first line |
 | a mask for `->shapes(like:)` | any type with `layout: string = ...` and `symbols: map = ...` | `type Tree extends Mask { layout: ..., symbols: { ... } }`: only a type that extends `Mask` is a mask, and its members need no types |
+| a mask | `$grid->shapes(like: Tree, rotated)` | `$input->shapes(Tree, rotated)`: the mask goes first, and text, a list or a 3D list work as well as a grid, so `->grid()` isn't needed first. `like:` is an error with a fix that rewrites the call |
+| a mask | `symbols: { '#': '#', '.': null }`, every character listed | `symbols: { '.': any }`: a character matches itself unless symbols says otherwise, so a mask with none to change needs no symbols. `null` is an error with a fix that writes `any`, and `'#': '#'` is a warning (KS6025) with a fix that removes it |
+| a mask | `layout = ...`, `symbols = ...` | `layout: ...`, `symbols: ...`: a mask's members are written with a colon, and the editor's fix rewrites `=`. A mask holds only `layout`, `symbols` and methods |
 | a list of lists | `->transpose()` | `->cells(columns)`, which reads a `->grid()` or any list of lists the way a csv is read: `->cells(rows)`, `->cells(row: 0)`, `->cells(column: 2)` and `->cells(row: 0, column: 2)`. Rows of different lengths are allowed: a column skips the rows too short to reach it |
 
 ## The command line

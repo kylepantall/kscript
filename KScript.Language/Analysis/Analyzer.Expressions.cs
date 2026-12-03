@@ -132,6 +132,7 @@ namespace KScript.Language.Analysis
                 }
 
                 case CallNode call:
+                    NoteMaskSymbols(call, region);
                     AnalyzeCall(call, region, scope);
                     FlushBare(call.Arguments, region, scope);
                     return;
@@ -582,6 +583,8 @@ namespace KScript.Language.Analysis
             }
 
             TextSpan span = region.Source.ToSource(id.Span);
+            // any in a mask's symbols ({ '.': any }) is the word for a cell that isn't part of the shape.
+            if (id.Name == MaskContract.Any && maskAnySpans.Contains(span)) return;
             Symbol symbol = scope.Lookup(id.Name, span.Start);
             if (symbol == null && allowPattern && TryPatternLiteral(id, region, scope)) return;
             List<QuickFix> fixes = new List<QuickFix>();
