@@ -116,6 +116,27 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"grid-three-picks-hover-{spacing}", Sides + $"echo $sides->combinations{open}3{close}->filter{open}fn{open}a, b, c{close} => $a + $b > $‸c{close}", Expect.Hovers("number"));
                 yield return Script($"grid-four-params-on-three-{spacing}", Sides + $"echo $sides->combinations{open}3{close}->filter{open}fn{open}a, b, c, d{close} => $a‸{close}", Expect.Reports("KS5005"));
             }
+            // ->shapes(): a grid needs of:, with a fix that adds it; matches complete .kind and .points.
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                foreach ((int at, string text) in Carets($"echo $plot->shapes{open}|squ|are|{close}"))
+                    yield return Script($"grid-shapes-needs-of-{spacing}-{at}", text, Expect.All(
+                        Expect.Reports("KS3005", DiagnosticSeverity.Error, "Say which cells of the grid make the square: ->shapes(square, of: '#')."),
+                        Expect.ReportsCount(1), FixWrites("Add of:", $"echo $plot->shapes{open}square, of: '#'{close}\n")));
+                yield return Script($"grid-shapes-several-need-of-{spacing}", $"echo $plot->shapes{open}square, circle‸{close}",
+                    FixWrites("Add of:", $"echo $plot->shapes{open}square, circle, of: '#'{close}\n"));
+                yield return Script($"grid-shapes-with-of-{spacing}", $"echo $plot->shapes{open}square, rectangle, of: '#', rotated‸{close}", Expect.ReportsNothing());
+                yield return Script($"grid-shapes-match-fields-{spacing}", $"echo $plot->shapes{open}square, of: '#'{close}->first().‸", Expect.ShowsAfterTyping(".", "kind", "points"));
+                yield return Script($"grid-shapes-cell-fields-{spacing}", $"echo $plot->shapes{open}square, of: '#'{close}->first().points->first().‸", Expect.ShowsAfterTyping(".", "row", "column", "value"));
+            }
+            yield return Script("grid-shapes-flags-offered", "echo $plot->shapes(‸)", Expect.ShowsAfterTyping("(", "square", "rectangle", "line", "circle"));
+            yield return Script("grid-shapes-points-need-no-of", "$trees = $plot->positions_of('#')\necho $trees->shapes(square, rota‸ted)", Expect.ReportsNothing());
+            // A mask's layout characters must each be in its symbols.
+            const string Mask = "type Fork {\n  layout: string = ```text\n    t~t\n    ~t‸z\n    ```\n  symbols: map = { t: '#', '~': null }\n}\n";
+            yield return new EditorScenario("grid-mask-unlisted-symbol", File, null, Mask, Expect.All(
+                Expect.Reports("KS5005", DiagnosticSeverity.Error, "The mask's layout has 'z', but its symbols don't say what it matches. Add it to symbols, such as 'z': null for anything."),
+                Expect.ReportsCount(1)));
+            yield return new EditorScenario("grid-mask-all-listed", File, null, Mask.Replace("‸z", "‸~"), Expect.ReportsNothing());
             yield return Script("grid-not-columns", "echo $plot->cells(not columns, row: 0‸)", Expect.ReportsNothing());
         }
     }

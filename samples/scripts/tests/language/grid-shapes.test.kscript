@@ -1,0 +1,155 @@
+import KScript.Test
+import "types/fork.kscript"
+import "types/gap.kscript"
+
+const $field = ```text
+  #.##.
+  .....
+  .#...
+  ##.##
+  ```
+
+const $kite = ```text
+  ..#..
+  .#.#.
+  ..#..
+  ```
+
+const $plot = ```text
+  @@@.
+  @..@
+  @@@@
+  ```
+
+const $pond = ```text
+  .~.
+  ~.~
+  .~.
+  ```
+
+const $wood = ```text
+  #.@
+  .#.
+  #.#
+  ```
+
+describe(name: 'Built-in shapes') {
+  test(name: 'squares, level and leaning') {
+    expect($field->grid()->shapes(square, of: '#')->count(), same: 1)
+    expect($kite->grid()->shapes(square, of: '#')->count(), same: 0)
+    expect($kite->grid()->shapes(square, of: '#', rotated)->count(), same: 1)
+    expect(
+      $kite
+        ->grid()
+        ->shapes(square, of: '#', rotated)
+        ->first().points
+        ->map(.column),
+      same: [2, 1, 3, 2]
+    )
+  }
+
+  test(name: 'several kinds, each match once') {
+    $grid = $plot->grid()
+    expect($grid->shapes(rectangle, of: '@')->count(), same: 4)
+    expect(
+      $grid->shapes(square, rectangle, of: '@')->map(.kind),
+      same: ['square', 'rectangle', 'rectangle', 'rectangle']
+    )
+  }
+
+  test(name: 'lines need a size, and rotated lets them run diagonally') {
+    $grid = $plot->grid()
+    expect($grid->shapes(line, of: '@', size: 4)->count(), same: 1)
+    expect($grid->shapes(line, of: '@', size: 3, rotated)->count(), same: 4)
+  }
+
+  test(name: 'circles by distance') {
+    $grid = $pond->grid()
+    expect($grid->shapes(circle, of: '~', radius: 1)->count(), same: 1)
+    expect(
+      $grid->shapes(circle, of: '~', radius: 1, distance: steps)->count(),
+      same: 1
+    )
+    expect(
+      $grid->shapes(circle, of: '~', radius: 1, distance: moves)->count(),
+      same: 0
+    )
+  }
+
+  test(name: 'of: may be a regex, and points come back as cells') {
+    $first = $wood->grid()->shapes(line, of: /[#@]/, size: 2, rotated)->first()
+    expect($first.kind, same: 'line')
+    expect(
+      $first.points,
+      same: [
+        { row: 0, column: 0, value: '#' },
+        { row: 1, column: 1, value: '#' }
+      ]
+    )
+  }
+
+  test(name: 'a list of points needs no of:') {
+    $trees = $kite->grid()->positions_of('#')
+    expect($trees->shapes(square, rotated)->count(), same: 1)
+    expect(
+      $trees->shapes(square, rotated)->first().points->first(),
+      same: { row: 0, column: 2 }
+    )
+  }
+}
+
+describe(name: 'Masks') {
+  test(name: 'a mask matches by what its symbols say') {
+    $grid = $wood->grid()
+    expect($grid->shapes(like: Fork)->count(), same: 1)
+    expect(
+      $grid->shapes(like: Fork)->first().points->map(.symbol),
+      same: ['t', 't', 't']
+    )
+  }
+
+  test(name: 'rotated tries every quarter turn') {
+    expect($wood->grid()->shapes(like: Fork, rotated)->count(), same: 4)
+  }
+
+  test(name: 'several masks, each match named by its type') {
+    expect(
+      $wood->grid()->shapes(like: [Fork, Gap], rotated)->map(.kind),
+      same: ['Fork', 'Fork', 'Fork', 'Fork', 'Gap', 'Gap']
+    )
+  }
+
+  test(name: 'a symbol can be a function') {
+    $grid = $wood->grid()
+    $tree = Fork(symbols: { t: fn(cell) => $cell != '.', '~': null })
+    expect($grid->shapes(like: $tree)->count(), same: 1)
+  }
+}
+
+describe(name: 'Mistakes finding shapes') {
+  test(name: 'a line needs a size, and a circle a radius') {
+    expect_error(type: Argument, contains: '->shapes(line) needs size:') {
+      echo $plot->grid()->shapes(line, of: '@')
+    }
+    expect_error(type: Argument, contains: '->shapes(circle) needs radius:') {
+      echo $pond->grid()->shapes(circle, of: '~')
+    }
+  }
+
+  test(name: 'shapes or like:, not both and not neither') {
+    expect_error(type: Argument, contains: '->shapes() needs a shape') {
+      echo $plot->grid()->shapes(of: '@')
+    }
+  }
+
+  test(name: 'every layout character needs a symbol') {
+    $grid = $wood->grid()
+    $blank = Gap(symbols: { t: '#' })
+    expect_error(
+      type: Argument,
+      contains: "The mask's layout has 'o', but its symbols don't say what it matches."
+    ) {
+      echo $grid->shapes(like: $blank)
+    }
+  }
+}

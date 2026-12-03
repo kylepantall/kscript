@@ -119,6 +119,7 @@ namespace KScript.Language.Analysis
                     methodReceiver = receiver;
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
                     methodReceiver = outerReceiver;
+                    CheckShapesCall(m, receiver, region);
                     CheckPrivate(receiver, m.Name, method: true, region.Source.ToSource(m.NameSpan), region);
                     if (m.Name == "sql" && receiver.Type == KType.Database)
                     {

@@ -1162,6 +1162,107 @@ echo $trees->combinations(2)->count_of(fn(left, right) {
 // 1 because only the trees at columns 0 and 3 of row 0 have trees 3 rows below both of them
 ````
 
+
+#### Finding shapes: shapes
+
+`->shapes()` finds squares, rectangles, lines and circles in a grid. A grid's cells can hold anything, so `of:` says which cells make the shape: a value such as `'#'`, or a regex such as `/[#@]/`. Each match comes back once, as `{ kind, points }`, and each point is a cell `{ row, column, value }`. Other cells may sit between a shape's points:
+
+````kscript
+$field = ```text
+#.##.
+.....
+.#...
+##.##
+```
+
+$grid = $field->grid()
+echo $grid->shapes(square, of: '#')->count()
+// 1 because the #s at columns 0 and 3 of row 0 have #s 3 rows below both of them
+````
+
+Without `rotated`, shapes stand level: squares and rectangles have level sides, and lines run across or down. With `rotated`, they may lean, so a square can be a diamond and a line can run diagonally:
+
+````kscript
+$kite = ```text
+..#..
+.#.#.
+..#..
+```
+
+echo $kite->grid()->shapes(square, of: '#')->count()            // 0 because no four #s make a square with level sides
+echo $kite->grid()->shapes(square, of: '#', rotated)->count()   // 1 because the four #s make a diamond, a square on its corner
+````
+
+Name several shapes to find them all. A match is given once even when it fits more than one: a square is also a rectangle, so it comes back as a square, and `.kind` says which it is:
+
+````kscript
+$plot = ```text
+@@@.
+@..@
+@@@@
+```
+
+$grid = $plot->grid()
+echo $grid->shapes(rectangle, of: '@')->count()                 // 4 because three rectangles share rows 0 and 2, and one shares rows 1 and 2
+echo $grid->shapes(square, rectangle, of: '@')->map(.kind)
+// ['square', 'rectangle', 'rectangle', 'rectangle'] because the 2 by 2 one is a square, so it isn't a rectangle as well
+
+echo $grid->shapes(line, of: '@', size: 4)->count()             // 1 because only the bottom row has 4 @s in a row
+echo $grid->shapes(line, of: '@', size: 3, rotated)->count()    // 4 because rotated lets lines run diagonally too
+````
+
+A line needs `size:`, how many points it has. A circle needs `radius:`, and `distance:` says how far is far: `straight` (as the crow flies, the default), `steps` (across and down only, which draws a diamond) or `moves` (diagonals count as one, which draws a square ring):
+
+````kscript
+$pond = ```text
+.~.
+~.~
+.~.
+```
+
+echo $pond->grid()->shapes(circle, of: '~', radius: 1)->count()                   // 1 because the four ~s are each 1 away from the middle
+echo $pond->grid()->shapes(circle, of: '~', radius: 1, distance: moves)->count()  // 0 because with moves the corners are 1 away too, and they aren't ~
+````
+
+`->shapes()` works on a list of points as well, such as `->positions_of()` gives or rows read from a csv. Then every point counts, so there's no `of:`: `$trees->shapes(square, rotated)`.
+
+#### Shapes of your own: masks
+
+A mask is a shape you draw. It is a type with a `layout`, a text block of any characters, and `symbols`, which says what each character matches: a value, a regex, a `fn(cell)` that says yes or no, or `null` for anything (even past the edge of the grid). No character means anything on its own, so every character in the layout must be in `symbols`, and the editor points out one that isn't. Pass the type as `like:`, or a list of them:
+
+````kscript
+/// Three trees in a V, with anything between them.
+type Fork {
+  layout: string = ```text
+    t~t
+    ~t~
+    ```
+  symbols: map = { t: /[#@]/, '~': null }
+}
+
+/// Two trees with a clearing between them.
+type Gap {
+  layout: string = ```text
+    tot
+    ```
+  symbols: map = { t: '#', o: '.' }
+}
+
+$wood = ```text
+#.@
+.#.
+#.#
+```
+
+$grid = $wood->grid()
+echo $grid->shapes(like: Fork)->count()           // 1 because the V fits only with its point at the bottom
+echo $grid->shapes(like: Fork, rotated)->count()  // 4 because turned a quarter, a half and three quarters, it fits once each way
+echo $grid->shapes(like: [Fork, Gap], rotated)->map(.kind)
+// ['Fork', 'Fork', 'Fork', 'Fork', 'Gap', 'Gap'] because the bottom row and the left column are each #.#
+echo $grid->shapes(like: Fork)->first().points->map(.symbol)
+// ['t', 't', 't'] because ~ is null, so its cells aren't part of the match
+````
+
 ### Working through sequences
 
 #### Multiplying: product
