@@ -1,4 +1,5 @@
 using KScript.Metadata;
+using KScript.Syntax.Markup;
 
 namespace KScript.Runtime
 {
@@ -19,7 +20,7 @@ namespace KScript.Runtime
                 + "Without rotated, shapes stand level: squares and rectangles with level sides, lines across and down. With rotated, they may lean: a square can be a diamond, and a line can run diagonally. "
                 + "A line needs size: (how many points), and a circle radius: and distance: straight (as the crow flies, the default), steps (across and down, a diamond on a grid) or moves (diagonals too, a square ring). "
                 + "Each match is { kind, points }, and a match is given once even when it fits several kinds: a square is a square, not also a rectangle. "
-                + "like: takes a mask, or a list of them, any type with a layout (a text block) and symbols (what each character of the layout means: a value, a regex, a fn(cell), or null for anything), and finds every place in a grid it fits; with rotated, turned too.",
+                + "like: takes a mask, or a list of them: a type that extends Mask, with a layout (a text block) and symbols (what each character of the layout means: a value, a regex, a fn(cell), or null for anything), and finds every place in a grid it fits; with rotated, turned too.",
                 KType.List, (t, c) => FindShapes(c, L(t)));
         }
 
@@ -163,16 +164,18 @@ namespace KScript.Runtime
         private static List<object> MaskMatches(CallContext call, List<object> items, object like, bool rotated, HashSet<string> seen)
         {
             object mask = Values.Unwrap(like);
-            string kind = mask is RecordType named ? named.Name : mask is Record record ? record.Type.Name : "mask";
+            RecordType maskType = mask as RecordType ?? (mask as Record)?.Type;
+            if (maskType is not { IsMask: true }) throw call.Error(MaskContract.NotAMask(Values.Describe(like)), ErrorTypes.Argument);
+            string kind = maskType.Name;
             if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new Dictionary<string, object>());
-            if (mask is not Dictionary<string, object> fields || !fields.TryGetValue("layout", out object layoutValue) || !fields.TryGetValue("symbols", out object symbolsValue))
-                throw call.Error($"like: takes a mask: a type with a layout (a text block) and symbols (what each character means), not {Values.Describe(like)}.", ErrorTypes.Argument);
+            if (mask is not Dictionary<string, object> fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue) || !fields.TryGetValue(MaskContract.Symbols, out object symbolsValue))
+                throw call.Error(MaskContract.NotAMask(Values.Describe(like)), ErrorTypes.Argument);
             if (Values.Unwrap(symbolsValue) is not Dictionary<string, object> symbols)
                 throw call.Error($"A mask's symbols is a map from each character of its layout to what it matches, not {Values.Describe(symbolsValue)}.", ErrorTypes.Argument);
-            List<string[]> layout = Values.ToStr(layoutValue).Replace("\r\n", "\n").Trim('\n').Split('\n').Select(line => Characters(line).ToArray()).ToList();
+            List<string[]> layout = KScript.Syntax.Text.MaskLayout.Lines(Values.ToStr(layoutValue));
             foreach (string symbol in layout.SelectMany(line => line).Distinct())
                 if (!symbols.ContainsKey(symbol))
-                    throw call.Error($"The mask's layout has '{symbol}', but its symbols don't say what it matches. Add it to symbols, such as '{symbol}': null for anything.", ErrorTypes.Argument);
+                    throw call.Error(MaskContract.Unmapped(symbol), ErrorTypes.Argument);
             var rows = items.Select((r, i) => Values.Unwrap(r) as List<object>
                 ?? throw call.Error($"->shapes(like:) looks through a grid (a list of lists), but item {i} is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList();
 

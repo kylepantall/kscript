@@ -845,7 +845,9 @@ namespace KScript.Syntax.Markup
                 }
                 if (Attr("default") is string defaultValue)
                 {
-                    line.Append(" = ").Append(Reindent(defaultValue, Pad(indent)));
+                    // A field with no type reads its value after ':' when the value can't be taken for a type.
+                    bool colon = Attr("type") == null && Attr("from") == null && TypeBody.ValueAt(defaultValue, 0);
+                    line.Append(colon ? ": " : " = ").Append(Reindent(defaultValue, Pad(indent)));
                 }
                 else if (Attr("value") is string value)
                 {

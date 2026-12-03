@@ -1,7 +1,7 @@
 /// Two trees with a clearing between them.
-type Gap {
-  layout: string = ```text
+type Gap extends Mask {
+  layout: ```text
     tot
     ```
-  symbols: map = { t: '#', o: '.' }
+  symbols: { t: '#', o: '.' }
 }

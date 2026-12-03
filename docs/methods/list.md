@@ -588,7 +588,7 @@ echo $spending->scan(fn(total, amount) => $total - $amount, 20)   // [15, 13, 5,
 
 ## ->shapes()
 
-`->shapes(square?, rectangle?, line?, circle?, like?, of?, rotated?, size?, radius?, distance?)` finds shapes in a grid, or in a list of points `{ row, column }`. Name one shape or several, and on a grid say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` lets shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `like:` takes a mask, or a list of them: a type with a `layout` and `symbols` saying what each of its characters matches.
+`->shapes(square?, rectangle?, line?, circle?, like?, of?, rotated?, size?, radius?, distance?)` finds shapes in a grid, or in a list of points `{ row, column }`. Name one shape or several, and on a grid say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` lets shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `like:` takes a mask, or a list of them: a type that `extends Mask`, with a `layout` and `symbols` saying what each of its characters matches. `Mask` is also a type for parameters: `fn count_in(grid: string[][], shape: Mask)` takes any of them.
 
 ````kscript
 $plot = ```text
@@ -603,12 +603,12 @@ echo $grid->shapes(square, rectangle, of: '@')->map(.kind)      // ['square', 'r
 echo $grid->shapes(line, of: '@', size: 4)->first().points->map(.column)
 // [0, 1, 2, 3] because the bottom row is the only 4 @s in a row
 
-type Corner {
-  layout: string = ```text
+type Corner extends Mask {
+  layout: ```text
     xx
     x.
     ```
-  symbols: map = { x: '@', '.': null }
+  symbols: { x: '@', '.': null }
 }
 
 echo $grid->shapes(like: Corner, rotated)->count()             // 3 because the L of three @s fits at three corners of the plot

@@ -475,7 +475,7 @@ namespace KScript.Language.Analysis
             {
                 CheckDerivedType(type, typeSpan);
             }
-            else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
+            else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && TypeBase(type) != MaskContract.Contract && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
             {
                 Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, DeclaredElsewhere(TypeBase(type)) is string elsewhere ? Wording.Of($"Unknown type '{type}'.{elsewhere}")
                         : Wording.Of($"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />."),

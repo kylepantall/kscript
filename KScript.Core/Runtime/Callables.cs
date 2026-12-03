@@ -290,6 +290,8 @@ namespace KScript.Runtime
                     continue;
                 }
                 if (!t.IsSimple || t.IsBuiltIn || t.Args != null && !t.IsDerived) continue;
+                // Mask is built in: any type that extends it (ShapeMapper checks the argument).
+                if (t.Name == MaskContract.Contract && !Closure.TryGet(t.Name, out _)) continue;
                 object declared;
                 try
                 {

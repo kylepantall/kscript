@@ -86,7 +86,13 @@ namespace KScript.Runtime
             // A field two bases disagree on is fine once this type declares it itself.
             string conflict = conflicts.Keys.FirstOrDefault(f => !seen.Contains(f));
             if (conflict != null) throw run.Error(conflicts[conflict], "with", ErrorTypes.Syntax);
-            if (run.Raw("extends")?.Trim() is string contract)
+            if (run.Raw("extends")?.Trim() == MaskContract.Contract)
+            {
+                type.IsMask = true;
+                var missing = new[] { MaskContract.Layout, MaskContract.Symbols }.Where(f => !type.Fields.Any(d => d.Name == f)).ToList();
+                if (missing.Count > 0) throw run.Error(MaskContract.Needs(name, missing), "extends", ErrorTypes.Type);
+            }
+            else if (run.Raw("extends")?.Trim() is string contract)
             {
                 IEnumerable<MethodSignature> signatures = contract == ComponentScript.Contract
                     ? MethodSignature.Component

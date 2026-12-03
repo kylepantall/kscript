@@ -136,6 +136,8 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            // A key of a mask's symbols: the layout's characters it doesn't list yet.
+            if (MaskSymbolCompletions(analysis, offset) is List<CompletionItem> symbols) return symbols;
             if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             if (LeadingDotCompletions(analysis, offset) is List<CompletionItem> dotMembers) return dotMembers;
             List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
@@ -946,6 +948,11 @@ namespace KScript.Language.Features
             (Catalog.GetElement("field")?.GetAttribute("type")?.Options ?? Array.Empty<string>()).Select(t => (t, "0"))
                 .Concat(TypeNames(analysis).Select(t => (t, "1")))
                 .Select(t => new CompletionItem { Label = t.Item1, Kind = CompletionKind.Value, Detail = "type", ReplaceSpan = replace, SortText = t.Item2 + t.Item1 })
+                .Append(new CompletionItem
+                {
+                    Label = MaskContract.Contract, Kind = CompletionKind.Value, Detail = "type",
+                    Documentation = MaskContract.Description, ReplaceSpan = replace, SortText = "1" + MaskContract.Contract,
+                })
                 .Concat(ProjectTypeCompletions(analysis, replace))
                 .ToList();
 

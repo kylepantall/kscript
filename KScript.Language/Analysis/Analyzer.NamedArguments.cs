@@ -238,6 +238,13 @@ namespace KScript.Language.Analysis
                     $"The '{slot.Name}' argument needs {slot.Type}, but this value is null.");
                 return;
             }
+            if (slot.ScriptParameter && TypeRef.Parse(slot.Type) is { } maskType && maskType.Name == MaskContract.Contract
+                && result.RootScope.Lookup(MaskContract.Contract, int.MaxValue) == null)
+            {
+                // fn count(shape: Mask) takes any type that extends Mask (Mask[] a list of them).
+                CheckMasksNamed(a.Value, region, $"The '{slot.Name}' argument");
+                return;
+            }
             if (slot.Type is "number" or "int" or "float")
             {
                 CheckNumberArgument(a, slot, region);
