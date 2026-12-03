@@ -1,0 +1,60 @@
+// ->highlight() colours code with the VS Code extension's own grammars: each
+// token is a span with a class (hl-kw, hl-str, hl-var...) for a stylesheet.
+import KScript.Markdown
+
+describe(name: 'highlighting .kscript') {
+  test(name: 'keywords, functions, types, variables and operators each get a class') {
+    $html = 'fn add(a: int) => $a + 1'->highlight()
+    expect(
+      $html,
+      equals: '<span class="hl-kw">fn</span> <span class="hl-fn">add</span>(a: <span class="hl-type">int</span>) <span class="hl-op">=&gt;</span> <span class="hl-var">$a</span> <span class="hl-op">+</span> <span class="hl-num">1</span>'
+    )
+  }
+
+  test(name: 'a comment is one span, and its text is escaped') {
+    expect(
+      'echo 1 // a < b'->highlight(),
+      contains: '<span class="hl-com">// a &lt; b</span>'
+    )
+  }
+
+  test(name: 'the braces of a value in double quotes are hl-expr') {
+    $html = 'echo "Hi { $name }"'->highlight(lang: 'kscript')
+    expect($html, contains: '<span class="hl-expr">{</span>')
+    expect($html, contains: '<span class="hl-var">$name</span>')
+  }
+
+  test(name: 'lines stay lines') {
+    expect('$a = 1\n$b = 2'->highlight()->split('\n')->count(), equals: 2)
+  }
+}
+
+describe(name: 'other languages') {
+  test(name: 'a page has its tags, attributes and { values } coloured') {
+    $html = '<p class="note">{ $name }</p>'->highlight(lang: 'html')
+    expect($html, contains: '<span class="hl-tag">&lt;p</span>')
+    expect($html, contains: '<span class="hl-attr">class</span>')
+    expect($html, contains: '<span class="hl-var">$name</span>')
+  }
+
+  test(name: 'languages VS Code knows work by name') {
+    expect(
+      '{"count": 2}'->highlight(lang: 'json'),
+      contains: '<span class="hl-num">2</span>'
+    )
+    expect(
+      'SELECT 1'->highlight(lang: 'sql'),
+      contains: '<span class="hl-kw">SELECT</span>'
+    )
+  }
+
+  test(name: 'text is only escaped') {
+    expect('<b>'->highlight(lang: 'text'), equals: '&lt;b&gt;')
+  }
+
+  test(name: 'an unknown language names the ones there are') {
+    expect_error(contains: "There is no highlighting for 'klingon'") {
+      echo 'x'->highlight(lang: 'klingon')
+    }
+  }
+}
