@@ -197,7 +197,12 @@ namespace KScript.Runtime
             {
                 if (Values.Unwrap(symbolsValue) is not Dictionary<string, object> written)
                     throw call.Error(MaskContract.SymbolsNotAMap(Values.Describe(symbolsValue)), ErrorTypes.Argument);
-                foreach (var entry in written) symbols[entry.Key] = entry.Value;
+                foreach (var entry in written)
+                {
+                    // '.': null was renamed to any; the editor reports it too.
+                    if (Values.Unwrap(entry.Value) is null) throw call.Error($"{kind}'s symbols: {MaskContract.NullIsAny}", ErrorTypes.Argument);
+                    symbols[entry.Key] = entry.Value;
+                }
             }
             List<List<string[]>> layers = KScript.Syntax.Text.MaskLayout.Layers(Values.ToStr(layoutValue));
             if (layers.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);

@@ -289,11 +289,11 @@ namespace KScript.Language.Analysis
             {
                 CheckLiteralFits(word, slot.Type, region.Source.ToSource(node.Span), null, 0);
             }
-            else if (slot.ScriptParameter && AssignProblem(Infer(a.Value, region), slot.Type) is string problem)
+            else if (slot.ScriptParameter && Infer(a.Value, region) is var given && AssignProblem(given, slot.Type) is string problem)
             {
-                // @tag($author, $id, [1]) for name: string: a list never becomes the text the function expects.
+                // @tag($author, $id, [1]) or @count_trees(1) for name: string: a list or a number never becomes the text the function expects.
                 Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                    $"The '{slot.Name}' argument needs {slot.Type}, but {problem}.");
+                    $"The '{slot.Name}' argument needs {slot.Type}, but {problem}.", TextFixes(a.Value, given, slot.Type, region));
             }
             else
             {
