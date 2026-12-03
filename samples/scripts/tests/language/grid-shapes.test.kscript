@@ -166,7 +166,10 @@ describe(name: 'Mistakes finding shapes') {
   }
 
   test(name: 'like: takes only a type that extends Mask') {
-    expect_error(type: Argument, contains: 'like: takes a mask, a type that extends Mask') {
+    expect_error(
+      type: Argument,
+      contains: 'like: takes a mask, a type that extends Mask'
+    ) {
       echo $wood->grid()->shapes(like: { layout: '#', symbols: { '#': '#' } })
     }
   }
