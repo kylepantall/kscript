@@ -249,7 +249,8 @@ namespace KScript.Docs
             string html = Markdig.Markdown.ToHtml(withPlaceholders, Html.Pipeline);
             html = Regex.Replace(html, @"<div data-block=""(\d+)""></div>", m => blocks[int.Parse(m.Groups[1].Value)]);
             html = Href.Replace(html, m => $"href=\"{Html.H(LinkTarget(m.Groups[1].Value, m.Groups[2].Value, includeInstallGuide))}\"");
-            html = Regex.Replace(html, "<table>", "<div class=\"table\"><table>").Replace("</table>", "</table></div>");
+            // Every table, whatever its attributes, so each </div> added here has its opening <div>.
+            html = Regex.Replace(html, "<table[ >]", m => "<div class=\"table\">" + m.Value).Replace("</table>", "</table></div>");
             // In a table, `a\|b` keeps the bar from ending the cell. Markdig leaves the backslash in a code span; GitHub doesn't.
             return TableCodeSpan.Replace(html, m => m.Value.Replace("\\|", "|", StringComparison.Ordinal));
         }

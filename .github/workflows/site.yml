@@ -161,3 +161,15 @@ jobs:
             curl -fsS https://kscript.orimovo.co.uk/docs/versions.json
             curl -fsS -o /dev/null "https://kscript.orimovo.co.uk/docs/${VERSION#v}/guide/getting-started"
           fi
+
+      # Every page of the docs just published, in a real browser: the sidebar
+      # beside the page and nothing outside the page's column. A page can
+      # answer 200 and still be broken (a stray </div> once let half of
+      # guide/http run edge to edge).
+      - name: Check the docs layout
+        if: env.DOCS != ''
+        run: |
+          docker run --rm -v "$PWD/deploy/checks:/checks:ro" mcr.microsoft.com/playwright:v1.65.2-noble sh -c '
+            cd /tmp && npm install --silent --no-save playwright@1.65.2 > /dev/null &&
+            NODE_PATH=/tmp/node_modules node /checks/docs-layout.cjs "$1"' \
+            sh "https://kscript.orimovo.co.uk/docs/${VERSION#v}/"
