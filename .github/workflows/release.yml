@@ -270,6 +270,18 @@ jobs:
           body_path: ${{ steps.notes.outputs.body_path }}
           generate_release_notes: true
 
+  # kscript.orimovo.co.uk/v/<version>/ (see site.yml).
+  site:
+    name: Publish to kscript.orimovo.co.uk
+    needs: release
+    uses: ./.github/workflows/site.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write
+
   marketplace:
     name: Publish the editor extension
     needs: release
