@@ -55,7 +55,18 @@
           <p class="show-body">{$s.body}</p>
           <a class="arrow-link" href="{$s.link}">{$s.link_text} <span aria-hidden="true">→</span></a>
         </div>
-        <code-window file="{$s.file}" lang="{$s.lang}" />
+        <div class="show-media">
+          <code-window file="{$s.file}" lang="{$s.lang}" />
+          <if test="($s.art ?? '') != ''">
+            <img
+              class="show-art show-art-{$s.art_corner ?? 'top'}"
+              src="/assets/art/{$s.art}"
+              alt=""
+              width="640"
+              height="640"
+              loading="lazy" />
+          </if>
+        </div>
       </div>
     </section>
   </for>
@@ -98,9 +109,18 @@
           <h2>Everything else is built in</h2>
           <p>Generators, a test runner, a linter, a formatter, a server and a compiler all come with <code>kscript</code>. Tests are KScript too.</p>
         </div>
-        <code-window
-          file="greeting.test.kscript"
-          title="tests/greeting.test.kscript" />
+        <div class="show-media">
+          <code-window
+            file="greeting.test.kscript"
+            title="tests/greeting.test.kscript" />
+          <img
+            class="show-art show-art-bottom show-art-low"
+            src="/assets/art/tests.webp"
+            alt=""
+            width="640"
+            height="640"
+            loading="lazy" />
+        </div>
       </div>
       <figure class="window terminal">
         <figcaption class="window-bar">
