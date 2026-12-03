@@ -1,0 +1,8 @@
+/// Three #s in an L, the fourth corner anything.
+type Ell extends Mask {
+  layout: ```text
+    #.
+    ##
+    ```
+  symbols: { '#': '#', '.': null }
+}
