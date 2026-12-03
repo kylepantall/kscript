@@ -184,6 +184,8 @@ echo $plot[0][1]    // '.' because row 0 is #.# and column 1 is its middle
 echo $plot[1][2]    // '#' because row 1 is ..# and column 2 is its last
 ````
 
+To go through the rows or the columns, read the grid with [`->cells(rows)` or `->cells(columns)`](list.md#-cells).
+
 ## ->hmac()
 
 `->hmac(key, algorithm?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. It is how webhooks prove where a message came from. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:

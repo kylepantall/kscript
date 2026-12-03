@@ -1565,7 +1565,7 @@ namespace KScript.Runtime
 
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {
-            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true));
+            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
             CallableInfoCheck(method.Info, call);
             if (method.Receiver != KType.Any) target = Values.Unwrap(target);
             if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);

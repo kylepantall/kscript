@@ -37,7 +37,7 @@ namespace KScript.Runtime
             }
         }
 
-        /// <summary>Methods for reading structured text and working through sequences: numbers, blocks and grids in text; products, combinations, running totals, transposing and rotating lists; and a modulo that never goes negative.</summary>
+        /// <summary>Methods for reading structured text and working through sequences: numbers, blocks and grids in text; products, combinations, running totals, reading the rows and columns of a list of lists, and rotating lists; and a modulo that never goes negative.</summary>
         private static void RegisterSequenceMethods(PackageBuilder p)
         {
             string s = KType.String, l = KType.List, n = KType.Number;
@@ -51,7 +51,7 @@ namespace KScript.Runtime
                 string text = S(t).Replace("\r\n", "\n").Trim('\n');
                 return text.Length == 0 ? new List<object>() : BlankLines.Split(text).Select(b => (object)b.Trim('\n')).ToList();
             });
-            p.Method(s, "grid", "", "The text as rows of characters, one list per line, for maps and mazes: '#.\\n.#'->grid() is [['#', '.'], ['.', '#']]. A line break at the end adds no empty row. Read a cell with $grid[row][column].", "string[][]", (t, c) =>
+            p.Method(s, "grid", "", "The text as rows of characters, one list per line, for maps and mazes: '#.\\n.#'->grid() is [['#', '.'], ['.', '#']]. A line break at the end adds no empty row. Read a cell with $grid[row][column], and go through its rows or columns with ->cells(rows) or ->cells(columns).", "string[][]", (t, c) =>
             {
                 string text = S(t).Replace("\r\n", "\n");
                 if (text.EndsWith('\n')) text = text.Substring(0, text.Length - 1);
@@ -71,7 +71,7 @@ namespace KScript.Runtime
                 var picked = new int[size];
                 void Pick(int from, int depth)
                 {
-                    if (depth == size) { result.Add(picked.Select(i => items[i]).ToList()); return; }
+                    if (depth == size) { result.Add(new Arrangement(picked.Select(i => items[i]))); return; }
                     for (int i = from; i <= items.Count - (size - depth); i++) { picked[depth] = i; Pick(i + 1, depth + 1); }
                 }
                 Pick(0, 0);
@@ -89,7 +89,7 @@ namespace KScript.Runtime
                 var picked = new int[size];
                 void Pick(int depth)
                 {
-                    if (depth == size) { result.Add(picked.Select(i => items[i]).ToList()); return; }
+                    if (depth == size) { result.Add(new Arrangement(picked.Select(i => items[i]))); return; }
                     for (int i = 0; i < items.Count; i++)
                     {
                         if (used[i]) continue;
@@ -115,14 +115,30 @@ namespace KScript.Runtime
                 }
                 return result;
             });
-            p.Method(l, "transpose", "", "Turns rows into columns, for a list of lists such as a ->grid(): [[1, 2], [3, 4]]->transpose() is [[1, 3], [2, 4]]. Rows must be the same length.", l, (t, c) =>
+            p.Method(l, "cells", "(row: number | rows: bool)?, (column: number | columns: bool)?",
+                "The cells of a list of lists, such as a ->grid(). On its own, or with `rows`, every row; with `columns`, every column, top to bottom. "
+                + "row: picks one row and column: one column, each counted from 0 (-1 is the last). A row and a column together give the one cell where they meet. "
+                + "Rows may be different lengths: a column skips the rows too short to reach it. "
+                + "'ab\\ncd'->grid()->cells(columns) is [['a', 'c'], ['b', 'd']].", KType.Any, (t, c) => GridCells(c, L(t)));
+            p.Method(l, "positions_of", "item",
+                "Where an item is in a list of lists, such as a ->grid(): every cell equal to it (compared with ==), or for which a fn(cell) is true, as a point { row, column }, "
+                + "row by row and left to right. '#.\\n.#'->grid()->positions_of('#') is [{ row: 0, column: 0 }, { row: 1, column: 1 }]. Look a point up with ->contains({ row: 1, column: 1 }).",
+                l, (t, c) =>
             {
-                var rows = L(t).Select((r, i) => Values.Unwrap(r) as List<object> ?? throw c.Error($"->transpose() needs a list of lists, but item {i} is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList();
-                if (rows.Count == 0) return new List<object>();
-                int width = rows[0].Count;
-                int uneven = rows.FindIndex(r => r.Count != width);
-                if (uneven >= 0) throw c.Error($"->transpose() needs rows of the same length: row 0 has {width} items, row {uneven} has {rows[uneven].Count}.", ErrorTypes.Argument);
-                return Enumerable.Range(0, width).Select(col => (object)rows.Select(r => r[col]).ToList()).ToList();
+                var found = new List<object>();
+                var rows = L(t);
+                ICallable match = Values.Unwrap(c.Arg(0)) as ICallable;
+                for (int row = 0; row < rows.Count; row++)
+                {
+                    var cells = Values.Unwrap(rows[row]) as List<object>
+                        ?? throw c.Error($"->positions_of() looks through a list of lists, such as a ->grid(), but item {row} is {Values.Describe(rows[row])}. For a plain list, use ->index_of().", ErrorTypes.Argument);
+                    for (int column = 0; column < cells.Count; column++)
+                    {
+                        if (match != null ? Values.Truthy(c.Call(match, cells[column])) : Values.LooseEquals(cells[column], c.Arg(0)))
+                            found.Add(new Dictionary<string, object>(StringComparer.Ordinal) { ["row"] = (double)row, ["column"] = (double)column });
+                    }
+                }
+                return found;
             });
             p.Method(l, "rotate", "by: number", "The items moved by places, wrapping round: [1, 2, 3, 4]->rotate(1) is [2, 3, 4, 1], and a negative by moves them the other way, [1, 2, 3, 4]->rotate(-1) is [4, 1, 2, 3].", l, (t, c) =>
             {
@@ -132,6 +148,60 @@ namespace KScript.Runtime
                 return items.Skip(shift).Concat(items.Take(shift)).ToList();
             });
 
+        }
+
+        /// <summary>
+        /// ->cells(row?, rows?, column?, columns?) on a list of lists: every row, every column, one row, one column, or
+        /// one cell. The same reading a csv's ->cells() gives, so a ->grid() and a ```csv block are read the same way.
+        /// </summary>
+        private static object GridCells(CallContext call, List<object> items)
+        {
+            var rows = items.Select((r, i) => Values.Unwrap(r) as List<object>
+                ?? throw call.Error($"->cells() reads a list of lists, such as a ->grid(), but item {i} is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList();
+            object rowArg = call.Arg(0, "row"), columnArg = call.Arg(2, "column");
+            bool hasRow = rowArg != null, hasColumn = columnArg != null;
+            bool allRows = Values.Truthy(call.Arg(1, "rows")), allColumns = Values.Truthy(call.Arg(3, "columns"));
+            if (hasRow && allRows)
+                throw call.Error("->cells() takes row: or rows, not both: row: 0 picks one row, and rows gives every row.", ErrorTypes.Argument);
+            if (hasColumn && allColumns)
+                throw call.Error("->cells() takes column: or columns, not both: column: 0 picks one column, and columns gives every column.", ErrorTypes.Argument);
+            if (allRows && allColumns)
+                throw call.Error("rows and columns read the same cells two ways, so give one: ->cells(rows) is a list of rows, and ->cells(columns) a list of columns.", ErrorTypes.Argument);
+            if (hasRow && allColumns)
+                throw call.Error($"One row already crosses every column, so columns adds nothing: use ->cells(row: {Values.ToStr(rowArg)}), or ->cells(row: {Values.ToStr(rowArg)}, column: 0) for one cell.", ErrorTypes.Argument);
+
+            int width = rows.Select(r => r.Count).DefaultIfEmpty(0).Max();
+            if (hasRow)
+            {
+                List<object> row = rows[GridIndex(call, rowArg, rows.Count, "row")];
+                if (!hasColumn) return row.ToList();
+                int at = GridIndex(call, columnArg, row.Count, "column", $"Row {Values.ToStr(rowArg)} has {row.Count} cell{(row.Count == 1 ? "" : "s")}");
+                return row[at];
+            }
+            if (hasColumn)
+                return GridColumn(rows, GridIndex(call, columnArg, width, "column", width == 0 ? null : $"The longest row has {width} cell{(width == 1 ? "" : "s")}"));
+            if (allColumns)
+                return Enumerable.Range(0, width).Select(at => (object)GridColumn(rows, at)).ToList();
+            return rows.Select(r => (object)r.ToList()).ToList();
+        }
+
+        /// <summary>One column's cells, top to bottom, skipping rows too short to reach it.</summary>
+        private static List<object> GridColumn(List<List<object>> rows, int at) =>
+            rows.Where(r => at < r.Count).Select(r => r[at]).ToList();
+
+        /// <summary>A row: or column: position, counted from 0 or back from -1, checked against how many there are.</summary>
+        private static int GridIndex(CallContext call, object at, int count, string what, string counted = null)
+        {
+            double position = Values.ToNumber(at, what == "row" ? "A row" : "A column");
+            if (position != Math.Floor(position))
+                throw call.Error($"A {what} is a whole number from 0 (or from -1 for the last), not {Values.ToStr(at)}.", ErrorTypes.Argument);
+            long index = position < 0 ? count + (long)position : (long)position;
+            if (index < 0 || index >= count)
+            {
+                string has = counted ?? $"The list has {count} {what}{(count == 1 ? "" : "s")}";
+                throw call.Error($"{has}, so there is no {what} {Values.ToStr(at)}. {(what == "row" ? "Rows" : "Columns")} count from 0, and -1 is the last.", ErrorTypes.Argument);
+            }
+            return (int)index;
         }
 
         /// <summary>The index wrapped into 0 up to count: -1 wraps to count - 1.</summary>

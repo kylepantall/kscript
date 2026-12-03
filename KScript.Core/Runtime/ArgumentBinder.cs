@@ -178,7 +178,8 @@ namespace KScript.Runtime
                         Lambda lambda => new Signature(lambda.Parameters.Select(name => new ParameterInfo(name)).ToArray()),
                         _ => null,
                     };
-                    if (supplied != null && (contract.IsCallback ? !ParameterInfo.FitsCallback(supplied, contract) : !supplied.AcceptsPositionalCall(contract)))
+                    if (supplied != null && !Arrangement.Fills(call.Target, supplied.Parameters.Count)
+                        && (contract.IsCallback ? !ParameterInfo.FitsCallback(supplied, contract) : !supplied.AcceptsPositionalCall(contract)))
                         throw call.Error(KScript.Syntax.ParameterList.CallbackDoesNotFit(call.Display, parameter.PositionalOnly ? null : parameter.Name, contract, supplied), ErrorTypes.Type);
                 }
             }

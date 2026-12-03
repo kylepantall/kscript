@@ -327,8 +327,9 @@ namespace KScript.Runtime
             b = Unwrap(b);
             if (a == null || b == null) return a == null && b == null;
             if (a is PasswordValue || b is PasswordValue) throw PasswordValue.CompareError();
-            // A record (a map made by a <type>) equals a plain map with the same keys and values.
-            if (a.GetType() != b.GetType() && !(a is Dictionary<string, object> && b is Dictionary<string, object>)) return false;
+            // A record (a map made by a <type>) equals a plain map with the same keys and values, and a pick from
+            // ->combinations() a plain list with the same items.
+            if (a.GetType() != b.GetType() && !(a is Dictionary<string, object> && b is Dictionary<string, object>) && !(a is List<object> && b is List<object>)) return false;
             switch (a)
             {
                 case List<object> la:
