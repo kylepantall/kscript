@@ -1,0 +1,22 @@
+{
+  "name": "kscript-site",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/nunito-sans": "^5.3.0",
+    "@shikijs/langs": "^4.6.0",
+    "astro": "^7.4.2",
+    "shiki": "^4.6.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
