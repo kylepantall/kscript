@@ -20,6 +20,28 @@ public sealed class DocsTests
     private static readonly Lazy<DocsSite> Site = new Lazy<DocsSite>(() => DocsSite.Build());
 
     [Fact]
+    public void Every_page_closes_each_element_it_opens()
+    {
+        // A stray </div> closes the page's own layout early, so the rest of the page runs edge to edge.
+        var open = new Regex(@"<div[\s>]");
+        foreach (DocPage page in Site.Value.Pages)
+        {
+            string html = Site.Value.Render(page);
+            Assert.True(open.Matches(html).Count == Regex.Matches(html, "</div>").Count, $"{page.Path}: <div> and </div> don't pair up");
+            Assert.True(Regex.Matches(html, "<table[ >]").Count == Regex.Matches(html, "<div class=\"table[^\"]*\"><table").Count, $"{page.Path}: a table isn't in its scroll box");
+        }
+    }
+
+    [Fact]
+    public void Braces_in_a_table_cell_are_text()
+    {
+        // Markdig's generic attributes would read {id} as attributes for the table and drop it.
+        string html = Site.Value.Render(Site.Value.Find("/guide/http"));
+        Assert.Contains("<td>/people/{id}</td>", html);
+        Assert.DoesNotContain("<table id=", html);
+    }
+
+    [Fact]
     public void ThrowReferenceUsesCodeSyntaxAndOnlyShowsAttributeTableForXml()
     {
         var site = Site.Value;
