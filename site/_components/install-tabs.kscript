@@ -11,17 +11,17 @@ type InstallTabs extends Component {
   fn render() {
     return ```html
     <div class="install-cmds">
-      <div class="tabs" role="tablist" aria-label="Your computer">
+      <div class="tabs" role="tablist" aria-label="{@t('home.install.tabs')}">
         <button
           role="tab"
           type="button"
           aria-selected="{$os == 'unix' ? 'true' : 'false'}"
-          @on-click(set: $os, to: 'unix')>macOS and Linux</button>
+          @on-click(set: $os, to: 'unix')>{@t('home.install.unix')}</button>
         <button
           role="tab"
           type="button"
           aria-selected="{$os == 'windows' ? 'true' : 'false'}"
-          @on-click(set: $os, to: 'windows')>Windows</button>
+          @on-click(set: $os, to: 'windows')>{@t('home.install.windows')}</button>
       </div>
       <div role="tabpanel">
         <copy-line

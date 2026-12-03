@@ -1,4 +1,5 @@
 import KScript.Web
+import "../lib/i18n.kscript"
 import "../lib/releases.kscript"
 
 /// A link to every published release on the releases page, newest first, or
@@ -8,8 +9,8 @@ type ReleaseList extends Component {
     $releases = @all_releases()
     return ```html
     <ul class="dl-versions">
-      <li @each($releases, as: version)><a href="/releases#v{$version}">v{$version}</a></li>
-      <li @if($releases->is_empty())><a href="/releases">Every release</a></li>
+      <li @each($releases, as: version)><a href="{@site_path('/releases')}#v{$version}">v{$version}</a></li>
+      <li @if($releases->is_empty())><a href="{@site_path('/releases')}">{@t('download.every')}</a></li>
     </ul>
     ```
   }

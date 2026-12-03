@@ -1,17 +1,21 @@
 // The few things the site does in the browser: copy buttons, the header's glass deepening as you scroll,
-// the logo playing its \< animation, and opening the release an address names. The install tabs are a live
+// the logo playing its \< animation, the language menu, and opening the release an address names. The install tabs are a live
 // component, so they need nothing here.
 (function () {
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy]');
     if (!btn) return;
     var label = btn.querySelector('.copy-label');
+    if (label && !btn.dataset.idle) btn.dataset.idle = label.textContent;
+    var idle = btn.dataset.idle || '';
+    var copied = btn.dataset.copied || 'Copied';
+    var select = btn.dataset.select || 'Select it';
     var done = function (text) {
       if (label) label.textContent = text;
-      setTimeout(function () { if (label) label.textContent = 'Copy'; }, 1800);
+      setTimeout(function () { if (label) label.textContent = idle; }, 1800);
     };
-    if (navigator.clipboard) navigator.clipboard.writeText(btn.dataset.copy || '').then(function () { done('Copied'); }, function () { done('Select it'); });
-    else done('Select it');
+    if (navigator.clipboard) navigator.clipboard.writeText(btn.dataset.copy || '').then(function () { done(copied); }, function () { done(select); });
+    else done(select);
   });
 
   var header = document.querySelector('.site-header');
@@ -31,6 +35,20 @@
     host.addEventListener('focus', function () { play(logo); });
     if (logo.hasAttribute('data-autoplay')) setTimeout(function () { play(logo); }, 500);
   });
+
+  // The language menu: a click outside closes it, and a language picked is kept in the lang cookie,
+  // which every Orimovo site shares (domain=orimovo.co.uk), so the choice follows the visitor there.
+  var menu = document.querySelector('.lang-menu');
+  if (menu) {
+    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    menu.addEventListener('click', function (e) {
+      var choice = e.target.closest('[data-lang]');
+      if (!choice) return;
+      var shared = /(^|\.)orimovo\.co\.uk$/.test(location.hostname) ? '; domain=orimovo.co.uk' : '';
+      document.cookie = 'lang=' + choice.dataset.lang + '; path=/; max-age=31536000; SameSite=Lax' + shared + (location.protocol === 'https:' ? '; Secure' : '');
+    });
+  }
 
   // The releases page: an address naming a release (/releases#v0.56.1) opens it, and scrolls to it.
   var openRelease = function () {

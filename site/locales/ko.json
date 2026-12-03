@@ -1,0 +1,166 @@
+{
+  "site": {
+    "title": "KScript: 스크립트, 웹사이트, 데스크톱 앱을 위한 하나의 읽기 쉬운 언어",
+    "description": "KScript는 터미널 스크립트, 실시간 웹 페이지, 네이티브 데스크톱 앱을 위한 읽기 쉬운 언어입니다. Windows, macOS, Linux에서 작은 실행 파일 하나로 동작합니다.",
+    "skip": "본문으로 건너뛰기",
+    "home": "KScript 홈",
+    "github_label": "GitHub의 KScript",
+    "language": "언어",
+    "docs_english": "문서는 영어로 제공됩니다."
+  },
+  "nav": {
+    "label": "주 메뉴",
+    "docs": "문서",
+    "download": "다운로드",
+    "releases": "릴리스",
+    "install": "설치"
+  },
+  "footer": {
+    "label": "바닥글",
+    "tagline": "스크립트, 웹사이트, 데스크톱 앱을 위한 하나의 읽기 쉬운 언어.",
+    "getting_started": "시작하기",
+    "orimovo": "Orimovo의 프로젝트"
+  },
+  "copy": {
+    "label": "복사",
+    "aria": "명령어 복사",
+    "copied": "복사됨",
+    "select": "직접 선택하세요"
+  },
+  "home": {
+    "title": "스크립트, 웹사이트, <span class=\"glow\">데스크톱 앱</span>을 위한 하나의 읽기 쉬운 언어.",
+    "lede": "KScript는 터미널 스크립트를 실행하고, 실시간 웹 페이지를 렌더링하고, 네이티브 창을 그립니다. 모두 Windows, macOS, Linux용 작은 실행 파일 하나로요.",
+    "install_button": "KScript 설치",
+    "tour": "10분 투어 시작하기",
+    "release_badge": "버전 {version} 출시",
+    "install": {
+      "title": "설치",
+      "lede": "네이티브 프로그램 <code>kscript</code> 하나만 PATH에 두면 됩니다. 미리 설치할 것은 없습니다.",
+      "next": "그다음 <code>kscript ide install</code>로 에디터를 설정하거나, <code>kscript make project my-app</code>으로 시작하세요.",
+      "more": "다른 설치 방법",
+      "tabs": "사용 중인 컴퓨터",
+      "unix": "macOS 및 Linux",
+      "windows": "Windows"
+    },
+    "showcase": {
+      "scripts": {
+        "kicker": "스크립트",
+        "title": "하는 일이 그대로 읽히는 스크립트",
+        "body": "모든 값에 메서드가 있는 진짜 값, 파이프, 람다, try와 catch, 그리고 명령어처럼 호출하는 함수. 이 예제는 폴더에서 1 MB가 넘는 파일을 큰 순서대로 나열합니다.",
+        "link": "언어 소개"
+      },
+      "data": {
+        "kicker": "데이터",
+        "title": "데이터의 모양은 한 번만 적으세요",
+        "body": "타입을 선언하면 응답이 검사되고, 에디터가 필드를 아는 레코드로 바뀝니다. 맞지 않는 부분은 JSON 경로와 함께 한 번에 모두 보고됩니다.",
+        "link": "타입과 검증"
+      },
+      "web": {
+        "kicker": "웹 페이지",
+        "title": "JavaScript 없이 반응하는 페이지",
+        "body": "페이지에 live 블록을 넣으면 그 안의 버튼, 입력란, 폼이 서버에서 KScript를 실행합니다. 다시 그려지는 것은 그 블록뿐입니다. 상태는 서명되어 페이지와 함께 이동하므로 서버는 요청 사이에 아무것도 저장하지 않습니다. 이 웹사이트도 KScript로 만들었습니다.",
+        "link": "웹 페이지"
+      },
+      "desktop": {
+        "kicker": "데스크톱 앱",
+        "title": "네이티브 창도 KScript 그대로",
+        "body": "Window 블록은 macOS, Windows, Linux에서 진짜 창을 열고, 핸들러가 실행될 때마다 다시 그려집니다. kscript compile로 kscript 없이 실행되는 앱을 만들 수 있습니다.",
+        "link": "데스크톱 앱"
+      }
+    },
+    "why": {
+      "title": "왜 KScript인가",
+      "learn": {
+        "title": "한 번만 배우면 됩니다",
+        "body": "스크립트, 페이지, 앱이 모두 하나의 인터프리터에서 실행되므로, 스크립트용으로 쓴 함수를 페이지에서 그대로 쓸 수 있습니다."
+      },
+      "early": {
+        "title": "실행 전에 실수가 보입니다",
+        "body": "알 수 없는 이름, 잘못된 속성, 빠진 import, 문법 오류는 첫 줄이 실행되기 전에, 대신 써야 할 내용과 함께 보고됩니다."
+      },
+      "editor": {
+        "title": "코드를 이해하는 에디터",
+        "body": "자동 완성은 모든 값의 타입을 압니다. 직접 만든 함수가 무엇을 반환하는지도요. 오류는 입력하는 동안 바로 표시됩니다."
+      },
+      "binary": {
+        "title": "실행 파일 하나로 모든 OS에서",
+        "body": ".NET이 필요 없는 네이티브 프로그램으로, 밀리초 만에 시작됩니다. 스크립트는 세 플랫폼에서 똑같이 동작합니다."
+      },
+      "no_build": {
+        "title": "빌드 단계 없음",
+        "body": "node_modules도, 가상 환경도, 번들러도 필요 없습니다. 파일을 저장하고 실행하세요."
+      },
+      "batteries": {
+        "title": "필요한 건 다 들어 있습니다",
+        "body": "파일, HTTP, 데이터베이스, 로그인, 메일, 큐, 문서는 패키지로 제공되며, 스크립트가 import할 때만 불러옵니다."
+      }
+    },
+    "packages": {
+      "title": "쓰는 것만 import하세요",
+      "lede": "언어의 핵심은 항상 있습니다. 나머지는 모두 스크립트가 import하는 패키지이고, 터미널 스크립트는 웹 서버를 불러오지 않습니다.",
+      "terminal": "질문, 메뉴, 확인, 파일 선택, 색상",
+      "io": "파일, 폴더, 경로",
+      "net": "HTTP 요청과 다운로드",
+      "http": "라우트, 컨트롤러, 미들웨어",
+      "web": "페이지, 레이아웃, 컴포넌트, live 블록",
+      "data": "SQLite, Postgres, MySQL의 모델, 쿼리, 마이그레이션",
+      "auth": "계정, 비밀번호, 패스키, 세션",
+      "ui": "네이티브 데스크톱 창",
+      "document": "PDF, Word, LaTeX 논문, 보고서, 청구서",
+      "ai": "Claude와 함께하는 언어 모델",
+      "queue": "재시도가 되는 백그라운드 작업",
+      "mail": "SMTP 메일, 큐에 넣거나 바로 보내기",
+      "math": "수학, 난수, 통계",
+      "markdown": "Markdown을 HTML로",
+      "cache": "메모리와 파일 캐시, ETag",
+      "test": "kscript test용 테스트"
+    },
+    "tools": {
+      "title": "나머지는 모두 내장되어 있습니다",
+      "lede": "생성기, 테스트 실행기, 린터, 포매터, 서버, 컴파일러가 모두 <code>kscript</code>에 들어 있습니다. 테스트도 KScript로 작성합니다.",
+      "terminal": "터미널",
+      "make": "레이아웃, live 페이지, 스크립트, 테스트가 있는 웹 및 데스크톱 앱",
+      "serve": "내 컴퓨터에서 사이트 실행",
+      "test": "tests/의 테스트 실행",
+      "check": "모든 스크립트와 페이지의 문제를 보고 (CI용)",
+      "fmt": "모든 스크립트와 페이지 정리",
+      "compile": "kscript 없이 실행되는 macOS, Windows, Linux용 프로그램",
+      "ide": "VS Code, Cursor, VSCodium, Windsurf에 확장 프로그램 추가",
+      "docs": "이 문서를 오프라인으로, 실행 가능한 예제와 함께"
+    },
+    "cta": {
+      "title": "10분 만에 첫 스크립트를 작성하세요",
+      "start": "시작하기"
+    }
+  },
+  "download": {
+    "title": "다운로드",
+    "description": "macOS, Windows, Linux용 KScript 또는 이전 릴리스를 다운로드하세요.",
+    "heading": "KScript 다운로드",
+    "lede": "설치 스크립트가 가장 빠른 방법이며, <code>kscript update</code>로 항상 최신 상태를 유지할 수 있습니다.",
+    "check": "다운로드한 파일은 <a href=\"/v/latest/SHA256SUMS\">SHA256SUMS</a>로 확인하세요. 에디터 확장 프로그램은 <a href=\"/v/latest/kscript-vscode.vsix\">kscript-vscode.vsix</a>이며, <code>kscript ide install</code>이 대신 설치해 줍니다.",
+    "latest": "최신 릴리스",
+    "every": "모든 릴리스",
+    "files": "각 릴리스의 파일은 <code>/v/&lt;version&gt;/</code>에, 에디터 언어 파일은 <code>languages/</code>에, 문서는 <code>/docs/&lt;version&gt;/</code>에 있습니다. <a href=\"/v/index.json\">/v/index.json</a>은 도구용으로 모든 버전과 최신 버전을 나열합니다. 각 버전의 변경 사항은 <a href=\"{releases}\">릴리스 페이지</a>에 있습니다."
+  },
+  "releases": {
+    "title": "릴리스",
+    "description": "KScript의 모든 릴리스: 무엇이 언제 바뀌었는지와 다운로드.",
+    "lede": "KScript 각 버전의 변경 사항과 다운로드입니다. <code>kscript update</code>를 실행하면 최신 버전을 받을 수 있습니다.",
+    "notes_english": "릴리스 노트는 영어로 제공됩니다.",
+    "latest": "최신",
+    "prerelease": "사전 릴리스",
+    "downloads": "다운로드",
+    "docs_for": "v{version} 문서",
+    "all_files": "모든 파일",
+    "empty": "릴리스 노트는 사이트를 배포할 때 추가됩니다. 각 릴리스의 파일은 <a href=\"/v/\">/v/</a>에 있습니다.",
+    "extension": "에디터 확장 프로그램",
+    "checksums": "체크섬"
+  },
+  "not_found": {
+    "title": "찾을 수 없음",
+    "heading": "여기에는 아무것도 없습니다",
+    "lede": "페이지가 없거나 다른 곳으로 옮겨졌습니다.",
+    "home": "홈"
+  }
+}
