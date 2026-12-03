@@ -25,7 +25,7 @@
     }
   },
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "name": { "type": "string", "description": "The project's name." },
     "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Editors that fetch KScript for you use this release; leave it out to use the latest." },
     "timezone": { "type": "string", "default": "Europe/London", "description": "The time zone the project's stored dates are in, by its IANA name: Europe/London (the default), America/New_York, UTC. A database column holds a date as a clock time with no zone; this says which zone that clock is in, so a row means the same moment on every computer." },
@@ -101,6 +101,7 @@
         "password": { "$ref": "#/definitions/typeRules" },
         "string": { "$ref": "#/definitions/typeRules" },
         "uuid": {
+          "description": "Rules for uuid values: the typeRules settings, plus v for the UUID version.",
           "allOf": [
             { "$ref": "#/definitions/typeRules" },
             { "properties": { "v": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 8 }, { "type": "string", "pattern": "^(?:[1-8]|any)$" }], "description": "The UUID version, or any." } } }
@@ -392,11 +393,11 @@
                 "properties": {
                   "url": { "type": "string", "description": "Where the database is: sqlite:data/app.sqlite, postgres://user:password@host/app or mysql://user:password@host/app." },
                   "driver": { "enum": ["sqlite", "postgres", "mysql", "mariadb"], "description": "The database, when there is no url." },
-                  "host": { "type": "string" },
-                  "port": { "type": "integer" },
-                  "database": { "type": "string" },
-                  "username": { "type": "string" },
-                  "password": { "type": "string" }
+                  "host": { "type": "string", "description": "The database server's host name, when there is no url." },
+                  "port": { "type": "integer", "description": "The database server's port, when there is no url." },
+                  "database": { "type": "string", "description": "The database's name, when there is no url." },
+                  "username": { "type": "string", "description": "The user to sign in to the database server as, when there is no url." },
+                  "password": { "type": "string", "description": "That user's password, when there is no url." }
                 }
               }
             }
@@ -417,7 +418,7 @@
               "description": "The address mail comes from unless @send_mail names one: \"hello@example.com\", or { \"address\": \"hello@example.com\", \"name\": \"Shop\" }.",
               "oneOf": [
                 { "type": "string" },
-                { "type": "object", "properties": { "address": { "type": "string" }, "name": { "type": "string" } }, "required": ["address"] }
+                { "type": "object", "properties": { "address": { "type": "string", "description": "The email address mail comes from." }, "name": { "type": "string", "description": "The name shown with that address, such as Shop." } }, "required": ["address"] }
               ]
             },
             "queue": { "type": "string", "default": "default", "description": "The queue mail sent with queue goes on." }
@@ -497,7 +498,7 @@
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
-            "properties": { "default": { "type": "string" } }
+            "properties": { "default": { "type": "string", "description": "The queue connection this environment uses, such as sync." } }
           }
         }
       }

@@ -13,7 +13,7 @@
     }
   },
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "name": { "type": "string", "description": "The standard's name, shown by kscript check --print-config." },
     "description": { "type": "string", "description": "What the standard is for." },
     "extends": {
