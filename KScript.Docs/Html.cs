@@ -116,6 +116,9 @@ namespace KScript.Docs
             return Single(code, language);
         }
 
+        /// <summary>The button on a script's code block that opens it in the playground (an exported copy leaves it out).</summary>
+        internal const string OpenInPlayground = "<button type=\"button\" class=\"link open-playground\" title=\"Edit and run this in the playground\">Open in playground</button>";
+
         /// <summary>One code block, in one language.</summary>
         internal static string Single(string code, string language, bool paired = false)
         {
@@ -135,7 +138,7 @@ namespace KScript.Docs
             }
             else sb.Append("<span class=\"code-lang\">").Append(H(label)).Append("</span>");
             sb.Append("<span class=\"code-actions\">");
-            if (script) sb.Append("<button type=\"button\" class=\"link open-playground\" title=\"Edit and run this in the playground\">Open in playground</button>");
+            if (script) sb.Append(OpenInPlayground);
             sb.Append("<button type=\"button\" class=\"link copy\" title=\"Copy to the clipboard\">Copy</button></span></div>");
             sb.Append("<pre><code class=\"hl lang-").Append(H(language)).Append("\">").Append(H(code.TrimEnd('\n', '\r'))).Append("</code></pre></div>");
             return sb.ToString();

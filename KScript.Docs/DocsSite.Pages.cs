@@ -7,12 +7,15 @@ namespace KScript.Docs
     {
         internal const string HelloExample = "<let name=\"name\" value=\"'World'\" />\n<echo>Hello, $name!</echo>\n\n<let name=\"people\" value=\"[{ name: 'Joan', age: 82 }, { name: 'Sam', age: 35 }]\" />\n<for each=\"p\" in=\"$people->sort(by: fn(p) => $p.age)\">\n  <echo>{ $p.name } is { $p.age }</echo>\n</for>\n";
 
+        /// <summary>What the home page says about running examples (an exported copy says <see cref="ExportedTryItIntro"/>).</summary>
+        internal const string TryItIntro = "<p>Every example marked <em>Run</em> can be edited and run right here. It runs on your computer, in a sandbox: its own empty folder, no network, and a time limit. Switch between XML and <code>.kscript</code> to see the same script in both formats.</p>";
+
         private void AddHome()
         {
             var sb = new StringBuilder();
             sb.Append("<div class=\"hero\"><h1>KScript</h1><p class=\"lead\">A small scripting language for automating your computer, building web pages and APIs, and making desktop apps. Scripts are XML or the brace-style <code>.kscript</code> format, and both run on Windows, macOS and Linux.</p>");
             sb.Append("<p class=\"hero-links\"><a class=\"button primary\" href=\"/guide/getting-started\">Get started</a><a class=\"button\" href=\"/guide\">Contents</a><a class=\"button\" href=\"/reference\">Reference</a><a class=\"button\" href=\"/playground\">Playground</a></p></div>");
-            sb.Append("<h2 id=\"try-it\">Try it</h2><p>Every example marked <em>Run</em> can be edited and run right here. It runs on your computer, in a sandbox: its own empty folder, no network, and a time limit. Switch between XML and <code>.kscript</code> to see the same script in both formats.</p>");
+            sb.Append("<h2 id=\"try-it\">Try it</h2>").Append(TryItIntro);
             sb.Append(Html.Try(HelloExample));
             sb.Append("<h2 id=\"guides\">Guides</h2><div class=\"cards\">");
             // FillHomeCards adds the cards once every guide is in.

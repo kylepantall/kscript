@@ -552,10 +552,26 @@
   var input = document.getElementById('search');
   var results = document.getElementById('search-results');
   var index = null, loading = null, active = -1, shown = [];
+  // A copy written by kscript docs --export-to says where its top folder is (data-root), and its search URLs are
+  // files from there. Opened from the disk it can't fetch, so the index comes in a script file instead.
+  var SITE_ROOT = root.getAttribute('data-root');
+  function siteUrl(u) { return SITE_ROOT == null ? u : SITE_ROOT + u; }
+
+  function readIndex() {
+    if (SITE_ROOT == null) return fetch('/assets/search.json').then(function (r) { return r.json(); });
+    return new Promise(function (resolve, reject) {
+      if (window.KScriptDocsSearch) { resolve(window.KScriptDocsSearch); return; }
+      var script = document.createElement('script');
+      script.src = SITE_ROOT + 'assets/search.js';
+      script.onload = function () { resolve(window.KScriptDocsSearch || []); };
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
 
   function loadIndex() {
     if (index) return Promise.resolve(index);
-    if (!loading) loading = fetch('/assets/search.json').then(function (r) { return r.json(); }).then(function (data) {
+    if (!loading) loading = readIndex().then(function (data) {
       // An element has an XML title (<break>) and a .kscript one (break): either matches.
       index = data.map(function (e) {
         var t = e.t.toLowerCase(), c = (e.c || '').toLowerCase();
@@ -621,7 +637,7 @@
           var text = ks && e.c ? e.c : e.t;
           var kind = ks && e.k === 'element' ? 'statement' : e.k === 'project' ? 'yours' : e.k;
           var title = code ? '<code>' + mark(text, q) + '</code>' : mark(text, q);
-          return '<a class="result' + (i === active ? ' active' : '') + '" role="option" href="' + esc(e.u) + '">' +
+          return '<a class="result' + (i === active ? ' active' : '') + '" role="option" href="' + esc(siteUrl(e.u)) + '">' +
             '<div class="result-title"><span class="result-kind">' + esc(kind) + '</span>' + title + '<span class="result-section">' + esc(e.s || '') + '</span></div>' +
             (e.d ? '<div class="result-text">' + esc(e.d) + '</div>' : '') + '</a>';
         }).join('');
@@ -644,7 +660,7 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'Enter' && active >= 0 && shown[active]) { e.preventDefault(); location.href = shown[active].u; results.hidden = true; }
+      else if (e.key === 'Enter' && active >= 0 && shown[active]) { e.preventDefault(); location.href = siteUrl(shown[active].u); results.hidden = true; }
       else if (e.key === 'Escape') { results.hidden = true; input.blur(); }
     });
     document.addEventListener('keydown', function (e) {

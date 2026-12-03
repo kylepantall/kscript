@@ -35,6 +35,7 @@ namespace KScript.Docs
                 output.WriteLine("Opens the KScript docs in your browser: guides, the reference for every package, and examples you can run.");
                 output.WriteLine("Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one.");
                 output.WriteLine("kscript docs --project writes .kscript/docs/project.md, the docs of this project's own code, and keeps it up to date from then on.");
+                output.WriteLine("kscript docs --export-to <folder> writes the docs as plain files that work offline: open the folder's index.html in a browser.");
                 return 0;
             }
             if (CliReference.OptionProblem("docs", options) is string problem)
@@ -57,6 +58,21 @@ namespace KScript.Docs
             {
                 error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
                 return ExitCodes.Usage;
+            }
+            if (options.Has("export-to"))
+            {
+                string target = options.Value("export-to");
+                if (string.IsNullOrWhiteSpace(target) || target == "true")
+                {
+                    error.WriteLine("--export-to needs a folder, e.g. --export-to kscript-docs");
+                    return ExitCodes.Usage;
+                }
+                if (options.Has("project"))
+                {
+                    error.WriteLine("--export-to writes the KScript docs and --project writes this project's docs: use one at a time.");
+                    return ExitCodes.Usage;
+                }
+                return Export(Path.GetFullPath(target, KScript.Runtime.WorkingFolder.Current), format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current), output, error);
             }
             if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
             bool openBrowser = options.Flag("open") != false;
@@ -98,6 +114,36 @@ namespace KScript.Docs
             finally
             {
                 TryDelete(folder);
+            }
+        }
+
+        /// <summary>
+        /// <c>kscript docs --export-to</c>: writes the docs into <paramref name="folder"/> as plain files that work
+        /// offline (<see cref="DocsSite.Export"/>). Files already there are kept, and pages of the same name replaced.
+        /// </summary>
+        public static int Export(string folder, string format, TextWriter output, TextWriter error)
+        {
+            if (File.Exists(folder))
+            {
+                error.WriteLine($"{folder} is a file. --export-to needs a folder (it is made if it doesn't exist).");
+                return 1;
+            }
+            try
+            {
+                DocsSite site = DocsSite.Build();
+                site.Format = format ?? "kscript";
+                int pages = site.Export(folder);
+                var cli = new KScript.Output.CliOutput(output);
+                cli.NewLine();
+                cli.Info($"Wrote {pages} pages of KScript docs to {folder}");
+                cli.NewLine();
+                cli.Comment($"  Open {Path.Combine(folder, "index.html")} in a browser. They work offline; examples can't run there.");
+                return 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                KScript.Runtime.ErrorReport.Write(error, $"Could not write the docs to {folder}.", ex);
+                return 1;
             }
         }
 
