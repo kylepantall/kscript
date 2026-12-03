@@ -249,6 +249,15 @@ namespace KScript.Language.Tests.Editor
                     Expect.ShowsAfterTyping(".", "layer", "row", "column", "value", "symbol"));
                 yield return At($"mask-use-layer-from-cube-{spacing}", Filled + $"$cube = [[['#']]]\necho $cube->shapes{open}Tree{close}->first().points->first().‸\n",
                     Expect.ShowsAfterTyping(".", "layer", "row", "column"));
+                // Where the mask goes, the script's masks come first, then the built-in shapes; not its other values.
+                string masks = Filled + Step + Plain + Text;
+                yield return At($"mask-use-offers-masks-{spacing}", masks + $"echo $orchard->shapes{open}‸{close}\n", Expect.All(
+                    Expect.ShowsFirst(spacing == "tight" ? "(" : null, "Step", "Tree", "square", "rectangle", "line", "circle"), Expect.CompletesNone("Plain", "$orchard", "mask:", "like:")));
+                yield return At($"mask-use-offers-typed-{spacing}", masks + $"echo $orchard->shapes{open}Tr‸{close}\n", Expect.ShowsOnly("r", "Tree"));
+                yield return At($"mask-use-list-offers-rest-{spacing}", masks + $"echo $orchard->shapes{open}[Tree, ‸]{close}\n",
+                    Expect.All(Expect.ShowsOnly(" ", "Step"), Expect.CompletesNone("circle", "$orchard")));
+                yield return At($"mask-use-after-mask-{spacing}", masks + $"echo $orchard->shapes{open}Tree, ‸{close}\n",
+                    Expect.All(Expect.CompletesNone("Step", "Tree", "$orchard"), Expect.ShowsAfterTyping(" ", "rotated")));
                 yield return At($"mask-use-match-fields-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree{close}->first().‸\n", Expect.ShowsAfterTyping(".", "kind", "points"));
             }
         }
@@ -266,6 +275,8 @@ namespace KScript.Language.Tests.Editor
                 yield return At($"mask-param-plain-{colonName}", Counting(colon, "Mask", "@count_in('#', Pla‸in)"), Expect.All(
                     Expect.Reports("KS5005", DiagnosticSeverity.Error, "The 'shape' argument takes a mask, a type that extends Mask"),
                     FixWrites("Make Plain extend Mask", "type Plain extends Mask {\n")));
+                yield return At($"mask-param-offers-masks-{colonName}", Counting(colon, "Mask", "@count_in('#', ‸)"), Expect.All(
+                    Expect.ShowsOnly(" ", "Tree"), Expect.CompletesNone("Plain")));
                 foreach ((int at, string text) in Carets($"fn count_in(shape{colon}|M|a|s|): int => 1\n"))
                     yield return At($"mask-param-completes-{colonName}-{at}", text, Expect.ShowsAfterTyping(null, "Mask"));
                 foreach ((int at, string text) in Carets($"fn count_in(shape{colon}|M|a|s|k|): int => 1\n"))

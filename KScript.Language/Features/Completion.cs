@@ -299,6 +299,10 @@ namespace KScript.Language.Features
             {
                 return sigil;
             }
+            if (MaskArgumentCompletions(analysis, offset) is List<CompletionItem> masks)
+            {
+                return masks;
+            }
             if (NamedOnlyArgumentCompletions(analysis, offset) is List<CompletionItem> namesOnly)
             {
                 return namesOnly;

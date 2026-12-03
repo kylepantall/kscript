@@ -164,5 +164,85 @@ namespace KScript.Language.Features
                 };
             }
         }
+
+        /// <summary>
+        /// Where a mask goes: the first argument of <c>-&gt;shapes(‸)</c>, an argument for a <c>Mask</c> or <c>Mask[]</c>
+        /// parameter, or an item of a list there (<c>-&gt;shapes([Block, ‸])</c>). The script's masks come first (not those
+        /// the list already names); in <c>-&gt;shapes()</c> its built-in shapes and other names and flags follow. Not the
+        /// script's other variables and functions: they aren't masks. Null anywhere else.
+        /// </summary>
+        private List<CompletionItem> MaskArgumentCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.RegionAt(offset) is not ExpressionRegion region) return null;
+            int index = region.Source.FromSource(offset);
+            if (index < 0) return null;
+            string text = region.Source.Value;
+            index = Math.Clamp(index, 0, text.Length);
+            int wordStart = WordStart(text, index);
+            if (wordStart > 0 && text[wordStart - 1] is '$' or '@' or '.' or '>' or '\'' or '"') return null;
+            int p = wordStart;
+            while (p > 0 && char.IsWhiteSpace(text[p - 1])) p--;
+            if (p == 0 || text[p - 1] is not ('(' or ',' or '[')) return null;
+            if (AfterWord(text, wordStart, "not")) return null;
+            (ExprNode node, ArgumentList args) = InnermostCall(region, wordStart);
+            if (node == null) return null;
+            // In a list: the argument the list is, and the masks it names already.
+            ArgumentNode list = args.Arguments.FirstOrDefault(a => a.Value is ListNode l && l.Span.Start < wordStart && (wordStart < l.Span.End || text[l.Span.End - 1] != ']'));
+            if (list == null && text[p - 1] == '[') return null;
+            var listed = new HashSet<string>(list?.Value is ListNode named ? named.Items.OfType<IdentifierNode>().Where(i => !(i.Span.Start <= wordStart && wordStart <= i.Span.End)).Select(i => i.Name) : Enumerable.Empty<string>(), StringComparer.Ordinal);
+            int at = list?.Span.Start ?? wordStart;
+            bool shapes = node is MethodCallNode { Name: "shapes" };
+            bool maskSlot;
+            if (shapes)
+            {
+                var others = args.Arguments.Where(a => !(a.Span.Start <= at && at <= a.Span.End)).ToList();
+                maskSlot = list != null ? Analysis.Analyzer.MaskArgument(args.Arguments) == list : Analysis.Analyzer.MaskArgument(others) == null && others.All(a => a.Name != "mask");
+            }
+            else
+            {
+                List<SignatureInfo> signatures = SignaturesFor(analysis, region, node, out int piped);
+                maskSlot = signatures.Count > 0 && signatures.All(sig => sig.Details != null && sig.ParameterTypes != null
+                    && OpenParameter(sig, args, at, piped) is int slot && slot < sig.ParameterTypes.Count
+                    && sig.ParameterTypes[slot]?.Trim() is string type && (type == MaskContract.Contract || type == MaskContract.Contract + "[]"));
+            }
+            if (!maskSlot) return null;
+            TextSpan replace = region.Source.ToSource(TextSpan.FromBounds(wordStart, index));
+            var items = MasksVisible(analysis, offset).Where(m => !listed.Contains(m.Name)).Select(m => new CompletionItem
+            {
+                Label = m.Name,
+                Kind = CompletionKind.Value,
+                Detail = "mask",
+                Documentation = m.Description,
+                ReplaceSpan = replace,
+                SortText = "0" + m.Name,
+            }).ToList();
+            if (!shapes || list != null) return items;
+            // The built-in shapes and the other names and flags of ->shapes(), after the masks; not mask: itself.
+            List<CompletionItem> names = ParameterNameCompletions(analysis, region, wordStart, replace, out _, out _);
+            items.AddRange(names.Where(n => n.Label != "mask:" && n.Label != "mask").Select(n => new CompletionItem
+            {
+                Label = n.Label, Kind = n.Kind, Detail = n.Detail, Documentation = n.Documentation, InsertText = n.InsertText, IsSnippet = n.IsSnippet,
+                ReplaceSpan = n.ReplaceSpan, FilterText = n.FilterText, Deprecated = n.Deprecated,
+                // The built-in shapes next, in their order, then the other names and flags.
+                SortText = Array.IndexOf(BuiltInShapes, n.Label) is int shape and >= 0 ? "1" + shape : "2" + (n.SortText ?? n.Label),
+                SuggestAgain = n.SuggestAgain, ShowsSignature = n.ShowsSignature, AdditionalEdits = n.AdditionalEdits, Preselect = n.Preselect,
+            }));
+            return items;
+        }
+
+        private static readonly string[] BuiltInShapes = { "square", "rectangle", "line", "circle" };
+
+        /// <summary>The masks a script can name at <paramref name="offset"/>: its own and those it imports, by name.</summary>
+        private static List<(string Name, string Description)> MasksVisible(DocumentAnalysis analysis, int offset)
+        {
+            var masks = new List<(string Name, string Description)>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Symbol symbol in analysis.ScopeAt(offset).VisibleAt(offset))
+            {
+                if (!seen.Add(symbol.Name) || !MaskContract.IsMaskType(analysis.TypeElement(symbol))) continue;
+                masks.Add((symbol.Name, symbol.Description));
+            }
+            return masks.OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
+        }
     }
 }
