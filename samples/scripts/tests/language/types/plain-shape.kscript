@@ -1,0 +1,5 @@
+/// A type with a layout and symbols that doesn't extend Mask, so it isn't one.
+type PlainShape {
+  layout: string = '#'
+  symbols: map = { '#': '#' }
+}
