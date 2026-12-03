@@ -190,16 +190,41 @@ kbd { font-size: .8em; border: 1px solid var(--border); border-bottom-width: 2px
 .doc th, .doc td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .doc th { background: var(--bg-soft); font-weight: 600; font-size: 13px; color: var(--fg-soft); }
 .doc tr:last-child td { border-bottom: 0; }
-.doc td code { white-space: nowrap; }
+/* A name in the first column stays on one line; a long value elsewhere (a list of globs) may break, so it
+   never pushes the table wider than the page. */
+.doc td:first-child code { white-space: nowrap; }
+.doc td code { overflow-wrap: anywhere; }
+
+/* kscript.json settings: one setting per row, its name, type and default on the first line and what it does
+   underneath, so long names and values never squeeze the description or scroll the table sideways. */
+.doc table.settings thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.doc table.settings, .doc table.settings tbody { display: block; }
+.doc table.settings tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.doc table.settings tr:last-child { border-bottom: 0; }
+.doc table.settings td { display: block; padding: 0; border: 0; min-width: 0; }
+.doc table.settings td:first-child code { font-weight: 600; }
+.doc table.settings td[data-label]::before { content: attr(data-label) " "; color: var(--fg-faint); font-size: 12.5px; }
+.doc table.settings td[data-label]:empty { display: none; }
+.doc table.settings td:last-child { flex-basis: 100%; }
+.doc table.settings tr:target { background: var(--bg-soft); }
 
 /* Command line examples: the command, highlighted, beside what it does */
 .doc .commands td:first-child { width: 1%; }
 .doc .commands code.sh { display: inline-block; padding: 3px 8px; background: var(--bg-code); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
 .doc .commands code.sh::before { content: "$ "; color: var(--fg-faint); }
+/* Long commands: each above what it does, wrapping at its spaces, so the table never scrolls sideways */
+.doc .commands.stacked table, .doc .commands.stacked tbody { display: block; }
+.doc .commands.stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.doc .commands.stacked tr { display: block; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.doc .commands.stacked tr:last-child { border-bottom: 0; }
+.doc .commands.stacked td { display: block; width: auto; padding: 0; border: 0; }
+.doc .commands.stacked td:first-child { margin-bottom: 6px; }
+.doc .commands.stacked td:first-child code.sh { white-space: normal; overflow-wrap: anywhere; }
 
 /* The A to Z index: one compact line per name */
 .doc table.index td { padding: 5px 12px; }
 .doc table.index td:first-child { width: 1%; white-space: nowrap; }
+.doc table.index td:first-child code { white-space: normal; overflow-wrap: normal; }
 .doc table.index td:nth-child(2) { width: 1%; white-space: nowrap; font-size: 13px; color: var(--fg-faint); }
 /* The contents page: topics, with their sub-headings run together under each */
 .doc ul.contents { columns: 2 280px; column-gap: 32px; padding-left: 1.2em; }

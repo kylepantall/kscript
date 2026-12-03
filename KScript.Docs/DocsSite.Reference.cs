@@ -346,7 +346,7 @@ namespace KScript.Docs
                 sb.Append($"<div class=\"table{formatClass}\"><table class=\"params\"><thead><tr><th>{label}</th><th>Value</th>{(kinds ? "<th>For</th>" : "")}<th>Description</th></tr></thead><tbody>");
                 foreach (AttributeInfo a in attributes)
                 {
-                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"<code>{Html.H(a.Type)}</code>" : a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : a.ValueHint != null ? Html.Inline(a.ValueHint) : KindName(a);
+                    string value = a.Kind == AttributeKind.Enum && a.Type != null ? $"<code>{Html.BreakAtBars(Html.H(a.Type))}</code>" : a.Options.Count > 0 ? string.Join(" | ", a.Options.Select(o => $"<code>{Html.H(o)}</code>")) : a.ValueHint != null ? Html.Inline(a.ValueHint) : KindName(a);
                     string attrName = a.Deprecated != null ? $"<del><code>{Html.H(a.Name)}</code></del>{DeprecatedBadge}" : $"<code>{Html.H(a.Name)}</code>";
                     string forCell = kinds ? $"<td>{Html.H(TypeOptions.Describe(a.For))}</td>" : string.Empty;
                     sb.Append($"<tr{(a.Deprecated != null ? " class=\"deprecated\"" : "")}><td>{attrName}{(a.Required ? " <span class=\"req\">required</span>" : "")}</td><td>{value}</td>{forCell}<td>{DeprecationNote(a.Deprecated)}{Describe(a.Description)}</td></tr>");
