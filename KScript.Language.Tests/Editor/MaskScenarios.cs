@@ -66,7 +66,7 @@ namespace KScript.Language.Tests.Editor
         };
 
         public static IEnumerable<EditorScenario> All() =>
-            Declaring().Concat(Checks()).Concat(Hovers()).Concat(Completion()).Concat(Colours()).Concat(Using()).Concat(Parameters());
+            Declaring().Concat(Checks()).Concat(Hovers()).Concat(Completion()).Concat(Colours()).Concat(Using()).Concat(Parameters()).Concat(Forms()).Concat(Rows());
 
         /// <summary>
         /// Kyle's Tree in every indentation, gap and fence placement, with symbols left out, empty or saying any: none of
@@ -283,6 +283,100 @@ namespace KScript.Language.Tests.Editor
                     yield return At($"mask-param-hover-{colonName}-{at}", text, Expect.Hovers("takes any type that extends Mask"));
             }
             yield return At("mask-hint-quoted-keys", "$symbols = { '#': '#', '.': 1 }\necho $sym‸bols\n", Expect.Hovers("{ '#': string, '.': number }"));
+        }
+
+        private const string MaskForm = "->shapes(mask: Mask | Mask[], rotated?: bool)";
+        private const string SquareForm = "->shapes(square | rectangle, of: any, rotated?: bool)";
+        private const string LineForm = "->shapes(line, of: any, size: number, rotated?: bool)";
+        private const string CircleForm = "->shapes(circle, of: any, radius: number, distance?: straight|steps|moves)";
+
+        /// <summary>The helper shows the four forms, with <paramref name="label"/> the one in front.</summary>
+        private static EditorCheck ShowsForm(string label) => c =>
+        {
+            SignatureHelpResult help = c.Service.GetSignatureHelp(c.Analysis, c.RequireCaret());
+            if (help == null || help.Signatures.Count == 0) return "signature help closed";
+            string[] labels = help.Signatures.Select(s => s.Label).ToArray();
+            string[] expected = { MaskForm, SquareForm, LineForm, CircleForm };
+            if (!expected.All(e => labels.Any(l => l.EndsWith(e, StringComparison.Ordinal)))) return $"expected the four forms, got {string.Join(" || ", labels)}";
+            string shown = labels[help.ActiveSignature];
+            return shown.EndsWith(label, StringComparison.Ordinal) ? null : $"expected {label} in front, got {shown}";
+        };
+
+        /// <summary>
+        /// ->shapes() shows one form at a time: the mask's while the brackets are empty or a mask is written, else the
+        /// form of the shape word written, at every caret and in every spacing.
+        /// </summary>
+        private static IEnumerable<EditorScenario> Forms()
+        {
+            string Script(string call) => Filled + Text + "echo $orchard->shapes" + call + "->count()\n";
+            foreach ((string name, string open, string close) in Spacings)
+            {
+                yield return At($"form-empty-{name}", Script(open + "‸" + close), Expect.All(ShowsForm(MaskForm), Expect.SignatureHighlights("mask")));
+                yield return At($"form-mask-{name}", Script(open + "Tree,‸" + close), Expect.All(ShowsForm(MaskForm), Expect.SignatureHighlights("rotated")));
+                yield return At($"form-mask-list-{name}", Script(open + "[Tree], ‸" + close), Expect.All(ShowsForm(MaskForm), Expect.SignatureHighlights("rotated")));
+                yield return At($"form-mask-named-{name}", Script(open + "mask: Tree, ‸" + close), ShowsForm(MaskForm));
+                yield return At($"form-square-{name}", Script(open + "square, ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights(null)));
+                yield return At($"form-rectangle-{name}", Script(open + "rectangle, of: '#', ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights("rotated")));
+                yield return At($"form-line-{name}", Script(open + "line, of: '#', ‸" + close), ShowsForm(LineForm));
+                yield return At($"form-circle-{name}", Script(open + "circle, of: '#', ‸" + close), ShowsForm(CircleForm));
+                yield return At($"form-radius-first-{name}", Script(open + "radius: 2, ‸" + close), ShowsForm(CircleForm));
+                yield return At($"form-size-first-{name}", Script(open + "size: 2, ‸" + close), ShowsForm(LineForm));
+                yield return At($"form-circle-distance-{name}", Script(open + "circle, of: '#', distance: ‸" + close), Expect.All(ShowsForm(CircleForm), Expect.SignatureHighlights("distance")));
+                yield return At($"form-rotated-only-{name}", Script(open + "rotated, ‸" + close), ShowsForm(MaskForm));
+            }
+            // The caret anywhere in the arguments keeps the form the words pick.
+            foreach ((int at, string text) in Carets("echo $orchard->shapes(|Tr|ee|,| |rot|ated|)"))
+                yield return At($"form-mask-caret-{at}", Filled + Text + text + "\n", ShowsForm(MaskForm));
+            foreach ((int at, string text) in Carets("echo $orchard->shapes(|ci|rcle|,| |of|:| |'#'|,| |radius|:| |2|)"))
+                yield return At($"form-circle-caret-{at}", Filled + Text + text + "\n", ShowsForm(CircleForm));
+            foreach ((int at, string text) in Carets("echo $orchard->shapes(|sq|uare|,| |of|:| |'#'|)"))
+                yield return At($"form-square-caret-{at}", Filled + Text + text + "\n", ShowsForm(SquareForm));
+            yield return At("form-square-highlight", Script("(squ‸are, of: '#')"), Expect.SignatureHighlights("square"));
+            yield return At("form-circle-radius-highlight", Script("(circle, of: '#', radius: 2‸)"), Expect.SignatureHighlights("radius"));
+        }
+
+        /// <summary>The rest of the plan's caret rows (6.1 and 6.2), each in every spacing it lists.</summary>
+        private static IEnumerable<EditorScenario> Rows()
+        {
+            string masks = Filled + Step + Text;
+            // Declaring.
+            yield return At("row-after-name", "type Tree ‸\n", Expect.ShowsOnly(" ", "extends", "with", "{"));
+            yield return At("row-extends-writes-block", "type Tree extends ‸\n", Expect.EnterWrites(" ", "Mask", "Mask {\n\tlayout: ```text\n\t\t${1:#.#}\n\t```\n}"));
+            yield return At("row-extends-unfinished", "type Tree extends Ma‸s\n", Expect.Reports(null, DiagnosticSeverity.Error, "Did you mean Mask?"));
+            yield return At("row-empty-body", "type Tree extends Mask {\n    ‸\n}\n", Expect.All(Expect.CompletesOnly("layout"),
+                Expect.Reports(null, DiagnosticSeverity.Error, "Tree extends Mask, so it needs a layout")));
+            foreach ((string colonName, string colon) in Colons)
+            {
+                yield return At($"row-layout-value-{colonName}", $"type Tree extends Mask {{\n    layout{colon}‸\n}}\n", Expect.All(
+                    Expect.CompletesOnly("```text"), Expect.CompletesNone("$orchard", "Tree", "string")));
+                yield return At($"row-symbols-value-{colonName}", Layout + $"    symbols{colon}‸\n}}\n", Expect.CompletesOnly("{ }"));
+                yield return At($"row-symbol-value-{colonName}", Tree($"{{ '.'{colon}‸ }}"), Expect.All(
+                    Expect.CompletesFirst("any"), Expect.Completes("'…'", "/…/", "fn(cell) =>"), Expect.CompletesNone("$orchard", "true")));
+            }
+            yield return At("row-symbol-value-typed", Tree("{ '.': an‸ }"), Expect.ShowsOnly("n", "any"));
+            foreach ((int at, string text) in Carets("{ '.': |a|n|y| }"))
+                yield return At($"row-hover-any-{at}", Tree(text), Expect.Hovers("Not part of the shape. Can hold anything, and can hang over the edge."));
+            yield return At("row-hover-blank-layer", Step.Replace("        #.\n\n", "        #.\n‸\n"), Expect.Hovers("Layer 2 starts here."));
+            foreach ((int at, string text) in Carets("echo $orchard->shapes(|Tr|ee|)\n"))
+                yield return At($"row-hover-mask-{at}", masks + text, Expect.All(Expect.Hovers("#.#"), Expect.Hovers("'.' any"), Expect.Defines(File, 0)));
+
+            // Using.
+            yield return At("row-empty-call", masks + "echo $orchard->shapes(‸)\n", Expect.Reports(null, DiagnosticSeverity.Error, "Name a mask or a shape."));
+            yield return At("row-rotated-twice", masks + "echo $orchard->shapes(Tree, rotated, rotated‸)\n", Expect.Reports(null, DiagnosticSeverity.Error, "rotated is given twice"));
+            yield return At("row-rotated-true", masks + "echo $orchard->shapes(Tree, rotated: true‸)\n", Expect.Offers("Write rotated"));
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                yield return At($"row-kind-names-{spacing}", masks + $"echo $orchard->shapes{open}[Tree, Step]{close}->filter(.kind == '‸')\n",
+                    Expect.ShowsOnly("'", "Tree", "Step"));
+                yield return At($"row-made-offers-{spacing}", masks + $"echo $orchard->shapes{open}Tree‸{close}\n$t = Tree{open}‸{close}\n".Replace("Tree‸", "Tree"),
+                    Expect.ShowsOnly(spacing == "tight" ? "(" : null, "symbols:", "layout:"));
+                yield return At($"row-made-keys-{spacing}", masks + $"$t = Tree{open}symbols: {{ ‸ }}{close}\n", Expect.ShowsFirst(null, "'#'", "'.'"));
+                yield return At($"row-made-checks-{spacing}", masks + $"$t = Tree{open}symbols: {{ 'x‸': any }}{close}\n", Expect.Reports("KS6026"));
+                yield return At($"row-flat-layered-{spacing}", masks + $"$row = ['#', '#']\necho $row->shapes{open}St‸ep{close}\n",
+                    Expect.Reports(null, DiagnosticSeverity.Error, "Step has 2 layers, and this is one row."));
+                yield return At($"row-flat-layer-field-{spacing}", masks + $"echo $orchard->shapes{open}Tree{close}->first().points->first().la‸yer\n",
+                    Expect.ReportsError("layer"));
+            }
         }
     }
 }

@@ -69,15 +69,17 @@ namespace KScript.Language.Tests.Editor
                         Expect.ShowsOnly(trigger, LeftAfterSquareRotated.Except(new[] { "of:" }).ToArray()),
                         Expect.SignatureHighlights(null)));
 
-                    // As in a chain one call a line, inside a function, with the closing bracket still to come.
+                    // As in a chain one call a line, inside a function, with the closing bracket still to come. The
+                    // helper shows the square's form, where of: is all that's left.
                     yield return Script($"slot-in-chain-{id}",
                         $"fn tree_count(input: string) {{\n  return $input\n    ->grid()\n    ->shapes(square{before}, rotated{before},{after}‸\n    ->count()\n}}\necho @tree_count('#')",
-                        Expect.All(Expect.ShowsOnly(trigger, LeftAfterSquareRotated), Hides(trigger, NeverInANamedSlot), Expect.SignatureHighlights(null)));
+                        Expect.All(Expect.ShowsOnly(trigger, LeftAfterSquareRotated), Hides(trigger, NeverInANamedSlot), Expect.SignatureHighlights("of")));
 
-                    // A name given earlier isn't offered again, and its neighbours still are.
+                    // A name given earlier isn't offered again, and its neighbours still are. The helper shows the
+                    // square's form, where rotated is all that's left.
                     yield return Script($"slot-after-name-{id}", $"echo $plot->shapes(square{before}, of: '#'{before},{after}‸)", Expect.All(
                         Expect.ShowsOnly(trigger, "size:", "radius:", "distance:", "rectangle", "line", "circle", "rotated"),
-                        Expect.SignatureHighlights(null)));
+                        Expect.SignatureHighlights("rotated")));
 
                     // Every argument written: nothing to offer, and the helper is still there.
                     yield return Script($"slot-all-given-{id}",

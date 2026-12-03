@@ -616,6 +616,13 @@ namespace KScript.Language.Features
                 .Select(a => a.Name ?? (FlagName(a) is string flag && signature.Details.Any(d => d.Flag && d.Name == flag) ? flag : null))
                 .Where(n => n != null), StringComparer.Ordinal);
             if (open < signature.Details.Count && given.Count == 0) return open;
+            // Parameters that highlight the same text are one slot (square | rectangle): either word fills it.
+            for (int i = 0; signature.Highlights != null && i < signature.Details.Count; i++)
+            {
+                string shared = signature.Highlights[i];
+                if (shared != null && Enumerable.Range(0, signature.Details.Count).Any(j => signature.Highlights[j] == shared && given.Contains(signature.Details[j].Name)))
+                    given.Add(signature.Details[i].Name);
+            }
             var placed = new HashSet<int>();
             PositionalParameter(signature, args, at, piped, placed);
             List<int> left = Enumerable.Range(0, signature.Details.Count).Where(i => !placed.Contains(i) && !given.Contains(signature.Details[i].Name)).ToList();
