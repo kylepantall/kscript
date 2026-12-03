@@ -14,6 +14,11 @@ name: Update pull requests
 # for a person to approve it, and that waiting run keeps the required checks from counting even when a run started
 # another way passes. With the token the update is an ordinary push and CI runs as usual. Without it, nothing is
 # updated.
+#
+# QUEUE_TOKEN is a personal token, so it shares its owner's hourly API limit with everything else they run. Only the
+# writes (the update and the retarget) use it; every read uses GITHUB_TOKEN, which has a limit of its own. A busy API
+# doesn't fail the run: server errors and secondary limits are retried, and a spent hourly limit ends the run with a
+# warning saying when it resets (the next merge, failed CI run or a manual run carries on from there).
 on:
   push:
     branches: [ master ]
@@ -44,45 +49,95 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ secrets.QUEUE_TOKEN || github.token }}
       GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      READ_TOKEN: ${{ github.token }}
+      WRITE_TOKEN: ${{ secrets.QUEUE_TOKEN || github.token }}
       HAS_QUEUE_TOKEN: ${{ secrets.QUEUE_TOKEN != '' }}
     steps:
-      # A stacked pull request targets the branch of the pull request below it. Once that one has merged, point the
-      # stacked one at master. (GitHub does this itself only when it deletes the merged branch.)
-      - name: Retarget pull requests stacked on the one that merged
-        if: github.event_name == 'push'
+      - name: Move the queue along
         run: |
           set -u
-          gh api "repos/$GH_REPO/commits/${{ github.sha }}/pulls" --jq '.[] | select(.merged_at != null) | .head.ref' |
-          while read -r merged; do
-            gh api --paginate "repos/$GH_REPO/pulls?state=open&base=$merged&per_page=100" --jq '.[].number' |
-            while read -r number; do
-              gh api -X PATCH "repos/$GH_REPO/pulls/$number" -f base=master --silent &&
-                echo "#$number was stacked on $merged; it now targets master"
-            done
-          done
 
-      - name: Bring the next pull request up to date
-        run: |
-          set -u
+          # api read|write ARGS...: gh api with the read or write token. Prints the response; returns gh's status.
+          # Server errors and secondary limits are tried again with a wait. A spent hourly limit returns 75 when the
+          # reset is more than two minutes off (waiting longer would only hold the runner), after waiting otherwise.
+          api() {
+            local token=$READ_TOKEN out err status attempt reset wait
+            [ "$1" = write ] && token=$WRITE_TOKEN
+            shift
+            for attempt in 1 2 3 4; do
+              err=$(mktemp)
+              out=$(GH_TOKEN=$token gh api "$@" 2>"$err"); status=$?
+              if [ $status -eq 0 ]; then rm -f "$err"; [ -n "$out" ] && printf '%s\n' "$out"; return 0; fi
+              if grep -q 'API rate limit exceeded' "$err"; then
+                reset=$(GH_TOKEN=$token gh api rate_limit --jq '.resources.core.reset' 2>/dev/null)
+                [[ "$reset" =~ ^[0-9]+$ ]] || reset=0
+                wait=$(( reset - $(date +%s) + 5 ))
+                if [ "$reset" -eq 0 ] || [ $wait -gt 120 ]; then
+                  echo "$reset" > "$RUNNER_TEMP/rate-limit-reset"
+                  rm -f "$err"; return 75
+                fi
+                [ $wait -gt 0 ] && sleep $wait
+              elif grep -Eq 'secondary rate limit|HTTP 429|HTTP 5[0-9][0-9]|timeout|connection reset' "$err"; then
+                sleep $(( attempt * 20 ))
+              else
+                cat "$err" >&2; rm -f "$err"; return $status
+              fi
+              rm -f "$err"
+            done
+            echo "gh api $* still failing after 4 tries" >&2
+            return 75
+          }
+
+          # Ends the run without failing it: the API is out of reach for now, and nothing here is broken.
+          busy() {
+            local reset when=""
+            reset=$(cat "$RUNNER_TEMP/rate-limit-reset" 2>/dev/null || echo 0)
+            [ "$reset" -gt 0 ] && when=" until $(date -u -d "@$reset" +%H:%M) UTC"
+            echo "::warning::The GitHub API is busy or rate limited$when, so $1 waits. The next merge, failed CI run or a manual run of this workflow carries on."
+            exit 0
+          }
+
+          # A stacked pull request targets the branch of the pull request below it. Once that one has merged, point
+          # the stacked one at master. (GitHub does this itself only when it deletes the merged branch.)
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            merged_refs=$(api read "repos/$GH_REPO/commits/$SHA/pulls" --jq '.[] | select(.merged_at != null) | .head.ref') ||
+              { [ $? -eq 75 ] && busy "retargeting stacked pull requests"; echo "::warning::Couldn't look up the merged pull request; stacked ones weren't retargeted"; merged_refs=""; }
+            for merged in $merged_refs; do
+              stacked=$(api read "repos/$GH_REPO/pulls?state=open&base=$merged&per_page=100" --jq '.[].number') ||
+                { [ $? -eq 75 ] && busy "retargeting the pull requests stacked on $merged"; continue; }
+              for number in $stacked; do
+                if api write -X PATCH "repos/$GH_REPO/pulls/$number" -f base=master --silent; then
+                  echo "#$number was stacked on $merged; it now targets master"
+                else
+                  [ $? -eq 75 ] && busy "retargeting #$number onto master"
+                  echo "::warning::#$number is stacked on $merged and couldn't be retargeted; point it at master by hand"
+                fi
+              done
+            done
+          fi
+
           if [ "$HAS_QUEUE_TOKEN" != "true" ]; then
             echo "::notice::No QUEUE_TOKEN secret, so no pull request is updated (see the note at the top of this file)"
             exit 0
           fi
 
           # Open, ready pull requests into master from this repository with auto-merge on, oldest first.
-          queue=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=master&sort=created&direction=asc&per_page=100" \
+          queue=$(api read "repos/$GH_REPO/pulls?state=open&base=master&sort=created&direction=asc&per_page=100" \
             --jq '.[] | select(.draft | not) | select(.auto_merge != null)
-                      | select(.head.repo.full_name == "'"$GH_REPO"'") | "\(.number) \(.head.sha)"')
+                      | select(.head.repo.full_name == "'"$GH_REPO"'") | "\(.number) \(.head.sha)"') ||
+            { [ $? -eq 75 ] && busy "the queue"; echo "::error::Couldn't list the open pull requests"; exit 1; }
           [ -z "$queue" ] && { echo "No pull requests with auto-merge on"; exit 0; }
 
-          echo "$queue" | while read -r number sha; do
-            behind=$(gh api "repos/$GH_REPO/compare/master...$sha" --jq '.behind_by')
+          while read -r number sha; do
+            behind=$(api read "repos/$GH_REPO/compare/master...$sha" --jq '.behind_by') ||
+              { [ $? -eq 75 ] && busy "#$number"; echo "::warning::Couldn't compare #$number with master; skipping it"; continue; }
             if [ "$behind" = "0" ]; then
               # Up to date already: it's at the front unless its CI failed, in which case the next one goes.
-              ci=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json status,conclusion \
-                --jq '.[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end')
+              ci=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=1" \
+                --jq '.workflow_runs[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end') ||
+                { [ $? -eq 75 ] && busy "#$number"; ci=unknown; }
               case "$ci" in
                 failure|cancelled|timed_out|action_required) echo "#$number is up to date but its CI is $ci; skipping it"; continue ;;
                 *) echo "#$number is up to date and its CI is $ci" ;;
@@ -91,9 +146,11 @@ jobs:
             fi
 
             # The update is an ordinary push made with the token, so the pull request's own CI runs on it.
-            if gh api -X PUT "repos/$GH_REPO/pulls/$number/update-branch" -f expected_head_sha="$sha" --silent; then
+            if api write -X PUT "repos/$GH_REPO/pulls/$number/update-branch" -f expected_head_sha="$sha" --silent; then
               echo "#$number is being brought up to date; its CI runs on the new commit"
               exit 0
+            else
+              [ $? -eq 75 ] && busy "updating #$number"
             fi
             echo "::warning::#$number couldn't be updated (a merge conflict, or a new push); it needs updating by hand"
-          done
+          done <<< "$queue"
