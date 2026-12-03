@@ -37,7 +37,7 @@ on() { ssh "${opts[@]}" "$user@$DROPLET_HOST" "$@"; }
 
 sync_files() {
   on "sudo install -d -o \"\$(id -un)\" -g \"\$(id -gn)\" -m 700 /opt/$APP && mkdir -p /opt/$APP/.docker && install -d -m 755 /opt/$APP/v /opt/$APP/docs" < /dev/null
-  scp -q "${opts[@]}" "$here/compose.yml" "$here/deploy.sh" "$user@$DROPLET_HOST:/opt/$APP/"
+  scp -q "${opts[@]}" "$here/compose.yml" "$here/deploy.sh" "$here/index.kscript" "$user@$DROPLET_HOST:/opt/$APP/"
   on "chmod 700 /opt/$APP/deploy.sh" < /dev/null
 }
 
