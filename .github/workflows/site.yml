@@ -58,6 +58,10 @@ jobs:
       - name: Build the website
         working-directory: site
         run: npm ci && npm run build
+      # Layout checks in a real browser, such as the docs sidebar's selected page keeping its rounded ends.
+      - name: Check the layout
+        working-directory: site
+        run: npx playwright install --with-deps chromium && npm run check
 
   deploy:
     if: github.event_name != 'pull_request'

@@ -7,6 +7,7 @@ cd site
 npm ci
 npm run dev      # http://localhost:4321
 npm run build    # writes deploy/server/public
+npm run check    # layout checks on the built site, in a browser (npx playwright install chromium first)
 ```
 
 [`site.yml`](../.github/workflows/site.yml) builds it into the nginx image in [`deploy/server`](../deploy/server) and deploys on every push to `master` that touches `site/`, `docs/` or the grammars. Release files are served beside it at `/v/`. A guide added to `docs/` appears under "More" in the sidebar until it's given a place in [`src/data/docs-nav.ts`](src/data/docs-nav.ts).
