@@ -9,8 +9,8 @@ namespace KScript.Language.Analysis
         /// <summary>
         /// Why a value of <paramref name="actual"/>'s shape can't go where <paramref name="expected"/> is declared (a
         /// parameter, a return type), or null when it fits or the editor can't tell. Only kinds the runtime never turns
-        /// into one another are reported: a list or map for text, text or a number for a list, a list for a number. A
-        /// number for text is fine (the runtime writes it as text), and so is anything of no known type.
+        /// into one another are reported: a list, map, number or true/false for text, text or a number for a list, a list
+        /// for a number. Anything of no known type is fine.
         /// </summary>
         internal static string AssignProblem(TypeShape actual, string expected)
         {
@@ -42,11 +42,32 @@ namespace KScript.Language.Analysis
             }
             return type switch
             {
-                "string" when actual.Type is KType.List or KType.Map => $"this value is {kind}, not text",
+                "string" when actual.Type is KType.List or KType.Map or KType.Number or KType.Bool => $"this value is {kind}, not text",
                 "int" or "float" or "number" when actual.Type is KType.List or KType.Map or KType.Bool => $"this value is {kind}, not a number",
                 "bool" when actual.Type is KType.List or KType.Map => $"this value is {kind}, not true or false",
                 _ => null,
             };
+        }
+
+        /// <summary>
+        /// The fixes for a number or true/false where text is declared (<c>@count_trees(1)</c> for <c>input: string</c>):
+        /// a value written right here goes in quotes (<c>'1'</c>), anything else is passed through <c>->to_string()</c>.
+        /// </summary>
+        internal static QuickFix[] TextFixes(ExprNode value, TypeShape actual, string expected, ExpressionRegion region)
+        {
+            if (value == null || actual?.Type is not (KType.Number or KType.Bool) || expected == null
+                || TypeText.WithoutOptional(expected).Trim() != KType.String)
+            {
+                return null;
+            }
+            TextSpan span = region.Source.ToSource(value.Span);
+            string written = region.Source.Value.Substring(value.Span.Start, value.Span.Length).Trim();
+            if ((value is LiteralNode { Kind: LiteralKind.Number or LiteralKind.Bool } or UnaryNode { Operator: "-" or "+", Operand: LiteralNode { Kind: LiteralKind.Number } }) && !written.Contains('\'') && !written.Contains('\n'))
+            {
+                return new[] { new QuickFix($"Write '{written}'", new TextChange(span, $"'{written}'")) };
+            }
+            string target = value is BinaryNode or UnaryNode or ConditionalNode or PipeNode ? $"({written})" : written;
+            return new[] { new QuickFix("Add ->to_string()", new TextChange(span, target + "->to_string()")) };
         }
 
         /// <summary>
