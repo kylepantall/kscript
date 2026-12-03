@@ -359,6 +359,8 @@ namespace KScript.Language.Analysis
         /// </summary>
         private bool CheckNamedArguments(string display, IReadOnlyList<ArgumentNode> args, int piped, List<List<ParameterSlot>> signatures, ExpressionRegion region, TextSpan callSpan)
         {
+            // f(square, ‸, of: '#'): an empty slot holds no value and fills no parameter. Its comma is reported already.
+            args = args.Where(a => a.Name != null || a.Value is not ErrorNode { Span.Length: 0 }).ToList();
             argumentCall = (display, callSpan, args.Count);
             // Every command, method and function has at least one signature.
             bool special = args.Any(a => a.Name != null || BareWord(a) != null || pendingRaw.Contains(a))

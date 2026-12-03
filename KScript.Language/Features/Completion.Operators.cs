@@ -37,7 +37,7 @@ namespace KScript.Language.Features
             {
                 Label = i.Label, Kind = i.Kind, Detail = i.Detail, Documentation = i.Documentation, IsSnippet = i.IsSnippet,
                 InsertText = i.InsertText, ReplaceSpan = i.ReplaceSpan, FilterText = i.FilterText, Deprecated = i.Deprecated,
-                SuggestAgain = i.SuggestAgain, AdditionalEdits = i.AdditionalEdits,
+                SuggestAgain = i.SuggestAgain, ShowsSignature = i.ShowsSignature, AdditionalEdits = i.AdditionalEdits,
                 SortText = (Fits(i) ? "0" : "1") + (i.SortText ?? i.Label),
             }).ToList();
         }

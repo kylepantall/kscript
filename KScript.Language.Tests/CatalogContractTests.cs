@@ -66,8 +66,9 @@ namespace KScript.Language.Tests
             if (command.MinArgs > 0)
                 Assert.Contains(emptyCall.Diagnostics, d => d.Code == DiagnosticCodes.ArgumentCount);
             var names = Editor.GetCompletions(emptyCall, arguments, "(").Select(item => item.Label).ToHashSet();
-            foreach (string parameter in command.Signatures.SelectMany(s => s.Parameters).Where(p => !p.Variadic).Select(p => p.Name).Distinct())
-                Assert.Contains(parameter + ":", names);
+            // A yes/no parameter is offered as its flag (recursive), every other one by name (to:).
+            foreach (string parameter in command.Signatures.SelectMany(s => s.Parameters).Where(p => !p.Variadic).Select(p => p.IsFlag ? p.Name : p.Name + ":").Distinct())
+                Assert.Contains(parameter, names);
         }
 
         [Theory]

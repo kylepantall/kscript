@@ -306,10 +306,25 @@ namespace KScript.Language.Tests
             JsonArray items = Request("textDocument/completion", At(3, 14).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = "(" }))["result"]["items"].AsArray();
             JsonNode size = items.Single(i => i["label"].GetValue<string>() == "size:");
             Assert.Equal("editor.action.triggerSuggest", size["command"]["command"].GetValue<string>());
-            Assert.Null(items.Single(i => i["label"].GetValue<string>() == "n:")["command"]);
+            // Any other name shows the call's signature once it is in, so the parameter just written stays highlighted.
+            Assert.Equal("editor.action.triggerParameterHints", items.Single(i => i["label"].GetValue<string>() == "n:")["command"]["command"].GetValue<string>());
             Assert.Contains(items, i => i["label"].GetValue<string>() == "large");
             JsonArray quiet = Request("textDocument/completion", At(4, 9).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = "(" }))["result"]["items"].AsArray();
             Assert.Empty(quiet);
+        }
+
+        [Fact]
+        public void SignatureHelpOpensAfterANameAndStaysOpenAcrossSpaces()
+        {
+            JsonObject help = Initialize()["result"]["capabilities"]["signatureHelpProvider"].AsObject();
+            Assert.Equal(new[] { "(", ",", ":" }, help["triggerCharacters"].AsArray().Select(t => t.GetValue<string>()));
+            Assert.Equal(new[] { ",", ":", " " }, help["retriggerCharacters"].AsArray().Select(t => t.GetValue<string>()));
+            // A flag picked from the list shows the signature too, with the flag highlighted.
+            const string code = "file:///work/pack.kscript";
+            Open("fn pack(size: string, wrap: bool = false) => 1\necho @pack('a', )", code);
+            JsonArray items = Request("textDocument/completion", At(1, 16, code).Also(o => o["context"] = new JsonObject { ["triggerKind"] = 2, ["triggerCharacter"] = " " }))["result"]["items"].AsArray();
+            JsonNode wrap = items.Single(i => i["label"].GetValue<string>() == "wrap");
+            Assert.Equal("editor.action.triggerParameterHints", wrap["command"]["command"].GetValue<string>());
         }
 
         [Fact]
