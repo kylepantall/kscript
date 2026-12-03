@@ -2,5 +2,5 @@
   "night": "#070E24",
   "ink": { "ink": "#F2F4FF", "ink-2": "#B9C2E6", "ink-3": "#8592BD" },
   "light": { "violet": "#8A50FF", "violet-2": "#B48CFF", "blue": "#245CFA", "cyan": "#04BDFC", "mint": "#30E9C1", "coral": "#FF6F59" },
-  "code": { "ink": "#E8EEFF", "kw": "#C6A6FF", "str": "#4FEBC8", "num": "#FF8D7A", "var": "#8DB2FF", "fn": "#5FD4FF", "type": "#FFC27A", "op": "#A98BFF", "com": "#7F93BC", "tag": "#8DB2FF", "attr": "#C6A6FF", "expr": "#FF8D7A" }
+  "code": { "ink": "#E8EEFF", "kw": "#C6A6FF", "str": "#4FEBC8", "re": "#FF9FD0", "num": "#FF8D7A", "var": "#8DB2FF", "fn": "#5FD4FF", "type": "#FFC27A", "op": "#A98BFF", "com": "#7F93BC", "tag": "#8DB2FF", "attr": "#C6A6FF", "expr": "#FF8D7A" }
 }

@@ -1,6 +1,5 @@
 import KScript.IO
 import KScript.Web
-import "../lib/highlight.kscript"
 
 /// Code in a glass window with the three title-bar lights, as in the KScript
 /// glass art. The code is read from _examples/<file>, so every example on the
@@ -25,7 +24,7 @@ type CodeWindow extends Component {
         <span class="window-title">{$title == '' ? $file : $title}</span>
       </figcaption>
       <div class="window-code">
-        <pre><code>{! @highlight($code, $lang) }</code></pre>
+        <pre><code>{! $code->highlight(lang: $lang) }</code></pre>
       </div>
       <if test="$printed != ''">
         <div class="window-out">
