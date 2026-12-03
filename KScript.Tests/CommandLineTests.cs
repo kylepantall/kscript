@@ -97,7 +97,7 @@ public sealed class CommandLineTests : IDisposable
             foreach (string usage in command.Usage.Split('\n')) Assert.Contains("  " + usage, one.Out);
             foreach (CliOption option in command.Options) Assert.Contains(option.Name, one.Out);
         }
-        Assert.Contains("kscript [run] [--env name] [script-or-folder]", Kscript("help", "run").Out);
+        Assert.Contains("kscript [run] [--env name] [--debug [--break line]...] [script-or-folder]", Kscript("help", "run").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "--help").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "-h").Out);
         Assert.Contains("kscript make project", Kscript("help", "make").Out);
