@@ -359,6 +359,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 ```jsonc
 {
   "name": "my-site",
+  "kscript": "0.51.0",                             // the KScript release the project is written for (see below)
   "timezone": "Europe/London",                     // the zone stored dates are in (see docs/data.md); this is the default
   "standard": "kscript:recommended",               // lint rules and format settings to start from (see Standards)
   "packages": ["KScript.Terminal", "KScript.IO"],   // imported by every script in the project
@@ -413,6 +414,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 ```
 
 - A pattern without a `/` (such as `_templates` or `*.draft.html`) matches a file or folder of that name anywhere. Otherwise it is matched against the path from `kscript.json`: `*` stays within a folder, `**` spans folders, and a folder matches everything in it.
+- `kscript` names the KScript release the project is written for: an exact release such as `"0.51.0"`, or `"0.51"` for the newest 0.51.x. Editors that fetch KScript for you, such as FlowIDE, run the project with that release; without it they use the latest one.
 - `standard` picks the [standard](standards.md) the project's `lint` and `format` settings start from: `kscript:recommended` (the default), `kscript:strict`, or a standard file of your own that you can share between projects. Anything set in `kscript.json` itself wins over the standard. `kscript check --print-config` shows the result and where each setting came from.
 - `rules` changes how serious a diagnostic is (see [the codes](language-server.md#diagnostic-codes)). The longest match wins, so `"KS3*": "warning"` with `"KS3001": "error"` keeps unknown elements as errors.
 - Comments and trailing commas are allowed. Unknown settings are reported as warnings rather than ignored silently, and the VS Code extension validates the file and completes its settings as you type.
