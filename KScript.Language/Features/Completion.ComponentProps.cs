@@ -93,7 +93,7 @@ public sealed partial class LanguageService
         foreach (var item in variables.Concat(commands).Where(i => i.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
             items.Add(new CompletionItem { Label = item.Label, FilterText = item.Label, Kind = item.Kind, Detail = item.Detail,
                 Documentation = item.Documentation, InsertText = AsExpression(item.InsertText ?? item.Label), IsSnippet = item.IsSnippet,
-                AdditionalEdits = item.AdditionalEdits, ReplaceSpan = replace, SortText = item.SortText, SuggestAgain = item.SuggestAgain });
+                AdditionalEdits = item.AdditionalEdits, ReplaceSpan = replace, SortText = item.SortText, SuggestAgain = item.SuggestAgain, ShowsSignature = item.ShowsSignature });
         return items;
 
         string AsExpression(string text) => expression ? text + (needsClose ? "}" : "") : "{" + text + "}";

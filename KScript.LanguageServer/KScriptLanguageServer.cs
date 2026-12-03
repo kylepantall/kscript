@@ -382,7 +382,7 @@ namespace KScript.LanguageServer
                     ["resolveProvider"] = false,
                 },
                 ["hoverProvider"] = true,
-                ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", ","), ["retriggerCharacters"] = new JsonArray(",") },
+                ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", ",", ":"), ["retriggerCharacters"] = new JsonArray(",", ":", " ") },
                 ["definitionProvider"] = true,
                 ["referencesProvider"] = true,
                 ["documentHighlightProvider"] = true,
@@ -599,6 +599,7 @@ namespace KScript.LanguageServer
                 if (item.FilterText != null) json["filterText"] = item.FilterText;
                 if (item.Deprecated) json["tags"] = new JsonArray(1);
                 if (item.SuggestAgain) json["command"] = new JsonObject { ["title"] = "Suggest", ["command"] = "editor.action.triggerSuggest" };
+                else if (item.ShowsSignature) json["command"] = new JsonObject { ["title"] = "Show signature", ["command"] = "editor.action.triggerParameterHints" };
                 if (item.Preselect) json["preselect"] = true;
                 if (item.AdditionalEdits != null)
                 {

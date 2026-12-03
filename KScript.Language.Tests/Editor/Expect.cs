@@ -294,6 +294,20 @@ namespace KScript.Language.Tests.Editor
             return labels != null && labels.Contains(text, StringComparison.Ordinal) ? null : $"expected signature help showing '{text}', got {labels ?? "nothing"}";
         };
 
+        /// <summary>
+        /// Signature help at the caret is open and highlights the parameter named <paramref name="parameter"/>, or none
+        /// when it is null.
+        /// </summary>
+        public static EditorCheck SignatureHighlights(string parameter) => c =>
+        {
+            SignatureHelpResult help = c.Service.GetSignatureHelp(c.Analysis, c.RequireCaret());
+            if (help == null || help.Signatures.Count == 0) return "signature help closed";
+            SignatureInfo sig = help.Signatures[help.ActiveSignature];
+            string active = help.ActiveParameter >= 0 && help.ActiveParameter < sig.Parameters.Count ? sig.Parameters[help.ActiveParameter].Label : null;
+            string name = active == null ? null : new string(active.TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == '_').ToArray());
+            return name == parameter ? null : $"expected {(parameter == null ? "no parameter" : parameter)} highlighted, got {active ?? "none"}";
+        };
+
         /// <summary>A quick fix or refactor with this title is offered at the caret.</summary>
         public static EditorCheck Offers(string title) => c =>
         {
