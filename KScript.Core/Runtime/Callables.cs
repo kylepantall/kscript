@@ -250,6 +250,7 @@ namespace KScript.Runtime
                 return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", ErrorTypes.Type);
             if (type == ComponentScript.StyleContract)
                 return value is ComponentStyle ? value : throw new KScriptException($"{Name} must return a CSS or KScript CSS fence (css or ks.css).", ErrorTypes.Type);
+            Shapes.CheckText(value, type, $"The result of {Name}()");
             return Shapes.Convert(Module.Interpreter, value, type, $"The result of {Name}()", Closure, Module);
         }
 
@@ -338,7 +339,11 @@ namespace KScript.Runtime
                 if (value is DotMember && p.Type != null) value = DotMembers.ForType(value, TypeRef.Parse(p.Type), Closure, Module);
                 else if (value is DotMember { OnThis: true } own) value = own.Resolve();
                 if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
-                else if (p.Type != null) value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
+                else if (p.Type != null)
+                {
+                    Shapes.CheckText(value, p.Type, $"The '{p.Name}' argument of @{Name}()");
+                    value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
+                }
                 scope.Declare(p.Name, value);
             }
 
