@@ -101,7 +101,7 @@
       </div>
       <ul class="pkg-grid">
         <for each="p" in="$site.packages">
-          <li class="pkg"><code>{$p.name}</code><span>{$p.about}</span></li>
+          <li><a class="pkg" href="{$p.docs}"><code>{$p.name}</code><span>{$p.about}</span></a></li>
         </for>
       </ul>
     </div>
