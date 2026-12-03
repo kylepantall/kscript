@@ -405,6 +405,10 @@ namespace KScript.Runtime
         }
 
         public Interpreter Interpreter { get; }
+
+        /// <summary>For a method, the value it was called on; null for a command.</summary>
+        public object Target { get; init; }
+
         public string Name { get; }
         public IReadOnlyList<object> Args { get; }
         public IReadOnlyDictionary<string, object> Named { get; }
