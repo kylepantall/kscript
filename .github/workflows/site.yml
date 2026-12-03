@@ -67,6 +67,15 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
 
+      # The homepage pictures, windows and text are placed by hand in
+      # site/_data/site.json; check none of them runs off the page at common
+      # widths. Uses the runner's own Chrome, so nothing is downloaded but
+      # the Python package.
+      - name: Check the homepage layout fits the page
+        run: |
+          pip install --quiet playwright
+          python .github/scripts/check-site-art.py http://localhost:8080/
+
       - name: Logs
         if: failure()
         run: docker logs kscript-web; docker logs kscript-site
