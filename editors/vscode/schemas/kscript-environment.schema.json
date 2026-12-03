@@ -6,7 +6,7 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "config": { "$ref": "kscript.schema.json#/properties/config" }
   }
 }
