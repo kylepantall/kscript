@@ -664,7 +664,8 @@ namespace KScript.Language.Analysis
             if (instance == null || field.Parent != type || !IsKScriptElementName(field, "field") || !IsKScriptElementName(type, "type")) return false;
             string option = field.GetAttributeValue("name")?.Trim();
             if (option is not ("extra" or "path")) return false;
-            string written = field.GetAttributeValue("type")?.Trim();
+            // extra: error reads as a field of type error; extra: 'error' as a field whose value is 'error'.
+            string written = (field.GetAttributeValue("type") ?? field.GetAttributeValue("default"))?.Trim();
             if (string.IsNullOrEmpty(written)) return false;
             bool quoted = written.Length >= 2 && written[0] is '\'' or '"' && written[^1] == written[0];
             string value = quoted ? written.Substring(1, written.Length - 2) : written;

@@ -950,7 +950,7 @@ namespace KScript.Language.Features
                 .Select(t => new CompletionItem { Label = t.Item1, Kind = CompletionKind.Value, Detail = "type", ReplaceSpan = replace, SortText = t.Item2 + t.Item1 })
                 .Append(new CompletionItem
                 {
-                    Label = MaskContract.Contract, Kind = CompletionKind.Value, Detail = "any type that extends Mask",
+                    Label = MaskContract.Contract, Kind = CompletionKind.Value, Detail = "type",
                     Documentation = MaskContract.Description, ReplaceSpan = replace, SortText = "1" + MaskContract.Contract,
                 })
                 .Concat(ProjectTypeCompletions(analysis, replace))
