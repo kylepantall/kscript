@@ -156,11 +156,15 @@ namespace KScript.Language.Analysis
                     return "{ … }";
                 }
                 const int shown = 6;
-                IEnumerable<string> parts = Fields.Values.Take(shown).Select(f => f.Name + ": " + f.Shape.Display(depth + 1));
+                IEnumerable<string> parts = Fields.Values.Take(shown).Select(f => KeyText(f.Name) + ": " + f.Shape.Display(depth + 1));
                 return "{ " + string.Join(", ", parts) + (Fields.Count > shown ? ", …" : string.Empty) + " }";
             }
             return Type;
         }
+
+        /// <summary>A map key as source writes it: a name stays bare (<c>name</c>), anything else is quoted (<c>'#'</c>).</summary>
+        public static string KeyText(string key) =>
+            key.Length > 0 && KScript.Syntax.Lexer.IsIdentStart(key[0]) && key.All(KScript.Syntax.Lexer.IsIdentChar) ? key : "'" + key.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
 
         /// <summary>A list of <paramref name="item"/> as source writes it: <c>TodoItem[]</c>, <c>(model User)[]</c>.</summary>
         private static string ListOf(string item) =>
@@ -190,7 +194,7 @@ namespace KScript.Language.Analysis
             {
                 string inner = indent + "  ";
                 const int shown = 24;
-                IEnumerable<string> lines = Fields.Values.Take(shown).Select(f => inner + f.Name + ": " + f.Shape.Pretty(inner, depth + 1));
+                IEnumerable<string> lines = Fields.Values.Take(shown).Select(f => inner + KeyText(f.Name) + ": " + f.Shape.Pretty(inner, depth + 1));
                 return "{\n" + string.Join(",\n", lines) + (Fields.Count > shown ? ",\n" + inner + "…" : string.Empty) + "\n" + indent + "}";
             }
             return flat;
@@ -221,8 +225,8 @@ namespace KScript.Language.Analysis
                     {
                         break;
                     }
-                    names.Add(name);
-                    length += name.Length + 2;
+                    names.Add(KeyText(name));
+                    length += KeyText(name).Length + 2;
                 }
                 return "{ " + string.Join(", ", names) + (names.Count < Fields.Count ? ", …" : string.Empty) + " }";
             }

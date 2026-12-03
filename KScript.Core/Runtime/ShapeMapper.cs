@@ -136,6 +136,14 @@ namespace KScript.Runtime
                 }
             }
 
+            if (type.Inline == null && type.Name == MaskContract.Contract && !scope.TryGet(type.Name, out _))
+            {
+                // Mask takes any type that extends it, as the type itself (Tree) or one made from it (Tree(symbols: ...)).
+                object mask = Values.Unwrap(value);
+                if (mask is RecordType { IsMask: true } || mask is Record { Type.IsMask: true }) return mask;
+                Problem(path, field, $"needs a Mask, a type that extends Mask, but got {Values.Describe(value)}.");
+                return null;
+            }
             object resolved = type.Inline ?? Shapes.Resolve(type, scope, module);
             if (resolved is RefinedType refined) return MapRefined(value, refined, path, field, depth);
             if (resolved is UnionType union) return MapUnion(value, union, path, field, depth);

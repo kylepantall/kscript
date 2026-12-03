@@ -399,11 +399,38 @@ namespace KScript.Language.Analysis
                 description = description != null && detail != null ? description + " " + detail : description ?? detail;
                 bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
                 bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
-                shape.Fields[name] = new FieldInfo(name, type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown : TypeShape.Unknown, TrimmedSpan(nameAttr.Value), description, type, optional)
+                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
+                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
+                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
                 {
                     OwnState = own,
                     PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
                 };
+            }
+        }
+
+        /// <summary>
+        /// The type of a field written with a value and no type (<c>layout: ```text ... ```</c>, <c>symbols: { '#': '#' }</c>):
+        /// the value's own, read from how it's written.
+        /// </summary>
+        private static TypeShape ValueShape(string value) => ExpressionParser.ParseExpression(value) is { Success: true, Root: ExprNode root } ? LiteralShape(root) : TypeShape.Unknown;
+
+        private static TypeShape LiteralShape(ExprNode node)
+        {
+            switch (node)
+            {
+                case LiteralNode lit:
+                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind));
+                case ListNode list:
+                    return new TypeShape(KType.List) { Element = list.Items.Count > 0 ? LiteralShape(list.Items[0]) : null };
+                case MapNode map:
+                {
+                    var shape = new TypeShape(KType.Map);
+                    foreach (MapEntryNode entry in map.Entries) shape.Fields.TryAdd(entry.Key, new FieldInfo(entry.Key, LiteralShape(entry.Value), default));
+                    return shape;
+                }
+                default:
+                    return TypeShape.Unknown;
             }
         }
 
@@ -681,6 +708,14 @@ namespace KScript.Language.Analysis
             if (shape.RefinementBase != null)
             {
                 // CheckTypeOptionKinds says extends is for types with fields.
+                return;
+            }
+            if (contract == MaskContract.Contract)
+            {
+                // A mask needs its picture and what each character of it matches; CheckMaskLayout checks they agree.
+                var missing = new[] { MaskContract.Layout, MaskContract.Symbols }.Where(f => !shape.Fields.ContainsKey(f)).ToList();
+                if (missing.Count > 0)
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.Needs(shape.Name, missing));
                 return;
             }
             IEnumerable<KScript.Runtime.MethodSignature> signatures;

@@ -1,8 +1,8 @@
 /// Three trees in a V, with anything between them.
-type Fork {
-  layout: string = ```text
+type Fork extends Mask {
+  layout: ```text
     t~t
     ~t~
     ```
-  symbols: map = { t: /[#@]/, '~': null }
+  symbols: { t: /[#@]/, '~': null }
 }

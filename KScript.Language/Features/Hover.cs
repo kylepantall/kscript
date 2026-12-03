@@ -30,6 +30,14 @@ namespace KScript.Language.Features
                 return DocCommentHover(analysis, offset, docComment)
                     ?? (analysis.ReferenceAt(offset) is { InDocComment: true } mention ? new HoverResult(SymbolMarkdown(analysis, mention.Symbol), mention.Span) : null);
             }
+            if (MaskTypeHover(analysis, offset) is HoverResult maskType)
+            {
+                return maskType;
+            }
+            if (MaskHover(analysis, offset) is HoverResult mask)
+            {
+                return mask;
+            }
             if (TypeBodyHover(analysis, offset) is HoverResult body)
             {
                 return body;

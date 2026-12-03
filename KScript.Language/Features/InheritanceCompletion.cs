@@ -81,6 +81,15 @@ namespace KScript.Language.Features
                     ReplaceSpan = replace,
                     SortText = "0" + ComponentScript.Contract,
                 });
+                entries.Add(new CompletionItem
+                {
+                    Label = MaskContract.Contract,
+                    Kind = CompletionKind.Value,
+                    Detail = "a shape for ->shapes(like:)",
+                    Documentation = MaskContract.Description,
+                    ReplaceSpan = replace,
+                    SortText = "0" + MaskContract.Contract,
+                });
             }
 
             var chosen = new HashSet<string>(StringComparer.Ordinal);

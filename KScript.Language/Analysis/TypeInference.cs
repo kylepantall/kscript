@@ -568,6 +568,13 @@ namespace KScript.Language.Analysis
                         ? new TypeShape(KType.String) { ValueChoices = EnumWordsOf(declaredEnum) }
                     : null;
             }
+            if (shape == null && t == KScript.Syntax.Markup.MaskContract.Contract)
+            {
+                // Any type that extends Mask: a layout and what each of its characters matches.
+                shape = new TypeShape(KType.Map) { Name = t, Declared = depth == 0 };
+                shape.Fields[KScript.Syntax.Markup.MaskContract.Layout] = new FieldInfo(KScript.Syntax.Markup.MaskContract.Layout, new TypeShape(KType.String), default, "The mask's picture, one character a cell.");
+                shape.Fields[KScript.Syntax.Markup.MaskContract.Symbols] = new FieldInfo(KScript.Syntax.Markup.MaskContract.Symbols, new TypeShape(KType.Map), default, "What each character of the layout matches.");
+            }
             for (int i = 0; i < depth && shape != null; i++)
             {
                 shape = new TypeShape(KType.List) { Element = shape };

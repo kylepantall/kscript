@@ -1,6 +1,7 @@
 import KScript.Test
 import "types/fork.kscript"
 import "types/gap.kscript"
+import "types/tree.kscript"
 
 const $field = ```text
   #.##.
@@ -119,6 +120,19 @@ describe(name: 'Masks') {
     )
   }
 
+  test(name: 'a mask written the short way, its indentation not part of the layout') {
+    $orchard = ```text
+      #.#.#
+      .....
+      #.#.#
+      ```
+    expect($orchard->grid()->shapes(like: Tree)->count(), same: 2)
+    expect(
+      $orchard->grid()->shapes(like: Tree)->first().points->map(.symbol),
+      same: ['#', '#', '#', '#']
+    )
+  }
+
   test(name: 'a symbol can be a function') {
     $grid = $wood->grid()
     $tree = Fork(symbols: { t: fn(cell) => $cell != '.', '~': null })
@@ -139,6 +153,21 @@ describe(name: 'Mistakes finding shapes') {
   test(name: 'shapes or like:, not both and not neither') {
     expect_error(type: Argument, contains: '->shapes() needs a shape') {
       echo $plot->grid()->shapes(of: '@')
+    }
+  }
+
+  test(name: 'an empty symbols map names the first character it lacks') {
+    expect_error(
+      type: Argument,
+      contains: "The mask's layout has '#', but its symbols don't say what it matches."
+    ) {
+      echo $wood->grid()->shapes(like: Tree(symbols: {}))
+    }
+  }
+
+  test(name: 'like: takes only a type that extends Mask') {
+    expect_error(type: Argument, contains: 'like: takes a mask, a type that extends Mask') {
+      echo $wood->grid()->shapes(like: { layout: '#', symbols: { '#': '#' } })
     }
   }
 

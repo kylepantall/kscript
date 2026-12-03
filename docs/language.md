@@ -591,7 +591,7 @@ type NoteSummary extends Summary {
 
 ### Field lines
 
-A field line is `name[?][: type] [from path] [= default | => value]`. Each part is optional except the name:
+A field line is `name[?][: type] [from path] [= default | => value]`. Each part is optional except the name. A field with a value and no type may write the value straight after the colon, `` layout: ```text ... ``` `` or `symbols: { '#': '#' }`, and takes its type from the value:
 
 ```kscript
 enum Visibility { public, private, internal }
@@ -1228,24 +1228,94 @@ echo $pond->grid()->shapes(circle, of: '~', radius: 1, distance: moves)->count()
 
 #### Shapes of your own: masks
 
-A mask is a shape you draw. It is a type with a `layout`, a text block of any characters, and `symbols`, which says what each character matches: a value, a regex, a `fn(cell)` that says yes or no, or `null` for anything (even past the edge of the grid). No character means anything on its own, so every character in the layout must be in `symbols`, and the editor points out one that isn't. Pass the type as `like:`, or a list of them:
+A mask is a shape you draw. Built-in shapes only know where the points are; a mask says exactly what every cell must hold, gaps included. Declare it as a type that `extends Mask`, with two members:
+
+- `layout`: a text block that pictures the shape, one character a cell. The indentation every line shares isn't part of it, so indent it with the code around it.
+- `symbols`: a map from each character of the layout to what it matches. A value (`'#'`) matches a cell that holds it, a regex (`/[#@]/`) a cell whose text fits, a `fn(cell)` a cell it gives true for, and `null` matches anything, even past the edge of the grid.
+
+Neither needs a type written: `Mask` already says the layout is text and the symbols a map.
+
+To find a solid two-by-two block of `#`s, draw it:
+
+````kscript
+/// Four #s packed into a square.
+type Block extends Mask {
+  layout: ```text
+    ##
+    ##
+    ```
+  symbols: { '#': '#' }
+}
+
+$roof = ```text
+###.
+###.
+...#
+```
+
+$grid = $roof->grid()                            // [['#', '#', '#', '.'], ['#', '#', '#', '.'], ['.', '.', '.', '#']]
+$blocks = $grid->shapes(like: Block)             // the matches, top left first
+echo $blocks->count()                            // 2 because the block fits at columns 0-1 and again at columns 1-2
+echo $blocks->first().kind                       // 'Block' because a mask's match is named after its type
+echo $blocks->first().points->map(.column)       // [0, 1, 0, 1] because the first block covers columns 0 and 1 of rows 0 and 1
+````
+
+Gaps are characters too. To find four trees at the corners of a three-by-three square, with anything between them, give the gap its own character and let it match anything:
+
+````kscript
+/// Trees at the four corners of a 3x3 square, anything between.
+type Corners extends Mask {
+  layout: ```text
+    #.#
+    ...
+    #.#
+    ```
+  symbols: { '#': '#', '.': null }
+}
+
+$orchard = ```text
+#.#.#
+.#...
+#.#.#
+```
+
+$grid = $orchard->grid()
+echo $grid->shapes(like: Corners)->count()                         // 2 because the corners fit at columns 0-2 and at columns 2-4
+echo $grid->shapes(like: Corners)->first().points->map(.symbol)
+// ['#', '#', '#', '#'] because . is null, so its cells aren't part of the match, even the # in the middle
+````
+
+Every character of the layout means only what `symbols` says, so each one must be listed. A character that isn't is an error, in the editor where the layout uses it first and when the mask is used:
+
+```kscript wrong
+type Holes extends Mask {
+  layout: ```text
+    #o#
+    ```
+  symbols: { '#': '#' }    // error: The mask's layout has 'o', but its symbols don't say what it matches. Add it to symbols, such as 'o': null for anything.
+}
+```
+
+A type that extends `Mask` without a `layout` or `symbols` is an error too, and `like:` takes only types that extend `Mask`: give it any other type and the editor offers to add `extends Mask`.
+
+`like:` takes one mask or a list of them, and `rotated` tries each a quarter, a half and three quarters turned as well. Matches of several masks come back together, each named by its `.kind`:
 
 ````kscript
 /// Three trees in a V, with anything between them.
-type Fork {
-  layout: string = ```text
+type Fork extends Mask {
+  layout: ```text
     t~t
     ~t~
     ```
-  symbols: map = { t: /[#@]/, '~': null }
+  symbols: { t: /[#@]/, '~': null }
 }
 
 /// Two trees with a clearing between them.
-type Gap {
-  layout: string = ```text
+type Gap extends Mask {
+  layout: ```text
     tot
     ```
-  symbols: map = { t: '#', o: '.' }
+  symbols: { t: '#', o: '.' }
 }
 
 $wood = ```text
@@ -1262,6 +1332,37 @@ echo $grid->shapes(like: [Fork, Gap], rotated)->map(.kind)
 echo $grid->shapes(like: Fork)->first().points->map(.symbol)
 // ['t', 't', 't'] because ~ is null, so its cells aren't part of the match
 ````
+
+A mask's symbols can be changed where it's used, as any field can: `Fork(symbols: { t: fn(cell) => $cell != '.', '~': null })` is the same V of anything but `.`.
+
+`Mask` is a type you can write for a parameter or a field. It takes any type that extends `Mask`, as the type itself (`Block`) or one made from it (`Block(symbols: ...)`), and `Mask[]` takes a list of them:
+
+````kscript
+/// Four #s packed into a square.
+type Block extends Mask {
+  layout: ```text
+    ##
+    ##
+    ```
+  symbols: { '#': '#' }
+}
+
+fn count_in(grid: string[][], shape: Mask): int => $grid->shapes(like: $shape)->count()
+fn count_all(grid: string[][], shapes: Mask[]): int => $grid->shapes(like: $shapes)->count()
+
+$roof = ```text
+###.
+###.
+...#
+```
+
+$grid = $roof->grid()
+echo @count_in($grid, Block)                                 // 2 because Block fits twice in the roof
+echo @count_in($grid, Block(symbols: { '#': /[#.]/ }))      // 6 because now a . counts as well, so every 2x2 window fits
+echo @count_all($grid, [Block, Block(symbols: { '#': '.' })]) // 2 because no 2x2 of the roof is all .s, so only Block's 2 count
+````
+
+In the editor, a mask is part of the language. `extends ‸` offers `Mask`, and inside a `Mask` type, typing `layout` writes the text block; once it has one, `symbols` comes written out with a key for each character the layout uses. Inside `symbols: { }`, completion offers the characters still missing. Hovering a character of the layout says what it matches and how often the layout uses it, and each character is coloured by what it matches: a value like text, a regex like a regex, and `null` like the `null` keyword.
 
 ### Working through sequences
 

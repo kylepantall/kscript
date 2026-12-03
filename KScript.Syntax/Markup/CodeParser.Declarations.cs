@@ -561,6 +561,17 @@ namespace KScript.Syntax.Markup
             {
                 int colon = pos++;
                 SkipSpaces();
+                if (stop == Stop.Line && TypeBody.ValueAt(text, pos))
+                {
+                    // layout: ```text ... ```, symbols: { ... }: a value with no type, so the type is the value's.
+                    AddExpressionAttribute(e, "default", stop);
+                    if (doc != null)
+                    {
+                        AddAttribute(e, "description", DecodedText.Plain(doc, pendingDocStart), new TextSpan(start, 0));
+                    }
+                    Finish(e, start);
+                    return;
+                }
                 int typeStart = pos;
                 ReadTypeSpan();
                 if (pos == typeStart)
