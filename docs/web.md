@@ -157,6 +157,49 @@ layout: _layout.html
 This page was written in Markdown.
 ```
 
+### Highlighting code
+
+`->highlight()` turns code into HTML for a `<pre>`, coloured the way the editor colours it. It reads the code with the same TextMate grammars as the VS Code extension, the engine Shiki is built on, so a page shows exactly what you see in VS Code. You don't need Node or any page JavaScript: the HTML comes from the server.
+
+```kscript
+import KScript.IO
+
+$code = @read_text('_examples/hello.kscript')   // echo "Hello, { $name }!"
+$html = $code->highlight()                      // <span class="hl-fn">echo</span> <span class="hl-str">&quot;Hello, </span>...
+```
+
+Write the result with `{! }`, because it is HTML already: `<pre><code>{! $html }</code></pre>`.
+
+`lang:` says which language the code is in. It's `kscript` (the `.kscript` format) unless you say otherwise. You can also use `ks.xml`, `html` for a page (its `{ values }` and `@` directives are coloured too), `ks.css`, or `text` to only escape it. Every language VS Code comes with works too: `css`, `js`, `ts`, `json`, `sql`, `sh`, `yaml`, `python` and so on. Any other name is an error that lists these.
+
+```kscript
+$page = '<p class="note">{ $name }</p>'->highlight(lang: 'html')   // the tag, the attribute and $name each in a span
+$data = '{"count": 2}'->highlight(lang: 'json')                    // {"count": <span class="hl-num">2</span>} and so on
+```
+
+Each token is a `<span>` with a class, and your stylesheet picks the colours:
+
+| Class | What it marks |
+| --- | --- |
+| `hl-com` | a comment |
+| `hl-str` | text in quotes |
+| `hl-re` | a regex |
+| `hl-num` | a number, `true`, `false` or `null` |
+| `hl-kw` | a keyword: `fn`, `if`, `return`, `import` |
+| `hl-op` | an operator: `=`, `+`, `=>` |
+| `hl-fn` | a function or command: `@read_json`, `->map`, `echo` |
+| `hl-type` | a type: `string`, `int`, `Note` |
+| `hl-var` | a variable or a property: `$name`, a JSON key |
+| `hl-tag` | an HTML or XML tag |
+| `hl-attr` | an attribute name |
+| `hl-expr` | the braces around a `{ value }` in text or a page |
+
+```css
+pre .hl-kw { color: #c6a6ff; }
+pre .hl-str { color: #4febc8; }
+pre .hl-com { color: #7f93bc; font-style: italic; }
+```
+
 ### Sending a different response
 
 `<respond>` sends something other than the page: JSON, another status such as a 404, a redirect, another content type or extra headers:

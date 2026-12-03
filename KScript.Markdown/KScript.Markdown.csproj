@@ -15,6 +15,15 @@
   <ItemGroup>
     <ProjectReference Include="..\KScript.Core\KScript.Core.csproj" />
     <PackageReference Include="Markdig" Version="0.38.0" />
+    <!-- The TextMate engine VS Code (and Shiki) use, for ->highlight(). -->
+    <PackageReference Include="TextMateSharp" Version="2.0.5" />
+    <PackageReference Include="TextMateSharp.Grammars" Version="2.0.5" />
+  </ItemGroup>
+
+  <!-- The VS Code extension's grammars, so highlighted code looks as it does in the editor. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\editors\vscode\syntaxes\*.json" LogicalName="KScript.Markdown.Grammars.syntaxes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\editors\vscode\package.json" LogicalName="KScript.Markdown.Grammars.package.json" />
   </ItemGroup>
 
 </Project>
