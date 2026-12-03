@@ -1,5 +1,6 @@
-// The few things the site does in the browser: copy buttons, the header's glass deepening as you scroll, and
-// the logo playing its \< animation. The install tabs are a live component, so they need nothing here.
+// The few things the site does in the browser: copy buttons, the header's glass deepening as you scroll,
+// the logo playing its \< animation, and opening the release an address names. The install tabs are a live
+// component, so they need nothing here.
 (function () {
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy]');
@@ -30,4 +31,15 @@
     host.addEventListener('focus', function () { play(logo); });
     if (logo.hasAttribute('data-autoplay')) setTimeout(function () { play(logo); }, 500);
   });
+
+  // The releases page: an address naming a release (/releases#v0.56.1) opens it, and scrolls to it.
+  var openRelease = function () {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var release = id && document.getElementById(id);
+    if (!release || release.tagName !== 'DETAILS') return;
+    release.open = true;
+    release.scrollIntoView();
+  };
+  addEventListener('hashchange', openRelease);
+  openRelease();
 })();

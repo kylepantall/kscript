@@ -1,15 +1,15 @@
 import KScript.Web
 import "../lib/releases.kscript"
 
-/// A link to every published release's files, newest first, or to the /v/
-/// listing when the server doesn't know the releases.
+/// A link to every published release on the releases page, newest first, or
+/// to the page itself when the server doesn't know the releases.
 type ReleaseList extends Component {
   fn render() {
     $releases = @all_releases()
     return ```html
     <ul class="dl-versions">
-      <li @each($releases, as: version)><a href="/v/{$version}/">v{$version}</a></li>
-      <li @if($releases->is_empty())><a href="/v/">Browse all releases</a></li>
+      <li @each($releases, as: version)><a href="/releases#v{$version}">v{$version}</a></li>
+      <li @if($releases->is_empty())><a href="/releases">Every release</a></li>
     </ul>
     ```
   }

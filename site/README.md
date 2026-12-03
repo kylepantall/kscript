@@ -7,7 +7,8 @@ kscript serve site          # then open the address it prints
 kscript check site
 ```
 
-- `index.html`, `download.html` and `_404.html` are the pages, in `_layout.html`.
+- `index.html`, `download.html`, `releases.html` and `_404.html` are the pages,
+  in `_layout.html`.
 - `_components/` holds the logo, the code windows, the copy-a-command line and
   the install switcher, a live component that changes on the server.
 - The code windows colour the examples, which are real files in `_examples/`,
@@ -24,3 +25,9 @@ passes everything else to this site. The download page reads
 `_releases/index.json`, which is the server's `v/index.json` mounted in; without
 it the site still works, it just names no version. `site.yml` builds and
 deploys both images, and publishes each release's files and docs.
+
+The releases page lists every release with its notes and downloads, from
+`assets/releases.json`, which `.github/scripts/site-releases.sh` writes from
+GitHub's releases when the site is deployed (it isn't in git). Run that script
+first to see the page with releases on your computer. Downloads link to the
+server's own copy under `/v/` when it has one.

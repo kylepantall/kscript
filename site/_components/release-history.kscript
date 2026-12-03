@@ -1,0 +1,104 @@
+import KScript.IO
+import KScript.Markdown
+import KScript.Web
+import "../lib/releases.kscript"
+
+/// Every release, newest first: its version, date, notes and downloads, from
+/// the releases GitHub had when the site was deployed. The newest is open;
+/// the rest open on a click, or when the address names them (#v0.56.1).
+type ReleaseHistory extends Component {
+  fn render() {
+    $releases = @release_history()
+    $builds = @read_json('_data/site.json').builds
+    $cards = $releases->map(fn(release) => @release_card($release, $builds))
+    return ```html
+    <div class="rel-list">
+      <details
+        class="rel glass"
+        id="v{$card.version}"
+        open="{$i == 0 ? '' : null}"
+        @each($cards, as: card, at: i)>
+        <summary class="rel-head">
+          <h2 class="rel-version">v{$card.version}</h2>
+          <span class="rel-tag" @if($i == 0)>Latest</span>
+          <span class="rel-tag rel-pre" @if($card.prerelease)>Pre-release</span>
+          <time class="rel-date" datetime="{$card.published_at}">{$card.date}</time>
+        </summary>
+        <div class="rel-body">
+          <div class="rel-notes prose">{! $card.html }</div>
+          <h3 class="rel-dl-h" @if(not $card.files->is_empty())>Downloads</h3>
+          <ul class="rel-files" @if(not $card.files->is_empty())>
+            <li @each($card.files, as: file)>
+              <a href="{$file.href}" download>
+                <b>{$file.label}</b>
+                <code>{$file.name}</code>
+                <span>{$file.size}</span>
+              </a>
+            </li>
+          </ul>
+          <p class="rel-more muted" @if($card.has_docs or $card.mirrored)>
+            <a href="/docs/{$card.version}/" @if($card.has_docs)>Docs for v{$card.version}</a>
+            <a href="/v/{$card.version}/" @if($card.mirrored)>All files</a>
+          </p>
+        </div>
+      </details>
+      <p class="muted" @if($cards->is_empty())>The release notes are added when the site is deployed. Every release's files are under <a href="/v/">/v/</a>.</p>
+    </div>
+    ```
+  }
+}
+
+/// What the page shows for one release.
+fn release_card(release: map, builds: list): map {
+  $version: string = $release.version
+  $semver: semver = $version
+  $when: date = $release.published_at
+  // kscript-runtime-* are for kscript compile, which fetches them itself.
+  $files = $release.files
+    ->filter(fn(file) => not $file.name->starts_with('kscript-runtime-'))
+    ->map(fn(file) => {
+      name: $file.name,
+      label: @file_label($file.name, $builds),
+      size: @file_size($file.size),
+      href: @download_url($version, $file),
+      // The platform builds first, then the extension and the checksums.
+      order: $builds
+        ->filter(fn(build) => $build.file == $file.name)
+        ->is_empty() ? 1 : 0
+    })
+    ->sort(by: fn(file) => "{ $file.order } { $file.label->lower() }")
+  return {
+    version: $version,
+    prerelease: $release.prerelease,
+    published_at: $release.published_at,
+    date: $when->format('d MMMM yyyy'),
+    html: @markdown(@tidy_notes($release.notes)).html,
+    files: $files,
+    mirrored: @is_folder("_releases/{ $version }"),
+    // Docs are published from 0.55.0 on (kscript docs --export-to).
+    has_docs: $semver >= '0.55.0'
+  }
+}
+
+/// "macOS, Apple silicon" for a platform build, else what the file is.
+fn file_label(name: string, builds: list): string {
+  $build = $builds->filter(fn(build) => $build.file == $name)->first()
+  if $build != null {
+    return "{ $build.os }, { $build.arch }"
+  }
+  if $name->ends_with('.vsix') {
+    return 'Editor extension'
+  }
+  if $name == 'SHA256SUMS' {
+    return 'Checksums'
+  }
+  return $name
+}
+
+/// 49.4 MB, or 1.0 KB.
+fn file_size(bytes: int): string {
+  if $bytes >= 1048576 {
+    return "{ ($bytes / 1048576)->round(1) } MB"
+  }
+  return "{ ($bytes / 1024)->round(1) } KB"
+}

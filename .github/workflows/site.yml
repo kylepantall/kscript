@@ -11,7 +11,8 @@ name: Site
 # that release's files and docs; run it by hand with a version to publish an
 # older one (its docs only if that kscript has docs --export-to, 0.55.0 on). A
 # pull request that touches the site builds both images and checks the site
-# answers.
+# answers. Each run reads GitHub's releases first, for the /releases page
+# (.github/scripts/site-releases.sh).
 #
 # Needs the DROPLET_SSH_KEY secret and the DROPLET_HOST and DROPLET_KNOWN_HOSTS
 # variables (the same values as FlowIDE's and Outcoded's).
@@ -28,11 +29,13 @@ on:
       - 'deploy/server/**'
       - 'site/**'
       - '.github/workflows/site.yml'
+      - '.github/scripts/site-releases.sh'
   pull_request:
     paths:
       - 'deploy/server/**'
       - 'site/**'
       - '.github/workflows/site.yml'
+      - '.github/scripts/site-releases.sh'
 
 permissions:
   contents: read
@@ -50,6 +53,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The releases page, from GitHub's releases (see the deploy job).
+      - name: Read the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/site-releases.sh "${{ github.repository }}"
+
       # site/Dockerfile runs kscript check on the site.
       - name: Build the images
         run: |
@@ -61,7 +70,7 @@ jobs:
           docker network create kscript
           docker run -d --name kscript-web --network kscript -e KSCRIPT_ENV=production kscript-web:check
           docker run -d --name kscript-site --network kscript -p 8080:8080 kscript-site:check
-          for path in / /download /assets/site.css /assets/docs-theme.css /healthz; do
+          for path in / /download /releases /assets/site.css /assets/docs-theme.css /healthz; do
             curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080$path"
             echo "ok $path"
           done
@@ -95,6 +104,14 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      # The releases page (/releases) is built from GitHub's releases now, with
+      # their notes and files, so visitors never need GitHub for them. A
+      # release runs this after it is published, so it is on the page.
+      - name: Read the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/site-releases.sh "${{ github.repository }}"
 
       - name: Build and push the images
         run: |
@@ -162,7 +179,9 @@ jobs:
         run: |
           curl -fsS --retry 6 --retry-delay 5 --retry-all-errors https://kscript.orimovo.co.uk/healthz
           curl -fsS -o /dev/null https://kscript.orimovo.co.uk/
+          curl -fsS -o /dev/null https://kscript.orimovo.co.uk/releases
           if [ -n "$VERSION" ]; then
+            curl -fsS https://kscript.orimovo.co.uk/releases | grep -q "id=\"v${VERSION#v}\""
             curl -fsS https://kscript.orimovo.co.uk/v/index.json
             curl -fsSI "https://kscript.orimovo.co.uk/v/${VERSION#v}/kscript-vscode.vsix" | head -1
           fi

@@ -66,7 +66,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS        # macOS
 
 ## Installing by hand
 
-You may also download a build from the [Releases page](https://github.com/kylepantall/kscript/releases). There are builds for `linux-x64`, `linux-arm64`, `osx-arm64` (Apple Silicon), `osx-x64` and `win-x64`.
+You may also download a build from the [releases page](https://kscript.orimovo.co.uk/releases). There are builds for `linux-x64`, `linux-arm64`, `osx-arm64` (Apple Silicon), `osx-x64` and `win-x64`.
 
 Each `kscript-<platform>` archive holds `kscript` and the two libraries desktop windows draw with (`libSkiaSharp` and `libHarfBuzzSharp`). Keep the three files in the same folder. Everything except windows works without the libraries:
 
