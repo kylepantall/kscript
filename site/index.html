@@ -49,23 +49,28 @@
       class="band show {$i % 2 == 1 ? 'show-flip' : ''} show-{$s.id}"
       id="{$s.id}">
       <div class="wrap show-grid">
-        <div class="show-copy">
+        <div
+          class="show-copy"
+          style="--x: {$s.text.x}px; --y: {$s.text.y}px; --w: {$s.text.width}">
           <p class="kicker">{$s.kicker}</p>
           <h2>{$s.title}</h2>
           <p class="show-body">{$s.body}</p>
           <a class="arrow-link" href="{$s.link}">{$s.link_text} <span aria-hidden="true">→</span></a>
         </div>
-        <div class="show-media">
+        <div
+          class="show-media {$s.art.in_front_on_hover ? 'show-lift' : ''}"
+          style="--x: {$s.window.x}px; --y: {$s.window.y}px; --w: {$s.window.width}">
           <code-window file="{$s.file}" lang="{$s.lang}" />
-          <if test="($s.art ?? '') != ''">
+          <span
+            class="show-art {$s.art.fade ? 'show-art-fade' : ''}"
+            style="--left: {$s.art.left}%; --top: {$s.art.top}%; --size: {$s.art.width}%; --fade: {$s.art.fade_strength}; --spread: {$s.art.fade_spread}%">
             <img
-              class="show-art show-art-{$s.art_corner ?? 'top'}"
-              src="/assets/art/{$s.art}"
+              src="/assets/art/{$s.art.file}"
               alt=""
               width="640"
               height="640"
               loading="lazy" />
-          </if>
+          </span>
         </div>
       </div>
     </section>
@@ -109,17 +114,20 @@
           <h2>Everything else is built in</h2>
           <p>Generators, a test runner, a linter, a formatter, a server and a compiler all come with <code>kscript</code>. Tests are KScript too.</p>
         </div>
-        <div class="show-media">
+        <div class="show-media {$site.tests_art.in_front_on_hover ? 'show-lift' : ''}">
           <code-window
             file="greeting.test.kscript"
             title="tests/greeting.test.kscript" />
-          <img
-            class="show-art show-art-bottom show-art-low"
-            src="/assets/art/tests.webp"
-            alt=""
-            width="640"
-            height="640"
-            loading="lazy" />
+          <span
+            class="show-art {$site.tests_art.fade ? 'show-art-fade' : ''}"
+            style="--left: {$site.tests_art.left}%; --top: {$site.tests_art.top}%; --size: {$site.tests_art.width}%; --fade: {$site.tests_art.fade_strength}; --spread: {$site.tests_art.fade_spread}%">
+            <img
+              src="/assets/art/{$site.tests_art.file}"
+              alt=""
+              width="640"
+              height="640"
+              loading="lazy" />
+          </span>
         </div>
       </div>
       <figure class="window terminal">
