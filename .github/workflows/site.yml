@@ -130,9 +130,16 @@ jobs:
           # Exits 78 for a kscript from before docs --export-to (0.54.0 and older).
           status=0
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" --entrypoint sh "$WEB_IMAGE" -c '
-              /opt/k/kscript docs --help | grep -q -- --export-to || exit 78
-              /opt/k/kscript docs --export-to "/out/$1" --versions /docs/versions.json --stylesheet /assets/docs-theme.css' \
+            -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" -v "$PWD/site/_docs:/site-docs:ro" --entrypoint sh "$WEB_IMAGE" -c '
+              help=$(/opt/k/kscript docs --help)
+              printf "%s" "$help" | grep -q -- --export-to || exit 78
+              # site/_docs/export.json makes them a published copy (no playground or edit links) with
+              # the site'"'"'s look and additions; a kscript from before --config gets the look only.
+              if printf "%s" "$help" | grep -q -- --config; then
+                /opt/k/kscript docs --export-to "/out/$1" --config /site-docs/export.json
+              else
+                /opt/k/kscript docs --export-to "/out/$1" --versions /docs/versions.json --stylesheet /assets/docs-theme.css
+              fi' \
             sh "$version" || status=$?
           if [ "$status" = 78 ]; then echo "::notice::kscript $version has no docs --export-to, so its docs aren't published."; exit 0; fi
           [ "$status" = 0 ] || exit "$status"
