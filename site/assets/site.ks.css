@@ -157,7 +157,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .ks-logo.is-playing * { animation: none; }
 }
 
-/* Highlighted code (lib/highlight.kscript) */
+/* Highlighted code (->highlight, the editor's own colouring) */
 .window-code pre { color: {$palette.code.ink}; }
 <for each="kind, colour" in="$palette.code">
 .hl-{$kind} { color: {$colour}; }
@@ -190,6 +190,21 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .show-scripts .kicker { color: var(--mint); }
 .show-data .kicker { color: var(--cyan); }
 .show-web .kicker { color: var(--coral); }
+/* The illustrations and nudged windows: each showcase entry in _data/site.json
+   places its picture (% of the code window), the window and the text. */
+.show-media { position: relative; }
+.show-art { position: absolute; z-index: 2; left: var(--left); top: var(--top); width: var(--size); pointer-events: none; transition: opacity 0.35s, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s; }
+.show-art img { position: relative; display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 40px rgba(20, 10, 70, 0.7)); }
+.show-art-fade::before { content: ''; position: absolute; inset: calc(var(--spread) * -1); border-radius: 50%; background: radial-gradient(closest-side, rgba(7, 14, 36, var(--fade)) 55%, rgba(7, 14, 36, 0) 100%); }
+.show-media .window { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s; }
+.show-lift:hover .window { z-index: 3; transform: translateY(-6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px var(--rim-2), 0 40px 90px -30px rgba(60, 30, 160, 1); }
+.show-lift:hover .show-art { opacity: 0.45; transform: scale(0.94); filter: blur(1px); }
+@media (min-width: 1240px) {
+  .show-copy, .show .show-media { transform: translate(var(--x, 0), var(--y, 0)); width: var(--w, auto); max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show-art, .show-media .window { transition: none; }
+}
 .show-body { color: var(--ink-2); font-size: 18px; max-width: 44ch; }
 
 .why-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -217,6 +232,8 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .hero-grid, .show-grid, .tools-grid, .install-card { grid-template-columns: 1fr; }
   .show-flip .show-grid { grid-template-columns: 1fr; }
   .show-flip .show-copy { order: 0; }
+  .show-art { left: auto; right: -8px; top: -64px; width: 130px; }
+  .show-art-fade::before { display: none; }
   .why-grid { grid-template-columns: 1fr 1fr; }
   .pkg-grid { grid-template-columns: 1fr 1fr; }
 }
