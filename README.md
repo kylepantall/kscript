@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kylepantall/kscript/actions/workflows/ci.yml/badge.svg)](https://github.com/kylepantall/kscript/actions/workflows/ci.yml)
 
-**One readable language for your scripts, your websites and your desktop apps.**
+**One readable language for your scripts, your websites and your desktop apps.** [kscript.orimovo.co.uk](https://kscript.orimovo.co.uk)
 
 KScript is an open source language for scripts, web pages and desktop apps. You write it in the short `.kscript` format, or as XML that looks like the HTML you already know; both run the same. The same statements, expressions and functions run a terminal script, render a web page, update that page live as people click and type, and draw native desktop windows, all from one small binary on Windows, macOS and Linux. There is no JavaScript to write, no build step, no `node_modules` and no virtual environment.
 

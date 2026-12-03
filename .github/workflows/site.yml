@@ -1,10 +1,12 @@
 name: Site
 
-# kscript.orimovo.co.uk: every release's files at /v/<version>/ (the platform
+# kscript.orimovo.co.uk: the KScript website (site/, built from docs/ and the
+# editor grammars) and every release's files at /v/<version>/ (the platform
 # builds, SHA256SUMS, kscript-vscode.vsix and its language files unpacked under
 # languages/), /v/latest/ and /v/index.json. release.yml calls this after
 # publishing a release; run it by hand with a version to publish an older one.
-# The site's container (deploy/server) is redeployed on every run.
+# The site's container (deploy/server) is redeployed on every run. A pull
+# request that touches the site only builds it.
 #
 # Needs the DROPLET_SSH_KEY secret and the DROPLET_HOST and DROPLET_KNOWN_HOSTS
 # variables (the same values as FlowIDE's and Outcoded's).
@@ -17,18 +19,48 @@ on:
       version: { type: string, required: false, description: 'Release to publish, such as v0.52.0 (leave empty to only redeploy)' }
   push:
     branches: [master]
-    paths: ['deploy/server/**', '.github/workflows/site.yml']
+    paths:
+      - 'deploy/server/**'
+      - 'site/**'
+      - 'docs/**'
+      - 'editors/vscode/syntaxes/**'
+      - 'VERSION'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'deploy/server/**'
+      - 'site/**'
+      - 'docs/**'
+      - 'editors/vscode/syntaxes/**'
+      - 'VERSION'
+      - '.github/workflows/site.yml'
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: kscript-site
-  cancel-in-progress: false
+  group: kscript-site-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build the website
+        working-directory: site
+        run: npm ci && npm run build
+
   deploy:
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.DEPLOY_RUNNER && fromJSON(vars.DEPLOY_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -41,6 +73,15 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Writes the pages into deploy/server/public, which the image serves.
+      - name: Build the website
+        working-directory: site
+        run: npm ci && npm run build
 
       - name: Build and push the image
         run: |

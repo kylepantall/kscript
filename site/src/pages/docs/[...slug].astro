@@ -1,0 +1,23 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import DocsShell from '../../components/DocsShell.astro';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  return docs.map((doc) => ({ params: { slug: doc.id }, props: { doc } }));
+}
+
+const { doc } = Astro.props;
+const { Content, headings } = await render(doc);
+const title = headings.find((h) => h.depth === 1)?.text ?? doc.id;
+const intro = doc.body?.split('\n').find((l) => l && !l.startsWith('#') && !l.startsWith('```'))?.replace(/[`*_\[\]]|\(([^)]*)\)/g, '').slice(0, 180);
+const source = `https://github.com/kylepantall/kscript/blob/master/docs/${doc.id}.md`;
+---
+
+<Base title={title} description={intro} current="docs">
+  <DocsShell current={doc.id} headings={headings}>
+    <Content />
+    <p class="docs-edit"><a href={source}>Edit this page on GitHub</a></p>
+  </DocsShell>
+</Base>
