@@ -33,9 +33,10 @@ wait_healthy() {
   return 1
 }
 # Version folders in v/ (or docs/), oldest first (pre-releases sort before their release).
+# None is an empty list, not a failure: docs/ is empty until the first docs are published.
 versions() {
   find "${1:-v}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
-    grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' |
+    { grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || true; } |
     sed 's/-/~/' | sort -V | sed 's/~/-/'
 }
 
@@ -78,7 +79,7 @@ case "${1:-}" in
     done
     {
       printf '{"latest":"%s","versions":[' "$latest"
-      printf '%s\n' "$all" | grep . | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
+      printf '%s\n' "$all" | { grep . || true; } | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
       printf ']}\n'
     } > v/.index.json.new
     chmod 644 v/.index.json.new
@@ -91,7 +92,7 @@ case "${1:-}" in
     docs_latest=$(printf '%s\n' "$docs" | grep -v -- - | tail -1 || true)
     {
       printf '{"latest":"%s","versions":[' "$docs_latest"
-      printf '%s\n' "$docs" | grep . | tac | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
+      printf '%s\n' "$docs" | { grep . || true; } | tac | sed 's/.*/"&"/' | paste -sd, - | tr -d '\n'
       printf ']}\n'
     } > docs/.versions.json.new
     chmod 644 docs/.versions.json.new
