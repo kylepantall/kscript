@@ -138,7 +138,27 @@
       "file": "big-files.kscript",
       "lang": "kscript",
       "link": "/docs/guide/language",
-      "link_text": "The language"
+      "link_text": "The language",
+      "art": {
+        "file": "scripts.webp",
+        "left": 75.7,
+        "top": 31.6,
+        "width": 49.5,
+        "fade": true,
+        "fade_strength": 0.85,
+        "fade_spread": 12,
+        "in_front_on_hover": true
+      },
+      "window": {
+        "x": 0,
+        "y": 0,
+        "width": "663px"
+      },
+      "text": {
+        "x": 0,
+        "y": 0,
+        "width": "auto"
+      }
     },
     {
       "id": "data",
@@ -148,7 +168,27 @@
       "file": "stars.kscript",
       "lang": "kscript",
       "link": "/docs/guide/types",
-      "link_text": "Types and validation"
+      "link_text": "Types and validation",
+      "art": {
+        "file": "data.webp",
+        "left": -30,
+        "top": -6,
+        "width": 50,
+        "fade": true,
+        "fade_strength": 0.85,
+        "fade_spread": 40,
+        "in_front_on_hover": true
+      },
+      "window": {
+        "x": 157,
+        "y": -5,
+        "width": "558px"
+      },
+      "text": {
+        "x": 101,
+        "y": 9,
+        "width": "auto"
+      }
     },
     {
       "id": "web",
@@ -158,7 +198,27 @@
       "file": "todos.html",
       "lang": "html",
       "link": "/docs/guide/web",
-      "link_text": "Web pages"
+      "link_text": "Web pages",
+      "art": {
+        "file": "web.webp",
+        "left": 71.2,
+        "top": 1,
+        "width": 69.5,
+        "fade": true,
+        "fade_strength": 0.85,
+        "fade_spread": 40,
+        "in_front_on_hover": true
+      },
+      "window": {
+        "x": -24,
+        "y": -17,
+        "width": "618px"
+      },
+      "text": {
+        "x": 6,
+        "y": -14,
+        "width": "533px"
+      }
     },
     {
       "id": "desktop",
@@ -168,7 +228,27 @@
       "file": "counter.kscript",
       "lang": "kscript",
       "link": "/docs/guide/desktop",
-      "link_text": "Desktop apps"
+      "link_text": "Desktop apps",
+      "art": {
+        "file": "desktop.webp",
+        "left": -47.8,
+        "top": -24.5,
+        "width": 63,
+        "fade": false,
+        "fade_strength": 0.9,
+        "fade_spread": 12,
+        "in_front_on_hover": false
+      },
+      "window": {
+        "x": 184,
+        "y": 20,
+        "width": "583px"
+      },
+      "text": {
+        "x": 108,
+        "y": 5,
+        "width": "auto"
+      }
     }
   ],
   "builds": [
@@ -201,5 +281,15 @@
   "install": {
     "unix": "curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh",
     "windows": "irm https://raw.githubusercontent.com/kylepantall/kscript/master/install.ps1 | iex"
+  },
+  "tests_art": {
+    "file": "tests.webp",
+    "left": 72,
+    "top": 70,
+    "width": 26,
+    "fade": false,
+    "fade_strength": 0.85,
+    "fade_spread": 12,
+    "in_front_on_hover": false
   }
 }
