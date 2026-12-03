@@ -321,6 +321,29 @@ public sealed class ConfigTests : IDisposable
         Assert.Contains("config should be an object", ProjectConfig.Parse("{ \"config\": 1 }", Path.Combine(dir, "kscript.json")).Warnings[0]);
     }
 
+    [Theory]
+    [InlineData("0.51.0")]
+    [InlineData("0.51")]
+    [InlineData("v1")]
+    [InlineData("1.0.0-beta.1")]
+    public void Kscript_json_pins_a_kscript_release(string version)
+    {
+        ProjectConfig project = ProjectConfig.Parse($"{{ \"kscript\": \"{version}\" }}", Path.Combine(dir, "kscript.json"));
+        Assert.Empty(project.Warnings);
+        Assert.Equal(version, project.KScriptVersion);
+    }
+
+    [Theory]
+    [InlineData("\"latest\"")]
+    [InlineData("\"^0.51\"")]
+    [InlineData("51")]
+    public void Kscript_json_warns_about_a_release_it_cannot_read(string value)
+    {
+        ProjectConfig project = ProjectConfig.Parse($"{{ \"kscript\": {value} }}", Path.Combine(dir, "kscript.json"));
+        Assert.Single(project.Warnings);
+        Assert.Null(project.KScriptVersion);
+    }
+
     [Fact]
     public void Yaml_parses_types_and_writes_back()
     {
