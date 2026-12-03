@@ -1,0 +1,23 @@
+# kscript.orimovo.co.uk on the orimovo shared server (/opt/kscript-site). The
+# edge Caddy (waggr-gb/orimovo-infra, caddy/sites/kscript.caddy) terminates TLS
+# and proxies to kscript-site:8080. ship.sh copies this file there; deploy.sh
+# sets IMAGE from .images.
+name: kscript-site
+services:
+  site:
+    image: ${IMAGE:?IMAGE is not set}
+    container_name: kscript-site
+    restart: unless-stopped
+    networks: [orimovo-edge]
+    mem_limit: 128m
+    read_only: true
+    tmpfs: [/tmp]
+    # Release files and index.json, uploaded by ship.sh publish.
+    volumes:
+      - ./v:/usr/share/nginx/html/v:ro
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+networks:
+  orimovo-edge:
+    external: true

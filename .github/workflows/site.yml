@@ -1,0 +1,81 @@
+name: Site
+
+# kscript.orimovo.co.uk: every release's files at /v/<version>/ (the platform
+# builds, SHA256SUMS, kscript-vscode.vsix and its language files unpacked under
+# languages/), /v/latest/ and /v/index.json. release.yml calls this after
+# publishing a release; run it by hand with a version to publish an older one.
+# The site's container (deploy/server) is redeployed on every run.
+#
+# Needs the DROPLET_SSH_KEY secret and the DROPLET_HOST and DROPLET_KNOWN_HOSTS
+# variables (the same values as FlowIDE's and Outcoded's).
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, required: false, description: 'Release to publish, such as v0.52.0' }
+  workflow_dispatch:
+    inputs:
+      version: { type: string, required: false, description: 'Release to publish, such as v0.52.0 (leave empty to only redeploy)' }
+  push:
+    branches: [master]
+    paths: ['deploy/server/**', '.github/workflows/site.yml']
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: kscript-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ${{ vars.DEPLOY_RUNNER && fromJSON(vars.DEPLOY_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-site:${{ github.sha }}
+      VERSION: ${{ inputs.version }}
+      DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+      DROPLET_HOST: ${{ vars.DROPLET_HOST }}
+      DROPLET_KNOWN_HOSTS: ${{ vars.DROPLET_KNOWN_HOSTS }}
+      GHCR_USER: ${{ github.actor }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push the image
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin > /dev/null
+          docker build -f deploy/server/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy
+        run: deploy/server/ship.sh up "$IMAGE"
+
+      - name: Gather the release's files
+        if: env.VERSION != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${VERSION#v}"
+          mkdir -p dist/languages
+          gh release download "$tag" --repo "${{ github.repository }}" --dir dist
+          (cd dist && sha256sum -c SHA256SUMS)
+          # The editor language files, for editors that read them one by one.
+          unzip -q dist/kscript-vscode.vsix 'extension/package.json' 'extension/syntaxes/*' 'extension/language-configuration*.json' 'extension/schemas/*' -d vsix
+          cp -r vsix/extension/. dist/languages/
+          find dist -type f | sort
+
+      - name: Publish
+        if: env.VERSION != ''
+        run: deploy/server/ship.sh publish "${VERSION#v}" dist
+
+      - name: Check the public site
+        run: |
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors https://kscript.orimovo.co.uk/healthz
+          if [ -n "$VERSION" ]; then
+            curl -fsS https://kscript.orimovo.co.uk/v/index.json
+            curl -fsSI "https://kscript.orimovo.co.uk/v/${VERSION#v}/kscript-vscode.vsix" | head -1
+          fi
