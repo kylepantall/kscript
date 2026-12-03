@@ -39,6 +39,10 @@ namespace KScript
         public TextWriter Out { get => output ?? Console.Out; init => output = value; }
         public TextWriter Error { get => error ?? Console.Error; init => error = value; }
 
+        /// <summary>Where kscript --debug reads its commands.</summary>
+        public TextReader In { get => input ?? Console.In; init => input = value; }
+        private readonly TextReader input;
+
         /// <summary>Where kscript lsp reads and writes the protocol.</summary>
         public Func<Stream> StandardInput { get; init; } = Console.OpenStandardInput;
         public Func<Stream> StandardOutput { get; init; } = Console.OpenStandardOutput;
@@ -329,26 +333,39 @@ namespace KScript
         string EnvironmentName;
 
         /// <summary>The options every command takes, read from the command line in one pass.</summary>
-        internal sealed record GlobalOptions(string[] Rest, bool Debug, bool? Ansi, string Environment);
+        /// <param name="Breaks">--break values, for kscript --debug: lines of the script, or file:line.</param>
+        internal sealed record GlobalOptions(string[] Rest, bool StackTrace, bool? Ansi, string Environment, bool Debug = false, IReadOnlyList<string> Breaks = null);
 
         /// <summary>
-        /// Takes --env name, --ansi, --no-ansi and --debug out of the arguments. After one of kscript's own commands
-        /// they are read anywhere; for a script (kscript app.kscript, or kscript run app.kscript) only before the
-        /// script, because what follows it is the script's own arguments.
+        /// Takes --env name, --ansi, --no-ansi, --stack-trace, --debug and --break line out of the arguments. After one
+        /// of kscript's own commands they are read anywhere; for a script (kscript app.kscript, or kscript run
+        /// app.kscript) only before the script, because what follows it is the script's own arguments. --debug and
+        /// --break run a script in the debugger, so they go with a script only.
         /// </summary>
         internal static GlobalOptions TakeGlobalOptions(string[] args)
         {
             var rest = new List<string>(args.Length);
-            bool debug = false;
+            var breaks = new List<string>();
+            bool stackTrace = false, debug = false;
             bool? ansi = null;
             string environment = null;
+            string ownCommand = null;
             bool open = true, command = false, run = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
                 if (open)
                 {
+                    if (a == "--stack-trace") { stackTrace = true; continue; }
                     if (a == "--debug") { debug = true; continue; }
+                    if (a == "--break" || a.StartsWith("--break=", StringComparison.Ordinal))
+                    {
+                        string value = a == "--break" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(8);
+                        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--break needs a line, e.g. --break 12, or file:line, e.g. --break lib/cart.kscript:4");
+                        breaks.Add(value);
+                        debug = true;
+                        continue;
+                    }
                     if (a == "--ansi" || a == "--no-ansi") { ansi = a == "--ansi"; continue; }
                     if (a == "--env" || a.StartsWith("--env=", StringComparison.Ordinal))
                     {
@@ -365,12 +382,19 @@ namespace KScript
                             command = true;
                             if (a == "run") run = true;
                             else if (a != "help" && a != "lsp" && a != "debug" && a != "mcp" && CliReference.Find(a) == null && !a.StartsWith("make:", StringComparison.Ordinal)) open = false;
+                            else ownCommand = a;
                         }
                     }
                 }
                 rest.Add(a);
             }
-            return new GlobalOptions(rest.ToArray(), debug, ansi, environment);
+            if (debug && ownCommand != null)
+            {
+                // --debug used to show the .NET stack trace behind an error; it now runs a script in the debugger.
+                throw new ArgumentException($"--debug runs a script in the debugger, so it goes with kscript run or a script, not kscript {ownCommand}. "
+                    + "For the .NET stack trace behind an error, --debug was renamed to --stack-trace.");
+            }
+            return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks);
         }
 
         /// <summary>kscript openapi [folder] [--output json|yaml] [--out file]: the OpenAPI document made from a site's routes.</summary>
@@ -501,7 +525,7 @@ namespace KScript
 
         /// <summary>
         /// Runs a kscript command. Whatever goes wrong is shown as a KScript error, never as a .NET exception:
-        /// --debug (anywhere before the script, or KSCRIPT_DEBUG=1) adds the .NET details.
+        /// --stack-trace (anywhere before the script, or KSCRIPT_STACK_TRACE=1) adds the .NET details.
         /// </summary>
         public int Run(string[] args)
         {
@@ -517,7 +541,7 @@ namespace KScript
                 ErrorReport.Write(Error, ex);
                 return ExitCodes.Usage;
             }
-            if (options.Debug) ErrorReport.Debug = true;
+            if (options.StackTrace) ErrorReport.StackTrace = true;
             try
             {
                 return RunCommand(options);
@@ -533,6 +557,7 @@ namespace KScript
         int RunCommand(GlobalOptions options)
         {
             string[] args = options.Rest;
+            DebugBreaks = options.Debug ? options.Breaks ?? Array.Empty<string>() : null;
             AddProjectOutputs();
             if (args.Length > 0 && args[0] == "lsp")
             {
@@ -809,6 +834,11 @@ namespace KScript
             // kscript greet.test.kscript runs the file's tests.
             if (KScript.Projects.TestSettings.IsTestFileName(path))
             {
+                if (DebugBreaks != null)
+                {
+                    new KScript.Output.CliOutput(Error).Error($"{Path.GetFileName(path)} is a test file. --debug runs scripts; tests can't be debugged yet.");
+                    return ExitCodes.Usage;
+                }
                 return RunTests(new[] { path }.Concat(args.Skip(1)).ToArray());
             }
 
@@ -978,6 +1008,9 @@ namespace KScript
         /// <summary>Set to "full" by an editor that runs a script, so an error names its file with the whole path.</summary>
         public const string ErrorPathsVariable = KScript.Runtime.EnvironmentVariables.ErrorPaths;
 
+        /// <summary>The --break lines when kscript --debug runs the script (empty to pause on the first line), else null.</summary>
+        IReadOnlyList<string> DebugBreaks;
+
         int RunScript(string path, string[] scriptArgs)
         {
             var options = new InterpreterOptions();
@@ -998,9 +1031,25 @@ namespace KScript
                 return ExitCodes.Usage;
             }
 
-            var host = KScriptHost.Console();
+            // In the debugger, the terminal's input is for its commands, so the script reads none (as in the editor).
+            var host = DebugBreaks != null ? new KScriptHost(Out, Error, TextReader.Null) : KScriptHost.Console();
             host.Arguments = scriptArgs;
             host.Config = config;
+            KScript.Debugging.DebugSession session = null;
+            if (DebugBreaks != null)
+            {
+                session = new KScript.Debugging.DebugSession();
+                try
+                {
+                    _ = new KScript.Debugging.TerminalDebugger(session, path, DebugBreaks, In, Out, KScript.Output.CliStyle.Supports(Out));
+                }
+                catch (KScriptException ex)
+                {
+                    new KScript.Output.CliOutput(Error).Error(ex.Message);
+                    return ExitCodes.Usage;
+                }
+                options.Debugger = session;
+            }
 
             using var cancel = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
             options.Cancellation = cancel.Token;
@@ -1011,9 +1060,9 @@ namespace KScript
             {
                 return new Interpreter(host, options: options).RunFile(path);
             }
-            catch (Exception ex) when (cancel.IsCancellationRequested && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
+            catch (Exception ex) when ((cancel.IsCancellationRequested || session?.HasEnded == true) && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
             {
-                // Stopped with Ctrl+C: the usual exit code for an interrupted command, without an error report.
+                // Stopped with Ctrl+C (or q in the debugger): the usual exit code for an interrupted command, without an error report.
                 return ExitCodes.Interrupted;
             }
             catch (Exception ex) when (ex is not ControlSignal)

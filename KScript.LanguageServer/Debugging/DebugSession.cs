@@ -224,6 +224,24 @@ namespace KScript.Debugging
             return true;
         }
 
+        /// <summary>
+        /// Works out <paramref name="expression"/> with <paramref name="frame"/>'s variables, on the script's thread while
+        /// it is paused, without stepping through or stopping in what the expression runs. Mistakes are thrown.
+        /// </summary>
+        public object Evaluate(DebugFrame frame, string expression)
+        {
+            bool was = evaluating;
+            evaluating = true;
+            try
+            {
+                return DebugVariables.Evaluate(Interpreter, frame, expression);
+            }
+            finally
+            {
+                evaluating = was;
+            }
+        }
+
         /// <summary>The hit count box: "3" or ">= 3" stops from the third time on, "> 3", "== 3" and "% 3" as written.</summary>
         internal static bool HitCountReached(string condition, int hits)
         {

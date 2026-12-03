@@ -244,6 +244,37 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Debug_runs_a_script_in_the_terminal_debugger()
+    {
+        string script = Write("debugged/count.kscript", "$count = 1\n$count += 1\necho \"count {$count}\"\n");
+        CommandLine Typed(string commands) => new CommandLine { In = new StringReader(commands) };
+
+        var (code, output, error) = Run(new[] { "--debug", script }, (o, e) => Typed("n\np $count\nc\n"));
+        Assert.True(code == 0, error);
+        Assert.Contains("Paused before the first line in count.kscript:1", output);
+        Assert.Contains("debug> 1  number", output);
+        Assert.Contains("count 2", output);
+
+        (code, output, _) = Run(new[] { "run", "--break", "3", script }, (o, e) => Typed("p $count\nq\n"));
+        Assert.Equal(ExitCodes.Interrupted, code);
+        Assert.Contains("Paused at a breakpoint in count.kscript:3", output);
+        Assert.DoesNotContain("count 2", output);
+
+        (code, _, error) = Run(new[] { "--break", "30", script }, (o, e) => Typed(string.Empty));
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("No statement starts on or after line 30", error);
+
+        string test = Write("debugged/count.test.kscript", "test 'adds' {\n  @assert(1 == 1)\n}\n");
+        (code, _, error) = Run(new[] { "--debug", test }, (o, e) => Typed(string.Empty));
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("is a test file", error);
+
+        (code, _, error) = Kscript("check", "--debug", script);
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("renamed to --stack-trace", error);
+    }
+
+    [Fact]
     public void Scripts_run_with_their_project_and_environment()
     {
         Write("proj/kscript.json", "{ \"bogus\": 1, \"config\": { \"greeting\": \"hello\" } }");
@@ -541,14 +572,14 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public void Global_options_are_read_anywhere_after_a_command_and_only_before_a_script()
     {
-        var check = CommandLine.TakeGlobalOptions(new[] { "--env", "staging.eu", "check", "--no-ansi", "a.kscript", "--debug", "--env=test" });
+        var check = CommandLine.TakeGlobalOptions(new[] { "--env", "staging.eu", "check", "--no-ansi", "a.kscript", "--stack-trace", "--env=test" });
         Assert.Equal(new[] { "check", "a.kscript" }, check.Rest);
-        Assert.True(check.Debug);
+        Assert.True(check.StackTrace);
         Assert.False(check.Ansi);
         Assert.Equal("test", check.Environment);
 
-        var script = CommandLine.TakeGlobalOptions(new[] { "--ansi", "app.kscript", "--env", "x", "--no-ansi", "--debug" });
-        Assert.Equal(new[] { "app.kscript", "--env", "x", "--no-ansi", "--debug" }, script.Rest);
+        var script = CommandLine.TakeGlobalOptions(new[] { "--ansi", "app.kscript", "--env", "x", "--no-ansi", "--stack-trace" });
+        Assert.Equal(new[] { "app.kscript", "--env", "x", "--no-ansi", "--stack-trace" }, script.Rest);
         Assert.True(script.Ansi);
         Assert.Null(script.Environment);
 
