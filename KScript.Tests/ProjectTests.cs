@@ -180,6 +180,44 @@ public class ProjectConfigTests
     }
 
     [Fact]
+    public void EverySchemaSettingHasADescription()
+    {
+        string dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "KScript.sln"))) dir = Path.GetDirectoryName(dir);
+        if (dir == null) return;
+
+        // Editors show a setting's description beside it when they suggest it, so none is left bare.
+        var bare = new List<string>();
+        void Walk(System.Text.Json.JsonElement e, string at)
+        {
+            if (e.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            if (e.TryGetProperty("properties", out var props))
+            {
+                foreach (var p in props.EnumerateObject())
+                {
+                    bool described = p.Value.ValueKind != System.Text.Json.JsonValueKind.Object
+                        || p.Value.TryGetProperty("description", out _) || p.Value.TryGetProperty("$ref", out _);
+                    if (!described) bare.Add(at + p.Name);
+                    Walk(p.Value, at + p.Name + ".");
+                }
+            }
+            foreach (string key in new[] { "items", "additionalProperties" })
+                if (e.TryGetProperty(key, out var inner)) Walk(inner, at + "*.");
+            foreach (string key in new[] { "oneOf", "anyOf", "allOf" })
+                if (e.TryGetProperty(key, out var forms))
+                    foreach (var form in forms.EnumerateArray()) Walk(form, at);
+            if (e.TryGetProperty("definitions", out var defs))
+                foreach (var d in defs.EnumerateObject()) Walk(d.Value, "#" + d.Name + ".");
+        }
+        foreach (string name in new[] { "kscript", "kscript-environment", "kscript-standard" })
+        {
+            using var schema = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "editors", "vscode", "schemas", name + ".schema.json")));
+            Walk(schema.RootElement, name + ": ");
+        }
+        Assert.Empty(bare);
+    }
+
+    [Fact]
     public void TheSchemaListsTheSameSettings()
     {
         string dir = AppContext.BaseDirectory;

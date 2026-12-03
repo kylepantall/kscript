@@ -1,6 +1,6 @@
 # Getting started
 
-This page walks through KScript in ten minutes. Every example with a **Run** button runs on your computer when you're reading it with `kscript docs`, so change them and see what happens. Examples are shown in the `.kscript` format, and each one can be switched to XML: the two are the same language.
+This page walks through KScript in ten minutes. Examples are shown in the `.kscript` format, and each one can be switched to XML: the two are the same language. Save one to a file and run it, change it, and see what happens. In `kscript docs` on your computer, examples have a **Run** button that does that for you.
 
 If you don't have `kscript` yet, see [Install](install.md).
 

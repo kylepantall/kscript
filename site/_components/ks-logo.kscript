@@ -1,9 +1,9 @@
 import KScript.Web
 
-/// The KScript mark, \< drawn as a K. Played (hover, or autoplay), the tile
-/// empties to a blinking caret, < is typed, and the caret slides back past it
-/// and tilts into the \. Give each logo on a page its own name, for the ids of
-/// its gradients.
+/// The KScript mark, \< drawn as a K. Played (hover, or autoplay), the mark
+/// is selected, wiped and typed again behind a terminal underscore caret,
+/// each step instant, as a real caret moves. The caret stays inside the
+/// tile. Give each logo on a page its own name, for the ids of its gradients.
 type KsLogo extends Component {
   name: string
   size: int = 40
@@ -54,6 +54,7 @@ type KsLogo extends Component {
         fill="none"
         stroke="url(#{$name}-r)"
         stroke-width="1.5" />
+      <rect class="ks-sel" x="20" y="21" width="62" height="56" rx="5" fill="rgba(4,189,252,.3)" />
       <g
         class="ks-strokes"
         fill="none"
@@ -65,13 +66,14 @@ type KsLogo extends Component {
           stroke="#8A50FF"
           stroke-width="12"
           opacity=".4">
-          <line class="ks-caret" x1="37" y1="25.5" x2="37" y2="72.5" />
-          <path class="ks-chev" d="M75 26 L53 48 L75 70" pathLength="1" />
+          <path class="ks-bs" d="M26.1 28.2 L47.9 69.8" />
+          <path class="ks-chev" d="M75 26 L53 48 L75 70" />
         </g>
         <g stroke="url(#{$name}-s)" stroke-width="11">
-          <line class="ks-caret" x1="37" y1="25.5" x2="37" y2="72.5" />
-          <path class="ks-chev" d="M75 26 L53 48 L75 70" pathLength="1" />
+          <path class="ks-bs" d="M26.1 28.2 L47.9 69.8" />
+          <path class="ks-chev" d="M75 26 L53 48 L75 70" />
         </g>
+        <path class="ks-cur" d="M24 83 L36 83" stroke="#F4F8FF" stroke-width="5" />
       </g>
     </svg>
     ```
