@@ -284,7 +284,9 @@ jobs:
   verify:
     name: Verify installers (${{ matrix.os }})
     needs: release
-    runs-on: ${{ matrix.os }}
+    # The macOS check runs on home-ci-macos too, so a release never waits for one of GitHub's macOS runners (an account
+    # can run only 5 macOS jobs at once, shared with every pull request).
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && 'home-ci-macos' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
