@@ -826,7 +826,7 @@ namespace KScript.Pages
 
         /// <summary>
         /// The page for an error: the KScript error (<c>file:line: Type: message</c>), never a .NET stack trace unless
-        /// kscript runs with --debug or KSCRIPT_DEBUG.
+        /// kscript runs with --stack-trace or KSCRIPT_STACK_TRACE.
         /// </summary>
         public static PageResult ErrorPage(Exception ex) => ErrorPage(ex, details: true);
 
