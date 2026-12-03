@@ -1,0 +1,26 @@
+import KScript.IO
+import KScript.Web
+import "../lib/releases.kscript"
+
+/// The latest release's downloads: one card per platform build from
+/// _data/site.json, each linking to its file under /v/latest/, headed by the
+/// version when the server knows it.
+type ReleaseDownloads extends Component {
+  fn render() {
+    $latest = @latest_release()
+    $builds = @read_json('_data/site.json').builds
+    return ```html
+    <h2 class="dl-h">Latest release <span class="dl-version" @if($latest != null)>v{$latest}</span></h2>
+    <div class="dl-grid">
+      <a
+        class="dl-card glass"
+        href="/v/latest/{$build.file}"
+        @each($builds, as: build)>
+        <b>{$build.os}</b>
+        <span>{$build.arch}</span>
+        <code>{$build.file}</code>
+      </a>
+    </div>
+    ```
+  }
+}
