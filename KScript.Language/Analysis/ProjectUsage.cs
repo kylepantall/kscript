@@ -17,8 +17,9 @@ namespace KScript.Language.Analysis
     /// <summary>
     /// Finds the files in a project that use a script's functions, so that a function only another file calls (a
     /// library function, a controller named in a route file) doesn't count as unused. The project is the folder with
-    /// the nearest kscript.json and everything under it; a script outside any project is checked against the other
-    /// files in its own folder. Files that can't mention the script by name are skipped without being analysed, and
+    /// the nearest kscript.json and everything under it. Without one, a site folder (with _layout.html, _components or
+    /// _layouts) is the project, so a lib/ script its pages call counts as used; any other script is checked against
+    /// the other files in its own folder. Files that can't mention the script by name are skipped without being analysed, and
     /// the uses found in each file are kept until its text (or the script's) changes.
     /// </summary>
     public static class ProjectUsage
@@ -52,7 +53,7 @@ namespace KScript.Language.Analysis
             files ??= DiskFileSystem.Instance;
             string target = Path.GetFullPath(path);
             string folder = Path.GetDirectoryName(target);
-            string root = ProjectRoot(folder, files);
+            string root = ProjectRoot(folder, files) ?? TemplateContracts.FindSiteRoot(files, folder);
             string stem = Path.GetFileName(target).Split('.')[0];
 
             var texts = new List<(string File, string Text)>();
