@@ -1,9 +1,9 @@
 import KScript.Web
 
 /// The KScript mark, \< drawn as a K. Played (hover, or autoplay), the tile
-/// empties to a blinking caret, < is typed, and the caret slides back past it
-/// and tilts into the \. Give each logo on a page its own name, for the ids of
-/// its gradients.
+/// empties to a blinking caret, < is typed, and the caret jumps back past it
+/// and becomes the \, each step instant, as a real caret moves. Give each
+/// logo on a page its own name, for the ids of its gradients.
 type KsLogo extends Component {
   name: string
   size: int = 40
