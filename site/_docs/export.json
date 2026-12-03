@@ -1,0 +1,6 @@
+{
+  "published": true,
+  "versions": "/docs/versions.json",
+  "stylesheet": "/assets/docs-theme.css",
+  "files": "files"
+}
