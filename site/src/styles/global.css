@@ -131,14 +131,14 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 /* Docs */
 .docs { max-width: calc(var(--max) + 120px); margin-inline: auto; padding: 24px var(--gutter) 40px; display: grid; grid-template-columns: 240px minmax(0, 1fr) 200px; gap: 48px; align-items: start; }
 .docs:not(:has(.docs-toc)) { grid-template-columns: 240px minmax(0, 1fr); }
-.docs-side { position: sticky; top: var(--nav-space); max-height: calc(100vh - var(--nav-space) - 16px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 24px; }
+.docs-side { position: sticky; top: var(--nav-space); max-height: calc(100vh - var(--nav-space) - 16px); overflow-y: auto; scrollbar-width: thin; padding: 0 4px 24px 14px; margin-left: -14px; }
 .docs-menu summary { display: none; }
 .docs-group { margin-bottom: 22px; }
 .docs-group h2, .docs-toc h2 { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; font-weight: 900; }
 .docs-group ul, .docs-toc ul { list-style: none; margin: 0; padding: 0; }
 .docs-group a { display: block; padding: 5px 12px; margin-left: -12px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font-weight: 650; font-size: 15px; }
 .docs-group a:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
-.docs-group a[aria-current='page'] { color: var(--ink); background: linear-gradient(90deg, rgba(138, 80, 255, 0.25), rgba(138, 80, 255, 0.06)); box-shadow: inset 2px 0 0 var(--violet-2); }
+.docs-group a[aria-current='page'] { color: var(--ink); background: linear-gradient(90deg, rgba(138, 80, 255, 0.25), rgba(138, 80, 255, 0.06)); box-shadow: inset 0 0 0 1px rgba(180, 140, 255, 0.18); }
 .docs-toc { position: sticky; top: var(--nav-space); max-height: calc(100vh - var(--nav-space) - 16px); overflow-y: auto; font-size: 14px; scrollbar-width: thin; }
 .docs-toc a { display: block; padding: 4px 0; color: var(--ink-3); text-decoration: none; line-height: 1.35; }
 .docs-toc a:hover { color: var(--ink); }
