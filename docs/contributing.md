@@ -154,7 +154,7 @@ string outDir = options.Value("out");
 
 The naming and shape rules are not only tests: the engine applies them as a package registers. They live in one class, `Conventions` (`KScript.Core/Runtime/Conventions.cs`), as lists of names and one small check per rule. `PackageBuilder` (`p.Element`, `p.Command`, `p.Method`, `p.Field`, `p.Variable`, `p.EchoFormat`, `p.LogProvider`, `p.NativeType`) asks it about every registration and throws a `ConventionException` for one that breaks a rule, so the package doesn't load:
 
-```
+```text
 KScript.Cache registers argument 'max-age' on 'cache': arguments are snake_case (max_age).
 ```
 

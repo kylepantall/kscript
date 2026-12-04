@@ -1293,6 +1293,8 @@ public sealed class DocsTests
                 string ruleFile = KScript.Language.Rules.DocumentRules.FileName;
                 bool rules = code && example.Arguments?.Trim() == ruleFile;
                 string expected = Regex.Match(example.Arguments ?? string.Empty, @"^wrong\s+(KS\d{4})$").Groups[1].Value;
+                // An API KScript doesn't have yet (```kscript planned): only its syntax is held to the code.
+                bool planned = (example.Arguments ?? string.Empty).Split(' ').Contains(KScript.Tests.Conventions.DocsConventionTests.PlannedMarker);
                 bool wrap = !code && !Regex.IsMatch(body.TrimStart(), @"^(<!--.*?-->\s*)*<(kscript|KScript\.)", RegexOptions.Singleline);
                 if (wrap) body = "<kscript>\n" + body + "\n</kscript>";
                 string path = rules ? ruleFile : code ? "example.kscript" : "example.ks.xml";
@@ -1302,6 +1304,7 @@ public sealed class DocsTests
                     problems.Add($"{file}:{example.Line + 1}: the example should report {expected}.");
                 foreach (var d in analysis.Diagnostics.Where(d => d.Code != expected && (OutOfSync.Contains(d.Code) || (rules && d.Severity == DiagnosticSeverity.Error))))
                 {
+                    if (planned && KScript.Tests.Conventions.DocsConventionTests.AboutWhatExists(d)) continue;
                     // Examples import files of the reader's that aren't here, and use types declared in an earlier example.
                     if (d.Code == DiagnosticCodes.InvalidAttributeValue && (d.Message.StartsWith("File not found", StringComparison.Ordinal)
                         || Regex.IsMatch(d.Message, "^Unknown type '[A-Z]"))) continue;

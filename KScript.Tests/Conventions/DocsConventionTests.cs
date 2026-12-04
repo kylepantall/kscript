@@ -62,6 +62,17 @@ public sealed class DocsConventionTests
     /// <summary>The word in a fence that says its code is wrong on purpose.</summary>
     public const string WrongMarker = "wrong";
 
+    /// <summary>
+    /// The word in a fence that says its code shows something KScript doesn't have yet (a proposal, such as
+    /// docs/builtin-api-gaps.md): it is still shown and coloured as KScript, and its syntax and style are checked, but
+    /// not the names it uses.
+    /// </summary>
+    public const string PlannedMarker = "planned";
+
+    /// <summary>A diagnostic about a name or argument the built-ins don't have (KS3xxx and KS5xxx), which a planned example expects.</summary>
+    internal static bool AboutWhatExists(Diagnostic d) =>
+        d.Code.StartsWith("KS3", StringComparison.Ordinal) || d.Code.StartsWith("KS5", StringComparison.Ordinal);
+
     /// <summary>True for an xml block that holds KScript (not a page of HTML, a .csproj or plain data).</summary>
     private static bool IsScriptXml(string body) =>
         Regex.IsMatch(body, @"<(kscript|let|set|echo|do|if|for|fn|import|try|type|enum|error|match|while|const)\b");
@@ -124,8 +135,12 @@ public sealed class DocsConventionTests
         return Regex.Matches(body, @"<try\b.*?(<catch\b|</try>)", RegexOptions.Singleline).Any(m => position > m.Index && position < m.Index + m.Length);
     }
 
-    internal static List<string> ProblemsIn(Fence fence, string file)
+    internal static List<string> ProblemsIn(Fence fence, string file) => ProblemsIn(fence, file, out _);
+
+    /// <param name="needsSomethingNew">True when the code uses a name or argument KScript doesn't have yet.</param>
+    internal static List<string> ProblemsIn(Fence fence, string file, out bool needsSomethingNew)
     {
+        needsSomethingNew = false;
         bool code = fence.Language == "kscript";
         string body = fence.Code;
         int offset = 0;
@@ -143,9 +158,13 @@ public sealed class DocsConventionTests
         string LineOf(Diagnostic d) => lines[Math.Clamp(source.GetPosition(Math.Min(d.Span.Start, body.Length)).Line - 1, 0, lines.Length - 1)];
         string ruleFile = KScript.Language.Rules.DocumentRules.FileName;
         string path = code && fence.Words.Contains(ruleFile) ? ruleFile : code ? "example.kscript" : "example.ks.xml";
-        return Analyzer.Analyze(body, path, EmptyFileSystem.Instance).Diagnostics
-            .Where(d => d.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning)
+        bool planned = fence.Words.Contains(PlannedMarker);
+        var diagnostics = Analyzer.Analyze(body, path, EmptyFileSystem.Instance).Diagnostics
+            .Where(d => d.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning).ToList();
+        needsSomethingNew = diagnostics.Any(AboutWhatExists);
+        return diagnostics
             .Where(d => !FromBeingAnExcerpt(d, body, LineOf(d)))
+            .Where(d => !(planned && AboutWhatExists(d)))
             .OrderBy(d => d.Span.Start)
             .Select(d => $"{file}:{fence.Line + source.GetPosition(Math.Min(d.Span.Start, body.Length)).Line - offset}: {d.Code} {d.Message}")
             .ToList();
@@ -161,6 +180,40 @@ public sealed class DocsConventionTests
         Assert.All(KScript.Docs.DocsSite.GuideFiles, f => Assert.Contains(Guides(), g => (string)g[0] == "docs/" + f));
     }
 
+    /// <summary>The Markdown files the docs site shows: the guides and READMEs, and each type's method guide.</summary>
+    public static IEnumerable<object[]> DocsPages() =>
+        Guides().Concat(Directory.EnumerateFiles(Path.Combine(Root, "docs", "methods"), "*.md")
+            .OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { "docs/methods/" + Path.GetFileName(f) }));
+
+    /// <summary>
+    /// A line only KScript reads this way: a variable set (<c>$total = 0</c>), an import, a <c>fn</c>, <c>type</c>,
+    /// <c>enum</c> or <c>const</c> declaration, a <c>@command(</c> call, or a statement such as <c>Get(path: ...)</c>
+    /// or <c>Routes {</c>. Program output and shell sessions don't start lines like this.
+    /// </summary>
+    private static readonly Regex KScriptLine = new Regex(
+        @"^\s*(\$\w+(\.\w+|\[[^\]]*\])*\s*(\?\?|[-+*/%])?=(?!=)|import\s+(KScript\.\w|[""'])|fn\s+\w+\s*\(|type\s+[A-Z]\w*\s*(extends\b|\{)" +
+        @"|enum\s+[A-Z]\w*\s*\{|const\s+\$|(echo\s+)?@\w+\(|[A-Z]\w*\s*\{\s*$|[A-Z]\w*\((\w+:|\s*$))", RegexOptions.Multiline);
+
+    [Theory]
+    [MemberData(nameof(DocsPages))]
+    public void Every_KScript_block_is_labelled_so_it_is_coloured(string file)
+    {
+        // The docs site colours a block by the language its fence names (Html.Single, docs.js highlight): a block
+        // with no language, or labelled text, shows plain under a "Text" label, and GitHub shows it plain too.
+        string markdown = File.ReadAllText(Path.Combine(Root, file)).Replace("\r\n", "\n");
+        var problems = new List<string>();
+        foreach (Match m in KScript.Docs.DocsSite.Fence.Matches(markdown))
+        {
+            int line = markdown.Take(m.Index).Count(c => c == '\n') + 1;
+            string language = m.Groups[2].Value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+            if (language.Length == 0)
+                problems.Add($"{file}:{line}: the block names no language: write ```kscript, ```xml, ```sh, ```text or the language it is.");
+            else if (language == "text" && KScriptLine.Match(m.Groups[3].Value) is { Success: true } kscript)
+                problems.Add($"{file}:{line}: the block is KScript ({kscript.Value.Trim()}) but labelled text: write ```kscript (```kscript {PlannedMarker} for an API KScript doesn't have yet).");
+        }
+        Assert.True(problems.Count == 0, "Code blocks in the docs are labelled with their language, so KScript is coloured:\n" + string.Join("\n", problems));
+    }
+
     [Theory]
     [MemberData(nameof(Guides))]
     public void Every_example_in_a_guide_checks_clean(string file)
@@ -169,7 +222,10 @@ public sealed class DocsConventionTests
         var notWrong = new List<string>();
         foreach (Fence fence in Fences(File.ReadAllText(Path.Combine(Root, file))))
         {
-            List<string> found = ProblemsIn(fence, file);
+            List<string> found = ProblemsIn(fence, file, out bool needsSomethingNew);
+            // Kept honest too: once everything a planned example uses exists, it is an ordinary example.
+            if (fence.Words.Contains(PlannedMarker) && !needsSomethingNew)
+                notWrong.Add($"{file}:{fence.Line}: marked \"{PlannedMarker}\", but everything it uses exists now: drop the word.");
             if (fence.Words.Contains(WrongMarker))
             {
                 // The mark is kept honest: an example marked wrong that checks clean has lost its point.
@@ -179,7 +235,7 @@ public sealed class DocsConventionTests
             problems.AddRange(found);
         }
         Assert.True(problems.Count == 0,
-            "Examples in the guides check clean under kscript:recommended (mark one that shows a mistake on purpose as ```kscript wrong):\n" + string.Join("\n", problems));
+            "Examples in the guides check clean under kscript:recommended (mark one that shows a mistake on purpose as ```kscript wrong, and one that shows an API KScript doesn't have yet as ```kscript planned):\n" + string.Join("\n", problems));
         Assert.True(notWrong.Count == 0, string.Join("\n", notWrong));
     }
 
