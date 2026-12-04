@@ -213,6 +213,9 @@ namespace KScript.Projects
                                 default: config.Warnings.Add(SettingsSections.HttpCors.Unknown(c.Name)); break;
                             }
                         }
+                        // A browser sends cookies with any site's request then, so every site could act as whoever is signed in.
+                        if (http.CorsCredentials && http.CorsOrigins.Contains("*"))
+                            config.Errors.Add("http.cors.credentials is true while http.cors.origins allows every site (\"*\"), so any website could make requests as the person signed in. List the sites that may, such as \"origins\": [\"https://app.example.com\"].");
                         break;
                     case "auth":
                         if (!Object(p.Value, "http.auth", config)) break;
