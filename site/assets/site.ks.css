@@ -195,23 +195,31 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 
 /* The logo */
 .ks-logo { flex: none; overflow: visible; }
-.ks-logo .ks-sel, .ks-logo .ks-cur { opacity: 0; }
-.ks-logo.is-playing .ks-sel { animation: ks-sel 2.71s step-end both; }
-.ks-logo.is-playing .ks-bs { animation: ks-bs 2.71s step-end both; }
-.ks-logo.is-playing .ks-chev { animation: ks-chev 2.71s step-end both; }
-.ks-logo.is-playing .ks-cur { animation: ks-cur 2.71s step-end both; }
-/* A real caret jumps as you type, so every keyframe holds until the next: the
-   mark is selected, wiped, and typed again behind a terminal underscore. */
-@keyframes ks-sel { 0% { opacity: 0; } 9.23% { opacity: 1; } 27.68%, 100% { opacity: 0; } }
-@keyframes ks-bs { 0% { opacity: 1; } 27.68% { opacity: 0; } 37.27%, 100% { opacity: 1; } }
-@keyframes ks-chev { 0% { opacity: 1; } 27.68% { opacity: 0; } 41.33%, 100% { opacity: 1; } }
+.ks-logo .ks-sel, .ks-logo .ks-cur, .ks-logo .ks-gt, .ks-logo .ks-sq { opacity: 0; }
+.ks-logo.is-playing .ks-sel { animation: ks-sel 5.06s step-end both; }
+.ks-logo.is-playing .ks-bs { animation: ks-bs 5.06s step-end both; }
+.ks-logo.is-playing .ks-chev { animation: ks-chev 5.06s step-end both; }
+.ks-logo.is-playing .ks-gt { animation: ks-gt 5.06s step-end both; }
+.ks-logo.is-playing .ks-sq { animation: ks-sq 5.06s step-end both; }
+.ks-logo.is-playing .ks-cur { animation: ks-cur 5.06s step-end both; }
+/* A real caret jumps as you type, so every keyframe holds until the next. The mark
+   is selected and deleted, then typed again with a syntax error: \> gets a red
+   squiggle, the > is backspaced and the < typed in its place. */
+@keyframes ks-sel { 0% { opacity: 1; } 12.85%, 100% { opacity: 0; } }
+@keyframes ks-bs { 0% { opacity: 1; } 12.85% { opacity: 0; } 33.79%, 100% { opacity: 1; } }
+@keyframes ks-chev { 0% { opacity: 1; } 12.85% { opacity: 0; } 68.58%, 100% { opacity: 1; } }
+@keyframes ks-gt { 0% { opacity: 0; } 37.15% { opacity: 1; } 63.83%, 100% { opacity: 0; } }
+@keyframes ks-sq { 0% { opacity: 0; } 46.05% { opacity: 1; } 63.83%, 100% { opacity: 0; } }
 @keyframes ks-cur {
   0% { opacity: 0; transform: translateX(0); }
-  27.68% { opacity: 1; transform: translateX(0); }
-  37.27% { opacity: 1; transform: translateX(26px); }
-  41.33% { opacity: 1; transform: translateX(54px); }
-  60.89% { opacity: 0; transform: translateX(54px); }
-  80.44% { opacity: 1; transform: translateX(54px); }
+  12.85% { opacity: 1; transform: translateX(0); }
+  23.32% { opacity: 0; transform: translateX(0); }
+  33.79% { opacity: 1; transform: translateX(26px); }
+  37.15% { opacity: 1; transform: translateX(54px); }
+  63.83% { opacity: 1; transform: translateX(26px); }
+  68.58% { opacity: 1; transform: translateX(54px); }
+  79.05% { opacity: 0; transform: translateX(54px); }
+  89.53% { opacity: 1; transform: translateX(54px); }
   100% { opacity: 0; transform: translateX(54px); }
 }
 /* The glass logo: layers cut from one render, stacked on the same square.
@@ -224,14 +232,18 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .gl-frost { border-radius: 25px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(7, 14, 36, 0.35); }
 .glass-logo .ks-sel { position: absolute; left: 12px; top: 15px; width: 76px; height: 72px; border-radius: 6px; background: rgba(4, 189, 252, 0.28); box-shadow: inset 0 0 0 0.6px rgba(120, 220, 255, 0.5); }
 .glass-logo .ks-cur { position: absolute; left: 16px; top: 88px; width: 14px; height: auto; }
+/* The typo: the < turned round and tinted coral, underlined in red. */
+.glass-logo .ks-gt { transform: scaleX(-1); transform-origin: 62.4% 50%; filter: hue-rotate(110deg) saturate(1.05); }
+.glass-logo .ks-sq { position: absolute; left: 46px; top: 81px; width: 32px; height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 6'%3E%3Cpath d='M1 4 4 1.5 7.5 4.5 11 1.5 14.5 4.5 18 1.5 21.5 4.5 25 1.5 28.5 4.5 32 1.5' fill='none' stroke='%23FF5A6E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .gl-large .ks-cur { top: 84.5px; }
 .gl-hero { --s: 176; }
 .gl-hero .gl-plane { left: 15.04%; top: 7.91%; transform: rotate(6.2deg) scale(calc(var(--s) * 0.007662)); }
 .gl-hero .gl-frost { border-radius: 19px; }
 .gl-hero .ks-sel { top: 17px; width: 74px; height: 63px; }
 .gl-hero .ks-cur { top: 83.5px; }
-.glass-logo.is-playing .gl-dots { animation: ks-dots 2.71s step-end both; }
-@keyframes ks-dots { 0% { opacity: 1; } 27.68% { opacity: 0; } 45.4%, 100% { opacity: 1; } }
+.gl-hero .ks-gt { transform-origin: 61.2% 50%; }
+.gl-hero .ks-sq { top: 78px; }
+.glass-logo.is-playing .gl-dots { animation: ks-chev 5.06s step-end both; }
 @media (prefers-reduced-motion: reduce) {
   .ks-logo.is-playing * { animation: none; }
 }
