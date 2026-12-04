@@ -179,7 +179,26 @@ namespace KScript.Pages
 
         public PageRoute Resolve(string urlPath) => Resolve(urlPath, IsRoutedPath);
 
-        public PageRoute Resolve(string urlPath, Func<string, bool> isRoutedPath) => Resolve(urlPath, isRoutedPath, localePrefix: true);
+        public PageRoute Resolve(string urlPath, Func<string, bool> isRoutedPath) => Contained(Resolve(urlPath, isRoutedPath, localePrefix: true));
+
+        /// <summary>
+        /// The route, or not found when its file is a link (or inside a linked folder) that leads out of the site's
+        /// folder, or to a part of the site that isn't served (_private, kscript.json, the database).
+        /// </summary>
+        private PageRoute Contained(PageRoute route)
+        {
+            if (route.File == null || route.Kind == PageRoute.RouteKind.NotFound) return route;
+            string folder = route.Folder ?? Root;
+            string real = KScript.Runtime.RealPaths.RelativeInside(Path.Combine(folder, route.File), folder);
+            if (real == null) return NotFound();
+            if (route.Folder == null && real != route.File.Replace('\\', '/'))
+            {
+                List<string> segments = real.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
+                if (IsHidden(segments, real) || IsProjectFile(segments[^1]) || HiddenExtensions.Contains(Path.GetExtension(real).ToLowerInvariant()))
+                    return NotFound();
+            }
+            return route;
+        }
 
         /// <summary>
         /// False for a path with a backslash or an empty part (<c>/\\host</c>, <c>//host/page</c>). Browsers read both
