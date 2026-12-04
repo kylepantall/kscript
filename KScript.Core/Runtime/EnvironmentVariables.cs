@@ -35,6 +35,8 @@ namespace KScript.Runtime
         public const string Use = "KSCRIPT_USE";
         public const string Switched = "KSCRIPT_SWITCHED";
         public const string NoModifyPath = "KSCRIPT_NO_MODIFY_PATH";
+        public const string Interpret = "KSCRIPT_INTERPRET";
+        public const string NoRegions = "KSCRIPT_NO_REGIONS";
 
         /// <summary>The headings of the docs page, in order.</summary>
         public static readonly string[] Areas = { "Running scripts", "Serving and Docker", "Projects and data", "Language models", "Installing and updating", "Terminal output" };
@@ -53,6 +55,12 @@ namespace KScript.Runtime
             new Variable(Locale, "Running scripts", "the computer's language",
                 "The locale for translations when the script doesn't choose one with `locale(set: ...)` and `$config.i18n.locale` isn't set.",
                 "KSCRIPT_LOCALE=fr kscript invoice.kscript", "/guide/language"),
+            new Variable(Interpret, "Running scripts", "loop and function bodies are compiled the first time they run",
+                "Set to `1` to run every statement through the interpreter instead of compiling loop and function bodies, to check whether the compiler changes what a script does. Scripts run several times slower.",
+                "KSCRIPT_INTERPRET=1 kscript solve.kscript", "/guide/language"),
+            new Variable(NoRegions, "Running scripts", "a function or loop body keeps the variables it declares in numbered slots",
+                "Set to `1` to keep every variable of a compiled body in scopes found by name, as the interpreter does, to check whether slots change what a script does.",
+                "KSCRIPT_NO_REGIONS=1 kscript solve.kscript", "/guide/language"),
 
             new Variable(Secret, "Serving and Docker", "a new random key each time kscript starts",
                 "The app's secret: `kscript serve` signs live pages and components with it, and `@signed_url()`, `@encrypt()` and `@decrypt()` use keys made from it. Set it to a long random value so pages already open, signed links and encrypted values keep working after a restart, and so every server behind a load balancer accepts them.",

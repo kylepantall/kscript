@@ -171,6 +171,9 @@ namespace KScript.Syntax.Markup
         public List<MarkupAttribute> Attributes { get; } = new List<MarkupAttribute>();
         public List<MarkupNode> Children { get; } = new List<MarkupNode>();
 
+        /// <summary>The interpreter's copy of the text inside the element, made the first time it runs (see Interpreter.ContentOf).</summary>
+        public object ContentMemo { get; set; }
+
         /// <summary>
         /// The bodies of block functions written in this element's expressions (<c>total = $nums->map(fn(n) { ... })</c>):
         /// each a <c>&lt;fn&gt;</c> element whose parent is this one. They are not <see cref="Children"/>, so they

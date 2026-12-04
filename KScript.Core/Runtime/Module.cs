@@ -35,6 +35,9 @@ namespace KScript.Runtime
         /// keeps no call stack for it.
         /// </summary>
         public Debugging.ScriptDebugger Debugger { get; set; }
+
+        /// <summary>How blocks run: compiled (the default), compiled with every variable in a scope, or interpreted. For tests that compare the three.</summary>
+        internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? Compilation.Full : Compilation.Scopes) : Compilation.Off;
     }
 
     /// <summary>
@@ -154,6 +157,16 @@ namespace KScript.Runtime
         internal readonly Dictionary<string, ElementDefinition> Elements = new Dictionary<string, ElementDefinition>(StringComparer.Ordinal);
         internal readonly Dictionary<string, CommandDefinition> Commands = new Dictionary<string, CommandDefinition>(StringComparer.Ordinal);
         internal readonly Dictionary<string, MethodDefinition> Methods = new Dictionary<string, MethodDefinition>(StringComparer.Ordinal);
+
+        /// <summary>Which method a plain value of a type finds for a name, as <see cref="Methods"/> stood when it was found (see Interpreter.TryFindMethod).</summary>
+        internal readonly Dictionary<(string Type, string Name), MethodDefinition> MethodLookup = new();
+
+        /// <summary>For each list of statements run so far, whether it declares a function, type or extension (see Interpreter.ExecuteNodes).</summary>
+        internal readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> DeclaringBodies = new();
+
+        /// <summary>This module's blocks, compiled as they first run.</summary>
+        internal FastBlocks Fast;
+        internal int MethodLookupBasis = -1;
         /// <summary>Fields the imported packages add to values, by "receiver:name".</summary>
         internal readonly Dictionary<string, ValueFieldDefinition> Fields = new Dictionary<string, ValueFieldDefinition>(StringComparer.Ordinal);
         /// <summary>Methods this script's extend blocks add, and those of the scripts it imports, by "receiver:name".</summary>

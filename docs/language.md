@@ -2234,6 +2234,12 @@ echo "{ $chat->ask('Is 91 one?') }"
 - **Tests** use `@fake_llm(replies)` instead of Claude: see [Faking a language model](testing.md#faking-a-language-model).
 - **Errors** have the type `AI`, so a `try` with `catch e` can check `$e.type` and handle a missing key, a refusal, or an answer cut off by `max_tokens`. When Claude's safety checks decline a request, the API first retries it on a fallback model.
 
+## How scripts run
+
+kscript compiles each block of statements the first time it runs, so a loop or a function called many times runs as .NET code rather than being read again on every pass. Inside a function body or a loop body, the variables the block declares are kept in numbered slots instead of a scope, which is what makes number-heavy code (a knapsack, a grid search, a simulation) several times faster. Nothing about a script changes: the same values, the same errors at the same line and column, and the debugger still steps through every statement, because a debugged script is always interpreted.
+
+Two environment variables exist to compare the two, for example when reporting a bug that only shows up in one of them: `KSCRIPT_INTERPRET=1` turns compilation off, and `KSCRIPT_NO_REGIONS=1` compiles but keeps every variable in a scope.
+
 ## Writing portable scripts
 
 - Build paths with `@join_path(base: $dir, ['reports', 'file.txt'])` (KScript.IO) rather than hard-coding `\` or `/`.

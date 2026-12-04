@@ -79,13 +79,29 @@ namespace KScript.Metadata
         /// there is a name.
         /// A type parameter (<c>as: int</c>) reads a bare word as the type's name.
         /// </summary>
-        public string RawText => Type is "word" or KType.Type ? "word" : NativeTypes.Get(Type) is { TakesBareWords: true } native ? native.RawKind : null;
+        public string RawText
+        {
+            get
+            {
+                // Read on every call that binds by name, so it is worked out once per registry version.
+                (int version, string text) cached = rawText;
+                if (cached.version == NativeTypes.Version + 1) return cached.text;
+                int now = NativeTypes.Version;
+                string text = Type is "word" or KType.Type ? "word" : NativeTypes.Get(Type) is { TakesBareWords: true } native ? native.RawKind : null;
+                rawText = (now + 1, text);
+                return text;
+            }
+        }
+
+        private (int, string) rawText;
 
         /// <summary>
         /// Declared <c>string(min: 1)</c>: text with something in it. The binder refuses null, a value that isn't text,
         /// and blank text, with one message, so the handler never checks it again.
         /// </summary>
-        public bool IsNonEmptyText => Type != null && Type.Replace(" ", string.Empty) == "string(min:1)";
+        public bool IsNonEmptyText => nonEmptyText ??= Type != null && Type.Replace(" ", string.Empty) == "string(min:1)";
+
+        private bool? nonEmptyText;
 
         public bool AcceptsModel => Type is KType.Model or ModelOrString;
 
@@ -101,9 +117,38 @@ namespace KScript.Metadata
 
         public IReadOnlyList<ParameterInfo> Parameters { get; }
 
-        public int MinArgs => Parameters.Count(p => !p.Optional && !p.Variadic);
+        private Tuple<int, IReadOnlyList<BindingSlot>> bindingSlots;
 
-        public int MaxArgs => Parameters.Any(p => p.Variadic) ? int.MaxValue : Parameters.Count;
+        /// <summary>The parameters as <see cref="BindingPlan"/> sees them, made once (per native type registry version).</summary>
+        public IReadOnlyList<BindingSlot> BindingSlots
+        {
+            get
+            {
+                Tuple<int, IReadOnlyList<BindingSlot>> cached = bindingSlots;
+                int now = NativeTypes.Version;
+                if (cached != null && cached.Item1 == now) return cached.Item2;
+                IReadOnlyList<BindingSlot> slots = Parameters.Select(BindingSlot.From).ToList();
+                bindingSlots = Tuple.Create(now, slots);
+                return slots;
+            }
+        }
+
+        private IReadOnlyList<string> parameterNames;
+
+        /// <summary>The parameters' names, in order.</summary>
+        public IReadOnlyList<string> ParameterNames => parameterNames ??= Parameters.Select(p => p.Name).ToList();
+
+        /// <summary>
+        /// A parameter whose bare words are values (home|desktop) or which is in a one-of group. Not kept: an enum
+        /// declared later gives a parameter of its type words it didn't have.
+        /// </summary>
+        public bool HasWordsOrGroups => Parameters.Any(p => p.Values.Count > 0 || p.InGroup);
+
+        public int MinArgs => minArgs >= 0 ? minArgs : minArgs = Parameters.Count(p => !p.Optional && !p.Variadic);
+
+        public int MaxArgs => maxArgs >= 0 ? maxArgs : maxArgs = Parameters.Any(p => p.Variadic) ? int.MaxValue : Parameters.Count;
+
+        private int minArgs = -1, maxArgs = -1;
 
         /// <summary>Whether this signature can take all arguments supplied by a fixed positional call.</summary>
         public bool AcceptsPositionalCall(Signature call)
@@ -130,7 +175,9 @@ namespace KScript.Metadata
             p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type, p => p.Label);
 
         /// <summary>The members of each one-of group, in order.</summary>
-        public IEnumerable<List<ParameterInfo>> Groups => Parameters.Where(p => p.InGroup).GroupBy(p => p.Group).Select(g => g.ToList());
+        public IEnumerable<List<ParameterInfo>> Groups => groups ??= Parameters.Where(p => p.InGroup).GroupBy(p => p.Group).Select(g => g.ToList()).ToList();
+
+        private List<List<ParameterInfo>> groups;
 
         /// <summary>
         /// Parses "a, b?, rest..." into a signature. A parameter may give a type, "recursive?: bool", or the values it
@@ -263,8 +310,10 @@ namespace KScript.Metadata
         /// <summary>The package that provides the command or method (KScript.Core, KScript.Math...), or null while planned.</summary>
         public string Package { get; internal set; }
 
-        public int MinArgs => Signatures.Count == 0 ? 0 : Signatures.Min(s => s.MinArgs);
-        public int MaxArgs => Signatures.Count == 0 ? int.MaxValue : Signatures.Max(s => s.MaxArgs);
+        public int MinArgs => minArgs >= 0 ? minArgs : minArgs = Signatures.Count == 0 ? 0 : Signatures.Min(s => s.MinArgs);
+        public int MaxArgs => maxArgs >= 0 ? maxArgs : maxArgs = Signatures.Count == 0 ? int.MaxValue : Signatures.Max(s => s.MaxArgs);
+
+        private int minArgs = -1, maxArgs = -1;
 
         public string Prefix => Kind == CallableKind.Method ? "->" : "@";
 
