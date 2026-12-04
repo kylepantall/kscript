@@ -47,7 +47,7 @@ A `{ }` in double quotes always holds an expression, whatever it opens with: a v
 
 ## Expressions
 
-`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals, `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
+`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals (a list becomes a set with `as set`), `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
 
 When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript compares numerically if the string can be parsed as a number. If parsing fails, the comparison returns `false`. Comparisons chain as in maths, which the [Maths](#maths) section shows. Two dates are equal with `==` only when they are the same moment, seconds included.
 
@@ -635,7 +635,7 @@ type Repo {
 
 | Part | What it does |
 | --- | --- |
-| `: type` | A built-in (`string`, `int`, `float`, `number`, `bool`, `date`, `list`, `map`, `fn`, `any`, `email`, `password`, `handle`, `uuid`, `regex`), an `enum`, another `type`, `T[]` for a list. Rules can follow in brackets: `string(min: 1)`. Without it the field takes any value. |
+| `: type` | A built-in (`string`, `int`, `float`, `number`, `bool`, `date`, `list`, `set`, `map`, `fn`, `any`, `email`, `password`, `handle`, `uuid`, `regex`), an `enum`, another `type`, `T[]` for a list, `set(of: T)` for a set of T. Rules can follow in brackets: `string(min: 1)`. Without it the field takes any value. |
 | `?` after the name | The value can be missing or null. This is the one way to mark an optional field, in a `type`, a `model`, an `error` and a `job`: `license?: string`, not `license: string?` (KS6014, with a quick fix). `T?` is for a type that isn't a field's own, such as a parameter that may be null: `fn show(repo: Repo?)`. |
 | `from path` | Where to read the value when it isn't the field's name: `stargazers_count`, `owner.login`, `items[0].name`. Nested data comes out flat. Quote a path that has spaces. |
 | `= default` | The value when the data has none. The field is then optional. |
@@ -924,6 +924,42 @@ $stock = { apples: 3, pears: 0, plums: 2 }
 $empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
 $order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
 $renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
+```
+
+### Sets
+
+A set is a group of items where each item appears once. Adding an item that is already there does nothing, and asking whether an item is in a set is quick however big the set gets. A set is written as a list and made a set with `as set`, or by declaring a variable or field as `set`:
+
+```kscript
+$line = 'rr?gb?r'
+$colours = $line->chars() as set   // ['r', '?', 'g', 'b'] because each character goes in once
+echo ($colours - ['?'])->count()   // 3 because r, g and b are left once ? is taken away
+```
+
+Sets are most useful for remembering what you have already seen. `$seen: set = []` starts an empty one, `+=` adds to it and `in` checks it, and both stay quick as the set grows:
+
+```kscript
+$seen: set = []
+for place in ['home', 'shop', 'home', 'park'] {
+  if $place in $seen {
+    echo "back at { $place }"   // back at home, once, because home was seen before
+  }
+  $seen += $place
+}
+```
+
+`+` joins two sets, `-` takes items away, and `->intersect()` keeps the items both have. The right-hand side can be a plain list. `set(of: string)` is a set of one type, and each item is converted to it as it goes in, as with a typed list. `$set as list` gives the items back as a list. Every set method, with examples, is in [Sets](methods/set.md).
+
+```kscript
+type Post {
+  title: string
+  tags: set(of: string) = []
+}
+
+$post = Post({ title: 'Hello', tags: ['news', 'tech', 'news'] })
+echo $post.tags                         // ['news', 'tech'] because the second 'news' is already in the set
+echo $post.tags->overlaps(['tech'])     // true
+echo $post.tags->is_subset(of: ['news', 'tech', 'sport']) // true because both tags are in the list
 ```
 
 ### Converting between formats: convert
@@ -1644,7 +1680,7 @@ echo "{ '2026-11-25'->to_date()->api_date() } { '2026-11-25'->to_date()->is_payd
 echo "{ ['a', 'b', 'c']->second() } { 'Hello World'->slug() } { 'Hello World' |> slug() }"
 ```
 
-You can extend `string`, `number` (or `int` and `float`), `bool`, `list`, `map`, `fn`, `date`, `email`, `password`, `handle`, `uuid` and `regex`, a package's values such as `file` or `response`, and your own `type`s, whose methods see `$this` (a record) and its fields as `$this.name`. Methods take parameters, defaults and named arguments like any `fn`.
+You can extend `string`, `number` (or `int` and `float`), `bool`, `list`, `set`, `map`, `fn`, `date`, `email`, `password`, `handle`, `uuid` and `regex`, a package's values such as `file` or `response`, and your own `type`s, whose methods see `$this` (a record) and its fields as `$this.name`. Methods take parameters, defaults and named arguments like any `fn`.
 
 A method can't take the name of one the type already has, so a typo or a clash never changes what a built-in method does. To replace one on purpose, write `override`:
 

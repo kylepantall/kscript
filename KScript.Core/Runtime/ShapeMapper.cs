@@ -94,6 +94,21 @@ namespace KScript.Runtime
                 if (result.Count == 0) ListFilters.RememberEmptyType(result, item.RuntimeName(scope));
                 return result;
             }
+            if (type.Name == KType.Set && type.Inline == null)
+            {
+                // A set is written as a list (or is a set already): set(of: int) converts each item, then drops repeats.
+                if (FromRequest && Values.Unwrap(value) is string single) value = new List<object> { single };
+                if (SetValue.ItemsOf(value) is not IEnumerable<object> given)
+                {
+                    Problem(path, field, $"needs a set or a list, but got {Values.Describe(value)}.");
+                    return null;
+                }
+                if (type.SetItem == null) return Values.Unwrap(value) as SetValue ?? SetValue.Of(given);
+                var converted = new List<object>();
+                int at = 0;
+                foreach (object item in given) converted.Add(Convert(item, true, type.SetItem, $"{path}[{at++}]", field, depth + 1));
+                return SetValue.Of(converted, type.SetItem.ToString());
+            }
             if (type.Args != null && !type.IsDerived) return MapRefined(value, type.Refined(scope, module), path, field, depth, replaceRates: type.Args.ContainsKey("rates"));
             if (type.IsBuiltIn && !type.NoDefaults && TypeDefaults.For(module, type.Name) is TypeRules defaults)
             {

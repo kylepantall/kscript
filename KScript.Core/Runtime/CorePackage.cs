@@ -610,6 +610,7 @@ namespace KScript.Runtime
                 // A native type says whether a loop can walk it: a cidr block gives its addresses.
                 IKObject when NativeItems(run, source) is IEnumerable<object> walked => walked.Select(x => (x, (object)null)).ToList(),
                 List<object> list => list.Select(x => (x, (object)null)).ToList(),
+                SetValue set => set.Select(x => (x, (object)null)).ToList(),
                 Dictionary<string, object> map => map.Select(kv => (names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)).ToList(),
                 double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)).ToList(),
                 string s => s.Select(ch => ((object)ch.ToString(), (object)null)).ToList(),

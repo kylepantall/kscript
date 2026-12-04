@@ -1085,15 +1085,20 @@ namespace KScript.Runtime
                     return b switch
                     {
                         List<object> list => list.Any(x => Values.LooseEquals(x, a)),
+                        SetValue set => set.Contains(a),
                         Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
+                        _ => throw Fail(node, ctx, $"'in' needs a list, set, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
                     };
                 case "+":
                     if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
                     if (a is double x && b is double y) return x + y;
                     if (a is List<object> la && b is List<object> lb) return la.Concat(lb).ToList();
+                    // $mine + $yours: every item of both sets, each once. The right side may be a list.
+                    if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
+                    if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{where}.", ErrorTypes.Type);
                     if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
                     {
                         var merged = new Dictionary<string, object>(ma);
@@ -1108,6 +1113,9 @@ namespace KScript.Runtime
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+                    // $colours - ['?']: the items that aren't on the right. The right side may be a list.
+                    if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
                     return WholeNumbers.Apply("-", a, b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
@@ -1414,7 +1422,12 @@ namespace KScript.Runtime
                 case "??=": return current ?? value;
                 case "+=":
                     if (Values.Unwrap(current) is List<object> list && Values.Unwrap(value) is not List<object>) return list.Append(value).ToList();
+                    // $seen += $place adds one item; a list or set on the right adds each of its items.
+                    if (Values.Unwrap(current) is SetValue set) return SetValue.ItemsOf(value) is IEnumerable<object> items ? set.AddAll(items) : set.Add(value);
                     return Binary("+", current, value, node, ctx);
+                case "-=" when Values.Unwrap(current) is SetValue taken && SetValue.ItemsOf(value) == null:
+                    // $waiting -= $done takes one item away.
+                    return taken.Remove(value);
                 case "=": return value;
             }
             // -= *= /= %%= ...: the operator the table says it applies.
