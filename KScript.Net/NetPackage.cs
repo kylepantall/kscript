@@ -138,10 +138,66 @@ namespace KScript.Net
         {
             // No cookie jar: the client is shared by every script and request of the process, so a cookie one
             // answer sets must never ride along on a later call. A script that wants a cookie sends the header.
-            var client = new HttpClient(new SocketsHttpHandler { UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan };
+            var client = new HttpClient(new SocketsHttpHandler { UseCookies = false, ConnectCallback = ConnectAsync }) { Timeout = Timeout.InfiniteTimeSpan };
             client.DefaultRequestHeaders.UserAgent.ParseAdd(HttpIdentity.Product);
             return client;
         });
+
+        /// <summary>The outbound policy of the request that made an HTTP request, carried to the connection it opens.</summary>
+        private static readonly HttpRequestOptionsKey<OutboundPolicy> PolicyKey = new HttpRequestOptionsKey<OutboundPolicy>("kscript.outbound");
+
+        /// <summary>
+        /// Refuses a request to a private address when the code making it is answering a served request
+        /// (<see cref="OutboundPolicy"/>), and marks the request so its connections are checked again: a name can
+        /// resolve to another address by the time it connects, and a redirect can lead anywhere.
+        /// </summary>
+        private static void Guard(HttpRequestMessage request, CancellationToken stop)
+        {
+            if (OutboundPolicy.Current is not OutboundPolicy policy) return;
+            string host = request.RequestUri.IdnHost;
+            System.Net.IPAddress[] addresses;
+            try
+            {
+                addresses = OutboundPolicy.Resolve(host, stop);
+            }
+            catch (System.Net.Sockets.SocketException ex)
+            {
+                throw new KScriptException($"Couldn't reach {request.RequestUri}: {ex.Message}", ErrorTypes.Network);
+            }
+            policy.Check(host, addresses);
+            request.Options.Set(PolicyKey, policy);
+        }
+
+        /// <summary>Opens each connection, checking its addresses against the request's outbound policy first.</summary>
+        private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken stop)
+        {
+            string host = context.DnsEndPoint.Host;
+            System.Net.IPAddress[] addresses = System.Net.IPAddress.TryParse(host.Trim('[', ']'), out System.Net.IPAddress ip)
+                ? new[] { ip } : await System.Net.Dns.GetHostAddressesAsync(host, stop);
+            HttpRequestMessage request = context.InitialRequestMessage;
+            if (request.Options.TryGetValue(PolicyKey, out OutboundPolicy policy) && !IsProxy(request.RequestUri, context.DnsEndPoint))
+                policy.Check(host, addresses);
+            var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, stop);
+                return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>True when the connection is to the machine's HTTP proxy (which then reaches the address itself), not the address.</summary>
+        private static bool IsProxy(Uri uri, System.Net.DnsEndPoint endPoint)
+        {
+            System.Net.IWebProxy proxy = HttpClient.DefaultProxy;
+            if (proxy == null || proxy.IsBypassed(uri)) return false;
+            Uri through = proxy.GetProxy(uri);
+            return through != null && string.Equals(through.IdnHost, endPoint.Host, StringComparison.OrdinalIgnoreCase) && through.Port == endPoint.Port;
+        }
 
         public override string Name => "KScript.Net";
 
@@ -178,6 +234,8 @@ namespace KScript.Net
                                 { DefaultValue = "json", Example = "form" },
                             new ParameterInfo("query", optional: true, type: KType.Map, description: "Values added to the URL's query string, the same as query:.")
                                 { DefaultValue = "{}", Example = "{ page: 2 }" },
+                            new ParameterInfo("max_size", optional: true, type: KType.Number, description: "The most bytes of response body to read. A larger answer stops with a Limit error instead of filling the memory.")
+                                { DefaultValue = "100000000", Example = "5000000" },
                         },
                     },
                     new ParameterInfo("post", optional: true, type: KType.Any, description: "Sends this body with POST: `@api('/notes', post: { title: 'Ship it' })`. Maps and lists are sent as JSON, base64 values as binary data, and other values as UTF-8 text. Without post:, put:, patch: or delete:, the request is a GET.") { Group = 0, GroupOptional = true },
@@ -203,7 +261,7 @@ namespace KScript.Net
             }, Api);
             p.Command("query_string", "map", "A map as a URL query: a=1&b=two. A list is written once per item (tag=a&tag=b), the form @parse_query reads back.", KType.String, c => QueryString(c.Map(0)));
 
-            p.Command("download", "url, to, overwrite?: bool", "Downloads a URL to a file and returns the file's full path. Folders are created as needed, and a relative path is from the script's folder. overwrite: false keeps a file that is already there.", KType.String, c =>
+            p.Command("download", "url, to, overwrite?: bool, timeout?: duration", "Downloads a URL to a file and returns the file's full path. Folders are created as needed, and a relative path is from the script's folder. overwrite: false keeps a file that is already there. timeout: is how long the whole download may take (30 minutes unless given), so a server that stops answering can't hold the script forever.", KType.String, c =>
             {
                 string url = c.Str(0);
                 string to = c.Host.ResolvePath(c.Str(1), c.Module?.Directory ?? c.Host.WorkingDirectory);
@@ -219,15 +277,39 @@ namespace KScript.Net
                     File.WriteAllBytes(to, reply.BinaryBody);
                     return to;
                 }
-                using HttpResponseMessage response = Client.Value.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, c.Interpreter.Options.Cancellation).GetAwaiter().GetResult();
-                if (!response.IsSuccessStatusCode)
-                    throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Network);
-                string dir = Path.GetDirectoryName(to);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                using (Stream body = response.Content.ReadAsStream())
-                using (FileStream file = File.Create(to))
+                double seconds = c.Has(3, "timeout") && c.Arg(3, "timeout") != null ? Duration.Seconds(c.Arg(3, "timeout"), "timeout") : DownloadSeconds;
+                if (seconds <= 0 || !double.IsFinite(seconds) || seconds > MaxWait) throw c.Error("timeout must be positive and at most 24 days.", ErrorTypes.Argument);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Interpreter.Options.Cancellation);
+                timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
+                // Written beside the file first, so a download that fails or runs out of time leaves no half file.
+                string partial = to + ".download";
+                try
                 {
-                    body.CopyTo(file);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                    Guard(request, timeout.Token);
+                    using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
+                    if (!response.IsSuccessStatusCode)
+                        throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Network);
+                    string dir = Path.GetDirectoryName(to);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    using (Stream body = response.Content.ReadAsStream(timeout.Token))
+                    using (FileStream file = File.Create(partial))
+                    {
+                        body.CopyToAsync(file, timeout.Token).GetAwaiter().GetResult();
+                    }
+                    File.Move(partial, to, overwrite: true);
+                }
+                catch (OperationCanceledException) when (!c.Interpreter.Options.Cancellation.IsCancellationRequested)
+                {
+                    throw new KScriptException($"{url} didn't finish downloading within {seconds} seconds. Give a longer timeout: if the file is large.", ErrorTypes.Timeout);
+                }
+                catch (HttpRequestException ex)
+                {
+                    throw new KScriptException($"Couldn't reach {url}: {ex.Message}", ErrorTypes.Network);
+                }
+                finally
+                {
+                    if (File.Exists(partial)) File.Delete(partial);
                 }
                 return to;
             }, "<do>@download('https://example.com/data.csv', 'data/data.csv')</do>");
@@ -405,6 +487,9 @@ namespace KScript.Net
             }
         }
 
+        /// <summary>How long @download may take unless timeout: says otherwise: 30 minutes.</summary>
+        private const double DownloadSeconds = 30 * 60;
+
         /// <summary>The longest wait a timer takes: a little under 25 days.</summary>
         private const double MaxWait = 24 * 86400;
 
@@ -435,7 +520,7 @@ namespace KScript.Net
                 {
                     request.Content = FormBody(c, body, encoding);
                     // A multipart body's boundary is in its own Content-Type, so only a form's may be replaced.
-                    if (contentType == null || encoding == "multipart") return SendRequest(c, uri, request, stop);
+                    if (contentType == null || encoding == "multipart") return SendRequest(c, uri, request, stop, MaxSize(c, options));
                     defaultType = request.Content.Headers.ContentType.ToString();
                 }
                 else if (Base64Type.TryDecodeBytes(body, out byte[] binary))
@@ -453,14 +538,40 @@ namespace KScript.Net
                     throw c.Error($"Content-Type '{contentType}' isn't a content type. Write one such as application/json.", ErrorTypes.Argument);
                 request.Content.Headers.ContentType = type;
             }
-            return SendRequest(c, uri, request, stop);
+            return SendRequest(c, uri, request, stop, MaxSize(c, options));
         }
 
-        private static ResponseValue SendRequest(CallContext c, Uri uri, HttpRequestMessage request, CancellationToken stop)
+        /// <summary>The most bytes of response body @api reads unless max_size says otherwise.</summary>
+        public const long DefaultMaxResponseBytes = 100_000_000;
+
+        private static KScriptException TooLarge(Uri uri, long maxSize) =>
+            new KScriptException($"The response from {uri} is larger than {maxSize} bytes, so it wasn't read. Give a larger max_size: if you expect it, or use @download() to save it to a file.", ErrorTypes.Limit);
+
+        private static long MaxSize(CallContext c, Dictionary<string, object> options)
+        {
+            if (options.GetValueOrDefault("max_size") is not object given) return DefaultMaxResponseBytes;
+            double size = Values.ToNumber(given, "max_size");
+            if (size < 1 || size > int.MaxValue || size != Math.Truncate(size))
+                throw c.Error($"max_size must be a whole number of bytes from 1 to {int.MaxValue}.", ErrorTypes.Argument);
+            return (long)size;
+        }
+
+        private static ResponseValue SendRequest(CallContext c, Uri uri, HttpRequestMessage request, CancellationToken stop, long maxSize)
         {
             try
             {
-                using HttpResponseMessage response = Client.Value.SendAsync(request, stop).GetAwaiter().GetResult();
+                Guard(request, stop);
+                using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop).GetAwaiter().GetResult();
+                if (response.Content.Headers.ContentLength > maxSize) throw TooLarge(uri, maxSize);
+                try
+                {
+                    // Read into memory up to the limit, then both forms come from that one copy.
+                    response.Content.LoadIntoBufferAsync(maxSize).WaitAsync(stop).GetAwaiter().GetResult();
+                }
+                catch (HttpRequestException) when (!stop.IsCancellationRequested)
+                {
+                    throw TooLarge(uri, maxSize);
+                }
                 byte[] bytes = response.Content.ReadAsByteArrayAsync(stop).GetAwaiter().GetResult();
                 string text = response.Content.ReadAsStringAsync(stop).GetAwaiter().GetResult();
                 var responseHeaders = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);

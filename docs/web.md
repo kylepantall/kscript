@@ -56,6 +56,31 @@ For a development site in a container, add a Compose file and run `kscript serve
 
 An attribute that is exactly `{ value }` is left out when the value is `false` or `null`, so `checked="{$done}"` just works.
 
+### Values in links and scripts
+
+Escaping keeps a value inside its attribute, but a browser does more with some attributes than show them. So a few attributes have rules of their own.
+
+An address that starts with a value can't be a `javascript:` (or `vbscript:`) link. If someone gives `javascript:alert(1)` as their website, the link goes to `about:blank#blocked` instead of running it. This applies to `href`, `src`, `action`, `formaction` and the other attributes a browser follows. An address whose start you wrote yourself, such as `href="/people/{$p.id}"`, is left as it is:
+
+```html
+<a href="{$user.website}">Website</a>      <!--- javascript: becomes about:blank#blocked --->
+<a href="/people/{$p.id}">Profile</a>     <!--- a path on this site: nothing to check --->
+```
+
+An event handler such as `onclick`, and an iframe's `srcdoc`, can't hold `{ }` values at all, because the browser runs that text as code and a value could break out of its quotes. Put the value in a `data-` attribute for your script to read, or use a live handler such as `on-click`:
+
+```html
+<button data-id="{$note.id}" onclick="remove(this.dataset.id)">Remove</button>
+```
+
+A value in a `style` can set a value, not write CSS of its own. If it holds `;`, `{`, `}`, quotes, a comment or an escape, or loads something with `url(`, it is left out, so `color: { $colour }` can't become `color: red; background: url(https://evil.example/track)`. Numbers, colours, `rgb(...)`, `calc(...)` and `var(...)` are kept. A whole style the page works out, `style="{ $css }"`, may hold several declarations but is left out if it loads anything:
+
+```html
+<div style="color: {$theme.accent}; width: {$percent}%">…</div>   <!--- a value that tries to add CSS is left out --->
+```
+
+`{! value }` is your word that a value is safe as written, so it skips the address and style checks too.
+
 Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
 ### Comments
@@ -168,6 +193,15 @@ This page was written in Markdown.
 
 Markdown is read the way GitHub reads it. Headings get GitHub's ids, so `## 1. About us` is `#1-about-us` and `## Änderungen` is `#änderungen`. A bare address such as hello@example.com becomes a `mailto:` link, as a bare `https://` address becomes a link.
 
+`@markdown(text)` is for text someone else wrote, such as a comment or a post. Raw HTML in it is shown as text, `{attributes}` are not read, and a `javascript:` link goes nowhere, so a visitor can't add a script to your page. For Markdown you wrote yourself and want HTML in, say so with `html`:
+
+```kscript
+$comment = @markdown($request.form.body)          // <script> shows as text
+$intro = @markdown(@read_text('intro.md'), html)  // your own file: its HTML is kept
+```
+
+Write either one with `{! $comment.html }`. `.md` pages and `@read_markdown()` read your own files, so they keep their HTML.
+
 ### Highlighting code
 
 `->highlight()` turns code into HTML for a `<pre>`, coloured the way the editor colours it. It reads the code with the same TextMate grammars as the VS Code extension, the engine Shiki is built on, so a page shows exactly what you see in VS Code. You don't need Node or any page JavaScript: the HTML comes from the server.
@@ -230,7 +264,7 @@ A status is from 100 to 999, and header values are plain ASCII without line brea
 
 The file a URL serves comes from its path. `/people` serves `people.html`, `people.md` or `people/index.html`. A folder or file name in brackets matches any value, so `/people/42` can match `people/[id].html`, where the value is `$request.params.id`.
 
-Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
+Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. Nor is what a project is built and run with: `Dockerfile`, `Makefile`, `package.json`, `package-lock.json`, `node_modules`, `README.md`, databases (`.sqlite`, `.sqlite3`, `.db`) and `.log` files. A file of one of those kinds that is meant to be downloaded goes in the public folder (`serve.public`), which is served as it is. An address with a backslash or an empty part (`/\example.com`, `//example.com`) names no page and no route, because browsers read those as another site's address. A symbolic link is followed to where it really leads: a link inside the site folder to a file or folder outside it, or to one of the parts above, is not served, and pages and routes can't read or write through it either. A link to another part of the site works as usual. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
 
 Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
 

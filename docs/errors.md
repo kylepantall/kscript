@@ -99,6 +99,16 @@ $rows = @sql($query)                              // warning: nothing left to se
 $rows = @sql("select * from users where id = {$id}")   // right: {$id} is a parameter
 ```
 
+SQL joined with `+` warns too, written in the call or built up in a variable first. Whoever controls a joined value can change the query (SQL injection):
+
+```kscript wrong KS2005
+import KScript.Data
+
+$email = 'ada@example.com'
+$rows = @sql('select * from users where email = ' + $email)   // warning: pasted in
+$rows = @sql("select * from users where email = {$email}")    // right: {$email} is a parameter
+```
+
 ## KS2006
 
 **A fn is printed instead of called.** Printing a fn, or filling one into text, shows its own code, because nothing calls it. This mostly happens with a pipe: a fn's body runs to the end of the line, so `|> call(...)` after it becomes part of the body. Put the fn in brackets so the call is made on it. The quick fix does that.
@@ -395,7 +405,7 @@ The KS6xxx codes come in two kinds.
 
 ## KS6009
 
-**Text written as a bare word.** An error in a `.kscript` file. In an argument list, quotes make text and everything else is code, so text goes in quotes: `Section(title: "Results")`, `Document(to: 'paper.pdf')`. A bare word is a name: a variable to fill (`to: answer`), a function, a type or one of a fixed set of words (`align: right`). `kscript check --fix` adds the quotes.
+**Text written as a bare word.** An error in a `.kscript` file. In an argument list, quotes make text and everything else is code, so text goes in quotes: `Section(title: 'Results')`, `Document(to: 'paper.pdf')`. A bare word is a name: a variable to fill (`to: answer`), a function, a type or one of a fixed set of words (`align: right`). `kscript check --fix` adds the quotes.
 
 ## KS6010
 

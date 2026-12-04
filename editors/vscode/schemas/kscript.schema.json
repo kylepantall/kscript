@@ -191,6 +191,7 @@
           }
         },
         "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Response headers sent with everything the server answers (pages, files, routes and sign-in) unless a response sets the header itself, such as {\"X-Frame-Options\": \"DENY\"}. {client_origins} in a value is the origins of the sign-in provider's apps." },
+        "body_limit": { "type": ["integer", "string"], "default": "1MB", "description": "The most bytes a request's body may be when it carries no files (a form post, JSON or plain text): a number of bytes, or text such as \"4MB\". A bigger request is answered 413." },
         "upload_limit": { "type": ["integer", "string"], "default": "8MB", "description": "The most bytes of files one request may upload ($request.files and live uploads): a number of bytes, or text such as \"20MB\"." },
         "cors": {
           "type": "object",
@@ -251,7 +252,8 @@
                   "access_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long an access token works." },
                   "id_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long an ID token is valid." },
                   "interaction_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long a sign-in step waits." },
-                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." }
+                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." },
+                  "auth_limit": { "type": "integer", "minimum": 0, "default": 60, "description": "How many requests a minute one address may make to /auth. 0 turns the limit off." }
                   }
                 }
               ]
@@ -261,6 +263,22 @@
             "guest_cookie": { "type": "string", "default": "ks_guest", "description": "The guest id cookie's name." },
             "adopt_guest": { "type": "boolean", "default": false, "description": "Moves a guest's rows of Ownable models to their account when they sign in." }
           }
+        },
+        "outbound": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Which addresses code answering a request may call with @api and @download. Addresses inside the server's network (localhost, 10.x, 172.16-31.x, 192.168.x, 169.254.x where clouds keep their metadata) are refused, so a route that fetches an address a visitor gave can't reach the server's own services.",
+          "properties": {
+            "allow": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Hosts inside the server's network that the app may call anyway, such as \"localhost\" or \"search.internal\"." }
+          }
+        },
+        "timeout": {
+          "description": "How many seconds one request may run before kscript serve stops it and answers 503, so slow requests can't pile up and hold the server. false means no limit.",
+          "default": 30,
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0, "maximum": 86400 },
+            { "const": false }
+          ]
         },
         "throttle": {
           "type": "object",
@@ -273,15 +291,14 @@
           }
         },
         "openapi": {
-          "description": "The OpenAPI 3.1 document made from the routes. kscript serve answers /_openapi.json, /_openapi.yaml and the /_api page; kscript openapi writes it. false turns the served copies off.",
-          "default": true,
+          "description": "The OpenAPI 3.1 document made from the routes. kscript serve answers /_openapi.json, /_openapi.yaml and the /_api page, except in production unless this is true; kscript openapi writes it. false turns the served copies off everywhere.",
           "oneOf": [
             { "type": "boolean" },
             {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "enabled": { "type": "boolean", "default": true, "description": "false stops kscript serve answering /_openapi.json, /_openapi.yaml and /_api." },
+                "enabled": { "type": "boolean", "description": "true serves /_openapi.json, /_openapi.yaml and /_api in production too; false stops kscript serve answering them anywhere. Not set: on except in production." },
                 "title": { "type": "string", "description": "info.title. Defaults to the project's name." },
                 "version": { "type": "string", "description": "info.version. Defaults to app.version, then 1.0.0." },
                 "description": { "type": "string", "description": "info.description." },

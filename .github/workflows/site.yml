@@ -75,6 +75,14 @@ jobs:
             echo "ok $path"
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
+          # What nginx serves itself sends the safety headers, on errors too.
+          for path in /docs/ /docs/latest/nope /v/nope; do
+            curl -s -o /dev/null -D - "http://localhost:8080$path" | grep -qi '^X-Content-Type-Options: nosniff' || { echo "no nosniff on $path"; exit 1; }
+          done
+          # ... and is rate limited per visitor.
+          codes=$(for i in $(seq 1 150); do curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 203.0.113.9' http://localhost:8080/v/nope; done)
+          echo "$codes" | grep -q '^429$' || { echo "no 429 after 150 quick requests"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.10' http://localhost:8080/v/nope)" = 404
 
       # The homepage pictures, windows and text are placed by hand in
       # site/_data/site.json; check none of them runs off the page at common
@@ -92,7 +100,8 @@ jobs:
   deploy:
     if: github.event_name != 'pull_request'
     runs-on: ${{ vars.DEPLOY_RUNNER && fromJSON(vars.DEPLOY_RUNNER) || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # A release's first translation of the docs is about 2,800 requests; later ones reuse the cache.
+    timeout-minutes: 180
     env:
       IMAGE: ghcr.io/${{ github.repository }}-site:${{ github.sha }}
       WEB_IMAGE: ghcr.io/${{ github.repository }}-web:${{ github.sha }}
@@ -178,17 +187,40 @@ jobs:
       - uses: actions/setup-node@v5
         if: env.DOCS != ''
         with: { node-version: 22 }
+      # What an earlier run translated before it was stopped, if it was.
+      - name: Restore unfinished translations
+        if: env.DOCS != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: partial-translations.json
+          key: docs-translations-${{ github.run_id }}
+          restore-keys: docs-translations-
+
       - name: Translate the docs
         if: env.DOCS != ''
+        timeout-minutes: 150
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           curl -fsS https://kscript.orimovo.co.uk/docs/latest/translations.json -o docs-translations.json || echo '{}' > docs-translations.json
+          if [ -s partial-translations.json ]; then
+            node -e 'const f=require("fs"),r=(p)=>JSON.parse(f.readFileSync(p,"utf8"));f.writeFileSync("docs-translations.json",JSON.stringify({...r("docs-translations.json"),...r("partial-translations.json")}))'
+          fi
           (cd site/_tools && npm ci --silent)
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
           node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache docs-translations.json \
-            --product KScript --json-script assets/search.js:t,s,d --lang-menu
+            --product KScript --json-script assets/search.js:t,s,d --lang-menu --parallel 24
           cp docs-translations.json "$DOCS/translations.json"
+
+      # Keep what was translated even when the step is stopped, so a re-run carries on from it.
+      - name: Save unfinished translations
+        if: always() && env.DOCS != ''
+        run: '[ -s docs-translations.json ] && cp docs-translations.json partial-translations.json || true'
+      - if: always() && env.DOCS != ''
+        uses: actions/cache/save@v4
+        with:
+          path: partial-translations.json
+          key: docs-translations-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Publish the docs
         if: env.DOCS != ''

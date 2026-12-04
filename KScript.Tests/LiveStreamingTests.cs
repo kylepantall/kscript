@@ -148,7 +148,7 @@ public sealed class LiveStreamingTests
     private static async Task ServeAsync(string view, Func<HttpClient, CancellationToken, Task> test)
     {
         using var site = new TempSite(
-            ("kscript.json", """{"http":{"auth":{"folder":"_private"}}}"""),
+            ("kscript.json", """{"http":{"auth":{"folder":"_private"},"outbound":{"allow":["localhost"]}}}"""),
             ("routes.kscript", """
                 import KScript.Http
                 import KScript.Auth

@@ -1061,6 +1061,9 @@ namespace KScript.Runtime
         /// <summary>The longest text 'ab' * n makes.</summary>
         private const int MaxRepeatedLength = 100_000_000;
 
+        /// <summary>The most items a list made with + may hold, so a few doublings can't fill the memory.</summary>
+        private const int MaxJoinedItems = 50_000_000;
+
         private object HandleCompare(BinaryNode bin, object other, CommandCallNode word, EvalContext ctx)
         {
             if (Values.Unwrap(other) is not HandleName) throw Fail(word, ctx, $"Unknown command @{word.Name}(). An @name without a function is a handle only next to a handle, such as $user.handle == @{word.Name}.", ErrorTypes.Name);
@@ -1109,7 +1112,11 @@ namespace KScript.Runtime
                 case "+":
                     if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
                     if (a is double x && b is double y) return x + y;
-                    if (a is List<object> la && b is List<object> lb) return la.Concat(lb).ToList();
+                    if (a is List<object> la && b is List<object> lb)
+                    {
+                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{where}.", ErrorTypes.Limit);
+                        return la.Concat(lb).ToList();
+                    }
                     // $mine + $yours: every item of both sets, each once. The right side may be a list.
                     if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
                         : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
@@ -1120,7 +1127,13 @@ namespace KScript.Runtime
                         foreach (var kv in mb) merged[kv.Key] = kv.Value;
                         return merged;
                     }
-                    if (a is string || b is string) return Values.ToStr(a) + Values.ToStr(b);
+                    if (a is string || b is string)
+                    {
+                        string left = Values.ToStr(a), right = Values.ToStr(b);
+                        // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
+                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{where}.", ErrorTypes.Limit);
+                        return left + right;
+                    }
                     // A duration moved the date already (the duration type's operators); nothing else does.
                     if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return WholeNumbers.Apply("+", a, b, $"'+'{Where(node, ctx)}");

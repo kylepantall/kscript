@@ -259,6 +259,11 @@ namespace KScript.Auth
                     ?? throw new KScriptException("@oidc_subscriptions() needs the user, a map with its fields.", ErrorTypes.Argument)),
                     c.Bool(1, false) || Values.Truthy(c.Named.GetValueOrDefault("blocking_only"))),
                 "<let name=\"held\" value=\"@oidc_subscriptions(@user(), blocking_only: true)->filter(fn(app) => $app.blocks)\" />");
+            p.Command("oidc_data_exports", "user",
+                "Asks each app with a data_export_uri for a copy of what it holds about the user, all at once, for their data download: one map per app with client_id, client_name, included (false when the app couldn't be asked within 30 seconds or didn't answer with a JSON object) and data, the object it answered with.",
+                KType.List, c => Provider(c).DataExports(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                    ?? throw new KScriptException("@oidc_data_exports() needs the user, a map with its fields.", ErrorTypes.Argument))),
+                "<let name=\"apps\" value=\"@oidc_data_exports(@user())\" />");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");

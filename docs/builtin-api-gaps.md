@@ -22,7 +22,7 @@ This document tracks the built-in API work and the contracts that guided it. The
 
 Return structured route records for the current project. A page can filter these records for navigation, and a test can assert that a path is registered.
 
-```text
+```kscript planned
 $pages = @routes(kind: page)
 $post = $pages->find(fn(entry) => $entry.path == '/posts/{slug}')
 echo $post.parameters                  // ['slug']
@@ -53,8 +53,8 @@ A named route has a stable identifier such as `home`, used by `@route('home')`. 
 
 Add an optional `label_key` to the route declaration. Resolve it through the existing translation catalog when listing or presenting routes.
 
-```text
-Get(path: "/", view: "home.html", name: "home", label_key: "routes.home")
+```kscript planned
+Get(path: '/', view: 'home.html', name: 'home', label_key: 'routes.home')
 ```
 
 | Translation file | Entry |
@@ -75,7 +75,7 @@ A route can optionally carry app-specific data for navigation, breadcrumbs, or s
 
 Define the type once in `types/navigation-data.kscript`.
 
-```text
+```kscript
 type NavigationData {
   order: int
   icon: string
@@ -84,13 +84,13 @@ type NavigationData {
 
 Import it into the route file and pass a record constructed from it to the `data:` argument. The constructor gives the editor the exact fields and types at the call site.
 
-```text
+```kscript planned
 import KScript.Http
 import "../types/navigation-data.kscript"
 
 Routes {
   Get(
-    path: "/home",
+    path: '/home',
     name: 'home',
     view: 'home.html',
     label_key: 'routes.home',

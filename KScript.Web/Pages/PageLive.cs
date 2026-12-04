@@ -42,7 +42,10 @@ namespace KScript.Pages
     /// <summary>Signing, handler numbering and the browser runtime for &lt;live&gt; blocks.</summary>
     public static class PageLive
     {
-        private static byte[] _key => KScript.Runtime.AppSecret.Key;
+        // A key of its own, made from the app's secret, so a live signature can never stand in for another purpose's.
+        private static readonly Lazy<byte[]> LiveKey = new Lazy<byte[]>(() => KScript.Runtime.AppSecret.For("live"));
+
+        private static byte[] _key => LiveKey.Value;
 
         public static string Sign(Dictionary<string, object> values, string scope = null)
         {

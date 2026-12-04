@@ -213,6 +213,9 @@ namespace KScript.Projects
                                 default: config.Warnings.Add(SettingsSections.HttpCors.Unknown(c.Name)); break;
                             }
                         }
+                        // A browser sends cookies with any site's request then, so every site could act as whoever is signed in.
+                        if (http.CorsCredentials && http.CorsOrigins.Contains("*"))
+                            config.Errors.Add("http.cors.credentials is true while http.cors.origins allows every site (\"*\"), so any website could make requests as the person signed in. List the sites that may, such as \"origins\": [\"https://app.example.com\"].");
                         break;
                     case "auth":
                         if (!Object(p.Value, "http.auth", config)) break;
@@ -260,6 +263,24 @@ namespace KScript.Projects
                             else if (x.Name == "header" && !string.IsNullOrEmpty(text)) http.ProxyHeader = text;
                             else config.Warnings.Add($"http.proxy.{x.Name} isn't a setting. The settings are secret_env and header, both text.");
                         }
+                        break;
+                    case "outbound":
+                        if (!Object(p.Value, "http.outbound", config)) break;
+                        foreach (var o in p.Value.EnumerateObject())
+                        {
+                            if (o.Name == "allow") http.OutboundAllow = Strings(o.Value, "http.outbound.allow", config) ?? http.OutboundAllow;
+                            else config.Warnings.Add(SettingsSections.HttpOutbound.Unknown(o.Name));
+                        }
+                        break;
+                    case "timeout":
+                        if (p.Value.ValueKind == JsonValueKind.False) http.Timeout = null;
+                        else if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetDouble(out double seconds) && seconds > 0 && seconds <= 86400)
+                            http.Timeout = TimeSpan.FromSeconds(seconds);
+                        else config.Warnings.Add("http.timeout should be a number of seconds from 1 to 86400 (such as 120), or false for no limit.");
+                        break;
+                    case "body_limit":
+                        if (Bytes(p.Value) is long bodyLimit) http.BodyLimit = bodyLimit;
+                        else config.Warnings.Add("http.body_limit should be a number of bytes, or text such as \"1MB\" or \"500KB\".");
                         break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
@@ -408,6 +429,10 @@ namespace KScript.Projects
                     case "id_token_lifetime": provider.IdTokenLifetime = Duration(p.Value, field, config) ?? provider.IdTokenLifetime; break;
                     case "interaction_lifetime": provider.InteractionLifetime = Duration(p.Value, field, config) ?? provider.InteractionLifetime; break;
                     case "grant_lifetime": provider.GrantLifetime = Duration(p.Value, field, config) ?? provider.GrantLifetime; break;
+                    case "auth_limit":
+                        if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out int authLimit) && authLimit >= 0) provider.AuthLimit = authLimit;
+                        else config.Warnings.Add($"{field} should be how many requests a minute one address may make to /auth, such as 60, or 0 for no limit.");
+                        break;
                     case "ui_locales":
                         if (p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String))
                             provider.UiLocales = p.Value.EnumerateArray().Select(v => v.GetString()).ToList();
@@ -420,7 +445,7 @@ namespace KScript.Projects
                         else config.Warnings.Add($"{field} should map each scope but openid to the user fields it gives, such as {{\"profile\": [\"name\"]}}.");
                         break;
                     default:
-                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, keys_env, clients, interaction, logout_page, logged_out_page, error_page, subject, scopes, ui_locales and the *_lifetime ones.");
+                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, keys_env, clients, interaction, logout_page, logged_out_page, error_page, subject, scopes, ui_locales, auth_limit and the *_lifetime ones.");
                         break;
                 }
             }

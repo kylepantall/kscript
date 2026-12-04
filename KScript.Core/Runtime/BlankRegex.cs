@@ -19,7 +19,7 @@ namespace KScript.Runtime
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Regex, Regex> Cache = new();
 
         public static Regex Rewrite(Regex regex) =>
-            Cache.GetValue(regex, r => new Regex(RewritePattern(r.ToString(), (r.Options & RegexOptions.IgnorePatternWhitespace) != 0), r.Options));
+            Cache.GetValue(regex, r => new Regex(RewritePattern(r.ToString(), (r.Options & RegexOptions.IgnorePatternWhitespace) != 0), r.Options, r.MatchTimeout));
 
         internal static string RewritePattern(string pattern, bool spaced)
         {

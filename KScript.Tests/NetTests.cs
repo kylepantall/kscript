@@ -20,6 +20,7 @@ public sealed class NetTests : IDisposable
             "/missing" => (404, "nope", "text/plain"),
             "/slow" => Slow(),
             "/file.txt" => (200, "file body", "text/plain"),
+            "/big" => (200, new string('x', 5000), "text/plain"),
             _ => (200, "hello", null),
         });
     }
@@ -237,6 +238,26 @@ public sealed class NetTests : IDisposable
         Assert.Contains("isn't an http:// or https:// address", Fails("<do>@download('file:///etc/passwd', 'x.txt')</do>").Message);
         Assert.Contains("can't change files", Fails($"<do>@download('{server.Url}/file.txt', 'y.txt')</do>", h => h.CanWriteFiles = false).Message);
         Assert.Contains("is outside", Fails($"<do>@download('{server.Url}/file.txt', '../y.txt')</do>", h => h.FileRoot = dir).Message);
+    }
+
+    [Fact]
+    public void A_response_larger_than_max_size_is_not_read()
+    {
+        var big = Fails($"<do>@api('{server.Url}/big', options: {{ max_size: 1000 }})</do>");
+        Assert.Equal("Limit", big.Type);
+        Assert.Contains("is larger than 1000 bytes", big.Message);
+        Assert.Equal("5000", Run($"<echo>{{ @api('{server.Url}/big', options: {{ max_size: 5000 }}).text->count() }}</echo>").Trim());
+        Assert.Contains("max_size must be a whole number", Fails($"<do>@api('{server.Url}/big', options: {{ max_size: 0 }})</do>").Message);
+    }
+
+    [Fact]
+    public void A_download_that_takes_too_long_stops_and_leaves_no_file()
+    {
+        var slow = Fails($"<do>@download('{server.Url}/slow', 'slow.txt', timeout: 200ms)</do>");
+        Assert.Equal("Timeout", slow.Type);
+        Assert.Contains("didn't finish downloading within 0.2 seconds", slow.Message);
+        Assert.False(File.Exists(Path.Combine(dir, "slow.txt")));
+        Assert.False(File.Exists(Path.Combine(dir, "slow.txt.download")));
     }
 
     [Fact]

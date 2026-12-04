@@ -1,7 +1,5 @@
 using KScript.Runtime;
 using System.Globalization;
-using System.Net.Http.Headers;
-using System.Text;
 
 namespace KScript.Auth.Provider
 {
@@ -15,19 +13,11 @@ namespace KScript.Auth.Provider
         private const int MaxSubscriptions = 20, MaxAnswerBytes = 64 * 1024;
 
         /// <summary>Tests replace it: posts a question and gives the status code and body, or throws.</summary>
-        internal static Func<string, string, (int Status, string Body)> AskApp = Ask;
+        internal static Func<string, string, (int Status, string Body)> AskApp = (uri, query) =>
+            Post(uri, query, TimeSpan.FromSeconds(5), MaxAnswerBytes);
 
         /// <summary>The signed question for one app about one account.</summary>
-        public string SignSubscriptionsQuery(string clientId, string subject)
-        {
-            double now = Math.Floor(Now());
-            var claims = new Dictionary<string, object>
-            {
-                ["iss"] = Issuer, ["aud"] = clientId, ["iat"] = now, ["exp"] = now + 60, ["jti"] = NewId(16),
-                ["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = Issuer, ["sub"] = subject },
-            };
-            return Jose.Sign(keys[0], new Dictionary<string, object> { ["typ"] = SubscriptionsQueryType }, claims);
-        }
+        public string SignSubscriptionsQuery(string clientId, string subject) => SignQuery(SubscriptionsQueryType, clientId, subject);
 
         /// <summary>
         /// Asks every app with a subscriptions_uri at once (only those with block_deletion_with_subscriptions when
@@ -91,20 +81,5 @@ namespace KScript.Auth.Provider
 
         private static string Text(Dictionary<string, object> map, string field, int max) =>
             map.GetValueOrDefault(field) is string s && s.Trim() is { Length: > 0 } t ? (t.Length > max ? t[..max] : t) : null;
-
-        private static (int, string) Ask(string uri, string query)
-        {
-            using var content = new StringContent(query, Encoding.ASCII);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/jwt");
-            using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
-            request.Headers.Accept.ParseAdd("application/json");
-            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            using var response = Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).GetAwaiter().GetResult();
-            using var stream = response.Content.ReadAsStream(cancel.Token);
-            var buffer = new byte[MaxAnswerBytes + 1];
-            int read = 0, n;
-            while (read < buffer.Length && (n = stream.ReadAsync(buffer.AsMemory(read), cancel.Token).AsTask().GetAwaiter().GetResult()) > 0) read += n;
-            return ((int)response.StatusCode, read > MaxAnswerBytes ? null : Encoding.UTF8.GetString(buffer, 0, read));
-        }
     }
 }

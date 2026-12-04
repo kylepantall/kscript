@@ -273,6 +273,8 @@ KScript then answers these addresses itself:
 | `/token/revocation` | Where an app gives a token back. |
 | `/session/end` | Where an app sends the browser to sign out. |
 
+One address may make 60 requests a minute to `/auth` and its steps, counted together; past that it gets a 429 with `Retry-After`. `auth_limit` changes the number, and `0` turns the limit off. Like `throttle`, it counts the visitor's own address when `http.proxy` is set, and an IPv6 visitor by their /64.
+
 Tokens are signed with ES256. The keys come from an environment variable, `OIDC_KEYS` by default: a JWKS of private EC P-256 keys. `kscript make provider-keys` prints a new one. The first key signs; all are published, so to change keys add the new one first, wait a day, then move it to the front and later remove the old one. Never put the keys in a file in the project.
 
 ID tokens carry `sub`, `amr`, the `nonce`, and the fields each granted scope gives: `profile` gives `name` unless `scopes` says otherwise (`{"profile": ["name", "picture"]}`). `sub` is the user's `id` unless `subject` names another field; whichever it is must never change or be reused. There are no refresh tokens: an access token lasts ten minutes and an ID token an hour, and the app signs in again (usually without the person seeing anything) when it needs to.
@@ -332,6 +334,18 @@ A grant belongs to the person, not to one browser: agreeing once counts on every
 When an account is deleted, call `@oidc_account_deleted($user)`. Each app with an `account_deletion_uri` is sent a signed Security Event Token (RFC 8417, pushed as RFC 8935 says) with the `account-purged` event and the user's `sub`, retried after a minute, five minutes, half an hour and so on up to a day, until it answers with 2xx.
 
 Before deleting, an app can say which subscriptions the person has with it. Give it a `subscriptions_uri` in `clients.json`, and `@oidc_subscriptions($user)` asks every such app at once: it POSTs a JWT (`typ` `subscriptions-query+jwt`, signed with the ID token key, naming the person in `sub_id` and lasting a minute) as `application/jwt`, and the app answers `{"subscriptions": [{"name", "store", "renews", "ends_at", "manage_url"}]}`. You get one map per app: `client_id`, `client_name`, `checked` (false when it couldn't be asked within five seconds or answered with something else) and its `subscriptions`. An app with `"block_deletion_with_subscriptions": true` also says `blocks` while one of them still renews; ask again with `blocking_only: true` just before deleting, since one can start after the page was drawn. An app that couldn't be asked never blocks.
+
+To let someone download their data, an app can hand over its own copy. Give it a `data_export_uri`, and `@oidc_data_exports($user)` asks every such app at once, the same way: a JWT with `typ` `data-export-query+jwt`, lasting a minute. The app answers with a JSON object of what it holds about that person (`{}` when it doesn't know them). You get one map per app: `client_id`, `client_name`, `included` (false when it couldn't be asked within 30 seconds, answered with more than 25 MB or with something that isn't an object) and `data`. Put it all in one file:
+
+```kscript
+fn download() {
+  $apps = @oidc_data_exports(@user())
+  return @response({
+    apps: $apps->filter(fn(a) => $a.included)->map(fn(a) => { app: $a.client_name, data: $a.data }),
+    not_included: $apps->filter(fn(a) => not $a.included)->map(.client_name),
+  })->with_header('Content-Disposition', 'attachment; filename="my-data.json"')
+}
+```
 
 ## Protecting routes
 
@@ -565,6 +579,8 @@ Scripts in the page send `@csrf_token()` as an `X-CSRF-Token` header instead. A 
 ## The session
 
 `$session` keeps values between requests for the same browser. It is kept on the server, and the browser only holds a random id in a cookie.
+
+A session that holds nothing yet is not kept anywhere. A visitor who only loads a page with a form or a live component gets the cookie and a CSRF token made from its id, and the server writes its first record when something is set in the session or someone signs in. So a crowd of visitors, or a script loading a page over and over, can't fill the session store. The id is signed with `KSCRIPT_SECRET`, and an id the app didn't make is not a session.
 
 ```kscript
 import KScript.Auth

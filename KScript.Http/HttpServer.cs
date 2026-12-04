@@ -19,11 +19,13 @@ namespace KScript.Http
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> before = null, Action<string> started = null, bool liveReload = false,
             bool production = false)
         {
-            var app = new HttpApp(siteFolder, project, log);
+            var app = new HttpApp(siteFolder, project, log) { Production = production };
             app.LoadStartupConfig();
             PageSite site = app.PageSite;
             // In production a visitor is not shown an error's message, file and line; the log has them.
             site.HideErrorDetails = production;
+            site.RequestTimeout = app.Settings.Timeout;
+            site.Outbound = new OutboundPolicy(app.Settings.OutboundAllow);
             site.RenderPage = app.RenderFilePage;
             if (app.HasRoutes)
             {
@@ -34,7 +36,7 @@ namespace KScript.Http
                     {
                         var cli = new KScript.Output.CliOutput(log);
                         cli.Info($"Routes: {table.Routes.Count} from {string.Join(", ", app.Files.Select(f => Path.GetFileName(f.Path)))} (kscript routes lists them).");
-                        if (app.Settings.OpenApi.Enabled) cli.Info("API docs: [/_api], made from the routes (/_openapi.json and /_openapi.yaml for tools).");
+                        if (app.ServesOpenApi) cli.Info("API docs: [/_api], made from the routes (/_openapi.json and /_openapi.yaml for tools).");
                     }
                 }
                 catch (KScriptException ex)

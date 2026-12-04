@@ -53,6 +53,12 @@ namespace KScript.Http
 
         public string SiteRoot { get; }
 
+        /// <summary>Served with --env production: the API docs are off unless http.openapi turns them on.</summary>
+        public bool Production { get; set; }
+
+        /// <summary>Whether /_openapi.json, /_openapi.yaml and /_api are answered.</summary>
+        public bool ServesOpenApi => Settings.OpenApi.ServedIn(Production);
+
         private readonly string projectRoot;
         private AuthApp auth;
 
@@ -72,7 +78,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, PublicRoot = Project?.PublicRoot };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, BodyLimit = Settings.BodyLimit, PublicRoot = Project?.PublicRoot };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));
@@ -241,7 +247,7 @@ namespace KScript.Http
             host.Items[AuthRequest.HostKey] = ctx.Auth;
             StartupConfig?.CopyTo(host);
             // Each request has its own interpreter, but scripts are parsed once for the whole server, and again only when they change.
-            return new Interpreter(host, options: new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 200, Scripts = KScript.Runtime.Dependencies.ScriptCache.Server });
+            return new Interpreter(host, options: new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 200, Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, Cancellation = RequestDeadline.TokenOr(default) });
         }
 
         private static void RunRouteFiles(RequestContext ctx, Interpreter interpreter)
@@ -299,12 +305,12 @@ namespace KScript.Http
                 return ErrorPage(ex);
             }
 
-            if (Settings.OpenApi.Enabled && OpenApiPage(path, table) is PageResult docs) return docs;
+            if (ServesOpenApi && OpenApiPage(path, table) is PageResult docs) return docs;
 
             bool live = PageServer.IsLiveRequest(request);
             if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
 
-            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit);
+            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
                 return ToPage(HttpResponse.Json(new Dictionary<string, object>
@@ -745,7 +751,7 @@ namespace KScript.Http
             return page;
         }
 
-        /// <summary>The paths of the OpenAPI document and its page, served while http.openapi is on.</summary>
+        /// <summary>The paths of the OpenAPI document and its page, served while <see cref="ServesOpenApi"/>.</summary>
         public static readonly string[] OpenApiPaths = { "/_openapi.json", "/_openapi.yaml", "/_api" };
 
         /// <summary>/_openapi.json, /_openapi.yaml or the /_api page; null for any other path.</summary>

@@ -33,6 +33,13 @@ namespace KScript.Auth
         private Dictionary<string, object> session;
         private List<string> aging = new List<string>();
         private bool dirty, sendCookie, clearCookie, started;
+
+        /// <summary>
+        /// True once the session has a record in the store. A session that holds nothing yet (a visitor who only
+        /// loaded a page with a form or a live block) has none: its id is signed, and its CSRF token is made from the
+        /// id, so the server keeps nothing for it until something is put in it.
+        /// </summary>
+        private bool kept;
         private bool tokenLoaded;
         private Dictionary<string, object> tokenUser;
         private Dictionary<string, object> freshUser;
@@ -117,6 +124,7 @@ namespace KScript.Auth
                 {
                     sessionId = id;
                     session = found;
+                    kept = true;
                     // Values flashed by the last request are seen by this one, then removed.
                     aging = Keys(found);
                     found[Flashed] = new List<object>();
@@ -125,6 +133,12 @@ namespace KScript.Auth
                 else if (found != null)
                 {
                     App.Sessions.Delete(AuthApp.KeyOf(id));
+                }
+                else if (AuthApp.IsSessionId(id))
+                {
+                    // An id this app made, with nothing kept under it: a session that holds nothing yet.
+                    sessionId = id;
+                    session = Empty(id, new Dictionary<string, object>(StringComparer.Ordinal));
                 }
                 // A cookie for a session that has ended is taken away.
                 if (session == null && id != null) clearCookie = true;
@@ -143,18 +157,23 @@ namespace KScript.Auth
         private void Start(Dictionary<string, object> data)
         {
             RequestHooks.RequireWritableCookies(Request);
-            if (sessionId != null) App.Sessions.Delete(AuthApp.KeyOf(sessionId));
-            sessionId = AuthApp.NewSecret();
-            session = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [Data] = data,
-                [Flashed] = new List<object>(),
-                [Csrf] = AuthApp.NewSecret(),
-                ["created_at"] = AuthApp.Stamp(),
-            };
-            dirty = sendCookie = started = true;
+            if (sessionId != null && kept) App.Sessions.Delete(AuthApp.KeyOf(sessionId));
+            sessionId = AuthApp.NewSessionId();
+            session = Empty(sessionId, data);
+            kept = false;
+            // Nothing is written for a session that holds nothing: its cookie is all there is of it.
+            dirty = data.Count > 0;
+            sendCookie = started = true;
             clearCookie = false;
         }
+
+        private static Dictionary<string, object> Empty(string id, Dictionary<string, object> data) => new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            [Data] = data,
+            [Flashed] = new List<object>(),
+            [Csrf] = AuthApp.CsrfFor(id),
+            ["created_at"] = AuthApp.Stamp(),
+        };
 
         private Dictionary<string, object> DataOf(Dictionary<string, object> s)
         {
@@ -233,6 +252,7 @@ namespace KScript.Auth
             Start(DataOf(old));
             foreach (string key in new[] { UserId, UserCopy, Remember, "stored", AuthTime, Methods }) if (old.TryGetValue(key, out object v)) session[key] = v;
             session[Flashed] = old[Flashed];
+            if (session.ContainsKey(UserId)) dirty = true;
         }
 
         internal string PasskeySessionKey(bool create) => Session(create) == null ? null : AuthApp.KeyOf(sessionId);
@@ -397,7 +417,7 @@ namespace KScript.Auth
             {
                 string id = AuthApp.Text(s.GetValueOrDefault(UserId));
                 if (everywhere && id != null) UserStore.Forget(App.Sessions, id);
-                App.Sessions.Delete(AuthApp.KeyOf(sessionId));
+                if (kept) App.Sessions.Delete(AuthApp.KeyOf(sessionId));
             }
             session = null;
             sessionId = null;
@@ -504,12 +524,14 @@ namespace KScript.Auth
                 bool remember = Values.Truthy(session.GetValueOrDefault(Remember));
                 double lifetime = remember ? App.Settings.Remember : App.Settings.Lifetime;
                 double now = AuthApp.Now();
-                // A session is saved when it changed, or now and then so it doesn't run out while it is used.
-                if (dirty || now - Number(session, Seen) >= 60)
+                // A session is saved when it changed, or now and then so it doesn't run out while it is used. One
+                // that holds nothing yet is not saved at all, so visitors who only look don't fill the store.
+                if (dirty || (kept && now - Number(session, Seen) >= 60))
                 {
                     session[Seen] = now;
                     session[Expires] = now + lifetime;
                     App.Sessions.Put(AuthApp.KeyOf(sessionId), session);
+                    kept = true;
                     App.Wrote();
                 }
                 if (sendCookie) cookies.Add(CookieHeader(sessionId, remember ? lifetime : null));

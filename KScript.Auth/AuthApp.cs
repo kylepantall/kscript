@@ -383,6 +383,31 @@ namespace KScript.Auth
         /// <summary>A new random secret, as URL-safe text: 32 bytes, 43 characters.</summary>
         public static string NewSecret() => Base64Url(RandomNumberGenerator.GetBytes(32));
 
+        /// <summary>
+        /// A new session id: a random secret, a dot, and its signature under the app's secret. The signature lets a
+        /// session that holds nothing live in its cookie alone: an id this app made is taken as an empty session,
+        /// and one it didn't make is not.
+        /// </summary>
+        public static string NewSessionId()
+        {
+            string secret = NewSecret();
+            return secret + "." + SessionSignature(secret);
+        }
+
+        /// <summary>True for an id <see cref="NewSessionId"/> made under this app's secret.</summary>
+        public static bool IsSessionId(string id)
+        {
+            int dot = id?.IndexOf('.') ?? -1;
+            return dot == 43 && SameSecret(id.Substring(dot + 1), SessionSignature(id.Substring(0, dot)));
+        }
+
+        private static string SessionSignature(string secret) =>
+            Base64Url(HMACSHA256.HashData(AppSecret.For("session"), Encoding.UTF8.GetBytes(secret)));
+
+        /// <summary>The CSRF token of a session that holds nothing yet, made from its id, so it needs no record.</summary>
+        public static string CsrfFor(string sessionId) =>
+            Base64Url(HMACSHA256.HashData(AppSecret.For("session_csrf"), Encoding.UTF8.GetBytes(sessionId)));
+
         /// <summary>The key a secret is kept under: its SHA-256, so a copy of the files can't be used to sign in.</summary>
         public static string KeyOf(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret ?? string.Empty))).ToLowerInvariant();
 

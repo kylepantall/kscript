@@ -61,6 +61,10 @@ namespace KScript.Language.Analysis
                     {
                         filledTexts.Add(assign.Name);
                     }
+                    else if (assign.Name != null && (assign.Operator == "+=" || JoinsText(assign.Value)))
+                    {
+                        joinedTexts.Add(assign.Name);
+                    }
                     AnalyzeExpr(assign.Value, region, scope, ExprContext.Value);
                     TypeShape shape = Infer(assign.Value, region);
                     AnalyzeAssignmentTarget(assign, region, scope);

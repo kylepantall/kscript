@@ -644,6 +644,20 @@ A key with no record gets `404` before the policy is asked.
 
 A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`) is a list of texts, so no value is lost. A typed field says which you want: `tags: string[]` takes the name sent once or many times and is always a list, while `tag: string` answers `422` when it is sent twice.
 
+### How big a request may be
+
+A body is held in memory while your code reads it, so the server takes only so much of one. A body with no files, such as a form post, JSON or plain text, may be 1 MiB; a bigger one is answered `413` before any of your code runs, and the rest of it is not read. `http.body_limit` in `kscript.json` changes that:
+
+```json
+{
+  "http": {
+    "body_limit": "4MB"
+  }
+}
+```
+
+A form that uploads files is counted another way: its files may be 8 MiB in all (`http.upload_limit`, see [Uploaded files](#uploaded-files)) and each of its text fields 1 MiB. Raise a limit only as far as the largest request you expect, because every request being read at the same moment can hold that much.
+
 ## Responses
 
 `@response()`, `@view()` and `@redirect()` give a response value, and middleware gets one back from `$next($request)`. You may read it and change it:
@@ -730,13 +744,16 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "views": "views",                           // where @view() looks first; never served
     "api_prefix": "/api",                       // the prefix of api.* files
     "write_files": true,                        // false: controllers and their live actions can only read files
-    "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },
+    "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },  // credentials needs listed origins
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
     "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
-    "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own
+    "body_limit": "1MB",                        // the most a body without files (a form, JSON, text) may be
+    "timeout": 30,                              // seconds a request may run before it gets a 503; false for no limit
+    "outbound": { "allow": ["search.internal"] },  // private hosts @api may call while answering a request
+    "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own; see below for the ones sent anyway
     "proxy": { "secret_env": "PROXY_SECRET", "header": "X-Proxy-Secret" },  // believe a reverse proxy's X-Forwarded-For
-    "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
+    "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or true / false
   }
 }
 ```
@@ -745,7 +762,15 @@ Every setting is also in the [kscript.json reference](/reference/settings).
 
 ### Headers on every response
 
-`headers` adds response headers to everything `kscript serve` answers: pages, files, routes, passkeys and the [sign-in provider](auth.md#signing-in-to-other-apps-openid-connect). A response that sets a header itself keeps its own. It is the place for a site's security headers:
+Every response `kscript serve` sends carries three headers without being asked, so a new site starts out safe:
+
+| Header | Value | What it does |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | The browser uses the type the server gave a file, and never guesses another. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites are told only this site's origin, not the page a visitor came from. |
+| `X-Frame-Options` | `SAMEORIGIN` | Other sites can't show this one in a frame. Left out when your `Content-Security-Policy` has `frame-ancestors`, which says the same thing more exactly. |
+
+`headers` adds response headers to everything `kscript serve` answers: pages, files, routes, passkeys and the [sign-in provider](auth.md#signing-in-to-other-apps-openid-connect). A response that sets a header itself keeps its own, and a header named here replaces the one above. An empty value sends none: `"X-Frame-Options": ""` lets any site frame this one. It is the place for a site's other security headers:
 
 ```json
 {
@@ -770,6 +795,30 @@ Behind a proxy such as Caddy or nginx, every request comes from the proxy, so ra
 ```
 
 A request carrying that secret is counted under the last address in its `X-Forwarded-For`, the one the proxy added; any other request under the address it came from, so nothing that reaches the server another way can pretend to be someone else. `throttle` counts an IPv6 visitor by their /64, since one machine can use any address in it.
+
+### Limits for a public server
+
+A few limits keep one request, or one visitor, from taking the server down or reaching what it shouldn't. They are on without being asked.
+
+**Each request has 30 seconds.** Whatever answers it, a page, a route or a live action, stops when the time runs out, even while it waits for `@api` or a database, and the visitor gets a 503. Slow requests then can't pile up and hold every thread. Give a route that really needs longer more time with `timeout`, in seconds, or `false` for no limit:
+
+```json
+{ "http": { "timeout": 120 } }
+```
+
+**Requests can't call the server's own network.** While answering a request, `@api` and `@download` refuse addresses inside this computer or its private network: `localhost`, `10.x`, `172.16.x` to `172.31.x`, `192.168.x`, and `169.254.169.254`, where cloud servers keep their keys. Without this, a route that fetches an address a visitor gives it (a link preview, a webhook tester) could be pointed at the database's admin page. Each address is checked as the connection opens, so a redirect or a name that points somewhere else by then is refused too. List the private hosts your app does call:
+
+```json
+{ "http": { "outbound": { "allow": ["localhost", "search.internal"] } } }
+```
+
+Scripts you run yourself, tests and queue workers can call anything.
+
+**`@api` reads at most 100 MB of an answer**, so a huge or endless response can't fill the memory: give `options: { max_size: ... }` to change it, or save a large file with `@download()`, which stops after 30 minutes unless you give it a `timeout:`.
+
+**CORS with cookies needs a list of sites.** `"credentials": true` with `"origins": ["*"]` (the default) would let any website make requests as the person signed in, so it is a settings error, and `kscript serve` won't start with it. List the sites that may.
+
+`kscript serve` also warns when it listens where other computers can reach it outside production, where visitors see each error's file and line, and when production runs without `KSCRIPT_SECRET`.
 
 ## API docs: OpenAPI
 
@@ -797,7 +846,11 @@ The document is OpenAPI 3.1, and each part comes from your code:
 | tags | The controller's import name (`people` for `people.show`). |
 | info | `http.openapi.title` and `version`, else the project's `name` and `app.version`. |
 
-Only the API routes (from `api.*` files) are included when there are any, otherwise every route. Set `http.openapi.routes` to `"all"` or `"api"` to choose. `"openapi": false` stops `kscript serve` answering `/_api`, `/_openapi.json` and `/_openapi.yaml`, for example on a public server, while `kscript openapi` still works.
+Only the API routes (from `api.*` files) are included when there are any, otherwise every route. Set `http.openapi.routes` to `"all"` or `"api"` to choose. In production (`kscript serve --env production`) `/_api`, `/_openapi.json` and `/_openapi.yaml` are off, because they list every route to anyone who asks. A public API that wants them there turns them on with `"openapi": true` (or `"enabled": true` in the object form). `"openapi": false` turns them off everywhere, including while you develop. `kscript openapi` always works.
+
+```json
+{ "http": { "openapi": true } }
+```
 
 To keep the document in your project, for example to commit it or hand it to a client generator, set `http.openapi.file`:
 

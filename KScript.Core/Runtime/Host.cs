@@ -129,6 +129,9 @@ namespace KScript.Runtime
             string root = FileRoot.EndsWith(Path.DirectorySeparatorChar) ? FileRoot : FileRoot + Path.DirectorySeparatorChar;
             if (fullPath != FileRoot && !fullPath.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 throw new KScriptException($"'{written ?? fullPath}' is outside {FileRootName}.", ErrorTypes.Permission);
+            // A link inside the folder that leads out of it (to /etc, say) doesn't make what it leads to part of it.
+            if (!RealPaths.IsInside(fullPath, FileRoot))
+                throw new KScriptException($"'{written ?? fullPath}' is a link to somewhere outside {FileRootName}.", ErrorTypes.Permission);
         }
 
         /// <summary>Throws if files can't be changed here.</summary>
