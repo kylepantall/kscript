@@ -343,7 +343,7 @@ namespace KScript.Auth
         /// <summary>A sign-in with a checked password: as <see cref="Login(object, bool)"/>, noting the password as how they signed in.</summary>
         public Dictionary<string, object> LoginPassword(object user, bool remember) => Login(user, remember, passkeyVerified: false, PasswordMethods);
 
-        internal Dictionary<string, object> LoginPasskey(string id) => Login(id, remember: false, passkeyVerified: true, PasskeyMethods);
+        internal Dictionary<string, object> LoginPasskey(string id) => Login(id, remember: App.Settings.PasskeyRemember, passkeyVerified: true, PasskeyMethods);
 
         /// <summary>When the session's user last proved who they are (signed in, or checked a passkey), in seconds since 1970; null when nobody is signed in.</summary>
         public double? SignedInAt => Session(create: false) is { } s && s.GetValueOrDefault(UserId) != null ? Number(s, AuthTime) is double t && t > 0 ? t : null : null;

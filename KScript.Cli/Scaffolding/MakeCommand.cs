@@ -123,6 +123,18 @@ namespace KScript.Scaffolding
                     return Fail(error, $"The folder '{root}' does not exist.");
                 }
 
+                if (string.Equals(type, "provider-keys", StringComparison.OrdinalIgnoreCase))
+                {
+                    const string usage = "kscript make provider-keys: prints a new signing key for http.auth.provider, a JWKS with one private EC P-256 key. Put it in the OIDC_KEYS environment variable (or the one keys_env names), never in a file in the project.";
+                    if (help || positional.Count != 1 || options.Count != 0)
+                    {
+                        if (help) { output.WriteLine(usage); return 0; }
+                        return Fail(error, usage);
+                    }
+                    output.WriteLine(KScript.Runtime.Jose.NewKeySet());
+                    return 0;
+                }
+
                 if (string.Equals(type, "docker", StringComparison.OrdinalIgnoreCase))
                 {
                     const string description = "Add Dockerfile, compose.yaml and .dockerignore for a Linux ARM64 or AMD64 web app.";

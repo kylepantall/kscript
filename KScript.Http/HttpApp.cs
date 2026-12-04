@@ -283,6 +283,8 @@ namespace KScript.Http
             string path = request.Path.Value ?? "/";
             if (path.StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
                 return await PasskeyEndpoints.HandleAsync(this, request);
+            if (ProviderEndpoints.Handles(this, path))
+                return await ProviderEndpoints.HandleAsync(this, request);
             if (!HasRoutes) return null;
             if (path.StartsWith("/_ks/", StringComparison.Ordinal)) return null;
 
@@ -312,6 +314,16 @@ namespace KScript.Http
             if (error != null) return error;
             map[RouteRequestFields.Ip.Name] = request.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "127.0.0.1";
             return Handle(map);
+        }
+
+        /// <summary>A page of the site drawn for the OpenID provider (its logout or error page), with the provider's values as variables.</summary>
+        internal PageResult RenderProviderPage(string file, Dictionary<string, object> request, Dictionary<string, object> values)
+        {
+            request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo("/" + file, Array.Empty<string>(), RouteCatalog.PageLabelKey(this, file));
+            var ctx = new RequestContext(this, request) { FilePage = true };
+            PageResult result = null;
+            OnBigStack(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
+            return result;
         }
 
         internal PageResult RenderFilePage(PageRoute route, Dictionary<string, object> request)
@@ -364,6 +376,8 @@ namespace KScript.Http
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
                 return PasskeyEndpoints.Handle(this, request);
+            if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
+                return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
             OnBigStack(() => result = HandleHere(request));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.

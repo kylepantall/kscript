@@ -217,9 +217,10 @@ namespace KScript.Auth
             Users = settings.Users != null
                 ? new ModelRecordStore(ModelStore.Load(AppFolders.TestHost ?? KScriptHost.ForText(new StringWriter()), root, settings.Users, "http.auth.users"), settings.PasskeySignup)
                 : new FileRecordStore(Path.Combine(data, "users"));
+            stateFolder = state;
             if (settings.Sessions == "database")
             {
-                var table = new KeyValueTable(root, AuthSettings.SessionsTable, settings.AutoCreate);
+                var table = sessionTable = new KeyValueTable(root, AuthSettings.SessionsTable, settings.AutoCreate);
                 Sessions = new DatabaseRecordStore(table, "sessions");
                 Tokens = new DatabaseRecordStore(table, "tokens");
                 Resets = new DatabaseRecordStore(table, "resets");
@@ -263,6 +264,20 @@ namespace KScript.Auth
         public RecordStore Challenges { get; }
         internal PasskeyStore PasskeyStore { get; }
 
+        private readonly string stateFolder;
+        private readonly KeyValueTable sessionTable;
+        private readonly ConcurrentDictionary<string, RecordStore> stores = new ConcurrentDictionary<string, RecordStore>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Another kind of short-lived record kept where the sessions are (a scope of kscript_sessions, a folder, or
+        /// memory), such as the sign-in provider's codes and tokens. Records with an <c>expires</c> time are swept
+        /// with the sessions.
+        /// </summary>
+        public RecordStore Store(string kind) => stores.GetOrAdd(kind, k =>
+            sessionTable != null ? new DatabaseRecordStore(sessionTable, k)
+            : Settings.Sessions == "memory" ? new MemoryRecordStore()
+            : new FileRecordStore(Path.Combine(stateFolder, k.Replace('_', '-'))));
+
         /// <summary>How many sessions and reset tokens are written between two sweeps of the ones that have run out.</summary>
         internal const int SweepEvery = 200;
 
@@ -282,7 +297,7 @@ namespace KScript.Auth
         {
             double now = Now();
             int removed = 0;
-            foreach (RecordStore store in new[] { Sessions, Resets, Challenges })
+            foreach (RecordStore store in new[] { Sessions, Resets, Challenges }.Concat(stores.Values))
             {
                 foreach (string key in store.All().Where(kv => kv.Value.GetValueOrDefault("expires") is double ends && ends <= now).Select(kv => kv.Key).ToList())
                 {
@@ -352,6 +367,12 @@ namespace KScript.Auth
             ["passkey_rp_id"] = s.PasskeyRpId,
             ["passkeys"] = s.Passkeys,
             ["confirm_within"] = s.ConfirmWithin,
+            ["passkey_remember"] = s.PasskeyRemember,
+            ["provider"] = s.Provider == null ? null : new Dictionary<string, object>
+            {
+                ["issuer"] = s.Provider.Issuer, ["keys_env"] = s.Provider.KeysEnv, ["clients"] = s.Provider.Clients,
+                ["interaction"] = s.Provider.Interaction, ["subject"] = s.Provider.Subject,
+            },
             ["guest_lifetime"] = s.GuestLifetime,
             ["guest_cookie"] = s.GuestCookie,
             ["adopt_guest"] = s.AdoptGuest,

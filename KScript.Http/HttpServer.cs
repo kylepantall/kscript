@@ -42,7 +42,10 @@ namespace KScript.Http
                     if (log != null) KScript.Runtime.ErrorReport.Write(log, "The routes have an error; requests get an error page until it is fixed.", ex);
                 }
             }
-            Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> routes = app.HasRoutes || app.Settings.Auth.PasskeyOrigin != null ? app.HandleAsync : null;
+            // A sign-in provider is set up now, so a missing key or a wrong clients file stops the server, not a sign-in.
+            if (app.Settings.Auth.Provider != null) ProviderEndpoints.Start(app, log, stop);
+            Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> routes =
+                app.HasRoutes || app.Settings.Auth.PasskeyOrigin != null || app.Settings.Auth.Provider != null ? app.HandleAsync : null;
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> handler = before == null ? routes : async request =>
                 await before(request) ?? (routes == null ? null : await routes(request));
             LocalApi.Install();

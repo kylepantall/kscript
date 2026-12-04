@@ -76,6 +76,12 @@ namespace KScript.Projects
         /// <summary>The relying party domain. Null uses the origin's host.</summary>
         public string PasskeyRpId { get; set; }
 
+        /// <summary>The app as an OpenID provider that other apps sign people in with. Null when it isn't one.</summary>
+        public ProviderSettings Provider { get; set; }
+
+        /// <summary>True makes a passkey sign-in last for http.auth.remember after the browser closes, as remember does for @login().</summary>
+        public bool PasskeyRemember { get; set; }
+
         /// <summary>Where passkeys are kept: file (a SQLite file in the app's data folder) or database (tables of the project's database).</summary>
         public string Passkeys { get; set; } = "file";
 
