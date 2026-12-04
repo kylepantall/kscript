@@ -554,7 +554,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .face-body strong { font-size: 18px; }
 .face-body .face-btn { margin: 6px 0; border-radius: 8px; background: #222B52; box-shadow: inset 0 0 0 1px var(--rim-2); }
 .face-body p { margin: 0; font-size: 14px; color: var(--ink-2); }
-.face-term { padding: 18px 20px; font: 14px/1.7 var(--mono); color: #E8EEFF; }
+.face-term { padding: 16px 18px; font: 12px/1.7 var(--mono); color: #E8EEFF; }
 .face-term p { margin: 0; }
 .face-term .step { padding-left: 2ch; color: var(--ink-2); }
 .face-term b { color: var(--mint); font-weight: 400; }

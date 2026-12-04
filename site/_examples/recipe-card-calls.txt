@@ -4,7 +4,7 @@ Window(title: 'Recipes') {
   RecipeCard(recipe: $pancakes, servings: 4)
 }
 
-RecipeCard(recipe: $pancakes, compact)
+RecipeCard(recipe: $pancakes, servings: 4)
 
 Document(title: 'Recipes', to: 'recipes.pdf') {
   RecipeCard(recipe: $pancakes)
