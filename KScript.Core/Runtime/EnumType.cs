@@ -17,6 +17,10 @@ namespace KScript.Runtime
 
         public string Name { get; }
 
+        /// <summary><c>Size.huge</c> when Size has no huge: the run and the check say this.</summary>
+        public static string NoMember(string type, string word, IReadOnlyCollection<string> words) =>
+            $"{type} has no '{word}'. Use one of: {string.Join(", ", words)}.";
+
         /// <summary>What a value of it is, to finish "must be ...": <c>a Status</c>, or for a derived type <c>one of Post's fields</c>.</summary>
         public string Noun { get => noun ?? "a " + Name; init => noun = value; }
 
