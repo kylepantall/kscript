@@ -115,6 +115,16 @@ namespace KScript.Language.Analysis
             {
                 return;
             }
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Set)
+            {
+                // A set's + and - take a set or a list: $colours - ['?'].
+                string other = TypeInference.OperandType(Infer(binary.Right, region));
+                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any))
+                {
+                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch, KScript.Runtime.SetValue.OperatorNeedsItems(op));
+                }
+                return;
+            }
             if (op == "+")
             {
                 CheckAddition(binary, region);

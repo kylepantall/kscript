@@ -984,6 +984,8 @@ namespace KScript.Language.Analysis
 
         private bool CheckTypeText(string text, TextSpan span, int offset, Scope scope = null)
         {
+            // set(of: string) is checked by its item type: set(of: Strnig) names the typo.
+            if (TypeText.SetItem(text) is string setItem) return CheckTypeText(setItem, span, offset, scope);
             CheckMoneyRates(text, span);
             CheckTypeArguments(text, span);
             string name = TypeBase(text);

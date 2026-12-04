@@ -196,6 +196,28 @@ namespace KScript.Syntax.Text
             return t.EndsWith("[]", StringComparison.Ordinal) ? t.Substring(0, t.Length - 2).TrimEnd() : null;
         }
 
+        /// <summary>
+        /// The item type of a set of one type, <c>string</c> for <c>set(of: string)</c>, or null when the type isn't
+        /// written so (a plain <c>set</c>, or a list of sets: <c>set(of: int)[]</c>). The runtime and the editor read
+        /// set types with it.
+        /// </summary>
+        public static string SetItem(string text)
+        {
+            if (Read(WithoutOptional(text)) is not { IsGroup: false, Head: "set", Suffixes.Count: 1 } t || t.Suffixes[0] == "[]") return null;
+            return SetItemInside(t.Suffixes[0].Substring(1, t.Suffixes[0].Length - 2));
+        }
+
+        /// <summary>The type after <c>of:</c> in the brackets of <c>set(of: string)</c>, or null when that isn't what they hold.</summary>
+        public static string SetItemInside(string inside)
+        {
+            string s = (inside ?? string.Empty).Trim();
+            if (!s.StartsWith("of", StringComparison.Ordinal)) return null;
+            s = s.Substring(2).TrimStart();
+            if (!s.StartsWith(":", StringComparison.Ordinal)) return null;
+            s = s.Substring(1).Trim();
+            return s.Length > 0 ? s : null;
+        }
+
         #endregion
     }
 }

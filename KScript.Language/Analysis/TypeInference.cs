@@ -118,6 +118,13 @@ namespace KScript.Language.Analysis
                 return new TypeShape("money");
             switch (node)
             {
+                case CastNode { TypeName: KType.Set } toSet:
+                {
+                    // $line->chars() as set: a set of what the list held.
+                    TypeShape items = Infer(toSet.Value, region);
+                    return new TypeShape(KType.Set) { Element = items.Type is KType.List or KType.Set ? items.Element : null };
+                }
+
                 case CastNode cast:
                     return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
 
@@ -329,6 +336,9 @@ namespace KScript.Language.Analysis
                         {
                             case "in":
                                 return new TypeShape(KType.Bool);
+                            case "+" or "-" when l.Type == KType.Set:
+                                // $mine + $yours and $colours - ['?'] are sets of the left side's items.
+                                return l.Declared ? new TypeShape(KType.Set) { Element = l.Element } : l;
                             case "+":
                                 if (l.Type == KType.String || r.Type == KType.String)
                                 {
@@ -527,6 +537,15 @@ namespace KScript.Language.Analysis
         /// </summary>
         public TypeShape TypeNamed(string text, int offset)
         {
+            // set(of: string): a set whose items have the item type's shape. A plain set's items could be anything.
+            if (TypeText.SetItem(text) is string setItem)
+            {
+                return TypeNamed(setItem, offset) is TypeShape item ? new TypeShape(KType.Set) { Element = item, Declared = true } : null;
+            }
+            if (TypeText.WithoutOptional((text ?? string.Empty).Trim()) == KType.Set)
+            {
+                return new TypeShape(KType.Set) { Declared = true };
+            }
             string t = TypeText.WithoutOptional(WithoutTypeArguments((text ?? string.Empty).Trim()));
             int depth = 0;
             while (TypeText.ItemOf(t) is string item)
@@ -542,6 +561,7 @@ namespace KScript.Language.Analysis
                 KType.Markdown or KType.Latex or KType.FormattedFile or KType.Document => new TypeShape(t.ToLowerInvariant()) { Declared = depth == 0 },
                 "bool" => new TypeShape(KType.Bool) { Declared = depth == 0 },
                 "list" => new TypeShape(KType.List),
+                "set" when t == KType.Set => new TypeShape(KType.Set) { Declared = depth == 0 },
                 "map" => new TypeShape(KType.Map),
                 "fn" => new TypeShape(KType.Fn),
                 "date" => new TypeShape(KType.Date),
@@ -838,6 +858,14 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            if (receiver.Type == KType.Set && catalog.GetMethods(name, KType.Set, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Set) is CallableInfo setMethod)
+            {
+                // A set's methods keep its items' shape: ->filter() and ->add() give the same kind of set, ->sort() a
+                // list of its items and ->find() one of them. ->map() makes new items, so only their set is known.
+                if (setMethod.ReturnType == KType.Set) return name == "map" ? new TypeShape(KType.Set) : receiver;
+                if (setMethod.ReturnType == KType.List) return new TypeShape(KType.List) { Element = receiver.Element };
+                if (setMethod.ReturnType == KType.Any && name is "find" or "max" or "min") return receiver.Element ?? TypeShape.Unknown;
+            }
             string type = ReceiverType(name, receiver);
             List<CallableInfo> methods = catalog.GetMethods(name, type, receiver.Facts).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             if (receiver == TypeShape.ExplicitAny)
