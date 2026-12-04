@@ -271,6 +271,8 @@ async function request(lang, pieces) {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     max_tokens: 16000,
+    // No thinking: translation doesn't need it, and it was most of the output tokens.
+    thinking: { type: 'disabled' },
     output_config: {
       effort: 'low',
       format: {
