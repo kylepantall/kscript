@@ -167,7 +167,7 @@ namespace KScript.Runtime
         /// locale(set: $code) in a &lt;do&gt;: a call that names a statement runs it, as the same line does in a .kscript
         /// file, unless the script has a function or value of that name (see <see cref="StatementElements"/>).
         /// </summary>
-        private MarkupElement StatementElement(ExprNode node, DecodedText text, Scope scope, Module module)
+        internal MarkupElement StatementElement(ExprNode node, DecodedText text, Scope scope, Module module)
         {
             if (node is not CallNode { Callee: IdentifierNode id } call || scope.Has(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
             return statementElements.GetValue(call, _ =>
@@ -464,7 +464,7 @@ namespace KScript.Runtime
 
         #region Evaluation
 
-        private KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
+        internal KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
         {
             return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(PointAt(node, null, ctx.Origin?.Value)), OffsetModule = ctx.Module };
         }
@@ -474,7 +474,7 @@ namespace KScript.Runtime
         /// (<c>@greet(whom: 'x')</c>), at the method or field (<c>'abc'->uper()</c>, <c>$user.name</c>), at a
         /// variable's name without its <c>$</c>, and otherwise at the start of the expression.
         /// </summary>
-        private static int PointAt(ExprNode node, KScriptException error, string text)
+        internal static int PointAt(ExprNode node, KScriptException error, string text)
         {
             IReadOnlyList<ArgumentNode> arguments = node switch
             {
@@ -514,7 +514,7 @@ namespace KScript.Runtime
             return Fail(divisor ?? node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
         }
 
-        private static string SourceOf(ExprNode node, EvalContext ctx)
+        internal static string SourceOf(ExprNode node, EvalContext ctx)
         {
             string text = ctx.Origin?.Value;
             if (text == null || node.Span.End > text.Length) return null;
@@ -548,7 +548,7 @@ namespace KScript.Runtime
             if (MoneyLiterals.TryRead(node, out string moneyName, out string money) && CanBeLiteral(moneyName, scope, ctx.Module))
                 return MoneyLiterals.Read(money);
             // my-post, api.corp.com, 1.4.2: words read as the type whose pattern fits them.
-            if (node is BinaryNode or MemberNode && CompoundLiteral(node, scope, ctx) is Func<object> compound) return compound();
+            if (node is BinaryNode or MemberNode && MayBeCompound(node) && CompoundLiteral(node, scope, ctx) is Func<object> compound) return compound();
             switch (node)
             {
                 case LiteralNode { FenceTag: not null } fence when StringBlock.ValueType(fence.FenceTag) == KType.Csv:
@@ -560,7 +560,7 @@ namespace KScript.Runtime
                 case LiteralNode lit:
                     return lit.Kind switch
                     {
-                        LiteralKind.Number => WholeNumbers.TryParseBig(lit.Value, out object big) ? big : double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
+                        LiteralKind.Number => lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big : double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
                         LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
                         LiteralKind.Bool => lit.Value == "true",
                         LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),
@@ -771,7 +771,7 @@ namespace KScript.Runtime
                 ? $"Can't read .{field} of null."
                 : $"Can't read .{field} of null in '{target}'. Use ?. if it may be missing: {target}?.{field}";
 
-        private static string Where(ExprNode node, EvalContext ctx)
+        internal static string Where(ExprNode node, EvalContext ctx)
         {
             string source = SourceOf(node, ctx);
             return string.IsNullOrEmpty(source) ? string.Empty : $" in '{source}'";
@@ -802,7 +802,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>The text of a call that reads it itself (@sql binds each { } as a parameter), as written; null for anything else.</summary>
-        private static string TextAsWritten(ExprNode node, string callName) =>
+        internal static string TextAsWritten(ExprNode node, string callName) =>
             callName != null && TemplateParser.KeepsText(callName) && node is LiteralNode { Kind: LiteralKind.String } text ? text.Value : null;
 
         private static bool CanBeLiteral(string word, Scope scope, Module module) =>
@@ -815,6 +815,21 @@ namespace KScript.Runtime
         /// or, when none fits, the unknown name error at its first name, so no part of it (api in api.corp.com) is read
         /// as a type on its own. Null when the node isn't such a word.
         /// </summary>
+        private static readonly object Compound = new object(), NotCompound = new object();
+
+        // Whether the node is shaped like a compound word (my-post, 1.4.2) at all: that much follows from the node
+        // alone, so it is worked out once, and the scope is only asked about the few that are.
+        internal static bool MayBeCompound(ExprNode node)
+        {
+            if (node.Memo == Compound) return true;
+            if (node.Memo == NotCompound) return false;
+            bool shaped = node is BinaryNode { Operator: "-" or "+" or "/" or "." } or MemberNode { NullSafe: false }
+                && IsRawWord(node, "word", null, null)
+                && (node is BinaryNode { Operator: "." } || node.DescendantsAndSelf().OfType<IdentifierNode>().Any());
+            node.Memo = shaped ? Compound : NotCompound;
+            return shaped;
+        }
+
         private Func<object> CompoundLiteral(ExprNode node, Scope scope, EvalContext ctx)
         {
             if (!scope.PatternTypes().Any) return null;
@@ -828,7 +843,7 @@ namespace KScript.Runtime
         internal static PatternLiteral InferredLiteral(string word, Scope scope, Module module) =>
             CanBeLiteral(word, scope, module) ? scope.PatternTypes().Resolve(word) : null;
 
-        private (List<object>, Dictionary<string, object>) EvaluateArguments(IReadOnlyList<ArgumentNode> arguments, Scope scope, EvalContext ctx, string callName = null)
+        internal (List<object>, Dictionary<string, object>) EvaluateArguments(IReadOnlyList<ArgumentNode> arguments, Scope scope, EvalContext ctx, string callName = null)
         {
             var args = new List<object>(arguments.Count);
             Dictionary<string, object> named = null;
@@ -1056,11 +1071,11 @@ namespace KScript.Runtime
             return Binary(bin.Operator, other, handle, bin, ctx);
         }
 
-        private object Binary(string op, object a, object b, ExprNode node, EvalContext ctx)
+        internal object Binary(string op, object a, object b, ExprNode node, EvalContext ctx)
         {
             a = Values.Unwrap(a);
             b = Values.Unwrap(b);
-            string where = Where(node, ctx);
+            if (a is double x0 && b is double y0 && PlainNumbers(op, x0, y0) is object plain) return plain;
             // An operator a native type declares (duration + duration, date - duration, ip in cidr) runs as it says.
             if (NativeOperators.BinaryOperators.Contains(op))
             {
@@ -1092,20 +1107,20 @@ namespace KScript.Runtime
                         Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, set, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
+                        _ => throw Fail(node, ctx, $"'in' needs a list, set, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
                     };
                 case "+":
                     if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
                     if (a is double x && b is double y) return x + y;
                     if (a is List<object> la && b is List<object> lb)
                     {
-                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{where}.", ErrorTypes.Limit);
+                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{Where(node, ctx)}.", ErrorTypes.Limit);
                         return la.Concat(lb).ToList();
                     }
                     // $mine + $yours: every item of both sets, each once. The right side may be a list.
                     if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
-                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
-                    if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{where}.", ErrorTypes.Type);
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+                    if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{Where(node, ctx)}.", ErrorTypes.Type);
                     if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
                     {
                         var merged = new Dictionary<string, object>(ma);
@@ -1116,55 +1131,83 @@ namespace KScript.Runtime
                     {
                         string left = Values.ToStr(a), right = Values.ToStr(b);
                         // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
-                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{where}.", ErrorTypes.Limit);
+                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{Where(node, ctx)}.", ErrorTypes.Limit);
                         return left + right;
                     }
                     // A duration moved the date already (the duration type's operators); nothing else does.
                     if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
-                    return WholeNumbers.Apply("+", a, b, $"'+'{where}");
+                    return WholeNumbers.Apply("+", a, b, $"'+'{Where(node, ctx)}");
                 case "-":
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     // $colours - ['?']: the items that aren't on the right. The right side may be a list.
                     if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
-                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
-                    return WholeNumbers.Apply("-", a, b, $"'-'{where}");
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+                    return WholeNumbers.Apply("-", a, b, $"'-'{Where(node, ctx)}");
                 case "*":
                     if (a is string rs && b is double times)
                     {
                         if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
                         return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
                     }
-                    return WholeNumbers.Apply("*", a, b, $"'*'{where}");
+                    return WholeNumbers.Apply("*", a, b, $"'*'{Where(node, ctx)}");
                 case "/":
                 {
-                    double divisor = Values.ToNumber(b, $"'/'{where}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
-                    return WholeNumbers.Apply("/", a, b, $"'/'{where}");
+                    double divisor = Values.ToNumber(b, $"'/'{Where(node, ctx)}");
+                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
+                    return WholeNumbers.Apply("/", a, b, $"'/'{Where(node, ctx)}");
                 }
                 case "%":
                 {
-                    double divisor = Values.ToNumber(b, $"'%'{where}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
-                    return WholeNumbers.Apply("%", a, b, $"'%'{where}");
+                    double divisor = Values.ToNumber(b, $"'%'{Where(node, ctx)}");
+                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
+                    return WholeNumbers.Apply("%", a, b, $"'%'{Where(node, ctx)}");
                 }
                 case "%%":
                 {
-                    double divisor = Values.ToNumber(b, $"'%%'{where}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
-                    return WholeNumbers.Apply("%%", a, b, $"'%%'{where}");
+                    double divisor = Values.ToNumber(b, $"'%%'{Where(node, ctx)}");
+                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
+                    return WholeNumbers.Apply("%%", a, b, $"'%%'{Where(node, ctx)}");
                 }
                 case "~/":
                 {
-                    double divisor = Values.ToNumber(b, $"'~/'{where}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
-                    return WholeNumbers.Apply("~/", a, b, $"'~/'{where}");
+                    double divisor = Values.ToNumber(b, $"'~/'{Where(node, ctx)}");
+                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
+                    return WholeNumbers.Apply("~/", a, b, $"'~/'{Where(node, ctx)}");
                 }
                 case "**":
-                    return WholeNumbers.Apply("**", a, b, $"'**'{where}");
+                    return WholeNumbers.Apply("**", a, b, $"'**'{Where(node, ctx)}");
             }
             throw Fail(node, ctx, $"Unknown operator '{op}'.", ErrorTypes.Syntax);
+        }
+
+        // Two plain numbers, the commonest case by far: the answer the general path below gives, without its lookups.
+        // Null when that path has more to say (a sum past 2 ** 53 is worked out exactly; dividing by zero is an error).
+        internal static object PlainNumbers(string op, double x, double y)
+        {
+            switch (op)
+            {
+                case "+": { double r = x + y; return Math.Abs(r) >= WholeNumbers.SafeLimit ? null : Boxes.Of(r); }
+                case "-": { double r = x - y; return Math.Abs(r) >= WholeNumbers.SafeLimit ? null : Boxes.Of(r); }
+                case "*": { double r = x * y; return Math.Abs(r) >= WholeNumbers.SafeLimit ? null : Boxes.Of(r); }
+                case "<": return Boxes.Of(x.CompareTo(y) < 0);
+                case "<=": return Boxes.Of(x.CompareTo(y) <= 0);
+                case ">": return Boxes.Of(x.CompareTo(y) > 0);
+                case ">=": return Boxes.Of(x.CompareTo(y) >= 0);
+                case "==": return Boxes.Of(x == y);
+                case "!=": return Boxes.Of(x != y);
+                case "/": return y == 0 ? null : Boxes.Of(x / y);
+                case "%": return y == 0 ? null : Boxes.Of(x % y);
+                case "%%":
+                {
+                    if (y == 0) return null;
+                    double r = x % y;
+                    return Boxes.Of(r != 0 && (r < 0) != (y < 0) ? r + y : r);
+                }
+                case "~/": return y == 0 ? null : Boxes.Of(Math.Floor(x / y));
+                default: return null;
+            }
         }
 
         #endregion
@@ -1175,7 +1218,7 @@ namespace KScript.Runtime
             target == null ? throw new KScriptException($"Can't read .{name} of null.", ErrorTypes.Null)
                 : GetMember(target, name, null, new EvalContext(module, null));
 
-        private object GetMember(object target, string name, ExprNode node, EvalContext ctx)
+        internal object GetMember(object target, string name, ExprNode node, EvalContext ctx)
         {
             target = Values.Unwrap(target);
             switch (target)
@@ -1217,7 +1260,7 @@ namespace KScript.Runtime
             throw Fail(node, ctx, $"{Values.Describe(target)} has no field '{name}'." + (target is string || target is double ? $" To call a method, write ->{name}()." : string.Empty), ErrorTypes.Name);
         }
 
-        private object GetIndex(object target, object key, ExprNode node, EvalContext ctx)
+        internal object GetIndex(object target, object key, ExprNode node, EvalContext ctx)
         {
             target = Values.Unwrap(target);
             key = Values.Unwrap(key);
@@ -1259,7 +1302,7 @@ namespace KScript.Runtime
         /// <c>.id = ...</c> sets the member of whatever <c>.id</c> reads (see <see cref="DotMembers"/>): in a <c>for</c> loop
         /// whose item has it, the item's, otherwise the record's own.
         /// </summary>
-        private Scope DotAssignmentScope(ExprNode target, Scope scope)
+        internal Scope DotAssignmentScope(ExprNode target, Scope scope)
         {
             ExprNode root = target;
             string first = null;
@@ -1286,9 +1329,12 @@ namespace KScript.Runtime
             return scope.DeclaredType(name) is string type ? Shapes.Convert(this, value, type, "$" + name, scope, module) : value;
         }
 
-        internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare)
+        internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare) =>
+            AssignValue(node, Evaluate(node.Value, scope, ctx), scope, ctx, declare);
+
+        /// <summary>An assignment whose value has been worked out already.</summary>
+        internal void AssignValue(AssignmentNode node, object value, Scope scope, EvalContext ctx, bool declare)
         {
-            object value = Evaluate(node.Value, scope, ctx);
             ExprNode target = node.Target;
 
             // $max = 11 for a const, $count += 1 before it is declared: the error points at the name, as the check does.
@@ -1382,7 +1428,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>How an assignment's target is read, for a message: <c>s.a = 1</c> sets a field of <c>$s</c>.</summary>
-        private string ReadSourceOf(ExprNode node, EvalContext ctx)
+        internal string ReadSourceOf(ExprNode node, EvalContext ctx)
         {
             ExprNode root = node;
             while (root is MemberNode or IndexNode) root = root is MemberNode m ? m.Target : ((IndexNode)root).Target;
@@ -1404,7 +1450,7 @@ namespace KScript.Runtime
         };
 
         /// <summary>Sets a map key. A record checks the key is one of its fields and converts the value.</summary>
-        private void SetKey(Dictionary<string, object> map, string key, object value, ExprNode node, EvalContext ctx)
+        internal void SetKey(Dictionary<string, object> map, string key, object value, ExprNode node, EvalContext ctx)
         {
             if (map is not Record record)
             {
@@ -1462,7 +1508,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Finds what <c>@name</c> refers to: a function in scope, an imported script's export, or a command.</summary>
-        private object ResolveCallable(string name, Scope scope, EvalContext ctx, ExprNode node)
+        internal object ResolveCallable(string name, Scope scope, EvalContext ctx, ExprNode node)
         {
             Module module = ctx.Module;
             int dot = name.IndexOf('.');
@@ -1507,13 +1553,13 @@ namespace KScript.Runtime
             throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), ErrorTypes.Name);
         }
 
-        private object CallCommand(string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
+        internal object CallCommand(string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
         {
             object target = ResolveCallable(name, scope, ctx, node);
             return CallResolved(target, name, args, named, scope, ctx, node, site);
         }
 
-        private object CallResolved(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
+        internal object CallResolved(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
         {
             switch (Values.Unwrap(target))
             {
@@ -1704,9 +1750,31 @@ namespace KScript.Runtime
         {
             method = null;
             if (module == null) return false;
-            foreach (string receiver in MethodReceivers.CandidatesFor(Values.TypeOf(target), name, ReceiverFactsOf(target)))
-                if (module.Methods.TryGetValue(receiver + ":" + name, out method)) return true;
-            return false;
+            ReceiverFacts facts = ReceiverFactsOf(target);
+            string type = Values.TypeOf(target);
+            // A plain value (a number, a map, a list of plain items) finds the same method every time, so it asks once.
+            bool plain = !facts.IsError && facts.RecordKind == null && facts.ListItem == null && !facts.MayBeNumber;
+            if (plain)
+            {
+                lock (module.MethodLookup)
+                {
+                    if (module.MethodLookupBasis != module.Methods.Count)
+                    {
+                        module.MethodLookup.Clear();
+                        module.MethodLookupBasis = module.Methods.Count;
+                    }
+                    if (module.MethodLookup.TryGetValue((type, name), out method)) return method != null;
+                }
+            }
+            MethodDefinition found = null;
+            foreach (string receiver in MethodReceivers.CandidatesFor(type, name, facts))
+                if (module.Methods.TryGetValue(receiver + ":" + name, out found)) break;
+            if (plain)
+            {
+                lock (module.MethodLookup) module.MethodLookup[(type, name)] = found;
+            }
+            method = found;
+            return found != null;
         }
 
         /// <summary>What decides where a value's methods are looked up besides its type: see <see cref="MethodReceivers"/>.</summary>

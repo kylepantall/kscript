@@ -34,6 +34,19 @@ namespace KScript.Metadata
         public static string Problem(string declared, string kind, string text = null)
         {
             if (string.IsNullOrWhiteSpace(declared) || kind is null or KType.Any or KType.Null) return null;
+            // Text is read for what it says; without it the answer is the same every time, so a call made in a loop asks once.
+            if (text != null) return Judge(declared, kind, text);
+            var key = (declared, kind);
+            if (Answers.TryGetValue(key, out string known)) return known;
+            string answer = Judge(declared, kind, null);
+            if (Answers.Count < 4096) Answers[key] = answer;
+            return answer;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), string> Answers = new();
+
+        private static string Judge(string declared, string kind, string text)
+        {
             if (ContentProblem(declared, kind) is string content) return content;
             List<string> members = TypeText.Members(TypeText.WithoutOptional(declared)).Select(TypeText.WithoutOptional).ToList();
             List<string> judged = new List<string>();

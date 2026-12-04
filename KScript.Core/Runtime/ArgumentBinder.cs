@@ -96,7 +96,9 @@ namespace KScript.Runtime
             };
 
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it.</summary>
-            public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly, PositionalOnly = PositionalOnly };
+            public BindingSlot Plan => plan ??= new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = NamedOnly, PositionalOnly = PositionalOnly };
+
+            private BindingSlot plan;
 
             /// <summary>Takes a type (<c>as: int</c>, <c>as: [int]</c>), so a bare word in it is a type's name.</summary>
             public bool IsType { get; init; }
@@ -117,8 +119,10 @@ namespace KScript.Runtime
         {
             if (info.Signatures.Count == 0) return Plain(call);
             bool simple = call.Named.Count == 0 && !call.Args.Any(a => a is BareWord || a is LatePositional || a is BareList);
-            if (simple && !info.Signatures.Any(s => s.Parameters.Any(p => p.Values.Count > 0 || p.InGroup)))
+            if (simple && !info.Signatures.Any(s => s.HasWordsOrGroups))
                 return ForNativeParameters(call, info.Signatures[0], info);
+
+            if (info.Signatures.Count == 1 && OnlyValues(call) && !SlotsOf(info.Signatures[0]).Any(s => s.IsEnum || s.IsEnumList || s.NamedOnly) && QuickBind(info, call) is CallContext quick) return quick;
 
             KScriptException first = null;
             // Give every overload its ordinary flag, enum and field-name meanings before trying inferred literals.
@@ -126,7 +130,7 @@ namespace KScript.Runtime
             {
                 foreach (Signature signature in Ordered(info, call))
                 {
-                    List<Slot> slots = signature.Parameters.Select(Slot.From).ToList();
+                    List<Slot> slots = SlotsOf(signature);
                     if (TryResolve(call, slots, lenient: true, out object[] args, out HashSet<int> skipped, out Dictionary<string, object> rest, out KScriptException error, info.KeepsBareWords, infer: attempt == 1))
                     {
                         if (GroupProblem(call, signature, args, skipped, out string member) is string problem)
@@ -136,7 +140,7 @@ namespace KScript.Runtime
                         }
                         var bound = new CallContext(call.Interpreter, call.Name, args, rest, call.Scope, call.Module, call.IsMethod, skipped)
                         {
-                            ParameterNames = signature.Parameters.Select(p => p.Name).ToList(),
+                            ParameterNames = signature.ParameterNames,
                         };
                         return ForNativeParameters(bound, signature, info);
                     }
@@ -144,6 +148,84 @@ namespace KScript.Runtime
                 }
             }
             throw first;
+        }
+
+        /// <summary>Every argument is a value (no bare words, no .name), in its place or by name: where each goes follows from the names alone.</summary>
+        private static bool OnlyValues(CallContext call)
+        {
+            for (int i = 0; i < call.Args.Count; i++)
+                if (call.Args[i] is BareWord or BareList or LatePositional or DotMember) return false;
+            foreach (object value in call.Named.Values)
+                if (value is BareWord or BareList or LatePositional or DotMember) return false;
+            return true;
+        }
+
+        /// <summary>Where each argument of a call written one way goes: its place among the parameters.</summary>
+        private sealed class QuickPlan
+        {
+            public static readonly QuickPlan None = new QuickPlan(null, 0, null);
+
+            public QuickPlan(int[] positions, int length, HashSet<int> skipped)
+            {
+                Positions = positions;
+                Length = length;
+                Skipped = skipped;
+            }
+
+            /// <summary>For each argument (those in their places, then the named ones), the parameter it fills.</summary>
+            public int[] Positions { get; }
+            public int Length { get; }
+            public HashSet<int> Skipped { get; }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Signature, System.Collections.Concurrent.ConcurrentDictionary<string, QuickPlan>> QuickPlans = new();
+
+        /// <summary>
+        /// A call of a one-signature command or method whose arguments are all values, bound the way the full binder
+        /// would, from a plan made the first time a call is written that way (->bits(and: $m) in a loop makes it once).
+        /// Null when the plan doesn't fit, so the full binder runs and reports the problem.
+        /// </summary>
+        private static CallContext QuickBind(CallableInfo info, CallContext call)
+        {
+            Signature signature = info.Signatures[0];
+            string key = call.Named.Count == 0 ? call.Args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : call.Args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + string.Join(",", call.Named.Keys);
+            var plans = QuickPlans.GetValue(signature, static _ => new System.Collections.Concurrent.ConcurrentDictionary<string, QuickPlan>(StringComparer.Ordinal));
+            if (!plans.TryGetValue(key, out QuickPlan plan))
+            {
+                plan = MakeQuickPlan(signature, call);
+                if (plans.Count < 64) plans[key] = plan;
+            }
+            if (plan == QuickPlan.None) return null;
+
+            var bound = new object[plan.Length];
+            int a = 0;
+            for (int i = 0; i < call.Args.Count; i++) bound[plan.Positions[a++]] = call.Args[i];
+            foreach (object value in call.Named.Values) bound[plan.Positions[a++]] = value;
+            if (signature.Groups.Any() && GroupProblem(call, signature, bound, plan.Skipped, out _) is not null) return null;
+            var result = new CallContext(call.Interpreter, call.Name, bound, null, call.Scope, call.Module, call.IsMethod, plan.Skipped)
+            {
+                ParameterNames = signature.ParameterNames,
+            };
+            return ForNativeParameters(result, signature, info);
+        }
+
+        private static QuickPlan MakeQuickPlan(Signature signature, CallContext call)
+        {
+            List<ArgumentShape> shapes = ShapesOf(call, out _);
+            BindingPlan plan = BindingPlan.Make(signature.BindingSlots, shapes, new BindingOptions { Lenient = true });
+            if (!plan.Fits) return QuickPlan.None;
+            var positions = new int[shapes.Count];
+            int length = 0;
+            foreach (ArgumentBinding b in plan.Bindings)
+            {
+                // A name the signature doesn't have goes to a variadic's extra names: the full binder keeps those.
+                if (b.Position < 0 || b.Role != BindingRole.Value) return QuickPlan.None;
+                positions[b.Argument] = b.Position;
+                length = Math.Max(length, b.Position + 1);
+            }
+            var skipped = new HashSet<int>(Enumerable.Range(0, length).Except(positions));
+            return new QuickPlan(positions, length, skipped);
         }
 
         // A native parameter with a concrete type receives its ordinary .NET representation.
@@ -298,11 +380,24 @@ namespace KScript.Runtime
         private static PatternLiteral Infer(BareWord word, CallContext call) =>
             word.IsIdentifier || word.IsCompound ? Interpreter.InferredLiteral(word.Name, call.Scope, call.Module) : null;
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Signature, Tuple<int, List<Slot>>> SlotCache = new();
+
+        // A signature's slots never change (TryResolve only reads them), so each signature makes its list once.
+        private static List<Slot> SlotsOf(Signature signature)
+        {
+            int now = NativeTypes.Version;
+            if (SlotCache.TryGetValue(signature, out Tuple<int, List<Slot>> cached) && cached.Item1 == now) return cached.Item2;
+            List<Slot> slots = signature.Parameters.Select(Slot.From).ToList();
+            SlotCache.AddOrUpdate(signature, Tuple.Create(now, slots));
+            return slots;
+        }
+
         private static IEnumerable<Signature> Ordered(CallableInfo info, CallContext call)
         {
+            if (info.Signatures.Count == 1) return info.Signatures;
             // Signatures that know every name first, then the rest (so the error comes from the closest one).
             List<ArgumentShape> shapes = ShapesOf(call, out _);
-            return BindingPlan.Order(info.Signatures.Select(s => (IReadOnlyList<BindingSlot>)s.Parameters.Select(BindingSlot.From).ToList()).ToList(), shapes)
+            return BindingPlan.Order(info.Signatures.Select(s => s.BindingSlots).ToList(), shapes)
                 .Select(i => info.Signatures[i]);
         }
 
@@ -344,6 +439,14 @@ namespace KScript.Runtime
             member = null;
             foreach (List<ParameterInfo> group in signature.Groups)
             {
+                // Exactly one passed, or none of an optional group: nothing to say, and nothing to build a message from.
+                int count = 0;
+                foreach (ParameterInfo p in group)
+                {
+                    int i = IndexOf(signature, p);
+                    if (i < args.Length && !skipped.Contains(i) && Values.Unwrap(args[i]) is not (null or false)) count++;
+                }
+                if (count == 1 || count == 0 && group[0].GroupOptional) continue;
                 List<ParameterInfo> passed = group.Where(p =>
                 {
                     int i = IndexOf(signature, p);
