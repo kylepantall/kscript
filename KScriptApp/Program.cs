@@ -25,8 +25,18 @@ namespace KScript
             // the language server and the packages the script doesn't import).
             var commandLine = new CommandLine();
             if (CompiledApp.IsCompiled) return commandLine.RunCompiledSafely(CompiledApp.FindManifest(), args);
+            // A project's kscript.json, KSCRIPT_USE or kscript version use can ask for another version of KScript:
+            // that version's kscript runs the command instead.
+            if (SwitchVersion(args) is int switched) return switched;
             return commandLine.Run(args);
         }
+
+        /// <summary>
+        /// Runs the command with another version of KScript when one is asked for. Its own method, so a compiled program,
+        /// which leaves KScript.Cli out and returns before this, never loads it when Main is compiled.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int? SwitchVersion(string[] args) => KScript.Updates.VersionSwitch.Run(args, Console.Error);
     }
 
     /// <summary>The kscript command: runs scripts and dispatches check, fmt, lsp, test, css, serve, docs, app, update, ide and make.</summary>
@@ -589,7 +599,12 @@ namespace KScript
                 Environment.SetEnvironmentVariable("KSCRIPT_ENV", options.Environment);
             }
 
-            if (args.Length > 0 && (args[0] == "--version" || args[0] == "version"))
+            if (args.Length > 0 && args[0] == "version")
+            {
+                return KScript.Updates.VersionCommand.Run(args.Skip(1).ToArray(), Out, Error);
+            }
+
+            if (args.Length > 0 && args[0] == "--version")
             {
                 Out.WriteLine(KScript.Updates.SelfUpdater.CurrentVersion);
                 return 0;

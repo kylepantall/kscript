@@ -23,7 +23,7 @@ public sealed class ScheduleTests : StorageFixture
 
             job PruneSessions(queue: "maintenance") {
               fn handle() {
-                echo "pruned"
+                echo 'pruned'
               }
             }
             """);
@@ -32,7 +32,7 @@ public sealed class ScheduleTests : StorageFixture
             import "jobs/prune.kscript"
 
             fn tidy() {
-              echo "tidied"
+              echo 'tidied'
             }
 
             Schedule {

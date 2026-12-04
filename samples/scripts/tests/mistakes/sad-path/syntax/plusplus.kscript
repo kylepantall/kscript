@@ -1,6 +1,6 @@
 // expect check: error KS2001 at 6:3: KScript has no ++. Write $x += 1.
 // expect fix: Change to $x += 1
-// expect run: Syntax: KScript has no ++. Write $x += 1.
+// expect run: Syntax at 6:3: KScript has no ++. Write $x += 1.
 
 $x = 1
 $x++

@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:18: The 'names' argument needs a list, but 'a, b' is text.
-// expect run: Shape: The 'names' argument of @tag() doesn't fit string[]: needs a list of string, but got the string 'a, b'.
+// expect run: Shape at 5:18: The 'names' argument of @tag() doesn't fit string[]: needs a list of string, but got the string 'a, b'.
 
 fn tag(names: string[]) => $names
 echo @tag(names: 'a, b')

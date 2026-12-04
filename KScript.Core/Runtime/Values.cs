@@ -162,6 +162,12 @@ namespace KScript.Runtime
                     foreach (var item in list) WriteJson(w, item, depth + 1, maxBytes);
                     w.WriteEndArray();
                     break;
+                // JSON has no sets: a set is written as the list of its items.
+                case SetValue set:
+                    w.WriteStartArray();
+                    foreach (var item in set) WriteJson(w, item, depth + 1, maxBytes);
+                    w.WriteEndArray();
+                    break;
                 case Dictionary<string, object> map:
                     w.WriteStartObject();
                     HashSet<string> hidden = (map as Record)?.Type.Unlisted;
@@ -244,6 +250,7 @@ namespace KScript.Runtime
             string s => s.Length > 0,
             List<object> list => list.Count > 0,
             Dictionary<string, object> map => map.Count > 0,
+            SetValue set => set.Count > 0,
             _ => true,
         };
 
@@ -361,6 +368,8 @@ namespace KScript.Runtime
             if (b is ISemanticText && a is string) return LooseEquals(b, a);
             if (a is List<object> || b is List<object> || a is Dictionary<string, object> || b is Dictionary<string, object> || a is ICallable || b is ICallable)
                 return StrictEquals(a, b);
+            // Two sets are equal when they hold the same items, in any order. A set never equals a list.
+            if (a is SetValue || b is SetValue) return a is SetValue leftSet && leftSet.Equals(b);
             if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa == wb;
             if ((a is double || b is double) && TryNumber(a, out double x) && TryNumber(b, out double y)) return x == y;
             // Two dates are equal when they are the same moment: their text leaves the seconds out.
@@ -440,6 +449,11 @@ namespace KScript.Runtime
                     break;
                 case "list":
                     if (value is List<object>) return value;
+                    if (value is SetValue setItems) return setItems.ToList();
+                    break;
+                case "set":
+                    if (value is SetValue) return value;
+                    if (value is List<object> listItems) return SetValue.Of(listItems);
                     break;
                 case "map":
                     if (value is Dictionary<string, object>) return value;

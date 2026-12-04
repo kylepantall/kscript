@@ -1,6 +1,6 @@
 // expect check: error KS6014 at 6:12: Mark an optional field on its name: license?: string.
 // expect fix: Write license?: string
-// expect run: Syntax: Mark an optional field on its name: license?: string.
+// expect run: Syntax at 5:1: Mark an optional field on its name: license?: string.
 
 type Repo {
   license: string?

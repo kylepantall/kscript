@@ -33,7 +33,7 @@ namespace KScript.Runtime
         public static object ConvertRequest(Interpreter interpreter, object value, string type, string what, Scope scope, Module module)
         {
             TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
-            if (parsed.IsSimple && parsed.IsBuiltIn && TypeDefaults.For(module, parsed.Name) == null)
+            if (parsed.IsSimple && parsed.IsBuiltIn && parsed.SetItem == null && TypeDefaults.For(module, parsed.Name) == null)
             {
                 if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", ErrorTypes.Type);
                 return Values.ConvertTo(value, parsed.Name, what);
@@ -68,7 +68,7 @@ namespace KScript.Runtime
         internal static object Convert(Interpreter interpreter, object value, TypeRef type, string what, Scope scope, Module module, bool normalize = true)
         {
             value = DotMembers.ForType(value, type, scope, module);
-            if (type.IsSimple && type.IsBuiltIn && TypeDefaults.For(module, type.Name) == null) return Values.ConvertTo(value, type.Name, what);
+            if (type.IsSimple && type.IsBuiltIn && type.SetItem == null && TypeDefaults.For(module, type.Name) == null) return Values.ConvertTo(value, type.Name, what);
             var mapper = new ShapeMapper(interpreter, scope, module, normalize);
             object result = mapper.Convert(value, true, type, "$", null, 0);
             mapper.ThrowIfAny(what, type);
@@ -93,7 +93,22 @@ namespace KScript.Runtime
         public static object MapJson(CallContext call, object data, int index)
         {
             object type = call.Arg(index, "as");
-            return type == null ? data : MapAs(call.Interpreter, data, type, "The data", call.Scope, call.Module);
+            return type == null ? data : MapAsArgument(call, data, index, "The data");
+        }
+
+        /// <summary>Maps the data to the type the call's <c>as</c> argument (at <paramref name="index"/>) names.</summary>
+        internal static object MapAsArgument(CallContext call, object data, int index, string what)
+        {
+            try
+            {
+                return MapAs(call.Interpreter, data, call.Arg(index, "as"), what, call.Scope, call.Module);
+            }
+            catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+            {
+                // as: Rpo, or data that doesn't fit the type: the run points at the as: argument, not at a field of the data.
+                e.Argument = new ArgumentPlace("as", index, false);
+                throw;
+            }
         }
 
         /// <summary>The problems that stop <paramref name="value"/> fitting the type, as maps.</summary>
@@ -260,8 +275,14 @@ namespace KScript.Runtime
         /// <summary>The kind of value, using the record's name where applicable.</summary>
         public static string TypeName(object value) => value is Record r ? r.Type.Name : value is ErrorValue ? "error" : Values.TypeOf(value);
 
-        internal static string RuntimeTypeName(object value) => Values.Unwrap(value) is List<object> list
-            ? ListElementType(list) + "[]" : TypeName(value);
+        internal static string RuntimeTypeName(object value) => Values.Unwrap(value) switch
+        {
+            List<object> list => ListElementType(list) + "[]",
+            // A set of one type says so, as set(of: string) is written; an empty or mixed set is just set.
+            SetValue set => set.ItemType is string declared ? $"set(of: {declared})"
+                : set.Count > 0 && ListElementType(set.ToList()) is string item && item != "any" ? $"set(of: {item})" : KScript.Metadata.KType.Set,
+            _ => TypeName(value),
+        };
 
         internal static string ListElementType(List<object> list)
         {

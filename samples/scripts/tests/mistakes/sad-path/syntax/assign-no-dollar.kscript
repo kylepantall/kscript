@@ -1,6 +1,6 @@
 // expect check: error KS6010 at 5:1: Write $x = ...: a variable has its $ where it is set, as well as where it is read.
 // expect fix: Change to $x
-// expect run: Syntax: Write $x = ...: a variable has its $ where it is set, as well as where it is read.
+// expect run: Syntax at 5:1: Write $x = ...: a variable has its $ where it is set, as well as where it is read.
 
 x = 1
 echo $x

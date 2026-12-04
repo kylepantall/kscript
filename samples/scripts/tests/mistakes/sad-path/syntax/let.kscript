@@ -1,6 +1,6 @@
 // expect check: error KS3002 at 5:1: Drop 'let': in a .kscript file, $x = 3 declares $x the first time and changes it after that.
 // expect fix: Remove 'let'
-// expect run: Syntax: Drop 'let': in a .kscript file, $x = 3 declares $x the first time and changes it after that.
+// expect run: Syntax at 5:1: Drop 'let': in a .kscript file, $x = 3 declares $x the first time and changes it after that.
 
 let $x = 1
 echo $x

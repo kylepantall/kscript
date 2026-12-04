@@ -1,5 +1,5 @@
 // expect check: error KS4004 at 6:3: The field 'x' is listed twice.
-// expect run: Syntax: type Point lists the field 'x' twice.
+// expect run: Syntax at 6:3: type Point lists the field 'x' twice.
 
 type Point {
   x: int

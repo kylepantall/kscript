@@ -1,5 +1,5 @@
 // expect check: error KS3007 at 4:1: 'else' goes straight after the } of an if (or for).
-// expect run: Syntax: 'else' goes straight after the } of an if (or for).
+// expect run: Syntax at 4:1: 'else' goes straight after the } of an if (or for).
 
 else {
   echo 'x'

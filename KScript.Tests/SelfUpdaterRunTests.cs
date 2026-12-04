@@ -379,15 +379,17 @@ public sealed class SelfUpdaterRunTests : IDisposable
         var (_, env) = Setup();
         Assert.Contains("Usage: kscript update", Update(env, "--help").Out);
         Assert.Contains("--no-ide", Update(env, "--help").Out);
-        Assert.Contains("--version needs a release tag", Update(env, "--version").Err);
+        // One installed kscript keeps every version, so an older release is picked with kscript version, not by replacing it.
+        var (code, _, error) = Update(env, "--version", "v0.1.0");
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("kscript update: --version was renamed. Use kscript version use <version>.", error);
+        Assert.Contains("--tag was renamed", Update(env, "--tag=v0.1.0").Err);
     }
 
     [Fact]
     public void Reports_what_went_wrong()
     {
         var (github, env) = Setup();
-        Assert.Contains("Release v9.9.9 was not found in me/ks", Update(env, "--version", "9.9.9").Err);
-
         github.Routes.Remove(Latest);
         Assert.Contains("me/ks has no published releases yet", Update(env).Err);
 

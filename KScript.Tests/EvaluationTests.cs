@@ -50,7 +50,7 @@ public sealed class EvaluationTests : IDisposable
 
     [Theory]
     [InlineData("<let name=\"n\" value=\"null\" /><echo>{ $n.x }</echo>", "Null", "Can't read .x of null in '$n'. Use ?. if it may be missing: $n?.x")]
-    [InlineData("<echo>{ 1 in 5 }</echo>", "Type", "'in' needs a list, map or text on the right")]
+    [InlineData("<echo>{ 1 in 5 }</echo>", "Type", "'in' needs a list, set, map or text on the right")]
     [InlineData("<echo>{ true + 1 }</echo>", "Type", "'+' in 'true + 1' needs a number")]
     [InlineData("<import package=\"KScript.Math\" as=\"m\" /><echo>{ m.nope }</echo>", "Name", "KScript.Math has no 'nope'.")]
     [InlineData("<import package=\"KScript.Math\" as=\"m\" /><echo>{ m.sqr }</echo>", "Name", "Did you mean sqrt?")]

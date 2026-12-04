@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:10: This value must be an int, but got the string 'abc'. (the function returns int)
-// expect run: Type: The result of label() must be an int, but got the string 'abc'.
+// expect run: Type at 7:6: The result of label() must be an int, but got the string 'abc'.
 
 fn label(): int {
   return 'abc'

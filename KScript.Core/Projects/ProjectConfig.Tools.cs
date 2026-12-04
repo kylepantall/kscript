@@ -19,6 +19,9 @@ namespace KScript.Projects
                     case "root":
                         config.Serve.Root = String(p.Value, "serve.root", config) ?? ".";
                         break;
+                    case "public":
+                        config.Serve.Public = String(p.Value, "serve.public", config);
+                        break;
                     case "port":
                         if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out int port) && port > 0 && port < 65536) config.Serve.Port = port;
                         else config.Warnings.Add($"serve.port should be a number from 1 to 65535.");

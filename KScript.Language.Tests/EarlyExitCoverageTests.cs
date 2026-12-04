@@ -53,7 +53,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnElifWithoutATestHasNoFix()
         {
-            Diagnostic d = Warning("fn f() {\n  if $a {\n    return\n  } elif {\n    echo \"b\"\n  }\n}\n", "test.kscript");
+            Diagnostic d = Warning("fn f() {\n  if $a {\n    return\n  } elif {\n    echo 'b'\n  }\n}\n", "test.kscript");
             Assert.NotNull(d);
             Assert.True(d.Fixes == null || d.Fixes.Count == 0);
         }

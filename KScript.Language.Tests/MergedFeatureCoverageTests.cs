@@ -40,7 +40,7 @@ namespace KScript.Language.Tests
         public void Only_kscript_and_ks_xml_files_are_offered_as_scripts()
         {
             // No kscript.json anywhere above: the project is the file's own folder.
-            Write("main.kscript", "echo \"hi\"");
+            Write("main.kscript", "echo 'hi'");
             Write("old.xml", "<?xml version=\"1.0\"?>\n<kscript>\n</kscript>");
             Write("data.xml", "<people><person /></people>");
             Write("sub/older.ks", "<kscript />");
@@ -58,7 +58,7 @@ namespace KScript.Language.Tests
         public void Project_scripts_stop_at_a_depth()
         {
             Write("kscript.json", "{}");
-            Write("main.kscript", "echo \"hi\"");
+            Write("main.kscript", "echo 'hi'");
             Write("a/b/c/d/e/f/g/h/i/j/deep.kscript", "$x = 1");
             Write("a/b/c/d/e/f/g/h/shallow.kscript", "$x = 1");
 
@@ -71,7 +71,7 @@ namespace KScript.Language.Tests
         public void Project_scripts_stop_at_a_limit()
         {
             Write("kscript.json", "{}");
-            Write("main.kscript", "echo \"hi\"");
+            Write("main.kscript", "echo 'hi'");
             for (int i = 0; i < 320; i++) Write($"many/s{i:D3}.kscript", "$x = 1");
 
             List<string> labels = ImportLabels("main.kscript");

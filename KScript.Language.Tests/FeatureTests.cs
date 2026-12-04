@@ -485,29 +485,6 @@ namespace KScript.Language.Tests
         #endregion
 
         [Fact]
-        public void FeaturesNeverThrowAnywhereInTheSamples()
-        {
-            string dir = Path.Combine(AppContext.BaseDirectory, "samples");
-            foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
-            {
-                string text = File.ReadAllText(file);
-                var service = new LanguageService(files: DiskFileSystem.Instance);
-                DocumentAnalysis a = service.Analyze(text, file);
-                for (int offset = 0; offset <= text.Length; offset++)
-                {
-                    service.GetCompletions(a, offset);
-                    service.GetHover(a, offset);
-                    service.GetSignatureHelp(a, offset);
-                    service.GetDefinition(a, offset);
-                    service.GetReferences(a, offset, true);
-                    service.PrepareRename(a, offset);
-                }
-                service.GetOutline(a);
-                service.GetSemanticTokens(a);
-            }
-        }
-
-        [Fact]
         public void FeaturesNeverThrowOnBrokenInput()
         {
             string[] broken =

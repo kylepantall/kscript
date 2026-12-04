@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 4:13: Expected ']' to close the list, found '2'.
-// expect run: Syntax: Expected ']' to close the list, found '2'.
+// expect run: Syntax at 4:13: Expected ']' to close the list, found '2'.
 
 $items = [1 2 3]
 echo $items

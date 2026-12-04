@@ -587,7 +587,7 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal(new[] { "run", "app.kscript", "--env", "x" }, run.Rest);
         Assert.Equal("staging", run.Environment);
 
-        string file = Write("ok.kscript", "echo \"hi\"\n");
+        string file = Write("ok.kscript", "echo 'hi'\n");
         var (code, _, error) = Kscript("check", file, "--env", "staging");
         Assert.True(code == 0, error);
         Assert.Equal("staging", Environment.GetEnvironmentVariable("KSCRIPT_ENV"));
@@ -628,7 +628,7 @@ public sealed class CommandLineTests : IDisposable
     public void Check_json_errors_carry_no_terminal_label()
     {
         Write("bad/kscript.json", "{ nope");
-        Write("bad/a.kscript", "echo \"hi\"\n");
+        Write("bad/a.kscript", "echo 'hi'\n");
         var (code, output, _) = Kscript("check", Path.Combine(dir, "bad"), "--output", "json");
         Assert.Equal(ExitCodes.Usage, code);
         using var json = System.Text.Json.JsonDocument.Parse(output);
@@ -640,7 +640,7 @@ public sealed class CommandLineTests : IDisposable
     {
         Write("old/kscript.json", "{ \"name\": \"old\", \"config\": { \"files\": [\"config/config.kscript\", \".env?\", \"config/app.yaml\"] } }");
         Write("old/config/config.kscript", "fn configure(environment: string) => { app: { name: \"Repro\" } }\n");
-        Write("old/main.kscript", "echo \"hi\"\n");
+        Write("old/main.kscript", "echo 'hi'\n");
         var (code, output, _) = Kscript("check", Path.Combine(dir, "old"));
         Assert.Equal(1, code);
         Assert.Contains("kscript.json: error config.files was removed in 0.35", output);
@@ -662,7 +662,7 @@ public sealed class CommandLineTests : IDisposable
     public void Check_fails_a_project_whose_packages_setting_stops_every_script()
     {
         Write("pk/kscript.json", "{ \"packages\": [\"KScript.Nope\"] }");
-        Write("pk/a.kscript", "echo \"hi\"\n");
+        Write("pk/a.kscript", "echo 'hi'\n");
         var (code, output, _) = Kscript("check", Path.Combine(dir, "pk"));
         Assert.Equal(1, code);
         Assert.Contains("kscript.json: error packages: there is no package 'KScript.Nope'", output);

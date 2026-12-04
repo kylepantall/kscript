@@ -4,7 +4,7 @@
 // expect check: warning KS6002 at 14:6: The function label is never called.
 // expect fix: Remove the function label
 // expect fix: Rename to _label (unused on purpose)
-// expect run: Type: NoteSummary must match the signature fn label(prefix: string): string to extend Summary.
+// expect run: Type at 12:26: NoteSummary must match the signature fn label(prefix: string): string to extend Summary.
 
 type Summary {
   fn label(prefix: string): string;

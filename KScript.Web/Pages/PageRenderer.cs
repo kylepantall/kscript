@@ -164,6 +164,9 @@ namespace KScript.Pages
             /// <summary>The file's packages and imported scripts.</summary>
             public Module Module;
 
+            /// <summary>A script component: the scope its render() ran in, which the template reads its locals from.</summary>
+            public Scope RenderScope;
+
             /// <summary>The file's top-level &lt;import&gt; elements, which run before the rest of it renders.</summary>
             public HashSet<PageElement> Imports;
 
@@ -703,6 +706,7 @@ namespace KScript.Pages
                     var component = state.Ctx.Runtime.RenderComponent(state.Ctx, path, el.Name, inputs, out var classFields, out string css);
                     var componentState = NewState(state.Ctx, path, body.ToString(), false);
                     componentState.Module = component.Module;
+                    componentState.RenderScope = component.Scope;
                     var templateScope = component.Scope.Child();
                     if (!templateScope.TryGet("request", out object request) || request == null)
                         templateScope.Declare("request", state.Ctx.Request);

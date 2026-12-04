@@ -466,7 +466,52 @@ namespace KScript.Runtime
 
         private KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
         {
-            return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(node.Span.Start), OffsetModule = ctx.Module };
+            return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(PointAt(node, null, ctx.Origin?.Value)), OffsetModule = ctx.Module };
+        }
+
+        /// <summary>
+        /// Where in <paramref name="node"/> an error about it points, as the editor points: at the argument it names
+        /// (<c>@greet(whom: 'x')</c>), at the method or field (<c>'abc'->uper()</c>, <c>$user.name</c>), at a
+        /// variable's name without its <c>$</c>, and otherwise at the start of the expression.
+        /// </summary>
+        private static int PointAt(ExprNode node, KScriptException error, string text)
+        {
+            IReadOnlyList<ArgumentNode> arguments = node switch
+            {
+                CommandCallNode command => command.Arguments,
+                MethodCallNode method => method.Arguments,
+                CallNode call => call.Arguments,
+                _ => null,
+            };
+            if (arguments != null && error?.Argument is ArgumentPlace place && Written(arguments, place) is ArgumentNode argument)
+            {
+                if (place.AtName || argument.Value == null) return argument.Span.Start;
+                // @pack(.huge): the member's name, after its dot.
+                int start = argument.Value.Span.Start;
+                return text != null && start + 1 < text.Length && text[start] == '.' && Lexer.IsIdentChar(text[start + 1]) ? start + 1 : start;
+            }
+            return node switch
+            {
+                MethodCallNode method when method.NameSpan.Length > 0 => method.NameSpan.Start,
+                MemberNode member when member.NameSpan.Length > 0 => member.NameSpan.Start,
+                VariableNode variable when variable.Name is { Length: > 0 } => variable.NameSpan.Start,
+                _ => node.Span.Start,
+            };
+        }
+
+        /// <summary>The argument <paramref name="place"/> names: the one given by that name, else the one written in that place.</summary>
+        private static ArgumentNode Written(IReadOnlyList<ArgumentNode> arguments, ArgumentPlace place)
+        {
+            if (place.Name != null && arguments.FirstOrDefault(a => a.Name == place.Name) is ArgumentNode named) return named;
+            List<ArgumentNode> inPlace = arguments.Where(a => a.Name == null).ToList();
+            return place.Position >= 0 && place.Position < inPlace.Count ? inPlace[place.Position] : null;
+        }
+
+        /// <summary><c>1 / 0</c>: the error points at the 0, as the check does.</summary>
+        private KScriptException DivisionByZero(ExprNode node, EvalContext ctx, string where)
+        {
+            ExprNode divisor = node is BinaryNode binary ? binary.Right : node;
+            return Fail(divisor ?? node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
         }
 
         private static string SourceOf(ExprNode node, EvalContext ctx)
@@ -486,13 +531,13 @@ namespace KScript.Runtime
             }
             catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
             {
-                ex.Offset = ctx.ToSource(node.Span.Start);
+                ex.Offset = ctx.ToSource(PointAt(node, ex, ctx.Origin?.Value));
                 ex.OffsetModule = ctx.Module;
                 throw;
             }
             catch (Exception ex) when (ex is not ControlSignal && ex is not KScriptException && Wrap(ex) is KScriptException wrapped)
             {
-                wrapped.Offset = ctx.ToSource(node.Span.Start);
+                wrapped.Offset = ctx.ToSource(PointAt(node, null, ctx.Origin?.Value));
                 wrapped.OffsetModule = ctx.Module;
                 throw wrapped;
             }
@@ -551,6 +596,8 @@ namespace KScript.Runtime
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
                     // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
                     if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
+                    // { x: same }: cells that all hold one value.
+                    if (id.Name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
@@ -795,7 +842,7 @@ namespace KScript.Runtime
                 if (a.Name != null)
                 {
                     named ??= new Dictionary<string, object>(StringComparer.Ordinal);
-                    if (!named.TryAdd(a.Name, value)) throw Fail(a.Value, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
+                    if (!named.TryAdd(a.Name, value)) throw Fail(a, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
                 }
                 else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
                 else args.Add(value);
@@ -1038,15 +1085,20 @@ namespace KScript.Runtime
                     return b switch
                     {
                         List<object> list => list.Any(x => Values.LooseEquals(x, a)),
+                        SetValue set => set.Contains(a),
                         Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
+                        _ => throw Fail(node, ctx, $"'in' needs a list, set, map or text on the right, but got {Values.Describe(b)}{where}.", ErrorTypes.Type),
                     };
                 case "+":
                     if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
                     if (a is double x && b is double y) return x + y;
                     if (a is List<object> la && b is List<object> lb) return la.Concat(lb).ToList();
+                    // $mine + $yours: every item of both sets, each once. The right side may be a list.
+                    if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
+                    if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{where}.", ErrorTypes.Type);
                     if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
                     {
                         var merged = new Dictionary<string, object>(ma);
@@ -1061,6 +1113,9 @@ namespace KScript.Runtime
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+                    // $colours - ['?']: the items that aren't on the right. The right side may be a list.
+                    if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
+                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{where}.", ErrorTypes.Type);
                     return WholeNumbers.Apply("-", a, b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
@@ -1072,25 +1127,25 @@ namespace KScript.Runtime
                 case "/":
                 {
                     double divisor = Values.ToNumber(b, $"'/'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("/", a, b, $"'/'{where}");
                 }
                 case "%":
                 {
                     double divisor = Values.ToNumber(b, $"'%'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("%", a, b, $"'%'{where}");
                 }
                 case "%%":
                 {
                     double divisor = Values.ToNumber(b, $"'%%'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("%%", a, b, $"'%%'{where}");
                 }
                 case "~/":
                 {
                     double divisor = Values.ToNumber(b, $"'~/'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("~/", a, b, $"'~/'{where}");
                 }
                 case "**":
@@ -1223,6 +1278,21 @@ namespace KScript.Runtime
             object value = Evaluate(node.Value, scope, ctx);
             ExprNode target = node.Target;
 
+            // $max = 11 for a const, $count += 1 before it is declared: the error points at the name, as the check does.
+            void AtName(Action assign)
+            {
+                try
+                {
+                    assign();
+                }
+                catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+                {
+                    e.Offset = ctx.ToSource(PointAt(target, null, ctx.Origin?.Value));
+                    e.OffsetModule = ctx.Module;
+                    throw;
+                }
+            }
+
             if (target is VariableNode || target is IdentifierNode)
             {
                 string name = node.Name;
@@ -1230,11 +1300,25 @@ namespace KScript.Runtime
                 {
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
+                    AtName(() => scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module)));
                     return;
                 }
-                if (declare) scope.Declare(name, value);
-                else scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
+                if (declare) AtName(() => scope.Declare(name, value));
+                else
+                {
+                    try
+                    {
+                        value = KeepDeclaredType(name, value, scope, ctx.Module);
+                    }
+                    catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+                    {
+                        // $count = 'abc' for an int: the value is what doesn't fit.
+                        e.Offset = ctx.ToSource(node.Value.Span.Start);
+                        e.OffsetModule = ctx.Module;
+                        throw;
+                    }
+                    AtName(() => scope.Assign(name, value));
+                }
                 return;
             }
 
@@ -1338,7 +1422,12 @@ namespace KScript.Runtime
                 case "??=": return current ?? value;
                 case "+=":
                     if (Values.Unwrap(current) is List<object> list && Values.Unwrap(value) is not List<object>) return list.Append(value).ToList();
+                    // $seen += $place adds one item; a list or set on the right adds each of its items.
+                    if (Values.Unwrap(current) is SetValue set) return SetValue.ItemsOf(value) is IEnumerable<object> items ? set.AddAll(items) : set.Add(value);
                     return Binary("+", current, value, node, ctx);
+                case "-=" when Values.Unwrap(current) is SetValue taken && SetValue.ItemsOf(value) == null:
+                    // $waiting -= $done takes one item away.
+                    return taken.Remove(value);
                 case "=": return value;
             }
             // -= *= /= %%= ...: the operator the table says it applies.
@@ -1394,6 +1483,9 @@ namespace KScript.Runtime
             if (owner != null)
                 throw Fail(node, ctx, $"@{name}() is part of {owner.Name}. Add {ImportHint(module, owner.Name)} at the top of the script.", ErrorTypes.Import);
 
+            // { x: same(/[a-z]/) }: the narrowed same of a mask's symbols.
+            if (name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
+
             // A habit from another language (@len($list)) gets the hint the editor gives.
             if (ForeignHabits.UnknownCommand(name) is string foreign)
                 throw Fail(node, ctx, foreign, ErrorTypes.Name);
@@ -1417,7 +1509,7 @@ namespace KScript.Runtime
                 case Lambda lambda when (named == null || named.Count == 0) && args.Count > lambda.Parameters.Count
                     && !args.Any(a => a is BareWord or BareList or LatePositional):
                     // $f(1, 2) for fn(a) => ...: the 2 has nowhere to go. (A built-in passing more than a callback reads is fine.)
-                    throw Fail(node, ctx, Lambda.TooManyArguments(name, lambda.Parameters.Count, args.Count), ErrorTypes.Argument);
+                    throw new KScriptException(Lambda.TooManyArguments(name, lambda.Parameters.Count, args.Count), ErrorTypes.Argument).AtArgument(null, lambda.Parameters.Count);
                 case ICallable fn:
                     return Call(fn, args, named, scope, ctx.Module);
             }

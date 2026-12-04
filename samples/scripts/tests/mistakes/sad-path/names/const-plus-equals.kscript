@@ -1,5 +1,5 @@
 // expect check: error KS4003 at 5:2: $max is const, so it can't be changed.
-// expect run: Const: $max is const, so it can't be changed.
+// expect run: Const at 5:2: $max is const, so it can't be changed.
 
 const $max = 10
 $max += 1

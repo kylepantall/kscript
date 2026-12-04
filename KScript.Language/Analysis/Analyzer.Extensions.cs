@@ -15,7 +15,7 @@ namespace KScript.Language.Analysis
     {
         /// <summary>The built-in types an extend block can name, as well as the types packages' methods are for.</summary>
         private static IEnumerable<string> ExtendableTypes =>
-            new[] { "string", "number", "bool", "list", "map", "fn", "date" }.Concat(KScript.Metadata.NativeTypes.Names);
+            new[] { "string", "number", "bool", "list", "set", "map", "fn", "date" }.Concat(KScript.Metadata.NativeTypes.Names);
 
         private static string ExtensionReceiver(string type) => type is "int" or "float" ? KType.Number : type;
 
@@ -73,7 +73,7 @@ namespace KScript.Language.Analysis
             }
             foreach (MarkupElement import in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "import") && x.GetAttribute("path") != null))
             {
-                AddExternalExtensions(ResolvePath(import.GetAttributeValue("path")?.Trim()), visited, project: false);
+                AddExternalExtensions(ResolveImportPath(import.GetAttributeValue("path")?.Trim()), visited, project: false);
             }
             List<string> projectFiles = ProjectExtensionFiles();
             projectExtensionFile = result.Path != null && projectFiles.Contains(System.IO.Path.GetFullPath(result.Path), StringComparer.Ordinal);

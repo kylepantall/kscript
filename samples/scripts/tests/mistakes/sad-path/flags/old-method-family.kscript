@@ -1,6 +1,6 @@
 // expect check: error KS5001 at 5:8: Unknown command @url. Declare it with fn url() { }.
 // expect check: error KS5003 at 6:12: Unknown method ->without_query().
-// expect run: Name: Unknown command @url().
+// expect run: Name at 5:8: Unknown command @url().
 
 $url = @url('https://a.com/b?c=1')
 echo $url->without_query()
