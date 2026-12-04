@@ -115,7 +115,7 @@ Window(title: 'Settings') {
 
 `Select` takes its `options` as a list, a list of `{ label, value }` maps, or a map from label to value.
 
-A `TextBox` takes the same binding options as `@bind` on a page. `on:` is `input` (as you type, the default), `change` or `blur` (when focus leaves or Enter is pressed). `trim: true` trims spaces, and `as:` (`string`, `int`, `number` or `bool`) reads the value as that type and shows an error for one that isn't:
+A `TextBox` takes the same binding options as `@bind` on a page. `on:` is `input` (as you type, the default), `change` or `blur` (when focus leaves or Enter is pressed). `trim` trims spaces, and `as:` (`string`, `int`, `number` or `bool`) reads the value as that type and shows an error for one that isn't:
 
 ```kscript
 import KScript.UI
@@ -123,7 +123,7 @@ import KScript.UI
 Window(title: 'Age') {
   $age = 0
 
-  TextBox(bind: $age, on: blur, trim: true, as: int)
+  TextBox(bind: $age, on: blur, trim, as: int)
   Text "Next year you'll be {$age + 1}"
 }
 ```

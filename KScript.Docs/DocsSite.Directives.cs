@@ -52,11 +52,11 @@ namespace KScript.Docs
             Section(sb, md, page, "shorthands", "Handler shorthands", "A handler can name what it does instead of spelling out the statement: <code>@on-click(toggle: $open)</code> is <code>@on-click(open = not $open)</code>. Several run left to right in one handler.",
                 "Shorthand", "What it does", HandlerShorthands.Actions.Select(a => ("shorthand-" + Html.Slug(a.Name), a.Companion == null ? a.Name + ":" : $"{a.Name}:, {a.Companion}:", a.Description)), "handler shorthand");
 
-            Section(sb, md, page, "modifiers", "Handler modifiers", "Modifiers go with a handler's shorthands and change when or how they run. The browser applies them before it sends anything: <code>@on-keydown(save: $note, key: [ctrl, s], prevent: true)</code>.",
-                "Modifier", "What it does", HandlerShorthands.Modifiers.Select(m => ("modifier-" + Html.Slug(m.Name), m.Name + ":", m.Description)), "handler modifier");
+            Section(sb, md, page, "modifiers", "Handler modifiers", "Modifiers go with a handler's shorthands and change when or how they run. The browser applies them before it sends anything: <code>@on-keydown(save: $note, key: [ctrl, s], prevent)</code>.",
+                "Modifier", "What it does", HandlerShorthands.Modifiers.Select(m => ("modifier-" + Html.Slug(m.Name), m.Written, m.Description)), "handler modifier");
 
-            Section(sb, md, page, "bind", "@bind options", "Options go after the field: <code>@bind($title, on: blur, trim: true)</code>.",
-                "Option", "What it does", BindDirective.Options.Select(o => ("bind-" + Html.Slug(o.Name), o.Name + ":", o.Description)), "option of @bind");
+            Section(sb, md, page, "bind", "@bind options", "Options go after the field: <code>@bind($title, on: blur, trim)</code>.",
+                "Option", "What it does", BindDirective.Options.Select(o => ("bind-" + Html.Slug(o.Name), o.Written, o.Description)), "option of @bind");
 
             Section(sb, md, page, "event", "$event", "Inside a handler, <code>$event</code> is the browser event it runs for. Every handler gets these fields.",
                 "Field", "What it holds", EventFields.Common.Select(f => ("event-" + Html.Slug(f.Name), $"$event.{f.Name}", $"`{f.Type}`. {f.Description}")), null);
@@ -108,9 +108,9 @@ namespace KScript.Docs
             foreach (HandlerShorthands.Action a in HandlerShorthands.Actions)
                 yield return new IndexEntry(a.Name + ":", "handler shorthand", DirectivesPath + "#shorthand-" + Html.Slug(a.Name), a.Description);
             foreach (HandlerShorthands.Modifier m in HandlerShorthands.Modifiers)
-                yield return new IndexEntry(m.Name + ":", "handler modifier", DirectivesPath + "#modifier-" + Html.Slug(m.Name), m.Description);
+                yield return new IndexEntry(m.Written, "handler modifier", DirectivesPath + "#modifier-" + Html.Slug(m.Name), m.Description);
             foreach (BindDirective.Option o in BindDirective.Options)
-                yield return new IndexEntry(o.Name + ":", "option of @bind", DirectivesPath + "#bind-" + Html.Slug(o.Name), o.Description);
+                yield return new IndexEntry(o.Written, "option of @bind", DirectivesPath + "#bind-" + Html.Slug(o.Name), o.Description);
             yield return new IndexEntry("$event", "variable in page handlers", DirectivesPath + "#event", "The browser event a handler runs for, with its fields.");
         }
     }
