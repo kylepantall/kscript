@@ -163,7 +163,7 @@ Every element except `Spacer` and `Timer` takes `width`, `height`, `padding`, `m
 
 ### Components
 
-A [component](components.md#components-in-windows-and-the-terminal) with a window `render` is drawn by writing it as a statement, such as `NoteCard(title: "Milk")`. Each one keeps its own state.
+A [component](components.md#components-in-windows-and-the-terminal) with a window `render` is drawn by writing it as a statement, such as `NoteCard(title: 'Milk')`. Each one keeps its own state.
 
 ## Building the app
 

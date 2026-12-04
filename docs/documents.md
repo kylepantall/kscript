@@ -341,7 +341,7 @@ A command it doesn't read is an error that names it.
 
 ## Parts as components
 
-A part you use in several documents, such as a finding, a method or a signature block, can be a [component](components.md#components-in-documents). Its `render` holds document elements, or returns the part as a `md` or `latex` block, and a document draws it by name: `Finding(title: "Gliders", count: 3)`.
+A part you use in several documents, such as a finding, a method or a signature block, can be a [component](components.md#components-in-documents). Its `render` holds document elements, or returns the part as a `md` or `latex` block, and a document draws it by name: `Finding(title: 'Gliders', count: 3)`.
 
 ## Letters and invoices
 
@@ -386,7 +386,7 @@ These go on `Document` and change what the template set:
 | `numbered` | `false` leaves sections without numbers. |
 | `title_page`, `chapters` | `true` puts the title on its own page, and starts each top-level section on a new page. |
 | `citations` | `numeric` or `author-year`. |
-| `header`, `footer` | `'left \| centre \| right'`, with `[page]`, `[pages]`, `[title]`, `[author]` and `[date]`. `footer: "| Page [page] of [pages] |"` centres a page count. `footer: ""` has none. |
+| `header`, `footer` | `'left \| centre \| right'`, with `[page]`, `[pages]`, `[title]`, `[author]` and `[date]`. `footer: '\| Page [page] of [pages] \|'` centres a page count. `footer: ''` has none. |
 | `rules` | The default table lines: `booktabs`, `grid` or `none`. |
 | `language` | The text's language, such as `'en-GB'`, for Word's spelling and HTML. |
 

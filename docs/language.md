@@ -642,7 +642,7 @@ type Repo {
 | `=> value` | Works the field out from the other fields (they are `$name`, `$stars` and so on) instead of reading it. |
 | `///` above the line | Shown on hover and in completion. |
 
-The type itself takes options in brackets: `type Repo(extra: error) { … }`. `extra` says what happens to keys the type doesn't list: `drop` (the default), `keep` or `error`. `path: "data/repo.json"` takes the fields from a saved sample of the data: objects become nested types, and keys only some list items have become optional. Lines in the block replace the sampled fields they name. Types can refer to each other in any order and to themselves, and top-level types are exported to scripts that import the file. In a project, give each type its own file (`types/repo.kscript`, `types/owner.kscript`) and import the ones it uses: `import "owner.kscript"` at the top of `types/repo.kscript` (see [One type per file](projects.md#where-files-go-the-recommended-layout)).
+The type itself takes options in brackets: `type Repo(extra: error) { … }`. `extra` says what happens to keys the type doesn't list: `drop` (the default), `keep` or `error`. `path: 'data/repo.json'` takes the fields from a saved sample of the data: objects become nested types, and keys only some list items have become optional. Lines in the block replace the sampled fields they name. Types can refer to each other in any order and to themselves, and top-level types are exported to scripts that import the file. In a project, give each type its own file (`types/repo.kscript`, `types/owner.kscript`) and import the ones it uses: `import "owner.kscript"` at the top of `types/repo.kscript` (see [One type per file](projects.md#where-files-go-the-recommended-layout)).
 
 A small type can also go on one line, with the fields written like `fn` parameters: `type Point(fields: [x: int, y: int])`. `kscript convert` writes it as a block.
 
@@ -2111,7 +2111,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | `KScript.Queue` | Declares background work with `job`, queues it with `->dispatch()` and runs it with `kscript worker`. Its `Schedule` runs tasks at set times. See [Queues and jobs](queues.md) and [Scheduling tasks](scheduling.md). |
 | `KScript.Mail` | Sends email with `@send_mail(to:, subject:, html:\|text:\|view:)` over SMTP, to the log or to a fake, now or with `queue` from `kscript worker`. `@fake_mail()` keeps it for tests. See [Mail](mail.md). |
 | `KScript.Auth` | Sign-in for `kscript serve` apps: `@register`, `@attempt`, `@login`, `@logout`, `@user()`, `@is_signed_in()`, `$session` (`->get` `->set` `->flash` …), `@users()`, `@csrf_field()`, `@reset_token`, `@reset_password`, `@api_token`, and the `auth` and `guest` middleware. See [Sign-in](auth.md). |
-| `KScript.Document` | `Document(template: paper, to: "paper.pdf") { }` with `Section`, `Paragraph`, `List`, `Table`, `Figure`, `Math`, `Bibliography` and more; `Letter` and `Invoice`; `->save` `->pages` `->words` `->markdown` `->latex` `->html`. See [Documents](documents.md). |
+| `KScript.Document` | `Document(template: paper, to: 'paper.pdf') { }` with `Section`, `Paragraph`, `List`, `Table`, `Figure`, `Math`, `Bibliography` and more; `Letter` and `Invoice`; `->save` `->pages` `->words` `->markdown` `->latex` `->html`. See [Documents](documents.md). |
 | `KScript.UI` | Desktop windows: a `Window { }` block opens one. `Column` `Row` `Grid` `Text` `Button` `TextBox` `CheckBox` `Select` `Slider` `Box` `Spacer` `Timer`, `@close_window()`. See [Desktop apps](desktop.md). |
 | `KScript.Test` | `test`, `describe`, `before_each`, `after_each`, `expect`, `expect_error`, `capture`, `@assert`, `@fail`, `@run_script`, `@check_script`. Test files import it on their own (see [Testing scripts](testing.md)). |
 
@@ -2139,7 +2139,7 @@ Statements and their arguments follow one set of rules in every package, and `ks
 | Arguments are `snake_case`. No name has a hyphen. | `max_tokens`, `must_exist`, `on_click`, `new_page` |
 | `into:` is the variable that receives a result. | `input(into: name)`, `llm(into: reply)`, `capture(into: out)` |
 | `to:` is where something goes: a file, a URL, a controller. It never names a variable. | `Get(path: /, to: @home)`, `Post(path: /notes, to: @notes.add)` |
-| `path:` is the file a statement reads or acts on. | `import(path: "lib.kscript")`, `<include path="_nav.html">`, `<layout path="_layout.html">` |
+| `path:` is the file a statement reads or acts on. | `import(path: 'lib.kscript')`, `<include path="_nav.html">`, `<layout path="_layout.html">` |
 | `at` is a position, as in `for item at i in $list`. | `menu(into: choice, at: i)` |
 | A function is named as `@name`, as it is in an expression. | `spawn(fn: @job)`, `llm(tools: [@order_status])`, `Get(to: @people.show)` |
 

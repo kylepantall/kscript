@@ -139,7 +139,7 @@ Saving `lib/billing.kscript` checks it again, along with the scripts that import
 
 `kscript check --print-config` prints the settings that apply to a file or folder after its standards and `kscript.json` are combined, and which layer set each one:
 
-```
+```text
 $ kscript check --print-config
 Project: /work/app/kscript.json
 
