@@ -306,12 +306,13 @@ async function translateAll(lang, pieces) {
 
   let failed = 0;
   const keep = (p, t) => { cache[key(lang, p.kind, p.source)] = t; saveSoon(); };
-  const one = async (b) => {
+  // A batch's failures are asked again one at a time, and a single piece up to 3 times.
+  const one = async (b, tries = 1) => {
     let out;
-    try { out = await ask(lang, b); } catch (e) { out = null; if (b.length === 1) console.log(`::warning::${lang}: ${e.message}`); }
+    try { out = await ask(lang, b); } catch (e) { out = null; if (b.length === 1 && tries === 3) console.log(`::warning::${lang}: ${e.message}`); }
     const retry = [];
     b.forEach((p, i) => { const t = out ? accept(p, out[i]) : null; if (t === null) retry.push(p); else keep(p, t); });
-    if (b.length === 1) { if (retry.length) failed++; return; }
+    if (b.length === 1) { if (retry.length && tries < 3) return one(b, tries + 1); if (retry.length) failed++; return; }
     for (const p of retry) await one([p]);
   };
   const queue = batches;
