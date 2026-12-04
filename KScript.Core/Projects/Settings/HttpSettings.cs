@@ -67,6 +67,9 @@ namespace KScript.Projects
         /// <summary>The most bytes of files one request may upload, for $request.files and live uploads (8 MiB by default).</summary>
         public long UploadLimit { get; set; } = 8 * 1024 * 1024;
 
+        /// <summary>The most bytes a request's body may be when it carries no files: a form post, JSON or plain text.</summary>
+        public long BodyLimit { get; set; } = 1024 * 1024;
+
         /// <summary>Requests per window for the throttle middleware, per client address.</summary>
         public int ThrottleLimit { get; set; } = 60;
         public double ThrottleSeconds { get; set; } = 60;
