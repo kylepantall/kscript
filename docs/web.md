@@ -338,7 +338,7 @@ A signed state is not used up: the browser may send the same one again (the back
 </live>
 ```
 
-A component's own `<live>` block may also use `on-keyup`, `on-escape`, `on-focusin`, `on-focusout`, `on-cancel`, `on-close`, `on-pointerdown`, `on-pointerup` and `on-pointercancel`. The event then includes `code`, the keyboard modifiers (`alt`, `ctrl`, `meta`, `shift`), `repeat`, the pointer's position (`client_x`, `client_y`, `page_x`, `page_y`), `button`, `pointer_id` and `pointer_type` where they apply. The modifier `prevent: true` cancels the browser's own action before the request: `@on-keydown(call: $save, key: [ctrl, s], prevent: true)`.
+A component's own `<live>` block may also use `on-keyup`, `on-escape`, `on-focusin`, `on-focusout`, `on-cancel`, `on-close`, `on-pointerdown`, `on-pointerup` and `on-pointercancel`. The event then includes `code`, the keyboard modifiers (`alt`, `ctrl`, `meta`, `shift`), `repeat`, the pointer's position (`client_x`, `client_y`, `page_x`, `page_y`), `button`, `pointer_id` and `pointer_type` where they apply. The modifier `prevent` cancels the browser's own action before the request: `@on-keydown(call: $save, key: [ctrl, s], prevent)`.
 
 A handler's `confirm:` modifier asks before the action runs: `@on-click(delete: $item, confirm: 'Remove this item?')`.
 
@@ -370,7 +370,7 @@ A bound value is what a form control sends: text, a number, true or false, or a 
 
 ### Dragging and sorting
 
-To drag one element onto another, mark the source with `@drag(copy: true, value: $item.id)`, handle `on-drop` on the destination, and read `$event.drag_value`. Check the ID and the person's permissions in a handler that saves changes, and offer a keyboard action that does the same.
+To drag one element onto another, mark the source with `@drag(copy, value: $item.id)`, handle `on-drop` on the destination, and read `$event.drag_value`. Check the ID and the person's permissions in a handler that saves changes, and offer a keyboard action that does the same.
 
 To reorder siblings, use `on-sort` on their container and a unique `sort-item="{$item.id}"` on each child. People may drag a child, or focus it and press Alt+Up or Alt+Down. `sort-axis="horizontal"` suits left-to-right lists. The handler receives `$event.item`, `$event.from` and `$event.index` (counted from 0), and the proposed `$event.order`. Check the order before saving it.
 

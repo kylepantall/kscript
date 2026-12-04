@@ -29,6 +29,7 @@ namespace KScript.Language.Analysis
 
             foreach ((HandlerShorthands.Modifier modifier, ArgumentNode argument) in reading.Modifiers)
             {
+                if (modifier.Value == HandlerShorthands.ModifierValue.Flag) ReportDirectiveFlag(argument, text);
                 if (modifier.Value is HandlerShorthands.ModifierValue.Text or HandlerShorthands.ModifierValue.Duration)
                     AnalyzeExpressionRegion(Slice(text, argument.Value.Span), RegionKind.Expression, scope, e, attr);
             }
@@ -181,7 +182,7 @@ namespace KScript.Language.Analysis
             }
         }
 
-        /// <summary>Checks <c>@drag(front: true, copy: true, value: $c)</c>: known options, each of its type.</summary>
+        /// <summary>Checks <c>@drag(front, copy, value: $c)</c>: known options, each of its type.</summary>
         private void AnalyzeDragDirective(MarkupAttribute attr, MarkupElement e, Scope scope)
         {
             DecodedText text = Unbraced(attr.Value);
@@ -192,6 +193,8 @@ namespace KScript.Language.Analysis
             }
             foreach ((DragDirective.Option option, ArgumentNode argument) in reading.Values)
             {
+                if (option.Type == KType.Bool) ReportDirectiveFlag(argument, text);
+                if (argument.Flag) continue;
                 ExpressionRegion value = AnalyzeExpressionRegion(Slice(text, argument.Value.Span), RegionKind.Expression, scope, e, attr);
                 if (option.Type == KType.Any || !value.Parse.Success || value.Parse.Root is not ExprNode root) continue;
                 string type = Infer(root, value).Type;
@@ -202,6 +205,18 @@ namespace KScript.Language.Analysis
                         $"@drag: {option.Name}: takes a {option.Type}, and {value.Source.Value.Trim()} is {type}.");
                 }
             }
+        }
+
+        /// <summary>
+        /// KS6024 in a directive: a yes/no option given true or false by name, <c>once: true</c>, is written as a
+        /// bare flag, <c>once</c> or <c>not once</c>, as it is in a call.
+        /// </summary>
+        private void ReportDirectiveFlag(ArgumentNode argument, DecodedText text)
+        {
+            if (DirectiveFlags.Spelling(argument) is not string flag) return;
+            TextSpan span = text.ToSource(DirectiveFlags.Span(argument));
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.FlagValue, DirectiveFlags.Message(argument),
+                new[] { new QuickFix($"Write {flag}", new TextChange(span, flag)) });
         }
 
         /// <summary>The expression inside <c>{ }</c> when the whole value is one, else the value as written.</summary>
@@ -235,7 +250,7 @@ namespace KScript.Language.Analysis
             {
                 string modifier = attr.Name.Equals("live-confirm", StringComparison.OrdinalIgnoreCase)
                     ? (string.IsNullOrEmpty(value) ? null : $", confirm: '{value.Replace("'", "\\'")}'")
-                    : ", prevent: true";
+                    : ", prevent";
                 DecodedText handler = handlers[0].Value;
                 if (modifier != null) fix = new QuickFix("Move into the handler", new TextChange(new TextSpan(handler.ToSource(handler.Value.Length), 0), modifier), remove);
             }
