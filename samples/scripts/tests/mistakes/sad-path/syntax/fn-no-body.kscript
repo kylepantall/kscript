@@ -1,0 +1,7 @@
+// expect check: warning KS6004 at 6:10: The parameter $name is never used.
+// expect fix: Rename to _name (unused on purpose)
+// expect check: error KS1001 at 6:23: Write { to start the body of this fn.
+// expect run: Syntax: Write { to start the body of this fn.
+
+fn greet(name: string)
+echo @greet('x')

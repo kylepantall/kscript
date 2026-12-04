@@ -1,0 +1,9 @@
+// expect check: error KS6014 at 8:46: Write Repo, without $: a type is named bare. $ reads a variable.
+// expect fix: Write Repo
+// expect run: Syntax: Write Repo, without $: a type is named bare. $ reads a variable.
+
+type Repo {
+  name: string
+}
+$r = '{"name":"a"}'->convert(from: json, as: $Repo)
+echo $r

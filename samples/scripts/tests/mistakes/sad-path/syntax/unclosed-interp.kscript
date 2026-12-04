@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:13: This '{' is never closed with '}'.
+// expect run: Syntax: This '{' is never closed with '}'.
+
+$name = 'Joan'
+echo "Hello { $name"

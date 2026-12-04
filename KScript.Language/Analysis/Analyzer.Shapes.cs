@@ -383,7 +383,7 @@ namespace KScript.Language.Analysis
             {
                 foreach ((string name, string type, TextSpan span, bool optional) in InlineFields(fields.Value))
                 {
-                    shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional);
+                    shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional) { Required = !optional };
                 }
             }
 
@@ -408,6 +408,7 @@ namespace KScript.Language.Analysis
                 {
                     OwnState = own,
                     PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
+                    Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
                 };
             }
         }
@@ -737,7 +738,7 @@ namespace KScript.Language.Analysis
                 IEnumerable<string> contracts = new[] { MaskContract.Contract, ComponentScript.Contract }
                     .Concat(result.RootScope.VisibleAt(type.Span.Start).Where(s => s.Shape.Instance?.Signatures.Count > 0).Select(s => s.Name));
                 string close = Spelling.Closest(contract, contracts);
-                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : string.Empty),
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : $" Declare it before {shape.Name} or import its file."),
                     close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) });
                 return;
             }

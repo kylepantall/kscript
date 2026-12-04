@@ -13,6 +13,12 @@ namespace KScript.Syntax.Markup
             MarkupElement e = Begin(parent, "try", start);
             ParseBlock(e);
             ParseHandlers(e, allowFinally: true);
+            if (e.StartTagClosed && !e.ChildElements.Any(c => c.Name is "catch" or "finally"))
+            {
+                // try { } on its own catches nothing: an error in it stops the script just as it would without try.
+                Error(new TextSpan(start, 3), DiagnosticCodes.MissingAttribute,
+                    "This try has no catch or finally, so an error in it still stops the script. Add one after its }: try { ... } catch NotFound as e { ... }.");
+            }
             Finish(e, start);
         }
 

@@ -1,0 +1,6 @@
+// expect check: error KS5005 at 6:28: The 'overwrite' argument needs true or false, but 'maybe' is text. It is a flag: write overwrite on its own for true, or not overwrite for false.
+// expect fix: Write overwrite on its own
+// expect run: Type: The 'overwrite' argument of @save() must be a bool, but got the string 'maybe'.
+
+fn save(path: string, overwrite: bool = false) => "{ $path }{ $overwrite }"
+echo @save('a', overwrite: 'maybe')

@@ -120,6 +120,12 @@ namespace KScript.Language.Analysis
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
+                    if (m.Name == "call" && receiver.Type == KType.Fn && receiver.Arity >= 0 && m.Arguments.All(a => a.Name == null) && m.Arguments.Count > receiver.Arity)
+                    {
+                        // $f->call(1, 2) for fn(a) => ...: the run stops, because the 2 has nowhere to go.
+                        Report(region.Source.ToSource(m.Arguments[receiver.Arity].Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                            KScript.Runtime.Lambda.TooManyArguments("This fn", receiver.Arity, m.Arguments.Count));
+                    }
                     CheckPrivate(receiver, m.Name, method: true, region.Source.ToSource(m.NameSpan), region);
                     if (m.Name == "sql" && receiver.Type == KType.Database)
                     {
@@ -160,6 +166,7 @@ namespace KScript.Language.Analysis
                 case IndexNode index:
                     AnalyzeExpr(index.Target, region, scope, ExprContext.Value);
                     AnalyzeExpr(index.Index, region, scope, ExprContext.Value);
+                    CheckIndexable(index, region);
                     return;
 
                 case PipeNode pipe:
@@ -203,6 +210,27 @@ namespace KScript.Language.Analysis
                 case LambdaNode lambda:
                     AnalyzeLambda(lambda, region, scope);
                     return;
+
+                case BinaryNode { Operator: "/" or "%" or "%%" or "~/", Right: LiteralNode { Kind: LiteralKind.Number } zero } divide
+                    when double.TryParse(zero.Value.Replace("_", string.Empty), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double divisor) && divisor == 0 && !ForTheError(region):
+                {
+                    // 1 / 0 written out: the run always stops on it, in these words.
+                    AnalyzeExpr(divide.Left, region, scope, ExprContext.Value);
+                    string written = region.Source.Value.Substring(divide.Span.Start, divide.Span.Length);
+                    Report(region.Source.ToSource(zero.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                        $"Division by zero in '{written}'.");
+                    return;
+                }
+
+                case BinaryNode { Operator: "." } dots when DottedNumbers(dots):
+                {
+                    // 1.2.3 where no type reads text (an ip or a semver takes it as written): the run stops on it.
+                    string written = region.Source.Value.Substring(dots.Span.Start, dots.Span.Length);
+                    Report(region.Source.ToSource(dots.Span), DiagnosticSeverity.Error, DiagnosticCodes.ExpressionSyntax,
+                        Interpreter.DottedNumberMessage(written),
+                        new List<QuickFix> { new QuickFix($"Quote as '{written}'", new TextChange(region.Source.ToSource(dots.Span), "'" + written + "'")) });
+                    return;
+                }
 
                 case BinaryNode { Operator: "==" or "!=" or "===" or "!==" } compare
                     when HandleSide(compare.Left, compare.Right, region, scope) is CommandCallNode handle:
@@ -511,6 +539,11 @@ namespace KScript.Language.Analysis
         /// The bare words of arithmetic that is really unquoted text, such as <c>dd-MM-yyyy</c> or <c>a/b</c>: every
         /// part is a word or a number, and none of the words is a variable, function or type here. Null otherwise.
         /// </summary>
+        /// <summary>1.2.3: numbers joined by dots, with no word among them.</summary>
+        private static bool DottedNumbers(BinaryNode node) =>
+            node.Left is LiteralNode { Kind: LiteralKind.Number } or BinaryNode { Operator: "." } && node.Right is LiteralNode { Kind: LiteralKind.Number }
+            && (node.Left is not BinaryNode inner || DottedNumbers(inner));
+
         private List<IdentifierNode> UnquotedWords(BinaryNode node, ExpressionRegion region, Scope scope)
         {
             List<IdentifierNode> words = new List<IdentifierNode>();
@@ -911,6 +944,7 @@ namespace KScript.Language.Analysis
                 default:
                     // $fn(args): calling a lambda held in a variable.
                     AnalyzeExpr(call.Callee, region, scope, ExprContext.Value);
+                    CheckCallable(call, region);
                     return;
             }
         }
@@ -1230,10 +1264,18 @@ namespace KScript.Language.Analysis
             {
                 TextSpan wordSpan = region.Source.ToSource(member.NameSpan);
                 Report(wordSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
-                    $"{owner.Name} has no '{member.Name}'. Use one of: {string.Join(", ", words)}.", SuggestFix(wordSpan, member.Name, words, n => n));
+                    KScript.Runtime.EnumType.NoMember(owner.Name, member.Name, words), SuggestFix(wordSpan, member.Name, words, n => n));
                 return;
             }
             TypeShape target = Infer(member.Target, region);
+            if (target.Type == KType.Null && !member.NullSafe && member.Name.Length > 0)
+            {
+                // $user = null, then $user.name: the run stops on it, with the same words.
+                string written = region.Source.Value.Substring(member.Target.Span.Start, member.Target.Span.Length);
+                Report(region.Source.ToSource(member.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    Interpreter.NullFieldMessage(member.Name, written));
+                return;
+            }
             if (CheckConfigKey(target, member, region)) return;
             CheckRecordField(target, member, region);
             if (member.Name.Length > 0 && target.Fields.TryGetValue(member.Name, out FieldInfo used))
@@ -1242,8 +1284,10 @@ namespace KScript.Language.Analysis
             if ((target.Type == KType.Request || target.Type == KType.Error) && member.Name.Length > 0 && !target.Fields.ContainsKey(member.Name))
             {
                 TextSpan span = region.Source.ToSource(member.NameSpan);
-                Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownMethod,
-                    $"{(target.Type == KType.Request ? "$request" : "An error")} has no field '{member.Name}'. It has: {string.Join(", ", target.Fields.Keys)}.",
+                string close = Spelling.Closest(member.Name, target.Fields.Keys);
+                Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
+                    $"{(target.Type == KType.Request ? "$request" : "An error")} has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
+                        + $" It has: {string.Join(", ", target.Fields.Keys)}.",
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
                 return;
             }

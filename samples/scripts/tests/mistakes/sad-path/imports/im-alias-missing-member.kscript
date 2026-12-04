@@ -1,0 +1,6 @@
+// expect check: error KS4005 at 6:11: The import 'lib' has no 'gret'.
+// expect fix: Change to greet
+// expect run: Name: im-lib.kscript has no command 'gret'. Did you mean greet?
+
+import "im-lib.kscript" as lib
+echo @lib.gret()

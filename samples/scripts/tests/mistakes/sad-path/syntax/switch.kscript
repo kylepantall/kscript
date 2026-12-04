@@ -1,0 +1,12 @@
+// expect check: error KS3001 at 10:1: KScript writes match, not switch: match $value { 1 => { } _ => { } }
+// expect fix: Change to match
+// expect check: error KS2003 at 11:3: This statement does nothing. Assign it ($x = ...) or call something.
+// expect fix: Remove the statement
+// expect check: error KS2003 at 11:5: Expected ';' between statements, found '=>'.
+// expect check: error KS1001 at 12:1: This } doesn't close anything.
+// expect run: Syntax: Put the next statement on a new line (or after ';').
+
+$x = 1
+switch $x {
+  1 => echo 'one'
+}

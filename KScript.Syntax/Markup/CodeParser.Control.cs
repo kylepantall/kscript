@@ -264,6 +264,10 @@ namespace KScript.Syntax.Markup
                 if (text[pos] == '}')
                 {
                     pos++;
+                    if (!e.ChildElements.Any())
+                    {
+                        Error(TextSpan.FromBounds(start, pos), DiagnosticCodes.ExpressionSyntax, KScript.Syntax.ExpressionParser.EmptyMatch);
+                    }
                     break;
                 }
                 if (text[pos] is ',' or ';')

@@ -196,7 +196,7 @@ test(name: 'hello.kscript greets the name it is given') {
 
 Use it for scripts that do their work at the top level or call `exit`. A test that calls `exit` itself fails.
 
-`@check_script(path)` checks another script as `kscript check` does, without running it, and returns its problems in the order they appear: a list of `{ line, column, severity, code, message }`. Use it to say which mistakes the editor and `kscript check` catch. Keep scripts with mistakes made on purpose in a folder that `lint.exclude` leaves out (see [Projects](projects.md)), so `kscript check` on the project stays clean. `@check_script()` checks the file anyway:
+`@check_script(path)` checks another script as `kscript check` does, without running it, and returns its problems in the order they appear: a list of `{ line, column, end_line, end_column, severity, code, message, fixes }`, where `fixes` holds the titles of the quick fixes the editor offers for the problem. Use it to say which mistakes the editor and `kscript check` catch. Keep scripts with mistakes made on purpose in a folder that `lint.exclude` leaves out (see [Projects](projects.md)), so `kscript check` on the project stays clean. `@check_script()` checks the file anyway:
 
 ```kscript
 test(name: 'a map is not a flag') {

@@ -1,0 +1,6 @@
+// expect check: error KS5005 at 6:19: The 'input' argument needs string, but this value is a number, not text.
+// expect fix: Write '1'
+// expect run: Type: The 'input' argument of @count_trees() needs text, but got a number (1). Write it in quotes, or use ->to_string().
+
+fn count_trees(input: string) => $input->count()
+echo @count_trees(1)

@@ -1,0 +1,5 @@
+// expect check: warning KS2006 at 5:6: This prints the fn's own code, because nothing calls it: a fn's body runs to the end, so |> call(6, 7) is part of the body. Write (fn(width, height) => $width * $height)->call(6, 7).
+// expect fix: Change to (fn(width, height) => $width * $height)->call(6, 7)
+// expect run: ok
+
+echo fn(width, height) => $width * $height |> call(6, 7)

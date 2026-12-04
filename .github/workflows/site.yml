@@ -171,6 +171,25 @@ jobs:
           [ "$status" = 0 ] || exit "$status"
           echo "DOCS=docs-out/$version" >> "$GITHUB_ENV"
 
+      # Every page in each of the site's other languages (site/locales), at /docs/<version>/<lang>/.
+      # Only the paragraphs that changed since the last release are sent: the translations
+      # already made are kept beside the docs, as translations.json. Without the
+      # ANTHROPIC_API_KEY secret the docs are published in English only.
+      - uses: actions/setup-node@v5
+        if: env.DOCS != ''
+        with: { node-version: 22 }
+      - name: Translate the docs
+        if: env.DOCS != ''
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          curl -fsS https://kscript.orimovo.co.uk/docs/latest/translations.json -o docs-translations.json || echo '{}' > docs-translations.json
+          (cd site/_tools && npm ci --silent)
+          langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
+          node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache docs-translations.json \
+            --product KScript --json-script assets/search.js:t,s,d --lang-menu
+          cp docs-translations.json "$DOCS/translations.json"
+
       - name: Publish the docs
         if: env.DOCS != ''
         run: deploy/server/ship.sh docs "${VERSION#v}" "$DOCS"

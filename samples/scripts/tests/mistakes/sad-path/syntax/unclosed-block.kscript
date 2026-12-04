@@ -1,0 +1,5 @@
+// expect check: error KS1003 at 6:1: This for block is missing its closing }.
+// expect run: Syntax: This for block is missing its closing }.
+
+for i in 0..3 {
+  echo $i
