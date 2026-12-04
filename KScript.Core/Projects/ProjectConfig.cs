@@ -362,6 +362,9 @@ namespace KScript.Projects
         /// <summary>The site folder <c>kscript serve</c> serves.</summary>
         public string SiteRoot => Path.GetFullPath(Path.Combine(Directory, Serve.Root ?? "."));
 
+        /// <summary>serve.public as a full path, or null when it isn't set.</summary>
+        public string PublicRoot => Serve.Public == null ? null : Path.GetFullPath(Path.Combine(Directory, Serve.Public));
+
         /// <summary>Settings for a folder without a kscript.json: the built-in defaults with kscript:recommended applied.</summary>
         public static ProjectConfig Default(string directory)
         {

@@ -198,7 +198,9 @@ namespace KScript.Pages
                     FlushText();
                     int end = text.IndexOf("-->", i + 4, StringComparison.Ordinal);
                     end = end < 0 ? text.Length : end + 3;
-                    stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
+                    // <!--- three dashes ---> is a note for whoever edits the template: it never reaches the page.
+                    if (string.CompareOrdinal(text, i, "<!---", 0, 5) != 0)
+                        stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
                     Advance(end);
                     continue;
                 }

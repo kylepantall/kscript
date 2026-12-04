@@ -483,6 +483,21 @@ namespace KScript.Language.Analysis
             return names;
         }
 
+        /// <summary>
+        /// ->convert(from: markdown, to: html) is written by KScript.Markdown or KScript.Document, so either import is in use.
+        /// </summary>
+        private void NoteConversionPackages(MethodCallNode m, TypeShape receiver)
+        {
+            if (m.Name != "convert") return;
+            string Word(string name) => m.Arguments.FirstOrDefault(a => a.Name == name)?.Value is IdentifierNode id ? id.Name : null;
+            bool markdown = Word("from") == "markdown" || receiver.Type == KType.Markdown;
+            if (markdown && Word("to") == "html")
+            {
+                usedPackages.Add("KScript.Markdown");
+                usedPackages.Add("KScript.Document");
+            }
+        }
+
         private void CheckPackageImport(MarkupElement e, DecodedText value)
         {
             string package = catalog.FindPackage(value.Value.Trim());

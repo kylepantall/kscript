@@ -42,6 +42,14 @@ namespace KScript.Syntax.Markup
                 }
                 if (c == '/' && Peek(1) == '/' && brackets.Count == 0 && !Lexer.AfterUrlScheme(text, pos))
                 {
+                    // A comment ends the statement, unless the next line of code carries it on (->, |>, ...):
+                    // then it is a note between the steps of a chain, and the expression lexer skips it.
+                    int eol = text.IndexOf('\n', pos);
+                    if (pos > start && eol >= 0 && ContinuesBefore(eol + 1))
+                    {
+                        pos = eol;
+                        continue;
+                    }
                     break;
                 }
                 if (c is '.' or '~' && RegexCanStart(start) && Lexer.FilePathEnd(text, pos, text.Length) is int fileEnd && fileEnd > 0)

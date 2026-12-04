@@ -63,7 +63,7 @@ namespace KScript.Pages
             if (!path.StartsWith('/')) path = "/" + path;
             string start = call.Module?.Directory ?? call.Interpreter.Host.WorkingDirectory;
             Projects.ProjectConfig config = Projects.ProjectConfig.FindAndLoad(start);
-            var site = new PageSite(config?.SiteRoot ?? start);
+            var site = new PageSite(config?.SiteRoot ?? start) { PublicRoot = config?.PublicRoot };
             var visit = new PageVisit(site, path, call.Interpreter.Host, start);
             if (options?.GetValueOrDefault("headers") is object given && Values.Unwrap(given) is Dictionary<string, object> map)
                 foreach (var kv in map) visit.headers[kv.Key.ToLowerInvariant()] = Values.ToStr(kv.Value);

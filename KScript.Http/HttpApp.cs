@@ -72,7 +72,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, PublicRoot = Project?.PublicRoot };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));

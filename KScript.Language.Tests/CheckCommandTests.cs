@@ -172,6 +172,27 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void A_page_import_is_found_from_the_pages_own_folder_as_pages_load_it()
+        {
+            Write("_layout.html", "<slot />");
+            Write(Path.Combine("lib", "site.kscript"), "fn shout(text: string): string {\n  return $text->upper()\n}\n");
+            string card = Write(Path.Combine("_components", "card.html"), "<import path=\"../lib/site.kscript\" />\n<prop name=\"title\" />\n<b>{@shout($title)}</b>");
+            string page = Write(Path.Combine("people", "index.html"), "<import path=\"/lib/site.kscript\" />\n<p>{@shout('hi')}</p>\n<card title=\"x\" />");
+            (int code, string output) = Run(true, card, page);
+            Assert.True(code == 0, output);
+        }
+
+        [Fact]
+        public void A_respond_header_attribute_and_a_markdown_conversion_are_not_warnings()
+        {
+            Write("_layout.html", "<slot />");
+            Write(Path.Combine("lib", "md.kscript"), "import KScript.Markdown\n\nfn page_html(text: string): string {\n  return $text->convert(from: markdown, to: html)\n}\n");
+            string page = Write("index.html", "<import path=\"lib/md.kscript\" />\n<if test=\"$request.query.go != null\">\n  <respond redirect=\"/\" header-set-cookie=\"seen=1; Path=/\" />\n</if>\n<div>{! @page_html('# Hi') }</div>");
+            (int code, string output) = Run(true, page, Path.Combine(dir, "lib", "md.kscript"));
+            Assert.True(code == 0, output);
+        }
+
+        [Fact]
         public void HtmlOutsideASiteIsLeftAlone()
         {
             Write("notes.html", "<p>{$nope}</p>");

@@ -121,6 +121,7 @@ namespace KScript.Language.Analysis
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
                     CheckMaskForRegex(m, receiver, region);
+                    NoteConversionPackages(m, receiver);
                     if (m.Name == "call" && receiver.Type == KType.Fn && receiver.Arity >= 0 && m.Arguments.All(a => a.Name == null) && m.Arguments.Count > receiver.Arity)
                     {
                         // $f->call(1, 2) for fn(a) => ...: the run stops, because the 2 has nowhere to go.
