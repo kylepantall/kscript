@@ -121,6 +121,31 @@ namespace KScript.Metadata
             $"<{name}> doesn't take any content; write it as <{name} ... />.",
             $"{name} doesn't take a body; remove the {{ }} after it.");
 
+        /// <summary>A statement written outside the statements it belongs in: <c>return</c> outside a <c>fn</c>, <c>case</c> outside a <c>match</c>.</summary>
+        public static KScript.Syntax.Wording MustBeInside(string name, IReadOnlyList<string> parents) => new KScript.Syntax.Wording(
+            $"<{name}> must be inside {Or(parents.Select(p => "<" + p + ">").ToList())}.",
+            $"'{name}' only works inside {Or(parents)}.");
+
+        /// <summary><c>break</c> or <c>continue</c> with no loop around it (a loop's body ends at the function it is in).</summary>
+        public static KScript.Syntax.Wording OutsideLoop(string word) => new KScript.Syntax.Wording(
+            $"<{word}/> must be inside a loop (<for> or <while>).",
+            $"'{word}' only works inside a loop (for or while).");
+
+        private static string Or(IReadOnlyList<string> words) =>
+            words.Count <= 1 ? string.Concat(words) : string.Join(", ", words.Take(words.Count - 1)) + " or " + words[words.Count - 1];
+
+        /// <summary>
+        /// Where a body that shouldn't be there starts: in a .kscript file its <c>{</c> (<c>break {</c>, <c>DropTable(...) {</c>),
+        /// which the checker and the run both point at. Null when the body isn't braced, as in XML.
+        /// </summary>
+        public static int? OpeningBrace(string text, KScript.Syntax.Markup.MarkupElement e)
+        {
+            int at = e.ContentSpan.Start;
+            if (text == null || at <= 0 || at > text.Length) return null;
+            if (at < text.Length && text[at] == '{') return at;
+            return text[at - 1] == '{' ? at - 1 : null;
+        }
+
         /// <summary>True if <paramref name="child"/> is one of the steps of <paramref name="parent"/>: it names it in MustBeInside.</summary>
         public static bool IsStepOf(ElementInfo child, ElementInfo parent) =>
             child?.MustBeInside != null && parent != null

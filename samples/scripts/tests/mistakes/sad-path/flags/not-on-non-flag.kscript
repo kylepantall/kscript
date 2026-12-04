@@ -1,0 +1,5 @@
+// expect check: error KS5008 at 5:21: 'count' isn't a true/false parameter of ->common(), so it can't be written as a flag. Give it a value: count: ...
+// expect run: Type: The 'count' argument needs a number, but this is true or false.
+
+$rolls = [4, 6]
+echo $rolls->common(not count)

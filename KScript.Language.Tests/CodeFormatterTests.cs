@@ -918,6 +918,8 @@ namespace KScript.Language.Tests
                 if (rel.Contains("/bin/") || rel.Contains("/obj/") || rel.Contains("node_modules") || rel.StartsWith(".git/")) continue;
                 // CodeFormatTests.ConvertRoundTrips writes _rt_ copies beside the samples for a moment, from the other test project.
                 if (Path.GetFileName(f).StartsWith("_rt_", StringComparison.Ordinal)) continue;
+                // The sad-path scripts are wrong on purpose, and left out of kscript fmt.
+                if (rel.Contains("/tests/mistakes/sad-path/", StringComparison.Ordinal)) continue;
                 yield return new object[] { rel };
             }
         }

@@ -91,7 +91,7 @@ namespace KScript.Language.Tests
                 AssertSingle(Code("extend date {\n  override fn zzz() => 1\n}\n"), DiagnosticCodes.InvalidAttributeValue).Message);
             Assert.Contains("There is no type called dat to extend. Did you mean date?",
                 AssertSingle(Code("extend dat {\n  fn x() => 1\n}\n"), DiagnosticCodes.InvalidAttributeValue).Message);
-            Assert.Contains("holds fn methods only", Code("extend date {\n  echo 'hi'\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.MisplacedElement).Message);
+            Assert.Contains("holds fn methods only", Code("extend date {\n  echo 'hi'\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.StrayText).Message);
             Assert.Contains("already added to date", Code("extend date {\n  fn x() => 1\n}\nextend date {\n  fn x() => 2\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.DuplicateDeclaration).Message);
             Assert.Contains("top level", Code("if true {\n  extend date {\n    fn x() => 1\n  }\n}\n").Diagnostics.Single(d => d.Code == DiagnosticCodes.MisplacedElement).Message);
             Assert.Contains("<extend> needs the 'type' attribute", Analyze(Script("<extend><fn name=\"x\" value=\"1\" /></extend>")).Diagnostics.First(d => d.Code == DiagnosticCodes.MissingAttribute).Message);

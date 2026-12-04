@@ -1,0 +1,5 @@
+// expect check: warning KS6013 at 4:4: Name the function greet_person: variables, functions, parameters and fields are snake_case.
+// expect run: ok
+
+fn GreetPerson() => 'hi'
+echo @GreetPerson()

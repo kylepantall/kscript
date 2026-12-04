@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:1: Expected '}' to close the map, found 'echo'.
+// expect run: Syntax: Expected '}' to close the map, found 'echo'.
+
+$person = { name: 'Joan', age: 82
+echo $person

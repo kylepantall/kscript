@@ -1,0 +1,5 @@
+// expect check: error KS2003 at 4:8: Expected ';' between statements, found '$b'.
+// expect run: Syntax: Expected ';' between statements, found '$b'.
+
+$a = 1 $b = 2
+echo $a

@@ -1,0 +1,8 @@
+// expect check: error KS2001 at 6:1: This match has no arms, so it never matches anything. Write one arm for each case: match $x { 1 => 'one', _ => 'other' }.
+// expect check: error KS3007 at 7:3: Inside match, write arms: 1, 2 => ... for values, _ when $n > 9 => ... for a test, and _ => ... for anything else.
+// expect run: Syntax: Inside match, write arms: 1, 2 => ... for values, _ when $n > 9 => ... for a test, and _ => ... for anything else.
+
+$x = 1
+match $x {
+  1 echo 'one'
+}

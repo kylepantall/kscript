@@ -1,0 +1,11 @@
+// expect check: warning KS6003 at 9:4: The variable $shout is never used.
+// expect fix: Remove $shout
+// expect fix: Rename to _shout (unused on purpose)
+// expect check: error KS4001 at 11:7: $shout is not defined.
+// expect run: Name: $shout is not defined. Declare it with $shout = ....
+
+$items = [1, 2]
+$items->each(fn(item) {
+  $shout = $item * 2
+})
+echo $shout

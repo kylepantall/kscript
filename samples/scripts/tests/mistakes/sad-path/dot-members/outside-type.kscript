@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 4:6: .name needs a type here: nothing around it says what name belongs to. Write it on a value, such as $row.name, or inside a for loop or a type's method.
+// expect run: ok
+
+$x = .name
+echo $x

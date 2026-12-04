@@ -1,0 +1,8 @@
+// expect check: error KS5012 at 6:11: Size has no 'huge'. Use one of: small, medium, large.
+// expect run: ok
+
+enum Size { small, medium, large }
+$s = Size.small
+if $s == .huge {
+  echo 'x'
+}

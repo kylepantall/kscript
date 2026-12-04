@@ -1,0 +1,4 @@
+// expect check: error KS3007 at 4:1: 'return' only works inside fn.
+// expect run: Syntax: 'return' only works inside fn.
+
+return 5
