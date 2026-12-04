@@ -56,6 +56,20 @@ const PRODUCT = args.product ?? 'the product';
 const KEEP = [PRODUCT, 'Orimovo', ...list(args.keep)];
 const SKIP = new Set(list(args.skip));
 const MODEL = args.model ?? 'claude-opus-5-5';
+
+// What the run cost, printed at the end. Per million tokens: input, output.
+const PRICES = { 'claude-haiku-5-5': [0.1, 0.5] };
+const usage = { in: 0, out: 0 };
+function spent(u) {
+  usage.in += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  usage.out += u.output_tokens ?? 0;
+}
+process.on('exit', () => {
+  if (!usage.in) return;
+  const [i, o] = PRICES[MODEL] ?? [NaN, NaN];
+  const cost = (usage.in * i + usage.out * o) / 1e6;
+  console.log(`::notice::Claude (${MODEL}): ${usage.in} tokens in, ${usage.out} out${Number.isNaN(cost) ? '' : `, about $${cost.toFixed(2)}`}`);
+});
 const DRY = Boolean(args['dry-run']);
 if (!IN || LANGS.length === 0) {
   console.error('usage: translate-site.mjs --in <dir> --langs <a,b> [--cache <file>] [--out <dir>]');
@@ -260,6 +274,7 @@ async function request(lang, pieces) {
     system: [{ type: 'text', text: system(lang), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: JSON.stringify(pieces.map((p) => ({ [p.kind]: p.kind === 'html' ? mask(p.source).masked : p.source }))) }],
   });
+  spent(response.usage);
   if (response.stop_reason !== 'end_turn') throw new Error(`stopped: ${response.stop_reason}`);
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   const out = JSON.parse(text).t;
