@@ -293,6 +293,32 @@ public class OpenApiTests
     }
 
     [Theory]
+    // Not set: on while developing, off in production, where it would list every route to anyone.
+    [InlineData("""{ }""", false, true)]
+    [InlineData("""{ }""", true, false)]
+    [InlineData("""{ "http": { "openapi": { "title": "People API" } } }""", true, false)]
+    // A site that asks for them gets them in production too; false turns them off everywhere.
+    [InlineData("""{ "http": { "openapi": true } }""", true, true)]
+    [InlineData("""{ "http": { "openapi": { "enabled": true } } }""", true, true)]
+    [InlineData("""{ "http": { "openapi": false } }""", false, false)]
+    [InlineData("""{ "http": { "openapi": { "enabled": false } } }""", false, false)]
+    public async Task ApiDocsAreOffInProductionUnlessTheSiteAsks(string json, bool production, bool served)
+    {
+        using var site = Site();
+        var app = new HttpApp(site.Root, ProjectConfig.Parse(json, Path.Combine(site.Root, "kscript.json"))) { Production = production };
+        Assert.Equal(served, app.ServesOpenApi);
+        foreach (string path in HttpApp.OpenApiPaths)
+        {
+            var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Path = path;
+            KScript.Pages.PageResult result = await app.HandleAsync(context.Request);
+            if (served) Assert.True(result != null && result.Status == 200, path);
+            else Assert.True(result == null || result.Status == 404, path);
+        }
+    }
+
+    [Theory]
     [InlineData("""{ "http": { "openapi": { "routes": "some" } } }""", "http.openapi.routes should be auto, api, all")]
     [InlineData("""{ "http": { "openapi": { "titel": "x" } } }""", "unknown setting 'http.openapi.titel'")]
     [InlineData("""{ "http": { "openapi": 3 } }""", "http.openapi")]

@@ -75,6 +75,14 @@ jobs:
             echo "ok $path"
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
+          # What nginx serves itself sends the safety headers, on errors too.
+          for path in /docs/ /docs/latest/nope /v/nope; do
+            curl -s -o /dev/null -D - "http://localhost:8080$path" | grep -qi '^X-Content-Type-Options: nosniff' || { echo "no nosniff on $path"; exit 1; }
+          done
+          # ... and is rate limited per visitor.
+          codes=$(for i in $(seq 1 150); do curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 203.0.113.9' http://localhost:8080/v/nope; done)
+          echo "$codes" | grep -q '^429$' || { echo "no 429 after 150 quick requests"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.10' http://localhost:8080/v/nope)" = 404
 
       # The homepage pictures, windows and text are placed by hand in
       # site/_data/site.json; check none of them runs off the page at common
