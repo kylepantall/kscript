@@ -381,7 +381,7 @@ public class TestFrameworkTests
     {
         using var site = new TempSite(
             ("a.test.ks.xml", "<kscript />"),
-            ("b.test.kscript", "echo \"hi\""),
+            ("b.test.kscript", "echo 'hi'"),
             ("old.test.xml", "<kscript />"),
             ("c.ks.xml", "<kscript />"),
             (".hidden/d.test.ks.xml", "<kscript />"));

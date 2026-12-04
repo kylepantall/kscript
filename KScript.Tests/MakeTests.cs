@@ -180,7 +180,7 @@ public class ScaffolderTests
         var terminal = Make(site.Root, "component", "Banner", "--for", "terminal");
         Assert.True(terminal.Code == 0, terminal.Err);
         Assert.Contains("fn render(terminal) {", Read(site, "scripts/components/banner.kscript"));
-        Assert.Contains("echo \"Banner\"", Read(site, "scripts/components/banner.kscript"));
+        Assert.Contains("echo 'Banner'", Read(site, "scripts/components/banner.kscript"));
 
         site.Write("main.kscript", "import \"scripts/components/banner.kscript\"\n\nBanner()\n");
         site.Write("documents/report.kscript", "import KScript.Document\nimport \"components/finding.kscript\"\n\nDocument(title: \"Report\", into: report) {\n  Finding(title: \"Gliders\")\n}\n\necho $report->convert(to: markdown)\n");
@@ -388,7 +388,7 @@ public class ScaffolderTests
         using var site = new TempSite();
         // Scripts are .kscript by default, and XML with --syntax xml.
         Assert.Equal(0, Make(site.Root, "script", "tidy_downloads").Code);
-        Assert.Equal("// TODO: Write what the script does.\necho \"Hello from Tidy Downloads!\"\n", Read(site, "scripts/tidy-downloads.kscript"));
+        Assert.Equal("// TODO: Write what the script does.\necho 'Hello from Tidy Downloads!'\n", Read(site, "scripts/tidy-downloads.kscript"));
         var output = new StringWriter();
         new KScript.Runtime.Interpreter(KScript.Runtime.KScriptHost.ForText(output, "")).RunFile(Path.Combine(site.Root, "scripts", "tidy-downloads.kscript"));
         Assert.Contains("Hello from Tidy Downloads!", output.ToString());

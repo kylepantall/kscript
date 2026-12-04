@@ -184,11 +184,11 @@ while $queue->count() > 0 {
 }
 
 match $choice {
-  1 => echo "One"
+  1 => echo 'One'
   2, 3 => {
     // …
   }
-  _ when $it > 9 => echo "Out of range"
+  _ when $it > 9 => echo 'Out of range'
   _ => {
     // …
   }
@@ -209,7 +209,7 @@ $budget = 3
 if $basket->is_empty() => exit
 
 // 3 items and a budget of 3: the test is true, so the line prints.
-if $basket->count() >= $budget => echo "The basket is full"
+if $basket->count() >= $budget => echo 'The basket is full'
 
 for fruit in $basket {
   // 'plum' is skipped, because continue moves on to the next fruit.

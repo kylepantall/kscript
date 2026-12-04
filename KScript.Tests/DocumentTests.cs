@@ -262,7 +262,7 @@ Two paragraphs.""
     Source(id: ""extra"", type: ""book"", author: ""Jane Doe"", title: ""Uncited"", year: 2000)
   }
 }
-echo ""{ $doc.title } | { $doc.sections } | { $doc->pages() } | { $doc->words() } | { $doc->type() } | { $doc }""
+echo ''{ $doc.title } | { $doc.sections } | { $doc->pages() } | { $doc->words() } | { $doc->type() } | { $doc }""
 $doc->save('out/sink.tex')
 $doc->save('out/sink.md')
 $doc->save('out/sink.markdown')

@@ -406,13 +406,13 @@ public sealed class CliConventionTests : IDisposable
         Assert.Equal((0, 1, 2, 3), (ExitCodes.Ok, ExitCodes.Failed, ExitCodes.Usage, ExitCodes.ScriptError));
         Assert.Equal(ExitCodes.All.Select(c => c.Code), ExitCodes.All.Select(c => c.Code).OrderBy(c => c));
 
-        string good = Write("ok/good.kscript", "echo \"hi\"\n");
+        string good = Write("ok/good.kscript", "echo 'hi'\n");
         string warns = Write("warn/warns.kscript", "fn shout(text) {\n  return $text->upper()\n}\necho @shout(\"a\")\n");
         string broken = Write("bad/broken.kscript", "echo $missing\n");
         string fails = Write("fail/boom.kscript", "throw \"no\"\n");
         string failingTest = Write("t/sum.test.kscript", "test \"sum\" {\n  expect { 1 + 1 } to_be 3\n}\n");
         Write("cfg/kscript.json", "{ not json");
-        string inBadProject = Write("cfg/main.kscript", "echo \"hi\"\n");
+        string inBadProject = Write("cfg/main.kscript", "echo 'hi'\n");
 
         // 0: it worked.
         Assert.Equal(ExitCodes.Ok, Kscript().Code);

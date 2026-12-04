@@ -38,14 +38,14 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Quoted_echo_text_in_a_code_file_is_printed_as_written()
     {
         string code = """
-            echo "  - item"
+            echo '  - item'
             $pad = 'x'->pad(5, start)
             echo "{ $pad }|"
             echo "{ $pad }"
             $lines = ['    if x:', '        return 1']->join("
             ")
             echo "{ $lines }"
-            echo " "
+            echo ' '
             """;
         Assert.Equal("  - item\n    x|\n    x\n    if x:\n        return 1\n \n", Run(code));
     }

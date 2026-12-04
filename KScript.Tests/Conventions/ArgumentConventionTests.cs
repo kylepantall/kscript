@@ -218,7 +218,7 @@ public class ArgumentConventionTests
     private static List<Diagnostic> OneSpelling(string code) => Check(code).Where(d => d.Code == DiagnosticCodes.OneSpelling).ToList();
 
     [Theory]
-    [InlineData("fn job() {\n  echo \"hi\"\n}\nspawn(fn: job)", "fn job() {\n  echo \"hi\"\n}\nspawn(fn: @job)")]
+    [InlineData("fn job() {\n  echo 'hi'\n}\nspawn(fn: job)", "fn job() {\n  echo 'hi'\n}\nspawn(fn: @job)")]
     [InlineData("fn note(entry: map) {\n  echo $entry.message\n}\nlog_provider(fn: note, level: error)", "fn note(entry: map) {\n  echo $entry.message\n}\nlog_provider(fn: @note, level: error)")]
     [InlineData("import KScript.AI\nfn a() => 'a'\nfn b() => 'b'\nllm(into: r, tools: [a, @b]) \"Hi\"\necho $r", "import KScript.AI\nfn a() => 'a'\nfn b() => 'b'\nllm(into: r, tools: [@a, @b]) \"Hi\"\necho $r")]
     [InlineData("import KScript.Http\nRoutes {\n  fn show() => 'x'\n  Get(path: '/x', to: show)\n}", "import KScript.Http\nRoutes {\n  fn show() => 'x'\n  Get(path: '/x', to: @show)\n}")]

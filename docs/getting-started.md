@@ -118,8 +118,8 @@ for n in 1..16 {
 ```kscript try
 $day = 'Sat'
 match $day {
-  'Sat', 'Sun' => echo "Weekend"
-  _ => echo "Weekday"
+  'Sat', 'Sun' => echo 'Weekend'
+  _ => echo 'Weekday'
 }
 ```
 
@@ -182,7 +182,7 @@ echo "Hello, { $name }!"
 
 ## The .kscript format and XML
 
-Everything above can also be written as XML, which looks like HTML: `$name = 'Joan'` is `<let name="name" value="'Joan'" />`, and `echo "Hi"` is `<echo>Hi</echo>`. Switch any example to **XML** to see it, or use the switch at the top of the page. XML scripts end in `.ks.xml`, and the two kinds can import each other.
+Everything above can also be written as XML, which looks like HTML: `$name = 'Joan'` is `<let name="name" value="'Joan'" />`, and `echo 'Hi'` is `<echo>Hi</echo>`. Switch any example to **XML** to see it, or use the switch at the top of the page. XML scripts end in `.ks.xml`, and the two kinds can import each other.
 
 ```kscript try
 $people = [{ name: 'Joan', age: 82 }, { name: 'Sam', age: 35 }]

@@ -39,7 +39,7 @@ namespace KScript.Language.Tests.Editor
             {
                 string id = "one-line-if-" + spacing;
                 yield return Script($"{id}-clean", $"if $ready{arrow}@greet('Ada')‸", ReportsNothing());
-                yield return Script($"{id}-clean-echo", $"if $count > 2{arrow}echo \"more than two\"‸", ReportsNothing());
+                yield return Script($"{id}-clean-echo", $"if $count > 2{arrow}echo 'more than two'‸", ReportsNothing());
                 yield return Script($"{id}-hover-condition", $"if $rea‸dy{arrow}echo 'yes'", Hovers("$ready: bool"));
                 yield return Script($"{id}-hover-statement", $"if $ready{arrow}echo $cou‸nt", Hovers("$count: number"));
                 yield return Script($"{id}-hover-function", $"if $ready{arrow}@gre‸et('Ada')", Hovers("@greet(who: string)"));

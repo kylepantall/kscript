@@ -56,6 +56,8 @@ namespace KScript.Language.Analysis
         private void AnalyzeTemplate(DecodedText text, Scope scope, MarkupElement element, MarkupAttribute attribute, bool allowBare, TextLiterals literals = TextLiterals.None)
         {
             if (literals == TextLiterals.All) return;
+            // echo 'Bye!' is text too: with nothing to fill in, it is written 'Bye!' like any other string.
+            if (attribute == null && element?.Name == "echo" && IsCodeFile) CheckPlainTextQuotes(element.ContentSpan);
             if (text.Value.IndexOf('{') < 0 && (!allowBare || (text.Value.IndexOf('$') < 0 && text.Value.IndexOf('@') < 0)))
             {
                 return;

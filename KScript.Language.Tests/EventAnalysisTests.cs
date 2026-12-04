@@ -95,7 +95,7 @@ namespace KScript.Language.Tests
                   }
                   fn b(event: OrderPlaced) {
                   }
-                  echo "no"
+                  echo 'no'
                 }
 
                 job Late(listens_to: Gone) {
