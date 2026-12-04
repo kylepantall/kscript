@@ -19,6 +19,10 @@ namespace KScript.Language.Tests.Editor
         public static readonly (string Name, string Head)[] Heads =
         {
             ("fn", "fn function_name() {"),
+            ("fn-my-function", "fn my_function() {"),
+            ("match", "match $count {"),
+            ("match-expression", "$label = match $count {"),
+            ("match-arrow", "fn label(n: int) => match $n {"),
             ("fn-params", "fn total(price: number, tax: number): number {"),
             ("fn-tight", "fn function_name(){"),
             ("if", "if $count > 1 {"),
@@ -71,7 +75,8 @@ namespace KScript.Language.Tests.Editor
                     }
                 }
 
-                // Asked for, or once a word starts, the statements are there.
+                // Asked for, or once a word starts, the statements are there (a match holds arms instead).
+                if (block.StartsWith("match", StringComparison.Ordinal)) continue;
                 yield return Script($"opening-brace-{block}-ctrl-space", head + " ‸}", ShowsAfterTyping(null, "echo"));
                 yield return Script($"opening-brace-{block}-word", head + " e‸}", ShowsAfterTyping(null, "echo"));
                 yield return Script($"opening-brace-{block}-new-line", head + "\n  e‸\n}", ShowsAfterTyping(null, "echo"));

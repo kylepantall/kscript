@@ -11,7 +11,8 @@
 // that doesn't fit) lists its problems on the lines after.
 //
 // kscript check must report exactly the errors listed, each at its line and
-// column, in those words. A warning is checked when it is listed, and allowed
+// column, in those words (a line ending in ... only has to start the
+// message). A warning is checked when it is listed, and allowed
 // when it isn't (an unused variable next to the mistake). A script with no
 // expect run line isn't run. The folder is left out of kscript check and
 // kscript fmt (samples/scripts/kscript.json), so a new mistake is one more file
@@ -41,6 +42,16 @@ fn expectations(text: string): map {
     }
   }
   return { checks: $checks, run: $runs->first() }
+}
+
+/// True when what was said is the expect line, or starts with it when the line
+/// ends in ...: a list that depends on the packages loaded, such as every
+/// built-in type, is left off.
+fn fits(said: string, want: string): bool {
+  if $want->ends_with('...') {
+    return $said->starts_with($want->before('...', last))
+  }
+  return $said == $want
 }
 
 /// A problem written as an expect check line writes it: error KS2001 at 1:12:
@@ -73,10 +84,10 @@ describe(name: 'Scripts that are wrong on purpose') {
         $found = @check_script($script)
         $said = $found->map(fn(problem) => @described($problem))
         for want in $wanted.checks {
-          expect($said, contains: $want.line)
           $problem = $found
-            ->filter(fn(problem) => @described($problem) == $want.line)
+            ->filter(fn(problem) => @fits(@described($problem), $want.line))
             ->first()
+          @assert($problem != null, "expected { $want.line }, got { $said }")
           for fix in $want.fixes {
             expect($problem?.fixes ?? [], contains: $fix)
           }
@@ -85,8 +96,14 @@ describe(name: 'Scripts that are wrong on purpose') {
         $errors = $said->filter(fn(said) => $said->starts_with('error '))
         $listed = $wanted.checks
           ->map(.line)
-          ->filter(fn(said) => $said->starts_with('error '))
-        expect($errors, same: $listed)
+          ->filter(fn(line) => $line->starts_with('error '))
+        expect($errors->count(), same: $listed->count())
+        for error in $errors {
+          @assert(
+            $listed->any(fn(line) => @fits($error, $line)),
+            "{ $error } isn't listed"
+          )
+        }
       }
 
       if $wanted.run != null {
@@ -97,7 +114,10 @@ describe(name: 'Scripts that are wrong on purpose') {
           $said = $error == null
             ? 'ok'
             : "{ $error.type }: { $error.message->lines()->first() }"
-          expect($said, same: $wanted.run)
+          @assert(
+            @fits($said, $wanted.run),
+            "expected { $wanted.run }, got { $said }"
+          )
         }
       }
     }

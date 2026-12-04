@@ -1,6 +1,6 @@
 // expect check: error KS3006 at 5:8: There is no type called strng to extend. Did you mean string?
 // expect fix: Change to string
-// expect run: Name: There is no type called strng to extend. Did you mean string? Extend a built-in type (string, number, bool, list, map, fn, date, email, password, handle, uuid, regex, url, domain, ip, cidr, mac, port, slug, slash_path, file_path, semver, mime, hex, base64, jwt, json, csv, phone, country, currency, locale, timezone, duration, date_format, cron, color, iban, card, money), a package's type such as file, or a type declared in this file or one it imports.
+// expect run: Name: There is no type called strng to extend. Did you mean string? Extend a built-in type (...
 
 extend strng {
   fn shout() => .upper()
