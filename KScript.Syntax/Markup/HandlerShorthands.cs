@@ -64,7 +64,7 @@ namespace KScript.Syntax.Markup
             /// <summary>A duration: debounce: 300ms.</summary>
             Duration,
 
-            /// <summary>true or false: prevent: true.</summary>
+            /// <summary>Yes or no, written as a bare flag: prevent, or not prevent.</summary>
             Flag,
         }
 
@@ -72,19 +72,23 @@ namespace KScript.Syntax.Markup
         /// <param name="Name">The modifier: <c>confirm</c>.</param>
         /// <param name="Value">How its value is written.</param>
         /// <param name="Description">One line for hover and completion.</param>
-        public sealed record Modifier(string Name, ModifierValue Value, string Description);
+        public sealed record Modifier(string Name, ModifierValue Value, string Description)
+        {
+            /// <summary>How the modifier is written: a flag on its own (once), any other with a colon (confirm:).</summary>
+            public string Written => Value == ModifierValue.Flag ? Name : Name + ":";
+        }
 
         /// <summary>Every modifier, in the order completion lists them. They work on pages; a window has no browser to run them in.</summary>
         public static IReadOnlyList<Modifier> Modifiers { get; } = new[]
         {
             new Modifier("confirm", ModifierValue.Text, "Asks first, and runs only if the person says yes: confirm: 'Delete this note?'."),
             new Modifier("key", ModifierValue.Keys, "Runs only for this key, with any modifier keys: key: enter, key: [ctrl, s]."),
-            new Modifier("prevent", ModifierValue.Flag, "Stops the browser's own action for the event, such as saving the page on ctrl+s: prevent: true."),
+            new Modifier("prevent", ModifierValue.Flag, "Stops the browser's own action for the event, such as saving the page on ctrl+s: prevent."),
             new Modifier("debounce", ModifierValue.Duration, "Waits until the events stop for this long, then runs once: debounce: 300ms."),
             new Modifier("throttle", ModifierValue.Duration, "Runs at most once in this long, however often the event fires: throttle: 1s."),
-            new Modifier("once", ModifierValue.Flag, "Runs the first time only: once: true."),
-            new Modifier("self", ModifierValue.Flag, "Runs only when the event starts on this element itself, not on something inside it: self: true."),
-            new Modifier("disable", ModifierValue.Flag, "Disables the element while its action runs: disable: true."),
+            new Modifier("once", ModifierValue.Flag, "Runs the first time only: once."),
+            new Modifier("self", ModifierValue.Flag, "Runs only when the event starts on this element itself, not on something inside it: self."),
+            new Modifier("disable", ModifierValue.Flag, "Disables the element while its action runs: disable."),
         };
 
         /// <summary>The modifier of this name, or null.</summary>
@@ -154,6 +158,11 @@ namespace KScript.Syntax.Markup
             var reading = new Reading { Parse = ExpressionParser.ParseNamedArguments(handler) };
             foreach (ArgumentNode argument in reading.Parse.Nodes.OfType<ArgumentNode>().Where(a => a.Name != null))
             {
+                if (argument.Flag && GetModifier(argument.Name) is not { Value: ModifierValue.Flag })
+                {
+                    reading.Problems.Add((argument.Span, FlagMessage(argument.Name), null));
+                    continue;
+                }
                 if (Get(argument.Name) is Action action)
                 {
                     reading.Steps.Add(new Step(action, argument, null));
@@ -276,7 +285,7 @@ namespace KScript.Syntax.Markup
                     int plain = names.Count(n => !ModifierKeys.Contains(n));
                     return plain == 1 ? null : plain == 0 ? "key: needs a key as well as ctrl, alt, shift or meta: key: [ctrl, s]." : "key: takes one key, with any of ctrl, alt, shift and meta: key: [ctrl, s].";
                 case ModifierValue.Flag:
-                    return value is LiteralNode { Kind: LiteralKind.Bool } ? null : $"{modifier.Name}: takes true or false: {modifier.Name}: true.";
+                    return value is LiteralNode { Kind: LiteralKind.Bool } ? null : $"{modifier.Name} is a yes/no option: write {modifier.Name} on its own, or not {modifier.Name}.";
                 default:
                     return null;
             }
@@ -322,11 +331,20 @@ namespace KScript.Syntax.Markup
 
         /// <summary>What to say about a name no handler takes.</summary>
         public static string UnknownMessage(string name) =>
-            $"A handler has no '{name}:' shorthand. It takes {string.Join(", ", ActionNames.Select(n => n + ":"))} (with {string.Join(", ", Modifiers.Select(m => m.Name + ":"))}), a function to call, or statements.";
+            $"A handler has no '{name}:' shorthand. It takes {string.Join(", ", ActionNames.Select(n => n + ":"))} (with {string.Join(", ", Modifiers.Select(m => m.Written))}), a function to call, or statements.";
 
         /// <summary>What to say when an action is given a field of the wrong type.</summary>
         public static string FieldTypeMessage(Action action, string field, string type) =>
             $"{action.Name}: works on a {action.FieldType} field, and {field} is {type}. {action.Description}";
+
+        /// <summary>What to say about a bare word in a handler's shorthands that isn't one of the yes/no modifiers.</summary>
+        public static string FlagMessage(string name)
+        {
+            string flags = string.Join(", ", Modifiers.Where(m => m.Value == ModifierValue.Flag).Select(m => m.Name));
+            string description = Get(name)?.Description ?? GetModifier(name)?.Description;
+            if (description != null) return DirectiveFlags.NotAFlag(name, DirectiveFlags.Example(name, description));
+            return $"A handler has no '{name}' flag. Its yes/no modifiers are {flags}.";
+        }
 
         /// <summary>What to say about a page handler that is a bare bool: the positional argument is an action, so flipping is toggle:.</summary>
         public static string BareBoolMessage(string value) =>

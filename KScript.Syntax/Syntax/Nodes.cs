@@ -119,6 +119,9 @@ namespace KScript.Syntax
 
         public TextSpan NameSpan { get; internal set; }
         public ExprNode Value { get; internal set; }
+
+        /// <summary>True for a bare flag in a directive's options, <c>once</c> or <c>not once</c>: its value is true or false.</summary>
+        public bool Flag { get; internal set; }
         public override IEnumerable<ExprNode> Children => new[] { Value };
     }
 

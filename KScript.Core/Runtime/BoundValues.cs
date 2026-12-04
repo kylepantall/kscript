@@ -4,7 +4,7 @@ namespace KScript.Runtime
 {
     /// <summary>
     /// A bound value on its way into its field, as the binding's trim: and as: say. Pages (@bind) and windows
-    /// (TextBox(bind: $name, trim: true)) both read values through this one place.
+    /// (TextBox(bind: $name, trim)) both read values through this one place.
     /// </summary>
     public static class BoundValues
     {
