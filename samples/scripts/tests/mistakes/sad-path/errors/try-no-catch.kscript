@@ -1,5 +1,5 @@
 // expect check: error KS3005 at 4:1: This try has no catch or finally, so an error in it still stops the script. Add one after its }: try { ... } catch NotFound as e { ... }.
-// expect run: Syntax: This try has no catch or finally, so an error in it still stops the script. Add one after its }: try { ... } catch NotFound as e { ... }.
+// expect run: Syntax at 4:1: This try has no catch or finally, so an error in it still stops the script. Add one after its }: try { ... } catch NotFound as e { ... }.
 
 try {
   echo 1

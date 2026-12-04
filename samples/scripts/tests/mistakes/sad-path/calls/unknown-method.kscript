@@ -1,5 +1,5 @@
 // expect check: error KS5003 at 5:13: Unknown method ->uper(). Did you mean ->upper()?
 // expect fix: Change to upper
-// expect run: Name: Text values have no method ->uper(). Did you mean ->upper()?
+// expect run: Name at 5:13: Text values have no method ->uper(). Did you mean ->upper()?
 
 echo 'abc'->uper()

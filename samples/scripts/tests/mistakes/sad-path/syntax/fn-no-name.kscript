@@ -1,4 +1,4 @@
 // expect check: error KS3005 at 4:4: Write the function's name: fn greet(who) { }.
-// expect run: Syntax: Write the function's name: fn greet(who) { }.
+// expect run: Syntax at 4:4: Write the function's name: fn greet(who) { }.
 
 fn (name: string) => $name

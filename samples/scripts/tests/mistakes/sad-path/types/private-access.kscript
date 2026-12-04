@@ -3,7 +3,7 @@
 // expect fix: Rename to _show (unused on purpose)
 // expect check: error KS5007 at 12:14: 'secret' is private to Account and can't be passed in.
 // expect check: error KS5010 at 13:9: 'secret' is private to Account. Only Account's own methods can use it.
-// expect run: Shape: The data doesn't fit Account (1 problem):
+// expect run: Shape at 12:22: The data doesn't fit Account (1 problem):
 
 type Account {
   private secret: string

@@ -1,5 +1,5 @@
 // expect check: error KS3006 at 4:18: 'explode' isn't a valid extra. Use one of: drop, keep, error.
-// expect run: Syntax: extra: explode isn't one of: drop, keep, error.
+// expect run: Syntax at 4:18: extra: explode isn't one of: drop, keep, error.
 
 type Repo(extra: explode) {
   name: string

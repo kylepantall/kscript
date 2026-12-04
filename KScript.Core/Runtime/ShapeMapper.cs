@@ -58,6 +58,8 @@ namespace KScript.Runtime
             if (Problems.Count > Shapes.MaxProblems) text.Append($"\n  ...and {Problems.Count - Shapes.MaxProblems} more.");
             var error = new KScriptException(text.ToString(), ErrorTypes.Shape);
             error.Fields["problems"] = Problems.Select(p => (object)p.ToValue()).ToList();
+            // Contact(address: 'not-an-email'): the run points at the field's value, as the check does.
+            if (Problems[0].Field is string field && Problems[0].Path == "$." + field) error.AtArgument(field);
             throw error;
         }
 

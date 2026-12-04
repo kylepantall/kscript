@@ -1,5 +1,5 @@
 // expect check: error KS5008 at 5:23: 'who' is given twice.
-// expect run: Argument: 'who' is given twice.
+// expect run: Argument at 5:23: 'who' is given twice.
 
 fn greet(who: string) => 'Hi ' + $who
 echo @greet(who: 'a', who: 'b')

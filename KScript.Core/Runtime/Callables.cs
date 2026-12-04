@@ -324,7 +324,8 @@ namespace KScript.Runtime
                 if (boundGiven.Contains(k) && !(Parameters[order[k]].InGroup && bound[k] == null)) given.Add(order[k]);
             }
             if (Parameter.GroupProblem($"@{Name}()", Parameters, p => given.Contains(IndexOf(p))) is string problem)
-                throw new KScriptException(problem, ErrorTypes.Argument);
+                throw new KScriptException(problem, ErrorTypes.Argument)
+                    .AtArgument(Parameters.Where(p => p.InGroup && given.Contains(IndexOf(p))).Skip(1).FirstOrDefault()?.Name, atName: true);
             for (int i = 0; i < Parameters.Count; i++)
             {
                 Parameter p = Parameters[i];
@@ -342,11 +343,20 @@ namespace KScript.Runtime
                 else throw new KScriptException($"@{Name}() needs a value for '{p.Name}'.", ErrorTypes.Argument);
                 if (value is DotMember && p.Type != null) value = DotMembers.ForType(value, TypeRef.Parse(p.Type), Closure, Module);
                 else if (value is DotMember { OnThis: true } own) value = own.Resolve();
-                if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
-                else if (p.Type != null)
+                try
                 {
-                    Shapes.CheckText(value, p.Type, $"The '{p.Name}' argument of @{Name}()");
-                    value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
+                    if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
+                    else if (p.Type != null)
+                    {
+                        Shapes.CheckText(value, p.Type, $"The '{p.Name}' argument of @{Name}()");
+                        value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
+                    }
+                }
+                catch (KScriptException e) when (given.Contains(i))
+                {
+                    // The error is about the value the caller wrote for p: point there.
+                    e.Argument = new ArgumentPlace(p.Name, i, false);
+                    throw;
                 }
                 scope.Declare(p.Name, value);
             }

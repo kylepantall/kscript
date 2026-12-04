@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:12: 'huge' isn't a Size. Use one of: small, medium, large.
-// expect run: Shape: $s doesn't fit Size: must be a Size (small, medium, large), but got the string 'huge'.
+// expect run: Shape at 5:12: $s doesn't fit Size: must be a Size (small, medium, large), but got the string 'huge'.
 
 enum Size { small, medium, large }
 $s: Size = 'huge'

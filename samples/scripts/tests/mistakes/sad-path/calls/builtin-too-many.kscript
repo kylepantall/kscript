@@ -1,4 +1,4 @@
 // expect check: error KS5004 at 4:13: ->upper() doesn't take 1 argument. Use ->upper().
-// expect run: Argument: ->upper() takes at most 0 arguments: ->upper().
+// expect run: Argument at 4:13: ->upper() takes at most 0 arguments: ->upper().
 
 echo 'abc'->upper(1)

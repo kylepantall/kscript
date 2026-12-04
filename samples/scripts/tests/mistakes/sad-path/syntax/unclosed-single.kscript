@@ -1,6 +1,6 @@
 // expect check: error KS1001 at 5:9: This string is missing its closing '.
 // expect check: error KS2001 at 5:9: This string is missing its closing '.
-// expect run: Syntax: This string is missing its closing '.
+// expect run: Syntax at 5:9: This string is missing its closing '.
 
 $name = 'Joan
 echo $name

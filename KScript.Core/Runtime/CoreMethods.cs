@@ -111,7 +111,7 @@ namespace KScript.Runtime
             {
                 // $f->call(1, 2) for fn(a) => ...: the 2 has nowhere to go, as with $f(1, 2).
                 if (t is Lambda lambda && (c.Named == null || c.Named.Count == 0) && c.Args.Count > lambda.Parameters.Count)
-                    throw new KScriptException(Lambda.TooManyArguments("This fn", lambda.Parameters.Count, c.Args.Count), ErrorTypes.Argument);
+                    throw new KScriptException(Lambda.TooManyArguments("This fn", lambda.Parameters.Count, c.Args.Count), ErrorTypes.Argument).AtArgument(null, lambda.Parameters.Count);
                 return c.Interpreter.Call((ICallable)t, c.Args.ToList(), c.Named, c.Scope, c.Module);
             });
             p.Method(KType.Bool, "not", "", "The opposite bool.", KType.Bool, (t, c) => !(bool)t);

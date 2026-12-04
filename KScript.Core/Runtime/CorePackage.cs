@@ -487,7 +487,15 @@ namespace KScript.Runtime
             string name = run.VariableName("name");
             string type = run.Raw("type");
             object value = run.Has("value") ? run.EvalTyped("value", type) : run.EvalContentTyped(type);
-            if (type != null) value = Shapes.Convert(run.Interpreter, value, type, "$" + name, run.Scope, run.Module);
+            try
+            {
+                if (type != null) value = Shapes.Convert(run.Interpreter, value, type, "$" + name, run.Scope, run.Module);
+            }
+            catch (KScriptException e) when (run.Has("value"))
+            {
+                // $count = 'abc' for an int: the value is what doesn't fit.
+                throw run.At(e, "value");
+            }
 
             string op = run.Raw("op")?.Trim();
             if (op != null && op != "=")
@@ -496,8 +504,28 @@ namespace KScript.Runtime
                 value = run.Interpreter.Combine(current, op, value);
             }
 
-            if (declare) run.Scope.Declare(name, value, run.Flag("const"), type);
-            else run.Scope.Assign(name, type != null ? value : run.Interpreter.KeepDeclaredType(name, value, run.Scope, run.Module));
+            if (!declare && type == null)
+            {
+                try
+                {
+                    value = run.Interpreter.KeepDeclaredType(name, value, run.Scope, run.Module);
+                }
+                catch (KScriptException e) when (run.Has("value") && op is null or "=")
+                {
+                    // $count = 'abc' for an int: the value is what doesn't fit.
+                    throw run.At(e, "value");
+                }
+            }
+            try
+            {
+                if (declare) run.Scope.Declare(name, value, run.Flag("const"), type);
+                else run.Scope.Assign(name, value);
+            }
+            catch (KScriptException e)
+            {
+                // $max = 11 for a const, $count += 1 before $count is declared: the name is the mistake.
+                throw run.At(e, "name");
+            }
             return null;
         }
 

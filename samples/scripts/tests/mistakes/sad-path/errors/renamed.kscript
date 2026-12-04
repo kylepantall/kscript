@@ -1,6 +1,6 @@
 // expect check: error KS5011 at 7:9: The error type QueryError was renamed to Query.
 // expect fix: Change to Query
-// expect run: Retired: The error type QueryError was renamed to Query.
+// expect run: Retired at 7:3: The error type QueryError was renamed to Query.
 
 try {
   echo 1

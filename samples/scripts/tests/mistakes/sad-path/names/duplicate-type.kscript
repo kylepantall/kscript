@@ -1,7 +1,7 @@
 // expect check: error KS4004 at 9:6: A type named 'Point' is already declared.
 // expect check: warning KS6008 at 9:6: This file already declares Point. Give each type its own file: move the type Point to types/point.kscript and import it where it is used.
 // expect fix: Move Point to types/point.kscript
-// expect run: Syntax: A type named 'Point' is already declared.
+// expect run: Syntax at 9:6: A type named 'Point' is already declared.
 
 type Point {
   x: int

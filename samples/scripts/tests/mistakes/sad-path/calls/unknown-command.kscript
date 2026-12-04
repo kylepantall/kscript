@@ -1,4 +1,4 @@
 // expect check: error KS5001 at 4:6: Unknown command @lenght. Declare it with fn lenght() { }.
-// expect run: Name: Unknown command @lenght().
+// expect run: Name at 4:6: Unknown command @lenght().
 
 echo @lenght('abc')

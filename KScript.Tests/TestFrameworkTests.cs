@@ -232,7 +232,7 @@ public class TestFrameworkTests
         Assert.Equal(TestOutcome.Failed, r.Outcome);
         Assert.Equal("Name", r.ErrorType);
         Assert.StartsWith("Name: $missing is not defined", r.Message);
-        Assert.Equal("example.test.ks.xml:3:9", r.Location);
+        Assert.Equal("example.test.ks.xml:3:10", r.Location);
     }
 
     [Fact]

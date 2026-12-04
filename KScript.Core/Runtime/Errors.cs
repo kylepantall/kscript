@@ -50,6 +50,19 @@ namespace KScript.Runtime
         /// <summary>The script <see cref="Offset"/> belongs to, when it isn't the one that reports the error.</summary>
         internal Module OffsetModule { get; set; }
 
+        /// <summary>
+        /// The argument of the call the error is about (<c>@greet(whom: 'x')</c>), so it points there rather than at the
+        /// start of the call: the call's expression turns it into <see cref="Offset"/>.
+        /// </summary>
+        internal ArgumentPlace Argument { get; set; }
+
+        /// <summary>Says which argument of the call this error is about, unless an earlier step already did.</summary>
+        internal KScriptException AtArgument(string name, int position = -1, bool atName = false)
+        {
+            Argument ??= new ArgumentPlace(name, position, atName);
+            return this;
+        }
+
         /// <summary>The declared error type this error was made from (<c>NotFound(id: 42)</c>), or null for a built-in or ad hoc one.</summary>
         public ErrorType Declared { get; set; }
 
@@ -124,4 +137,11 @@ namespace KScript.Runtime
 
         public int Code { get; }
     }
+
+    /// <summary>
+    /// An argument of a call as written: <paramref name="Name"/> when it was given by name, else the
+    /// <paramref name="Position"/>th one written in its place. <paramref name="AtName"/> points at <c>name:</c> rather
+    /// than the value (an unknown or repeated name).
+    /// </summary>
+    internal sealed record ArgumentPlace(string Name, int Position, bool AtName);
 }
