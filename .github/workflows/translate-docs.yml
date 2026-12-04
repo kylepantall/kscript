@@ -1,0 +1,87 @@
+name: Translate the docs
+
+# Keeps site/_docs/translations.json, the docs' translations into every site language
+# (site/locales), up to date with the latest release's docs. Only text with no
+# translation yet is sent, to Claude Haiku. If anything changed it opens a pull
+# request with the new translations and turns auto-merge on, so it merges itself once
+# CI passes (update-prs.yml brings it up to date). Merging it republishes the latest
+# docs with the new translations (site.yml). Publishing never calls Claude itself.
+#
+# Uses ANTHROPIC_API_KEY_SPARE when it is set, else ANTHROPIC_API_KEY, and QUEUE_TOKEN
+# to push the branch and open the pull request, so its CI runs as usual.
+on:
+  # After a release is published (release.yml publishes it with GITHUB_TOKEN, which
+  # starts no release event).
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [master]
+    paths:
+      - 'site/_docs/export.json'
+      - 'site/_tools/translate-site.mjs'
+      - 'site/locales/**'
+      - '.github/workflows/translate-docs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: translate-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  translate:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - name: Write the latest release's docs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" --repo "${{ github.repository }}" --pattern 'kscript-linux-x64.tar.gz' --dir dl
+          mkdir -p kscript-release && tar -xzf dl/kscript-linux-x64.tar.gz -C kscript-release
+          kscript-release/kscript docs --export-to "docs-out/${tag#v}" --config site/_docs/export.json
+
+      - name: Translate what's new
+        timeout-minutes: 100
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_SPARE || secrets.ANTHROPIC_API_KEY }}
+        run: |
+          (cd site/_tools && npm ci --silent)
+          # The first run starts from what the live docs already have.
+          [ -f site/_docs/translations.json ] ||
+            curl -fsS https://kscript.orimovo.co.uk/docs/latest/translations.json -o site/_docs/translations.json || true
+          langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
+          node site/_tools/translate-site.mjs --in "docs-out/${TAG#v}" --langs "$langs" \
+            --cache site/_docs/translations.json --product KScript --json-script assets/search.js:t,s,d \
+            --parallel 24 --model claude-haiku-5-5
+
+      - name: Open a pull request with the new translations
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.QUEUE_TOKEN }}
+        run: |
+          if git diff --quiet -- site/_docs/translations.json && git ls-files --error-unmatch site/_docs/translations.json >/dev/null 2>&1; then
+            echo "Nothing new to translate."; exit 0
+          fi
+          [ -n "$GH_TOKEN" ] || { echo "::error::No QUEUE_TOKEN secret, so the translations can't be opened as a pull request."; exit 1; }
+          branch="translations/docs-$TAG-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add site/_docs/translations.json
+          git commit -m "Translate the $TAG docs"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$branch"
+          url=$(gh pr create --repo "${{ github.repository }}" --base master --head "$branch" \
+            --title "Translate the $TAG docs" \
+            --body "The docs' translations for $TAG, made by [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), which says what it cost. Merges itself once CI passes.")
+          gh pr merge --auto --squash "$url"
