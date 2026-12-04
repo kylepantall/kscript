@@ -574,6 +574,9 @@ namespace KScript.Runtime
                         throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
                     }
                     GuardPrivate(target, member.Name, method: false, scope, member, ctx);
+                    // Size.huge: an enum has only its words, as the check says.
+                    if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
+                        throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
                     return GetMember(target, member.Name, member, ctx);
                 }
 

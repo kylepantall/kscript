@@ -132,7 +132,13 @@ namespace KScript.Runtime
             p.Method(KType.Any, "to_string", "", "The value as text.", KType.String, (t, c) => Values.ToStr(t));
             p.Method(KType.Any, "is_null", "", "True when the value is null.", KType.Bool, (t, c) => t == null);
             p.Method(KType.Any, "or", "fallback", "The value if it is truthy, otherwise fallback.", KType.Any, (t, c) => Values.Truthy(t) ? t : c.Arg(0));
-            p.Method(KType.Fn, "call", "args...", "Calls the function with these arguments.", KType.Any, (t, c) => c.Interpreter.Call((ICallable)t, c.Args.ToList(), c.Named, c.Scope, c.Module));
+            p.Method(KType.Fn, "call", "args...", "Calls the function with these arguments.", KType.Any, (t, c) =>
+            {
+                // $f->call(1, 2) for fn(a) => ...: the 2 has nowhere to go, as with $f(1, 2).
+                if (t is Lambda lambda && (c.Named == null || c.Named.Count == 0) && c.Args.Count > lambda.Parameters.Count)
+                    throw new KScriptException(Lambda.TooManyArguments("This fn", lambda.Parameters.Count, c.Args.Count), ErrorTypes.Argument);
+                return c.Interpreter.Call((ICallable)t, c.Args.ToList(), c.Named, c.Scope, c.Module);
+            });
             p.Method(KType.Bool, "not", "", "The opposite bool.", KType.Bool, (t, c) => !(bool)t);
 
             // Caught errors and error types.
