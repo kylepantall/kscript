@@ -1,0 +1,63 @@
+// One recipe card, drawn four ways. Each render draws it in one place: the
+// html block on a web page, the window one in a desktop app, the terminal one
+// when a script prints it, and the document one in a PDF or Markdown file.
+// The inputs, the open state and the Recipe type are shared by all four.
+import KScript.Web
+import KScript.UI
+import KScript.Document
+
+type RecipeCard extends Component {
+  type Recipe {
+    title: string
+    steps: string[]
+  }
+
+  construct({ recipe: Recipe, servings: int = 2, compact: bool = false })
+
+  open: bool
+
+  fn render() => ```html
+    <article @class(recipe: true, compact: $compact)>
+      <h3>{$recipe.title}</h3>
+      <p>Serves {$servings}</p>
+      <button type="button" @on-click(toggle: $open)>Method</button>
+      <ol @show($open)>
+        <li @each($recipe.steps, as: step)>{$step}</li>
+      </ol>
+    </article>
+    ```
+
+  fn render(window) {
+    Column(gap: 6) {
+      Text(weight: bold) "{.recipe.title}"
+      Text "Serves {.servings}"
+      Button(toggle: $open) "Method"
+      if .open {
+        for step in .recipe.steps {
+          Text "{$step}"
+        }
+      }
+    }
+  }
+
+  fn render(terminal) {
+    echo "{.recipe.title}, serves {.servings}"
+    if .compact {
+      return
+    }
+    for step in .recipe.steps {
+      echo "  - {$step}"
+    }
+  }
+
+  fn render(document) {
+    Section(title: "{.recipe.title}") {
+      Paragraph "Serves {.servings}"
+      List(style: number) {
+        for step in .recipe.steps {
+          Item "{$step}"
+        }
+      }
+    }
+  }
+}
