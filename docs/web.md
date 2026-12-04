@@ -166,6 +166,8 @@ layout: _layout.html
 This page was written in Markdown.
 ```
 
+Markdown is read the way GitHub reads it. Headings get GitHub's ids, so `## 1. About us` is `#1-about-us` and `## Änderungen` is `#änderungen`. A bare address such as hello@example.com becomes a `mailto:` link, as a bare `https://` address becomes a link.
+
 ### Highlighting code
 
 `->highlight()` turns code into HTML for a `<pre>`, coloured the way the editor colours it. It reads the code with the same TextMate grammars as the VS Code extension, the engine Shiki is built on, so a page shows exactly what you see in VS Code. You don't need Node or any page JavaScript: the HTML comes from the server.

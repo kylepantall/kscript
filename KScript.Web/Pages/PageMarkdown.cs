@@ -17,7 +17,7 @@ namespace KScript.Pages
         // filled into the page add attributes to the element around it. Pages write their own HTML for that.
         private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
             .UseAbbreviations()
-            .UseAutoIdentifiers()
+            .UseAutoIdentifiers(Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)
             .UseCitations()
             .UseCustomContainers()
             .UseDefinitionLists()
@@ -33,6 +33,7 @@ namespace KScript.Pages
             .UseTaskLists()
             .UseDiagrams()
             .UseAutoLinks()
+            .Use<KScript.Markdown.EmailAutolinkExtension>()
             .Build();
 
         public static string ToHtml(string markdown) => Markdig.Markdown.ToHtml(markdown ?? string.Empty, Pipeline);
