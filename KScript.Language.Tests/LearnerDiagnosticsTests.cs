@@ -332,6 +332,22 @@ namespace KScript.Language.Tests
             Assert.DoesNotContain(Analyze(head + "$query = 'select * from users where id = {$id}'\necho @sql($query)\n").Diagnostics, x => x.Message.Contains("$query"));
         }
 
+        [Theory]
+        [InlineData("$query = 'select * from users where email = ' + $email\necho @sql($query)\n", "$query was built by joining text with +")]
+        [InlineData("$query = \"select * from users where email = '\" + $email + \"'\"\necho @sql($query)\n", "$query was built by joining text with +")]
+        [InlineData("$query = 'select * from users'\n$query += ' where email = ' + $email\necho @sql($query)\n", "$query was built by joining text with +")]
+        [InlineData("echo @sql('select * from users where email = ' + $email)\n", "This SQL is joined with +")]
+        public void SqlJoinedWithPlusIsWarnedAbout(string body, string message)
+        {
+            Diagnostic d = Assert.Single(Analyze("import KScript.Data\n$email = 'ada@example.com'\n" + body).Diagnostics, x => x.Code == DiagnosticCodes.TextNotFilledIn);
+            Assert.StartsWith(message, d.Message);
+            Assert.Contains("@sql(\"select * from users where email = {$email}\")", d.Message);
+        }
+
+        [Fact]
+        public void SqlWithParametersIsNotWarnedAbout() =>
+            Assert.Empty(Analyze("import KScript.Data\n$email = 'ada@example.com'\n$total = 1 + 2\necho @sql(\"select * from users where email = {$email} limit {$total}\")\n").Diagnostics);
+
         [Fact]
         public void AVariableGivenAnotherTypeIsNotHeldToTheFirst()
         {

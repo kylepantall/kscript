@@ -99,6 +99,16 @@ $rows = @sql($query)                              // warning: nothing left to se
 $rows = @sql("select * from users where id = {$id}")   // right: {$id} is a parameter
 ```
 
+SQL joined with `+` warns too, written in the call or built up in a variable first. Whoever controls a joined value can change the query (SQL injection):
+
+```kscript wrong KS2005
+import KScript.Data
+
+$email = 'ada@example.com'
+$rows = @sql('select * from users where email = ' + $email)   // warning: pasted in
+$rows = @sql("select * from users where email = {$email}")    // right: {$email} is a parameter
+```
+
 ## KS2006
 
 **A fn is printed instead of called.** Printing a fn, or filling one into text, shows its own code, because nothing calls it. This mostly happens with a pipe: a fn's body runs to the end of the line, so `|> call(...)` after it becomes part of the body. Put the fn in brackets so the call is made on it. The quick fix does that.

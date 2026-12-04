@@ -17,7 +17,7 @@ namespace KScript.Runtime
             return string.IsNullOrEmpty(secret) ? RandomNumberGenerator.GetBytes(32) : SHA256.HashData(Encoding.UTF8.GetBytes(secret));
         });
 
-        /// <summary>The key itself, as live pages use it.</summary>
+        /// <summary>The root key. Each use takes a key of its own from it with <see cref="For"/>.</summary>
         public static byte[] Key => Root.Value;
 
         /// <summary>A key for one purpose, such as "signed_url" or "encrypt", made from the app's secret.</summary>

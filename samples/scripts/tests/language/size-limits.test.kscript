@@ -1,0 +1,26 @@
+import KScript.Test
+
+/// The text joined to itself `times` times: its length doubles each time.
+fn doubled(text: string, times: int) {
+  $result = $text
+  for _ in 1..=$times {
+    $result = $result + $result
+  }
+  return $result
+}
+
+describe(name: 'Values that would fill the memory') {
+  test(name: 'joining text past 100 million characters stops with a Limit error') {
+    // 16 characters doubled 23 times is 134 million: past the limit, so a few
+    // steps can't fill a server's memory.
+    expect(@doubled('xxxxxxxxxxxxxxxx', 23), throws: Limit)
+  }
+
+  test(name: 'ordinary text joins as before') {
+    expect(@doubled('ab', 3), same: 'abababababababab')
+  }
+
+  test(name: 'ordinary lists join as before') {
+    expect([1, 2] + [3], same: [1, 2, 3])
+  }
+}
