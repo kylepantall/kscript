@@ -21,6 +21,7 @@
     <meta name="description" content="{$summary}">
     <link rel="canonical" href="{$canonical}">
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/assets/art/k-touch.png">
     <link
       rel="preload"
       href="/assets/fonts/nunito-sans-latin-wght-normal.woff2"
@@ -50,7 +51,7 @@
     <div class="sky" aria-hidden="true"></div>
     <header class="site-header">
       <a href="{@site_path('/')}" class="lockup" aria-label="{@t('site.home')}">
-        <ks-logo name="nav" size="{34}" />
+        <glass-logo size="{36}" />
         <span>KScript</span>
       </a>
       <nav class="site-nav" aria-label="{@t('nav.label')}">
@@ -103,7 +104,7 @@
             href="{@site_path('/')}"
             class="lockup"
             aria-label="{@t('site.home')}">
-            <ks-logo name="foot" size="{30}" />
+            <glass-logo size="{30}" />
             <span>KScript</span>
           </a>
           <p>{@t('footer.tagline')}</p>
