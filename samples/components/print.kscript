@@ -1,0 +1,7 @@
+// The card in the terminal: written on its own in a script, a component draws
+// with its terminal render. compact is a flag, so it is written on its own.
+import "lib/recipes.kscript"
+import "_components/recipe-card.kscript"
+
+RecipeCard(recipe: $pancakes, servings: 4)
+RecipeCard(recipe: $flapjacks, compact)

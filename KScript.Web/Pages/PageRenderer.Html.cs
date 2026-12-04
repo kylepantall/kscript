@@ -395,7 +395,7 @@ namespace KScript.Pages
             sb.Append(" data-ks-pending-for=\"").Append(string.Join(" ", handlers.Distinct())).Append('"');
         }
 
-        /// <summary><c>@drag(front: true, copy: true, value: $c)</c>: the options as JSON for the browser runtime.</summary>
+        /// <summary><c>@drag(front, copy, value: $c)</c>: the options as JSON for the browser runtime.</summary>
         private static string DragOptions(PageAttribute a, Scope scope, RenderState state)
         {
             string text = a.Value ?? string.Empty;
@@ -406,7 +406,7 @@ namespace KScript.Pages
             foreach ((DragDirective.Option option, KScript.Syntax.ArgumentNode argument) in reading.Values)
             {
                 string expression = text.Substring(argument.Value.Span.Start, argument.Value.Span.Length);
-                object value = Eval(expression, scope, state);
+                object value = argument.Flag ? argument.Value is KScript.Syntax.LiteralNode { Value: "true" } : Eval(expression, scope, state);
                 bool fits = option.Type switch
                 {
                     KScript.Metadata.KType.Bool => value is bool,

@@ -4,7 +4,7 @@ using KScript.Syntax.Text;
 namespace KScript.Syntax.Markup
 {
     /// <summary>
-    /// <c>@drag(...)</c> on an HTML tag: the browser moves the element with the pointer, or with <c>copy: true</c>
+    /// <c>@drag(...)</c> on an HTML tag: the browser moves the element with the pointer, or with <c>copy</c>
     /// drags a ghost copy onto an <c>@on-drop</c> target. Every option is named and optional. One table here is read
     /// by the renderer, the checker and completion.
     /// </summary>
@@ -14,7 +14,11 @@ namespace KScript.Syntax.Markup
         public const string Attribute = "drag";
 
         /// <summary>One option: its name, the type its value must have, and one line for hover and completion.</summary>
-        public sealed record Option(string Name, string Type, string Description);
+        public sealed record Option(string Name, string Type, string Description)
+        {
+            /// <summary>How the option is written: a yes/no one on its own (copy), any other with a colon (value:).</summary>
+            public string Written => Type == KType.Bool ? Name : Name + ":";
+        }
 
         public static IReadOnlyList<Option> Options { get; } = new[]
         {
@@ -45,13 +49,25 @@ namespace KScript.Syntax.Markup
             ParseResult parse = ExpressionParser.ParseNamedArguments(text);
             foreach (SyntaxError error in parse.Errors)
                 reading.Problems.Add((error.Span, error.Message.StartsWith("Expected a shorthand", StringComparison.Ordinal)
-                    ? "@drag takes named options, such as @drag(front: true) or @drag(copy: true, value: $color)." : error.Message));
+                    ? "@drag takes named options and flags, such as @drag(front) or @drag(copy, value: $color)." : error.Message));
             if (parse.Errors.Count > 0) return reading;
             foreach (ArgumentNode argument in parse.Nodes.OfType<ArgumentNode>())
             {
                 if (Get(argument.Name) is not Option option)
                 {
-                    reading.Problems.Add((argument.NameSpan, $"@drag has no {argument.Name}: option. It takes {string.Join(", ", Options.Select(o => o.Name + ":"))}."));
+                    reading.Problems.Add((argument.NameSpan, $"@drag has no {argument.Name}: option. It takes {string.Join(", ", Options.Select(o => o.Written))}."));
+                    continue;
+                }
+                if (argument.Flag && option.Type != KType.Bool)
+                {
+                    reading.Problems.Add((argument.Span, DirectiveFlags.NotAFlag(option.Name, $"{option.Name}: " + option.Name switch
+                    {
+                        "scroll" => "'.board'",
+                        "skip" => "'.handle'",
+                        "threshold" => "8",
+                        "ghost" => "'card ghost'",
+                        _ => "$color",
+                    })));
                     continue;
                 }
                 if (reading.Values.Any(v => v.Option == option))
@@ -64,7 +80,7 @@ namespace KScript.Syntax.Markup
             bool copy = reading.Values.Any(v => v.Option.Name == "copy");
             foreach ((Option option, ArgumentNode argument) in reading.Values)
                 if (option.Name is "value" or "ghost" && !copy)
-                    reading.Problems.Add((argument.NameSpan, $"{option.Name}: goes with copy: true, which drags a ghost copy onto an @on-drop target."));
+                    reading.Problems.Add((argument.NameSpan, $"{option.Name}: goes with copy, which drags a ghost copy onto an @on-drop target."));
             return reading;
         }
     }

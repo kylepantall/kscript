@@ -1,0 +1,36 @@
+// One component, drawn on a page, in the terminal and in a document.
+// Run with: kscript test samples/components
+import KScript.Web
+import KScript.Document
+import "../lib/recipes.kscript"
+import "../_components/recipe-card.kscript"
+
+describe(name: 'recipe card') {
+  test(name: 'on a page it draws its html render, and Method shows the steps') {
+    $page = @visit('/')
+    expect($page.text, contains: 'Pancakes')
+    expect($page.text, contains: 'Serves 4')
+    expect($page.html, contains: 'class="recipe compact"')
+    expect($page.html, contains: '<ol hidden>')
+    $page = $page->click('Method')
+    expect($page.html, contains: '<ol>')
+  }
+
+  test(name: 'in the terminal it prints, and compact keeps it to one line') {
+    $run = @run_script('../print.kscript')
+    expect($run.output, contains: 'Pancakes, serves 4')
+    expect($run.output, contains: '  - Fry in a hot buttered pan')
+    expect($run.output, contains: 'Flapjacks, serves 2')
+    expect($run.output, not_contains: 'Stir in the oats')
+  }
+
+  test(name: 'in a document it is a section with numbered steps') {
+    Document(title: 'Recipes', into: book) {
+      RecipeCard(recipe: $flapjacks, servings: 6)
+    }
+    $text = $book->convert(to: markdown)
+    expect($text, contains: '## 1 Flapjacks')
+    expect($text, contains: 'Serves 6')
+    expect($text, contains: '2. Stir in the oats')
+  }
+}

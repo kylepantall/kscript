@@ -89,11 +89,11 @@ namespace KScript.Language.Tests
         public void Modifiers_options_and_conditions_check_clean()
         {
             TestHelpers.AssertClean(Check("""
-                <button @on-click(reset: $draft, confirm: 'Clear it?', once: true)>a</button>
-                <button @on-click(cycle: $tab, through: ['all', 'open'], self: true)>b</button>
-                <input @on-keydown(call: $clear, key: [ctrl, s], prevent: true)>
-                <input @on-input(set: $tab, to: 'x', debounce: 300ms, throttle: 1s, disable: true)>
-                <input @bind($draft, on: blur, trim: true, debounce: 200ms)>
+                <button @on-click(reset: $draft, confirm: 'Clear it?', once)>a</button>
+                <button @on-click(cycle: $tab, through: ['all', 'open'], self)>b</button>
+                <input @on-keydown(call: $clear, key: [ctrl, s], prevent)>
+                <input @on-input(set: $tab, to: 'x', debounce: 300ms, throttle: 1s, disable)>
+                <input @bind($draft, on: blur, trim, debounce: 200ms)>
                 <input @bind($count, as: int)>
                 <p @show($open)>c</p>
                 <button @live-disable(while: $draft == '')>d</button>
@@ -102,8 +102,8 @@ namespace KScript.Language.Tests
 
         [Theory]
         [InlineData("confirm: 'Sure?'", "KS2003 confirm: changes when an action runs, and this handler has no action.")]
-        [InlineData("toggle: $open, once: true, once: true", "once: is given twice.")]
-        [InlineData("toggle: $open, once: yes", "once: takes true or false")]
+        [InlineData("toggle: $open, once, once", "once: is given twice.")]
+        [InlineData("toggle: $open, once: yes", "once is a yes/no option: write once on its own, or not once.")]
         [InlineData("toggle: $open, key: [ctrl]", "key: needs a key as well as ctrl, alt, shift or meta")]
         [InlineData("toggle: $open, key: banana", "key: takes a key name")]
         [InlineData("cycle: $tab, through: 'all'", "KS5005")]
@@ -116,9 +116,55 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("<input @bind($draft, on: later)>", "on: takes input, change, blur or action.")]
         [InlineData("<input @bind($draft, wait: 2)>", "@bind has no 'wait:' option.")]
-        [InlineData("<input @bind($draft, trim: 1)>", "trim: takes true or false.")]
+        [InlineData("<input @bind($draft, trim: 1)>", "trim is a yes/no option: write trim on its own, or not trim.")]
         [InlineData("<input @bind($draft, as: int, as: int)>", "as: is given twice.")]
         public void A_mistake_in_a_binding_is_reported(string tag, string message)
+        {
+            Assert.Contains(message, Messages(Check(tag)));
+        }
+
+        [Theory]
+        [InlineData("<button @on-click(toggle: $open, once{0}true)>x</button>", "once", "once")]
+        [InlineData("<button @on-click(toggle: $open, prevent{0}false)>x</button>", "prevent", "not prevent")]
+        [InlineData("<button @on-click(self{0}true, toggle: $open)>x</button>", "self", "self")]
+        [InlineData("<input @bind($draft, trim{0}true)>", "trim", "trim")]
+        [InlineData("<span @drag(copy{0}true, value: $draft)>x</span>", "copy", "copy")]
+        [InlineData("<span @drag(front{0}false)>x</span>", "front", "not front")]
+        public void A_yes_no_option_given_by_name_is_written_as_a_flag(string tag, string name, string flag)
+        {
+            foreach (string spacing in new[] { ":", ": ", ":   ", ":\t" })
+            {
+                string written = string.Format(tag, spacing);
+                DocumentAnalysis analysis = Check(written);
+                Diagnostic warning = Assert.Single(analysis.Diagnostics, d => d.Code == DiagnosticCodes.FlagValue);
+                Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+                Assert.Contains($"'{name}' is a yes/no option, so write it as a flag: {flag}.", warning.Message);
+                QuickFix fix = Assert.Single(warning.Fixes);
+                Assert.Equal("Write " + flag, fix.Title);
+                Assert.Equal(flag, Assert.Single(fix.Changes).NewText);
+            }
+        }
+
+        [Fact]
+        public void Flags_check_clean_in_any_place_and_with_not()
+        {
+            TestHelpers.AssertClean(Check("""
+                <button @on-click(once, toggle: $open)>a</button>
+                <button @on-click(toggle: $open, not once, prevent)>b</button>
+                <input @bind($draft, not trim, on: blur)>
+                <span @drag(copy, value: $draft, not front)>c</span>
+                """));
+        }
+
+        [Theory]
+        [InlineData("<button @on-click(toggle: $open, confirm)>x</button>", "confirm isn't a yes/no option, so it needs a value: confirm: 'Delete this note?'.")]
+        [InlineData("<button @on-click(toggle: $open, debounce)>x</button>", "debounce isn't a yes/no option, so it needs a value: debounce: 300ms.")]
+        [InlineData("<button @on-click(toggle: $open, save)>x</button>", "save isn't a yes/no option, so it needs a value: save: $note.")]
+        [InlineData("<button @on-click(toggle: $open, sideways)>x</button>", "A handler has no 'sideways' flag. Its yes/no modifiers are prevent, once, self, disable.")]
+        [InlineData("<input @bind($draft, on)>", "on isn't a yes/no option, so it needs a value: on: input.")]
+        [InlineData("<input @bind($draft, debounce)>", "debounce isn't a yes/no option, so it needs a value: debounce: 300ms.")]
+        [InlineData("<span @drag(scroll)>x</span>", "scroll isn't a yes/no option, so it needs a value: scroll: '.board'.")]
+        public void A_bare_word_for_an_option_that_takes_a_value_is_reported(string tag, string message)
         {
             Assert.Contains(message, Messages(Check(tag)));
         }

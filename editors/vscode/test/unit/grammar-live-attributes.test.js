@@ -70,7 +70,7 @@ const button = [
   '  title="New note"',
   '  @if($count > 3)',
   '  aria-label="New note"',
-  '  @drag(copy: true, value: $c, ghost: "note-ghost")',
+  '  @drag(copy, value: $c, ghost: "note-ghost")',
   "  @on-dblclick(call: $add, with: ['yellow', $event.x - 124])",
   '  @on-drop(call: $add, with: [$event.drag_value])>x</button>',
 ].join('\n');

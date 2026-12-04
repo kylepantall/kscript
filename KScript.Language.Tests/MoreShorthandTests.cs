@@ -44,7 +44,7 @@ namespace KScript.Language.Tests
         [InlineData("<input bind=\"draft\">", "<input bind=\"$draft\">")]
         [InlineData("<input @bind($draft) @bind-on('blur')>", "<input @bind($draft, on: blur)>")]
         [InlineData("<button @on-click(reset: $draft) live-confirm=\"Sure?\">x</button>", "<button @on-click(reset: $draft, confirm: 'Sure?')>x</button>")]
-        [InlineData("<input @on-keydown(reset: $draft, key: escape) prevent-default=\"keydown\">", "<input @on-keydown(reset: $draft, key: escape, prevent: true)>")]
+        [InlineData("<input @on-keydown(reset: $draft, key: escape) prevent-default=\"keydown\">", "<input @on-keydown(reset: $draft, key: escape, prevent)>")]
         public void An_old_spelling_is_an_error_with_a_fix_to_the_one_that_replaced_it(string tag, string expected)
         {
             DocumentAnalysis doc = Analyze(Live + tag + "</live>", "index.html");

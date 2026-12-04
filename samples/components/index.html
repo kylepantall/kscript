@@ -1,0 +1,17 @@
+<import path="lib/recipes.kscript" />
+<!DOCTYPE html>
+<html lang="en">
+  <!--
+    The card on a web page: kscript serve samples/components, then open http://localhost:8080.
+    A page draws the component with a tag; compact is a bare attribute, so it is true.
+  -->
+  <head>
+    <meta charset="utf-8">
+    <title>Recipes</title>
+  </head>
+  <body>
+    <h1>Recipes</h1>
+    <recipe-card recipe="{$pancakes}" servings="{4}" />
+    <recipe-card recipe="{$flapjacks}" compact />
+  </body>
+</html>

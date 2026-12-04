@@ -149,7 +149,7 @@ namespace KScript.Language.Tests
         public void Each_handler_on_a_tag_gets_its_own_event(string handlers)
         {
             // #205: the second handler's $event was typed as the first one's.
-            var board = Write("Board", "<div " + handlers + ">x</div>\n<span @drag(copy: true, value: 'a')>a</span>");
+            var board = Write("Board", "<div " + handlers + ">x</div>\n<span @drag(copy, value: 'a')>a</span>");
             TestHelpers.AssertClean(board.Analysis);
         }
 

@@ -119,6 +119,25 @@ namespace KScript.Syntax
             {
                 ArgumentNode arg = new ArgumentNode();
                 Token first = p.Peek();
+                if (p.FlagAhead() is int flagLength)
+                {
+                    // A bare flag, once or not once, is the option set to true or false.
+                    bool negated = flagLength == 2;
+                    Token word = p.Peek(flagLength - 1);
+                    for (int i = 0; i < flagLength; i++) p.Advance();
+                    arg.Name = word.Text;
+                    arg.NameSpan = word.Span;
+                    arg.Flag = true;
+                    arg.Span = TextSpan.FromBounds(first.Span.Start, word.Span.End);
+                    arg.Value = new LiteralNode { Kind = LiteralKind.Bool, Value = negated ? "false" : "true", Span = arg.Span };
+                    nodes.Add(arg);
+                    if (!p.Peek().Is(","))
+                    {
+                        break;
+                    }
+                    p.Advance();
+                    continue;
+                }
                 if (first.Kind == TokenKind.Identifier && p.Peek(1).Is(":"))
                 {
                     p.Advance();
@@ -143,11 +162,27 @@ namespace KScript.Syntax
             return new ParseResult(text, nodes, p.errors);
         }
 
-        /// <summary>True when the text starts with a word and a colon (<c>toggle: $open</c>), as named arguments do.</summary>
+        /// <summary>
+        /// True when the text starts with a word and a colon (<c>toggle: $open</c>), as named arguments do, or with a
+        /// bare flag followed by a comma (<c>once, toggle: $open</c>), which no statement starts with.
+        /// </summary>
         public static bool StartsWithNamedArgument(string text)
         {
             ExpressionParser p = new ExpressionParser(text ?? string.Empty, 0, false);
-            return p.Peek().Kind == TokenKind.Identifier && p.Peek(1).Is(":");
+            return p.Peek().Kind == TokenKind.Identifier && p.Peek(1).Is(":") || p.FlagAhead() is int length && p.Peek(length).Is(",");
+        }
+
+        /// <summary>
+        /// A bare flag at the next token in a list of named arguments: a word (<c>once</c>) or <c>not</c> and a word,
+        /// ending the argument. The number of tokens it takes, or null when the next argument isn't one.
+        /// </summary>
+        private int? FlagAhead()
+        {
+            int at = Peek().IsWord("not") ? 1 : 0;
+            Token word = Peek(at);
+            if (word.Kind != TokenKind.Identifier || Lexer.Keywords.Contains(word.Text)) return null;
+            Token after = Peek(at + 1);
+            return after.Is(",") || after.Kind == TokenKind.EndOfInput ? at + 1 : null;
         }
 
         /// <summary>Parses <c>;</c>-separated statements: assignments and expressions (for <c>&lt;do&gt;</c>, <c>&lt;let&gt;x = 3&lt;/let&gt;</c>).</summary>
