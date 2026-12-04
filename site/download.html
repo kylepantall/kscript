@@ -1,25 +1,31 @@
+<import path="lib/i18n.kscript" />
+<let name="lang" value="@page_language($request)" />
+<let name="elsewhere" value="@language_redirect($request)" />
+<if test="$elsewhere != null">
+  <respond redirect="{$elsewhere}" />
+</if>
 <let name="site" value="@read_json('_data/site.json')" />
 
 <layout
   path="_layout.html"
-  title="Download"
+  title="{@t('download.title')}"
   current="download"
-  description="Download KScript for macOS, Windows and Linux, or any earlier release.">
+  description="{@t('download.description')}">
   <section class="band dl">
     <div class="wrap">
-      <h1>Download KScript</h1>
-      <p class="lede">The install script is the quickest way, and keeps you up to date with <code>kscript update</code>.</p>
+      <h1>{@t('download.heading')}</h1>
+      <p class="lede">{! @t('download.lede')}</p>
       <div class="dl-install">
         <copy-line command="{$site.install.unix}" />
         <copy-line command="{$site.install.windows}" prompt="PS>" />
       </div>
 
       <release-downloads />
-      <p class="muted dl-note">Check a download against <a href="/v/latest/SHA256SUMS">SHA256SUMS</a>. The editor extension is <a href="/v/latest/kscript-vscode.vsix">kscript-vscode.vsix</a>, and <code>kscript ide install</code> adds it for you.</p>
+      <p class="muted dl-note">{! @t('download.check')}</p>
 
-      <h2 class="dl-h">Every release</h2>
+      <h2 class="dl-h">{@t('download.every')}</h2>
       <release-list />
-      <p class="muted dl-note">Each release's files are at <code>/v/&lt;version&gt;/</code>, with the editor language files under <code>languages/</code>, and its docs at <code>/docs/&lt;version&gt;/</code>. <a href="/v/index.json">/v/index.json</a> lists every version and the latest, for tools. What changed in each one is on the <a href="/releases">releases page</a>.</p>
+      <p class="muted dl-note">{! @t('download.files', { releases: @site_path('/releases') }) }</p>
     </div>
   </section>
 </layout>

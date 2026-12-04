@@ -1,12 +1,18 @@
-<layout path="_layout.html" title="Not found">
+<import path="lib/i18n.kscript" />
+<let name="lang" value="@page_language($request)" />
+<let name="elsewhere" value="@language_redirect($request)" />
+<if test="$elsewhere != null">
+  <respond redirect="{$elsewhere}" />
+</if>
+<layout path="_layout.html" title="{@t('not_found.title')}">
   <section class="band nf">
     <div class="wrap ks-logo-host">
       <ks-logo name="nf" size="{88}" autoplay="{true}" />
-      <h1>Nothing here</h1>
-      <p class="lede">That page doesn't exist, or it moved.</p>
+      <h1>{@t('not_found.heading')}</h1>
+      <p class="lede">{@t('not_found.lede')}</p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/docs/">Docs</a>
-        <a class="btn btn-ghost" href="/">Home</a>
+        <a class="btn btn-primary" href="/docs/">{@t('nav.docs')}</a>
+        <a class="btn btn-ghost" href="{@site_path('/')}">{@t('not_found.home')}</a>
       </div>
     </div>
   </section>

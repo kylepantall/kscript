@@ -1,3 +1,9 @@
+<import path="lib/i18n.kscript" />
+<let name="lang" value="@page_language($request)" />
+<let name="elsewhere" value="@language_redirect($request)" />
+<if test="$elsewhere != null">
+  <respond redirect="{$elsewhere}" />
+</if>
 <let name="site" value="@read_json('_data/site.json')" />
 <let
   name="on_windows"
@@ -8,11 +14,11 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <latest-release-badge />
-        <h1>One readable language for scripts, sites and <span class="glow">desktop apps</span>.</h1>
-        <p class="lede">KScript runs a terminal script, renders a live web page and draws a native window, all from one small binary on Windows, macOS and Linux.</p>
+        <h1>{! @t('home.title')}</h1>
+        <p class="lede">{@t('home.lede')}</p>
         <div class="btn-row">
-          <a class="btn btn-primary" href="#install">Install KScript</a>
-          <a class="btn btn-ghost" href="/docs/guide/getting-started">Take the 10-minute tour</a>
+          <a class="btn btn-primary" href="#install">{@t('home.install_button')}</a>
+          <a class="btn btn-ghost" href="/docs/guide/getting-started">{@t('home.tour')}</a>
         </div>
       </div>
       <div class="hero-art ks-logo-host">
@@ -31,15 +37,15 @@
   <section class="band install" id="install">
     <div class="wrap install-card glass">
       <div class="install-copy">
-        <h2>Install</h2>
-        <p class="muted">One native program, <code>kscript</code>, on your PATH. Nothing else to install first.</p>
+        <h2>{@t('home.install.title')}</h2>
+        <p class="muted">{! @t('home.install.lede')}</p>
       </div>
       <div>
         <install-tabs
           os="{$on_windows ? 'windows' : 'unix'}"
           unix="{$site.install.unix}"
           windows="{$site.install.windows}" />
-        <p class="install-next">Then run <code>kscript ide install</code> for your editor, or <code>kscript make project my-app</code> to start. <a href="/docs/guide/install">More ways to install</a></p>
+        <p class="install-next">{! @t('home.install.next')} <a href="/docs/guide/install">{@t('home.install.more')}</a></p>
       </div>
     </div>
   </section>
@@ -52,10 +58,10 @@
         <div
           class="show-copy"
           style="--x: {$s.text.x}px; --y: {$s.text.y}px; --w: {$s.text.width}">
-          <p class="kicker">{$s.kicker}</p>
-          <h2>{$s.title}</h2>
-          <p class="show-body">{$s.body}</p>
-          <a class="arrow-link" href="{$s.link}">{$s.link_text} <span aria-hidden="true">→</span></a>
+          <p class="kicker">{@t("home.showcase.{$s.id}.kicker")}</p>
+          <h2>{@t("home.showcase.{$s.id}.title")}</h2>
+          <p class="show-body">{@t("home.showcase.{$s.id}.body")}</p>
+          <a class="arrow-link" href="{$s.link}">{@t("home.showcase.{$s.id}.link")} <span aria-hidden="true">→</span></a>
         </div>
         <div
           class="show-media {$s.art.in_front_on_hover ? 'show-lift' : ''}"
@@ -79,14 +85,14 @@
   <section class="band why">
     <div class="wrap">
       <div class="section-head">
-        <h2>Why KScript</h2>
+        <h2>{@t('home.why.title')}</h2>
       </div>
       <div class="why-grid">
         <for each="w" in="$site.why" at="i">
           <article class="why-card glass">
             <span class="why-num">{($i + 1)->to_string()->pad(2, '0')}</span>
-            <h3>{$w.title}</h3>
-            <p>{$w.body}</p>
+            <h3>{@t("home.why.{$w}.title")}</h3>
+            <p>{@t("home.why.{$w}.body")}</p>
           </article>
         </for>
       </div>
@@ -96,12 +102,12 @@
   <section class="band packages">
     <div class="wrap">
       <div class="section-head">
-        <h2>Import what you use</h2>
-        <p>The core language is always there. Everything else is a package a script imports, and a terminal script never loads the web server.</p>
+        <h2>{@t('home.packages.title')}</h2>
+        <p>{@t('home.packages.lede')}</p>
       </div>
       <ul class="pkg-grid">
         <for each="p" in="$site.packages">
-          <li><a class="pkg" href="{$p.docs}"><code>{$p.name}</code><span>{$p.about}</span></a></li>
+          <li><a class="pkg" href="{$p.docs}"><code>{$p.name}</code><span>{@t("home.packages.{$p.key}")}</span></a></li>
         </for>
       </ul>
     </div>
@@ -111,8 +117,8 @@
     <div class="wrap tools-grid">
       <div>
         <div class="section-head">
-          <h2>Everything else is built in</h2>
-          <p>Generators, a test runner, a linter, a formatter, a server and a compiler all come with <code>kscript</code>. Tests are KScript too.</p>
+          <h2>{@t('home.tools.title')}</h2>
+          <p>{! @t('home.tools.lede')}</p>
         </div>
         <div class="show-media {$site.tests_art.in_front_on_hover ? 'show-lift' : ''}">
           <code-window
@@ -133,13 +139,13 @@
       <figure class="window terminal">
         <figcaption class="window-bar">
           <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="window-title">Terminal</span>
+          <span class="window-title">{@t('home.tools.terminal')}</span>
         </figcaption>
         <dl class="cmds">
           <for each="t" in="$site.tooling">
             <div>
               <dt><code><span aria-hidden="true">$ </span>{$t.command}</code></dt>
-              <dd>{$t.does}</dd>
+              <dd>{@t("home.tools.{$t.key}")}</dd>
             </div>
           </for>
         </dl>
@@ -150,10 +156,10 @@
   <section class="band cta">
     <div class="wrap cta-card glass">
       <ks-logo name="cta" size="{64}" />
-      <h2>Write your first script in ten minutes</h2>
+      <h2>{@t('home.cta.title')}</h2>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/docs/guide/getting-started">Getting started</a>
-        <a class="btn btn-ghost" href="https://github.com/kylepantall/kscript">KScript on GitHub</a>
+        <a class="btn btn-primary" href="/docs/guide/getting-started">{@t('home.cta.start')}</a>
+        <a class="btn btn-ghost" href="https://github.com/kylepantall/kscript">{@t('site.github_label')}</a>
       </div>
     </div>
   </section>

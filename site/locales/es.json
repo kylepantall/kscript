@@ -1,0 +1,166 @@
+{
+  "site": {
+    "title": "KScript: un lenguaje legible para scripts, sitios web y apps de escritorio",
+    "description": "KScript es un lenguaje legible para scripts de terminal, páginas web en vivo y apps de escritorio nativas, con un solo binario pequeño para Windows, macOS y Linux.",
+    "skip": "Saltar al contenido",
+    "home": "Inicio de KScript",
+    "github_label": "KScript en GitHub",
+    "language": "Idioma",
+    "docs_english": "La documentación está en inglés."
+  },
+  "nav": {
+    "label": "Principal",
+    "docs": "Docs",
+    "download": "Descargar",
+    "releases": "Versiones",
+    "install": "Instalar"
+  },
+  "footer": {
+    "label": "Pie de página",
+    "tagline": "Un lenguaje legible para scripts, sitios web y apps de escritorio.",
+    "getting_started": "Primeros pasos",
+    "orimovo": "Parte de Orimovo"
+  },
+  "copy": {
+    "label": "Copiar",
+    "aria": "Copiar el comando",
+    "copied": "Copiado",
+    "select": "Selecciónalo"
+  },
+  "home": {
+    "title": "Un lenguaje legible para scripts, sitios web y <span class=\"glow\">apps de escritorio</span>.",
+    "lede": "KScript ejecuta un script de terminal, genera una página web en vivo y dibuja una ventana nativa, todo con un solo binario pequeño para Windows, macOS y Linux.",
+    "install_button": "Instalar KScript",
+    "tour": "Haz el recorrido de 10 minutos",
+    "release_badge": "Ya está disponible la versión {version}",
+    "install": {
+      "title": "Instalar",
+      "lede": "Un único programa nativo, <code>kscript</code>, en tu PATH. No hay que instalar nada más antes.",
+      "next": "Después ejecuta <code>kscript ide install</code> para tu editor, o <code>kscript make project my-app</code> para empezar.",
+      "more": "Más formas de instalar",
+      "tabs": "Tu ordenador",
+      "unix": "macOS y Linux",
+      "windows": "Windows"
+    },
+    "showcase": {
+      "scripts": {
+        "kicker": "Scripts",
+        "title": "Scripts que se leen como lo que hacen",
+        "body": "Valores reales con métodos en cada uno, pipes, lambdas, try y catch, y funciones que se llaman como comandos. Este lista todo lo que supera 1 MB en una carpeta, de mayor a menor.",
+        "link": "El lenguaje"
+      },
+      "data": {
+        "kicker": "Datos",
+        "title": "Describe la forma de los datos una sola vez",
+        "body": "Declara un tipo y la respuesta se comprueba y se convierte en registros cuyos campos conoce tu editor. Todas las discrepancias se informan a la vez, con su ruta JSON.",
+        "link": "Tipos y validación"
+      },
+      "web": {
+        "kicker": "Páginas web",
+        "title": "Páginas que reaccionan, sin JavaScript",
+        "body": "Pon un bloque live en una página y sus botones, campos y formularios ejecutan KScript en el servidor. Solo se vuelve a dibujar ese bloque. El estado va firmado y viaja con la página, así que el servidor no guarda nada entre peticiones. Este sitio web también está hecho con KScript.",
+        "link": "Páginas web"
+      },
+      "desktop": {
+        "kicker": "Apps de escritorio",
+        "title": "Ventanas nativas, y sigue siendo KScript",
+        "body": "Un bloque Window abre una ventana real en macOS, Windows o Linux, y se vuelve a dibujar tras cada manejador. kscript compile la convierte en una app que funciona sin kscript.",
+        "link": "Apps de escritorio"
+      }
+    },
+    "why": {
+      "title": "Por qué KScript",
+      "learn": {
+        "title": "Apréndelo una vez",
+        "body": "Scripts, páginas y apps usan el mismo intérprete, así que una función que escribes para un script funciona en una página sin cambios."
+      },
+      "early": {
+        "title": "Los errores se ven antes de ejecutar",
+        "body": "Nombres desconocidos, atributos incorrectos, imports que faltan y errores de sintaxis se informan antes de que se ejecute la primera línea, con lo que hay que escribir en su lugar."
+      },
+      "editor": {
+        "title": "Un editor que conoce tu código",
+        "body": "El autocompletado conoce el tipo de cada valor, incluido lo que devuelven tus propias funciones. Los errores aparecen mientras escribes."
+      },
+      "binary": {
+        "title": "Un binario, todos los sistemas",
+        "body": "Un programa nativo que no necesita .NET y arranca en milisegundos. Los scripts se comportan igual en las tres plataformas."
+      },
+      "no_build": {
+        "title": "Sin paso de compilación",
+        "body": "Sin node_modules, sin entorno virtual y sin bundler. Guarda el archivo y ejecútalo."
+      },
+      "batteries": {
+        "title": "Todo incluido",
+        "body": "Archivos, HTTP, bases de datos, inicio de sesión, correo, colas y documentos vienen como paquetes, que solo se cargan cuando un script los importa."
+      }
+    },
+    "packages": {
+      "title": "Importa lo que uses",
+      "lede": "El núcleo del lenguaje siempre está ahí. Todo lo demás es un paquete que un script importa, y un script de terminal nunca carga el servidor web.",
+      "terminal": "Preguntas, menús, confirmaciones, selectores de archivos y colores",
+      "io": "Archivos, carpetas y rutas",
+      "net": "Peticiones HTTP y descargas",
+      "http": "Rutas, controladores y middleware",
+      "web": "Páginas, layouts, componentes y bloques live",
+      "data": "Modelos, consultas y migraciones en SQLite, Postgres y MySQL",
+      "auth": "Cuentas, contraseñas, passkeys y sesiones",
+      "ui": "Ventanas de escritorio nativas",
+      "document": "Artículos, informes y facturas en PDF, Word y LaTeX",
+      "ai": "Modelos de lenguaje, con Claude",
+      "queue": "Tareas en segundo plano con reintentos",
+      "mail": "Correo por SMTP, en cola o al momento",
+      "math": "Matemáticas, números aleatorios y estadística",
+      "markdown": "Markdown a HTML",
+      "cache": "Cachés en memoria y en archivo, y ETags",
+      "test": "Pruebas para kscript test"
+    },
+    "tools": {
+      "title": "Todo lo demás viene incluido",
+      "lede": "Generadores, un ejecutor de pruebas, un linter, un formateador, un servidor y un compilador vienen con <code>kscript</code>. Las pruebas también son KScript.",
+      "terminal": "Terminal",
+      "make": "Una app web y de escritorio con un layout, una página live, scripts y pruebas",
+      "serve": "Ejecuta tu sitio en tu ordenador",
+      "test": "Ejecuta las pruebas de tests/",
+      "check": "Informa de los problemas de cada script y página, para CI",
+      "fmt": "Ordena cada script y página",
+      "compile": "Programas para macOS, Windows y Linux que funcionan sin kscript",
+      "ide": "Añade la extensión a VS Code, Cursor, VSCodium o Windsurf",
+      "docs": "Esta documentación, sin conexión, con ejemplos que puedes ejecutar"
+    },
+    "cta": {
+      "title": "Escribe tu primer script en diez minutos",
+      "start": "Primeros pasos"
+    }
+  },
+  "download": {
+    "title": "Descargar",
+    "description": "Descarga KScript para macOS, Windows y Linux, o cualquier versión anterior.",
+    "heading": "Descargar KScript",
+    "lede": "El script de instalación es la forma más rápida, y te mantiene al día con <code>kscript update</code>.",
+    "check": "Comprueba una descarga con <a href=\"/v/latest/SHA256SUMS\">SHA256SUMS</a>. La extensión del editor es <a href=\"/v/latest/kscript-vscode.vsix\">kscript-vscode.vsix</a>, y <code>kscript ide install</code> la añade por ti.",
+    "latest": "Última versión",
+    "every": "Todas las versiones",
+    "files": "Los archivos de cada versión están en <code>/v/&lt;version&gt;/</code>, con los archivos de lenguaje del editor en <code>languages/</code>, y su documentación en <code>/docs/&lt;version&gt;/</code>. <a href=\"/v/index.json\">/v/index.json</a> lista todas las versiones y la última, para herramientas. Lo que cambió en cada una está en la <a href=\"{releases}\">página de versiones</a>."
+  },
+  "releases": {
+    "title": "Versiones",
+    "description": "Todas las versiones de KScript: qué cambió, cuándo y sus descargas.",
+    "lede": "Lo que cambió en cada versión de KScript, con sus descargas. Ejecuta <code>kscript update</code> para tener la más reciente.",
+    "notes_english": "Las notas de cada versión están en inglés.",
+    "latest": "Última",
+    "prerelease": "Preliminar",
+    "downloads": "Descargas",
+    "docs_for": "Documentación de v{version}",
+    "all_files": "Todos los archivos",
+    "empty": "Las notas de las versiones se añaden al publicar el sitio. Los archivos de cada versión están en <a href=\"/v/\">/v/</a>.",
+    "extension": "Extensión del editor",
+    "checksums": "Sumas de comprobación"
+  },
+  "not_found": {
+    "title": "No encontrado",
+    "heading": "Aquí no hay nada",
+    "lede": "Esa página no existe, o se ha movido.",
+    "home": "Inicio"
+  }
+}

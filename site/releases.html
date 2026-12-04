@@ -1,12 +1,21 @@
+<import path="lib/i18n.kscript" />
+<let name="lang" value="@page_language($request)" />
+<let name="elsewhere" value="@language_redirect($request)" />
+<if test="$elsewhere != null">
+  <respond redirect="{$elsewhere}" />
+</if>
 <layout
   path="_layout.html"
-  title="Releases"
+  title="{@t('releases.title')}"
   current="releases"
-  description="Every KScript release: what changed, when, and its downloads.">
+  description="{@t('releases.description')}">
   <section class="band rel-page">
     <div class="wrap">
-      <h1>Releases</h1>
-      <p class="lede">What changed in each version of KScript, with its downloads. Run <code>kscript update</code> to get the newest.</p>
+      <h1>{@t('releases.title')}</h1>
+      <p class="lede">{! @t('releases.lede')}</p>
+      <if test="$lang != 'en'">
+        <p class="muted rel-language">{@t('releases.notes_english')}</p>
+      </if>
       <release-history />
     </div>
   </section>

@@ -10,7 +10,9 @@ type ReleaseDownloads extends Component {
     $latest = @latest_release()
     $builds = @read_json('_data/site.json').builds
     return ```html
-    <h2 class="dl-h">Latest release <span class="dl-version" @if($latest != null)>v{$latest}</span></h2>
+    <h2 class="dl-h">{@t('download.latest')} <span
+      class="dl-version"
+      @if($latest != null)>v{$latest}</span></h2>
     <div class="dl-grid">
       <a
         class="dl-card glass"

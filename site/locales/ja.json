@@ -1,0 +1,166 @@
+{
+  "site": {
+    "title": "KScript：スクリプトもサイトもデスクトップアプリも、読みやすいひとつの言語で",
+    "description": "KScript は、ターミナルのスクリプト、ライブな Web ページ、ネイティブのデスクトップアプリを書ける読みやすい言語です。Windows、macOS、Linux で動く小さなバイナリひとつで動きます。",
+    "skip": "本文へ移動",
+    "home": "KScript ホーム",
+    "github_label": "GitHub の KScript",
+    "language": "言語",
+    "docs_english": "ドキュメントは英語です。"
+  },
+  "nav": {
+    "label": "メイン",
+    "docs": "ドキュメント",
+    "download": "ダウンロード",
+    "releases": "リリース",
+    "install": "インストール"
+  },
+  "footer": {
+    "label": "フッター",
+    "tagline": "スクリプトもサイトもデスクトップアプリも、読みやすいひとつの言語で。",
+    "getting_started": "はじめに",
+    "orimovo": "Orimovo のプロジェクト"
+  },
+  "copy": {
+    "label": "コピー",
+    "aria": "コマンドをコピー",
+    "copied": "コピーしました",
+    "select": "選択してください"
+  },
+  "home": {
+    "title": "スクリプトもサイトも<span class=\"glow\">デスクトップアプリ</span>も、読みやすいひとつの言語で。",
+    "lede": "KScript はターミナルのスクリプトを実行し、ライブな Web ページを描画し、ネイティブのウィンドウを開きます。すべて Windows、macOS、Linux で動く小さなバイナリひとつで。",
+    "install_button": "KScript をインストール",
+    "tour": "10 分ツアーを始める",
+    "release_badge": "バージョン {version} をリリースしました",
+    "install": {
+      "title": "インストール",
+      "lede": "ネイティブプログラム <code>kscript</code> をひとつ PATH に置くだけ。ほかに事前のインストールは要りません。",
+      "next": "続けて <code>kscript ide install</code> でエディターを設定するか、<code>kscript make project my-app</code> で始めましょう。",
+      "more": "そのほかのインストール方法",
+      "tabs": "お使いのコンピューター",
+      "unix": "macOS と Linux",
+      "windows": "Windows"
+    },
+    "showcase": {
+      "scripts": {
+        "kicker": "スクリプト",
+        "title": "やることがそのまま読めるスクリプト",
+        "body": "どの値にもメソッドがある本物の値、パイプ、ラムダ、try と catch、そしてコマンドのように呼べる関数。この例はフォルダー内の 1 MB を超えるファイルを大きい順に一覧します。",
+        "link": "言語について"
+      },
+      "data": {
+        "kicker": "データ",
+        "title": "データの形は一度書くだけ",
+        "body": "型を宣言すれば、レスポンスはチェックされ、エディターがフィールドを把握しているレコードに変わります。食い違いはすべて JSON パス付きで一度に報告されます。",
+        "link": "型と検証"
+      },
+      "web": {
+        "kicker": "Web ページ",
+        "title": "JavaScript なしで反応するページ",
+        "body": "ページに live ブロックを置けば、そのボタンや入力欄、フォームはサーバー上で KScript を実行します。再描画されるのはそのブロックだけ。状態は署名付きでページと一緒に送られるので、サーバーはリクエストの間に何も保持しません。このサイトも KScript で作られています。",
+        "link": "Web ページ"
+      },
+      "desktop": {
+        "kicker": "デスクトップアプリ",
+        "title": "ネイティブのウィンドウも、KScript のままで",
+        "body": "Window ブロックは macOS、Windows、Linux で本物のウィンドウを開き、ハンドラーが動くたびに再描画されます。kscript compile で、kscript なしで動くアプリになります。",
+        "link": "デスクトップアプリ"
+      }
+    },
+    "why": {
+      "title": "KScript を選ぶ理由",
+      "learn": {
+        "title": "一度覚えれば十分",
+        "body": "スクリプトもページもアプリもひとつのインタープリターで動くので、スクリプト用に書いた関数がそのままページでも使えます。"
+      },
+      "early": {
+        "title": "実行前にミスが見つかる",
+        "body": "未知の名前、誤った属性、足りない import、構文エラーは、最初の行が実行される前に、代わりに書くべきものと一緒に報告されます。"
+      },
+      "editor": {
+        "title": "コードを理解するエディター",
+        "body": "補完はすべての値の型を知っています。自作の関数が何を返すかもです。エラーは入力中に表示されます。"
+      },
+      "binary": {
+        "title": "バイナリひとつで、どの OS でも",
+        "body": ".NET 不要のネイティブプログラムで、ミリ秒単位で起動します。スクリプトは 3 つのプラットフォームで同じように動きます。"
+      },
+      "no_build": {
+        "title": "ビルド不要",
+        "body": "node_modules も仮想環境もバンドラーも要りません。保存して実行するだけ。"
+      },
+      "batteries": {
+        "title": "必要なものはそろっている",
+        "body": "ファイル、HTTP、データベース、サインイン、メール、キュー、ドキュメントはパッケージとして用意されていて、スクリプトが import したときだけ読み込まれます。"
+      }
+    },
+    "packages": {
+      "title": "使うものだけ import",
+      "lede": "言語のコアは常に使えます。それ以外はすべてスクリプトが import するパッケージで、ターミナルのスクリプトが Web サーバーを読み込むことはありません。",
+      "terminal": "質問、メニュー、確認、ファイル選択、色",
+      "io": "ファイル、フォルダー、パス",
+      "net": "HTTP リクエストとダウンロード",
+      "http": "ルート、コントローラー、ミドルウェア",
+      "web": "ページ、レイアウト、コンポーネント、live ブロック",
+      "data": "SQLite、Postgres、MySQL のモデル、クエリ、マイグレーション",
+      "auth": "アカウント、パスワード、パスキー、セッション",
+      "ui": "ネイティブのデスクトップウィンドウ",
+      "document": "PDF、Word、LaTeX の論文、レポート、請求書",
+      "ai": "言語モデル（Claude 対応）",
+      "queue": "リトライ付きのバックグラウンドジョブ",
+      "mail": "SMTP でのメール送信、キュー経由でも即時でも",
+      "math": "数学、乱数、統計",
+      "markdown": "Markdown から HTML へ",
+      "cache": "メモリとファイルのキャッシュ、ETag",
+      "test": "kscript test 用のテスト"
+    },
+    "tools": {
+      "title": "ほかはすべて組み込み済み",
+      "lede": "ジェネレーター、テストランナー、リンター、フォーマッター、サーバー、コンパイラーがすべて <code>kscript</code> に入っています。テストも KScript で書けます。",
+      "terminal": "ターミナル",
+      "make": "レイアウト、live ページ、スクリプト、テスト付きの Web とデスクトップのアプリ",
+      "serve": "サイトを手元のコンピューターで動かす",
+      "test": "tests/ のテストを実行",
+      "check": "すべてのスクリプトとページの問題を報告（CI 向け）",
+      "fmt": "すべてのスクリプトとページを整形",
+      "compile": "kscript なしで動く macOS、Windows、Linux 用のプログラム",
+      "ide": "VS Code、Cursor、VSCodium、Windsurf に拡張機能を追加",
+      "docs": "このドキュメントをオフラインで、実行できるサンプル付きで"
+    },
+    "cta": {
+      "title": "10 分で最初のスクリプトを書こう",
+      "start": "はじめに"
+    }
+  },
+  "download": {
+    "title": "ダウンロード",
+    "description": "macOS、Windows、Linux 用の KScript、または過去のリリースをダウンロードできます。",
+    "heading": "KScript をダウンロード",
+    "lede": "インストールスクリプトがいちばん手早く、<code>kscript update</code> で最新の状態を保てます。",
+    "check": "ダウンロードしたファイルは <a href=\"/v/latest/SHA256SUMS\">SHA256SUMS</a> で確認できます。エディター拡張機能は <a href=\"/v/latest/kscript-vscode.vsix\">kscript-vscode.vsix</a> で、<code>kscript ide install</code> が追加してくれます。",
+    "latest": "最新リリース",
+    "every": "すべてのリリース",
+    "files": "各リリースのファイルは <code>/v/&lt;version&gt;/</code> に、エディター用の言語ファイルは <code>languages/</code> に、ドキュメントは <code>/docs/&lt;version&gt;/</code> にあります。<a href=\"/v/index.json\">/v/index.json</a> にはツール向けにすべてのバージョンと最新版が載っています。各リリースの変更点は<a href=\"{releases}\">リリースページ</a>をご覧ください。"
+  },
+  "releases": {
+    "title": "リリース",
+    "description": "KScript のすべてのリリース：変更点、日付、ダウンロード。",
+    "lede": "KScript の各バージョンの変更点とダウンロード。<code>kscript update</code> を実行すると最新版になります。",
+    "notes_english": "リリースノートは英語です。",
+    "latest": "最新",
+    "prerelease": "プレリリース",
+    "downloads": "ダウンロード",
+    "docs_for": "v{version} のドキュメント",
+    "all_files": "すべてのファイル",
+    "empty": "リリースノートはサイトのデプロイ時に追加されます。各リリースのファイルは <a href=\"/v/\">/v/</a> にあります。",
+    "extension": "エディター拡張機能",
+    "checksums": "チェックサム"
+  },
+  "not_found": {
+    "title": "見つかりません",
+    "heading": "ここには何もありません",
+    "lede": "このページは存在しないか、移動しました。",
+    "home": "ホーム"
+  }
+}

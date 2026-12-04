@@ -1,0 +1,166 @@
+{
+  "site": {
+    "title": "KScript：一门好读的语言，写脚本、网站和桌面应用",
+    "description": "KScript 是一门好读的语言，用来写终端脚本、实时网页和原生桌面应用，只需一个小小的可执行文件，支持 Windows、macOS 和 Linux。",
+    "skip": "跳到正文",
+    "home": "KScript 首页",
+    "github_label": "GitHub 上的 KScript",
+    "language": "语言",
+    "docs_english": "文档为英文。"
+  },
+  "nav": {
+    "label": "主导航",
+    "docs": "文档",
+    "download": "下载",
+    "releases": "版本发布",
+    "install": "安装"
+  },
+  "footer": {
+    "label": "页脚",
+    "tagline": "一门好读的语言，写脚本、网站和桌面应用。",
+    "getting_started": "快速入门",
+    "orimovo": "Orimovo 旗下项目"
+  },
+  "copy": {
+    "label": "复制",
+    "aria": "复制命令",
+    "copied": "已复制",
+    "select": "请手动选择"
+  },
+  "home": {
+    "title": "一门好读的语言，写脚本、网站和<span class=\"glow\">桌面应用</span>。",
+    "lede": "KScript 能运行终端脚本、渲染实时网页、绘制原生窗口，全部来自一个小小的可执行文件，支持 Windows、macOS 和 Linux。",
+    "install_button": "安装 KScript",
+    "tour": "10 分钟快速导览",
+    "release_badge": "{version} 版本已发布",
+    "install": {
+      "title": "安装",
+      "lede": "只需一个原生程序 <code>kscript</code>，放进 PATH 即可。无需预先安装其他任何东西。",
+      "next": "然后运行 <code>kscript ide install</code> 配置编辑器，或运行 <code>kscript make project my-app</code> 开始一个项目。",
+      "more": "更多安装方式",
+      "tabs": "你的电脑",
+      "unix": "macOS 和 Linux",
+      "windows": "Windows"
+    },
+    "showcase": {
+      "scripts": {
+        "kicker": "脚本",
+        "title": "读起来就像它要做的事",
+        "body": "真正的值，每个值都有方法；还有管道、lambda、try 和 catch，函数可以像命令一样调用。这个脚本按从大到小列出文件夹中所有超过 1 MB 的文件。",
+        "link": "语言介绍"
+      },
+      "data": {
+        "kicker": "数据",
+        "title": "数据长什么样，只需说一次",
+        "body": "声明一个类型，响应就会被校验并转换成记录，编辑器知道它的每个字段。所有不匹配之处会一次性报告出来，并附上 JSON 路径。",
+        "link": "类型与校验"
+      },
+      "web": {
+        "kicker": "网页",
+        "title": "会响应的页面，无需 JavaScript",
+        "body": "在页面中放一个 live 块，它的按钮、输入框和表单都会在服务器上运行 KScript，并且只重绘这个块。状态经过签名并随页面传递，服务器在请求之间不保存任何东西。这个网站本身也是用 KScript 写的。",
+        "link": "网页"
+      },
+      "desktop": {
+        "kicker": "桌面应用",
+        "title": "原生窗口，依然只是 KScript",
+        "body": "一个 Window 块就能在 macOS、Windows 或 Linux 上打开真正的窗口，每次处理事件后自动重绘。kscript compile 可以把它变成无需 kscript 即可运行的应用。",
+        "link": "桌面应用"
+      }
+    },
+    "why": {
+      "title": "为什么选择 KScript",
+      "learn": {
+        "title": "学一次就够",
+        "body": "脚本、页面和应用都运行在同一个解释器上，为脚本写的函数可以原封不动地用在页面里。"
+      },
+      "early": {
+        "title": "运行之前就能发现错误",
+        "body": "未知名称、错误的属性、缺失的导入和语法错误，都会在第一行运行之前报告出来，并告诉你应该怎么写。"
+      },
+      "editor": {
+        "title": "懂你代码的编辑器",
+        "body": "代码补全知道每个值的类型，包括你自己的函数返回什么。错误在你输入时就会显示。"
+      },
+      "binary": {
+        "title": "一个文件，所有系统",
+        "body": "原生程序，无需 .NET，毫秒级启动。脚本在三个平台上的表现完全一致。"
+      },
+      "no_build": {
+        "title": "无需构建",
+        "body": "没有 node_modules，没有虚拟环境，也没有打包工具。保存文件，直接运行。"
+      },
+      "batteries": {
+        "title": "开箱即用",
+        "body": "文件、HTTP、数据库、登录、邮件、队列和文档都以包的形式提供，只有脚本导入时才会加载。"
+      }
+    },
+    "packages": {
+      "title": "用什么，导入什么",
+      "lede": "核心语言始终可用，其余一切都是脚本按需导入的包。终端脚本永远不会加载 Web 服务器。",
+      "terminal": "提问、菜单、确认、文件选择器和颜色",
+      "io": "文件、文件夹和路径",
+      "net": "HTTP 请求和下载",
+      "http": "路由、控制器和中间件",
+      "web": "页面、布局、组件和 live 块",
+      "data": "基于 SQLite、Postgres 和 MySQL 的模型、查询和迁移",
+      "auth": "账户、密码、通行密钥和会话",
+      "ui": "原生桌面窗口",
+      "document": "PDF、Word 和 LaTeX 格式的论文、报告和发票",
+      "ai": "大语言模型，搭配 Claude",
+      "queue": "支持重试的后台任务",
+      "mail": "通过 SMTP 发送邮件，排队或立即发送",
+      "math": "数学、随机数和统计",
+      "markdown": "Markdown 转 HTML",
+      "cache": "内存缓存、文件缓存和 ETag",
+      "test": "供 kscript test 使用的测试"
+    },
+    "tools": {
+      "title": "其他一切都已内置",
+      "lede": "代码生成器、测试运行器、代码检查、格式化工具、服务器和编译器都随 <code>kscript</code> 一起提供。测试也用 KScript 编写。",
+      "terminal": "终端",
+      "make": "一个带布局、live 页面、脚本和测试的 Web 与桌面应用",
+      "serve": "在你的电脑上运行网站",
+      "test": "运行 tests/ 中的测试",
+      "check": "报告每个脚本和页面中的问题，适用于 CI",
+      "fmt": "整理每个脚本和页面的格式",
+      "compile": "生成无需 kscript 即可在 macOS、Windows 和 Linux 上运行的程序",
+      "ide": "为 VS Code、Cursor、VSCodium 或 Windsurf 安装扩展",
+      "docs": "离线查看本文档，附带可运行的示例"
+    },
+    "cta": {
+      "title": "十分钟写出你的第一个脚本",
+      "start": "快速入门"
+    }
+  },
+  "download": {
+    "title": "下载",
+    "description": "下载适用于 macOS、Windows 和 Linux 的 KScript，或任意历史版本。",
+    "heading": "下载 KScript",
+    "lede": "安装脚本是最快的方式，之后用 <code>kscript update</code> 就能保持最新。",
+    "check": "可以用 <a href=\"/v/latest/SHA256SUMS\">SHA256SUMS</a> 校验下载的文件。编辑器扩展是 <a href=\"/v/latest/kscript-vscode.vsix\">kscript-vscode.vsix</a>，<code>kscript ide install</code> 会帮你装好。",
+    "latest": "最新版本",
+    "every": "所有版本",
+    "files": "每个版本的文件位于 <code>/v/&lt;version&gt;/</code>，编辑器语言文件在 <code>languages/</code> 下，文档位于 <code>/docs/&lt;version&gt;/</code>。<a href=\"/v/index.json\">/v/index.json</a> 列出了所有版本和最新版本，供工具使用。每个版本的更新内容见<a href=\"{releases}\">版本发布页</a>。"
+  },
+  "releases": {
+    "title": "版本发布",
+    "description": "KScript 的每个版本：改了什么、何时发布，以及下载文件。",
+    "lede": "KScript 每个版本的更新内容和下载文件。运行 <code>kscript update</code> 即可升级到最新版。",
+    "notes_english": "版本说明为英文。",
+    "latest": "最新",
+    "prerelease": "预发布",
+    "downloads": "下载",
+    "docs_for": "v{version} 文档",
+    "all_files": "所有文件",
+    "empty": "版本说明会在网站部署时添加。每个版本的文件都在 <a href=\"/v/\">/v/</a> 下。",
+    "extension": "编辑器扩展",
+    "checksums": "校验和"
+  },
+  "not_found": {
+    "title": "页面不存在",
+    "heading": "这里什么都没有",
+    "lede": "该页面不存在，或已被移动。",
+    "home": "首页"
+  }
+}
