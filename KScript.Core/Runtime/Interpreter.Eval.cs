@@ -16,6 +16,16 @@ namespace KScript.Runtime
         #region Entry points
 
         /// <summary>Evaluates an attribute or element text as one expression.</summary>
+        /// <summary>What a loop's <c>in</c> walks: as <see cref="EvaluateText"/>, but a range's numbers are made as the loop goes.</summary>
+        internal object EvaluateLoopSource(DecodedText text, Scope scope, Module module)
+        {
+            ParseResult parsed = GetParse(module, text, ParseMode.Expression);
+            var ctx = new EvalContext(module, text);
+            if (parsed.Root is not RangeNode { Start: not null, End: not null } range) return Evaluate(parsed.Root, scope, ctx);
+            object from = Evaluate(range.Start, scope, ctx), to = Evaluate(range.End, scope, ctx);
+            return LoopRange(range, from, to, range.Step != null ? Evaluate(range.Step, scope, ctx) : null, ctx);
+        }
+
         public object EvaluateText(DecodedText text, Scope scope, Module module)
         {
             ParseResult parsed = GetParse(module, text, ParseMode.Expression);
@@ -934,6 +944,29 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// What <c>for i in a..b</c> walks, with the range's ends worked out: the numbers as a <see cref="NumberRange"/>,
+        /// made as the loop goes, or a native type's values (dates by a day) as a list.
+        /// </summary>
+        internal object LoopRange(RangeNode range, object from, object to, object by, EvalContext ctx)
+        {
+            try
+            {
+                if (NativeTypeRegistry.TryRange(from, to, by, range.Inclusive, out List<object> values)) return values;
+            }
+            catch (KScriptException ex) when (ex.Line == 0)
+            {
+                throw Fail(range, ctx, ex.Words, ex.Type);
+            }
+            double start = Values.ToNumber(from, "The start of a range");
+            double end = Values.ToNumber(to, "The end of a range");
+            double step = by != null ? Values.ToNumber(by, "The step of a range") : (end >= start ? 1 : -1);
+            if (step == 0) throw Fail(range, ctx, "A range can't have a step of 0.", ErrorTypes.Argument);
+            double count = NumberRange.CountOf(start, end, step, range.Inclusive);
+            if (double.IsNaN(count) || count > NumberRange.Limit) throw Fail(range, ctx, "The range is too large for a loop (more than 2 billion numbers).", ErrorTypes.Limit);
+            return new NumberRange(start, step, (int)Math.Max(0, count));
+        }
+
         private object EvaluateRange(RangeNode range, Scope scope, EvalContext ctx)
         {
             object from = Evaluate(range.Start, scope, ctx), to = Evaluate(range.End, scope, ctx);
@@ -953,11 +986,7 @@ namespace KScript.Runtime
             if (step == 0) throw Fail(range, ctx, "A range can't have a step of 0.", ErrorTypes.Argument);
             var list = new List<object>();
             // Each number is worked out from the start, so a step such as 0.1 doesn't drift past the end.
-            double span = (end - start) / step;
-            // 1..=10 also takes the end when a step lands on it (within rounding, so 0..=1 step 0.1 ends on 1).
-            double count = range.Inclusive
-                ? (span < -Math.Abs(span) * 1e-12 ? 0 : Math.Floor(span + Math.Max(Math.Abs(span), 1) * 1e-12) + 1)
-                : Math.Ceiling(span - Math.Abs(span) * 1e-12);
+            double count = NumberRange.CountOf(start, end, step, range.Inclusive);
             if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
             for (int i = 0; i < count; i++) list.Add(start + i * step);
             return list;

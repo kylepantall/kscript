@@ -306,30 +306,33 @@ namespace KScript.Runtime
         private object Invoke(CallContext call, Scope scope)
         {
             Interpreter interpreter = call.Interpreter;
-            ParameterPlan plan = parameterPlan ??= PlanParameters();
+            ParameterPlan plan = parameterPlan;
+            if (plan == null || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) parameterPlan = plan = PlanParameters();
             Dictionary<string, EnumType> enums = plan.Enums, enumLists = plan.EnumLists;
             Dictionary<string, string> rawItems = plan.RawItems;
             object[] args;
-            HashSet<int> given;
+            Given given;
             if (IsPlainCall(call, plan, Parameters.Count))
             {
                 // Values in their places and nothing else (the usual call): each lands on its parameter as it is.
                 args = new object[Parameters.Count];
-                given = new HashSet<int>();
-                for (int i = 0; i < call.Args.Count; i++)
-                {
-                    args[i] = call.Args[i];
-                    given.Add(i);
-                }
+                for (int i = 0; i < call.Args.Count; i++) args[i] = call.Args[i];
+                given = new Given(null, call.Args.Count);
             }
             else
             {
-                (args, given) = BindArguments(call, enums, enumLists, rawItems);
+                (args, HashSet<int> named) = BindArguments(call, enums, enumLists, rawItems);
+                given = new Given(named, 0);
             }
-            return Run(call, scope, interpreter, args, given, enums);
+            return Run(call, scope, interpreter, args, given, enums, plan.Types);
         }
 
-        private sealed record ParameterPlan(Dictionary<string, EnumType> Enums, Dictionary<string, EnumType> EnumLists, Dictionary<string, string> RawItems, bool HasGroups);
+        private sealed record ParameterPlan(Dictionary<string, EnumType> Enums, Dictionary<string, EnumType> EnumLists, Dictionary<string, string> RawItems, bool HasGroups)
+        {
+            // Each parameter's type, parsed (null when it has none), for the native types registered when the plan was made.
+            public TypeRef[] Types { get; init; }
+            public int TypesVersion { get; init; }
+        }
 
         // What the parameters' types mean doesn't change between calls (the closure is fixed), so it is worked out once.
         private ParameterPlan parameterPlan;
@@ -372,7 +375,11 @@ namespace KScript.Runtime
                 }
                 if (declared is EnumType e) enums[p.Name] = e;
             }
-            return new ParameterPlan(enums, enumLists, rawItems, Parameters.Any(p => p.InGroup));
+            return new ParameterPlan(enums, enumLists, rawItems, Parameters.Any(p => p.InGroup))
+            {
+                Types = Parameters.Select(p => p.Type == null ? null : TypeRef.Parse(p.Type)).ToArray(),
+                TypesVersion = KScript.Metadata.NativeTypes.Version,
+            };
         }
 
         private static bool IsPlainCall(CallContext call, ParameterPlan plan, int parameterCount)
@@ -406,7 +413,16 @@ namespace KScript.Runtime
             return (args, given);
         }
 
-        private object Run(CallContext call, Scope scope, Interpreter interpreter, object[] args, HashSet<int> given, Dictionary<string, EnumType> enums)
+        // "The 'n' argument of @f()" for each parameter, for errors: written once rather than on every call.
+        private string[] argumentWords;
+
+        /// <summary>Which parameters the call gave: the first <c>Count</c> of a plain call, otherwise those in <c>Set</c>.</summary>
+        private readonly record struct Given(HashSet<int> Set, int Count)
+        {
+            public bool Contains(int i) => Set?.Contains(i) ?? i < Count;
+        }
+
+        private object Run(CallContext call, Scope scope, Interpreter interpreter, object[] args, Given given, Dictionary<string, EnumType> enums, TypeRef[] types)
         {
             for (int i = 0; i < Parameters.Count; i++)
             {
@@ -430,8 +446,10 @@ namespace KScript.Runtime
                     if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
                     else if (p.Type != null)
                     {
-                        Shapes.CheckText(value, p.Type, $"The '{p.Name}' argument of @{Name}()");
-                        value = Shapes.Convert(interpreter, value, p.Type, $"The '{p.Name}' argument of @{Name}()", Closure, Module);
+                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        TypeRef declared = types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
+                        Shapes.CheckText(value, declared, what);
+                        value = Shapes.Convert(interpreter, value, declared, what, Closure, Module);
                     }
                 }
                 catch (KScriptException e) when (given.Contains(i))

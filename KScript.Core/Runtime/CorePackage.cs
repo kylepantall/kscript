@@ -625,7 +625,8 @@ namespace KScript.Runtime
         internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MarkupElement, object> PlainReturns = new();
 
         private static bool? For(ElementRun run) =>
-            ForLoop(run, () => run.Eval("in"), run.RunChildrenSignalled, declareLoop: true);
+            ForLoop(run, () => run.Element.GetAttribute("in") is { Value: not null } a ? run.Interpreter.EvaluateLoopSource(a.Value, run.Scope, run.Module) : run.Eval("in"),
+                run.RunChildrenSignalled, declareLoop: true);
 
         private static string[] LoopNames(ElementRun run) =>
             run.RequiredRaw("each").Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
@@ -634,17 +635,20 @@ namespace KScript.Runtime
         /// What a &lt;for&gt; loops over: its items, the keys of a map (else null), and how many names it gives each
         /// turn. The names and <c>at</c> are checked first, as the loop always has.
         /// </summary>
-        internal static (object[] Items, object[] Keys, int Names) ForItems(ElementRun run, Func<object> evalIn)
+        internal static (IReadOnlyList<object> Items, object[] Keys, int Names) ForItems(ElementRun run, Func<object> evalIn)
         {
             string[] names = LoopNames(run);
             if (names.Length == 0 || names.Length > 2) throw run.Error($"each=\"...\" names the loop variable (each=\"item\"), or a key and value for a map (each=\"key, value\").", "each", ErrorTypes.Syntax);
             run.VariableName("at", required: false);
             object source = Values.Unwrap(evalIn());
 
-            object[] items;
+            IReadOnlyList<object> items;
             object[] keys = null;
             switch (source)
             {
+                case NumberRange numbers:
+                    items = numbers;
+                    break;
                 case null:
                     items = Array.Empty<object>();
                     break;
@@ -663,8 +667,7 @@ namespace KScript.Runtime
                     keys = map.Keys.ToArray<object>();
                     break;
                 case double n:
-                    items = new object[Math.Max(0, (int)n)];
-                    for (int i = 0; i < items.Length; i++) items[i] = Boxes.Of((double)i);
+                    items = new NumberRange(0, 1, (int)Math.Clamp(n, 0, NumberRange.Limit));
                     break;
                 case string s:
                     items = s.Select(ch => (object)ch.ToString()).ToArray();
@@ -682,11 +685,11 @@ namespace KScript.Runtime
         /// </summary>
         internal static bool? ForLoop(ElementRun run, Func<object> evalIn, Func<Scope, ControlSignal> body, bool declareLoop)
         {
-            (object[] items, object[] keys, int count) = ForItems(run, evalIn);
+            (IReadOnlyList<object> items, object[] keys, int count) = ForItems(run, evalIn);
             string[] names = LoopNames(run);
             string indexName = run.VariableName("at", required: false);
 
-            for (int i = 0; i < items.Length; i++)
+            for (int i = 0; i < items.Count; i++)
             {
                 Scope iteration = run.Scope.Child();
                 if (count == 2)
@@ -708,8 +711,8 @@ namespace KScript.Runtime
                     {
                         ["index"] = (double)i,
                         ["first"] = i == 0,
-                        ["last"] = i == items.Length - 1,
-                        ["count"] = (double)items.Length,
+                        ["last"] = i == items.Count - 1,
+                        ["count"] = (double)items.Count,
                     });
                 }
                 ControlSignal signal;
@@ -727,7 +730,7 @@ namespace KScript.Runtime
                     break;
                 }
             }
-            return items.Length > 0;
+            return items.Count > 0;
         }
 
         private static bool? Match(ElementRun run)

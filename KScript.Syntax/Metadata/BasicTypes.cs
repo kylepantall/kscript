@@ -128,7 +128,18 @@ namespace KScript.Metadata
         };
 
         /// <summary>The basic type called <paramref name="name"/> (by its case rule), or null.</summary>
-        public static BasicTypeInfo Get(string name) => name == null ? null : All.FirstOrDefault(t => t.Is(name));
+        public static BasicTypeInfo Get(string name)
+        {
+            if (name == null) return null;
+            if (Found.TryGetValue(name, out BasicTypeInfo known)) return known;
+            BasicTypeInfo info = All.FirstOrDefault(t => t.Is(name));
+            if (Found.Count > 4096) Found.Clear();
+            return Found[name] = info;
+        }
+
+        // Every typed call asks what its parameters' types are, so each name is looked up in the table once (null included).
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, BasicTypeInfo> Found =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, BasicTypeInfo>(StringComparer.Ordinal);
 
         /// <summary>True for a basic type a field, parameter or variable can be declared as.</summary>
         public static bool IsDeclarable(string name) => Get(name)?.Declarable == true;
