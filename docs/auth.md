@@ -231,6 +231,108 @@ For a custom browser UI, POST `{}` as `application/json` to `/_ks/passkeys/signu
 
 For deployment, set `passkey_origin` to the exact public HTTPS origin, including a non-default port. The relying party ID defaults to its hostname. To keep credentials scoped to a parent domain you control, set `passkey_rp_id` before enrolling users. Changing the relying party ID requires enrolling new credentials. Back up the `_passkeys` folder alongside your auth user data. Use `@users()->delete(id)` to remove a stored account and its passkeys. If a separate system manages your users, give each account an immutable ID that is never reused.
 
+### Passkeys in the database
+
+Passkeys are kept in a SQLite file in the auth folder unless you say otherwise. With `"passkeys": "database"` they go in the project's [database](data.md) instead, in three tables (`kscript_passkey_accounts`, `kscript_passkeys` and `kscript_passkey_users`), so every server of the app shares them and they are backed up with the rest of your data:
+
+```json
+{ "http": { "auth": { "passkeys": "database", "sessions": "database" } } }
+```
+
+`@passkeys()` gives each passkey's `last_used_at` too, and `synced` (true for one that is backed up, such as a passkey in a password manager).
+
+A sign-up page can ask for a name: a passkey button inside a form with a `name` field sends it, and it becomes the account's `name` and the name the device shows for the passkey. A name must be 1 to 40 characters, with no line breaks or characters that reverse text.
+
+### Checking it's still them
+
+Adding or removing a passkey changes how someone gets into their account, so it is worth knowing that the person at the keyboard is the owner, not someone at a computer they left signed in. With `"confirm_within": "5m"`, those changes need a passkey check (or a sign-in) within the last five minutes; otherwise they are refused as Forbidden. A `passkey="login"` button on a signed-in page is the check: it confirms the same account and starts a fresh session, and another account's passkey is refused. `@is_confirmed()` says whether the last check is recent enough, so a page can show the button first:
+
+```html
+<if test="!@is_confirmed()"><button type="button" passkey="login">Confirm it's you</button></if>
+```
+
+Give `@is_confirmed('1m')` a shorter time before something that can't be undone, such as deleting the account. A passkey sign-in records how they signed in as `amr` (`pop` and `mfa`, as RFC 8176 names a user-verified passkey), and `passkey_remember: true` keeps a passkey sign-in for the `remember` time rather than the browser session.
+
+## Signing in to other apps (OpenID Connect)
+
+An app can be the place other apps sign people in: they send the browser to it, it signs the person in with its own pages (passkeys, a password, anything), asks whether the app may know who they are, and sends them back with a code the app swaps for an ID token. That is OpenID Connect's code flow, with PKCE required. Turn it on with `provider`:
+
+```json
+{ "http": { "auth": { "passkey_origin": "https://accounts.example.com", "provider": { "ui_locales": ["en-GB", "fr"] } } } }
+```
+
+KScript then answers these addresses itself:
+
+| Address | What it is |
+| --- | --- |
+| `/.well-known/openid-configuration` | Discovery: what apps need to know, such as where everything else is. |
+| `/jwks` | The public keys that sign ID tokens. |
+| `/auth` | Where apps send the browser to sign in. |
+| `/token` | Where apps swap a code for tokens, from their server. |
+| `/me` | Who the access token belongs to (userinfo). |
+| `/token/revocation` | Where an app gives a token back. |
+| `/session/end` | Where an app sends the browser to sign out. |
+
+Tokens are signed with ES256. The keys come from an environment variable, `OIDC_KEYS` by default: a JWKS of private EC P-256 keys. `kscript make provider-keys` prints a new one. The first key signs; all are published, so to change keys add the new one first, wait a day, then move it to the front and later remove the old one. Never put the keys in a file in the project.
+
+ID tokens carry `sub`, `amr`, the `nonce`, and the fields each granted scope gives: `profile` gives `name` unless `scopes` says otherwise (`{"profile": ["name", "picture"]}`). `sub` is the user's `id` unless `subject` names another field; whichever it is must never change or be reused. There are no refresh tokens: an access token lasts ten minutes and an ID token an hour, and the app signs in again (usually without the person seeing anything) when it needs to.
+
+### The apps
+
+`clients.json`, beside `kscript.json`, lists the apps that may sign people in:
+
+```json
+[
+  {
+    "client_id": "shop",
+    "client_name": "The Shop",
+    "redirect_uris": ["https://shop.example.com/auth/callback"],
+    "post_logout_redirect_uris": ["https://shop.example.com/"],
+    "client_secret_env": "SHOP_SECRET",
+    "account_deletion_uri": "https://shop.example.com/auth/deleted"
+  },
+  {
+    "client_id": "desktop",
+    "client_name": "Desktop app",
+    "redirect_uris": ["http://127.0.0.1:53682/callback"],
+    "jwks_uri": "https://desktop.example.com/.well-known/jwks.json"
+  }
+]
+```
+
+An app proves itself at `/token` with a secret (`client_secret_env` names the environment variable that holds it, at least 32 characters), or with an assertion signed by its own key (`jwks` or `jwks_uri`, so you only ever hold its public key). An address must match a `redirect_uris` entry exactly. The file is read when the server starts, and a mistake in it, or missing keys, stops it starting.
+
+### The pages
+
+`/auth` sends the browser to `{interaction}/{uid}` (`/interaction/{uid}` by default): your page for that sign-in step. `@oidc_interaction($uid)` gives the step, or null when this browser didn't start it or it ran out. Its `prompt` says what to show: `login` (sign in or create an account) or `consent` (may this app know who they are). Once someone has signed in, send the browser to the step's `resume`. For consent, post a form to your own route and answer it with `@oidc_consent($uid, allow: true)`, which gives the address to go to next. `@oidc_abort($uid)` cancels.
+
+```kscript
+// routes.kscript
+import KScript.Http
+import KScript.Auth
+
+Routes {
+  Get(path: /interaction/{uid}) {
+    $sign_in = @oidc_interaction($uid) ?? @abort(400, message: 'That sign-in has run out. Start again from the app.')
+    return @view($sign_in.prompt == 'login' ? 'sign-in' : 'consent', sign_in: $sign_in)
+  }
+}
+```
+
+`@passkey(action, step, body)` runs a passkey ceremony from your own routes, so a sign-in page can post to an address of its own.
+
+A step works only in the browser that started it: `/auth` sets a host-only `__Host-ixb_{uid}` cookie, and the step's pages and its `resume` check it, so a page on another subdomain can't slip someone else's sign-in into a visitor's browser.
+
+The provider draws three pages of your site, if they exist: `_logout.html` (asked before signing out, with `$form`, the form to put in with `{! $form }`, and `$client_name`), `_logged-out.html`, and `_error.html` (with `$code`, for a request that can't go back to its app). Only the error's code reaches the page.
+
+### What people have agreed to
+
+A grant belongs to the person, not to one browser: agreeing once counts on every device, for a year. `@oidc_connections()` lists the apps the signed-in user has let in, and `@oidc_disconnect($client_id)` takes one away: its tokens stop working at once, and it asks again next time. A code used twice takes away the grant it came from, since it was stolen or leaked.
+
+When an account is deleted, call `@oidc_account_deleted($user)`. Each app with an `account_deletion_uri` is sent a signed Security Event Token (RFC 8417, pushed as RFC 8935 says) with the `account-purged` event and the user's `sub`, retried after a minute, five minutes, half an hour and so on up to a day, until it answers with 2xx.
+
+Before deleting, an app can say which subscriptions the person has with it. Give it a `subscriptions_uri` in `clients.json`, and `@oidc_subscriptions($user)` asks every such app at once: it POSTs a JWT (`typ` `subscriptions-query+jwt`, signed with the ID token key, naming the person in `sub_id` and lasting a minute) as `application/jwt`, and the app answers `{"subscriptions": [{"name", "store", "renews", "ends_at", "manage_url"}]}`. You get one map per app: `client_id`, `client_name`, `checked` (false when it couldn't be asked within five seconds or answered with something else) and its `subscriptions`. An app with `"block_deletion_with_subscriptions": true` also says `blocks` while one of them still renews; ask again with `blocking_only: true` just before deleting, since one can start after the page was drawn. An app that couldn't be asked never blocks.
+
 ## Protecting routes
 
 To let only signed-in people reach a route, put it behind the `auth` middleware. The `auth` middleware lets signed-in users through and sets `$request.user`. A browser is sent to `http.auth.login` (`/login`) and comes back afterwards. A request that wants JSON (an API route, an `Authorization` header, or `Accept: application/json`) gets a 401 instead. The `guest` middleware is the other way round: it sends people who are signed in to `http.auth.home`.
@@ -761,6 +863,10 @@ Every setting has a safe default, so set only what you want to change. Times are
 | `passkey_origin` | disabled | The public HTTPS origin that can register and use passkeys. Local development accepts `http://localhost` with an optional port. |
 | `passkey_signup` | `false` | Allow a guest to create a passwordless account by verifying a new passkey. Requires `passkey_origin`. |
 | `passkey_rp_id` | origin hostname | The relying party domain for credentials. |
+| `passkeys` | `file` | Where passkeys are kept: `file` (a SQLite file in the auth folder) or `database` (the project's database). See [Passkeys in the database](#passkeys-in-the-database). |
+| `confirm_within` | off | How recently someone must have signed in or checked a passkey to add or remove one, such as `"5m"`. See [Checking it's still them](#checking-its-still-them). |
+| `passkey_remember` | `false` | Keep a passkey sign-in for the `remember` time, not just the browser session. |
+| `provider` | off | `true`, or settings, to sign people in to other apps. See [Signing in to other apps](#signing-in-to-other-apps-openid-connect). |
 | `guest_lifetime` | `365d` | How long a browser keeps its [`@guest()`](#guests-and-owners) id. |
 | `guest_cookie` | `ks_guest` | The guest id cookie's name. |
 | `adopt_guest` | `false` | `true` moves a guest's rows of [Ownable](#guests-and-owners) models to their account when they sign in. |

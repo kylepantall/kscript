@@ -245,6 +245,22 @@ namespace KScript.Projects
                     case "openapi":
                         ReadOpenApi(p.Value, http.OpenApi, config);
                         break;
+                    case "headers":
+                        if (p.Value.ValueKind == JsonValueKind.Object && p.Value.EnumerateObject().All(h => h.Value.ValueKind == JsonValueKind.String &&
+                                h.Name.Length > 0 && h.Name.All(c => c is > ' ' and <= '~' and not ':') && !h.Value.GetString().Any(char.IsControl)))
+                            foreach (var h in p.Value.EnumerateObject()) http.Headers[h.Name] = h.Value.GetString();
+                        else config.Warnings.Add("http.headers should map header names to text, such as { \"X-Frame-Options\": \"DENY\" }.");
+                        break;
+                    case "proxy":
+                        if (p.Value.ValueKind != JsonValueKind.Object) { config.Warnings.Add("http.proxy should be an object: { \"secret_env\": \"PROXY_SECRET\" }."); break; }
+                        foreach (var x in p.Value.EnumerateObject())
+                        {
+                            string text = x.Value.ValueKind == JsonValueKind.String ? x.Value.GetString() : null;
+                            if (x.Name == "secret_env" && !string.IsNullOrEmpty(text)) http.ProxySecretEnv = text;
+                            else if (x.Name == "header" && !string.IsNullOrEmpty(text)) http.ProxyHeader = text;
+                            else config.Warnings.Add($"http.proxy.{x.Name} isn't a setting. The settings are secret_env and header, both text.");
+                        }
+                        break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");
@@ -336,6 +352,14 @@ namespace KScript.Projects
                     if (kind is "file" or "memory" or "database") auth.Sessions = kind;
                     else if (kind != null) config.Warnings.Add($"{name} should be file, memory or database.");
                     break;
+                case "passkeys":
+                    string where = String(a.Value, name, config);
+                    if (where is "file" or "database") auth.Passkeys = where;
+                    else if (where != null) config.Warnings.Add($"{name} should be file or database.");
+                    break;
+                case "passkey_remember": auth.PasskeyRemember = Bool(a.Value, name, config) ?? auth.PasskeyRemember; break;
+                case "provider": auth.Provider = ReadProvider(a.Value, name, config); break;
+                case "confirm_within": auth.ConfirmWithin = Duration(a.Value, name, config) ?? auth.ConfirmWithin; break;
                 case "auto_create": auth.AutoCreate = Bool(a.Value, name, config) ?? auth.AutoCreate; break;
                 case "same_site":
                     string site = String(a.Value, name, config);
@@ -358,6 +382,49 @@ namespace KScript.Projects
                     config.Warnings.Add(SettingsSections.Auth.Unknown(a.Name));
                     break;
             }
+        }
+
+        private static ProviderSettings ReadProvider(JsonElement e, string name, ProjectConfig config)
+        {
+            if (e.ValueKind == JsonValueKind.False || e.ValueKind == JsonValueKind.Null) return null;
+            var provider = new ProviderSettings();
+            if (e.ValueKind == JsonValueKind.True) return provider;
+            if (!Object(e, name, config)) return null;
+            foreach (var p in e.EnumerateObject())
+            {
+                string field = name + "." + p.Name;
+                switch (p.Name)
+                {
+                    case "issuer": provider.Issuer = String(p.Value, field, config)?.TrimEnd('/'); break;
+                    case "keys_env": provider.KeysEnv = String(p.Value, field, config) ?? provider.KeysEnv; break;
+                    case "clients": provider.Clients = String(p.Value, field, config) ?? provider.Clients; break;
+                    case "interaction": provider.Interaction = String(p.Value, field, config)?.TrimEnd('/') ?? provider.Interaction; break;
+                    case "logout_page": provider.LogoutPage = String(p.Value, field, config) ?? provider.LogoutPage; break;
+                    case "logged_out_page": provider.LoggedOutPage = String(p.Value, field, config) ?? provider.LoggedOutPage; break;
+                    case "error_page": provider.ErrorPage = String(p.Value, field, config) ?? provider.ErrorPage; break;
+                    case "subject": provider.Subject = String(p.Value, field, config) ?? provider.Subject; break;
+                    case "code_lifetime": provider.CodeLifetime = Duration(p.Value, field, config) ?? provider.CodeLifetime; break;
+                    case "access_token_lifetime": provider.AccessTokenLifetime = Duration(p.Value, field, config) ?? provider.AccessTokenLifetime; break;
+                    case "id_token_lifetime": provider.IdTokenLifetime = Duration(p.Value, field, config) ?? provider.IdTokenLifetime; break;
+                    case "interaction_lifetime": provider.InteractionLifetime = Duration(p.Value, field, config) ?? provider.InteractionLifetime; break;
+                    case "grant_lifetime": provider.GrantLifetime = Duration(p.Value, field, config) ?? provider.GrantLifetime; break;
+                    case "ui_locales":
+                        if (p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String))
+                            provider.UiLocales = p.Value.EnumerateArray().Select(v => v.GetString()).ToList();
+                        else config.Warnings.Add($"{field} should be a list of language tags, such as [\"en-GB\", \"fr\"].");
+                        break;
+                    case "scopes":
+                        if (p.Value.ValueKind == JsonValueKind.Object && p.Value.EnumerateObject().All(s => s.Name != "openid" &&
+                            s.Value.ValueKind == JsonValueKind.Array && s.Value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String)))
+                            provider.Scopes = p.Value.EnumerateObject().ToDictionary(s => s.Name, s => s.Value.EnumerateArray().Select(v => v.GetString()).ToList());
+                        else config.Warnings.Add($"{field} should map each scope but openid to the user fields it gives, such as {{\"profile\": [\"name\"]}}.");
+                        break;
+                    default:
+                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, keys_env, clients, interaction, logout_page, logged_out_page, error_page, subject, scopes, ui_locales and the *_lifetime ones.");
+                        break;
+                }
+            }
+            return provider;
         }
 
         /// <summary>A size in bytes: a whole number of bytes, or text such as "500KB", "8MB" or "1GB" (each 1024 of the one before). Null if it isn't above 0.</summary>

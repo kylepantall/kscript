@@ -28,7 +28,7 @@ namespace KScript.Http
             try
             {
                 var map = await PageServer.BuildRequestAsync(request);
-                map["ip"] = request.HttpContext.Connection.RemoteIpAddress?.ToString();
+                map["ip"] = app.ClientIp(request);
                 return Finish(app, map);
             }
             catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex) when (ex.StatusCode == 413)

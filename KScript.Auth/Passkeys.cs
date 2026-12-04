@@ -39,14 +39,52 @@ namespace KScript.Auth
             string rp = RelyingParty(auth), user = UserStore.IdOf(Account(auth), "Passkeys");
             return auth.App.PasskeyStore.ForUser(rp, user).Select(key => (object)new Dictionary<string, object>
             {
-                ["id"] = key.Id, ["created_at"] = key.Created,
+                ["id"] = key.Id, ["created_at"] = key.Created, ["last_used_at"] = key.LastUsed, ["synced"] = key.BackupEligible,
             }).ToList();
         }
 
         public static bool Revoke(AuthRequest auth, string id)
         {
             string user = UserStore.IdOf(Account(auth), "Passkeys");
+            RequireConfirmed(auth);
             return auth.App.PasskeyStore.Revoke(RelyingParty(auth), user, id ?? string.Empty, keepLast: auth.Users.PasskeyOnly(user));
+        }
+
+        /// <summary>With http.auth.confirm_within, adding or removing a passkey needs a recent sign-in or passkey check.</summary>
+        private static void RequireConfirmed(AuthRequest auth)
+        {
+            if (auth.App.Settings.ConfirmWithin is double within && !auth.ConfirmedWithin(within))
+                throw new KScriptException("Confirm it's you with a passkey first.", ErrorTypes.Forbidden);
+        }
+
+        /// <summary>
+        /// The name someone gave a new account, from the signup options body (<c>{"name": "Bea"}</c>): trimmed, 1 to
+        /// 40 characters, with no control characters or direction overrides that would make it show as something else.
+        /// Null when the body names none.
+        /// </summary>
+        internal static string SignupName(string body)
+        {
+            Dictionary<string, object> map;
+            try
+            {
+                map = Values.ParseJson(string.IsNullOrWhiteSpace(body) ? "{}" : body) as Dictionary<string, object>;
+            }
+            catch (KScriptException)
+            {
+                map = null;
+            }
+            if (map == null) throw new KScriptException("Send a JSON passkey request.", ErrorTypes.Validation);
+            if (!map.TryGetValue("name", out object given) || given == null) return null;
+            string name = given is string text ? text.Normalize(System.Text.NormalizationForm.FormC).Trim() : null;
+            int length = name == null ? 0 : new System.Globalization.StringInfo(name).LengthInTextElements;
+            if (length < 1 || length > 40 || name.Any(ch => char.IsControl(ch) || ch is '\u2028' or '\u2029' or '\u200E' or '\u200F' or '\u061C' ||
+                (ch >= '\u202A' && ch <= '\u202E') || (ch >= '\u2066' && ch <= '\u2069')))
+            {
+                var error = new KScriptException("Give a name of 1 to 40 characters.", ErrorTypes.Validation);
+                error.Fields["field"] = "name";
+                throw error;
+            }
+            return name;
         }
 
         public static string Handle(AuthRequest auth, string action, string step, string body)
@@ -68,8 +106,10 @@ namespace KScript.Auth
 
             var store = auth.App.PasskeyStore;
             var user = action == "register" ? Account(auth) : null;
+            if (action == "register") RequireConfirmed(auth);
+            string signupName = action == "signup" && step == "options" ? SignupName(body) : null;
             string userId = user == null ? null : UserStore.IdOf(user, "Passkeys");
-            string limitKey = "passkey|" + AuthApp.Text(auth.Request.GetValueOrDefault("ip"));
+            string limitKey = "passkey|" + ClientAddress.Group(AuthApp.Text(auth.Request.GetValueOrDefault("ip")));
             bool begin = step == "options";
             if (action != "register") auth.App.CheckAttempts(limitKey);
             if (action == "signup" && begin) auth.App.ReserveAttempt(limitKey + "|signup");
@@ -90,7 +130,7 @@ namespace KScript.Auth
             {
                 string options = action == "login"
                     ? fido.GetAssertionOptions(new GetAssertionOptionsParams { UserVerification = UserVerificationRequirement.Required }).ToJson()
-                    : RegisterOptions(fido, store, rp, userId, user);
+                    : RegisterOptions(fido, store, rp, userId, user, signupName);
                 auth.App.Challenges.Put(binding, new Dictionary<string, object> { ["options"] = options, ["expires"] = AuthApp.Now() + Lifetime });
                 auth.App.Wrote();
                 return options;
@@ -150,13 +190,14 @@ namespace KScript.Auth
 
         private static KScriptException Rejected() => new KScriptException("Passkey verification failed. Start again and try your passkey.", ErrorTypes.Unauthorized);
 
-        private static string RegisterOptions(Fido2 fido, PasskeyStore store, string rp, string userId, Dictionary<string, object> user)
+        private static string RegisterOptions(Fido2 fido, PasskeyStore store, string rp, string userId, Dictionary<string, object> user, string signupName)
         {
             // Signup has no account yet. Its temporary handle and label live only in the server's
-            // challenge until verification. No client-supplied identifier or email selects an account.
+            // challenge until verification. No client-supplied identifier or email selects an account;
+            // the name someone typed is only what the account and their passkey are called.
             byte[] handle = user == null ? RandomNumberGenerator.GetBytes(32) : store.Handle(rp, userId);
-            string label = "Account " + Convert.ToHexString(handle.AsSpan(0, 5));
-            string name = user == null ? label : AuthApp.Text(user.GetValueOrDefault("email")) ?? userId;
+            string label = signupName ?? "Account " + Convert.ToHexString(handle.AsSpan(0, 5));
+            string name = user == null ? label : AuthApp.Text(user.GetValueOrDefault("email")) ?? AuthApp.Text(user.GetValueOrDefault("name")) ?? userId;
             var account = new Fido2User { Id = handle, Name = name, DisplayName = AuthApp.Text(user?.GetValueOrDefault("name")) ?? name };
             var exclude = user == null ? [] : store.ForUser(rp, userId).Select(key => new PublicKeyCredentialDescriptor(System.Buffers.Text.Base64Url.DecodeFromChars(key.Id))).ToList();
             return fido.RequestNewCredential(new RequestNewCredentialParams
@@ -212,6 +253,13 @@ namespace KScript.Auth
             if (credential.BackupEligible != backupEligible || !store.Advance(rp, id, credential, result.SignCount))
                 throw new Fido2VerificationException("Credential has changed.");
             if (auth.Users.Record(credential.User) == null) throw new Fido2VerificationException("Account has ended.");
+            // Signed in already, this is a check that it is still them: another account's passkey doesn't switch accounts.
+            if (auth.SessionUser is { } current)
+            {
+                if (UserStore.IdOf(current, "Passkeys") != credential.User) throw new Fido2VerificationException("Another account's passkey.");
+                auth.ConfirmPasskey();
+                return;
+            }
             auth.LoginPasskey(credential.User);
         }
     }

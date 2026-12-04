@@ -202,7 +202,7 @@ namespace KScript.Http
                     throw new KScriptException($"throttle:{argument}: give a whole number of requests (throttle:30), user to count per signed-in user (throttle:user), or both (throttle:30:user).", ErrorTypes.Http);
             }
             // throttle:user counts a signed-in user's requests wherever they come from; visitors are counted by address.
-            string who = perUser && UserId(ctx) is string id ? "user " + id : Values.ToStr(request["ip"]);
+            string who = perUser && UserId(ctx) is string id ? "user " + id : ClientAddress.Group(Values.ToStr(request["ip"]));
             string key = who + " " + (ctx.Route?.Pattern.Path ?? Values.ToStr(request["path"]));
             bool ok = ctx.App.Throttle(key, limit, ctx.Settings.ThrottleSeconds, out int remaining, out double retryAfter);
             HttpResponse response = ok ? next() : ctx.ErrorResponse(429, "Too many requests. Try again in a moment.");
