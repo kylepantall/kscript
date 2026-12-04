@@ -73,36 +73,30 @@ jobs:
           echo "vscode=$vscode" >> "$GITHUB_OUTPUT"
           echo "dotnet: $dotnet, vscode: $vscode"
 
-  # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on
-  # home-ci (home-ci-linux, via runner-warden); pull requests from forks build on a GitHub-hosted runner so untrusted
-  # code never executes on home-ci.
+  # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
+  # GitHub-hosted runner, free for this public repository and with no queue: on home-ci (runner-warden) it waited
+  # 2.7 minutes for a runner on a typical day and over 10 on a busy one, behind other repositories' jobs.
   #
   # Right after the build it uploads kscript and the test assemblies for the other Linux jobs (the project templates,
-  # the VS Code extension and the databases), so they don't compile their own. They run on GitHub-hosted runners,
-  # which download it in seconds (home-ci took over two minutes). They run it in their own checkout, where the tests
-  # find the repository by KScript.sln as they do after a local build. Windows and macOS build their own below.
+  # the VS Code extension and the databases), so they don't compile their own. They run it in their own checkout,
+  # where the tests find the repository by KScript.sln as they do after a local build. Windows and macOS build their
+  # own below.
   build-linux:
     name: Build and test (linux)
     needs: changes
     # The VS Code extension needs this build too; its tests and sample checks run only for dotnet.
     if: needs.changes.outputs.vscode == 'true'
     timeout-minutes: 25
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || fromJSON('["home-ci-linux"]') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      # home-ci has no system-wide .NET SDK and the runner user can't write to
-      # setup-dotnet's default /usr/share/dotnet, so on the self-hosted job it
-      # installs into the runner's tool cache (kept between jobs) instead.
       - uses: actions/setup-dotnet@v5
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.tool_cache) || '' }}
         with:
           dotnet-version: 8.0.x
 
-      # A fork's build runs on a GitHub-hosted runner, which starts empty. home-ci keeps its own package folder.
+      # GitHub-hosted runners start empty, so keep the NuGet packages between runs.
       - uses: actions/cache@v5
-        if: runner.environment == 'github-hosted'
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.csproj') }}
@@ -282,6 +276,11 @@ jobs:
     # It also publishes the single-file runtime that programs are made from, as release.yml does, and compiles a
     # terminal script, Life Lab and a site with it, and runs what it can. Programs for other platforms come out
     # byte-for-byte the same wherever they are compiled, so each platform checks its own.
+    #
+    # On pull requests the macOS leg skips the Native AOT publish and runs the same commands with the single-file
+    # runtime. The AOT publish took 9.4 minutes on a hosted Mac (3.9 on Linux), and macOS jobs share 5 slots across
+    # the account, so it set the length of every run. Linux and Windows still fail on any new trim or AOT warning,
+    # and release.yml builds and verifies the macOS AOT binaries on home-ci-macos. Run CI by hand to check macOS AOT.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -301,6 +300,7 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Publish with PublishAot
+        if: matrix.name != 'macos' || github.event_name != 'pull_request'
         run: |
           dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} \
             -p:PublishAot=true -p:TrimmerSingleWarn=false -p:DebugType=none -p:Version=0.0.0-aot --output aot | tee aot.log
@@ -312,6 +312,19 @@ jobs:
           if [ -s warnings.txt ]; then echo "New trim or AOT warnings:"; cat warnings.txt; exit 1; fi
           ls -l aot
           echo "K=$PWD/aot/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
+
+      - name: Publish the single-file runtime
+        run: |
+          # Built like release.yml: compressed, except on macOS (see the note there).
+          COMPRESS=true
+          if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
+          dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$COMPRESS \
+            -p:DebugType=none -p:Version=0.0.0-aot --output runtime > /dev/null
+          ls -l runtime
+          echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
+          # No AOT build (macOS on a pull request): the runtime is kscript for the steps below.
+          if [ -z "${K:-}" ]; then echo "K=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"; fi
 
       - name: Run, check and test scripts
         run: |
@@ -353,17 +366,6 @@ jobs:
           grep -q "hello from claude" ai.out
           grep -q "bug 4" ai.out
           grep -q "tool said shipped" ai.out
-
-      - name: Publish the single-file runtime
-        run: |
-          # Built like release.yml: compressed, except on macOS (see the note there).
-          COMPRESS=true
-          if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
-          dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained \
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$COMPRESS \
-            -p:DebugType=none -p:Version=0.0.0-aot --output runtime > /dev/null
-          ls -l runtime
-          echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
 
       - name: Compile and run a terminal program
         run: |
