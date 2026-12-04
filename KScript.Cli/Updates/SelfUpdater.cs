@@ -32,9 +32,27 @@ namespace KScript.Updates
         /// <summary>The installed binary to replace, or null when running from a .NET build.</summary>
         public string TargetPath { get; set; } = SelfUpdater.InstalledBinaryPath(SelfUpdater.AssemblyLocation(), Environment.ProcessPath);
         public bool Windows { get; set; } = OperatingSystem.IsWindows();
-        public HttpMessageHandler Handler { get; set; } = new HttpClientHandler();
+        private HttpMessageHandler handler;
+
+        /// <summary>How GitHub is reached; made when first used, since every kscript start makes an environment to check its version.</summary>
+        public HttpMessageHandler Handler { get => handler ??= new HttpClientHandler(); set => handler = value; }
         /// <summary>Runs a binary with --version: its output, or null when it doesn't start.</summary>
         public Func<string, string> RunVersion { get; set; } = binary => SelfUpdater.RunVersion(binary);
+
+        /// <summary>Reads an environment variable, such as KSCRIPT_USE.</summary>
+        public Func<string, string> Variable { get; set; } = Environment.GetEnvironmentVariable;
+
+        /// <summary>The folder kscript was started in, where kscript version looks for the project's kscript.json.</summary>
+        public string WorkingDirectory { get; set; } = KScript.Runtime.WorkingFolder.Current;
+
+        /// <summary>Runs another version's kscript with these arguments and returns its exit code (kscript version's switch).</summary>
+        public Func<string, IReadOnlyList<string>, string, int> Launch { get; set; } = VersionSwitch.Launch;
+
+        /// <summary>The versions kept beside the installed kscript, or null when running from a .NET build.</summary>
+        public VersionStore Store => TargetPath == null ? null : new VersionStore(VersionsFolder ?? VersionStore.FolderFor(TargetPath), Windows);
+
+        /// <summary>Where the versions are kept, when not beside <see cref="TargetPath"/> (tests).</summary>
+        public string VersionsFolder { get; set; }
 
         private IIdeHost ideHost;
 
@@ -135,28 +153,19 @@ namespace KScript.Updates
             bool checkOnly = args.Contains("--check");
             bool force = args.Contains("--force");
             bool ide = !args.Contains("--no-ide");
-            string tag = null;
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "--version" || args[i] == "--tag")
+                if (CliFlags.Retired("update", args[i]) is string renamed)
                 {
-                    if (i + 1 >= args.Length)
-                    {
-                        error.WriteLine($"{args[i]} needs a release tag, e.g. {args[i]} v0.1.0");
-                        return ExitCodes.Usage;
-                    }
-                    tag = args[++i];
-                    if (!tag.StartsWith("v", StringComparison.Ordinal))
-                    {
-                        tag = "v" + tag;
-                    }
+                    // One installed kscript keeps every version now: replacing it with an older one would lose kscript version.
+                    error.WriteLine(renamed);
+                    return ExitCodes.Usage;
                 }
-                else if (args[i] == "--help" || args[i] == "-h")
+                if (args[i] == "--help" || args[i] == "-h")
                 {
                     output.WriteLine(CliReference.Usage("update"));
                     output.WriteLine("  --check           Only report whether a newer release exists.");
                     output.WriteLine("  --force           Reinstall even when already up to date.");
-                    output.WriteLine("  --version <tag>   Install a specific release, e.g. v0.1.0.");
                     output.WriteLine("  --no-ide          Leave the KScript extension in your editors as it is.");
                     output.WriteLine("The KScript extension is updated to the same release in every editor that has it (VS Code, Cursor, VSCodium, Windsurf).");
                     return 0;
@@ -171,7 +180,7 @@ namespace KScript.Updates
 
             try
             {
-                return RunAsync(checkOnly, force, ide, tag, output, error, environment ?? new UpdateEnvironment()).GetAwaiter().GetResult();
+                return RunAsync(checkOnly, force, ide, output, error, environment ?? new UpdateEnvironment()).GetAwaiter().GetResult();
             }
             catch (HttpRequestException ex)
             {
@@ -188,7 +197,7 @@ namespace KScript.Updates
             }
         }
 
-        static async Task<int> RunAsync(bool checkOnly, bool force, bool ide, string tag, TextWriter output, TextWriter error, UpdateEnvironment env)
+        static async Task<int> RunAsync(bool checkOnly, bool force, bool ide, TextWriter output, TextWriter error, UpdateEnvironment env)
         {
             string repo = env.Repository;
             string current = env.CurrentVersion;
@@ -200,44 +209,20 @@ namespace KScript.Updates
                 return 1;
             }
 
-            using var http = new HttpClient(env.Handler) { Timeout = TimeSpan.FromMinutes(5) };
-            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("kscript-updater", current));
-            http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-            string token = env.Token;
-            if (!string.IsNullOrEmpty(token))
+            using var releases = new Releases(env);
+            Release release;
+            try
             {
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                release = await releases.LatestAsync();
             }
-
-            string url = tag == null
-                ? $"https://api.github.com/repos/{repo}/releases/latest"
-                : $"https://api.github.com/repos/{repo}/releases/tags/{Uri.EscapeDataString(tag)}";
-
-            using var response = await http.GetAsync(url);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            catch (ReleaseException ex)
             {
-                error.WriteLine(tag == null ? $"{repo} has no published releases yet." : $"Release {tag} was not found in {repo}.");
+                error.WriteLine(ex.Message);
                 return 1;
             }
-            if ((int)response.StatusCode == 403 || (int)response.StatusCode == 429)
-            {
-                error.WriteLine("GitHub refused the request (rate limit). Try again later, or set GITHUB_TOKEN.");
-                return 1;
-            }
-            response.EnsureSuccessStatusCode();
-
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            string latestTag = json.RootElement.GetProperty("tag_name").GetString();
+            string latestTag = release.Tag;
             string assetName = AssetName(rid);
-            string downloadUrl = json.RootElement.GetProperty("assets").EnumerateArray()
-                .Where(a => a.GetProperty("name").GetString() == assetName)
-                .Select(a => a.GetProperty("browser_download_url").GetString())
-                .FirstOrDefault();
-
-            string sumsUrl = json.RootElement.GetProperty("assets").EnumerateArray()
-                .Where(a => a.GetProperty("name").GetString() == Checksums.FileName)
-                .Select(a => a.GetProperty("browser_download_url").GetString())
-                .FirstOrDefault();
+            VersionStore store = env.Store;
 
             bool newer = IsNewer(latestTag, current);
             if (checkOnly)
@@ -248,14 +233,15 @@ namespace KScript.Updates
                 return ide ? await IdeCommand.UpdateInstalledAsync(latestTag, force, checkOnly: true, output, error, env.IdeHost) : 0;
             }
 
-            if (!newer && !force && tag == null)
+            if (!newer && !force)
             {
                 // The CLI is current, but an editor may still have an older extension.
                 new KScript.Output.CliOutput(output).Success($"kscript {current} is up to date.");
+                ClearDefault(store, output);
                 return ide ? await IdeCommand.UpdateInstalledAsync(latestTag, force, checkOnly: false, output, error, env.IdeHost) : 0;
             }
 
-            if (downloadUrl == null)
+            if (release.Url(assetName) == null)
             {
                 error.WriteLine($"Release {latestTag} has no {assetName} download.");
                 return 1;
@@ -269,43 +255,25 @@ namespace KScript.Updates
                 return 1;
             }
 
-            if (sumsUrl == null && Checksums.Required(latestTag))
-            {
-                error.WriteLine(Checksums.Missing(latestTag));
-                return 1;
-            }
-
             // Releases from somewhere other than kscript's own repository are named, so a stray KSCRIPT_REPO is seen.
             if (!string.Equals(repo, DefaultRepository, StringComparison.OrdinalIgnoreCase))
                 new KScript.Output.CliOutput(output).Info($"Using releases from {repo} (KSCRIPT_REPO).");
             new KScript.Output.CliOutput(output).Info($"Downloading kscript {latestTag} ({assetName})...");
             string dir = Path.GetDirectoryName(target);
             string staged = Path.Combine(dir, $".kscript-update-{Guid.NewGuid():N}" + (env.Windows ? ".exe" : ""));
-            await using var archive = new MemoryStream();
+            MemoryStream archive;
 
             try
             {
-                await using (var download = await http.GetStreamAsync(downloadUrl))
+                try
                 {
-                    await download.CopyToAsync(archive);
+                    archive = new MemoryStream(await releases.DownloadAsync(release, assetName, new KScript.Output.CliOutput(output).Info));
                 }
-                if (sumsUrl == null)
+                catch (ReleaseException ex)
                 {
-                    new KScript.Output.CliOutput(output).Info(Checksums.Unchecked(latestTag));
+                    error.WriteLine(ex.Message);
+                    return 1;
                 }
-                else
-                {
-                    try
-                    {
-                        Checksums.Verify(archive.ToArray(), assetName, await http.GetStringAsync(sumsUrl));
-                    }
-                    catch (ChecksumException ex)
-                    {
-                        error.WriteLine(ex.Message);
-                        return 1;
-                    }
-                }
-                archive.Position = 0;
                 ExtractBinary(archive, assetName, staged);
 
                 if (!env.Windows && !OperatingSystem.IsWindows())
@@ -340,7 +308,19 @@ namespace KScript.Updates
             }
 
             new KScript.Output.CliOutput(output).Success($"Updated kscript {current} -> {latestTag.TrimStart('v')} ([{target}])");
+            ClearDefault(store, output);
             return ide ? await IdeCommand.UpdateInstalledAsync(latestTag, force, checkOnly: false, output, error, env.IdeHost) : 0;
+        }
+
+        /// <summary>
+        /// kscript update moves this computer to the newest release, so a default chosen with kscript version use goes.
+        /// A project's own version, in its kscript.json, stays.
+        /// </summary>
+        static void ClearDefault(VersionStore store, TextWriter output)
+        {
+            if (store?.Default is not string chosen) return;
+            store.Default = null;
+            new KScript.Output.CliOutput(output).Info($"This computer ran KScript {chosen} (kscript version use {chosen}); it runs the installed kscript again now.");
         }
 
         /// <summary>Where kscript's own assembly is on disk: empty in a single-file or Native AOT build, which is how those are told apart.</summary>

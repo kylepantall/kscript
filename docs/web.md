@@ -58,6 +58,15 @@ An attribute that is exactly `{ value }` is left out when the value is `false` o
 
 Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
+### Comments
+
+An HTML comment, `<!-- like this -->`, is sent to the browser as it is. A comment that opens with three dashes, `<!--- like this --->`, is a note for whoever edits the template, and never reaches the page:
+
+```html
+<!--- The card for one product: its logo, name and line. --->
+<article class="card">…</article>
+```
+
 ### Variables
 
 `<let>` declares a variable in the current block, and `<set>` changes one. `<do>` runs a few statements:
@@ -157,6 +166,8 @@ layout: _layout.html
 This page was written in Markdown.
 ```
 
+Markdown is read the way GitHub reads it. Headings get GitHub's ids, so `## 1. About us` is `#1-about-us` and `## Änderungen` is `#änderungen`. A bare address such as hello@example.com becomes a `mailto:` link, as a bare `https://` address becomes a link.
+
 ### Highlighting code
 
 `->highlight()` turns code into HTML for a `<pre>`, coloured the way the editor colours it. It reads the code with the same TextMate grammars as the VS Code extension, the engine Shiki is built on, so a page shows exactly what you see in VS Code. You don't need Node or any page JavaScript: the HTML comes from the server.
@@ -211,6 +222,8 @@ pre .hl-com { color: #7f93bc; font-style: italic; }
 <respond status="404" />
 ```
 
+An attribute named `header-` and a header's name sends that header, such as `header-set-cookie="theme=dark; Path=/"` or `header-cache-control="no-store"`.
+
 A status is from 100 to 999, and header values are plain ASCII without line breaks. Anything else is an error page that says which value was wrong, so a visitor's text put in a header can't add a header of its own. A redirect to an address with other characters, such as `/café`, is sent percent-encoded.
 
 ## Routing
@@ -218,6 +231,10 @@ A status is from 100 to 999, and header values are plain ASCII without line brea
 The file a URL serves comes from its path. `/people` serves `people.html`, `people.md` or `people/index.html`. A folder or file name in brackets matches any value, so `/people/42` can match `people/[id].html`, where the value is `$request.params.id`.
 
 Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
+
+Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
+
+Every file is sent with `Last-Modified` and an `ETag`, so a browser that already has it asks whether it changed and gets `304 Not Modified`, with no body, when it hasn't.
 
 ## The request
 

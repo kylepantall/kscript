@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:10: $count is declared int, but this value is a list, not a number.
-// expect run: Type: $count must be an int, but got a list (1).
+// expect run: Type at 5:10: $count must be an int, but got a list (1).
 
 $count: int = 1
 $count = [1]

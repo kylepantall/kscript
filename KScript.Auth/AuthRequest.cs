@@ -18,7 +18,13 @@ namespace KScript.Auth
         public const string HostKey = "KScript.Auth.Request";
 
         /// <summary>The session's keys for the user, the CSRF token and flashed values.</summary>
-        private const string UserId = "user_id", UserCopy = "user", Csrf = "csrf", Data = "data", Flashed = "flash", Remember = "remember", Expires = "expires", Seen = "last_seen";
+        private const string UserId = "user_id", UserCopy = "user", Csrf = "csrf", Data = "data", Flashed = "flash", Remember = "remember", Expires = "expires", Seen = "last_seen",
+            AuthTime = "auth_time", Methods = "amr";
+
+        /// <summary>The authentication methods (RFC 8176) a user-verified passkey counts as: a key held, and a second factor (the device's lock).</summary>
+        public static readonly string[] PasskeyMethods = { "pop", "mfa" };
+
+        private static readonly string[] PasswordMethods = { "pwd" };
 
         private static readonly ConditionalWeakTable<Dictionary<string, object>, AuthRequest> Requests = new ConditionalWeakTable<Dictionary<string, object>, AuthRequest>();
 
@@ -225,7 +231,7 @@ namespace KScript.Auth
             Dictionary<string, object> old = Session(create: true);
             if (started) return;
             Start(DataOf(old));
-            foreach (string key in new[] { UserId, UserCopy, Remember, "stored" }) if (old.TryGetValue(key, out object v)) session[key] = v;
+            foreach (string key in new[] { UserId, UserCopy, Remember, "stored", AuthTime, Methods }) if (old.TryGetValue(key, out object v)) session[key] = v;
             session[Flashed] = old[Flashed];
         }
 
@@ -332,11 +338,33 @@ namespace KScript.Auth
         /// fields for users from a store of your own. With <paramref name="remember"/> the cookie lasts for
         /// http.auth.remember (30 days) instead of ending with the browser.
         /// </summary>
-        public Dictionary<string, object> Login(object user, bool remember) => Login(user, remember, passkeyVerified: false);
+        public Dictionary<string, object> Login(object user, bool remember) => Login(user, remember, passkeyVerified: false, Array.Empty<string>());
 
-        internal Dictionary<string, object> LoginPasskey(string id) => Login(id, remember: false, passkeyVerified: true);
+        /// <summary>A sign-in with a checked password: as <see cref="Login(object, bool)"/>, noting the password as how they signed in.</summary>
+        public Dictionary<string, object> LoginPassword(object user, bool remember) => Login(user, remember, passkeyVerified: false, PasswordMethods);
 
-        private Dictionary<string, object> Login(object user, bool remember, bool passkeyVerified)
+        internal Dictionary<string, object> LoginPasskey(string id) => Login(id, remember: App.Settings.PasskeyRemember, passkeyVerified: true, PasskeyMethods);
+
+        /// <summary>When the session's user last proved who they are (signed in, or checked a passkey), in seconds since 1970; null when nobody is signed in.</summary>
+        public double? SignedInAt => Session(create: false) is { } s && s.GetValueOrDefault(UserId) != null ? Number(s, AuthTime) is double t && t > 0 ? t : null : null;
+
+        /// <summary>How the session's user last proved who they are (RFC 8176 values): ["pop", "mfa"] for a passkey, ["pwd"] for a password.</summary>
+        public List<string> SignInMethods => Session(create: false)?.GetValueOrDefault(Methods) is List<object> m ? m.Select(Values.ToStr).ToList() : new List<string>();
+
+        /// <summary>True when the session's user signed in or checked a passkey within <paramref name="seconds"/>.</summary>
+        public bool ConfirmedWithin(double seconds) => SignedInAt is double t && AuthApp.Now() - t <= seconds;
+
+        /// <summary>A passkey check by the user who is already signed in: the session's sign-in time moves to now, and its id changes.</summary>
+        internal void ConfirmPasskey()
+        {
+            RequestHooks.RequireWritableCookies(Request);
+            Regenerate();
+            session[AuthTime] = AuthApp.Now();
+            session[Methods] = PasskeyMethods.Cast<object>().ToList();
+            dirty = sendCookie = true;
+        }
+
+        private Dictionary<string, object> Login(object user, bool remember, bool passkeyVerified, string[] methods)
         {
             RequestHooks.RequireWritableCookies(Request);
             string id = UserStore.IdOf(user, "@login()");
@@ -350,6 +378,8 @@ namespace KScript.Auth
             session[UserCopy] = Stored(copy);
             session["stored"] = record != null;
             session[Remember] = remember;
+            session[AuthTime] = AuthApp.Now();
+            session[Methods] = methods.Cast<object>().ToList();
             session[Csrf] = AuthApp.NewSecret();
             NoteAdoption();
             freshLoaded = true;

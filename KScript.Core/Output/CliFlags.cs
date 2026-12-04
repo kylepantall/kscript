@@ -29,6 +29,8 @@ namespace KScript
             [("docs", "--format")] = "--syntax kscript|xml",
             [("mcp", "--format")] = "--syntax kscript|xml",
             [("convert", "--to")] = "--syntax kscript|xml",
+            [("update", "--version")] = "kscript version use <version>",
+            [("update", "--tag")] = "kscript version use <version>",
         };
 
         /// <summary>

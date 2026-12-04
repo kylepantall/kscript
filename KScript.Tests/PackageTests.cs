@@ -296,6 +296,24 @@ public class PackageTests
     }
 
     [Fact]
+    public void Markdown_heading_ids_are_githubs()
+    {
+        string html = KScript.Markdown.MarkdownText.ToHtml("## 1. About us\n\n## Änderungen und Kontakt\n\n## The isolink.app community\n\n## About us");
+        Assert.Contains("<h2 id=\"1-about-us\">", html);
+        Assert.Contains("<h2 id=\"änderungen-und-kontakt\">", html);
+        Assert.Contains("<h2 id=\"the-isolinkapp-community\">", html);
+        Assert.Contains("<h2 id=\"about-us\">", html);
+        Assert.Equal(html, KScript.Pages.PageMarkdown.ToHtml("## 1. About us\n\n## Änderungen und Kontakt\n\n## The isolink.app community\n\n## About us"));
+    }
+
+    [Fact]
+    public void Markdown_links_a_bare_email_address()
+    {
+        string html = KScript.Markdown.MarkdownText.ToHtml("Email privacy@waggr.app. Or [write](mailto:a@b.co) to a@b.co, not `c@d.co`.");
+        Assert.Equal("<p>Email <a href=\"mailto:privacy@waggr.app\">privacy@waggr.app</a>. Or <a href=\"mailto:a@b.co\">write</a> to <a href=\"mailto:a@b.co\">a@b.co</a>, not <code>c@d.co</code>.</p>", html.Trim());
+    }
+
+    [Fact]
     public void FrontMatterEndsAtALineOfThreeDashes()
     {
         // An empty block, with nothing between its two lines.

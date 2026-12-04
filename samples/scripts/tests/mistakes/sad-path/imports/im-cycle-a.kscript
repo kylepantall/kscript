@@ -1,5 +1,5 @@
 // expect check: error KS3011 at 4:9: im-cycle-b.kscript imports this script back (directly or through other scripts). Imports can't go round in a circle.
-// expect run: Import: im-cycle-a.kscript imports this script back (directly or through other scripts). Imports can't go round in a circle.
+// expect run: Import at 4:9: im-cycle-a.kscript imports this script back (directly or through other scripts). Imports can't go round in a circle.
 
 import "im-cycle-b.kscript"
 echo 1

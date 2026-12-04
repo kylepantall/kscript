@@ -20,10 +20,14 @@ namespace KScript.Language.Features
             string self = Path.GetFullPath(analysis.Path);
             string here = Path.GetDirectoryName(self);
             string root = ProjectRoot(here);
-            if (!Files.FileExists(Path.Combine(root, KScript.Projects.ProjectConfig.FileName))) return items;
+            var constants = (List<(string Name, string Path)>)analysis.ProjectScans.GetOrAdd("constants|" + root, _ =>
+                Files.FileExists(Path.Combine(root, KScript.Projects.ProjectConfig.FileName))
+                    ? ProjectConstants.Find(Files, root, self).DistinctBy(c => c.Name).ToList()
+                    : null);
+            if (constants == null) return items;
             var visible = analysis.ScopeAt(offset).VisibleAt(offset).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
             var imported = Imports(analysis.Markup, here).ToHashSet(StringComparer.Ordinal);
-            foreach ((string name, string path) in ProjectConstants.Find(Files, root, self).DistinctBy(c => c.Name))
+            foreach ((string name, string path) in constants)
             {
                 if (visible.Contains(name) || imported.Contains(path) || ImportAlias.For(analysis.Symbols, path) != null) continue;
                 string relative = DeclarationMove.Relative(here, path);

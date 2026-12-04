@@ -72,7 +72,7 @@ namespace KScript.Web
                 Context = ElementContext.Page,
                 Example = "<prop name=\"title\" required />",
             });
-            Page(p, new ElementInfo("respond", "Ends the request with this response.", ContentKind.Template,
+            Page(p, new ElementInfo("respond", "Ends the request with this response. header-<name>=\"...\" attributes send headers, such as header-set-cookie.", ContentKind.Template,
                 new A("status", K.Expression, "The HTTP status code."),
                 new A("json", K.Expression, "Send this value as JSON."),
                 new A("redirect", K.Template, "Send the visitor to this address instead. The status is 302 unless status says otherwise."),

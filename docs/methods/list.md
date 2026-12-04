@@ -588,7 +588,7 @@ echo $spending->scan(fn(total, amount) => $total - $amount, 20)   // [15, 13, 5,
 
 ## ->shapes()
 
-`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?)` finds shapes in text, a list, a grid or a 3D list, and the built-in ones in a list of points `{ row, column }` too. Text is read one row a line and one cell a character, so `->grid()` isn't needed first. A mask goes first, by name: a type that `extends Mask`, whose `layout` pictures the shape (or a list of them, `[Block, Ell]`). Every character of the layout matches itself, and `symbols` says what any other one matches, with `any` for a cell that isn't part of the shape. For the built-in shapes, name one or several, and say which cells make them with `of:` (a value or a regex). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` turns a mask every way the input allows and lets the built-in shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `Mask` is also a type for parameters: `fn count_in(input: string, shape: Mask)` takes any mask.
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes in text, a list, a grid or a 3D list, and the built-in ones in a list of points `{ row, column }` too. Text is read one row a line and one cell a character, so `->grid()` isn't needed first. A mask goes first, by name: a type that `extends Mask`, whose `layout` pictures the shape (or a list of them, `[Block, Ell]`). Every character of the layout matches itself, and `symbols` says what any other one matches, with `same` for cells that must all hold one value and `any` for a cell that isn't part of the shape. A `layout` can be a regex instead (`layout: /[roygbv]+/`), which reads the cells along a row, any length. With `repeated`, the mask is stamped again and again from the top left to cover the input, cut off at the edges, and each match is the first copy with `copies`, how many were stamped (a regex layout gives the shortest cutter that fits). `blank:` (a value, a regex or a `fn(cell)`) names the input cells that fit anything, and copies and `same` cells fill each other's blanks in. For the built-in shapes, name one or several, and say which cells make them with `of:` (a value, a regex or a `fn(cell)`). Each match comes back once as `{ kind, points }`: a square is a square, not also a rectangle. `rotated` turns a mask every way the input allows and lets the built-in shapes lean, a line needs `size:`, and a circle needs `radius:` and, optionally, `distance: straight|steps|moves`. `Mask` is also a type for parameters: `fn count_in(input: string, shape: Mask)` takes any mask.
 
 ````kscript
 $plot = ```text
@@ -611,6 +611,14 @@ type Corner extends Mask {
 }
 
 echo $plot->shapes(Corner, rotated)->count()             // 3 because the L of three @s fits at three corners of the plot
+
+/// A printer's instructions: one or more colours.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}
+
+$cutter = ['o', '?', '?', 'v', '?', '?', '?', 'y']->shapes(Instructions, repeated, blank: '?')->first()
+echo $cutter.points->count()   // 5 because o??v? stamped and cut off agrees with every colour that can be read
 ````
 
 ## ->skip()

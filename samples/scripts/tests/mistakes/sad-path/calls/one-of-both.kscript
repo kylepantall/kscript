@@ -1,6 +1,6 @@
 // expect check: error KS5008 at 6:25: @file() takes add: or remove:, not both.
 // expect fix: Remove remove
-// expect run: Argument: @file() takes add: or remove:, not both.
+// expect run: Argument at 6:25: @file() takes add: or remove:, not both.
 
 fn file(note_id: int, add|remove: string) => "{ $note_id }{ $add }{ $remove }"
 echo @file(4, add: 'a', remove: 'b')

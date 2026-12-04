@@ -298,6 +298,10 @@ namespace KScript.Runtime
                 type.Members(this);
             }
 
+            /// <summary>The method this package registered for <paramref name="receiver"/> under <paramref name="name"/>, or null.</summary>
+            internal MethodDefinition Registered(string receiver, string name) =>
+                package.methods.LastOrDefault(m => m.Receiver == receiver && m.Name == name);
+
             /// <summary>Adds a method, called as <c>value->name(args)</c> on values of <paramref name="receiver"/>.</summary>
             public MethodDefinition Method(string receiver, string name, string parameters, string description, string returns, MethodHandler handler)
             {

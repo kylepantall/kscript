@@ -1,6 +1,6 @@
 // expect check: error KS5010 at 7:18: Note has no field 'txt'. Did you mean text?
 // expect fix: Change to text
-// expect run: Name: .txt needs a type here: nothing around it says what txt belongs to. Write it on a value, such as $row.txt, or inside a for loop or a type's method.
+// expect run: Name at 7:17: .txt needs a type here: nothing around it says what txt belongs to. Write it on a value, such as $row.txt, or inside a for loop or a type's method.
 
 type Note {
   text: string

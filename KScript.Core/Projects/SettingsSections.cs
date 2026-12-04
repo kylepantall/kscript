@@ -54,7 +54,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection App = new("app", "app", "main", "name", "id", "version", "icon", "user_config");
 
-        public static readonly SettingsSection Serve = new("serve", "serve", "root", "port", "host", "docs", "docs_port", "docker");
+        public static readonly SettingsSection Serve = new("serve", "serve", "root", "public", "port", "host", "docs", "docs_port", "docker");
 
         public static readonly SettingsSection ServeDocker = new("serve.docker", "serve/docker", "enabled", "build", "compose_file", "service", "mount");
 
@@ -64,7 +64,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Format = new("format", "format", "enabled", "rules", "indent", "tab_width", "print_width", "max_blank_lines", "end_of_line", "preserve", "include", "exclude");
 
-        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "openapi");
+        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "headers", "proxy", "openapi");
 
         public static readonly SettingsSection HttpRoute = new("http.routes[]", "http/routes/[]/oneOf1", "file", "prefix", "api");
 
@@ -87,7 +87,7 @@ namespace KScript.Projects
         public static readonly SettingsSection QueueEnvironment = new("queue.env.*", "queue/env/*", "default");
 
         public static readonly SettingsSection Auth = new("http.auth", "http/auth",
-            "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "guest_lifetime", "guest_cookie", "adopt_guest");
+            "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "passkey_remember", "passkeys", "confirm_within", "provider", "guest_lifetime", "guest_cookie", "adopt_guest");
 
         /// <summary>Every section, for the schema check.</summary>
         public static readonly IReadOnlyList<SettingsSection> All = new[]

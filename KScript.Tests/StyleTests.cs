@@ -48,6 +48,15 @@ public sealed class StyleTests : IDisposable
     }
 
     [Fact]
+    public void A_less_than_sign_inside_a_css_comment_is_text()
+    {
+        const string css = "/* the m-<surface> class, and </if> */\n.a { color: red; }\n";
+        Assert.Equal(css, Css(css));
+        // A tag after the comment still runs.
+        Assert.Equal("/* <b> */\n.e { w: 4; }\n", Css("/* <b> */\n<let name=\"n\" value=\"4\" />\n.e { w: {$n}; }\n"));
+    }
+
+    [Fact]
     public void Own_breakpoints_change_and_add_to_the_defaults()
     {
         const string own = "<let name=\"breakpoints\" value=\"{ md: 800, wide: 1800 }\" />";

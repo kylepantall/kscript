@@ -1,6 +1,6 @@
 // expect check: error KS5003 at 8:12: ->new() is gone: call the type to make a value of it, Repo(...).
 // expect fix: Write Repo(...)
-// expect run: Retired: ->new() is gone: call the type to make a value of it, Repo(...).
+// expect run: Retired at 8:12: ->new() is gone: call the type to make a value of it, Repo(...).
 
 type Repo {
   name: string

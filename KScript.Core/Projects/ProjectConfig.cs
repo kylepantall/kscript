@@ -31,7 +31,8 @@ namespace KScript.Projects
 
         /// <summary>
         /// The KScript release the project is written for, from kscript.json's "kscript" setting: "0.51.0", or "0.51"
-        /// for the newest 0.51.x. Editors that fetch KScript for the project use this release. Null when not set.
+        /// for the newest 0.51.x. The installed kscript runs this release for every command in the project (KScript.Cli's
+        /// VersionSwitch reads the setting itself), and editors that fetch KScript for the project use it too. Null when not set.
         /// </summary>
         public string KScriptVersion { get; private set; }
 
@@ -360,6 +361,9 @@ namespace KScript.Projects
 
         /// <summary>The site folder <c>kscript serve</c> serves.</summary>
         public string SiteRoot => Path.GetFullPath(Path.Combine(Directory, Serve.Root ?? "."));
+
+        /// <summary>serve.public as a full path, or null when it isn't set.</summary>
+        public string PublicRoot => Serve.Public == null ? null : Path.GetFullPath(Path.Combine(Directory, Serve.Public));
 
         /// <summary>Settings for a folder without a kscript.json: the built-in defaults with kscript:recommended applied.</summary>
         public static ProjectConfig Default(string directory)

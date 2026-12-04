@@ -133,6 +133,9 @@ namespace KScript.Auth
             }).ToList();
         }
 
+        private static Provider.OidcProvider Provider(CallContext c) =>
+            KScript.Auth.Provider.OidcProvider.For(App(c)) ?? throw new KScriptException("The app isn't a sign-in provider: set http.auth.provider in kscript.json.", ErrorTypes.Config);
+
         internal static AuthApp App(CallContext c) =>
             AuthRequest.Current(c.Host)?.App ?? AuthApp.ForFolder(c.Module?.Directory ?? c.Host.WorkingDirectory);
 
@@ -207,12 +210,55 @@ namespace KScript.Auth
             p.Command("has_passkeys", "", "True when this site has a configured passkey origin.", KType.Bool,
                 c => App(c).Settings.PasskeyOrigin != null,
                 "<if test=\"@has_passkeys()\"><button type=\"button\" passkey=\"login\">Sign in with a passkey</button></if>");
-            p.Command("passkeys", "", "Lists the signed-in session user's passkeys for this site, with each credential's id and creation date.", KType.List,
+            p.Command("passkeys", "", "Lists the signed-in session user's passkeys for this site: each one's id, created_at, last_used_at (null until it signs in) and synced (true for a passkey that is backed up, such as one in a password manager).", KType.List,
                 c => Passkeys.List(Need(c)),
                 "<for each=\"key\" in=\"@passkeys()\"><echo>{ $key.created_at }</echo></for>");
             p.Command("revoke_passkey", "id", "Revokes one of the signed-in session user's passkeys by its id. True when it was removed.", KType.Bool,
                 c => Passkeys.Revoke(Need(c), c.Str(0)),
                 "<do>@revoke_passkey($id)</do>");
+            p.Command("is_confirmed", "within?: duration",
+                "True when the signed-in user signed in or checked their passkey within this long (http.auth.confirm_within, or 5 minutes, by default). Ask for a passkey check before something that can't be undone, such as deleting the account.",
+                KType.Bool, c =>
+                {
+                    double within = c.Arg(0, "within") is { } given ? Duration.Seconds(given, "@is_confirmed()") : App(c).Settings.ConfirmWithin ?? 300;
+                    return Need(c).SessionUser != null && Need(c).ConfirmedWithin(within);
+                },
+                "<if test=\"!@is_confirmed()\"><button type=\"button\" passkey=\"login\">Confirm it's you</button></if>");
+            p.Command("passkey", "action, step, body",
+                "Runs one step of a passkey ceremony from one of the app's own POST routes, as /_ks/passkeys/{action}/{step} does: action is login, register or signup, step is options or verify, and body is the JSON the browser sent. Gives the answer for the browser as a map. A failed check throws (Forbidden, Validation or Unauthorized).",
+                KType.Map, c => Values.ParseJson(Passkeys.Handle(Need(c), c.Str(0), c.Str(1), Values.ToStr(c.Arg(2, "body") ?? string.Empty))),
+                "<let name=\"options\" value=\"@passkey('login', 'options', $request.body)\" />");
+            p.Command("oidc_interaction", "uid",
+                "The sign-in step an app sent this browser to (http.auth.provider), for the page at {interaction}/{uid}: uid, prompt (login or consent), client_id, client_name, return_host, scopes, ui_locales, login_hint and resume, the address to send the browser to once the step is done. Null unless this browser started it and it hasn't run out.",
+                KType.Map, c => Provider(c).Interaction(Need(c), c.Str(0)),
+                "<let name=\"sign_in\" value=\"@oidc_interaction($params.uid)\" />");
+            p.Command("oidc_consent", "uid, allow: bool",
+                "Answers a consent step: allow lets the app see what it asked for, from now on; otherwise the app is told access_denied. Gives the address to send the browser to next, or null when the step isn't this browser's.",
+                KType.String, c => Provider(c).Consent(Need(c), c.Str(0), Values.Truthy(c.Arg(1, "allow"))),
+                "<let name=\"next\" value=\"@oidc_consent($params.uid, allow: $form.decision == 'allow')\" />");
+            p.Command("oidc_abort", "uid",
+                "Ends a sign-in step without signing in: the app is told access_denied. Gives the address to send the browser to next, or null.",
+                KType.String, c => Provider(c).Abort(Need(c), c.Str(0)),
+                "<let name=\"next\" value=\"@oidc_abort($params.uid)\" />");
+            p.Command("oidc_connections", "",
+                "The apps the signed-in user has let sign them in, newest first: client_id, client_name, scopes, granted_at and last_used_at (seconds since 1970).",
+                KType.List, c => Provider(c).Connections(Provider(c).SubjectOf(Need(c).SessionUser)),
+                "<for each=\"app\" in=\"@oidc_connections()\"><echo>{ $app.client_name }</echo></for>");
+            p.Command("oidc_disconnect", "client_id",
+                "Takes an app's access away from the signed-in user: the app's tokens stop working at once, and it asks again next time. True when it had access.",
+                KType.Bool, c => Provider(c).Disconnect(Provider(c).SubjectOf(Need(c).SessionUser), c.Str(0)),
+                "<do>@oidc_disconnect($form.client_id)</do>");
+            p.Command("oidc_account_deleted", "user",
+                "Call as a user's account is deleted: their app grants go, and each app with an account_deletion_uri is sent a signed account-purged notice, retried until it answers. Gives how many notices were queued.",
+                KType.Number, c => (double)Provider(c).AccountDeleted(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                    ?? throw new KScriptException("@oidc_account_deleted() needs the user, a map with its fields.", ErrorTypes.Argument))),
+                "<do>@oidc_account_deleted($user)</do>");
+            p.Command("oidc_subscriptions", "user, blocking_only?: bool",
+                "Asks each app with a subscriptions_uri which subscriptions the user has there, all at once, before their account is deleted: one map per app with client_id, client_name, blocking, checked (false when the app couldn't be asked), subscriptions (name, store, renews, ends_at, manage_url) and blocks (it has block_deletion_with_subscriptions and one still renews). blocking_only asks only those apps.",
+                KType.List, c => Provider(c).Subscriptions(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                    ?? throw new KScriptException("@oidc_subscriptions() needs the user, a map with its fields.", ErrorTypes.Argument)),
+                    c.Bool(1, false) || Values.Truthy(c.Named.GetValueOrDefault("blocking_only"))),
+                "<let name=\"held\" value=\"@oidc_subscriptions(@user(), blocking_only: true)->filter(fn(app) => $app.blocks)\" />");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");
@@ -325,7 +371,7 @@ namespace KScript.Auth
             }
             auth.App.Succeeded(key);
             if (!session) return user;
-            return auth.Login(user, c.Bool(2, false) || Values.Truthy(c.Named.GetValueOrDefault("remember")));
+            return auth.LoginPassword(user, c.Bool(2, false) || Values.Truthy(c.Named.GetValueOrDefault("remember")));
         }
 
         private static object ResetToken(CallContext c)

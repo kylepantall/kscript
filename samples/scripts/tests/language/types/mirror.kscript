@@ -1,0 +1,7 @@
+/// Two letters, then the same two backwards, like 'abba'.
+type Mirror extends Mask {
+  layout: ```text
+    xyyx
+    ```
+  symbols: { x: same(/[a-z]/), y: same(/[a-z]/) }
+}

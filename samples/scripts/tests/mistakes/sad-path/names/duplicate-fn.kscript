@@ -1,5 +1,5 @@
 // expect check: error KS4004 at 5:4: A function named 'greet' is already declared.
-// expect run: Syntax: A function named 'greet' is already declared.
+// expect run: Syntax at 5:4: A function named 'greet' is already declared.
 
 fn greet() => 'a'
 fn greet() => 'b'

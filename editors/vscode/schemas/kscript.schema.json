@@ -27,7 +27,7 @@
   "properties": {
     "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "name": { "type": "string", "description": "The project's name." },
-    "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Editors that fetch KScript for you use this release; leave it out to use the latest." },
+    "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Every kscript command in the project runs this release (downloading it the first time), and so do editors that fetch KScript for you. kscript version pin writes it; leave it out to run the computer's version." },
     "timezone": { "type": "string", "default": "Europe/London", "description": "The time zone the project's stored dates are in, by its IANA name: Europe/London (the default), America/New_York, UTC. A database column holds a date as a clock time with no zone; this says which zone that clock is in, so a row means the same moment on every computer." },
     "libraries": {
       "type": "object",
@@ -129,6 +129,7 @@
       "additionalProperties": false,
       "properties": {
         "root": { "type": "string", "default": ".", "description": "The site folder, relative to kscript.json. Its files and folders are the site's URLs." },
+        "public": { "type": "string", "description": "A folder, relative to kscript.json, whose files are served from the site's root as they are: /brand/logo.png is public/brand/logo.png. A file in the site folder wins, and nothing in this folder is run as a page." },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8080, "description": "The port to listen on." },
         "host": { "type": "string", "default": "localhost", "description": "localhost, an IP address to listen on, or * for every address." },
         "docs": { "type": "boolean", "default": false, "description": "Also serve the KScript docs, with a page about this project's routes, functions and types, on localhost while you work (like kscript serve --with-docs). Never on for compiled programs or the production environment." },
@@ -180,6 +181,16 @@
         "views": { "type": "string", "default": "views", "description": "The folder @view() looks in first. It is never served as pages." },
         "api_prefix": { "type": "string", "default": "/api", "description": "The prefix of api.* route files." },
         "write_files": { "type": "boolean", "default": true, "description": "false makes controllers read-only, like pages. Writes never leave the site folder." },
+        "proxy": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Believe a reverse proxy's X-Forwarded-For when the request carries its secret, so rate limits and sign-in counts see each visitor's own address.",
+          "properties": {
+            "secret_env": { "type": "string", "description": "The environment variable holding the secret the proxy sends." },
+            "header": { "type": "string", "default": "X-Proxy-Secret", "description": "The request header the proxy sends its secret in." }
+          }
+        },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Response headers sent with everything the server answers (pages, files, routes and sign-in) unless a response sets the header itself, such as {\"X-Frame-Options\": \"DENY\"}. {client_origins} in a value is the origins of the sign-in provider's apps." },
         "upload_limit": { "type": ["integer", "string"], "default": "8MB", "description": "The most bytes of files one request may upload ($request.files and live uploads): a number of bytes, or text such as \"20MB\"." },
         "cors": {
           "type": "object",
@@ -215,6 +226,36 @@
             "passkey_origin": { "type": "string", "format": "uri", "description": "The public HTTPS origin for passkeys, or http://localhost with an optional development port. Setting this enables passkeys." },
             "passkey_signup": { "type": "boolean", "default": false, "description": "Allows new accounts to sign up with a passkey. Requires passkey_origin." },
             "passkey_rp_id": { "type": "string", "description": "An optional relying party domain, such as example.com. Defaults to the passkey origin's hostname." },
+            "passkeys": { "enum": ["file", "database"], "default": "file", "description": "Where passkeys are kept: file (a SQLite file in the app's data folder) or database (the kscript_passkeys tables of the project's database, shared by every server)." },
+            "confirm_within": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "description": "How long after a sign-in or a passkey check someone may add or remove a passkey, such as \"5m\". Unset allows it whenever they are signed in." },
+            "passkey_remember": { "type": "boolean", "default": false, "description": "Keeps a passkey sign-in for the remember time, not only the browser session." },
+            "provider": {
+              "description": "Signs people in to other apps (OpenID Connect, the code flow with PKCE). true uses the defaults.",
+              "oneOf": [
+                { "type": "boolean" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": { "type": "string", "format": "uri", "description": "The provider's public origin. Defaults to passkey_origin." },
+                    "keys_env": { "type": "string", "default": "OIDC_KEYS", "description": "The environment variable holding the signing keys, a JWKS of private EC P-256 keys (kscript make provider-keys)." },
+                    "clients": { "type": "string", "default": "clients.json", "description": "The file listing the apps that may sign people in." },
+                    "interaction": { "type": "string", "default": "/interaction", "description": "Where the app's sign-in and consent pages are: {interaction}/{uid}." },
+                    "logout_page": { "type": "string", "default": "_logout.html", "description": "The page that asks before signing out." },
+                    "logged_out_page": { "type": "string", "default": "_logged-out.html", "description": "The page shown after signing out when the app gave nowhere to go." },
+                    "error_page": { "type": "string", "default": "_error.html", "description": "The page for a request that can't go back to its app." },
+                    "subject": { "type": "string", "default": "id", "description": "The user field apps know a person by (sub). It must never change or be reused." },
+                    "scopes": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } }, "description": "The scopes beyond openid and the user fields each gives, such as {\"profile\": [\"name\"]}." },
+                    "ui_locales": { "type": "array", "items": { "type": "string" }, "description": "The languages the sign-in pages are drawn in, for discovery." },
+                  "code_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "60", "description": "How long an authorization code works." },
+                  "access_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long an access token works." },
+                  "id_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long an ID token is valid." },
+                  "interaction_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long a sign-in step waits." },
+                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." }
+                  }
+                }
+              ]
+            },
             "reset_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long a password reset token works." },
             "guest_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long a browser keeps its @guest() id." },
             "guest_cookie": { "type": "string", "default": "ks_guest", "description": "The guest id cookie's name." },

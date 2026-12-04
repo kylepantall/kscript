@@ -928,7 +928,7 @@ namespace KScript.Syntax.Markup
 
             /// <summary>
             /// A &lt;case&gt; or &lt;default&gt; as a match arm: <c>1, 2 =&gt; { }</c>, <c>_ when $n &gt; 9 =&gt; { }</c>,
-            /// <c>_ =&gt; { }</c>. An arm that holds one short statement is written on its line: <c>1 =&gt; echo "one"</c>.
+            /// <c>_ =&gt; { }</c>. An arm that holds one short statement is written on its line: <c>1 =&gt; echo 'one'</c>.
             /// </summary>
             private void WriteArm(MarkupElement branch, int indent)
             {

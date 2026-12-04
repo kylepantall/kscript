@@ -72,7 +72,16 @@ namespace KScript.Pages
 
         private static readonly HashSet<string> RawTextElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "script", "style", "textarea", "pre",
+            "script", "style", "textarea",
+        };
+
+        /// <summary>
+        /// Elements whose whitespace is output exactly as written. Unlike raw text their tags are still read, so
+        /// &lt;pre&gt;&lt;span @each(...)&gt; loops like anywhere else; only re-indenting leaves them alone.
+        /// </summary>
+        private static readonly HashSet<string> KeepsWhitespace = new HashSet<string>(RawTextElements, StringComparer.OrdinalIgnoreCase)
+        {
+            "pre",
         };
 
         /// <summary>KScript's control elements (<see cref="PageControl.Statement"/>). Everything else is HTML (or a component) and is output.</summary>
@@ -189,7 +198,9 @@ namespace KScript.Pages
                     FlushText();
                     int end = text.IndexOf("-->", i + 4, StringComparison.Ordinal);
                     end = end < 0 ? text.Length : end + 3;
-                    stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
+                    // <!--- three dashes ---> is a note for whoever edits the template: it never reaches the page.
+                    if (string.CompareOrdinal(text, i, "<!---", 0, 5) != 0)
+                        stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
                     Advance(end);
                     continue;
                 }
@@ -334,8 +345,8 @@ namespace KScript.Pages
                         if (end < 0) end = text.Length;
                         if (end > i)
                         {
-                            // Preformatted text and textarea values can both contain interpolations.
-                            el.Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = el.Name is not ("pre" or "textarea"), Line = line });
+                            // A textarea's value can contain interpolations.
+                            el.Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = el.Name != "textarea", Line = line });
                         }
                         Advance(end);
                         int gt = text.IndexOf('>', i);
@@ -436,7 +447,7 @@ namespace KScript.Pages
             {
                 var n = nodes[i];
                 if (n is PageText t && !t.Raw) yield return (t, i + 1 < nodes.Count && nodes[i + 1] is PageElement);
-                else if (n is PageElement e && !RawTextElements.Contains(e.Name))
+                else if (n is PageElement e && !KeepsWhitespace.Contains(e.Name))
                     foreach (var inner in Texts(e.Children)) yield return inner;
             }
         }

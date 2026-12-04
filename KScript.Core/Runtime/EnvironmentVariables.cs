@@ -32,6 +32,8 @@ namespace KScript.Runtime
         public const string Repository = "KSCRIPT_REPO";
         public const string Version = "KSCRIPT_VERSION";
         public const string Install = "KSCRIPT_INSTALL";
+        public const string Use = "KSCRIPT_USE";
+        public const string Switched = "KSCRIPT_SWITCHED";
         public const string NoModifyPath = "KSCRIPT_NO_MODIFY_PATH";
 
         /// <summary>The headings of the docs page, in order.</summary>
@@ -95,8 +97,14 @@ namespace KScript.Runtime
                 "KSCRIPT_AI_MODEL=claude-haiku-5-5 kscript triage.kscript", "/guide/language"),
 
             new Variable(Version, "Installing and updating", "the latest release",
-                "The release the install script installs, such as `v0.34.0`. The Dockerfiles `kscript make project` writes take it as a build argument to pin one.",
+                "The release the install script installs, such as `v0.34.0`. The Dockerfiles `kscript make project` writes take it as a build argument to pin one. To run another version on a computer that already has kscript, use `kscript version use` or `KSCRIPT_USE`.",
                 "curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | KSCRIPT_VERSION=v0.34.0 sh", "/guide/install"),
+            new Variable(Use, "Installing and updating", "the project's `\"kscript\"` setting, else the default from `kscript version use`",
+                "The version of KScript to run, for every command in this terminal or just one: an exact release such as `0.50.0`, a series such as `0.50` (its newest release) or `latest`. It wins over the project's kscript.json and the computer's default. A version that isn't on the computer yet is downloaded the first time, and checked against its release's `SHA256SUMS`.",
+                "KSCRIPT_USE=0.49.0 kscript test", "/guide/install#switching-versions"),
+            new Variable(Switched, "Installing and updating", "not set",
+                "Set by kscript for the version of KScript it runs for you (see `KSCRIPT_USE`), so that version runs the command itself. You don't set it.",
+                "kscript version", "/guide/install#switching-versions"),
             new Variable(Install, "Installing and updating", "`~/.kscript`, or `%LOCALAPPDATA%\\Programs\\kscript` on Windows",
                 "The folder the install script puts kscript in. The binary goes in its `bin` folder.",
                 "curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | KSCRIPT_INSTALL=/opt/kscript sh", "/guide/install"),
@@ -104,7 +112,7 @@ namespace KScript.Runtime
                 "Set to `1` and the install script doesn't add kscript to your shell profile or your Windows PATH.",
                 "curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | KSCRIPT_NO_MODIFY_PATH=1 sh", "/guide/install"),
             new Variable(Repository, "Installing and updating", "`kylepantall/kscript`",
-                "The GitHub repository the install scripts, `kscript update`, `kscript compile` and `kscript ide install` download releases from, such as a fork. kscript says which repository it used when it isn't the usual one.",
+                "The GitHub repository the install scripts, `kscript update`, `kscript version`, `kscript compile` and `kscript ide install` download releases from, such as a fork. kscript says which repository it used when it isn't the usual one.",
                 "KSCRIPT_REPO=my-org/kscript kscript update", "/guide/install"),
             new Variable("GITHUB_TOKEN", "Installing and updating", "requests go without a token",
                 "A GitHub token `kscript update` and `kscript ide install` send with their requests, so they aren't limited the way requests without one are, such as on a shared CI runner.",

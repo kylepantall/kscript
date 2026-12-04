@@ -1,4 +1,4 @@
 // expect check: error KS5003 at 4:14: Unknown method ->lenght().
-// expect run: Name: Lists have no method ->lenght().
+// expect run: Name at 4:14: Lists have no method ->lenght().
 
 echo [1, 2]->lenght()

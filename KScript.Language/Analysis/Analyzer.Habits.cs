@@ -62,7 +62,7 @@ namespace KScript.Language.Analysis
                     changes.Add(new TextChange(TextSpan.FromBounds(e.NameSpan.End, afterStart + 1), " "));
                     changes.Add(new TextChange(new TextSpan(e.NameSpan.End + trimmed.Length - 1, 1), string.Empty));
                 }
-                ReportHabit(e, lineEnd, e.NameSpan, $"KScript prints with echo, not {name}: echo \"Hello\".", new QuickFix("Change to echo", changes.ToArray()));
+                ReportHabit(e, lineEnd, e.NameSpan, $"KScript prints with echo, not {name}: echo 'Hello'.", new QuickFix("Change to echo", changes.ToArray()));
                 return true;
             }
 

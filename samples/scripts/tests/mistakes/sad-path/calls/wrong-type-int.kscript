@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:14: The 'n' argument needs a number, but 'two' is text.
-// expect run: Type: The 'n' argument of @double() must be an int, but got the string 'two'.
+// expect run: Type at 5:14: The 'n' argument of @double() must be an int, but got the string 'two'.
 
 fn double(n: int) => $n * 2
 echo @double('two')

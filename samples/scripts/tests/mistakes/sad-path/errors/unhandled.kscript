@@ -1,5 +1,5 @@
 // expect check: warning KS5016 at 8:2: This statement can let NotFound escape the script. Handle the error with a matching catch.
-// expect run: NotFound: no 1
+// expect run: NotFound at 6:3: no 1
 
 /// @throws NotFound when missing.
 fn find(id: int) {

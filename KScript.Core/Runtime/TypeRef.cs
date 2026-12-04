@@ -14,8 +14,9 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class TypeRef
     {
-        private TypeRef(string name, int listDepth, bool optional, IKObject inline, TypeRef argBase = null, IReadOnlyDictionary<string, object> args = null, string argsText = null)
+        private TypeRef(string name, int listDepth, bool optional, IKObject inline, TypeRef argBase = null, IReadOnlyDictionary<string, object> args = null, string argsText = null, TypeRef setItem = null)
         {
+            SetItem = setItem;
             Name = name;
             ListDepth = listDepth;
             Optional = optional;
@@ -46,6 +47,9 @@ namespace KScript.Runtime
         /// </summary>
         public TypeRef ArgBase { get; }
 
+        /// <summary>For <c>set(of: string)</c>: the type of each item, which every item is converted to. Null for a plain <c>set</c>.</summary>
+        public TypeRef SetItem { get; }
+
         /// <summary>The arguments: plain values by name, such as v = 4.</summary>
         public IReadOnlyDictionary<string, object> Args { get; }
 
@@ -69,9 +73,9 @@ namespace KScript.Runtime
 
         internal static TypeRef Any(bool optional = false) => new TypeRef("any", 0, optional, null);
 
-        internal TypeRef WithOptional(bool optional) => optional == Optional ? this : new TypeRef(Name, ListDepth, optional, Inline, ArgBase, Args, ArgsText);
+        internal TypeRef WithOptional(bool optional) => optional == Optional ? this : new TypeRef(Name, ListDepth, optional, Inline, ArgBase, Args, ArgsText, SetItem);
 
-        internal TypeRef Item => new TypeRef(Name, ListDepth - 1, false, Inline, ArgBase, Args, ArgsText);
+        internal TypeRef Item => new TypeRef(Name, ListDepth - 1, false, Inline, ArgBase, Args, ArgsText, SetItem);
 
         /// <summary>The underlying type after following refinements and rules. Lists give "list".</summary>
         internal string Root(Scope scope)
@@ -91,7 +95,7 @@ namespace KScript.Runtime
 
         internal string RuntimeName(Scope scope)
         {
-            var element = new TypeRef(Name, 0, false, Inline, ArgBase, Args, ArgsText);
+            var element = new TypeRef(Name, 0, false, Inline, ArgBase, Args, ArgsText, SetItem);
             string name = element.Root(scope) switch
             {
                 "int" or "float" or "port" => "number",
@@ -102,7 +106,7 @@ namespace KScript.Runtime
             return name + string.Concat(Enumerable.Repeat("[]", ListDepth));
         }
 
-        private TypeRef ListOf() => new TypeRef(Name, ListDepth + 1, false, Inline, ArgBase, Args, ArgsText);
+        private TypeRef ListOf() => new TypeRef(Name, ListDepth + 1, false, Inline, ArgBase, Args, ArgsText, SetItem);
 
         private TypeRef WithArgs(IReadOnlyDictionary<string, object> args, string text) => new TypeRef(Name, 0, false, null, this, args, text.Trim());
 
@@ -130,7 +134,7 @@ namespace KScript.Runtime
         /// <summary>True for a built-in type that ignores the project's defaults (they were merged into its arguments).</summary>
         internal bool NoDefaults { get; private init; }
 
-        internal TypeRef WithoutDefaults() => new TypeRef(Name, ListDepth, Optional, Inline, ArgBase, Args, ArgsText) { NoDefaults = true };
+        internal TypeRef WithoutDefaults() => new TypeRef(Name, ListDepth, Optional, Inline, ArgBase, Args, ArgsText, SetItem) { NoDefaults = true };
 
         /// <summary>Parses a type, or returns null when <paramref name="text"/> isn't one.</summary>
         public static TypeRef Parse(string text)
@@ -159,12 +163,22 @@ namespace KScript.Runtime
                     continue;
                 }
                 string inside = suffix.Substring(1, suffix.Length - 2);
+                // set(of: string): a set whose items are each converted to the type after of:.
+                if (type.Name == KType.Set && type.ListDepth == 0 && type.SetItem == null && type.Args == null)
+                {
+                    if (SetItemOf(inside) is not TypeRef item) return null;
+                    type = new TypeRef(KType.Set, 0, false, null, setItem: item);
+                    continue;
+                }
                 IReadOnlyDictionary<string, object> args = ParseArgs(inside);
                 if (args == null) return null;
                 type = type.WithArgs(args, inside);
             }
             return written.Optional ? type.WithOptional(true) : type;
         }
+
+        /// <summary>The item type in <c>of: string</c>, the inside of <c>set(of: string)</c>, or null when it isn't written so.</summary>
+        internal static TypeRef SetItemOf(string inside) => TypeText.SetItemInside(inside) is string item ? Parse(item) : null;
 
         /// <summary><c>v: 4, domains: ['example.com']</c> as plain values by name, or null if they aren't plain.</summary>
         internal static IReadOnlyDictionary<string, object> ParseArgs(string text)
@@ -192,7 +206,7 @@ namespace KScript.Runtime
             return options;
         }
 
-        private string ToItemString() => Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
+        private string ToItemString() => SetItem != null ? $"set(of: {SetItem})" : Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
 
         /// <summary>What a derived type (<c>Post.title</c>, <c>a|b</c>) is in <paramref name="scope"/>, or null when it can't be found.</summary>
         internal object TryDerived(Scope scope)

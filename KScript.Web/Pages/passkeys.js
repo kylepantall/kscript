@@ -86,7 +86,9 @@
       let redirect = redirectURL(button.dataset.ksPasskeyRedirect);
 
       announce("Follow the passkey prompt on your device.");
-      const publicKey = optionsFromJSON(register, await post(action, "options", {}));
+      // A signup button in a form with a name field names the new account.
+      const named = action === "signup" && button.form && button.form.elements.namedItem("name");
+      const publicKey = optionsFromJSON(register, await post(action, "options", named && named.value ? { name: named.value } : {}));
       const credential = register ? await navigator.credentials.create({ publicKey }) : await navigator.credentials.get({ publicKey });
       if (!credential) throw new Error("The passkey prompt was cancelled.");
       const result = await post(action, "verify", credentialJSON(credential, register));

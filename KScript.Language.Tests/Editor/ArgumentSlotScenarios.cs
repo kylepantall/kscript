@@ -33,7 +33,7 @@ namespace KScript.Language.Tests.Editor
         private static readonly (string Name, string Gap)[] AfterNot = { ("spaced", " "), ("wide", "   "), ("tab", "\t") };
 
         /// <summary>What ->shapes() has left once square and rotated are written: the names with values, and the flags (the mask goes first, so it is not named here).</summary>
-        private static readonly string[] LeftAfterSquareRotated = { "of:", "size:", "radius:", "distance:", "rectangle", "line", "circle" };
+        private static readonly string[] LeftAfterSquareRotated = { "of:", "size:", "radius:", "distance:", "blank:", "rectangle", "line", "circle", "repeated" };
 
         /// <summary>What is never offered where only names and flags fit: the script's values, and other spellings of a flag.</summary>
         private static readonly string[] NeverInANamedSlot = { "$plot", "$garden", "$env", "@env", "@decrypt", "true", "false", "rotated:", "not rotated", "rotated", "square" };
@@ -64,26 +64,26 @@ namespace KScript.Language.Tests.Editor
                     string id = $"{gap}-{space}";
 
                     // After a flag, only the names and flags left: no variables, no functions, no true/false, and
-                    // nothing already written. The helper stays open, and as any of those could come next, highlights none.
+                    // nothing already written. The helper shows the square's form, where blank: is all that's left.
                     yield return Script($"slot-after-flags-{id}", $"echo $plot->shapes(square{before}, rotated{before},{after}‸, of: '#')", Expect.All(
                         Expect.ShowsOnly(trigger, LeftAfterSquareRotated.Except(new[] { "of:" }).ToArray()),
-                        Expect.SignatureHighlights(null)));
+                        Expect.SignatureHighlights("blank")));
 
                     // As in a chain one call a line, inside a function, with the closing bracket still to come. The
-                    // helper shows the square's form, where of: is all that's left.
+                    // helper shows the square's form, where of: and blank: are left, so it highlights neither.
                     yield return Script($"slot-in-chain-{id}",
                         $"fn tree_count(input: string) {{\n  return $input\n    ->grid()\n    ->shapes(square{before}, rotated{before},{after}‸\n    ->count()\n}}\necho @tree_count('#')",
-                        Expect.All(Expect.ShowsOnly(trigger, LeftAfterSquareRotated), Hides(trigger, NeverInANamedSlot), Expect.SignatureHighlights("of")));
+                        Expect.All(Expect.ShowsOnly(trigger, LeftAfterSquareRotated), Hides(trigger, NeverInANamedSlot), Expect.SignatureHighlights(null)));
 
                     // A name given earlier isn't offered again, and its neighbours still are. The helper shows the
-                    // square's form, where rotated is all that's left.
+                    // square's form, where rotated and blank: are left, so it highlights neither.
                     yield return Script($"slot-after-name-{id}", $"echo $plot->shapes(square{before}, of: '#'{before},{after}‸)", Expect.All(
-                        Expect.ShowsOnly(trigger, "size:", "radius:", "distance:", "rectangle", "line", "circle", "rotated"),
-                        Expect.SignatureHighlights("rotated")));
+                        Expect.ShowsOnly(trigger, "size:", "radius:", "distance:", "blank:", "rectangle", "line", "circle", "rotated", "repeated"),
+                        Expect.SignatureHighlights(null)));
 
                     // Every argument written: nothing to offer, and the helper is still there.
                     yield return Script($"slot-all-given-{id}",
-                        $"echo $plot->shapes(square, rectangle, line, circle, rotated, mask: 1, of: '#', size: 3, radius: 4, distance: steps{before},{after}‸)",
+                        $"echo $plot->shapes(square, rectangle, line, circle, rotated, repeated, mask: 1, of: '#', size: 3, radius: 4, distance: steps, blank: '?'{before},{after}‸)",
                         Expect.All(Expect.ShowsNothingAfterTyping(trigger), Expect.SignatureHighlights(null)));
 
                     // Where a value fits (an optional number in its place), values are offered, the name first.
@@ -117,12 +117,12 @@ namespace KScript.Language.Tests.Editor
             {
                 // not ‸: the flags left, each as its bare word, and nothing else.
                 yield return Script($"flag-after-not-{gap}", $"echo $plot->shapes(square, of: '#', not{after}‸)", Expect.All(
-                    Expect.ShowsOnly(" ", "rectangle", "line", "circle", "rotated"), Hides(" ", "$plot", "of:", "radius:", "not rotated")));
+                    Expect.ShowsOnly(" ", "rectangle", "line", "circle", "rotated", "repeated"), Hides(" ", "$plot", "of:", "radius:", "not rotated")));
                 yield return Script($"flag-after-not-typed-{gap}", $"echo $plot->shapes(square, of: '#', not{after}rot‸)", Expect.ShowsOnly("t", "rotated"));
             }
             // A not form fills its flag too, so it isn't offered again.
             yield return Script("flag-not-given", "echo $plot->shapes(square, not rotated, ‸, of: '#')", Expect.All(
-                Expect.ShowsOnly(" ", "size:", "radius:", "distance:", "rectangle", "line", "circle"), Expect.SignatureHighlights(null)));
+                Expect.ShowsOnly(" ", "size:", "radius:", "distance:", "blank:", "rectangle", "line", "circle", "repeated"), Expect.SignatureHighlights("blank")));
 
             // An empty slot is one problem, at its comma, with the fix that removes it; it gives no argument twice.
             yield return Script("slot-empty-middle-problems", "echo $plot->shapes(square, rotated, ‸, of: '#')", Expect.All(
@@ -139,7 +139,7 @@ namespace KScript.Language.Tests.Editor
             yield return Script("helper-named", "echo $plot->shapes(circle, of: '#', radius: 2‸)", Expect.SignatureHighlights("radius"));
             // The first argument is the mask, so it's what an empty call highlights.
             yield return Script("helper-empty", "echo $plot->shapes(‸)", Expect.SignatureHighlights("mask"));
-            yield return Script("helper-last-left", "echo $plot->shapes(square, rectangle, line, circle, mask: 1, of: '#', size: 3, radius: 4, distance: steps, ‸)",
+            yield return Script("helper-last-left", "echo $plot->shapes(square, rectangle, line, circle, repeated, mask: 1, of: '#', size: 3, radius: 4, distance: steps, blank: '?', ‸)",
                 Expect.All(Expect.ShowsOnly(" ", "rotated"), Expect.SignatureHighlights("rotated")));
             yield return Script("helper-positional", "echo @round(1.5, 2‸)", Expect.SignatureHighlights("digits"));
         }

@@ -20,7 +20,7 @@ namespace KScript.Language.Analysis
                 if (region.Parse.Root != null)
                 {
                     collection = Infer(region.Parse.Root, region);
-                    itemShape = collection.Type == KType.List ? collection.Element ?? TypeShape.Unknown : TypeInference.NativeItems(collection) ?? TypeShape.Unknown;
+                    itemShape = collection.Type is KType.List or KType.Set ? collection.Element ?? TypeShape.Unknown : TypeInference.NativeItems(collection) ?? TypeShape.Unknown;
                     // A native type that can't be walked stops the loop when it runs, so say so first.
                     if (KScript.Metadata.NativeTypes.Get(collection.Type) is { Iterates: null } native)
                     {
@@ -40,7 +40,7 @@ namespace KScript.Language.Analysis
                 }
                 for (int i = 0; i < names.Count; i++)
                 {
-                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type == KType.List ? KType.Number : KType.String) : TypeShape.Unknown) : itemShape;
+                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type is KType.List or KType.Set ? KType.Number : KType.String) : TypeShape.Unknown) : itemShape;
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);
                     // .name in a script loop's body reads the item (the value, in each="key, value").

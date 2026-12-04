@@ -72,7 +72,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, PublicRoot = Project?.PublicRoot };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));
@@ -283,6 +283,8 @@ namespace KScript.Http
             string path = request.Path.Value ?? "/";
             if (path.StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
                 return await PasskeyEndpoints.HandleAsync(this, request);
+            if (ProviderEndpoints.Handles(this, path))
+                return await ProviderEndpoints.HandleAsync(this, request);
             if (!HasRoutes) return null;
             if (path.StartsWith("/_ks/", StringComparison.Ordinal)) return null;
 
@@ -310,8 +312,23 @@ namespace KScript.Http
                     ["error"] = PageServer.BodyErrorMessage(error.Status), ["status"] = (double)error.Status,
                 }, error.Status), request.Method);
             if (error != null) return error;
-            map[RouteRequestFields.Ip.Name] = request.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+            map[RouteRequestFields.Ip.Name] = ClientIp(request);
             return Handle(map);
+        }
+
+        /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
+        internal string ClientIp(HttpRequest request) =>
+            ClientAddress.Of(request.HttpContext?.Connection?.RemoteIpAddress?.ToString(), h => request.Headers.TryGetValue(h, out var v) ? v.ToString() : null,
+                Settings.ProxyHeader, Settings.ProxySecretEnv == null ? null : System.Environment.GetEnvironmentVariable(Settings.ProxySecretEnv));
+
+        /// <summary>A page of the site drawn for the OpenID provider (its logout or error page), with the provider's values as variables.</summary>
+        internal PageResult RenderProviderPage(string file, Dictionary<string, object> request, Dictionary<string, object> values)
+        {
+            request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo("/" + file, Array.Empty<string>(), RouteCatalog.PageLabelKey(this, file));
+            var ctx = new RequestContext(this, request) { FilePage = true };
+            PageResult result = null;
+            OnBigStack(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
+            return result;
         }
 
         internal PageResult RenderFilePage(PageRoute route, Dictionary<string, object> request)
@@ -364,6 +381,8 @@ namespace KScript.Http
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
                 return PasskeyEndpoints.Handle(this, request);
+            if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
+                return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
             OnBigStack(() => result = HandleHere(request));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.

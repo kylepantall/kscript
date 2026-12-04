@@ -12,6 +12,9 @@ namespace KScript.Projects
     {
         /// <summary>The site folder, relative to kscript.json.</summary>
         public string Root { get; set; } = ".";
+
+        /// <summary>A folder, relative to kscript.json, whose files are served from the site's root as they are; null for none.</summary>
+        public string Public { get; set; }
         public int Port { get; set; } = 8080;
         public string Host { get; set; } = "localhost";
 

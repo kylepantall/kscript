@@ -259,6 +259,8 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | `kscript make`, `kscript docs`, `kscript mcp` | `--format kscript\|xml` | `--syntax kscript\|xml` |
 | `kscript convert` | `--to kscript\|xml` | `--syntax kscript\|xml` |
 | `kscript make` | `kscript make:component Hero` | `kscript make component Hero` |
+| `kscript update` | `--version v0.34.0`, `--tag v0.34.0` (replaced the installed kscript with that release) | `kscript version use 0.34.0`, which keeps both side by side so you can switch back (see [Switching versions](install.md#switching-versions)) |
+| `kscript version` | printed the version number | `kscript --version` prints the number; `kscript version` shows which version runs here and what chose it |
 | Any command | `--debug` (show the .NET stack trace behind an error) | `--stack-trace` |
 | Any command | `KSCRIPT_DEBUG=1` | `KSCRIPT_STACK_TRACE=1` |
 

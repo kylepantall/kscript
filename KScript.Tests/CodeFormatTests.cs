@@ -90,11 +90,11 @@ public class CodeFormatTests
               $total += $i
             }
             echo $total
-            for x in [] { echo "never" } else { echo "empty" }
+            for x in [] { echo 'never' } else { echo 'empty' }
             match 'b' {
-              'a' => echo "A"
-              'b', 'c' => { echo "B or C" }
-              _ => echo "?"
+              'a' => echo 'A'
+              'b', 'c' => { echo 'B or C' }
+              _ => echo '?'
             }
             """;
         Assert.Equal("-2 is negative\n0 is zero\n5 is positive\n7\nempty\nB or C\n", Run(code));
@@ -235,7 +235,7 @@ public class CodeFormatTests
         const string code = "/*\n  Header\n    indented\n*/\n"
             + "$x = 1 /* inline */\n"
             + "echo \"x is { $x }\" /* trailing */\n"
-            + "/* one */ echo \"two\"\n"
+            + "/* one */ echo 'two'\n"
             + "$list = [\n  1, /* first */\n  2  // second\n]\n"
             + "$y = $x + /* mid */ 2\n"
             + "$z = $x /* a\n  multi-line trailing */\n"
@@ -274,7 +274,7 @@ public class CodeFormatTests
     [Fact]
     public void AnUnclosedBlockCommentIsAnError()
     {
-        Assert.Contains(CodeParser.Parse("$x = 1\n/* never closed\necho \"x\"").Diagnostics, d => d.Message.Contains("missing its closing */"));
+        Assert.Contains(CodeParser.Parse("$x = 1\n/* never closed\necho 'x'").Diagnostics, d => d.Message.Contains("missing its closing */"));
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public class CodeFormatTests
         Assert.Equal(3, error.Line);
         Assert.Equal(10, error.Column);
 
-        var thrown = Assert.Throws<KScriptException>(() => Run("try {\n  throw Validation \"bad {1 + 1}\"\n} catch err when $err.type == 'Other' {\n  echo \"no\"\n}"));
+        var thrown = Assert.Throws<KScriptException>(() => Run("try {\n  throw Validation \"bad {1 + 1}\"\n} catch err when $err.type == 'Other' {\n  echo 'no'\n}"));
         Assert.Equal("Validation", thrown.Type);
         Assert.Equal("bad 2", thrown.Message);
     }

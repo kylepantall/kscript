@@ -233,7 +233,7 @@ namespace KScript.Syntax.Markup
         }
 
         /// <summary>
-        /// <c>match $x { 1, 2 => echo "low"; _ when $x > 9 => { } _ => { } }</c>: each arm is
+        /// <c>match $x { 1, 2 => echo 'low'; _ when $x > 9 => { } _ => { } }</c>: each arm is
         /// <c>pattern => statement</c> or <c>pattern => { block }</c>, the way a match expression writes
         /// <c>pattern => value</c>. Arms are separated by a new line or a comma. They become the &lt;case&gt; and
         /// &lt;default&gt; elements of the XML form.
@@ -295,7 +295,7 @@ namespace KScript.Syntax.Markup
         /// </summary>
         public static bool IsArmFix(Diagnostic d) => d.Fixes != null && d.Fixes.Count > 0 && d.Fixes[0].Title == ArmFix;
 
-        /// <summary>One arm of a match statement: <c>1, 2 => { }</c>, <c>'a' when $ready => echo "a"</c>, <c>_ => { }</c>.</summary>
+        /// <summary>One arm of a match statement: <c>1, 2 => { }</c>, <c>'a' when $ready => echo 'a'</c>, <c>_ => { }</c>.</summary>
         private void ParseArm(MarkupElement match)
         {
             int armStart = pos;
@@ -373,7 +373,7 @@ namespace KScript.Syntax.Markup
             else if (AtStatementEnd())
             {
                 arm.StartTagSpan = TextSpan.FromBounds(armStart, pos);
-                Error(new TextSpan(arrow, 2), DiagnosticCodes.MarkupSyntax, "Write what this arm does after =>, on the same line: 1 => echo \"one\", or 1 => { } for several statements.");
+                Error(new TextSpan(arrow, 2), DiagnosticCodes.MarkupSyntax, "Write what this arm does after =>, on the same line: 1 => echo 'one', or 1 => { } for several statements.");
             }
             else
             {

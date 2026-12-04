@@ -1,6 +1,6 @@
 // expect check: warning KS5010 at 6:11: Text has no fields, so .upper stops the script. To call the method, write ->upper().
 // expect fix: Change to ->upper()
-// expect run: Name: upper is a method of the string 'abc', not a field. Call it with ->upper().
+// expect run: Name at 6:12: upper is a method of the string 'abc', not a field. Call it with ->upper().
 
 $name = 'abc'
 echo $name.upper

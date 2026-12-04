@@ -1,5 +1,5 @@
 // expect check: error KS5008 at 5:13: 'who' isn't a true/false parameter of @greet(), so it can't be written as a flag. Give it a value: who: ...
-// expect run: Type: The 'who' argument of @greet() needs text, but got a bool (true). Write it in quotes, or use ->to_string().
+// expect run: Type at 5:13: The 'who' argument of @greet() needs text, but got a bool (true). Write it in quotes, or use ->to_string().
 
 fn greet(who: string) => 'Hi ' + $who
 echo @greet(who)

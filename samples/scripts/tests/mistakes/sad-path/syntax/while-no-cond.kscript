@@ -1,5 +1,5 @@
 // expect check: error KS3005 at 4:7: Write the condition after while: while $count > 0 { }.
-// expect run: Syntax: Write the condition after while: while $count > 0 { }.
+// expect run: Syntax at 4:7: Write the condition after while: while $count > 0 { }.
 
 while {
   echo 'x'

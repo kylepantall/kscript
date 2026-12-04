@@ -129,9 +129,9 @@ namespace KScript.Runtime
                     List<Slot> slots = signature.Parameters.Select(Slot.From).ToList();
                     if (TryResolve(call, slots, lenient: true, out object[] args, out HashSet<int> skipped, out Dictionary<string, object> rest, out KScriptException error, info.KeepsBareWords, infer: attempt == 1))
                     {
-                        if (GroupProblem(call, signature, args, skipped) is string problem)
+                        if (GroupProblem(call, signature, args, skipped, out string member) is string problem)
                         {
-                            first ??= new KScriptException(problem, ErrorTypes.Argument);
+                            first ??= new KScriptException(problem, ErrorTypes.Argument).AtArgument(member, atName: true);
                             continue;
                         }
                         var bound = new CallContext(call.Interpreter, call.Name, args, rest, call.Scope, call.Module, call.IsMethod, skipped)
@@ -157,30 +157,13 @@ namespace KScript.Runtime
             {
                 ParameterInfo parameter = signature.Parameters[i];
                 if (!call.Has(i)) continue;
-                object value = Values.Unwrap(call.Args[i]);
-                if (parameter.TypeConstraint != TypeArgumentConstraint.None && (value != null || !parameter.Optional))
-                    Shapes.CheckTypeArgument(call, parameter, value);
-                // least: { } for a bool, count: fn() => 1 for a number: the core's one rule, which the editor also reports.
-                if (!info.KeepsArgumentsAsGiven && !parameter.Variadic && parameter.Values.Count == 0 && parameter.FunctionSignature == null && value != null
-                    && ArgumentKinds.Problem(parameter.Type, Values.TypeOf(value), value as string) is string problem)
-                    throw call.Error(ArgumentKinds.Message(parameter.Name, problem, parameter.Type), ErrorTypes.Type);
-                // ->map(fn(n) { }) uses what the block gives, so a block that never returns a value is a mistake; ->each() doesn't.
-                if (value is Lambda { BlockBody: MarkupElement body } && info.Kind == CallableKind.Method && !info.IgnoresCallbackResult && !BlockFunctions.GivesValue(body))
-                    throw call.Error(BlockFunctions.NoValue(parameter.Name, body), ErrorTypes.Type);
-                if (parameter.FunctionSignature is Signature contract && (value != null || !parameter.Optional))
+                try
                 {
-                    if (value is not ICallable handler)
-                        throw call.Error(ArgumentKinds.Message(parameter.Name,
-                            ArgumentKinds.Problem(KType.Fn, Values.TypeOf(value), value as string) ?? $"a function, but got {Values.Describe(value)}", KType.Fn), ErrorTypes.Type);
-                    Signature supplied = handler switch
-                    {
-                        UserFunction user => user.PositionalSignature,
-                        Lambda lambda => new Signature(lambda.Parameters.Select(name => new ParameterInfo(name)).ToArray()),
-                        _ => null,
-                    };
-                    if (supplied != null && !Arrangement.Fills(call.Target, supplied.Parameters.Count)
-                        && (contract.IsCallback ? !ParameterInfo.FitsCallback(supplied, contract) : !supplied.AcceptsPositionalCall(contract)))
-                        throw call.Error(KScript.Syntax.ParameterList.CallbackDoesNotFit(call.Display, parameter.PositionalOnly ? null : parameter.Name, contract, supplied), ErrorTypes.Type);
+                    CheckNativeArgument(call, info, parameter, Values.Unwrap(call.Args[i]));
+                }
+                catch (KScriptException e)
+                {
+                    throw e.AtArgument(parameter.Name, i);
                 }
             }
             object[] raw = null;
@@ -193,7 +176,15 @@ namespace KScript.Runtime
                     if (!ArgumentTypes.Converts(parameter) || (!call.Has(i) && !parameter.IsNonEmptyText)) continue;
                     object given = call.Has(i) ? call.Args[i] : null;
                     if (given == null && parameter.Optional) continue;
-                    object converted = ArgumentTypes.Convert(call, parameter, given);
+                    object converted;
+                    try
+                    {
+                        converted = ArgumentTypes.Convert(call, parameter, given);
+                    }
+                    catch (KScriptException e)
+                    {
+                        throw e.AtArgument(parameter.Name, i);
+                    }
                     if (!ReferenceEquals(converted, given)) (raw ??= call.Args.ToArray())[i] = converted;
                 }
                 // A required nonempty text parameter that wasn't given at all.
@@ -212,6 +203,35 @@ namespace KScript.Runtime
                 ParameterNames = call.ParameterNames,
                 Site = call.Site,
             };
+        }
+
+        /// <summary>One argument against its native parameter: its type, its kind (a flag, a number), and a callback's shape.</summary>
+        private static void CheckNativeArgument(CallContext call, CallableInfo info, ParameterInfo parameter, object value)
+        {
+            if (parameter.TypeConstraint != TypeArgumentConstraint.None && (value != null || !parameter.Optional))
+                Shapes.CheckTypeArgument(call, parameter, value);
+            // least: { } for a bool, count: fn() => 1 for a number: the core's one rule, which the editor also reports.
+            if (!info.KeepsArgumentsAsGiven && !parameter.Variadic && parameter.Values.Count == 0 && parameter.FunctionSignature == null && value != null
+                && ArgumentKinds.Problem(parameter.Type, Values.TypeOf(value), value as string) is string problem)
+                throw call.Error(ArgumentKinds.Message(parameter.Name, problem, parameter.Type), ErrorTypes.Type);
+            // ->map(fn(n) { }) uses what the block gives, so a block that never returns a value is a mistake; ->each() doesn't.
+            if (value is Lambda { BlockBody: MarkupElement body } && info.Kind == CallableKind.Method && !info.IgnoresCallbackResult && !BlockFunctions.GivesValue(body))
+                throw call.Error(BlockFunctions.NoValue(parameter.Name, body), ErrorTypes.Type);
+            if (parameter.FunctionSignature is Signature contract && (value != null || !parameter.Optional))
+            {
+                if (value is not ICallable handler)
+                    throw call.Error(ArgumentKinds.Message(parameter.Name,
+                        ArgumentKinds.Problem(KType.Fn, Values.TypeOf(value), value as string) ?? $"a function, but got {Values.Describe(value)}", KType.Fn), ErrorTypes.Type);
+                Signature supplied = handler switch
+                {
+                    UserFunction user => user.PositionalSignature,
+                    Lambda lambda => new Signature(lambda.Parameters.Select(name => new ParameterInfo(name)).ToArray()),
+                    _ => null,
+                };
+                if (supplied != null && !Arrangement.Fills(call.Target, supplied.Parameters.Count)
+                    && (contract.IsCallback ? !ParameterInfo.FitsCallback(supplied, contract) : !supplied.AcceptsPositionalCall(contract)))
+                    throw call.Error(KScript.Syntax.ParameterList.CallbackDoesNotFit(call.Display, parameter.PositionalOnly ? null : parameter.Name, contract, supplied), ErrorTypes.Type);
+            }
         }
 
         /// <summary>
@@ -248,7 +268,7 @@ namespace KScript.Runtime
         {
             if (!TryResolve(call, parameters.ToList(), lenient, out object[] args, out HashSet<int> skipped, out Dictionary<string, object> rest, out KScriptException error))
                 throw error;
-            if (rest.Count > 0) throw UnknownName(call, rest.Keys.First(), parameters.Select(p => p.Name));
+            if (rest.Count > 0) throw UnknownName(call, rest.Keys.First(), parameters.Select(p => p.Name)).AtArgument(rest.Keys.First(), atName: true);
             given = new HashSet<int>(Enumerable.Range(0, args.Length).Where(i => !skipped.Contains(i)));
             return args;
         }
@@ -319,18 +339,23 @@ namespace KScript.Runtime
         }
 
         /// <summary>A call that passed two members of a one-of group, or none of a required one.</summary>
-        private static string GroupProblem(CallContext call, Signature signature, object[] args, HashSet<int> skipped)
+        private static string GroupProblem(CallContext call, Signature signature, object[] args, HashSet<int> skipped, out string member)
         {
+            member = null;
             foreach (List<ParameterInfo> group in signature.Groups)
             {
-                int passed = group.Count(p =>
+                List<ParameterInfo> passed = group.Where(p =>
                 {
                     int i = IndexOf(signature, p);
                     // null, and false for a yes/no member (delete: false), pass nothing.
                     return i < args.Length && !skipped.Contains(i) && Values.Unwrap(args[i]) is not (null or false);
-                });
-                if (KScript.Syntax.ParameterList.GroupProblem(call.Display, group.Select(p => p.Name).ToList(), group[0].GroupOptional, passed) is string problem)
+                }).ToList();
+                if (KScript.Syntax.ParameterList.GroupProblem(call.Display, group.Select(p => p.Name).ToList(), group[0].GroupOptional, passed.Count) is string problem)
+                {
+                    // Two of the group: the second is the one too many.
+                    member = passed.Count > 1 ? passed[1].Name : null;
                     return problem;
+                }
             }
             return null;
         }
@@ -454,7 +479,8 @@ namespace KScript.Runtime
                 {
                     if (EnumValue(slot, text) is not string canonical)
                     {
-                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", ErrorTypes.Argument);
+                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", ErrorTypes.Argument)
+                            .AtArgument(slot.Name, i);
                         return false;
                     }
                     bound[i] = canonical;
@@ -480,6 +506,18 @@ namespace KScript.Runtime
 
         /// <summary>The runtime's words for the first problem a plan has.</summary>
         private static KScriptException ProblemError(CallContext call, BindingProblem problem, List<Slot> slots, List<ArgumentShape> shapes, List<object> values)
+        {
+            KScriptException error = ProblemWords(call, problem, slots, values);
+            bool atName = problem.Kind is BindingProblemKind.UnknownName or BindingProblemKind.GivenTwice;
+            if (problem.Kind == BindingProblemKind.TooMany) return error.AtArgument(null, slots.Count);
+            if (problem.Argument >= 0 && problem.Argument < shapes.Count)
+                return shapes[problem.Argument].Form == ArgumentForm.Named
+                    ? error.AtArgument(shapes[problem.Argument].Name, atName: atName)
+                    : error.AtArgument(null, problem.Argument, atName);
+            return problem.Name != null ? error.AtArgument(problem.Name, atName: atName) : error;
+        }
+
+        private static KScriptException ProblemWords(CallContext call, BindingProblem problem, List<Slot> slots, List<object> values)
         {
             Slot slot = problem.Slot >= 0 ? slots[problem.Slot] : null;
             string Count(int n) => $"{n} argument{(n == 1 ? string.Empty : "s")}";
