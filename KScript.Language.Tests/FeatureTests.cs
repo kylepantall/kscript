@@ -484,6 +484,50 @@ namespace KScript.Language.Tests
 
         #endregion
 
+        [Fact]
+        public void FeaturesNeverThrowOnBrokenInput()
+        {
+            string[] broken =
+            {
+                "<kscript><echo>{ $a->",
+                "<kscript><for each=\"",
+                "<kscript><let>x = [1, {",
+                "<kscript><echo>@join_path('a', </echo>",
+                "<kscript><<<>>></kscript>",
+                "<kscript><if test=\"(((\"></if><elif",
+                "---\ntitle: x",
+                "<div class=\"{ $x",
+                "",
+            };
+            foreach (string text in broken)
+            {
+                foreach (string path in new[] { "t.ks.xml", "t.html", "t.md" })
+                {
+                    DocumentAnalysis a = Service.Analyze(text, path);
+                    for (int offset = 0; offset <= text.Length; offset++)
+                    {
+                        Service.GetCompletions(a, offset);
+                        Service.GetHover(a, offset);
+                        Service.GetSignatureHelp(a, offset);
+                        Service.GetDefinition(a, offset);
+                        Service.PrepareRename(a, offset);
+                    }
+                    Service.GetSemanticTokens(a);
+                    Service.GetOutline(a);
+                }
+            }
+        }
+    }
+
+    [CollectionDefinition(Name, DisableParallelization = true)]
+    public sealed class SampleSweepCollection
+    {
+        public const string Name = "Sample sweep";
+    }
+
+    [Collection(SampleSweepCollection.Name)]
+    public class SampleFeatureSweepTests
+    {
         /// <summary>
         /// Every editor feature at every offset of every sample. That is millions of calls, so the files are checked in
         /// parallel, largest first so no big file is left running alone at the end: one at a time it took over four
@@ -526,40 +570,6 @@ namespace KScript.Language.Tests
                 }
             });
             Assert.Empty(failures);
-        }
-
-        [Fact]
-        public void FeaturesNeverThrowOnBrokenInput()
-        {
-            string[] broken =
-            {
-                "<kscript><echo>{ $a->",
-                "<kscript><for each=\"",
-                "<kscript><let>x = [1, {",
-                "<kscript><echo>@join_path('a', </echo>",
-                "<kscript><<<>>></kscript>",
-                "<kscript><if test=\"(((\"></if><elif",
-                "---\ntitle: x",
-                "<div class=\"{ $x",
-                "",
-            };
-            foreach (string text in broken)
-            {
-                foreach (string path in new[] { "t.ks.xml", "t.html", "t.md" })
-                {
-                    DocumentAnalysis a = Service.Analyze(text, path);
-                    for (int offset = 0; offset <= text.Length; offset++)
-                    {
-                        Service.GetCompletions(a, offset);
-                        Service.GetHover(a, offset);
-                        Service.GetSignatureHelp(a, offset);
-                        Service.GetDefinition(a, offset);
-                        Service.PrepareRename(a, offset);
-                    }
-                    Service.GetSemanticTokens(a);
-                    Service.GetOutline(a);
-                }
-            }
         }
     }
 
