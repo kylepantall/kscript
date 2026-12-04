@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KScript.Metadata;
 using KScript.Syntax.Text;
 
@@ -21,11 +22,14 @@ namespace KScript.Runtime
         public static bool Converts(ParameterInfo parameter) =>
             !parameter.Variadic && parameter.Values.Count == 0 && (parameter.IsNonEmptyText || TypeOf(parameter) != null);
 
-        private static string TypeOf(ParameterInfo parameter)
+        private static string TypeOf(ParameterInfo parameter) => ConvertedTypes.GetValue(parameter, static p =>
         {
-            string type = parameter.Type == null ? null : TypeText.WithoutOptional(parameter.Type);
-            return type != null && Converted.Contains(type) ? type : null;
-        }
+            string type = p.Type == null ? null : TypeText.WithoutOptional(p.Type);
+            return new StrongBox<string>(type != null && Converted.Contains(type) ? type : null);
+        }).Value;
+
+        // A parameter's type is fixed, so what it converts to is worked out once.
+        private static readonly ConditionalWeakTable<ParameterInfo, StrongBox<string>> ConvertedTypes = new();
 
         /// <summary>The argument as its parameter's declared type, or a <see cref="KScriptException"/> that says what it needs.</summary>
         public static object Convert(CallContext call, ParameterInfo parameter, object value)
@@ -36,7 +40,16 @@ namespace KScript.Runtime
                 throw new KScriptException($"{call.Display} needs '{parameter.Name}' as nonempty text{(parameter.Example != null ? ", such as " + parameter.Example : string.Empty)}, but got {Values.Describe(value)}.", ErrorTypes.Argument);
             }
             if (value == null) return null;
-            return Values.ConvertTo(value, TypeOf(parameter), $"'{parameter.Name}' of {call.Display}");
+            string type = TypeOf(parameter);
+            // The value is already what the parameter declares (a number for a number): nothing to convert or describe.
+            switch (type)
+            {
+                case "number" or "float" when value is double or System.Numerics.BigInteger:
+                case "bool" when value is bool:
+                case "string" when value is string:
+                    return value;
+            }
+            return Values.ConvertTo(value, type, $"'{parameter.Name}' of {call.Display}");
         }
     }
 }

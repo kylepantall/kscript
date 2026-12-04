@@ -9,7 +9,7 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class Scope
     {
-        private readonly Dictionary<string, object> vars = new Dictionary<string, object>(StringComparer.Ordinal);
+        private readonly ScopeVariables vars = new ScopeVariables();
         private HashSet<string> constants;
         // $count: int = 1 keeps its type: what a later $count = ... is converted to.
         private Dictionary<string, string> types;
@@ -57,13 +57,11 @@ namespace KScript.Runtime
                     value = owner.Module.Interpreter.BindRefinedMethod(normalizer.Input, owner, method, normalizer.Type);
                     return true;
                 }
-                lock (s.vars)
+                // Reading takes no lock (see ScopeVariables).
+                if (s.vars.TryGetValue(name, out value))
                 {
-                    if (s.vars.TryGetValue(name, out value))
-                    {
-                        if (value is FieldBinding field) value = field.Value;
-                        return true;
-                    }
+                    if (value is FieldBinding field) value = field.Value;
+                    return true;
                 }
             }
             value = null;
@@ -75,7 +73,7 @@ namespace KScript.Runtime
         /// <summary>True if the variable is declared in this scope itself (not a parent).</summary>
         public bool HasOwn(string name)
         {
-            lock (vars) return vars.ContainsKey(name);
+            return vars.ContainsKey(name);
         }
 
         /// <summary>Declares (or redeclares) a variable in this scope.</summary>
@@ -145,6 +143,27 @@ namespace KScript.Runtime
             string close = Spelling.Closest(name, Names());
             throw new KScriptException(Wording.Of($"${name} is not defined, so it can't be set. Declare it first with <let name=\"{name}\" value=\"...\" />.")
                 + (close != null ? $" Did you mean ${close}?" : string.Empty), ErrorTypes.Name);
+        }
+
+        /// <summary>
+        /// Changes a variable that has no declared type, isn't const and isn't a record field, in one walk. False (and
+        /// nothing changed) for any other: the caller takes the full path, which says what is wrong.
+        /// </summary>
+        internal bool TryAssignPlain(string name, object value)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetValue(name, out object old) || old is FieldBinding) return false;
+                    if (s.constants != null && s.constants.Contains(name)) return false;
+                    if (s.types != null && s.types.ContainsKey(name)) return false;
+                    s.SetValue(name, value);
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool IsConst(string name)

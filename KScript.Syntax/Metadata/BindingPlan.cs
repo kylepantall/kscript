@@ -199,14 +199,21 @@ namespace KScript.Metadata
             return first;
         }
 
+        private static int FindSlot(IReadOnlyList<BindingSlot> slots, Func<BindingSlot, bool> match)
+        {
+            for (int i = 0; i < slots.Count; i++)
+                if (match(slots[i])) return i;
+            return -1;
+        }
+
         /// <summary>Binds the arguments to one signature's parameters.</summary>
         public static BindingPlan Make(IReadOnlyList<BindingSlot> slots, IReadOnlyList<ArgumentShape> args, BindingOptions options = null)
         {
             options ??= new BindingOptions();
             var bindings = new ArgumentBinding[args.Count];
             var problems = new List<BindingProblem>();
-            int Index(string name) => slots.ToList().FindIndex(s => !s.Variadic && s.Name == name);
-            int variadic = slots.ToList().FindIndex(s => s.Variadic);
+            int Index(string name) => FindSlot(slots, s => !s.Variadic && s.Name == name);
+            int variadic = FindSlot(slots, s => s.Variadic);
             int SlotAt(int position) => position < slots.Count ? position : variadic;
             // An enum's parameter takes only its values, never a literal read another way.
             bool Infers(int argument, int slot) => !(slot >= 0 && slots[slot].IsEnum) && options.Infers?.Invoke(argument, slot) == true;
@@ -286,7 +293,7 @@ namespace KScript.Metadata
             if (!options.Lenient && variadic < 0 && positional.Count > slots.Count)
                 problems.Add(new BindingProblem(BindingProblemKind.TooMany, -1, -1) { Count = positional.Count });
 
-            int namedOnly = slots.ToList().FindIndex(s => s.NamedOnly);
+            int namedOnly = FindSlot(slots, s => s.NamedOnly);
             if (namedOnly >= 0 && positional.Count > namedOnly)
                 problems.Add(new BindingProblem(BindingProblemKind.NamedOnly, positional[namedOnly], namedOnly, slots[namedOnly].Name));
 

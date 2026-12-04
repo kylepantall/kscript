@@ -10,6 +10,12 @@ namespace KScript.Syntax
     {
         public TextSpan Span { get; internal set; }
 
+        /// <summary>
+        /// What the interpreter worked out about this node once and keeps for the next time it runs it (a number
+        /// literal's value, say). Only ever something that follows from the node itself, never from a scope.
+        /// </summary>
+        public object Memo { get; set; }
+
         public virtual IEnumerable<ExprNode> Children => Array.Empty<ExprNode>();
 
         /// <summary>This node and every node below it, parents first.</summary>

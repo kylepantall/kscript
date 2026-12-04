@@ -221,7 +221,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 bool ok = Values.Truthy(run.Eval("test"));
-                if (ok) run.RunChildren();
+                if (ok) run.RunChildrenPassingSignals();
                 return ok;
             });
 
@@ -247,7 +247,7 @@ namespace KScript.Runtime
                 if (run.Chain == null) throw run.Error($"<elif> must come right after an <if> or <elif>.", null, ErrorTypes.Syntax);
                 if (run.Chain == true) return true;
                 bool ok = Values.Truthy(run.Eval("test"));
-                if (ok) run.RunChildren();
+                if (ok) run.RunChildrenPassingSignals();
                 return ok;
             });
 
@@ -258,7 +258,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 if (run.Chain == null) throw run.Error($"<else> must come right after an <if>, <elif> or <for>.", null, ErrorTypes.Syntax);
-                if (run.Chain == false) run.RunChildren();
+                if (run.Chain == false) run.RunChildrenPassingSignals();
                 return null;
             });
 
@@ -279,12 +279,20 @@ namespace KScript.Runtime
             {
                 while (Values.Truthy(run.Eval("test")))
                 {
+                    ControlSignal signal;
                     try
                     {
-                        run.RunChildren();
+                        signal = run.RunChildrenSignalled();
                     }
                     catch (BreakSignal) { break; }
-                    catch (ContinueSignal) { }
+                    catch (ContinueSignal) { continue; }
+                    if (signal is BreakSignal) break;
+                    if (signal is ContinueSignal) continue;
+                    if (signal != null)
+                    {
+                        Interpreter.Pending = signal;
+                        break;
+                    }
                 }
                 return null;
             });
@@ -292,11 +300,19 @@ namespace KScript.Runtime
             p.Element(new ElementInfo("break", "Leaves the innermost loop.", ContentKind.Empty)
             {
                 Example = "<for each=\"n\" in=\"1..100\">\n  <if $n gt 3>\n    <break />\n  </if>\n  <echo>$n</echo>\n</for>",
-            }, run => throw new BreakSignal { Module = run.Module, Offset = run.Element.Span.Start });
+            }, run =>
+            {
+                Interpreter.Pending = new BreakSignal { Module = run.Module, Offset = run.Element.Span.Start };
+                return null;
+            });
             p.Element(new ElementInfo("continue", "Skips to the next turn of the innermost loop.", ContentKind.Empty)
             {
                 Example = "<for each=\"n\" in=\"1..6\">\n  <if $n % 2 eq 0>\n    <continue />\n  </if>\n  <echo>$n</echo>\n</for>",
-            }, run => throw new ContinueSignal { Module = run.Module, Offset = run.Element.Span.Start });
+            }, run =>
+            {
+                Interpreter.Pending = new ContinueSignal { Module = run.Module, Offset = run.Element.Span.Start };
+                return null;
+            });
 
             p.Element(new ElementInfo("match", "Compares one value against several cases. Inside, `$it` is the value.", ContentKind.Statements,
                 new A("value", K.Expression, "The value to compare.", true))
@@ -360,6 +376,11 @@ namespace KScript.Runtime
                 MustBeInside = new[] { "fn" },
             }, run =>
             {
+                if (PlainReturns.TryGetValue(run.Element, out _))
+                {
+                    Interpreter.Pending = new ReturnSignal(run.Eval("value", null));
+                    return null;
+                }
                 var fn = run.Element.Ancestors().FirstOrDefault(e => e.Name == "fn");
                 var origin = run.Element.GetAttribute("value")?.Value;
                 if (ComponentScript.HtmlBlock(fn, origin) is { Error: null } html)
@@ -368,7 +389,10 @@ namespace KScript.Runtime
                     throw new ReturnSignal(new ComponentStyle(style.Value, style.Language, run.Module));
                 if (ComponentSource.From(fn, origin, run.Scope, run.Module) is ComponentSource source)
                     throw new ReturnSignal(source);
-                throw new ReturnSignal(run.Eval("value", null));
+                // Not a component's template or style: the next time it runs, it only needs its value.
+                PlainReturns.AddOrUpdate(run.Element, null);
+                Interpreter.Pending = new ReturnSignal(run.Eval("value", null));
+                return null;
             });
 
             p.Element(new ElementInfo("call", "Calls a function for its effect, optionally keeping the result.", ContentKind.Empty,
@@ -597,62 +621,112 @@ namespace KScript.Runtime
             }
         }
 
-        private static bool? For(ElementRun run)
+        internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MarkupElement, object> PlainReturns = new();
+
+        private static bool? For(ElementRun run) =>
+            ForLoop(run, () => run.Eval("in"), run.RunChildrenSignalled, declareLoop: true);
+
+        private static string[] LoopNames(ElementRun run) =>
+            run.RequiredRaw("each").Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
+
+        /// <summary>
+        /// What a &lt;for&gt; loops over: its items, the keys of a map (else null), and how many names it gives each
+        /// turn. The names and <c>at</c> are checked first, as the loop always has.
+        /// </summary>
+        internal static (object[] Items, object[] Keys, int Names) ForItems(ElementRun run, Func<object> evalIn)
         {
-            string[] names = run.RequiredRaw("each").Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
+            string[] names = LoopNames(run);
             if (names.Length == 0 || names.Length > 2) throw run.Error($"each=\"...\" names the loop variable (each=\"item\"), or a key and value for a map (each=\"key, value\").", "each", ErrorTypes.Syntax);
-            string indexName = run.VariableName("at", required: false);
-            object source = Values.Unwrap(run.Eval("in"));
+            run.VariableName("at", required: false);
+            object source = Values.Unwrap(evalIn());
 
-            List<(object Item, object Key)> items = source switch
+            object[] items;
+            object[] keys = null;
+            switch (source)
             {
-                null => new List<(object, object)>(),
+                case null:
+                    items = Array.Empty<object>();
+                    break;
                 // A native type says whether a loop can walk it: a cidr block gives its addresses.
-                IKObject when NativeItems(run, source) is IEnumerable<object> walked => walked.Select(x => (x, (object)null)).ToList(),
-                List<object> list => list.Select(x => (x, (object)null)).ToList(),
-                SetValue set => set.Select(x => (x, (object)null)).ToList(),
-                Dictionary<string, object> map => map.Select(kv => (names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)).ToList(),
-                double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)).ToList(),
-                string s => s.Select(ch => ((object)ch.ToString(), (object)null)).ToList(),
-                _ => throw run.Error($"<for> can't loop over {Values.Describe(source)}.", "in", ErrorTypes.Type),
-            };
-
-            if (names.Length == 2 && source is not Dictionary<string, object>)
-            {
-                // each="i, item" over a list: the index and the item.
-                items = items.Select((x, i) => (x.Item, (object)(double)i)).ToList();
+                case IKObject when NativeItems(run, source) is IEnumerable<object> walked:
+                    items = walked.ToArray();
+                    break;
+                case List<object> list:
+                    items = list.ToArray();
+                    break;
+                case SetValue set:
+                    items = set.ToArray();
+                    break;
+                case Dictionary<string, object> map:
+                    items = map.Select(kv => names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }).ToArray();
+                    keys = map.Keys.ToArray<object>();
+                    break;
+                case double n:
+                    items = new object[Math.Max(0, (int)n)];
+                    for (int i = 0; i < items.Length; i++) items[i] = Boxes.Of((double)i);
+                    break;
+                case string s:
+                    items = s.Select(ch => (object)ch.ToString()).ToArray();
+                    break;
+                default:
+                    throw run.Error($"<for> can't loop over {Values.Describe(source)}.", "in", ErrorTypes.Type);
             }
+            return (items, names.Length == 2 && source is Dictionary<string, object> ? keys : null, names.Length);
+        }
 
-            for (int i = 0; i < items.Count; i++)
+        /// <summary>
+        /// The &lt;for&gt; loop, with what it loops over and its body given: the interpreter's, or a compiled one's
+        /// (see <see cref="FastBlocks"/>). Without <paramref name="declareLoop"/> no $loop is made, for a body that
+        /// never reads it.
+        /// </summary>
+        internal static bool? ForLoop(ElementRun run, Func<object> evalIn, Func<Scope, ControlSignal> body, bool declareLoop)
+        {
+            (object[] items, object[] keys, int count) = ForItems(run, evalIn);
+            string[] names = LoopNames(run);
+            string indexName = run.VariableName("at", required: false);
+
+            for (int i = 0; i < items.Length; i++)
             {
                 Scope iteration = run.Scope.Child();
-                if (names.Length == 2)
+                if (count == 2)
                 {
-                    iteration.Declare(names[0], items[i].Key);
-                    iteration.Declare(names[1], items[i].Item);
+                    // each="i, item" over a list: the index and the item.
+                    iteration.Declare(names[0], keys != null ? keys[i] : (double)i);
+                    iteration.Declare(names[1], items[i]);
                 }
                 else
                 {
-                    iteration.Declare(names[0], items[i].Item);
+                    iteration.Declare(names[0], items[i]);
                 }
                 if (indexName != null) iteration.Declare(indexName, (double)i);
                 // .name in the body reads the item's member (see DotMembers).
-                iteration.Declare(DotMembers.LoopItemVariable, DotMembers.NextLoopItem(run.Scope, items[i].Item));
-                iteration.Declare("loop", new Dictionary<string, object>
+                iteration.Declare(DotMembers.LoopItemVariable, DotMembers.NextLoopItem(run.Scope, items[i]));
+                if (declareLoop)
                 {
-                    ["index"] = (double)i,
-                    ["first"] = i == 0,
-                    ["last"] = i == items.Count - 1,
-                    ["count"] = (double)items.Count,
-                });
+                    iteration.Declare("loop", new Dictionary<string, object>
+                    {
+                        ["index"] = (double)i,
+                        ["first"] = i == 0,
+                        ["last"] = i == items.Length - 1,
+                        ["count"] = (double)items.Length,
+                    });
+                }
+                ControlSignal signal;
                 try
                 {
-                    run.RunChildren(iteration);
+                    signal = body(iteration);
                 }
                 catch (BreakSignal) { break; }
-                catch (ContinueSignal) { }
+                catch (ContinueSignal) { continue; }
+                if (signal is BreakSignal) break;
+                if (signal is ContinueSignal) continue;
+                if (signal != null)
+                {
+                    Interpreter.Pending = signal;
+                    break;
+                }
             }
-            return items.Count > 0;
+            return items.Length > 0;
         }
 
         private static bool? Match(ElementRun run)
