@@ -50,8 +50,11 @@ namespace KScript.Runtime
 
         public bool InGroup => Group >= 0;
 
+        /// <summary>The type parameter this parameter is declared as, <c>T</c> for <c>item: T</c> in <c>fn keep&lt;T&gt;</c>; null otherwise.</summary>
+        public string TypeParameter { get; init; }
+
         /// <summary>Parses <c>who, greeting = 'Hello'</c>, <c>count: int = 1</c> or a group, <c>add|remove: file</c>.</summary>
-        public static List<Parameter> ParseList(string text, out string error)
+        public static List<Parameter> ParseList(string text, out string error, IReadOnlyList<string> generics = null)
         {
             error = null;
             var result = new List<Parameter>();
@@ -82,6 +85,9 @@ namespace KScript.Runtime
                 }
 
                 string type = entry.Type;
+                // fn first<T>(items: T[]): T: a type parameter is any type when the value is checked; a call keeps it to one.
+                string typeParameter = Generics.Bare(type, generics);
+                type = Generics.Erase(type, generics);
                 // Any other name is an <enum> or a <type>, looked up when the function is called.
                 if (type != null && TypeRef.Parse(type) == null)
                 {
@@ -95,7 +101,7 @@ namespace KScript.Runtime
                     error = $"'{written}' isn't a parameter name. Write names like who, count: int, or greeting = 'Hello'.";
                     return result;
                 }
-                result.Add(new Parameter(name, type, defaultValue, defaultText) { Group = entry.Group, GroupOptional = entry.GroupOptional });
+                result.Add(new Parameter(name, type, defaultValue, defaultText) { Group = entry.Group, GroupOptional = entry.GroupOptional, TypeParameter = typeParameter });
             }
             return result;
         }
@@ -229,7 +235,7 @@ namespace KScript.Runtime
             {
                 try
                 {
-                    return CheckReturn(InvokeWithFunctionCatches(call, scope));
+                    return CheckReturn(InvokeWithFunctionCatches(call, scope), scope);
                 }
                 catch (KScriptException error) when (TypeCatches is { Count: > 0 })
                 {
@@ -241,24 +247,42 @@ namespace KScript.Runtime
                     throw;
                 }
             }
-            catch (ReturnSignal r) { return CheckReturn(r.Value); }
+            catch (ReturnSignal r) { return CheckReturn(r.Value, scope); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
 
         private string returns;
+        private IReadOnlyList<string> generics;
+        private string returnsParameter;
         private bool returnsRead;
+
+        /// <summary>The type a call gave a type parameter: that of the first argument declared with it, and that argument's name.</summary>
+        private (string Type, string From)? BoundType(string typeParameter, Scope scope)
+        {
+            foreach (Parameter p in Parameters)
+                if (p.TypeParameter == typeParameter && scope.TryGet(p.Name, out object given) && given != null)
+                    return (Values.TypeOf(given), p.Name);
+            return null;
+        }
+
+        private static string Article(string type) => (type.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(type[0])) ? "an " : "a ") + type;
         private bool plainValue;
 
-        private object CheckReturn(object value)
+        private object CheckReturn(object value, Scope scope)
         {
             if (!returnsRead)
             {
                 returns = Element.GetAttributeValue("returns")?.Trim();
+                generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
+                returnsParameter = Generics.Bare(returns, generics);
+                returns = Generics.Erase(returns, generics);
                 returnsRead = true;
             }
             string type = returns;
             if (type == null) return value;
+            if (returnsParameter != null && value != null && BoundType(returnsParameter, scope) is (string bound, string from) && Values.TypeOf(value) != bound)
+                throw new KScriptException($"@{Name}() returns {returnsParameter}, and this call made {returnsParameter} {Article(bound)} ('{from}' is one), but it returned {Values.Describe(value)}.", ErrorTypes.Type);
             if (type == ComponentScript.Contract)
                 return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", ErrorTypes.Type);
             if (type == ComponentScript.StyleContract)
@@ -416,6 +440,10 @@ namespace KScript.Runtime
                     e.Argument = new ArgumentPlace(p.Name, i, false);
                     throw;
                 }
+                // fn same<T>(a: T, b: T): one call gives T one type.
+                if (p.TypeParameter != null && value != null && BoundType(p.TypeParameter, scope) is (string bound, string from) && Values.TypeOf(value) != bound)
+                    throw new KScriptException($"@{Name}() takes one type for {p.TypeParameter}: '{from}' is {Article(bound)}, so '{p.Name}' must be too, but it is {Values.Describe(value)}.", ErrorTypes.Type)
+                    { Argument = given.Contains(i) ? new ArgumentPlace(p.Name, i, false) : null };
                 scope.Declare(p.Name, value);
             }
 

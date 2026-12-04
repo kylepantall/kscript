@@ -205,7 +205,7 @@ namespace KScript.Language.Analysis
                     {
                         // fn score(): Status => 'nope': what a function returns must be what it says it returns.
                         string context = $"(the function returns {declared})";
-                        if (AssignProblem(shape, declared) is string problem)
+                        if ((AssignProblem(shape, declared) ?? RecordProblem(shape, declared, region.SourceSpan.Start)) is string problem)
                             Report(region.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This function returns {declared}, but {problem}.",
                                 TextFixes(region.Parse.Root, shape, declared, region));
                         else

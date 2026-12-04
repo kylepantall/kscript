@@ -103,6 +103,12 @@ namespace KScript.Language.Analysis
                         {
                             Widen(assigned, shape);
                         }
+                        else if (assign.Operator == "=" && assign.Target is IndexNode { Target: VariableNode or IdentifierNode }
+                            && assigned?.DeclaredType is string listType && TypeText.ItemOf(TypeText.WithoutOptional(listType).Trim()) is string itemType)
+                        {
+                            // $scores: int[], then $scores[0] = 'high': an item keeps the list's item type, as the run does.
+                            CheckTypedLiteral(assign.Value, itemType, region.Source, scope, region.Source.ToSource(assign.Span.Start));
+                        }
                     }
                 }
                 else if (StatementElementOf(node, content, scope) is MarkupElement named)
@@ -294,7 +300,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ReportKindForType(string name, ExprNode value, TypeShape shape, string type, ExpressionRegion region)
         {
-            if (shape?.Type is not (KType.List or KType.Map) || AssignProblem(shape, type) is not string problem) return;
+            string problem = (shape?.Type is KType.List or KType.Map ? AssignProblem(shape, type) : null)
+                ?? RecordProblem(shape, type, region.Source.ToSource(value.Span.Start));
+            if (problem == null) return;
             Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
                 $"${name} is declared {type}, but {problem}.");
         }
