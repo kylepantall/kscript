@@ -11,7 +11,11 @@ namespace KScript.Runtime
     /// </summary>
     internal static class TypeDefaults
     {
-        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types);
+        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types)
+        {
+            // When the file was last looked at: every typed parameter asks, so the file is checked at most once a second.
+            public long CheckedAt { get; set; } = Environment.TickCount64;
+        }
 
         private static readonly ConcurrentDictionary<string, Entry> Cache = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
 
@@ -20,13 +24,27 @@ namespace KScript.Runtime
         /// <summary>The defaults for <paramref name="type"/> in the project <paramref name="module"/> belongs to, or null.</summary>
         public static TypeRules For(Module module, string type)
         {
-            string dir = module?.Directory;
-            if (dir == null) return null;
-            Entry entry = Cache.TryGetValue(dir, out Entry cached) && Fresh(cached) ? cached : Cache[dir] = Load(dir);
+            if (module == null) return null;
+            // Each module keeps the entry it last found, so a typed call doesn't look its folder up again.
+            if (module.TypeDefaults is not Entry entry || !Fresh(entry))
+            {
+                string dir = module.Directory;
+                if (dir == null) return null;
+                entry = Cache.TryGetValue(dir, out Entry cached) && Fresh(cached) ? cached : Cache[dir] = Load(dir);
+                module.TypeDefaults = entry;
+            }
             return entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
         }
 
-        private static bool Fresh(Entry entry) => entry.File == null || (File.Exists(entry.File) && File.GetLastWriteTimeUtc(entry.File) == entry.Modified);
+        private static bool Fresh(Entry entry)
+        {
+            if (entry.File == null) return true;
+            long now = Environment.TickCount64;
+            if (now - entry.CheckedAt < 1000) return true;
+            if (!File.Exists(entry.File) || File.GetLastWriteTimeUtc(entry.File) != entry.Modified) return false;
+            entry.CheckedAt = now;
+            return true;
+        }
 
         private static Entry Load(string dir)
         {

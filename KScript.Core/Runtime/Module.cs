@@ -76,7 +76,11 @@ namespace KScript.Runtime
         public string Path { get; }
 
         /// <summary>The folder relative paths in the script are resolved against.</summary>
-        public string Directory => Path != null ? System.IO.Path.GetDirectoryName(Path) : Interpreter.Host.WorkingDirectory;
+        public string Directory => Path != null ? directory ??= System.IO.Path.GetDirectoryName(Path) : Interpreter.Host.WorkingDirectory;
+        private string directory;
+
+        /// <summary>The project's type defaults this module last used (see TypeDefaults).</summary>
+        internal object TypeDefaults { get; set; }
 
         public string DisplayName => Path != null ? System.IO.Path.GetFileName(Path) : "script";
 

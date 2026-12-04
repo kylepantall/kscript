@@ -126,12 +126,13 @@ namespace KScript.Runtime
         /// </summary>
         internal Block Get(IReadOnlyList<MarkupNode> nodes, bool scratch)
         {
+            // Looked up before GetValue, which would make a new delegate on every call of a function.
             if (scratch && it.Options.Compile == Compilation.Full)
             {
-                Block region = regions.GetValue(nodes, CompileRegion);
+                if (!regions.TryGetValue(nodes, out Block region)) region = regions.GetValue(nodes, CompileRegion);
                 if (region is not NotCompiled) return region;
             }
-            Block block = blocks.GetValue(nodes, list => CompileBlock(list) ?? NotCompiled.Instance);
+            if (!blocks.TryGetValue(nodes, out Block block)) block = blocks.GetValue(nodes, list => CompileBlock(list) ?? NotCompiled.Instance);
             return block is NotCompiled ? null : block;
         }
 

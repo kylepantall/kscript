@@ -136,8 +136,24 @@ namespace KScript.Runtime
 
         internal TypeRef WithoutDefaults() => new TypeRef(Name, ListDepth, Optional, Inline, ArgBase, Args, ArgsText, SetItem) { NoDefaults = true };
 
+        // A type's text means the same until a package registers another native type, and a function call asks for each
+        // parameter's type every time, so parsed types are kept (null included) for the registry version they were read under.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Version, TypeRef Type)> parsed =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, (int, TypeRef)>(StringComparer.Ordinal);
+
         /// <summary>Parses a type, or returns null when <paramref name="text"/> isn't one.</summary>
         public static TypeRef Parse(string text)
+        {
+            string key = text ?? string.Empty;
+            int version = KScript.Metadata.NativeTypes.Version;
+            if (parsed.TryGetValue(key, out var known) && known.Version == version) return known.Type;
+            TypeRef type = ParseText(key);
+            if (parsed.Count > 4096) parsed.Clear();
+            parsed[key] = (version, type);
+            return type;
+        }
+
+        private static TypeRef ParseText(string text)
         {
             string t = (text ?? string.Empty).Trim();
             // draft|int[]: each member of a union has its own [] and ?, so (draft|int)[] is a list of the union.

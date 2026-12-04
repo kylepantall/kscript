@@ -422,6 +422,17 @@ namespace KScript.Runtime
         /// <summary>Converts a value to a declared type, or fails with a clear message.</summary>
         public static object ConvertTo(object value, string type, string what)
         {
+            // The usual case, a value that is already its type, without reading the type's name again.
+            switch (type)
+            {
+                case "number" or "float" when value is double:
+                case "string" when value is string:
+                case "bool" when value is bool:
+                case "map" when value is Dictionary<string, object>:
+                case "list" when value is List<object>:
+                case "any":
+                    return value;
+            }
             string name = (type ?? "any").Trim().ToLowerInvariant();
             if (name is "any" or "") return value;
             value = Unwrap(value);

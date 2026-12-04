@@ -157,9 +157,24 @@ namespace KScript.Metadata
         /// <summary>The native type a name means by the type's case rule: Email is email (which ignores case), Color isn't color.</summary>
         public static NativeTypeInfo Find(string name)
         {
-            if (Get(name) is NativeTypeInfo exact) return exact;
-            return name == null ? null : All.FirstOrDefault(t => t.IgnoresCase && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (name == null) return null;
+            lock (Gate)
+            {
+                if (Types.TryGetValue(name, out NativeTypeInfo exact)) return exact;
+                if (foundVersion != Version || found.Count > 4096)
+                {
+                    found.Clear();
+                    foundVersion = Version;
+                }
+                if (found.TryGetValue(name, out NativeTypeInfo known)) return known;
+                NativeTypeInfo info = Types.Values.FirstOrDefault(t => t.IgnoresCase && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+                return found[name] = info;
+            }
         }
+
+        // Find's answers for names that aren't exact, until a type is registered: Email is email, Repo is nothing.
+        private static readonly Dictionary<string, NativeTypeInfo> found = new Dictionary<string, NativeTypeInfo>(StringComparer.Ordinal);
+        private static int foundVersion = -1;
 
         /// <summary>Every native type, the language's own first.</summary>
         public static IReadOnlyList<NativeTypeInfo> All
