@@ -517,6 +517,34 @@ public sealed class OidcProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task Headers_from_kscript_json_go_with_every_answer_and_name_the_apps_origins()
+    {
+        site.Write("kscript.json", File.ReadAllText(Path.Combine(site.Root, "kscript.json")).Replace("{\"http\":{",
+            "{\"http\":{\"headers\":{\"Content-Security-Policy\":\"form-action 'self' {client_origins}\",\"X-Frame-Options\":\"DENY\"},"));
+        site.Write("hello.txt", "hi");
+        var project = ProjectConfig.Load(Path.Combine(site.Root, "kscript.json"));
+        Assert.Empty(project.Warnings);
+        using var stop = new CancellationTokenSource();
+        var listening = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = HttpServer.RunAsync(site.Root, project, TestServer.FreePort(), "127.0.0.1", null, stop.Token, started: url => listening.SetResult(url));
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri(await listening.Task.WaitAsync(TimeSpan.FromSeconds(10))) };
+            foreach (string path in new[] { "hello.txt", ".well-known/openid-configuration", "auth?client_id=nope" })
+            {
+                using var response = await http.GetAsync(path);
+                Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
+                Assert.Equal("form-action 'self' https://keys.example.test https://shop.example.test", response.Headers.GetValues("Content-Security-Policy").Single());
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            await server;
+        }
+    }
+
+    [Fact]
     public void Missing_keys_or_a_bad_clients_file_stop_the_provider_from_starting()
     {
         Environment.SetEnvironmentVariable(keysEnv, null);

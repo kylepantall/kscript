@@ -29,6 +29,12 @@ namespace KScript.Projects
         /// <summary>Middleware run for every route, by name, such as log or cors.</summary>
         public List<string> Middleware { get; set; } = new List<string>();
 
+        /// <summary>
+        /// http.headers: response headers sent with everything the server answers (pages, files, routes, sign-in), unless
+        /// the response sets the header itself. In a value, {client_origins} is the sign-in provider's apps' origins.
+        /// </summary>
+        public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>Middleware groups: a name that stands for a list of middleware, such as "admin": ["auth", "log"].</summary>
         public Dictionary<string, List<string>> Groups { get; } = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 

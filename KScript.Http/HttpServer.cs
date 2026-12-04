@@ -44,6 +44,10 @@ namespace KScript.Http
             }
             // A sign-in provider is set up now, so a missing key or a wrong clients file stops the server, not a sign-in.
             if (app.Settings.Auth.Provider != null) ProviderEndpoints.Start(app, log, stop);
+            string clientOrigins = app.Settings.Auth.Provider == null ? string.Empty
+                : string.Join(' ', KScript.Auth.Provider.OidcProvider.For(app.Auth).ClientOrigins.Order(StringComparer.Ordinal));
+            foreach (var header in app.Settings.Headers)
+                site.Headers[header.Key] = header.Value.Replace("{client_origins}", clientOrigins, StringComparison.Ordinal).Replace("  ", " ").Trim();
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> routes =
                 app.HasRoutes || app.Settings.Auth.PasskeyOrigin != null || app.Settings.Auth.Provider != null ? app.HandleAsync : null;
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> handler = before == null ? routes : async request =>

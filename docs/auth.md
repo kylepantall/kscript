@@ -313,8 +313,8 @@ import KScript.Auth
 
 Routes {
   Get(path: /interaction/{uid}) {
-    let step = @oidc_interaction($uid) ?? @abort(400, message: 'That sign-in has run out. Start again from the app.')
-    return @view($step.prompt == 'login' ? 'sign-in' : 'consent', step: $step)
+    $sign_in = @oidc_interaction($uid) ?? @abort(400, message: 'That sign-in has run out. Start again from the app.')
+    return @view($sign_in.prompt == 'login' ? 'sign-in' : 'consent', sign_in: $sign_in)
   }
 }
 ```

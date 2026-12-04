@@ -64,7 +64,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Format = new("format", "format", "enabled", "rules", "indent", "tab_width", "print_width", "max_blank_lines", "end_of_line", "preserve", "include", "exclude");
 
-        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "openapi");
+        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "headers", "openapi");
 
         public static readonly SettingsSection HttpRoute = new("http.routes[]", "http/routes/[]/oneOf1", "file", "prefix", "api");
 

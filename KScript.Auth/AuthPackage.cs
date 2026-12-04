@@ -231,7 +231,7 @@ namespace KScript.Auth
             p.Command("oidc_interaction", "uid",
                 "The sign-in step an app sent this browser to (http.auth.provider), for the page at {interaction}/{uid}: uid, prompt (login or consent), client_id, client_name, return_host, scopes, ui_locales, login_hint and resume, the address to send the browser to once the step is done. Null unless this browser started it and it hasn't run out.",
                 KType.Map, c => Provider(c).Interaction(Need(c), c.Str(0)),
-                "<let name=\"step\" value=\"@oidc_interaction($params.uid)\" />");
+                "<let name=\"sign_in\" value=\"@oidc_interaction($params.uid)\" />");
             p.Command("oidc_consent", "uid, allow: bool",
                 "Answers a consent step: allow lets the app see what it asked for, from now on; otherwise the app is told access_denied. Gives the address to send the browser to next, or null when the step isn't this browser's.",
                 KType.String, c => Provider(c).Consent(Need(c), c.Str(0), Values.Truthy(c.Arg(1, "allow"))),

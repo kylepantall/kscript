@@ -245,6 +245,12 @@ namespace KScript.Projects
                     case "openapi":
                         ReadOpenApi(p.Value, http.OpenApi, config);
                         break;
+                    case "headers":
+                        if (p.Value.ValueKind == JsonValueKind.Object && p.Value.EnumerateObject().All(h => h.Value.ValueKind == JsonValueKind.String &&
+                                h.Name.Length > 0 && h.Name.All(c => c is > ' ' and <= '~' and not ':') && !h.Value.GetString().Any(char.IsControl)))
+                            foreach (var h in p.Value.EnumerateObject()) http.Headers[h.Name] = h.Value.GetString();
+                        else config.Warnings.Add("http.headers should map header names to text, such as { \"X-Frame-Options\": \"DENY\" }.");
+                        break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");
