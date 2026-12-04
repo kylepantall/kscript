@@ -103,6 +103,34 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .lang-panel a[aria-current='true'] { color: var(--ink); background: rgba(180, 140, 255, 0.2); box-shadow: inset 0 0 0 1px var(--rim-2); }
 .lang-head { margin: 2px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .lang-note { margin: 8px 12px 2px; font-size: 13px; color: var(--ink-3); max-width: 220px; }
+/* The menu: below 1080px the header's links fold into one glass list, so they
+   never crowd the logo, in any language. Its bars turn into a cross when open. */
+.nav-menu { display: none; position: relative; }
+.nav-menu summary { list-style: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; cursor: pointer; color: var(--ink-2); }
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary:hover, .nav-menu[open] summary { color: var(--ink); background: rgba(180, 140, 255, 0.12); }
+.nav-menu summary:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+.nav-menu-icon { position: relative; width: 20px; height: 14px; }
+.nav-menu-icon i { position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+.nav-menu-icon i:nth-child(1) { top: 0; }
+.nav-menu-icon i:nth-child(2) { top: 6px; }
+.nav-menu-icon i:nth-child(3) { top: 12px; }
+.nav-menu[open] .nav-menu-icon i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.nav-menu[open] .nav-menu-icon i:nth-child(2) { opacity: 0; }
+.nav-menu[open] .nav-menu-icon i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.nav-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 40; display: grid; gap: 2px; min-width: 210px; padding: 10px; border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--night-2); box-shadow: inset 0 0 0 1px var(--rim), 0 24px 48px -16px rgba(0, 0, 0, 0.7); animation: nav-panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.site-nav .nav-panel a { display: block; padding: 10px 14px; border-radius: 10px; font-size: 16px; }
+.site-nav .nav-panel a:hover, .site-nav .nav-panel a:focus-visible { background: rgba(180, 140, 255, 0.14); color: var(--ink); outline: none; }
+.site-nav .nav-panel a[aria-current='page'] { background: rgba(180, 140, 255, 0.2); box-shadow: inset 0 0 0 1px var(--rim-2); }
+@keyframes nav-panel-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (max-width: 1080px) {
+  .site-nav a.nav-wide { display: none; }
+  .nav-menu { display: block; }
+  .site-nav { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-panel, .nav-menu-icon i { animation: none; transition: none; }
+}
 /* Chinese, Japanese and Korean: their own system fonts, and no tightened letter spacing. */
 :lang(zh), :lang(ja), :lang(ko) { letter-spacing: 0 !important; }
 :lang(zh) h1, :lang(ja) h1, :lang(ko) h1 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.2; }
@@ -148,15 +176,12 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 @media (max-width: 860px) {
   .footer-inner { grid-template-columns: 1fr; }
 }
-@media (max-width: 400px) {
-  .site-nav .gh { display: none !important; }
-}
 @media (max-width: 600px) {
   :root { --nav-space: 88px; }
   .hide-sm { display: none !important; }
   .site-nav { gap: 12px; }
   .lang-menu summary { padding: 0 6px; }
-  .site-header .lockup span, .lang-code { display: none; }
+  .lang-code { display: none; }
   .site-nav a:not(.btn) { font-size: 15px; }
   .site-header .btn-sm { padding: 0 14px; }
   .lang-panel { right: -60px; }
@@ -164,11 +189,13 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .copy-label { display: none; }
   .copy-btn { padding: 0 11px; }
 }
+@media (max-width: 460px) {
+  .site-header .lockup span { display: none; }
+}
 
 /* The logo */
 .ks-logo { flex: none; overflow: visible; }
 .ks-logo .ks-sel, .ks-logo .ks-cur { opacity: 0; }
-.ks-logo .ks-cur { transform-box: view-box; }
 .ks-logo.is-playing .ks-sel { animation: ks-sel 2.71s step-end both; }
 .ks-logo.is-playing .ks-bs { animation: ks-bs 2.71s step-end both; }
 .ks-logo.is-playing .ks-chev { animation: ks-chev 2.71s step-end both; }
@@ -188,14 +215,21 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   100% { opacity: 0; transform: translateX(54px); }
 }
 /* The glass logo: layers cut from one render, stacked on the same square.
-   A plane over the tile's tilted face holds the selection and caret in the
-   flat logo's 100-unit grid (scaled to the tile), so the keyframes match. */
-.glass-logo { --s: 176; position: relative; display: block; width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
+   A plane over the tile's face holds the selection and caret in a 100-unit
+   grid (scaled to the tile), so every cut shares the keyframes. The upright
+   cuts' tile spans 7.03% to 92.97% of the image; the hero's is tilted 6.2deg. */
+.glass-logo { --s: 40; position: relative; display: block; flex: none; width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
 .gl-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
-.gl-plane { position: absolute; left: 15.04%; top: 7.91%; width: 100px; height: 100px; transform-origin: 0 0; transform: rotate(6.2deg) scale(calc(var(--s) * 0.007662)); pointer-events: none; }
-.gl-frost { border-radius: 19px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(7, 14, 36, 0.35); }
-.glass-logo .ks-sel { position: absolute; left: 12px; top: 17px; width: 74px; height: 63px; border-radius: 6px; background: rgba(4, 189, 252, 0.28); box-shadow: inset 0 0 0 0.6px rgba(120, 220, 255, 0.5); }
-.glass-logo .ks-cur { position: absolute; left: 16px; top: 83.5px; width: 14px; height: auto; }
+.gl-plane { position: absolute; left: 7.03%; top: 7.03%; width: 100px; height: 100px; transform-origin: 0 0; transform: scale(calc(var(--s) * 0.008584)); pointer-events: none; }
+.gl-frost { border-radius: 25px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(7, 14, 36, 0.35); }
+.glass-logo .ks-sel { position: absolute; left: 12px; top: 15px; width: 76px; height: 72px; border-radius: 6px; background: rgba(4, 189, 252, 0.28); box-shadow: inset 0 0 0 0.6px rgba(120, 220, 255, 0.5); }
+.glass-logo .ks-cur { position: absolute; left: 16px; top: 88px; width: 14px; height: auto; }
+.gl-large .ks-cur { top: 84.5px; }
+.gl-hero { --s: 176; }
+.gl-hero .gl-plane { left: 15.04%; top: 7.91%; transform: rotate(6.2deg) scale(calc(var(--s) * 0.007662)); }
+.gl-hero .gl-frost { border-radius: 19px; }
+.gl-hero .ks-sel { top: 17px; width: 74px; height: 63px; }
+.gl-hero .ks-cur { top: 83.5px; }
 .glass-logo.is-playing .gl-dots { animation: ks-dots 2.71s step-end both; }
 @keyframes ks-dots { 0% { opacity: 1; } 27.68% { opacity: 0; } 45.4%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
