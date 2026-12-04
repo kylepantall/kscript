@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.IO.Pipes;
 using System.Text;
+using System.Threading.Channels;
 using System.Text.Json.Nodes;
 using KScript.Debugging;
 using KScript.LanguageServer;
@@ -217,7 +217,8 @@ namespace KScript.Language.Tests
         public async Task Disconnecting_while_paused_ends_the_script()
         {
             string path = Script("totals.kscript", Totals);
-            var editor = await DapClient.Launch(path, breakpoints: new[] { 9 });
+            // await using too, so a failed check still ends the adapter; disposing twice does nothing.
+            await using var editor = await DapClient.Launch(path, breakpoints: new[] { 9 });
             Assert.Equal(9, await editor.StoppedLine());
             await editor.DisposeAsync();
             Assert.Equal(0, await editor.AdapterExit);
@@ -325,10 +326,12 @@ namespace KScript.Language.Tests
         /// <summary>A stand-in for VS Code: sends DAP requests to an in-process kscript debug and reads what comes back.</summary>
         private sealed class DapClient : IAsyncDisposable
         {
-            private readonly AnonymousPipeServerStream toAdapter = new AnonymousPipeServerStream(PipeDirection.Out);
-            private readonly AnonymousPipeServerStream fromAdapter = new AnonymousPipeServerStream(PipeDirection.In);
+            // In-memory pipes, not OS ones: on Windows an anonymous pipe has no async reads, so every read held a
+            // thread-pool thread, and with the tests running side by side the adapter could wait 30 seconds for one.
+            private readonly MemoryPipe toAdapter = new MemoryPipe();
+            private readonly MemoryPipe fromAdapter = new MemoryPipe();
             private readonly JsonRpcConnection connection;
-            private readonly BlockingCollection<JsonObject> events = new BlockingCollection<JsonObject>();
+            private readonly Channel<JsonObject> events = Channel.CreateUnbounded<JsonObject>();
             private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonObject>> pending = new ConcurrentDictionary<int, TaskCompletionSource<JsonObject>>();
             private readonly StringBuilder output = new StringBuilder();
             private int seq;
@@ -336,10 +339,8 @@ namespace KScript.Language.Tests
 
             private DapClient()
             {
-                var adapterIn = new AnonymousPipeClientStream(PipeDirection.In, toAdapter.ClientSafePipeHandle);
-                var adapterOut = new AnonymousPipeClientStream(PipeDirection.Out, fromAdapter.ClientSafePipeHandle);
-                AdapterExit = Task.Run(() => new DebugAdapter(adapterIn, adapterOut).RunAsync());
-                connection = new JsonRpcConnection(fromAdapter, toAdapter);
+                AdapterExit = Task.Run(() => new DebugAdapter(toAdapter.Reader, fromAdapter.Writer).RunAsync());
+                connection = new JsonRpcConnection(fromAdapter.Reader, toAdapter.Writer);
                 _ = Task.Run(ReadLoop);
             }
 
@@ -358,6 +359,22 @@ namespace KScript.Language.Tests
             public static async Task<DapClient> Launch(string program, int[] breakpoints = null, bool stopOnEntry = false, string condition = null, string logMessage = null, bool errors = true, bool start = true)
             {
                 var client = new DapClient();
+                try
+                {
+                    await client.Setup(program, breakpoints, stopOnEntry, condition, logMessage, errors, start);
+                }
+                catch
+                {
+                    // A launch that fails still ends the adapter, so the test run isn't left waiting on it.
+                    await client.DisposeAsync();
+                    throw;
+                }
+                return client;
+            }
+
+            private async Task Setup(string program, int[] breakpoints, bool stopOnEntry, string condition, string logMessage, bool errors, bool start)
+            {
+                var client = this;
                 await client.Request("initialize", new JsonObject { ["adapterID"] = "kscript", ["linesStartAt1"] = true, ["columnsStartAt1"] = true });
                 await client.Event("initialized");
                 await client.Request("launch", new JsonObject { ["program"] = program, ["stopOnEntry"] = stopOnEntry });
@@ -373,7 +390,6 @@ namespace KScript.Language.Tests
                 });
                 await client.Request("setExceptionBreakpoints", new JsonObject { ["filters"] = errors ? new JsonArray("errors") : new JsonArray() });
                 if (start) await client.Start();
-                return client;
             }
 
             public Task Start() => Request("configurationDone");
@@ -389,15 +405,25 @@ namespace KScript.Language.Tests
                 return expectSuccess ? response["body"] as JsonObject ?? new JsonObject() : response;
             }
 
-            public Task<JsonObject> Event(string name) => Task.Run(() =>
+            public async Task<JsonObject> Event(string name)
             {
-                while (events.TryTake(out JsonObject e, TimeSpan.FromSeconds(30)))
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                try
                 {
-                    if ((string)e["event"] == name) return e["body"] as JsonObject ?? new JsonObject();
-                    if ((string)e["event"] == "terminated" && name != "terminated") throw new Xunit.Sdk.XunitException($"The script ended before '{name}'. Output:\n{Output}");
+                    while (await events.Reader.WaitToReadAsync(timeout.Token))
+                    {
+                        while (events.Reader.TryRead(out JsonObject e))
+                        {
+                            if ((string)e["event"] == name) return e["body"] as JsonObject ?? new JsonObject();
+                            if ((string)e["event"] == "terminated" && name != "terminated") throw new Xunit.Sdk.XunitException($"The script ended before '{name}'. Output:\n{Output}");
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
                 }
                 throw new TimeoutException($"No '{name}' event. Output:\n{Output}");
-            });
+            }
 
             public Task<JsonObject> Stopped() => Event("stopped");
 
@@ -477,7 +503,7 @@ namespace KScript.Language.Tests
                     }
                     if (message == null)
                     {
-                        events.CompleteAdding();
+                        events.Writer.TryComplete();
                         return;
                     }
                     if ((string)message["type"] == "response" && pending.TryRemove((int)message["request_seq"]!, out var answer))
@@ -492,7 +518,7 @@ namespace KScript.Language.Tests
                         }
                         else
                         {
-                            events.Add(message);
+                            events.Writer.TryWrite(message);
                         }
                     }
                 }
@@ -509,9 +535,96 @@ namespace KScript.Language.Tests
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or TimeoutException)
                 {
                 }
+                toAdapter.Close();
                 await AdapterExit.WaitAsync(TimeSpan.FromSeconds(30));
-                toAdapter.Dispose();
-                fromAdapter.Dispose();
+                fromAdapter.Close();
+            }
+        }
+
+        /// <summary>
+        /// A one-way in-memory pipe: what goes into <see cref="Writer"/> comes out of <see cref="Reader"/>, and
+        /// <see cref="Close"/> ends the reader's stream. Reads wait without holding a thread.
+        /// </summary>
+        private sealed class MemoryPipe
+        {
+            private readonly Channel<byte[]> chunks = Channel.CreateUnbounded<byte[]>();
+
+            public MemoryPipe()
+            {
+                Reader = new ReadEnd(chunks.Reader);
+                Writer = new WriteEnd(chunks.Writer);
+            }
+
+            public Stream Reader { get; }
+            public Stream Writer { get; }
+
+            public void Close() => chunks.Writer.TryComplete();
+
+            private sealed class ReadEnd(ChannelReader<byte[]> source) : Stream
+            {
+                private byte[] current = Array.Empty<byte>();
+                private int offset;
+
+                public override bool CanRead => true;
+                public override bool CanSeek => false;
+                public override bool CanWrite => false;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override int Read(byte[] buffer, int start, int count) => ReadAsync(buffer.AsMemory(start, count)).AsTask().GetAwaiter().GetResult();
+
+                public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+                {
+                    while (offset == current.Length)
+                    {
+                        if (!await source.WaitToReadAsync(cancellationToken)) return 0;
+                        if (source.TryRead(out byte[] next)) (current, offset) = (next, 0);
+                    }
+                    int n = Math.Min(buffer.Length, current.Length - offset);
+                    current.AsMemory(offset, n).CopyTo(buffer);
+                    offset += n;
+                    return n;
+                }
+
+                public override Task<int> ReadAsync(byte[] buffer, int start, int count, CancellationToken cancellationToken) =>
+                    ReadAsync(buffer.AsMemory(start, count), cancellationToken).AsTask();
+
+                public override void Flush() { }
+                public override long Seek(long position, SeekOrigin origin) => throw new NotSupportedException();
+                public override void SetLength(long length) => throw new NotSupportedException();
+                public override void Write(byte[] buffer, int start, int count) => throw new NotSupportedException();
+            }
+
+            private sealed class WriteEnd(ChannelWriter<byte[]> target) : Stream
+            {
+                public override bool CanRead => false;
+                public override bool CanSeek => false;
+                public override bool CanWrite => true;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override void Write(byte[] buffer, int start, int count)
+                {
+                    if (count > 0 && !target.TryWrite(buffer.AsSpan(start, count).ToArray())) throw new IOException("The pipe is closed.");
+                }
+
+                public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+                {
+                    if (buffer.Length > 0 && !target.TryWrite(buffer.ToArray())) throw new IOException("The pipe is closed.");
+                    return ValueTask.CompletedTask;
+                }
+
+                public override Task WriteAsync(byte[] buffer, int start, int count, CancellationToken cancellationToken)
+                {
+                    Write(buffer, start, count);
+                    return Task.CompletedTask;
+                }
+
+                public override void Flush() { }
+                public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+                public override int Read(byte[] buffer, int start, int count) => throw new NotSupportedException();
+                public override long Seek(long position, SeekOrigin origin) => throw new NotSupportedException();
+                public override void SetLength(long length) => throw new NotSupportedException();
             }
         }
     }
