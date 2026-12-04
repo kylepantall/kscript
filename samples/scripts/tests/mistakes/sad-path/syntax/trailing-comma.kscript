@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:11: Nothing follows this comma. Remove it: a trailing comma only goes after the last item of a list written one per line.
+// expect fix: Remove the comma
+// expect run: Syntax: Nothing follows this comma. Remove it: a trailing comma only goes after the last item of a list written one per line.
+
+echo [1, 2,]

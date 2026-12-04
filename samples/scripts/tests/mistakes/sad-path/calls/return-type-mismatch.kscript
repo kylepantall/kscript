@@ -1,0 +1,5 @@
+// expect check: error KS5012 at 4:20: This value must be an int, but got the string 'abc'. (the function returns int)
+// expect run: Type: The result of label() must be an int, but got the string 'abc'.
+
+fn label(): int => 'abc'
+echo @label()

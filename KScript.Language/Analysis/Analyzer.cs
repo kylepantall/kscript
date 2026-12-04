@@ -972,7 +972,10 @@ namespace KScript.Language.Analysis
                     MarkupNode content = e.Children.FirstOrDefault(c => !(c is MarkupComment) && !(c is MarkupText t && t.IsWhitespace));
                     if (content != null)
                     {
-                        Report(content is MarkupElement ce ? ce.NameSpan : TrimmedSpan(((MarkupText)content).Content), DiagnosticSeverity.Error,
+                        // In a .kscript file the mistake is the { } itself, where the run reports it too.
+                        Report(IsCodeFile && ContentRules.OpeningBrace(source.Text, e) is int brace
+                                ? new TextSpan(brace, 1)
+                                : content is MarkupElement ce ? ce.NameSpan : TrimmedSpan(((MarkupText)content).Content), DiagnosticSeverity.Error,
                             DiagnosticCodes.StrayText, ContentRules.NoContent(e.Name));
                     }
                     break;
@@ -1263,7 +1266,8 @@ namespace KScript.Language.Analysis
             if (attr.Value == null) return;
             if (a.Required && !attr.ValueText.Contains('{') && !attr.ValueText.Contains('$') && NameList.Names(Quotes.TryUnquoteWhole(attr.ValueText.Trim(), out string inside) ? inside : attr.ValueText).Count == 0)
                 Report(attr.Value.SourceSpan.Length > 0 ? TrimmedSpan(attr.Value) : attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
-                    $"{attr.Name} needs at least one name: {attr.Name}: [name].");
+                    attr.Owner?.Name == "enum" && attr.Name == "values" ? EnumValues.Missing(attr.Owner.GetAttributeValue("name")?.Trim() ?? "Name")
+                        : $"{attr.Name} needs at least one name: {attr.Name}: [name].");
             // [owner, 'docxk']: names are bare, as in every list of names; quotes are for text (to: ['a.pdf']).
             // XML attribute values are text already, so only .kscript files are held to the bare spelling.
             if (IsCodeFile && a.Kind is not (AttributeKind.Template or AttributeKind.Path) && NameList.IsArray(attr.ValueText))
@@ -1402,10 +1406,7 @@ namespace KScript.Language.Analysis
                     ok = e.Parent == null;
                 if (!ok)
                 {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
-                        IsCode
-                            ? $"'{e.Name}' only works inside {KScript.Runtime.Values.OrList(info.MustBeInside.ToList())}."
-                            : $"<{e.Name}> must be inside {KScript.Runtime.Values.OrList(info.MustBeInside.Select(n => IsCode ? n : "<" + n + ">").ToList())}.");
+                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, ContentRules.MustBeInside(e.Name, info.MustBeInside.ToList()));
                 }
             }
 
@@ -1426,7 +1427,7 @@ namespace KScript.Language.Analysis
                 }
                 if (!inLoop)
                 {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<{e.Name}/> is only allowed inside a loop (<for> or <while>).");
+                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, ContentRules.OutsideLoop(e.Name));
                 }
             }
         }

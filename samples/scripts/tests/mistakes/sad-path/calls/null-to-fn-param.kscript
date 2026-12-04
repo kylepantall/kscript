@@ -1,0 +1,5 @@
+// expect check: error KS5005 at 5:19: The 'action' argument needs a function, but this value is null. Pass a function such as fn(item) => ..., or a function reference such as @handler.
+// expect run: Type: The 'action' argument of @run() must be a fn, but got null.
+
+fn run(action: fn) => $action()
+echo @run(action: null)

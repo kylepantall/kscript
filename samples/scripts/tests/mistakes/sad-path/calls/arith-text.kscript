@@ -1,0 +1,6 @@
+// expect check: warning KS5005 at 5:10: '-' needs a number here, but $name holds the text 'Joan'.
+// expect run: Type: '-' in '$name - 1' needs a number, but got the string 'Joan'.
+
+$name = 'Joan'
+$total = $name - 1
+echo $total

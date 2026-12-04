@@ -414,10 +414,19 @@ namespace KScript.Language.Analysis
         {
             HashSet<string> documented = TypesNamedInDocs();
             bool Used(Symbol s) => IsRead(s) || documented.Contains(s.Name);
+            HashSet<string> packages = new HashSet<string>(StringComparer.Ordinal);
             foreach (MarkupElement e in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "import")).ToList())
             {
                 if (e.GetAttribute("package")?.Value is DecodedText package)
                 {
+                    // import KScript.IO twice: the second brings nothing the first didn't.
+                    string name = package.Value.Trim();
+                    if (e.GetAttribute("as") == null && !packages.Add(name))
+                    {
+                        Report(TrimmedSpan(package), DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport,
+                            $"{name} is already imported above, so this import brings nothing new.", new[] { RemoveElementFix(e, "Remove the import") });
+                        continue;
+                    }
                     CheckPackageImport(e, package);
                     continue;
                 }

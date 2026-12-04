@@ -1,0 +1,9 @@
+// expect check: error KS3001 at 7:1: KScript writes for, not foreach: for item in $list { }
+// expect fix: Change to for
+// expect check: error KS4001 at 8:9: $x is not defined.
+// expect check: error KS1001 at 9:1: This } doesn't close anything.
+// expect run: Syntax: Put the next statement on a new line (or after ';').
+
+foreach x in [1, 2] {
+  echo $x
+}

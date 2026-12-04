@@ -27,7 +27,8 @@ public sealed class TypeConventionTests
 
     private static IEnumerable<string> Files(string folder, string pattern) =>
         Directory.EnumerateFiles(Path.Combine(Root, folder), pattern, SearchOption.AllDirectories)
-            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar))
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
+                && !f.Replace('\\', '/').Contains("/tests/mistakes/sad-path/", StringComparison.Ordinal))
             .OrderBy(f => f, StringComparer.Ordinal);
 
     private static string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');

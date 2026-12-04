@@ -1,0 +1,6 @@
+// expect check: warning KS5010 at 6:14: This map has no field 'nmae', so this reads as nothing. Did you mean name?
+// expect fix: Change to name
+// expect run: ok
+
+$person = { name: 'Joan', age: 82 }
+echo $person.nmae

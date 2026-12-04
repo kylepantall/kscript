@@ -1,0 +1,4 @@
+// expect check: warning KS5011 at 4:7: Unknown error type 'Oops'. Declare it with error Oops, or use a built-in one such as Validation, NotFound or IO.
+// expect run: Oops: bad
+
+throw Oops "bad"

@@ -53,20 +53,20 @@ while $n < 3 {
 // Branches
 $score = 80
 if $score >= 90 {
-  echo "A"
+  echo 'A'
 } elif $score >= 75 {
-  echo "B"
+  echo 'B'
 } else {
-  echo "C"
+  echo 'C'
 }
 $choice = 2
 match $choice {
   1 => @greet('settings')
   2, 3 => {
-    echo "Coming soon"
+    echo 'Coming soon'
   }
-  _ when $choice > 9 => echo "Out of range"
-  _ => echo "Unknown option"
+  _ when $choice > 9 => echo 'Out of range'
+  _ => echo 'Unknown option'
 }
 $label = match $choice { 1 => 'settings', 2 => 'exit', _ => '?' }
 echo $label
@@ -89,7 +89,7 @@ try {
 } catch err {
   echo "Failed: {$err.message} (line {$err.line})"
 } finally {
-  echo "done"
+  echo 'done'
 }
 $age = -1
 try {

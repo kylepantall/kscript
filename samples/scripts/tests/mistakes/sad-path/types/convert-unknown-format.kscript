@@ -1,0 +1,5 @@
+// expect check: error KS5009 at 5:26: 'jsn' isn't a valid from for ->convert(). Did you mean json? Use one of: json, yaml, csv, markdown, latex.
+// expect fix: Change to json
+// expect run: Argument: 'jsn' isn't a valid from for ->convert(). Did you mean json? Use json, yaml, csv, markdown or latex.
+
+echo '{}'->convert(from: jsn)

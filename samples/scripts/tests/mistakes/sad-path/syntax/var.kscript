@@ -1,0 +1,6 @@
+// expect check: error KS3002 at 5:1: Drop 'var': in a .kscript file, $x = 3 declares $x the first time and changes it after that.
+// expect fix: Remove 'var'
+// expect run: Syntax: Drop 'var': in a .kscript file, $x = 3 declares $x the first time and changes it after that.
+
+var $x = 1
+echo $x

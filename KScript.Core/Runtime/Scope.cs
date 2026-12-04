@@ -11,6 +11,8 @@ namespace KScript.Runtime
     {
         private readonly Dictionary<string, object> vars = new Dictionary<string, object>(StringComparer.Ordinal);
         private HashSet<string> constants;
+        // $count: int = 1 keeps its type: what a later $count = ... is converted to.
+        private Dictionary<string, string> types;
         private PatternLiteralScope inheritedPatterns;
         private PatternLiteralScope visiblePatterns;
 
@@ -77,7 +79,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>Declares (or redeclares) a variable in this scope.</summary>
-        public void Declare(string name, object value, bool isConst = false)
+        public void Declare(string name, object value, bool isConst = false) => Declare(name, value, isConst, type: null);
+
+        /// <summary>Declares a variable with the type it keeps (<c>$count: int = 1</c>): later assignments are converted to it.</summary>
+        public void Declare(string name, object value, bool isConst, string type)
         {
             lock (vars)
             {
@@ -85,6 +90,8 @@ namespace KScript.Runtime
                     throw new KScriptException($"${name} is const and can't be declared again.", ErrorTypes.Const);
                 SetValue(name, value);
                 if (isConst) (constants ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
+                if (type != null) (types ??= new Dictionary<string, string>(StringComparer.Ordinal))[name] = type;
+                else types?.Remove(name);
             }
         }
 
@@ -102,8 +109,22 @@ namespace KScript.Runtime
                 vars.Clear();
                 foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
                 constants = source.constants == null ? null : new HashSet<string>(source.constants, StringComparer.Ordinal);
+                types = source.types == null ? null : new Dictionary<string, string>(source.types, StringComparer.Ordinal);
                 visiblePatterns = null;
             }
+        }
+
+        /// <summary>The type a variable was declared with (<c>$count: int = 1</c> gives int), or null when it has none.</summary>
+        public string DeclaredType(string name)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                lock (s.vars)
+                {
+                    if (s.vars.ContainsKey(name)) return s.types != null && s.types.TryGetValue(name, out string type) ? type : null;
+                }
+            }
+            return null;
         }
 
         /// <summary>Updates an existing variable wherever it was declared.</summary>

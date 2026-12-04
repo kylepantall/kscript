@@ -1,0 +1,7 @@
+// expect check: error KS2001 at 6:6: .red needs a type here: nothing around it says what red belongs to. Write it in full, such as Color.red.
+// expect fix: Change to Color.red
+// expect run: ok
+
+enum Color { red, blue }
+$c = .red
+echo $c
