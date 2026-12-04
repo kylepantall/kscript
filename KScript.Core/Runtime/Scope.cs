@@ -95,6 +95,25 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// Swaps this scope's own variables for <paramref name="source"/>'s, consts included. A live component
+        /// runs render() again after an action and its page keeps reading the first run's scope, so the new
+        /// locals go there.
+        /// </summary>
+        internal void TakeVariables(Scope source)
+        {
+            if (ReferenceEquals(source, this)) return;
+            lock (vars)
+            lock (source.vars)
+            {
+                vars.Clear();
+                foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
+                constants = source.constants == null ? null : new HashSet<string>(source.constants, StringComparer.Ordinal);
+                types = source.types == null ? null : new Dictionary<string, string>(source.types, StringComparer.Ordinal);
+                visiblePatterns = null;
+            }
+        }
+
         /// <summary>The type a variable was declared with (<c>$count: int = 1</c> gives int), or null when it has none.</summary>
         public string DeclaredType(string name)
         {

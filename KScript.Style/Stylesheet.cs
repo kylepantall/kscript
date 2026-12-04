@@ -70,13 +70,14 @@ namespace KScript.Style
             bool Wrap() => open.Count == 0 || open.Peek();
             // Where the CSS is: inside a string ("..." or '...', which ends with its line at the latest) a < is
             // text, so content: "<b>" and an inline SVG in url("data:image/svg+xml,<svg ...>") stay as written.
+            // So is a < inside a /* comment */: "the m-<surface> class" is a note, not a tag.
             char quote = '\0';
             bool escaped = false;
             int comment = -1;
             int i = 0;
             while (i < source.Length)
             {
-                int tagEnd = source[i] == '<' && quote == '\0' ? TagEnd(source, i) : -1;
+                int tagEnd = source[i] == '<' && quote == '\0' && comment < 0 ? TagEnd(source, i) : -1;
                 if (tagEnd < 0)
                 {
                     char c = source[i];
