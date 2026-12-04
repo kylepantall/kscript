@@ -88,6 +88,24 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// Swaps this scope's own variables for <paramref name="source"/>'s, consts included. A live component
+        /// runs render() again after an action and its page keeps reading the first run's scope, so the new
+        /// locals go there.
+        /// </summary>
+        internal void TakeVariables(Scope source)
+        {
+            if (ReferenceEquals(source, this)) return;
+            lock (vars)
+            lock (source.vars)
+            {
+                vars.Clear();
+                foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
+                constants = source.constants == null ? null : new HashSet<string>(source.constants, StringComparer.Ordinal);
+                visiblePatterns = null;
+            }
+        }
+
         /// <summary>Updates an existing variable wherever it was declared.</summary>
         public void Assign(string name, object value)
         {
