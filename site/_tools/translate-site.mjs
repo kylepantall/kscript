@@ -15,6 +15,8 @@
 //   --out <dir>           where the <lang>/ copies go (default: --in)
 //   --langs <a,b>         language codes, as the site writes them in its addresses (pt-BR, zh-CN)
 //   --cache <file>        translations already made; read if it exists, written back with new ones
+//                         (one entry a line, sorted, so a change to it is a small diff)
+//   --cache-only          send nothing: use only the translations already in the cache
 //   --product <name>      the product, for the translator's instructions (KScript, Isolink)
 //   --keep <a,b>          words never to translate, besides the product name
 //   --json-script <spec>  a script holding `window.X = [...]`, and the keys to translate in each
@@ -23,9 +25,9 @@
 //   --lang-menu           put a language menu in each page's header (see LANG_MENU below)
 //   --parallel <n>        requests at a time, across all languages (default 12)
 //   --dry-run             count what would be sent; send nothing
-//   --model <id>          default claude-opus-5-5
+//   --model <id>          default claude-haiku-5-5
 //
-// Needs ANTHROPIC_API_KEY unless --dry-run. Without a key it prints a notice and exits 0, so a
+// Needs ANTHROPIC_API_KEY unless --dry-run or --cache-only. Without a key it prints a notice and exits 0, so a
 // site build without the secret still publishes its English pages.
 
 import { createHash } from 'node:crypto';
@@ -55,13 +57,28 @@ const CACHE = args.cache;
 const PRODUCT = args.product ?? 'the product';
 const KEEP = [PRODUCT, 'Orimovo', ...list(args.keep)];
 const SKIP = new Set(list(args.skip));
-const MODEL = args.model ?? 'claude-opus-5-5';
+const MODEL = args.model ?? 'claude-haiku-5-5';
+
+// What the run cost, printed at the end. Per million tokens: input, output.
+const PRICES = { 'claude-haiku-5-5': [0.1, 0.5] };
+const usage = { in: 0, out: 0 };
+function spent(u) {
+  usage.in += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  usage.out += u.output_tokens ?? 0;
+}
+process.on('exit', () => {
+  if (!usage.in) return;
+  const [i, o] = PRICES[MODEL] ?? [NaN, NaN];
+  const cost = (usage.in * i + usage.out * o) / 1e6;
+  console.log(`::notice::Claude (${MODEL}): ${usage.in} tokens in, ${usage.out} out${Number.isNaN(cost) ? '' : `, about $${cost.toFixed(2)}`}`);
+});
 const DRY = Boolean(args['dry-run']);
+const CACHE_ONLY = Boolean(args['cache-only']);
 if (!IN || LANGS.length === 0) {
   console.error('usage: translate-site.mjs --in <dir> --langs <a,b> [--cache <file>] [--out <dir>]');
   process.exit(2);
 }
-if (!DRY && !process.env.ANTHROPIC_API_KEY && !process.env.TRANSLATE_FAKE) {
+if (!DRY && !CACHE_ONLY && !process.env.ANTHROPIC_API_KEY && !process.env.TRANSLATE_FAKE) {
   console.log('::notice::No ANTHROPIC_API_KEY, so the pages are published in English only.');
   process.exit(0);
 }
@@ -201,6 +218,10 @@ const accept = (p, t) => {
 
 const key = (lang, kind, source) => createHash('sha256').update(`${lang}\0${kind}\0${source}`).digest('base64url').slice(0, 22);
 const cache = CACHE && fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
+const saveCache = (entries) => {
+  const lines = Object.keys(entries).sort().map((k) => `${JSON.stringify(k)}:${JSON.stringify(entries[k])}`);
+  fs.writeFileSync(CACHE, `{\n${lines.join(',\n')}\n}\n`);
+};
 const used = {};
 
 // ---- Asking Claude -----------------------------------------------------------------------------
@@ -222,7 +243,7 @@ let lastSave = Date.now();
 const saveSoon = () => {
   if (!CACHE || DRY || Date.now() - lastSave < 30000) return;
   lastSave = Date.now();
-  fs.writeFileSync(CACHE, JSON.stringify(cache));
+  saveCache(cache);
 };
 
 // At most PARALLEL requests at a time, across every language.
@@ -260,6 +281,7 @@ async function request(lang, pieces) {
     system: [{ type: 'text', text: system(lang), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: JSON.stringify(pieces.map((p) => ({ [p.kind]: p.kind === 'html' ? mask(p.source).masked : p.source }))) }],
   });
+  spent(response.usage);
   if (response.stop_reason !== 'end_turn') throw new Error(`stopped: ${response.stop_reason}`);
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   const out = JSON.parse(text).t;
@@ -280,7 +302,7 @@ async function translateAll(lang, pieces) {
   if (batch.length) batches.push(batch);
   const chars = missing.reduce((n, p) => n + sent(p), 0);
   console.log(`${lang}: ${pieces.length} pieces, ${pieces.length - missing.length} from the cache, ${missing.length} to translate (${chars} characters, ${batches.length} requests)`);
-  if (DRY) return;
+  if (DRY || CACHE_ONLY) return;
 
   let failed = 0;
   const keep = (p, t) => { cache[key(lang, p.kind, p.source)] = t; saveSoon(); };
@@ -379,7 +401,7 @@ if (jsonFile) {
   }
 }
 await Promise.all(LANGS.map((lang) => translateAll(lang, [...pieces.values()])));
-if (CACHE && !DRY) fs.writeFileSync(CACHE, JSON.stringify(cache));
+if (CACHE && !DRY && !CACHE_ONLY) saveCache(cache);
 
 if (!DRY) for (const lang of LANGS) {
   const base = path.join(OUT, lang);
@@ -417,4 +439,4 @@ if (!DRY && args['lang-menu']) for (const f of pages) {
 }
 
 // Only what this site still uses is kept, so the cache doesn't grow forever.
-if (!DRY && CACHE) fs.writeFileSync(CACHE, JSON.stringify(used));
+if (!DRY && !CACHE_ONLY && CACHE) saveCache(used);
