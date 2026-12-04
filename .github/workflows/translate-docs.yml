@@ -37,7 +37,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # No saved GITHUB_TOKEN: it would be sent instead of QUEUE_TOKEN when the branch is pushed.
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
 
@@ -64,6 +66,16 @@ jobs:
           node site/_tools/translate-site.mjs --in "docs-out/${TAG#v}" --langs "$langs" \
             --cache site/_docs/translations.json --product KScript --json-script assets/search.js:t,s,d \
             --parallel 24 --model claude-haiku-5-5
+
+      # Kept with the run, so a failure after this point never loses what was paid for.
+      - name: Keep the translations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: translations
+          path: site/_docs/translations.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Open a pull request with the new translations
         if: always()
