@@ -29,7 +29,6 @@ type GlassLogo extends Component {
       <img class="gl-layer ks-bs" src="{$art}-bs.webp" alt="" />
       <img class="gl-layer ks-gt" src="{$art}-chev.webp" alt="" />
       <img class="gl-layer ks-chev" src="{$art}-chev.webp" alt="" />
-      <img class="gl-layer gl-dots" src="{$art}-dots.webp" alt="" />
       <span class="gl-plane"><span class="ks-sq"></span><img
         class="ks-cur"
         src="/assets/art/k-caret.webp"
