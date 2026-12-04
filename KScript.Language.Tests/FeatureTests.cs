@@ -484,27 +484,48 @@ namespace KScript.Language.Tests
 
         #endregion
 
+        /// <summary>
+        /// Every editor feature at every offset of every sample. That is millions of calls, so the files are checked in
+        /// parallel, largest first so no big file is left running alone at the end: one at a time it took over four
+        /// minutes and held up the whole test run in CI. Each file has its own LanguageService, as each open file has in
+        /// the editor. A failure names the file and the offset.
+        /// </summary>
         [Fact]
         public void FeaturesNeverThrowAnywhereInTheSamples()
         {
             string dir = Path.Combine(AppContext.BaseDirectory, "samples");
-            foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            string[] files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+                .OrderByDescending(file => new FileInfo(file).Length)
+                .ToArray();
+            var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
+            Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, file =>
             {
                 string text = File.ReadAllText(file);
                 var service = new LanguageService(files: DiskFileSystem.Instance);
-                DocumentAnalysis a = service.Analyze(text, file);
-                for (int offset = 0; offset <= text.Length; offset++)
+                int offset = -1;
+                try
                 {
-                    service.GetCompletions(a, offset);
-                    service.GetHover(a, offset);
-                    service.GetSignatureHelp(a, offset);
-                    service.GetDefinition(a, offset);
-                    service.GetReferences(a, offset, true);
-                    service.PrepareRename(a, offset);
+                    DocumentAnalysis a = service.Analyze(text, file);
+                    for (offset = 0; offset <= text.Length; offset++)
+                    {
+                        service.GetCompletions(a, offset);
+                        service.GetHover(a, offset);
+                        service.GetSignatureHelp(a, offset);
+                        service.GetDefinition(a, offset);
+                        service.GetReferences(a, offset, true);
+                        service.PrepareRename(a, offset);
+                    }
+                    offset = -1;
+                    service.GetOutline(a);
+                    service.GetSemanticTokens(a);
                 }
-                service.GetOutline(a);
-                service.GetSemanticTokens(a);
-            }
+                catch (Exception e)
+                {
+                    string where = offset >= 0 ? $" at offset {offset}" : "";
+                    failures.Add($"{Path.GetRelativePath(dir, file)}{where}: {e}");
+                }
+            });
+            Assert.Empty(failures);
         }
 
         [Fact]
