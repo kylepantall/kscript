@@ -264,6 +264,22 @@ namespace KScript.Auth
                 KType.List, c => Provider(c).DataExports(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
                     ?? throw new KScriptException("@oidc_data_exports() needs the user, a map with its fields.", ErrorTypes.Argument))),
                 "<let name=\"apps\" value=\"@oidc_data_exports(@user())\" />");
+            p.Command("openid_start", "return_to?: string, params?: map",
+                "Starts signing someone in with another site's account (http.auth.sign_in_with): keeps a fresh state, nonce and PKCE verifier in the session, and gives the provider's address to redirect the browser to. return_to is where @openid_finish() sends them back to (a path on this site; anything else is /); params adds to the provider's query, such as { ui_locales: 'fr' }.",
+                KType.String, c => OpenIdClient.For(App(c)).Start(Need(c), AuthApp.Text(c.Arg(0, "return_to")), c.Arg(1, "params") as Dictionary<string, object>),
+                "<return value=\"@redirect(@openid_start($query.return_to))\" />");
+            p.Command("openid_finish", "",
+                "Finishes signing in with another site's account, on the redirect_uri route: checks the state, swaps the code for an ID token and checks its signature, issuer, audience, times and nonce. Gives status (signed_in, declined, expired or failed), sub, name, email and claims (signed_in only), error (what went wrong) and return_to (the path @openid_start() was given). It doesn't sign anyone in: find or add your user by sub, then @login() them.",
+                KType.Map, c => OpenIdClient.For(App(c)).Finish(Need(c)),
+                "<let name=\"result\" value=\"@openid_finish()\" />");
+            p.Command("openid_logout_url", "id_token?: string",
+                "The other site's sign-out address, to redirect to after @logout() so the person is signed out there too, coming back to logout_redirect_uri. Null when the provider has none.",
+                KType.String, c => OpenIdClient.For(App(c)).LogoutUrl(AuthApp.Text(c.Arg(0, "id_token"))),
+                "<return value=\"@redirect(@openid_logout_url() ?? '/')\" />");
+            p.Command("openid_notice", "body: string",
+                "Checks a signed notice (a security event token, application/secevent+jwt) the sign-in provider posted, such as when an account there is deleted. Gives event (purged, with sub, the account that is gone; or verification, the provider's dry run) and error null; or error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description, to answer 400 with.",
+                KType.Map, c => OpenIdClient.For(App(c)).Notice(AuthApp.Text(c.Arg(0, "body"))),
+                "<let name=\"notice\" value=\"@openid_notice($body)\" />");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");
