@@ -132,6 +132,31 @@
     "cta": {
       "title": "Escreva seu primeiro script em dez minutos",
       "start": "Primeiros passos"
+    },
+    "surfaces": {
+      "kicker": "Componentes",
+      "title": "Um componente. Todas as telas.",
+      "body": "Escreva um componente uma vez, com um render para cada lugar onde ele pode ser desenhado. O mesmo cartão aparece numa página web, num app de desktop, no terminal e num documento impresso.",
+      "link": "Componentes",
+      "tabs": "Onde o cartão é desenhado",
+      "tab_web": "Página web",
+      "tab_app": "App de desktop",
+      "tab_term": "Terminal",
+      "tab_doc": "Documento",
+      "play": "Reproduzir",
+      "pause": "Pausar",
+      "tag": "Café da manhã",
+      "recipe": "Panquecas",
+      "serves": "Serve 4",
+      "method": "Modo de preparo",
+      "book": "Receitas",
+      "step_1": "Bata farinha, ovos e leite",
+      "step_2": "Deixe a massa descansar por 10 minutos",
+      "step_3": "Frite numa frigideira quente com manteiga",
+      "run": "Executar",
+      "component": "componente",
+      "type": "tipo",
+      "typo": "{typo} não está definido. Você quis dizer {name}?"
     }
   },
   "download": {

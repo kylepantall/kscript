@@ -132,6 +132,31 @@
     "cta": {
       "title": "Escribe tu primer script en diez minutos",
       "start": "Primeros pasos"
+    },
+    "surfaces": {
+      "kicker": "Componentes",
+      "title": "Un componente. Todas las pantallas.",
+      "body": "Escribe un componente una vez, con un render para cada lugar donde puede dibujarse. La misma tarjeta aparece en una página web, en una app de escritorio, en la terminal y en un documento impreso.",
+      "link": "Componentes",
+      "tabs": "Dónde se dibuja la tarjeta",
+      "tab_web": "Página web",
+      "tab_app": "App de escritorio",
+      "tab_term": "Terminal",
+      "tab_doc": "Documento",
+      "play": "Reproducir",
+      "pause": "Pausa",
+      "tag": "Desayuno",
+      "recipe": "Tortitas",
+      "serves": "Para 4",
+      "method": "Preparación",
+      "book": "Recetas",
+      "step_1": "Bate harina, huevos y leche",
+      "step_2": "Deja reposar la masa 10 minutos",
+      "step_3": "Fríe en una sartén caliente con mantequilla",
+      "run": "Ejecutar",
+      "component": "componente",
+      "type": "tipo",
+      "typo": "{typo} no está definido. ¿Quisiste decir {name}?"
     }
   },
   "download": {
