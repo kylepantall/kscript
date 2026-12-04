@@ -13,7 +13,8 @@
     "docs": "Doku",
     "download": "Download",
     "releases": "Versionen",
-    "install": "Installieren"
+    "install": "Installieren",
+    "menu": "Menü"
   },
   "footer": {
     "label": "Fußzeile",

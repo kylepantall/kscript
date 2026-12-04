@@ -13,7 +13,8 @@
     "docs": "ドキュメント",
     "download": "ダウンロード",
     "releases": "リリース",
-    "install": "インストール"
+    "install": "インストール",
+    "menu": "メニュー"
   },
   "footer": {
     "label": "フッター",
