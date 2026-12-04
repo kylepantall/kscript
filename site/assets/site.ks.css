@@ -472,10 +472,25 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .run-btn svg { width: 9px; height: 9px; fill: currentColor; }
 .run-editor { position: relative; padding: 14px 18px; min-height: calc(3 * 1.65em + 28px); font: min(13px, (100cqi - 40px) / 31) / 1.65 var(--mono); color: {$palette.code.ink}; }
 .run .ln { display: block; box-sizing: content-box; width: 0; overflow: hidden; white-space: pre; font: inherit; border-right: 2px solid transparent; }
-.m-web .call-web .ln, .m-app .call-app .ln, .m-term .call-term .ln, .m-doc .call-doc .ln { animation: type-to-split calc(var(--split) * 26ms) steps(var(--split), end) var(--at) both, type-rest calc(var(--rest) * 26ms) steps(var(--rest), end) var(--resume) forwards, caret calc(var(--end) - var(--at)) var(--at); }
-.m-web .call-web .ln:last-of-type, .m-app .call-app .ln:last-of-type, .m-term .call-term .ln:last-of-type, .m-doc .call-doc .ln:last-of-type { animation: type-to-split calc(var(--split) * 26ms) steps(var(--split), end) var(--at) both, type-rest calc(var(--rest) * 26ms) steps(var(--rest), end) var(--resume) forwards, caret calc(var(--end) - var(--at)) var(--at), blink 1s step-end var(--end) infinite; }
-@keyframes type-to-split { from { width: 0; } to { width: calc(var(--split) * 1ch); } }
-@keyframes type-rest { from { width: calc(var(--split) * 1ch); } to { width: calc(var(--chars) * 1ch); } }
+.m-web .call-web .ln, .m-app .call-app .ln, .m-term .call-term .ln, .m-doc .call-doc .ln { animation: type-1 calc(var(--split) * 26ms) steps(var(--s1), end) var(--at) both, type-2 calc((var(--mid) - var(--split)) * 26ms) steps(var(--s2), end) var(--resume) forwards, type-3 calc((var(--chars) - var(--mid)) * 26ms) steps(var(--s3), end) var(--back) forwards, caret calc(var(--resume) + (var(--mid) - var(--split)) * 26ms - var(--at)) var(--at), caret calc(var(--end) - var(--back)) var(--back); }
+.m-web .call-web .ln:last-of-type, .m-app .call-app .ln:last-of-type, .m-term .call-term .ln:last-of-type, .m-doc .call-doc .ln:last-of-type { animation: type-1 calc(var(--split) * 26ms) steps(var(--s1), end) var(--at) both, type-2 calc((var(--mid) - var(--split)) * 26ms) steps(var(--s2), end) var(--resume) forwards, type-3 calc((var(--chars) - var(--mid)) * 26ms) steps(var(--s3), end) var(--back) forwards, caret calc(var(--resume) + (var(--mid) - var(--split)) * 26ms - var(--at)) var(--at), caret calc(var(--end) - var(--back)) var(--back), blink 1s step-end var(--end) infinite; }
+@keyframes type-1 { from { width: 0; } to { width: calc(var(--split) * 1ch); } }
+@keyframes type-2 { from { width: calc(var(--split) * 1ch); } to { width: calc(var(--mid) * 1ch); } }
+@keyframes type-3 { from { width: calc(var(--mid) * 1ch); } to { width: calc(var(--chars) * 1ch); } }
+/* The typo: three wrong letters after $panca, the checker underlines $pancaeks and says what it
+   meant, then the letters are deleted and the line goes on. Times count from --at (1950ms in all). */
+.run .typo { position: absolute; z-index: 2; left: calc(18px + var(--column) * 1ch); top: calc(14px + var(--row) * 1.65em); height: 1.65em; pointer-events: none; }
+.typo-text { display: inline-block; width: 0; overflow: hidden; white-space: pre; vertical-align: top; color: {$palette.code.var}; box-sizing: content-box; border-right: 2px solid transparent; }
+.typo-line { position: absolute; left: calc((var(--start) - var(--column)) * 1ch); bottom: -2px; width: 9ch; height: 4px; opacity: 0; background: radial-gradient(circle at 50% 100%, transparent 1.4px, var(--coral) 1.6px, var(--coral) 2.2px, transparent 2.4px) 0 0 / 6px 4px repeat-x; }
+.run .typo-tip { --wide: min(320px, 100% - 36px); position: absolute; z-index: 3; left: clamp(18px, 18px + var(--start) * 1ch, 100% - 18px - var(--wide)); bottom: calc(100% - 14px - var(--row) * 1.65em + 6px); width: var(--wide); box-sizing: border-box; padding: 7px 10px; border-radius: 8px; background: #2A1430; box-shadow: 0 0 0 1px rgba(255, 111, 89, 0.55), 0 12px 24px -10px rgba(0, 0, 0, 0.7); color: var(--ink); opacity: 0; pointer-events: none; }
+.run .typo-tip span { display: block; font: 600 12px/1.4 var(--font); }
+.run .typo-tip.tip-below { bottom: auto; top: calc(14px + (var(--row) + 1) * 1.65em + 8px); }
+.typo-tip span::before { content: '\2715'; margin-right: 6px; color: var(--coral); }
+.m-web .call-web .typo-text, .m-app .call-app .typo-text, .m-term .call-term .typo-text, .m-doc .call-doc .typo-text { animation: typo-type 270ms steps(3, end) var(--at) forwards, caret 1700ms var(--at), typo-erase 210ms steps(3, end) calc(var(--at) + 1700ms) forwards; }
+.m-web .call-web .typo-line, .m-app .call-app .typo-line, .m-term .call-term .typo-line, .m-doc .call-doc .typo-line, .m-web .call-web .typo-tip, .m-app .call-app .typo-tip, .m-term .call-term .typo-tip, .m-doc .call-doc .typo-tip { animation: typo-show 1200ms calc(var(--at) + 500ms); }
+@keyframes typo-type { from { width: 0; } to { width: 3ch; } }
+@keyframes typo-erase { from { width: 3ch; } to { width: 0; } }
+@keyframes typo-show { 0% { opacity: 0; transform: translateY(-3px); } 12%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes caret { from, to { border-right-color: var(--mint); } }
 @keyframes blink { 0% { border-right-color: var(--mint); } 50% { border-right-color: transparent; } }
 .run .pop { position: absolute; z-index: 2; left: calc(18px + var(--column) * 1ch); top: calc(14px + (var(--row) + 1) * 1.65em); display: grid; min-width: 200px; padding: 4px; border-radius: 8px; background: #141A3A; box-shadow: 0 0 0 1px var(--rim-2), 0 16px 30px -10px rgba(0, 0, 0, 0.7); opacity: 0; pointer-events: none; }

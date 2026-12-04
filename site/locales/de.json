@@ -155,7 +155,8 @@
       "step_3": "In einer heißen, gebutterten Pfanne backen",
       "run": "Ausführen",
       "component": "Komponente",
-      "type": "Typ"
+      "type": "Typ",
+      "typo": "{typo} ist nicht definiert. Meintest du {name}?"
     }
   },
   "download": {

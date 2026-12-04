@@ -155,7 +155,8 @@
       "step_3": "Cuire dans une poêle chaude beurrée",
       "run": "Exécuter",
       "component": "composant",
-      "type": "type"
+      "type": "type",
+      "typo": "{typo} n'est pas défini. Vouliez-vous dire {name} ?"
     }
   },
   "download": {

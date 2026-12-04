@@ -155,7 +155,8 @@
       "step_3": "Fríe en una sartén caliente con mantequilla",
       "run": "Ejecutar",
       "component": "componente",
-      "type": "tipo"
+      "type": "tipo",
+      "typo": "{typo} no está definido. ¿Quisiste decir {name}?"
     }
   },
   "download": {

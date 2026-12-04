@@ -155,7 +155,8 @@
       "step_3": "在抹了黄油的热锅中煎熟",
       "run": "运行",
       "component": "组件",
-      "type": "类型"
+      "type": "类型",
+      "typo": "{typo} 未定义。你是想用 {name} 吗?"
     }
   },
   "download": {

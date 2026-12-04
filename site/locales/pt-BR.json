@@ -155,7 +155,8 @@
       "step_3": "Frite numa frigideira quente com manteiga",
       "run": "Executar",
       "component": "componente",
-      "type": "tipo"
+      "type": "tipo",
+      "typo": "{typo} não está definido. Você quis dizer {name}?"
     }
   },
   "download": {

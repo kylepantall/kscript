@@ -155,7 +155,8 @@
       "step_3": "Fry in a hot buttered pan",
       "run": "Run",
       "component": "component",
-      "type": "type"
+      "type": "type",
+      "typo": "{typo} isn't defined. Did you mean {name}?"
     }
   },
   "download": {
