@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace KScript.Pages
 {
@@ -58,5 +59,26 @@ namespace KScript.Pages
 
         /// <summary>True for an address whose scheme runs code (<see cref="KScript.Runtime.UrlSafety.RunsCode"/>).</summary>
         public static bool RunsCode(string url) => KScript.Runtime.UrlSafety.RunsCode(url);
+
+        /// <summary>CSS that loads or runs something: a value holding one of these could fetch from another site or, in old browsers, run script.</summary>
+        private static readonly string[] CssLoaders = { "url(", "image-set(", "expression(", "javascript:", "vbscript:", "@import", "behavior", "-moz-binding", "src(" };
+
+        /// <summary>
+        /// True when a value may go into a style attribute between the page's own CSS: no character that ends the
+        /// declaration or starts another (; { } quotes, a comment, an escape) and nothing that loads or runs anything.
+        /// </summary>
+        public static bool IsSafeCssValue(string value) =>
+            value.IndexOfAny(new[] { ';', '{', '}', '\\', '"', '\'', '<', '>', '\n', '\r' }) < 0 && !value.Contains("/*", StringComparison.Ordinal) && !LoadsSomething(value);
+
+        /// <summary>
+        /// True when a whole style the page worked out (style="{ $css }") loads or runs something. Escapes count too,
+        /// since CSS reads u\72l( as url(.
+        /// </summary>
+        public static bool LoadsSomething(string css)
+        {
+            if (css.IndexOf('\\') >= 0 || css.IndexOf('<') >= 0) return true;
+            string squeezed = new string(css.Where(c => !char.IsWhiteSpace(c)).ToArray()).Replace("/**/", string.Empty);
+            return CssLoaders.Any(loader => squeezed.Contains(loader, StringComparison.OrdinalIgnoreCase));
+        }
     }
 }

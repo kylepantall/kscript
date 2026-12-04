@@ -216,6 +216,7 @@ namespace KScript.Pages
                 if (a.Value.IndexOf('{') >= 0 && AttributeSafety.IsCodeAttribute(a.SourceName ?? a.Name))
                     throw AttributeSafety.CodeAttributeError(a.SourceName ?? a.Name);
                 bool urlFromValue = AttributeSafety.IsUrlAttribute(a.SourceName ?? a.Name) && AttributeSafety.ValueStartsUrl(a.Value);
+                bool style = string.Equals(a.SourceName ?? a.Name, "style", StringComparison.OrdinalIgnoreCase);
 
                 if (TryWholeExpression(a.Value, out string expr, out bool raw))
                 {
@@ -225,11 +226,17 @@ namespace KScript.Pages
                     string s = Values.ToStr(v);
                     // {! } is the page's word that the value is safe as written, addresses included.
                     if (urlFromValue && !raw) s = AttributeSafety.SafeUrl(s);
+                    // A style worked out whole is the page's own CSS, but it still can't load or run anything; {! } can.
+                    if (style && !raw && AttributeSafety.LoadsSomething(s)) continue;
                     sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(raw ? s.Replace("\"", "&quot;") : Values.HtmlEscape(s)).Append('"');
                     continue;
                 }
 
-                string value = Interpolate(a.Value, scope, state, EscapeMode.Html);
+                // A value between the page's own CSS (color: { $colour }) can't end the declaration and start its own,
+                // or load anything: one that tries is left out.
+                string value = style
+                    ? state.Ctx.Runtime.Interpolate(a.Value, scope, state.Module, part => AttributeSafety.IsSafeCssValue(part) ? Values.HtmlEscape(part) : string.Empty)
+                    : Interpolate(a.Value, scope, state, EscapeMode.Html);
                 if (urlFromValue) value = AttributeSafety.SafeUrl(value);
                 sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(value.Replace("\"", "&quot;")).Append('"');
             }

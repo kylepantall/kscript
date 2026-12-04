@@ -73,7 +73,13 @@ An event handler such as `onclick`, and an iframe's `srcdoc`, can't hold `{ }` v
 <button data-id="{$note.id}" onclick="remove(this.dataset.id)">Remove</button>
 ```
 
-`{! value }` is your word that a value is safe as written, so it skips the address check too.
+A value in a `style` can set a value, not write CSS of its own. If it holds `;`, `{`, `}`, quotes, a comment or an escape, or loads something with `url(`, it is left out, so `color: { $colour }` can't become `color: red; background: url(https://evil.example/track)`. Numbers, colours, `rgb(...)`, `calc(...)` and `var(...)` are kept. A whole style the page works out, `style="{ $css }"`, may hold several declarations but is left out if it loads anything:
+
+```html
+<div style="color: {$theme.accent}; width: {$percent}%">…</div>   <!--- a value that tries to add CSS is left out --->
+```
+
+`{! value }` is your word that a value is safe as written, so it skips the address and style checks too.
 
 Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
@@ -258,7 +264,7 @@ A status is from 100 to 999, and header values are plain ASCII without line brea
 
 The file a URL serves comes from its path. `/people` serves `people.html`, `people.md` or `people/index.html`. A folder or file name in brackets matches any value, so `/people/42` can match `people/[id].html`, where the value is `$request.params.id`.
 
-Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. Nor is what a project is built and run with: `Dockerfile`, `Makefile`, `package.json`, `package-lock.json`, `node_modules`, `README.md`, databases (`.sqlite`, `.sqlite3`, `.db`) and `.log` files. A file of one of those kinds that is meant to be downloaded goes in the public folder (`serve.public`), which is served as it is. An address with a backslash or an empty part (`/\example.com`, `//example.com`) names no page and no route, because browsers read those as another site's address. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
+Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. Nor is what a project is built and run with: `Dockerfile`, `Makefile`, `package.json`, `package-lock.json`, `node_modules`, `README.md`, databases (`.sqlite`, `.sqlite3`, `.db`) and `.log` files. A file of one of those kinds that is meant to be downloaded goes in the public folder (`serve.public`), which is served as it is. An address with a backslash or an empty part (`/\example.com`, `//example.com`) names no page and no route, because browsers read those as another site's address. A symbolic link is followed to where it really leads: a link inside the site folder to a file or folder outside it, or to one of the parts above, is not served, and pages and routes can't read or write through it either. A link to another part of the site works as usual. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
 
 Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
 
