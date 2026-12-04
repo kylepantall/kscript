@@ -121,6 +121,12 @@ namespace KScript.Language.Analysis
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
                     NoteConversionPackages(m, receiver);
+                    if (m.Name == "call" && receiver.Type == KType.Fn && receiver.Arity >= 0 && m.Arguments.All(a => a.Name == null) && m.Arguments.Count > receiver.Arity)
+                    {
+                        // $f->call(1, 2) for fn(a) => ...: the run stops, because the 2 has nowhere to go.
+                        Report(region.Source.ToSource(m.Arguments[receiver.Arity].Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                            KScript.Runtime.Lambda.TooManyArguments("This fn", receiver.Arity, m.Arguments.Count));
+                    }
                     CheckPrivate(receiver, m.Name, method: true, region.Source.ToSource(m.NameSpan), region);
                     if (m.Name == "sql" && receiver.Type == KType.Database)
                     {
@@ -1259,7 +1265,7 @@ namespace KScript.Language.Analysis
             {
                 TextSpan wordSpan = region.Source.ToSource(member.NameSpan);
                 Report(wordSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
-                    $"{owner.Name} has no '{member.Name}'. Use one of: {string.Join(", ", words)}.", SuggestFix(wordSpan, member.Name, words, n => n));
+                    KScript.Runtime.EnumType.NoMember(owner.Name, member.Name, words), SuggestFix(wordSpan, member.Name, words, n => n));
                 return;
             }
             TypeShape target = Infer(member.Target, region);
