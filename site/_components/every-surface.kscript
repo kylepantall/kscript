@@ -3,8 +3,8 @@ import KScript.Web
 
 /// The homepage's components section: one recipe card morphing between a web
 /// page, a desktop app, the terminal and a document, with the render that
-/// draws each one sliding into the code window beside it. The tour plays with
-/// CSS alone; picking a tab stops it on that surface, and Play starts it again.
+/// draws each one opening out of a list beside it. A tick moves the tour on
+/// every 4 seconds; picking a row stops it there, and Play starts it again.
 type EverySurface extends Component {
   surface: string = 'web'
   auto: bool = true
@@ -12,25 +12,28 @@ type EverySurface extends Component {
 
   fn render() {
     $surfaces = ['web', 'app', 'term', 'doc']
-    // Cut at blank lines, so the renders can take turns in the window.
+    // Cut at blank lines: one block per render.
     $blocks = @read_text('_examples/recipe-card.kscript')->blocks()
     $blocks = $blocks->replace_at(
       $blocks->count() - 1,
       $blocks->last()->trim('}', end)->trim(end)
     )
     $is_render = fn(block) => $block->trim()->starts_with('fn render')
-    $head = $blocks
-      ->take_while(fn(block) => not $is_render($block))
-      ->map(fn(block) => $block->highlight(lang: 'kscript'))
     $parts = $blocks->skip_while(fn(block) => not $is_render($block))
     $renders = $parts->map(fn(block) => $block->highlight(lang: 'kscript'))
-    // The window grows and shrinks to each render's height, in lines.
-    $lines = $parts->map(->lines()->count())
-    $longest = $lines->max()
-    $heights = $lines
-      ->map(fn(count, n) => "--h{$n}: {$count}; ")
-      ->join('')
-    $heights = "{$heights}--hmax: {$longest}"
+    // A folded row shows the render's first line: fn render(window) {
+    $signatures = $parts
+      ->map(fn(part) =>
+        $part->lines()->first()->trim()->highlight(lang: 'kscript'))
+    // Each render's line numbers in the file, for the editor's gutter.
+    $file_lines = @read_text('_examples/recipe-card.kscript')->lines()
+    $starts = $parts->map(fn(part) =>
+      $file_lines->index_of($part->lines()->first()) + 1)
+    $gutters = $parts
+      ->map(fn(part, n) =>
+        ($starts[$n]..=$starts[$n] + $part->lines()->count() - 1))
+    // The list keeps room for the longest render, so nothing below it moves.
+    $longest = $parts->map(->lines()->count())->max()
     // How each place draws the card: a tag on a page, a statement elsewhere.
     $calls = @read_text('_examples/recipe-card-calls.txt')
       ->trim(end)
@@ -42,35 +45,52 @@ type EverySurface extends Component {
       @t('home.surfaces.step_3')
     ]
     return ```html
-    <div class="morph {$auto ? 'is-auto' : ''} m-{$surface}">
-      <div
-        class="morph-tabs"
-        role="tablist"
-        aria-label="{@t('home.surfaces.tabs')}">
-        <button
-          @each($surfaces, as: s, at: n)
-          type="button"
-          role="tab"
-          class="tab {$s == $surface ? 'is-on' : ''}"
-          style="--n: {$n}"
-          aria-selected="{$s == $surface and not $auto ? 'true' : 'false'}"
-          @on-click(set: $surface, to: $s, set: $auto, to: false)>{@t("home.surfaces.tab_{$s}")}</button>
-        <button type="button" class="tab tab-play" @on-click(toggle: $auto)>{$auto ? @t('home.surfaces.pause') : @t('home.surfaces.play')}</button>
-      </div>
+    <div class="morph m-{$surface}">
       <div class="morph-grid">
-        <figure class="window morph-code" style="{$heights}">
-          <figcaption class="window-bar">
-            <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="window-title">recipe-card.kscript</span>
-          </figcaption>
-          <div class="window-code">
-            <pre><code><span @each($head, as: block) class="head">{! $block }</span><span class="reel"><span @each($renders, as: part, at: n) class="blk blk-{$surfaces[$n]}" style="--n: {$n}">{! $part }</span></span><span class="head">}</span></code></pre>
+        <div class="morph-list" style="--hmax: {$longest}">
+          <span
+            @if($auto)
+            @on-tick(set: $surface, to: $surfaces[($surfaces->index_of($surface) + 1) % 4])
+            every="4s"
+            hidden></span>
+          <div class="morph-top">
+            <button type="button" class="tab tab-play" @on-click(toggle: $auto)>{$auto ? @t('home.surfaces.pause') : @t('home.surfaces.play')}</button>
           </div>
-        </figure>
+          <div role="tablist" aria-label="{@t('home.surfaces.tabs')}">
+            <div
+              @each($surfaces, as: s, at: n)
+              class="item item-{$s}">
+              <button
+                type="button"
+                role="tab"
+                class="item-head"
+                aria-selected="{$s == $surface ? 'true' : 'false'}"
+                @on-click(set: $surface, to: $s, set: $auto, to: false)>
+                <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="item-name">{@t("home.surfaces.tab_{$s}")}</span>
+                <span class="item-file">recipe-card.kscript</span>
+                <code class="item-sig">{! $signatures[$n] }</code>
+              </button>
+              <div class="item-fold">
+                <div class="item-window">
+                  <div class="ide-code">
+                    <pre class="ide-gutter" aria-hidden="true"><span @each($gutters[$n], as: line)>{$line}</span></pre>
+                    <pre><code>{! $renders[$n] }</code></pre>
+                  </div>
+                  <div class="ide-status">
+                    <span>KScript</span>
+                    <span>Ln {$starts[$n]}</span>
+                    <span>UTF-8</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="morph-side">
           <div class="morph-stage" aria-hidden="true">
             <div class="frame">
-              <div class="face face-web" style="--n: 0">
+              <div class="face face-web">
                 <span class="pill">{@t('home.surfaces.tag')}</span>
                 <h3>{@t('home.surfaces.recipe')}</h3>
                 <p>{@t('home.surfaces.serves')}</p>
@@ -79,7 +99,7 @@ type EverySurface extends Component {
                   <li @each($steps, as: step)>{$step}</li>
                 </ol>
               </div>
-              <div class="face face-app" style="--n: 1">
+              <div class="face face-app">
                 <div class="face-bar"><i></i><i></i><i></i><span>{@t('home.surfaces.book')}</span></div>
                 <div class="face-body">
                   <strong>{@t('home.surfaces.recipe')}</strong>
@@ -87,12 +107,12 @@ type EverySurface extends Component {
                   <p @each($steps, as: step)>{$step}</p>
                 </div>
               </div>
-              <div class="face face-term" style="--n: 2">
+              <div class="face face-term">
                 <p><b>$</b> kscript print.kscript</p>
                 <p>{@t('home.surfaces.recipe')}, {@t('home.surfaces.serves')->lower()}</p>
                 <p @each($steps, as: step) class="step">- {$step}</p>
               </div>
-              <div class="face face-doc" style="--n: 3">
+              <div class="face face-doc">
                 <small>{@t('home.surfaces.book')}</small>
                 <h3>1  {@t('home.surfaces.recipe')}</h3>
                 <p>{@t('home.surfaces.serves')}</p>
@@ -101,7 +121,7 @@ type EverySurface extends Component {
               </div>
             </div>
           </div>
-          <pre class="morph-calls"><code @each($calls, as: call, at: n) class="call call-{$surfaces[$n]}" style="--n: {$n}">{! $call }</code></pre>
+          <pre class="morph-calls"><code @each($calls, as: call, at: n) class="call call-{$surfaces[$n]}">{! $call }</code></pre>
         </div>
       </div>
     </div>

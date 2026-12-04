@@ -400,8 +400,9 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 
 /* Components: one recipe card morphing between a web page, a desktop app, the
    terminal and a document, with the render that draws it lit up in the code.
-   .is-auto plays the tour with CSS alone: every part with --n (0 to 3) is lit
-   for its quarter of a 16s loop. Without it, m-web, m-app, m-term or m-doc holds one. */
+   m-web, m-app, m-term or m-doc picks the surface; the open row's IDE window shows its
+   render and the other rows fold to one line. Play ticks the surface on the server every
+   4s, so a click and a tour step both run the same transitions. */
 .surfaces-head { position: relative; margin-bottom: 28px; min-height: 260px; }
 .surfaces-art { position: absolute; right: 2%; top: 50%; width: min(400px, 34%); transform: translateY(-50%); pointer-events: none; }
 .surfaces-art img { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 40px rgba(20, 10, 70, 0.7)); }
@@ -410,34 +411,52 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .surfaces-art { position: static; display: block; width: 220px; margin: 18px auto 0; transform: none; }
 }
 .surfaces .kicker { color: var(--mint); }
-.morph { --tour: 16s; display: grid; gap: 22px; }
-.morph-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
-.morph .tab { font: 800 15px/1 var(--font); color: var(--ink-2); background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; padding: 0 18px; min-height: 44px; cursor: pointer; transition: background 0.3s, color 0.3s; }
-.morph .tab:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rim-2); }
-.morph .tab.is-on, .morph.is-auto .tab.is-lit { color: var(--night); background: var(--mint); }
-.morph .tab-play { margin-left: auto; }
+.morph { display: grid; gap: 22px; }
+.morph .tab-play { font: 800 15px/1 var(--font); color: var(--ink-2); background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; padding: 0 18px; min-height: 44px; cursor: pointer; transition: background 0.3s, color 0.3s; }
+.morph .tab-play:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rim-2); }
 .morph-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: clamp(22px, 3vw, 36px); align-items: start; }
-.morph-code .window-code pre { font-size: 13px; line-height: 1.65; }
-.morph-code .head { display: block; margin-bottom: 1.65em; }
-.morph-code .head:last-child { margin-bottom: 0; }
-/* The renders take turns: one at a time slides in, and the window grows or shrinks to its lines.
-   The page keeps room for the longest render, so nothing below moves; only the window's frame
-   (drawn behind it) and its closing brace follow --lines. */
-@property --lines { syntax: '<number>'; inherits: true; initial-value: 0; }
-.morph-code { --line: calc(13px * 1.65); --lines: var(--h0); --cut: calc((var(--hmax) - var(--lines)) * var(--line)); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible; isolation: isolate; transition: --lines 0.6s cubic-bezier(0.6, 0, 0.2, 1); }
-.morph-code::before { content: ''; position: absolute; inset: 0 0 var(--cut); z-index: -1; border-radius: 20px; background: linear-gradient(165deg, rgba(76, 60, 200, 0.32), rgba(20, 26, 80, 0.55) 45%, rgba(10, 18, 52, 0.75)); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px var(--rim-2), 0 30px 80px -30px rgba(40, 20, 120, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.2); }
-.morph-code .window-bar { border-radius: 20px 20px 0 0; }
-.m-app .morph-code { --lines: var(--h1); }
-.m-term .morph-code { --lines: var(--h2); }
-.m-doc .morph-code { --lines: var(--h3); }
-.morph .reel { display: grid; margin: 0 -12px 1.65em; padding: 0 12px; height: calc(var(--hmax) * 1.65em); clip-path: inset(0 0 var(--cut)); }
-.morph .reel + .head { display: block; transform: translateY(calc(var(--cut) * -1)); }
-.morph .blk { grid-area: 1 / 1; display: block; opacity: 0; transform: translateX(48px); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.6, 0, 0.2, 1); }
-.m-web .blk-web, .m-app .blk-app, .m-term .blk-term, .m-doc .blk-doc { opacity: 1; transform: none; transition-delay: 0.15s; }
+/* The renders as a list: the picked one opens into a short editor window, the rest fold to one line above and below. */
+.morph-list { display: grid; align-content: start; gap: 12px; min-height: calc(var(--hmax) * 13px * 1.65 + 4 * 56px + 3 * 8px + 170px); }
+.morph-list [role=tablist] { display: grid; gap: 8px; }
+.morph-top { display: flex; align-items: center; gap: 12px; }
+.morph-top .tab-play { margin-left: auto; }
+.item { border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); transition: background 0.4s, box-shadow 0.4s; }
+.item-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 18px; border: 0; background: rgba(10, 14, 40, 0); transition: background 0.4s, border-radius 0.4s; color: var(--ink-2); font: 800 15px/1.2 var(--font); text-align: left; cursor: pointer; border-radius: 16px; }
+.item-head:hover { color: var(--ink); }
+.item-head:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.item-head::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); transition: background 0.4s, width 0.4s, margin 0.4s; }
+.item-name { flex: none; }
+.item-sig { margin-left: auto; font: 13px/1.2 var(--mono); opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.3s; }
+.item-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.5s cubic-bezier(0.6, 0, 0.2, 1); }
+.item-window { min-height: 0; overflow: hidden; }
+/* The open row is the editor: its head turns into the title bar (window controls, file name), then line numbers, code and a status bar. */
+.item { overflow: hidden; }
+.item-head .lights { display: inline-flex; width: 0; margin-right: -14px; gap: 7px; overflow: hidden; opacity: 0; transition: width 0.4s, margin 0.4s, opacity 0.3s; }
+.item-file { font: 700 12px/1 var(--mono); color: var(--ink-3); opacity: 0; max-width: 0; overflow: hidden; white-space: nowrap; transition: opacity 0.3s, max-width 0.4s; }
+.ide-code { display: flex; }
+.ide-code pre, .ide-code code { font-size: 13px; line-height: 1.65; }
+.ide-gutter span { display: block; }
+.ide-code pre { margin: 0; padding: 14px 16px 14px 12px; overflow-x: auto; flex: 1; color: {$palette.code.ink}; }
+.ide-code .ide-gutter { flex: none; padding-inline: 14px 10px; text-align: right; color: var(--ink-3); opacity: 0.6; border-right: 1px solid rgba(190, 170, 255, 0.12); user-select: none; }
+.ide-status { display: flex; gap: 18px; padding: 6px 18px; background: rgba(138, 80, 255, 0.22); font: 11px/1.4 var(--mono); color: var(--ink-2); }
+.ide-status span:first-child { margin-right: auto; color: var(--ink); }
+.m-web .item-web, .m-app .item-app, .m-term .item-term, .m-doc .item-doc { background: linear-gradient(165deg, rgba(76, 60, 200, 0.32), rgba(20, 26, 80, 0.55) 45%, rgba(10, 18, 52, 0.75)); box-shadow: inset 0 0 0 1px var(--rim-2), 0 24px 60px -30px rgba(40, 20, 120, 0.9); }
+.m-web .item-web .item-fold, .m-app .item-app .item-fold, .m-term .item-term .item-fold, .m-doc .item-doc .item-fold { grid-template-rows: 1fr; }
+.m-web .item-web .item-head, .m-app .item-app .item-head, .m-term .item-term .item-head, .m-doc .item-doc .item-head { color: var(--ink); }
+.m-web .item-web .item-head::before, .m-app .item-app .item-head::before, .m-term .item-term .item-head::before, .m-doc .item-doc .item-head::before { background: var(--mint); }
+.m-web .item-web .item-head, .m-app .item-app .item-head, .m-term .item-term .item-head, .m-doc .item-doc .item-head { border-radius: 16px 16px 0 0; box-shadow: inset 0 -1px 0 rgba(190, 170, 255, 0.12); background: rgba(10, 14, 40, 0.35); }
+.m-web .item-web .item-head::before, .m-app .item-app .item-head::before, .m-term .item-term .item-head::before, .m-doc .item-doc .item-head::before { width: 0; margin-right: -14px; }
+.m-web .item-web .lights, .m-app .item-app .lights, .m-term .item-term .lights, .m-doc .item-doc .lights { width: 47px; margin-right: 0; opacity: 1; }
+.m-web .item-web .item-file, .m-app .item-app .item-file, .m-term .item-term .item-file, .m-doc .item-doc .item-file { opacity: 1; max-width: 240px; }
+.m-web .item-web .item-name, .m-app .item-app .item-name, .m-term .item-term .item-name, .m-doc .item-doc .item-name { order: 3; margin-left: auto; font-size: 13px; color: var(--ink-2); }
+.m-web .item-web .item-sig, .m-app .item-app .item-sig, .m-term .item-term .item-sig, .m-doc .item-doc .item-sig { opacity: 0; max-width: 0; }
+.m-web .item-web .item-sig, .m-app .item-app .item-sig, .m-term .item-term .item-sig, .m-doc .item-doc .item-sig { opacity: 0; }
 .morph-side { display: grid; grid-template-rows: 1fr auto; gap: 18px; }
-.morph-stage { position: relative; min-height: 440px; display: grid; place-items: center; border-radius: var(--radius); background: var(--glass); box-shadow: inset 0 0 0 1px var(--rim); overflow: hidden; }
-.morph-calls { margin: 0; padding: 14px 18px; border-radius: 16px; background: rgba(4, 8, 24, 0.45); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.6; overflow-x: auto; display: grid; color: {$palette.code.ink}; }
-.morph-calls .call { grid-area: 1 / 1; opacity: 0; transition: opacity 0.35s; white-space: pre; }
+/* The card itself, larger, with no panel behind it. */
+.morph-stage { position: relative; min-height: 520px; display: grid; place-items: center; }
+.morph-stage .frame { zoom: 1.2; }
+.morph-calls { margin: 0; padding: 14px 18px; border-radius: 16px; background: rgba(4, 8, 24, 0.45); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.6; display: grid; color: {$palette.code.ink}; }
+.morph-calls .call { grid-area: 1 / 1; opacity: 0; transition: opacity 0.35s; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-web .call-web, .m-app .call-app, .m-term .call-term, .m-doc .call-doc { opacity: 1; }
 
 .morph .frame { position: relative; overflow: hidden; max-width: calc(100% - 32px); transition: width 0.6s cubic-bezier(0.6, 0, 0.2, 1), height 0.6s cubic-bezier(0.6, 0, 0.2, 1), border-radius 0.6s, background 0.6s, box-shadow 0.6s, transform 0.6s; }
@@ -476,36 +495,11 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .face-doc p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
 .face-doc .page-no { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; text-align: center; letter-spacing: 0; }
 
-/* The tour: each lit part follows its own quarter; the frame steps through all four shapes. */
-.morph.is-auto .frame { animation: morph-frame var(--tour) infinite; }
-.morph.is-auto .face { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
-.morph.is-auto .blk { transition: none; animation: morph-blk var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
-.morph.is-auto .morph-code { transition: none; animation: morph-lines var(--tour) infinite; }
-.morph.is-auto .call { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
-.morph.is-auto .tab[style] { transition: none; animation: morph-tab var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
-@keyframes morph-face { 0%, 2% { opacity: 0; transform: scale(0.96); } 5%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: scale(0.96); } }
-@keyframes morph-blk { 0% { opacity: 0; transform: translateX(48px); } 4%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateX(-48px); } }
-@keyframes morph-lines {
-  0%, 22% { --lines: var(--h0); }
-  27%, 47% { --lines: var(--h1); }
-  52%, 72% { --lines: var(--h2); }
-  77%, 97% { --lines: var(--h3); }
-  100% { --lines: var(--h0); }
-}
-
-@keyframes morph-tab { 0%, 24.9% { color: var(--night); background: var(--mint); } 25%, 100% { color: var(--ink-2); background: var(--glass); } }
-@keyframes morph-frame {
-  0%, 22% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
-  27%, 47% { width: 360px; height: 310px; border-radius: 12px; background: #151C38; transform: none; }
-  52%, 72% { width: 420px; height: 200px; border-radius: 8px; background: #02050D; transform: none; }
-  77%, 97% { width: 290px; height: 380px; border-radius: 2px; background: #FFFFFF; transform: rotate(-1.5deg); }
-  100% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .morph.is-auto .frame, .morph.is-auto .face, .morph.is-auto .blk, .morph.is-auto .morph-code, .morph.is-auto .call, .morph.is-auto .tab[style] { animation: none; }
-  .morph .frame, .morph .face, .morph .blk, .morph-code, .morph-calls .call { transition: none; }
+  .morph .frame, .morph .face, .morph .item, .morph .item-head *, .morph .item-fold, .morph-calls .call { transition: none; }
 }
 @media (max-width: 960px) {
   .morph-grid { grid-template-columns: 1fr; }
   .morph-stage { min-height: 400px; }
+  .morph-stage .frame { zoom: 1; }
 }
