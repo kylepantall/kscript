@@ -51,7 +51,7 @@ namespace KScript.Http
             var watch = Stopwatch.StartNew();
             HttpResponse response = next();
             Route route = ctx.Route;
-            ctx.App.Log?.WriteLine($"  {request["method"]} {request["url"]} -> {route?.Target ?? "-"}{(route?.Name != null ? $" ({route.Name})" : string.Empty)}: {response.Status} in {watch.Elapsed.TotalMilliseconds:0.0} ms");
+            ctx.App.Log?.WriteLine($"  {request["method"]} {KScript.Pages.PageServer.LogText(Values.ToStr(request["url"]))} -> {route?.Target ?? "-"}{(route?.Name != null ? $" ({route.Name})" : string.Empty)}: {response.Status} in {watch.Elapsed.TotalMilliseconds:0.0} ms");
             return response;
         }
 

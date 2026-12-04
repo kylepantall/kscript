@@ -734,7 +734,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
     "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
-    "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own
+    "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own; see below for the ones sent anyway
     "proxy": { "secret_env": "PROXY_SECRET", "header": "X-Proxy-Secret" },  // believe a reverse proxy's X-Forwarded-For
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
   }
@@ -745,7 +745,15 @@ Every setting is also in the [kscript.json reference](/reference/settings).
 
 ### Headers on every response
 
-`headers` adds response headers to everything `kscript serve` answers: pages, files, routes, passkeys and the [sign-in provider](auth.md#signing-in-to-other-apps-openid-connect). A response that sets a header itself keeps its own. It is the place for a site's security headers:
+Every response `kscript serve` sends carries three headers without being asked, so a new site starts out safe:
+
+| Header | Value | What it does |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | The browser uses the type the server gave a file, and never guesses another. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites are told only this site's origin, not the page a visitor came from. |
+| `X-Frame-Options` | `SAMEORIGIN` | Other sites can't show this one in a frame. Left out when your `Content-Security-Policy` has `frame-ancestors`, which says the same thing more exactly. |
+
+`headers` adds response headers to everything `kscript serve` answers: pages, files, routes, passkeys and the [sign-in provider](auth.md#signing-in-to-other-apps-openid-connect). A response that sets a header itself keeps its own, and a header named here replaces the one above. An empty value sends none: `"X-Frame-Options": ""` lets any site frame this one. It is the place for a site's other security headers:
 
 ```json
 {
