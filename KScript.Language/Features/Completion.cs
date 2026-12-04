@@ -129,6 +129,8 @@ namespace KScript.Language.Features
         private List<CompletionItem> GetCompletionsCore(DocumentAnalysis analysis, int offset, string trigger)
         {
             if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
+            // locale(‸ in an XML <do>: the arguments of the statement it names.
+            if (trigger is null or "(" or "," or " " && StatementArgumentCompletions(analysis, offset) is List<CompletionItem> statementArguments) return statementArguments;
 
             // Typing the brace that opens a block (fn, if, else, for, while, try, catch, a type...) leaves Enter free to start
             // its first line. Record literals and { } in text aren't blocks, so they still suggest.

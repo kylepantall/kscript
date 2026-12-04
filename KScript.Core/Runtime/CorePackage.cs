@@ -72,8 +72,8 @@ namespace KScript.Runtime
             }, run =>
             {
                 string name = run.VariableName("name");
-                object value = run.Has("value") ? run.Eval("value") : run.EvalContent();
                 string type = run.Raw("type");
+                object value = run.Has("value") ? run.EvalTyped("value", type) : run.EvalContentTyped(type);
                 if (type != null) value = Shapes.Convert(run.Interpreter, value, type, "$" + name, run.Scope, run.Module);
                 run.Scope.Declare(name, value, isConst: true);
                 return null;
@@ -194,7 +194,7 @@ namespace KScript.Runtime
                 Example = "<let name=\"total\" value=\"0\" />\n<let name=\"count\" value=\"0\" />\n<set name=\"total\" value=\"$total + 2.50 * 3\" />\n<set>$count += 1</set>\n<echo>$count item, $total</echo>",
             }, run => Assign(run, declare: false));
 
-            p.Element(new ElementInfo("do", "Runs assignment statements and calls, separated by `;`.", ContentKind.AssignmentStatements)
+            p.Element(new ElementInfo("do", "Runs assignment statements and calls, separated by `;`. A call that names a statement, such as `locale(set: 'fr')`, runs that statement, as the same line does in a .kscript file.", ContentKind.AssignmentStatements)
             {
                 Example = "<let name=\"total\" value=\"10\" />\n<do>$total += 5; $total *= 2</do>\n<echo>$total</echo>",
             }, run =>

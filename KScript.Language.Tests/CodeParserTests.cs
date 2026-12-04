@@ -72,7 +72,8 @@ namespace KScript.Language.Tests
 
         [Theory]
         [InlineData("$n = 3", "kscript { do \"$n = 3\" }")]
-        [InlineData("const $config = { debug: false }", "kscript { let(name: config, value: { debug: false }, const: yes) }")]
+        [InlineData("const $config = { debug: false }", "kscript { const(name: config, value: { debug: false }) }")]
+        [InlineData("/// What the app reads at start.\nconst $config = 1", "kscript { const(name: config, value: 1, description: What the app reads at start.) }")]
         [InlineData("$count: int = '4'", "kscript { let(name: count, type: int, value: '4') }")]
         [InlineData("$point.x = 3", "kscript { do \"$point.x = 3\" }")]
         [InlineData("$list[0] += 1", "kscript { do \"$list[0] += 1\" }")]

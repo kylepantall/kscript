@@ -1,0 +1,25 @@
+// A /// doc comment above a const describes it, as it does above a fn or a
+// type: the editor shows it on hover, and the const still runs.
+import "../../lib/limits.kscript"
+
+/// The largest upload, in megabytes.
+const $max_upload = 10
+
+/// How many times to try, written as text and read as an int.
+const $tries: int = '3'
+
+/// The sizes a box comes in, smallest first.
+const $sizes = ['small', 'medium', 'large']
+
+test(name: 'a documented const has its value') {
+  expect($max_upload, same: 10)
+  expect($sizes->first(), equals: 'small')
+}
+
+test(name: 'a documented typed const converts its value') {
+  expect($tries, same: 3)
+}
+
+test(name: 'a documented const imported from another file has its value') {
+  expect($longest_name, same: 40)
+}

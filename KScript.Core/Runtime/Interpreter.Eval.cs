@@ -158,9 +158,33 @@ namespace KScript.Runtime
             foreach (ExprNode node in parsed.Nodes)
             {
                 if (node is AssignmentNode assignment) Assign(assignment, scope, ctx, declare || (declareNew && assignment.Operator == "=" && assignment.Target is VariableNode or IdentifierNode && !scope.Has(assignment.Name)));
+                else if (StatementElement(node, text, scope, module) is MarkupElement statement) ExecuteElement(statement, scope, module, null);
                 else Evaluate(node, scope, ctx);
             }
         }
+
+        /// <summary>
+        /// locale(set: $code) in a &lt;do&gt;: a call that names a statement runs it, as the same line does in a .kscript
+        /// file, unless the script has a function or value of that name (see <see cref="StatementElements"/>).
+        /// </summary>
+        private MarkupElement StatementElement(ExprNode node, DecodedText text, Scope scope, Module module)
+        {
+            if (node is not CallNode { Callee: IdentifierNode id } call || scope.Has(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
+            return statementElements.GetValue(call, _ =>
+            {
+                MarkupElement e = StatementElements.Read(text, call, _ => definition.Info);
+                if (e != null) CheckElement(module, e);
+                return new StatementSite(e);
+            }).Element;
+        }
+
+        private sealed class StatementSite
+        {
+            public StatementSite(MarkupElement element) => Element = element;
+            public MarkupElement Element { get; }
+        }
+
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallNode, StatementSite> statementElements = new();
 
         /// <summary>
         /// Runs an event handler: statements (<c>count += 1</c>), a function or method to call (<c>$save</c>), or

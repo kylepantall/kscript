@@ -508,7 +508,8 @@ namespace KScript.Syntax.Markup
         /// <summary><c>let name = expr</c>, <c>let name: int = expr</c>, <c>const name = expr</c>.</summary>
         private void ParseLet(MarkupElement parent, int start, bool isConst, string doc, int keywordLength)
         {
-            MarkupElement e = Begin(parent, "let", start, new TextSpan(start, keywordLength));
+            // const is its own element, which takes a /// description; let doesn't.
+            MarkupElement e = Begin(parent, isConst ? "const" : "let", start, new TextSpan(start, keywordLength));
             SkipSpaces();
             // $total: int = 0, const $tax = 0.2: a variable keeps its $ where it is set, as where it is read.
             bool sigil = Peek(0) == '$';
@@ -546,10 +547,6 @@ namespace KScript.Syntax.Markup
             {
                 pos++;
                 AddExpressionAttribute(e, "value", Stop.Line);
-            }
-            if (isConst)
-            {
-                AddAttribute(e, "const", DecodedText.Plain("yes", start), new TextSpan(e.NameSpan.Start, 0));
             }
             if (doc != null)
             {

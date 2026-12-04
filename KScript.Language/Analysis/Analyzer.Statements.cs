@@ -30,6 +30,18 @@ namespace KScript.Language.Analysis
             AnalyzeStatements(text.Content, e, null, scope, declare, requireEffect: e.Name == "do");
         }
 
+        /// <summary>
+        /// The element a call statement names (<c>locale(set: $code)</c> in a &lt;do&gt;), as the runtime reads it with
+        /// <see cref="StatementElements"/>; null when the name is a function, variable or anything else in scope.
+        /// </summary>
+        private MarkupElement StatementElementOf(ExprNode node, DecodedText content, Scope scope)
+        {
+            if (node is not CallNode { Callee: IdentifierNode id }) return null;
+            int at = content.ToSource(id.Span.Start);
+            if (scope.Lookup(id.Name, at, includeMethods: true) != null || catalog.GetElement(id.Name) == null) return null;
+            return StatementElements.Read(content, node, catalog.GetElement);
+        }
+
         /// <summary>Assignments and calls: the content of let/set/do, and on-* handlers in pages.</summary>
         private void AnalyzeStatements(DecodedText content, MarkupElement e, MarkupAttribute attr, Scope scope, bool declare, bool requireEffect)
         {
@@ -83,6 +95,12 @@ namespace KScript.Language.Analysis
                             Widen(assigned, shape);
                         }
                     }
+                }
+                else if (StatementElementOf(node, content, scope) is MarkupElement named)
+                {
+                    // locale(set: $code): a statement, read and checked as the element it names.
+                    result.StatementElements.Add(named);
+                    WalkElement(named, scope, markupMode: false, previous: null);
                 }
                 else
                 {

@@ -1,0 +1,2 @@
+/// The longest name a person can have, in characters.
+const $longest_name = 40
