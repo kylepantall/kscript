@@ -1226,7 +1226,7 @@ namespace KScript.Language.Analysis
                 : retired.Rename.Contains('(') ? RetiredCallFix(nameSpan, retired.Rename)
                 : retired.Rename.StartsWith('.') ? (CallToField(nameSpan, retired.Rename.Substring(1)) is TextChange toField ? new QuickFix($"Change to {retired.Rename}", toField) : null)
                 : new QuickFix($"Change to {retired.Rename}", new TextChange(nameSpan, retired.Rename));
-            Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod, $"->{name}() is no longer part of KScript. {Wording.Prose(retired.Replacement)}", fix != null ? new[] { fix } : null);
+            Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod, $"->{name}() {Fixer.RetiredMethodText}. {Wording.Prose(retired.Replacement)}", fix != null ? new[] { fix } : null);
             return true;
         }
 
@@ -1237,7 +1237,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ForgetBareWordsOfRetiredCall(TextSpan nameSpan, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
-            if (args.Count == 0 || !result.Diagnostics.Any(d => d.Span.Equals(nameSpan) && d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains("is no longer part of KScript", StringComparison.Ordinal)))
+            if (args.Count == 0 || !result.Diagnostics.Any(d => d.Span.Equals(nameSpan) && d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains(Fixer.RetiredMethodText, StringComparison.Ordinal)))
             {
                 return;
             }

@@ -33,7 +33,14 @@ namespace KScript.Language.Analysis
 
         private static bool IsRename(Diagnostic d) =>
             (d.Code is DiagnosticCodes.RetiredElement or DiagnosticCodes.RetiredAttribute && d.Fixes[0].Title.StartsWith(RenameTitle, StringComparison.Ordinal))
-            || (d.Code == DiagnosticCodes.InvalidAttributeValue && d.Fixes[0].Title == CodeInBracesTitle);
+            || (d.Code == DiagnosticCodes.InvalidAttributeValue && d.Fixes[0].Title == CodeInBracesTitle)
+            || (d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains(RetiredMethodText, StringComparison.Ordinal));
+
+        /// <summary>
+        /// What the error for a method that was renamed says (<c>->json()</c> is <c>->convert(from: json)</c>). Where
+        /// it carries a fix, the fix writes the new spelling with the same arguments, so it is applied like a rename.
+        /// </summary>
+        internal const string RetiredMethodText = "is no longer part of KScript";
 
         /// <summary>The fix for code written in double quotes (<c>on_click: "$count += 1"</c>): the same code, in braces.</summary>
         internal const string CodeInBracesTitle = "Write it in braces";

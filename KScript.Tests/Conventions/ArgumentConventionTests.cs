@@ -201,6 +201,33 @@ public class ArgumentConventionTests
         Assert.DoesNotContain(Check(text), d => d.Code == DiagnosticCodes.RetiredAttribute);
     }
 
+    [Theory]
+    // Text read as JSON, on a variable, on a call's answer and with a type to check it against.
+    [InlineData("$text = '{ \"ok\": true }'\necho $text->json().ok", "$text = '{ \"ok\": true }'\necho $text->convert(from: json).ok")]
+    [InlineData("import KScript.Net\necho @api('https://api.example.com/health')->json().ok", "import KScript.Net\necho @api('https://api.example.com/health')->convert(from: json).ok")]
+    [InlineData("type Health {\n  ok: bool\n}\n$text = '{ \"ok\": true }'\necho $text->json(as: Health).ok", "type Health {\n  ok: bool\n}\n$text = '{ \"ok\": true }'\necho $text->convert(from: json, as: Health).ok")]
+    // The other formats, a plain rename and a method that became a field.
+    [InlineData("$rows = [{ fruit: 'plum' }]\necho $rows->to_json()", "$rows = [{ fruit: 'plum' }]\necho $rows->convert(to: json)")]
+    [InlineData("$fruit = ['plum', 'pear']\necho $fruit->length()", "$fruit = ['plum', 'pear']\necho $fruit->count()")]
+    [InlineData("import KScript.Net\n$answer = @api('https://api.example.com/health')\necho $answer->ok()", "import KScript.Net\n$answer = @api('https://api.example.com/health')\necho $answer.is_ok")]
+    public void CheckFixWritesARenamedMethodTheNewWay(string code, string expected)
+    {
+        Assert.Contains(Check(code), d => d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains("is no longer part of KScript"));
+        (string text, int count) = Fixer.Apply(code, Path.Combine(Path.GetTempPath(), "conventions", "a.kscript"));
+        Assert.Equal(expected, text);
+        Assert.Equal(1, count);
+        Assert.DoesNotContain(Check(text), d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void CheckFixLeavesARetiredMethodThatNeedsADecision()
+    {
+        // ->sort_by(fn) is ->sort(by: fn): the argument gets a name, which the person writes.
+        const string code = "$fruit = ['plum', 'pear']\necho $fruit->sort_by(fn(name) => $name->count())";
+        Assert.Contains(Check(code), d => d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains("->sort(by: fn"));
+        Assert.Equal(code, Fixer.Apply(code, Path.Combine(Path.GetTempPath(), "conventions", "a.kscript")).Text);
+    }
+
     [Fact]
     public void CheckFixRenamesAnOldElement()
     {
