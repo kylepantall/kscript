@@ -49,12 +49,12 @@ namespace KScript.Runtime
             }, run =>
             {
                 Translator tr = TranslatorFor(run.Interpreter, run.Module);
-                if (run.Has("set")) tr.Locale = run.Template("set");
+                if (run.Has("set")) tr.Choose(run.Template("set"));
                 else if (run.Has("from"))
                 {
                     object from = Values.Unwrap(run.Eval("from"));
                     IEnumerable<string> wishes = from is List<object> list ? list.Select(Values.ToStr) : Translator.AcceptLanguage(Values.ToStr(from));
-                    tr.Locale = tr.Best(wishes) ?? tr.Default;
+                    tr.Choose(tr.Best(wishes) ?? tr.Default);
                 }
                 else throw run.Error($"<locale> needs set=\"fr\" or from=\"...\".", null, ErrorTypes.Syntax);
                 return null;

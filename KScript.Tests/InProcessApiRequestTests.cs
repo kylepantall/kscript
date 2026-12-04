@@ -39,6 +39,77 @@ public sealed class InProcessApiRequestTests : StorageFixture
     }
 
     [Fact]
+    public void A_job_a_route_dispatches_runs_straight_away_under_test()
+    {
+        // The project queues to its database, but a test runs jobs as they are dispatched, the route's too.
+        using var site = new TempSite(
+            ("kscript.json", """{ "name": "jobs", "queue": { "default": "database" } }"""),
+            ("routes/api.kscript", """
+                import KScript.Http
+                import KScript.Queue
+                import KScript.Cache
+
+                job Note(tries: 1) {
+                  text: string
+                  fn handle() { $cache->set('note', .text) }
+                }
+
+                Routes {
+                  Post(path: /note) {
+                    Note(text: 'hello')->dispatch()
+                    return { note: $cache->get('note') }
+                  }
+                }
+                """),
+            ("jobs.test.kscript", """
+                import KScript.Net
+                test(name: 'the job has run') {
+                  expect(@api('/api/note', post: {})->convert(from: json).note, equals: 'hello')
+                }
+                """));
+        AllPass(site, "jobs.test.kscript");
+    }
+
+    [Fact]
+    public void A_view_is_drawn_in_the_locale_the_route_chose()
+    {
+        // The site's own cookie beats the browser's language, but only because the middleware says so.
+        using var site = new TempSite(
+            ("kscript.json", """{ "name": "words" }"""),
+            ("locales/en.json", """{ "hi": "Hello" }"""),
+            ("locales/fr.json", """{ "hi": "Bonjour" }"""),
+            ("locales/de.json", """{ "hi": "Hallo" }"""),
+            ("views/hi.html", "<p>{ @t('hi') } { @locale() }</p>"),
+            ("routes.kscript", """
+                import KScript.Http
+
+                fn language(request: map, next: fn) {
+                  if $request.cookies.site_lang != null {
+                    locale(set: $request.cookies.site_lang)
+                  }
+                  return $next($request)
+                }
+
+                fn hi() => @view('hi')
+
+                Routes {
+                  Middleware(use: [@language])
+                  Get(path: /hi, to: @hi)
+                }
+                """),
+            ("words.test.kscript", """
+                import KScript.Net
+                test(name: 'the cookie wins') {
+                  expect('' + @api('/hi', options: { headers: { Cookie: 'site_lang=fr', 'Accept-Language': 'de' } }), contains: 'Bonjour fr')
+                }
+                test(name: 'else the browser') {
+                  expect('' + @api('/hi', options: { headers: { 'Accept-Language': 'de' } }), contains: 'Hallo de')
+                }
+                """));
+        AllPass(site, "words.test.kscript");
+    }
+
+    [Fact]
     public void Acting_as_applies_to_routes_the_test_calls()
     {
         using var site = new TempSite(

@@ -70,6 +70,25 @@ namespace KScript.Runtime
             available = null;
         }
 
+        /// <summary>
+        /// The locale a script chose with locale(set:) or locale(from:), or null. A view a controller renders is drawn
+        /// in it, rather than in the one the request asks for.
+        /// </summary>
+        public string Chosen { get; private set; }
+
+        /// <summary>Sets the locale as a script's own choice (see <see cref="Chosen"/>).</summary>
+        public void Choose(string value)
+        {
+            Locale = value;
+            Chosen = Locale;
+        }
+
+        /// <summary>The script's chosen locale on <paramref name="host"/>, without making a translator; null when none.</summary>
+        public static string ChosenOn(KScriptHost host)
+        {
+            lock (host.Items) return host.Items.TryGetValue(nameof(Translator), out object t) && t is Translator tr ? tr.Chosen : null;
+        }
+
         /// <summary>The current locale, such as fr or en-GB.</summary>
         public string Locale
         {

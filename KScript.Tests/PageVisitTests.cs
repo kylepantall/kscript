@@ -127,6 +127,57 @@ public class PageVisitTests
         Assert.Equal("A file page", Run(site, "echo @visit('/about').text"));
     }
 
+    /// <summary>A page of plain HTML forms, posted to a route as a browser would, with no live handler.</summary>
+    private static TempSite FormSite() => new(
+        ("kscript.json", "{ \"name\": \"forms\" }"),
+        ("routes/web.kscript", """
+            import KScript.Http
+
+            fn sent(form: map) => @redirect('/thanks?got=' + $form->convert(to: json)->url_encode(), status: 303)
+            fn thanks(query: map) => @response('Got ' + $query.got)
+            fn find(query: map) => @response('Found ' + ($query.q ?? ''))
+
+            Routes {
+              Get(path: /form, view: 'form')
+              Post(path: /send, to: @sent)
+              Get(path: /thanks, to: @thanks)
+              Get(path: /find, to: @find)
+            }
+            """),
+        ("views/form.html", """
+            <body>
+            <form method="post" action="/other"><button type="submit">Sign out</button></form>
+            <form method="post" action="/send">
+              <input type="hidden" name="_token" value="abc">
+              <input name="answer" value="old">
+              <textarea name="note">Hi &amp; bye</textarea>
+              <select name="size"><option value="s">Small</option><option value="m" selected>Medium</option></select>
+              <input type="checkbox" name="agree" value="yes">
+              <input type="checkbox" name="news" value="on" checked>
+              <input name="off" value="x" disabled>
+              <button type="submit" name="go" value="send">Send it</button>
+              <button type="submit" name="go" value="draft">Save draft</button>
+            </form>
+            <form action="/find"><input name="q"><button>Search</button></form>
+            </body>
+            """));
+
+    [Fact]
+    public void A_visit_submits_plain_forms()
+    {
+        using var site = FormSite();
+        // The form a field was typed into, with every named field the page holds and its first button, as enter sends.
+        Assert.Equal("""Got {"_token":"abc","answer":"42","note":"Hi & bye","size":"m","news":"on","go":"send"}""",
+            Run(site, "echo @visit('/form')->fill('answer', '42')->submit().text"));
+        Assert.Equal("""Got {"_token":"abc","answer":"old","note":"Hi & bye","size":"m","news":"on","go":"draft"}""",
+            Run(site, "echo @visit('/form')->submit('Save draft').text"));
+        Assert.Contains("\"agree\":\"yes\"", Run(site, "echo @visit('/form')->fill('agree', 'yes')->submit('Send it').text"));
+        Assert.Equal("/thanks", Run(site, "echo @visit('/form')->submit('Send it').path->split('?')[0]"));
+        // A form with no method is a GET, its fields in the query.
+        Assert.Equal("Found cats /find?q=cats", Run(site, "$p = @visit('/form')->fill('q', 'cats')->submit('Search')\necho \"{$p.text} {$p.path}\""));
+        Assert.Contains("named nope", Fails(site, "@visit('/form')->fill('nope', 'x')"));
+    }
+
     private const string Picker = """
         import KScript.Web
 

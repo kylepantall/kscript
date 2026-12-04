@@ -102,7 +102,9 @@ namespace KScript.Queueing
                 }
             });
             string environment = interpreter.Host.Config?.Environment ?? System.Environment.GetEnvironmentVariable("KSCRIPT_ENV");
-            return new QueueContext(project, directory, environment, interpreter.Host.Items.ContainsKey(QueueRuntime.TestSessionKey)) { Host = interpreter.Host };
+            // A route a test calls with @api() or @visit() runs on the app's host, not the test's, but is still under test.
+            bool testing = interpreter.Host.Items.ContainsKey(QueueRuntime.TestSessionKey) || AppFolders.TestHost != null;
+            return new QueueContext(project, directory, environment, testing) { Host = interpreter.Host };
         }
 
         /// <summary>Forgets the kscript.json files read so far (tests).</summary>
