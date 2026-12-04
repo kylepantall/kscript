@@ -243,7 +243,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .gl-hero .ks-cur { top: 83.5px; }
 .gl-hero .ks-gt { transform-origin: 61.2% 50%; }
 .gl-hero .ks-sq { top: 78px; }
-.glass-logo.is-playing .gl-dots { animation: ks-chev 5.06s step-end both; }
 @media (prefers-reduced-motion: reduce) {
   .ks-logo.is-playing * { animation: none; }
 }
