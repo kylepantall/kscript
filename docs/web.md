@@ -58,6 +58,15 @@ An attribute that is exactly `{ value }` is left out when the value is `false` o
 
 Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
+### Comments
+
+An HTML comment, `<!-- like this -->`, is sent to the browser as it is. A comment that opens with three dashes, `<!--- like this --->`, is a note for whoever edits the template, and never reaches the page:
+
+```html
+<!--- The card for one product: its logo, name and line. --->
+<article class="card">…</article>
+```
+
 ### Variables
 
 `<let>` declares a variable in the current block, and `<set>` changes one. `<do>` runs a few statements:

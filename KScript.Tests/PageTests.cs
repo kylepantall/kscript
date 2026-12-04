@@ -503,6 +503,15 @@ public class PageSiteTests
     }
 
     [Fact]
+    public void Three_dash_comments_never_reach_the_page()
+    {
+        string html = PageRenderer.RenderString("<!--- a note for editors ---><p>Hi</p><!-- kept -->").Body;
+        Assert.DoesNotContain("a note for editors", html);
+        Assert.Contains("<!-- kept -->", html);
+        Assert.Contains("<p>Hi</p>", html);
+    }
+
+    [Fact]
     public void Public_folder_files_are_served_from_the_root()
     {
         using var site = new TempSite(
