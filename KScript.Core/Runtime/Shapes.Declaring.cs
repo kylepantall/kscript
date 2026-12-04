@@ -16,6 +16,15 @@ namespace KScript.Runtime
         /// Builds the type a &lt;type&gt; element declares: a record type (fields, perhaps joining other record
         /// types with <c>with</c>), or a refinement of one other type (<c>with="int" min="0"</c>).
         /// </summary>
+        /// <summary>extends Summry: a name nothing declares gets the check's words; a type with no fn signatures says so.</summary>
+        private static string UnknownContract(ElementRun run, string contract, string name)
+        {
+            if (run.Scope.TryGet(contract, out _)) return $"'{contract}' does not declare method signatures.";
+            IEnumerable<string> contracts = run.Scope.Names().Where(n => run.Scope.TryGet(n, out object t) && t is RecordType { Signatures.Count: > 0 });
+            string close = KScript.Syntax.Text.Spelling.Closest(contract, contracts);
+            return $"Unknown type '{contract}'." + (close != null ? $" Did you mean {close}?" : $" Declare it before {name} or import its file.");
+        }
+
         internal static IKObject Declare(ElementRun run, List<string> bases = null, Func<RecordType, FieldDefinition, bool> inheritField = null, bool allowEmpty = false)
         {
             string name = run.VariableName("name");
@@ -100,7 +109,7 @@ namespace KScript.Runtime
                     ? MethodSignature.Component
                     : run.Scope.TryGet(contract, out object target) && target is RecordType parent && parent.Signatures.Count > 0
                         ? parent.Signatures.Values
-                        : throw run.Error($"'{contract}' does not declare method signatures. Declare it before {name} or import its file.", "extends", ErrorTypes.Type);
+                        : throw run.Error(UnknownContract(run, contract, name), "extends", ErrorTypes.Type);
                 type.IsComponent = contract == ComponentScript.Contract;
                 foreach (var signature in signatures)
                 {

@@ -1,0 +1,7 @@
+// expect check: warning KS4007 at 6:4: The doc comment describes a parameter called whom, but greet has no parameter by that name. Its parameters: who.
+// expect run: ok
+
+/// Greets someone.
+/// @param whom Who to greet.
+fn greet(who: string) => 'Hi ' + $who
+echo @greet('x')

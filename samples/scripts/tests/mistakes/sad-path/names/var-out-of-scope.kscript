@@ -1,0 +1,9 @@
+// expect check: error KS4001 at 9:7: $inner is not defined.
+// expect run: Name: $inner is not defined. Declare it with $inner = ....
+
+fn make() {
+  $inner = 1
+  return $inner
+}
+echo @make()
+echo $inner

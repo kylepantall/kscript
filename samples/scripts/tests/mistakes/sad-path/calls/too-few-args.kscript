@@ -1,0 +1,5 @@
+// expect check: error KS5004 at 5:6: @add(a: int, b: int) takes 2 arguments, but 1 was given.
+// expect run: Argument: @add() needs a value for 'b'.
+
+fn add(a: int, b: int) => $a + $b
+echo @add(1)

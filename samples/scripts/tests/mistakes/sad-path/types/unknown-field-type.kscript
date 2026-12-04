@@ -1,0 +1,7 @@
+// expect check: error KS3006 at 5:10: Unknown type 'Usr'. Declare it with type Usr(fields: ...) or enum Usr { ... }, or import the file that declares it.
+// expect run: ok
+
+type Repo {
+  owner: Usr
+}
+echo Repo

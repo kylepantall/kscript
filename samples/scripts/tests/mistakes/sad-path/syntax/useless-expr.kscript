@@ -1,0 +1,7 @@
+// expect check: error KS2003 at 6:1: This statement does nothing. Assign it ($x = ...) or call something.
+// expect fix: Remove the statement
+// expect run: ok
+
+$total = 1
+$total + 1
+echo $total

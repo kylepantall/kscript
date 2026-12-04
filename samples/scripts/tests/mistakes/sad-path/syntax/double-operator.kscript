@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 4:14: Expected a value, found '*'.
+// expect run: Syntax: Expected a value, found '*'.
+
+$total = 5 + * 2
+echo $total

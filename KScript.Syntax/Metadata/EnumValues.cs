@@ -66,7 +66,9 @@ namespace KScript.Metadata
         /// <summary>True for a word an enum value can be: letters, digits and _, starting with a letter or _.</summary>
         public static bool IsWord(string name) => name.Length > 0 && Lexer.IsIdentStart(name[0]) && name.All(Lexer.IsIdentChar);
 
-        public static Wording Missing(string enumName) => $"<enum name=\"{enumName}\"> needs its values: values=\"a, b, c\".";
+        public static Wording Missing(string enumName) => new Wording(
+            $"<enum name=\"{enumName}\"> needs its values: values=\"a, b, c\".",
+            $"enum {enumName} needs at least one value: enum {enumName} {{ small, large }}.");
 
         public static Wording BadWord(string name) => $"'{name}' can't be an enum value: use letters, digits and _, starting with a letter.";
 

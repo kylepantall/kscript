@@ -1,0 +1,2 @@
+// sad-path helper: im-alias-missing-member.kscript imports it. Nothing in it is wrong.
+fn greet() => 'hi'

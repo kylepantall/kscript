@@ -1,0 +1,6 @@
+// expect check: error KS3005 at 4:4: Write the condition after if: if $count > 0 { }.
+// expect run: Syntax: Write the condition after if: if $count > 0 { }.
+
+if {
+  echo 'x'
+}

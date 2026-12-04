@@ -27,7 +27,7 @@ match $command {
   }
   'clear' => {
     $data->delete('notes.json')
-    echo "All notes removed."
+    echo 'All notes removed.'
   }
   _ => {
     // The file cache keeps the count between runs, so this says how often the

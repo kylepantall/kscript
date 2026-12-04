@@ -1,0 +1,6 @@
+// expect check: warning KS6023 at 6:6: The power is worked out before the minus, so this is -(2 ** 2). Add brackets to say which you mean: -(2 ** 2), or (-2) ** 2 to raise the negative number.
+// expect fix: Write -(2 ** 2)
+// expect fix: Write (-2) ** 2
+// expect run: ok
+
+echo -2 ** 2

@@ -522,6 +522,13 @@ namespace KScript.Language.Analysis
         private string LiteralProblem(object literal, string type, Scope scope, int offset)
         {
             string t = TypeText.WithoutOptional(type);
+            if (TypeText.IsUnion(t) && TypeText.Members(t) is var members && members.All(m => IsBuiltInTypeName(TypeInference.WithoutTypeArguments(m.Trim()))))
+            {
+                // id: int|uuid takes the literal when either type does; 'nope' fits neither, which the run reports too.
+                if (members.Any(m => LiteralProblem(literal, m.Trim(), scope, offset) == null)) return null;
+                string written = literal is string quoted ? $"the string '{quoted}'" : $"the number {Convert.ToString(literal, CultureInfo.InvariantCulture)}";
+                return $"This doesn't fit {t}: needs {string.Join(" or ", members.Select(m => m.Trim()))}, but got {written}.";
+            }
             string name = TypeInference.WithoutTypeArguments(t);
             if (TypeText.IsList(name))
             {

@@ -9,7 +9,7 @@ If you don't have `kscript` yet, see [Install](install.md).
 A script is a file that ends in `.kscript`. Save this as `hello.kscript`:
 
 ```kscript try
-echo "Hello, World!"
+echo 'Hello, World!'
 ```
 
 Then run it:
@@ -96,15 +96,15 @@ The [reference](/reference) lists every method of [strings](/reference/methods/s
 ```kscript try
 for n in 1..16 {
   if $n % 15 == 0 {
-    echo "FizzBuzz"
+    echo 'FizzBuzz'
     continue
   }
   if $n % 3 == 0 {
-    echo "Fizz"
+    echo 'Fizz'
     continue
   }
   if $n % 5 == 0 {
-    echo "Buzz"
+    echo 'Buzz'
     continue
   }
   echo "{ $n }"

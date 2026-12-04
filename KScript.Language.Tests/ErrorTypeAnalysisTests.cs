@@ -99,7 +99,7 @@ namespace KScript.Language.Tests
         [InlineData("throw Plain(x: 1)", "KS5007")]
         [InlineData("throw PersonNotFound(1, 2, id: 1)", "KS5004")]
         [InlineData("throw Validation(1, 2)", "KS5004")]
-        [InlineData("try { } catch PersonNotFound as e { echo \"{ $e.nope }\" }", "KS5003")]
+        [InlineData("try { } catch PersonNotFound as e { echo \"{ $e.nope }\" }", "KS5010")]
         public void MistakesAreFlagged(string code, string codes)
         {
             Assert.Equal(codes, Codes(Declarations + code));

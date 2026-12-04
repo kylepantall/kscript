@@ -1,0 +1,5 @@
+// expect check: warning KS5005 at 4:19: '+' joins two lists, but this is a number. To add an item to a list, use ->push(item).
+// expect run: Type: '+' in '[1, 2] + 3' needs a number, but got a list (1, 2).
+
+$total = [1, 2] + 3
+echo $total
