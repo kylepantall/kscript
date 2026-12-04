@@ -79,4 +79,35 @@ public sealed class AttributeSafetyTests
     {
         Assert.Contains("onclick=\"go(this.dataset.id)\"", Render("<div data-id=\"{$u}\" onclick=\"go(this.dataset.id)\">x</div>", "7"));
     }
+
+    [Theory]
+    [InlineData("red; background: url(https://evil.test/steal)")]
+    [InlineData("red} body { display: none")]
+    [InlineData("url(https://evil.test/x)")]
+    [InlineData("u\\72l(https://evil.test/x)")]
+    [InlineData("expression(alert(1))")]
+    [InlineData("red/* */")]
+    [InlineData("\"red")]
+    public void A_value_in_a_style_cannot_add_css_of_its_own(string value)
+    {
+        string html = Render("<div style=\"color: {$u}; width: 2px\">x</div>", value);
+        Assert.Contains("style=\"color: ; width: 2px\"", html);
+    }
+
+    [Theory]
+    [InlineData("12")]
+    [InlineData("#ff8800")]
+    [InlineData("rgb(10, 20, 30)")]
+    [InlineData("calc(100% - 2px)")]
+    [InlineData("var(--accent)")]
+    public void Ordinary_css_values_are_kept(string value) =>
+        Assert.Contains($"style=\"color: {value}; width: 2px\"", Render("<div style=\"color: {$u}; width: 2px\">x</div>", value));
+
+    [Fact]
+    public void A_whole_style_the_page_works_out_cannot_load_anything()
+    {
+        Assert.Contains("<div>x</div>", Render("<div style=\"{ $u }\">x</div>", "background: url(https://evil.test/x)"));
+        Assert.Contains("style=\"color: red; width: 2px\"", Render("<div style=\"{ $u }\">x</div>", "color: red; width: 2px"));
+        Assert.Contains("style=\"background: url(/a.png)\"", Render("<div style=\"{! $u }\">x</div>", "background: url(/a.png)"));
+    }
 }
