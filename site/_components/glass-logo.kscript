@@ -1,26 +1,33 @@
 import KScript.Web
 
-/// The KScript mark as a frosted glass tile, for the hero. It plays the same
-/// beats as the flat logo (selected, wiped, typed again behind a caret), with
-/// each stroke a layer cut from one glass render so they line up exactly.
-/// The selection and caret sit on a plane laid over the tile's tilted face,
-/// in the flat logo's 100-unit grid, so both logos share their keyframes.
-/// Its size is the CSS variable --s (pixels, unitless).
+/// The KScript mark: a frosted glass tile, drawn by Codex in three cuts.
+/// `small` is bolder and reads at 16 to 40 pixels (header, footer), `large`
+/// is for 64 pixels and up, and `hero` is the tilted tile on the homepage.
+/// Played (hover, or autoplay), the mark is selected, wiped and typed again
+/// behind a caret. Each stroke is a layer cut from one render, so they line
+/// up exactly. The selection and caret sit on a plane laid over the tile's
+/// face in a 100-unit grid, so every cut shares one set of keyframes. The
+/// size is in pixels, or left at 0 for the page's CSS (--s) to set.
 type GlassLogo extends Component {
+  cut: string = 'small'
+  size: int = 0
   autoplay: bool = false
 
   fn render() {
+    $style = .size > 0 ? "--s: {.size}" : null
+    $art = "/assets/art/k-{.cut}"
     return ```html
     <span
-      class="ks-logo glass-logo"
+      class="ks-logo glass-logo gl-{$cut}"
+      style="{$style}"
       data-autoplay="{$autoplay ? '' : null}"
       aria-hidden="true">
       <span class="gl-plane gl-frost"></span>
-      <img class="gl-layer" src="/assets/art/k-tile.webp" alt="" />
+      <img class="gl-layer" src="{$art}-tile.webp" alt="" />
       <span class="gl-plane"><span class="ks-sel"></span></span>
-      <img class="gl-layer ks-bs" src="/assets/art/k-bs.webp" alt="" />
-      <img class="gl-layer ks-chev" src="/assets/art/k-chev.webp" alt="" />
-      <img class="gl-layer gl-dots" src="/assets/art/k-dots.webp" alt="" />
+      <img class="gl-layer ks-bs" src="{$art}-bs.webp" alt="" />
+      <img class="gl-layer ks-chev" src="{$art}-chev.webp" alt="" />
+      <img class="gl-layer gl-dots" src="{$art}-dots.webp" alt="" />
       <span class="gl-plane"><img
         class="ks-cur"
         src="/assets/art/k-caret.webp"
