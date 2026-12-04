@@ -251,6 +251,16 @@ namespace KScript.Projects
                             foreach (var h in p.Value.EnumerateObject()) http.Headers[h.Name] = h.Value.GetString();
                         else config.Warnings.Add("http.headers should map header names to text, such as { \"X-Frame-Options\": \"DENY\" }.");
                         break;
+                    case "proxy":
+                        if (p.Value.ValueKind != JsonValueKind.Object) { config.Warnings.Add("http.proxy should be an object: { \"secret_env\": \"PROXY_SECRET\" }."); break; }
+                        foreach (var x in p.Value.EnumerateObject())
+                        {
+                            string text = x.Value.ValueKind == JsonValueKind.String ? x.Value.GetString() : null;
+                            if (x.Name == "secret_env" && !string.IsNullOrEmpty(text)) http.ProxySecretEnv = text;
+                            else if (x.Name == "header" && !string.IsNullOrEmpty(text)) http.ProxyHeader = text;
+                            else config.Warnings.Add($"http.proxy.{x.Name} isn't a setting. The settings are secret_env and header, both text.");
+                        }
+                        break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");

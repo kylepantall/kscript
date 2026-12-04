@@ -181,6 +181,15 @@
         "views": { "type": "string", "default": "views", "description": "The folder @view() looks in first. It is never served as pages." },
         "api_prefix": { "type": "string", "default": "/api", "description": "The prefix of api.* route files." },
         "write_files": { "type": "boolean", "default": true, "description": "false makes controllers read-only, like pages. Writes never leave the site folder." },
+        "proxy": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Believe a reverse proxy's X-Forwarded-For when the request carries its secret, so rate limits and sign-in counts see each visitor's own address.",
+          "properties": {
+            "secret_env": { "type": "string", "description": "The environment variable holding the secret the proxy sends." },
+            "header": { "type": "string", "default": "X-Proxy-Secret", "description": "The request header the proxy sends its secret in." }
+          }
+        },
         "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Response headers sent with everything the server answers (pages, files, routes and sign-in) unless a response sets the header itself, such as {\"X-Frame-Options\": \"DENY\"}. {client_origins} in a value is the origins of the sign-in provider's apps." },
         "upload_limit": { "type": ["integer", "string"], "default": "8MB", "description": "The most bytes of files one request may upload ($request.files and live uploads): a number of bytes, or text such as \"20MB\"." },
         "cors": {

@@ -312,9 +312,14 @@ namespace KScript.Http
                     ["error"] = PageServer.BodyErrorMessage(error.Status), ["status"] = (double)error.Status,
                 }, error.Status), request.Method);
             if (error != null) return error;
-            map[RouteRequestFields.Ip.Name] = request.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+            map[RouteRequestFields.Ip.Name] = ClientIp(request);
             return Handle(map);
         }
+
+        /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
+        internal string ClientIp(HttpRequest request) =>
+            ClientAddress.Of(request.HttpContext?.Connection?.RemoteIpAddress?.ToString(), h => request.Headers.TryGetValue(h, out var v) ? v.ToString() : null,
+                Settings.ProxyHeader, Settings.ProxySecretEnv == null ? null : System.Environment.GetEnvironmentVariable(Settings.ProxySecretEnv));
 
         /// <summary>A page of the site drawn for the OpenID provider (its logout or error page), with the provider's values as variables.</summary>
         internal PageResult RenderProviderPage(string file, Dictionary<string, object> request, Dictionary<string, object> values)

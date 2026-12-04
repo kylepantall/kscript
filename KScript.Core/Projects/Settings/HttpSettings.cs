@@ -35,6 +35,12 @@ namespace KScript.Projects
         /// </summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>http.proxy.secret_env: the environment variable with the secret a reverse proxy sends, so its X-Forwarded-For is believed.</summary>
+        public string ProxySecretEnv { get; set; }
+
+        /// <summary>http.proxy.header: the header the proxy sends its secret in.</summary>
+        public string ProxyHeader { get; set; } = "X-Proxy-Secret";
+
         /// <summary>Middleware groups: a name that stands for a list of middleware, such as "admin": ["auth", "log"].</summary>
         public Dictionary<string, List<string>> Groups { get; } = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 

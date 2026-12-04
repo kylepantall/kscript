@@ -40,7 +40,7 @@ namespace KScript.Http
                 limit.MaxRequestBodySize = MaxBodyBytes;
             var (map, error) = await PageServer.ReadPageRequestAsync(request, live: false, uploadLimit: 0);
             if (error != null) return error;
-            map[RouteRequestFields.Ip.Name] = request.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+            map[RouteRequestFields.Ip.Name] = app.ClientIp(request);
             return Handle(app, map);
         }
 

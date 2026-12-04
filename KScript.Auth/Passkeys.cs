@@ -109,7 +109,7 @@ namespace KScript.Auth
             if (action == "register") RequireConfirmed(auth);
             string signupName = action == "signup" && step == "options" ? SignupName(body) : null;
             string userId = user == null ? null : UserStore.IdOf(user, "Passkeys");
-            string limitKey = "passkey|" + AuthApp.Text(auth.Request.GetValueOrDefault("ip"));
+            string limitKey = "passkey|" + ClientAddress.Group(AuthApp.Text(auth.Request.GetValueOrDefault("ip")));
             bool begin = step == "options";
             if (action != "register") auth.App.CheckAttempts(limitKey);
             if (action == "signup" && begin) auth.App.ReserveAttempt(limitKey + "|signup");
