@@ -256,6 +256,8 @@ echo "Hello { $name }"   // right
 
 **A method the value doesn't have.** After `->`, the editor lists the methods the value has. Methods are always called with brackets: `$name->upper()`.
 
+A method that was renamed says what to write instead: `->json() is no longer part of KScript. Use ->convert(from: json)`. Where the new spelling takes the same arguments, the error has a quick fix and `kscript check --fix` applies it, so `$text->json(as: Order)` becomes `$text->convert(from: json, as: Order)` and `$fruit->length()` becomes `$fruit->count()`. A method whose arguments changed too, such as `->sort_by(fn)` to `->sort(by: fn)`, is left for you to rewrite.
+
 ## KS5004
 
 **A call has too few or too many arguments.** The message shows what the function takes. An argument with `?` or a default can be left out. For a [one-of group](language.md#one-of-a-group) such as `add|remove: file`, pass one of its names: `@file(4, add: $f)`.
