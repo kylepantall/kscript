@@ -192,6 +192,9 @@ namespace KScript.Syntax
         /// <summary>@inject() takes a record of a model that has a policy without asking the policy.</summary>
         public const string UncheckedInjection = "KS5017";
 
+        /// <summary>A field read or a method called on a value that may be null (<c>: Repo?</c>), with nothing checking it first.</summary>
+        public const string MaybeNull = "KS5018";
+
         /// <summary>An else or elif in a script, where an early return, continue or break reads better.</summary>
         public const string PreferEarlyExit = "KS6001";
 

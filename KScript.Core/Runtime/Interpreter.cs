@@ -1083,7 +1083,9 @@ namespace KScript.Runtime
         {
             string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');
             if (string.IsNullOrEmpty(name)) throw new KScriptException($"<fn> needs a name, such as <fn name=\"greet\" params=\"who\">.", ErrorTypes.Syntax);
-            List<Parameter> parameters = Parameter.ParseList(e.GetAttributeValue("params"), out string error);
+            IReadOnlyList<string> generics = Generics.Names(e.GetAttributeValue("generics"), out string genericsError);
+            if (genericsError != null) throw new KScriptException(genericsError, ErrorTypes.Syntax) { Offset = e.GetAttribute("generics")?.Value?.SourceSpan.Start };
+            List<Parameter> parameters = Parameter.ParseList(e.GetAttributeValue("params"), out string error, generics);
             if (error != null) throw new KScriptException(error, ErrorTypes.Syntax) { Offset = e.GetAttribute("params")?.Value?.SourceSpan.Start };
 
             ExprNode value = null;

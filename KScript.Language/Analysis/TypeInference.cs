@@ -31,6 +31,7 @@ namespace KScript.Language.Analysis
             Symbol fn = FunctionNamed(c.Name, region.Source.ToSource(c.NameSpan.Start));
             if (fn != null)
             {
+                if (!reference && GenericReturn(fn, c, region) is TypeShape filledIn) return filledIn;
                 return reference ? new TypeShape(KType.Fn) : fn.ReturnShape;
             }
             CallableInfo command = catalog.GetCommand(c.Name);
@@ -547,6 +548,8 @@ namespace KScript.Language.Analysis
                 return new TypeShape(KType.Set) { Declared = true };
             }
             string t = TypeText.WithoutOptional(WithoutTypeArguments((text ?? string.Empty).Trim()));
+            // fn first<T>(items: T[]): T: inside the function, T is whatever a call gives it.
+            if (IsTypeParameter(ItemBase(t), offset)) return TypeShape.ExplicitAny;
             int depth = 0;
             while (TypeText.ItemOf(t) is string item)
             {
@@ -905,5 +908,83 @@ namespace KScript.Language.Analysis
             return method != null ? MethodResult(method, receiver, args) : TypeShape.Unknown;
         }
 
-    }
+    
+        /// <summary>A type without its [] parts: Repo for Repo[][].</summary>
+        internal static string ItemBase(string type)
+        {
+            string t = type ?? string.Empty;
+            while (TypeText.ItemOf(t) is string item) t = item;
+            return t.Trim();
+        }
+
+        /// <summary>The type parameters of a function element: T and U for <c>fn pair&lt;T, U&gt;</c>.</summary>
+        internal static IReadOnlyList<string> TypeParametersOf(KScript.Syntax.Markup.MarkupElement fn) =>
+            fn?.GetAttributeValue("generics") is string written
+                ? written.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList()
+                : Array.Empty<string>();
+
+        /// <summary>True when <paramref name="name"/> is a type parameter of a function the offset is in (its header or its body).</summary>
+        internal bool IsTypeParameter(string name, int offset)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length > 0 && !char.IsUpper(name[0]) || result.Markup == null) return false;
+            return result.Markup.DescendantElements().Any(e => e.Name == "fn" && e.Span.Start <= offset && offset <= e.Span.End
+                && TypeParametersOf(e).Contains(name, StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// What a call of a function with type parameters returns, with them filled in from its arguments: @first([1, 2])
+        /// of <c>fn first&lt;T&gt;(items: T[]): T</c> is a number. Null when the return type names none, or a call doesn't say.
+        /// </summary>
+        internal TypeShape GenericReturn(Symbol fn, CommandCallNode call, ExpressionRegion region)
+        {
+            IReadOnlyList<string> names = TypeParametersOf(fn.DeclaringElement);
+            string returns = fn.DeclaringElement?.GetAttributeValue("returns")?.Trim();
+            if (names.Count == 0 || returns == null) return null;
+            string bare = TypeText.WithoutOptional(returns).Trim();
+            int depth = 0;
+            while (TypeText.ItemOf(bare) is string item)
+            {
+                depth++;
+                bare = item.Trim();
+            }
+            if (!names.Contains(bare, StringComparer.Ordinal) || BindTypeParameters(fn, call, region).TryGetValue(bare, out var bound) is false) return null;
+            TypeShape shape = bound.Shape;
+            for (int i = 0; i < depth; i++) shape = new TypeShape(KType.List) { Element = shape };
+            return shape;
+        }
+
+        /// <summary>For each type parameter a call's arguments fill in, the first argument's shape and that argument.</summary>
+        internal Dictionary<string, (TypeShape Shape, ArgumentNode From)> BindTypeParameters(Symbol fn, CommandCallNode call, ExpressionRegion region)
+        {
+            var bound = new Dictionary<string, (TypeShape, ArgumentNode)>(StringComparer.Ordinal);
+            IReadOnlyList<string> names = TypeParametersOf(fn.DeclaringElement);
+            if (names.Count == 0) return bound;
+            foreach ((FunctionParameter parameter, ArgumentNode argument) in ArgumentsOf(fn, call))
+            {
+                if (parameter.Type == null || argument.Value == null) continue;
+                string type = TypeText.WithoutOptional(parameter.Type).Trim();
+                bool list = TypeText.ItemOf(type) is string item && names.Contains(item.Trim(), StringComparer.Ordinal);
+                string name = list ? TypeText.ItemOf(type).Trim() : type;
+                if (!names.Contains(name, StringComparer.Ordinal) || bound.ContainsKey(name)) continue;
+                TypeShape given = Infer(argument.Value, region);
+                TypeShape shape = list ? given.Type == KType.List ? given.Element : null : given;
+                if (shape == null || shape.IsVague) continue;
+                bound[name] = (shape, argument);
+            }
+            return bound;
+        }
+
+        /// <summary>The call's arguments with the parameters they fill: in their places, then by name.</summary>
+        internal static IEnumerable<(FunctionParameter Parameter, ArgumentNode Argument)> ArgumentsOf(Symbol fn, CommandCallNode call)
+        {
+            int place = 0;
+            foreach (ArgumentNode argument in call.Arguments)
+            {
+                FunctionParameter parameter = argument.Name != null
+                    ? fn.Parameters.FirstOrDefault(p => p.Name == argument.Name)
+                    : place < fn.Parameters.Count ? fn.Parameters[place++] : null;
+                if (parameter != null) yield return (parameter, argument);
+            }
+        }
+}
 }

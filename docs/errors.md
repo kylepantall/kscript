@@ -256,6 +256,8 @@ echo "Hello { $name }"   // right
 
 **A method the value doesn't have.** After `->`, the editor lists the methods the value has. Methods are always called with brackets: `$name->upper()`.
 
+A method that was renamed says what to write instead: `->json() is no longer part of KScript. Use ->convert(from: json)`. Where the new spelling takes the same arguments, the error has a quick fix and `kscript check --fix` applies it, so `$text->json(as: Order)` becomes `$text->convert(from: json, as: Order)` and `$fruit->length()` becomes `$fruit->count()`. A method whose arguments changed too, such as `->sort_by(fn)` to `->sort(by: fn)`, is left for you to rewrite.
+
 ## KS5004
 
 **A call has too few or too many arguments.** The message shows what the function takes. An argument with `?` or a default can be left out. For a [one-of group](language.md#one-of-a-group) such as `add|remove: file`, pass one of its names: `@file(4, add: $f)`.
@@ -362,6 +364,24 @@ fn heading() => @inject(Post).title    // warning: Post has a policy
 ```
 
 `@inject(Post, can: read)` asks the policy as the record is taken, and answers `403` when it says no. As an input's default it is `construct({ post: Post = @inject(can: read) })`.
+
+## KS5018
+
+**A value that may be null is used before anything checks it.** A function declared to return `T?`, a parameter or variable typed `T?`, or a field marked `?` with no default can be null, and reading a field of null or calling a method on it stops the script:
+
+```kscript wrong KS5018
+type Repo {
+  name: string
+}
+
+fn find(name: string): Repo? {
+  return $name == 'kscript' ? Repo(name: $name) : null
+}
+
+echo @find('kscript').name    // warning: @find() returns Repo?
+```
+
+Check it first, or give a default: `$repo = @find('kscript')` then `if $repo != null { echo $repo.name }`, or `echo @find('kscript')?.name ?? 'none'`. See [Values that may be null](language.md#values-that-may-be-null) for every check the editor understands.
 
 ## Style
 

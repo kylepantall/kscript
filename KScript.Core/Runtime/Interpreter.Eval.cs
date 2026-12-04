@@ -1329,6 +1329,16 @@ namespace KScript.Runtime
             return scope.DeclaredType(name) is string type ? Shapes.Convert(this, value, type, "$" + name, scope, module) : value;
         }
 
+        /// <summary>
+        /// $scores[0] = 'high' after $scores: int[] = [...]: an item of a typed list keeps the list's item type, so it is
+        /// converted to it, or the run stops as a declaration with that type would.
+        /// </summary>
+        internal object KeepItemType(string name, object value, Scope scope, Module module)
+        {
+            return scope.DeclaredType(name) is string type && KScript.Syntax.Text.TypeText.ItemOf(KScript.Syntax.Text.TypeText.WithoutOptional(type).Trim()) is string item
+                ? Shapes.Convert(this, value, item, $"An item of ${name}", scope, module) : value;
+        }
+
         internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare) =>
             AssignValue(node, Evaluate(node.Value, scope, ctx), scope, ctx, declare);
 
@@ -1414,10 +1424,15 @@ namespace KScript.Runtime
                         {
                             int i = Values.ToInt(key, "A list index");
                             if (i < 0) i += list.Count;
-                            if (i == list.Count && node.Operator == "=") { list.Add(value); return; }
+                            string typed = index.Target is VariableNode v ? v.Name : (index.Target as IdentifierNode)?.Name;
+                            if (i == list.Count && node.Operator == "=")
+                            {
+                                list.Add(typed == null ? value : KeepItemType(typed, value, scope, ctx.Module));
+                                return;
+                            }
                             if (i < 0 || i >= list.Count) throw Fail(index, ctx, $"Index {Values.ToStr(key)} is outside the list (it has {list.Count} items).", ErrorTypes.Index);
                             if (node.Operator != "=") value = Combine(list[i], node.Operator, value, node, ctx);
-                            list[i] = value;
+                            list[i] = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module);
                             return;
                         }
                     }

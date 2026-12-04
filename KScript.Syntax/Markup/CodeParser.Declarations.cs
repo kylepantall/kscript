@@ -55,6 +55,22 @@ namespace KScript.Syntax.Markup
             {
                 AddAttribute(e, "override", DecodedText.Plain("yes", start), new TextSpan(start, 0));
             }
+            if (Peek(0) == '<')
+            {
+                // fn first<T>(items: T[]): T: the names of the types a call fills in.
+                int open = pos++;
+                int from = pos;
+                while (pos < text.Length && Peek(0) is not ('>' or '(' or '{' or '\n')) pos++;
+                if (Peek(0) == '>')
+                {
+                    if (pos > from) AddRawAttribute(e, "generics", TextSpan.FromBounds(from, pos));
+                    pos++;
+                }
+                else
+                {
+                    Error(new TextSpan(open, 1), DiagnosticCodes.MarkupSyntax, "This < starts the type parameters, and needs a > after the last of them.");
+                }
+            }
             SkipSpaces();
             if (Peek(0) == '(')
             {

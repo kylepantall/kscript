@@ -411,7 +411,7 @@ namespace KScript.Syntax.Markup
                             WriteBlock(e.Name + " for " + model.Trim(), e, indent, chained);
                             return;
                         }
-                    case "fn" when Only("name", "params", "value", "description", "override", "returns", "signature", "optional", "surface", TypeBody.PrivateWord) && Attr("name") != null
+                    case "fn" when Only("name", "generics", "params", "value", "description", "override", "returns", "signature", "optional", "surface", TypeBody.PrivateWord) && Attr("name") != null
                         && (Attr(TypeBody.PrivateWord) == null || (TypeBody.IsPrivate(e) && e.Parent?.Name is "type" or "model"))
                         && (Attr("override") == null || (e.Parent?.Name == "extend" && IsYes(Attr("override"))))
                         && (Attr("surface") == null || (Attr("params") == null && ComponentScript.IsRender(e) && ComponentScript.Surfaces.Contains(Attr("surface").Trim()))):
@@ -421,7 +421,7 @@ namespace KScript.Syntax.Markup
                                 WriteDoc(e, indent);
                             }
                             string header = (TypeBody.IsPrivate(e) ? "private " : string.Empty) + (Attr("override") != null ? "override fn " : "fn ") + Attr("name").Trim()
-                                + (Attr("optional") != null ? "?" : "") + "(" + (Attr("surface")?.Trim() ?? Attr("params")?.Trim() ?? string.Empty) + ")";
+                                + (Attr("optional") != null ? "?" : "") + (Attr("generics") is string generics ? "<" + generics.Trim() + ">" : string.Empty) + "(" + (Attr("surface")?.Trim() ?? Attr("params")?.Trim() ?? string.Empty) + ")";
                             if (Attr("returns") is string returns) header += ": " + returns.Trim();
                             if (Attr("signature") != null)
                             {

@@ -50,6 +50,21 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// A record of one declared type where another is declared (<c>@show($comment)</c> for <c>post: Post</c>): the run
+        /// checks the record against the type's fields and stops on the ones it lacks. Null when it fits, or when either
+        /// side isn't a declared record type.
+        /// </summary>
+        private string RecordProblem(TypeShape actual, string expected, int offset)
+        {
+            if (actual?.Name == null || actual.Fields.Count == 0 || expected == null) return null;
+            string type = TypeText.WithoutOptional(expected).Trim();
+            if (TypeText.IsList(type) || TypeNamed(type, offset) is not { Name: string name } wanted || wanted.Fields.Count == 0 || name == actual.Name) return null;
+            List<string> missing = wanted.Fields.Values.Where(f => f.Required && !actual.Fields.ContainsKey(f.Name)).Select(f => f.Name).ToList();
+            if (missing.Count == 0) return null;
+            return $"this value is a {actual.Name}, which has no {string.Join(", ", missing)} field{(missing.Count == 1 ? string.Empty : "s")}";
+        }
+
+        /// <summary>
         /// The fixes for a number or true/false where text is declared (<c>@count_trees(1)</c> for <c>input: string</c>):
         /// a value written right here goes in quotes (<c>'1'</c>), anything else is passed through <c>->to_string()</c>.
         /// </summary>
