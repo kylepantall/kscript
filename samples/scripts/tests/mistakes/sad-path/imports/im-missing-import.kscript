@@ -1,0 +1,6 @@
+// expect check: error KS3009 at 5:9: @exists() is part of KScript.IO. Add import KScript.IO at the top of the script.
+// expect fix: Add import KScript.IO
+// expect run: Import: @exists() is part of KScript.IO. Add import KScript.IO at the top of the script.
+
+$text = @exists('notes.txt')
+echo $text

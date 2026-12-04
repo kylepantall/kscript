@@ -10,7 +10,7 @@ namespace KScript.Testing
     /// </summary>
     public static class ScriptChecks
     {
-        /// <summary>The problems kscript check finds in a file (a full path): each one's line, column, severity, code and message.</summary>
+        /// <summary>The problems kscript check finds in a file (a full path): each one's line, column, end, severity, code, message and the titles of its fixes.</summary>
         public static Func<string, IReadOnlyList<Dictionary<string, object>>> Checker { get; set; }
 
         internal static object Check(CallContext c)

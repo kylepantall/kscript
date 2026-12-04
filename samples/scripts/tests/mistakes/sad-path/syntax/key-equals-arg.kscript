@@ -1,0 +1,6 @@
+// expect check: error KS6012 at 6:26: Write count: ...: an argument is named with a colon, not =.
+// expect fix: Change to count:
+// expect run: Syntax: Write count: ...: an argument is named with a colon, not =.
+
+$rolls = [4, 6]
+echo $rolls->common(count = 1)

@@ -1,0 +1,7 @@
+// expect check: error KS3006 at 5:10: string(minimum: 3) has no rule or option 'minimum'. Use min, max, pattern, one_of, not.
+// expect run: ok
+
+type Post {
+  title: string(minimum: 3)
+}
+echo Post

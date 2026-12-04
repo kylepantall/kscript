@@ -1,0 +1,7 @@
+// expect check: error KS3006 at 4:26: Unknown type 'Summry'. Declare it before NoteSummary or import its file.
+// expect run: Type: Unknown type 'Summry'. Declare it before NoteSummary or import its file.
+
+type NoteSummary extends Summry {
+  title: string
+}
+echo NoteSummary(title: 'a')

@@ -231,7 +231,10 @@ test('every sample tokenizes without leaving a string or block open', async () =
   const grammar = await load();
   const root = path.resolve(__dirname, '../../../../samples');
   const files = [...fs.readdirSync(path.join(root, 'scripts'), { recursive: true })]
-    .filter((f) => f.endsWith('.kscript')).map((f) => path.join(root, 'scripts', f));
+    .filter((f) => f.endsWith('.kscript'))
+    // The sad-path scripts are wrong on purpose: an unclosed string or block is the point.
+    .filter((f) => !f.replace(/\\/g, '/').includes('tests/mistakes/sad-path/'))
+    .map((f) => path.join(root, 'scripts', f));
   files.push(path.join(root, 'life-lab', 'desktop.kscript'));
   assert.ok(files.length > 3);
   for (const file of files) {

@@ -1,0 +1,5 @@
+// expect check: warning KS5005 at 5:6: Can't index into a number: only a list, a map and text have items to read with [ ].
+// expect run: Type: Can't index into a number (5).
+
+$n = 5
+echo $n[0]

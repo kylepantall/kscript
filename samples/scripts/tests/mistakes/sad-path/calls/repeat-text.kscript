@@ -1,0 +1,4 @@
+// expect check: error KS5005 at 4:19: The 'count' argument needs a number, but 'x' is text.
+// expect run: Type: The 'count' argument needs a number, but 'x' is text.
+
+echo 'ab'->repeat('x')

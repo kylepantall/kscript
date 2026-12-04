@@ -1,0 +1,8 @@
+// expect check: error KS5007 at 7:23: User has no field 'name'. Its fields are: login.
+// expect run: ok
+
+type User {
+  login: string
+}
+$u = User(login: 'k', name: 'x')
+echo $u

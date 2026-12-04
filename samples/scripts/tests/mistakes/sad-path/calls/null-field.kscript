@@ -1,0 +1,5 @@
+// expect check: error KS5005 at 5:12: Can't read .name of null in '$user'. Use ?. if it may be missing: $user?.name
+// expect run: Null: Can't read .name of null in '$user'. Use ?. if it may be missing: $user?.name
+
+$user = null
+echo $user.name
