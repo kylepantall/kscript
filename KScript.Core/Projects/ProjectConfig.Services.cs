@@ -408,6 +408,10 @@ namespace KScript.Projects
                     case "id_token_lifetime": provider.IdTokenLifetime = Duration(p.Value, field, config) ?? provider.IdTokenLifetime; break;
                     case "interaction_lifetime": provider.InteractionLifetime = Duration(p.Value, field, config) ?? provider.InteractionLifetime; break;
                     case "grant_lifetime": provider.GrantLifetime = Duration(p.Value, field, config) ?? provider.GrantLifetime; break;
+                    case "auth_limit":
+                        if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out int authLimit) && authLimit >= 0) provider.AuthLimit = authLimit;
+                        else config.Warnings.Add($"{field} should be how many requests a minute one address may make to /auth, such as 60, or 0 for no limit.");
+                        break;
                     case "ui_locales":
                         if (p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String))
                             provider.UiLocales = p.Value.EnumerateArray().Select(v => v.GetString()).ToList();
@@ -420,7 +424,7 @@ namespace KScript.Projects
                         else config.Warnings.Add($"{field} should map each scope but openid to the user fields it gives, such as {{\"profile\": [\"name\"]}}.");
                         break;
                     default:
-                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, keys_env, clients, interaction, logout_page, logged_out_page, error_page, subject, scopes, ui_locales and the *_lifetime ones.");
+                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, keys_env, clients, interaction, logout_page, logged_out_page, error_page, subject, scopes, ui_locales, auth_limit and the *_lifetime ones.");
                         break;
                 }
             }

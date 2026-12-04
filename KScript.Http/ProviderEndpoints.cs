@@ -56,6 +56,8 @@ namespace KScript.Http
                 !string.Equals(origin, provider.Issuer, StringComparison.Ordinal))
                 return Plain(403, "Forbidden");
 
+            if (TooMany(app, path, request) is PageResult tooMany) return tooMany;
+
             var auth = AuthRequest.For(request, app.Auth);
             ProviderAnswer answer = provider.Handle(auth);
             PageResult result = answer.Page != null ? Render(app, request, answer) : Convert(answer);
@@ -64,6 +66,21 @@ namespace KScript.Http
             result.Cookies.AddRange(answer.Cookies);
             result.Cookies.AddRange(RequestHooks.Finish(request));
             return result;
+        }
+
+        /// <summary>
+        /// /auth and its steps take at most http.auth.provider.auth_limit requests a minute from one address (an IPv6
+        /// visitor by their /64), counted together. Null when the request may go on.
+        /// </summary>
+        private static PageResult TooMany(HttpApp app, string path, Dictionary<string, object> request)
+        {
+            int limit = app.Settings.Auth.Provider.AuthLimit;
+            if (limit <= 0 || !(path == OidcProvider.Authorize || path.StartsWith(OidcProvider.Authorize + "/", StringComparison.Ordinal))) return null;
+            string who = ClientAddress.Group(Values.ToStr(request.GetValueOrDefault(RouteRequestFields.Ip.Name)));
+            if (app.Throttle(who + " " + OidcProvider.Authorize, limit, 60, out _, out double retryAfter)) return null;
+            PageResult page = Plain(429, "Too many requests. Try again in a moment.");
+            page.Headers["Retry-After"] = Math.Ceiling(retryAfter).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return page;
         }
 
         private static PageResult Convert(ProviderAnswer answer)
