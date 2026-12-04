@@ -31,7 +31,7 @@ Every folder under `samples/` is written this way. `samples/xml/` has the script
 
 There is one way to assign a variable: `$x = 3`. The `$` is part of the variable's name wherever it is written, so it is set the way it is read. The first assignment declares `$x` in the current block; after that, the same statement changes it, including from inside a nested block or a function. Other operators update an existing variable: `$total += 1`, `$name ??= 'guest'`, `$point.x = 3`, `$list[0] = 'a'`.
 
-```
+```kscript
 $total = 0
 for item in $cart {
   $total += $item.price     // changes the total above
@@ -81,11 +81,11 @@ Each statement has an XML spelling. `kscript convert` turns one into the other:
 | `normalize: $value->lower()` (in a type) | `<normalize value="$value->lower()" />` |
 | `fn area() => $w * $h` (in a type) | `<fn name="area" value="$w * $h" />` inside the `<type>` |
 
-A field line in a `type` block is `name[?][: type] [from path] [= default | => value]`; quote the path if it has spaces. See [Field lines](language.md#field-lines) for what each part does. A type's block can also hold rule lines (`min:`, `max:`, `pattern:`, `one_of:`, `not:`, `parse:`, `validate:` and `normalize:`), `fn` methods and one `construct({ fields }) { statements }` block, whose fields are what a caller may pass. A component's `render` may name where it draws in place of parameters (`fn render(window)`), which is `surface="window"` on the `<fn>`, and a component is drawn by a statement named after it (`NoteCard(title: "Milk")`, `<NoteCard title="Milk" />`). A line such as `max: int` is still a field: a rule's value is a value, not a type. See [Types and validation](types.md) for the rules.
+A field line in a `type` block is `name[?][: type] [from path] [= default | => value]`; quote the path if it has spaces. See [Field lines](language.md#field-lines) for what each part does. A type's block can also hold rule lines (`min:`, `max:`, `pattern:`, `one_of:`, `not:`, `parse:`, `validate:` and `normalize:`), `fn` methods and one `construct({ fields }) { statements }` block, whose fields are what a caller may pass. A component's `render` may name where it draws in place of parameters (`fn render(window)`), which is `surface="window"` on the `<fn>`, and a component is drawn by a statement named after it (`NoteCard(title: 'Milk')`, `<NoteCard title="Milk" />`). A line such as `max: int` is still a field: a rule's value is a value, not a type. See [Types and validation](types.md) for the rules.
 
 Any other name is an element: `name(attribute: value, ...) "text" { children }`, each part optional.
 
-```
+```kscript
 input(into: old_dir) "Move files from: "
 Row(gap: 8, wrap) {
   Button(variant: primary, on_click: $playing) "{ $playing ? 'Pause' : 'Play' }"
@@ -154,7 +154,7 @@ These rules decide how a `.kscript` file is read.
 
 `///` lines before a `fn`, `const`, `type`, `enum` or a type's field document it. Editors show the text in hover, completion and signature help. The text is Markdown, with tags:
 
-```
+```kscript
 /// Greets someone politely.
 ///
 /// @param who The person to greet.
