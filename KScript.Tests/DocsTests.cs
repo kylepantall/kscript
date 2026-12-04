@@ -29,6 +29,7 @@ public sealed class DocsTests
             string html = Site.Value.Render(page);
             Assert.True(open.Matches(html).Count == Regex.Matches(html, "</div>").Count, $"{page.Path}: <div> and </div> don't pair up");
             Assert.True(Regex.Matches(html, "<table[ >]").Count == Regex.Matches(html, "<div class=\"table[^\"]*\"><table").Count, $"{page.Path}: a table isn't in its scroll box");
+            Assert.False(Regex.IsMatch(html, "<div class=\"table[^\"]*\"><div class=\"table"), $"{page.Path}: a table's scroll box is inside another one");
         }
     }
 
