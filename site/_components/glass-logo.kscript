@@ -1,0 +1,31 @@
+import KScript.Web
+
+/// The KScript mark as a frosted glass tile, for the hero. It plays the same
+/// beats as the flat logo (selected, wiped, typed again behind a caret), with
+/// each stroke a layer cut from one glass render so they line up exactly.
+/// The selection and caret sit on a plane laid over the tile's tilted face,
+/// in the flat logo's 100-unit grid, so both logos share their keyframes.
+/// Its size is the CSS variable --s (pixels, unitless).
+type GlassLogo extends Component {
+  autoplay: bool = false
+
+  fn render() {
+    return ```html
+    <span
+      class="ks-logo glass-logo"
+      data-autoplay="{$autoplay ? '' : null}"
+      aria-hidden="true">
+      <span class="gl-plane gl-frost"></span>
+      <img class="gl-layer" src="/assets/art/k-tile.webp" alt="" />
+      <span class="gl-plane"><span class="ks-sel"></span></span>
+      <img class="gl-layer ks-bs" src="/assets/art/k-bs.webp" alt="" />
+      <img class="gl-layer ks-chev" src="/assets/art/k-chev.webp" alt="" />
+      <img class="gl-layer gl-dots" src="/assets/art/k-dots.webp" alt="" />
+      <span class="gl-plane"><img
+        class="ks-cur"
+        src="/assets/art/k-caret.webp"
+        alt="" /></span>
+    </span>
+    ```
+  }
+}
