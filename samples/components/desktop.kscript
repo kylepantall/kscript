@@ -1,0 +1,10 @@
+// The card in a desktop window: inside Window, a component draws with its
+// window render, and each card keeps its own open state between draws.
+import KScript.UI
+import "lib/recipes.kscript"
+import "_components/recipe-card.kscript"
+
+Window(title: 'Recipes', width: 420, height: 360) {
+  RecipeCard(recipe: $pancakes, servings: 4)
+  RecipeCard(recipe: $flapjacks)
+}

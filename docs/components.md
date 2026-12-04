@@ -333,6 +333,8 @@ A component isn't tied to pages. Every place it can be drawn has its own `render
 
 A component has at most one `render` for each place. The fields, `construct` block and methods are shared by all of them.
 
+[`samples/components`](https://github.com/kylepantall/kscript/tree/master/samples/components) has one recipe card with all four: a page, a desktop window, the terminal and a document.
+
 ```kscript
 import KScript.UI
 
