@@ -1114,7 +1114,7 @@ namespace KScript.Runtime
                     if (a is double x && b is double y) return x + y;
                     if (a is List<object> la && b is List<object> lb)
                     {
-                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{where}.", ErrorTypes.Limit);
+                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{Where(node, ctx)}.", ErrorTypes.Limit);
                         return la.Concat(lb).ToList();
                     }
                     // $mine + $yours: every item of both sets, each once. The right side may be a list.
@@ -1131,7 +1131,7 @@ namespace KScript.Runtime
                     {
                         string left = Values.ToStr(a), right = Values.ToStr(b);
                         // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
-                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{where}.", ErrorTypes.Limit);
+                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{Where(node, ctx)}.", ErrorTypes.Limit);
                         return left + right;
                     }
                     // A duration moved the date already (the duration type's operators); nothing else does.
