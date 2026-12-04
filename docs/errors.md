@@ -363,6 +363,24 @@ fn heading() => @inject(Post).title    // warning: Post has a policy
 
 `@inject(Post, can: read)` asks the policy as the record is taken, and answers `403` when it says no. As an input's default it is `construct({ post: Post = @inject(can: read) })`.
 
+## KS5018
+
+**A value that may be null is used before anything checks it.** A function declared to return `T?`, a parameter or variable typed `T?`, or a field marked `?` with no default can be null, and reading a field of null or calling a method on it stops the script:
+
+```kscript wrong KS5018
+type Repo {
+  name: string
+}
+
+fn find(name: string): Repo? {
+  return $name == 'kscript' ? Repo(name: $name) : null
+}
+
+echo @find('kscript').name    // warning: @find() returns Repo?
+```
+
+Check it first, or give a default: `$repo = @find('kscript')` then `if $repo != null { echo $repo.name }`, or `echo @find('kscript')?.name ?? 'none'`. See [Values that may be null](language.md#values-that-may-be-null) for every check the editor understands.
+
 ## Style
 
 The KS6xxx codes come in two kinds.

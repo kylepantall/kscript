@@ -124,6 +124,7 @@ namespace KScript.Language.Analysis
                         : ParameterShape(p, e.Span.Start));
                     Symbol symbol = NewVariable(p.Name, p.Span, e, SymbolKind.Parameter, shape);
                     symbol.TypeFromCalls = inferred != null;
+                    symbol.ParameterType = p.Type;
                     body.Declare(symbol, e.Span.Start);
                     declared.Add(symbol);
                 }
