@@ -563,7 +563,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void FormatsKscriptFiles()
         {
-            const string code = "$x=1\nif $x > 0 {\necho \"hi\"\n}\n";
+            const string code = "$x=1\nif $x > 0 {\necho 'hi'\n}\n";
             string path = Write("code.kscript", code);
             Write("a.ks.xml", Tidy);
 
@@ -575,7 +575,7 @@ namespace KScript.Language.Tests
             (int code2, string named) = Run(path);
             Assert.Equal(0, code2);
             Assert.Matches(@"code\.kscript \.+ FORMATTED", named);
-            Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", File.ReadAllText(path));
+            Assert.Equal("$x = 1\nif $x > 0 {\n  echo 'hi'\n}\n", File.ReadAllText(path));
             Assert.Equal(0, Run(dir, "--check").Code);
         }
 

@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 7:23: 'not-an-email' isn't an email: it has no @.
-// expect run: Shape: The data doesn't fit Contact (1 problem):
+// expect run: Shape at 7:23: The data doesn't fit Contact (1 problem):
 
 type Contact {
   address: email

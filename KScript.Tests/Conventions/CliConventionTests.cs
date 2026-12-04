@@ -133,7 +133,9 @@ public sealed class CliConventionTests : IDisposable
             Assert.True(c != null, $"CliFlags.RetiredFlags names the command '{command}', which CliReference doesn't have.");
             Assert.DoesNotContain(c.Options, o => o.Name.Split(' ', ',')[0] == flag);
             Assert.DoesNotContain(flag + " ", c.Usage + " ");
-            Assert.Contains(c.Options, o => o.Name.StartsWith(now.Split(' ')[0], StringComparison.Ordinal));
+            // The new spelling is an option of the same command, or another command ("kscript version use <version>").
+            if (now.StartsWith("kscript ", StringComparison.Ordinal)) Assert.NotNull(CliReference.Find(now.Split(' ')[1]));
+            else Assert.Contains(c.Options, o => o.Name.StartsWith(now.Split(' ')[0], StringComparison.Ordinal));
         }
     }
 
@@ -147,6 +149,7 @@ public sealed class CliConventionTests : IDisposable
     [InlineData(new[] { "make", "test", "cart", "--format", "xml" }, "--syntax kscript|xml")]
     [InlineData(new[] { "docs", "--format", "xml" }, "--syntax kscript|xml")]
     [InlineData(new[] { "convert", "a.kscript", "--to", "xml" }, "--syntax kscript|xml")]
+    [InlineData(new[] { "update", "--version", "v0.50.0" }, "kscript version use <version>")]
     public void An_old_flag_is_an_error_that_names_the_new_one(string[] args, string now)
     {
         var (code, output, err) = Kscript(args);
@@ -406,13 +409,13 @@ public sealed class CliConventionTests : IDisposable
         Assert.Equal((0, 1, 2, 3), (ExitCodes.Ok, ExitCodes.Failed, ExitCodes.Usage, ExitCodes.ScriptError));
         Assert.Equal(ExitCodes.All.Select(c => c.Code), ExitCodes.All.Select(c => c.Code).OrderBy(c => c));
 
-        string good = Write("ok/good.kscript", "echo \"hi\"\n");
+        string good = Write("ok/good.kscript", "echo 'hi'\n");
         string warns = Write("warn/warns.kscript", "fn shout(text) {\n  return $text->upper()\n}\necho @shout(\"a\")\n");
         string broken = Write("bad/broken.kscript", "echo $missing\n");
         string fails = Write("fail/boom.kscript", "throw \"no\"\n");
         string failingTest = Write("t/sum.test.kscript", "test \"sum\" {\n  expect { 1 + 1 } to_be 3\n}\n");
         Write("cfg/kscript.json", "{ not json");
-        string inBadProject = Write("cfg/main.kscript", "echo \"hi\"\n");
+        string inBadProject = Write("cfg/main.kscript", "echo 'hi'\n");
 
         // 0: it worked.
         Assert.Equal(ExitCodes.Ok, Kscript().Code);

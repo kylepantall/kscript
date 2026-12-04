@@ -1,4 +1,4 @@
 // expect check: error KS3007 at 4:1: 'break' only works inside a loop (for or while).
-// expect run: Syntax: 'break' only works inside a loop (for or while).
+// expect run: Syntax at 4:1: 'break' only works inside a loop (for or while).
 
 break

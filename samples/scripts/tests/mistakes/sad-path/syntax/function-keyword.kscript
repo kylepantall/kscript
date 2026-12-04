@@ -3,7 +3,7 @@
 // expect check: warning KS6002 at 8:10: The function greet is never called.
 // expect fix: Remove the function greet
 // expect fix: Rename to _greet (unused on purpose)
-// expect run: Syntax: Functions start with fn, not function: fn greet(who) { }.
+// expect run: Syntax at 8:1: Functions start with fn, not function: fn greet(who) { }.
 
 function greet() {
   echo 'hi'

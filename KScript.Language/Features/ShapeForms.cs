@@ -5,8 +5,8 @@ namespace KScript.Language.Features
     /// <summary>
     /// Signature help for <c>-&gt;shapes()</c>, one form per way it is called, so the helper never shows arguments that
     /// don't go together (a mask's call has no <c>of:</c>, a circle no <c>size:</c>):
-    /// <c>shapes(mask, rotated?)</c>, <c>shapes(square | rectangle, of:, rotated?)</c>,
-    /// <c>shapes(line, of:, size:, rotated?)</c> and <c>shapes(circle, of:, radius:, distance?)</c>.
+    /// <c>shapes(mask, rotated?, repeated?, blank?)</c>, <c>shapes(square | rectangle, of:, rotated?, blank?)</c>,
+    /// <c>shapes(line, of:, size:, rotated?, blank?)</c> and <c>shapes(circle, of:, radius:, distance?, blank?)</c>.
     /// All four are listed while the brackets are empty; the arguments written pick the one shown.
     /// </summary>
     public sealed partial class LanguageService
@@ -14,10 +14,10 @@ namespace KScript.Language.Features
         /// <summary>Each form's parameters, by name, and the text each highlights (null for its own label).</summary>
         private static readonly (string Name, string Highlight)[][] ShapeFormParameters =
         {
-            new[] { ("mask", (string)null), ("rotated", null) },
-            new[] { ("square", "square | rectangle"), ("rectangle", "square | rectangle"), ("of", null), ("rotated", null) },
-            new[] { ("line", (string)null), ("of", null), ("size", null), ("rotated", null) },
-            new[] { ("circle", (string)null), ("of", null), ("radius", null), ("distance", null) },
+            new[] { ("mask", (string)null), ("rotated", null), ("repeated", null), ("blank", null) },
+            new[] { ("square", "square | rectangle"), ("rectangle", "square | rectangle"), ("of", null), ("rotated", null), ("blank", null) },
+            new[] { ("line", (string)null), ("of", null), ("size", null), ("rotated", null), ("blank", null) },
+            new[] { ("circle", (string)null), ("of", null), ("radius", null), ("distance", null), ("blank", null) },
         };
 
         /// <summary>The label each form's parameter shows: the shape words bare, the rest as the catalog writes them.</summary>

@@ -1,6 +1,6 @@
 // expect check: error KS5007 at 6:24: ->common() has no flag 'leest'. Did you mean 'least'?
 // expect fix: Change to least
-// expect run: Name: ->common() has no flag 'leest'. Did you mean least?
+// expect run: Name at 6:24: ->common() has no flag 'leest'. Did you mean least?
 
 $rolls = [4, 6]
 echo $rolls->common(1, leest)

@@ -332,11 +332,11 @@ public class SyntaxConventionTests
     #region One spelling each: elif, key: value, catch A | B (KS6012)
 
     [Theory]
-    [InlineData("$n = 1\nif $n > 1 {\n  echo \"a\"\n} else if $n > 0 {\n  echo \"b\"\n}\n", "$n = 1\nif $n > 1 {\n  echo \"a\"\n} elif $n > 0 {\n  echo \"b\"\n}\n")]
+    [InlineData("$n = 1\nif $n > 1 {\n  echo 'a'\n} else if $n > 0 {\n  echo 'b'\n}\n", "$n = 1\nif $n > 1 {\n  echo 'a'\n} elif $n > 0 {\n  echo 'b'\n}\n")]
     [InlineData("wait(seconds = 0)\n", "wait(seconds: 0)\n")]
     [InlineData("wait(seconds=0)\n", "wait(seconds: 0)\n")]
-    [InlineData("try {\n  echo \"x\"\n} catch NotFound, Conflict as e {\n  echo \"y\"\n}\n", "try {\n  echo \"x\"\n} catch NotFound | Conflict as e {\n  echo \"y\"\n}\n")]
-    [InlineData("try {\n  echo \"x\"\n} catch NotFound,Conflict,Io {\n  echo \"y\"\n}\n", "try {\n  echo \"x\"\n} catch NotFound | Conflict | Io {\n  echo \"y\"\n}\n")]
+    [InlineData("try {\n  echo 'x'\n} catch NotFound, Conflict as e {\n  echo 'y'\n}\n", "try {\n  echo 'x'\n} catch NotFound | Conflict as e {\n  echo 'y'\n}\n")]
+    [InlineData("try {\n  echo 'x'\n} catch NotFound,Conflict,Io {\n  echo 'y'\n}\n", "try {\n  echo 'x'\n} catch NotFound | Conflict | Io {\n  echo 'y'\n}\n")]
     public void ASecondSpellingIsReportedAndFixed(string code, string expected)
     {
         List<Diagnostic> found = Lint(code);
@@ -354,9 +354,9 @@ public class SyntaxConventionTests
     [Fact]
     public void TheSecondSpellingsDontRun()
     {
-        KScriptException refused = Assert.Throws<KScriptException>(() => Run("$n = 1\nif $n > 1 { echo \"a\" } else if $n > 0 { echo \"b\" }\n"));
+        KScriptException refused = Assert.Throws<KScriptException>(() => Run("$n = 1\nif $n > 1 { echo 'a' } else if $n > 0 { echo 'b' }\n"));
         Assert.Contains("Write elif", refused.Message);
-        Assert.Equal("b\n", Run("$n = 1\nif $n > 1 { echo \"a\" } elif $n > 0 { echo \"b\" }\n"));
+        Assert.Equal("b\n", Run("$n = 1\nif $n > 1 { echo 'a' } elif $n > 0 { echo 'b' }\n"));
     }
 
     [Fact]
@@ -373,13 +373,13 @@ public class SyntaxConventionTests
     private const string MatchStatement = """
         fn tell(n) {
           match $n {
-            1 => echo "one"
+            1 => echo 'one'
             2, 3 => {
-              echo "two or three"
+              echo 'two or three'
             }
-            4 when $n > 3 => echo "four"
-            _ when $n > 9 => { echo "big" }
-            _ => echo "other"
+            4 when $n > 3 => echo 'four'
+            _ when $n > 9 => { echo 'big' }
+            _ => echo 'other'
           }
         }
         for n in [1, 3, 4, 12, 7] { @tell($n) }
@@ -414,16 +414,16 @@ public class SyntaxConventionTests
     [Fact]
     public void ArmsOnOneLineAreSeparatedByCommas()
     {
-        Assert.Equal("b\n", Run("match 2 { 1 => echo \"a\", 2 => echo \"b\", _ => echo \"c\" }\n"));
+        Assert.Equal("b\n", Run("match 2 { 1 => echo 'a', 2 => echo 'b', _ => echo 'c' }\n"));
     }
 
     [Theory]
-    [InlineData("match $n {\n  case 1, 2 { echo \"low\" }\n}\n", "'case' is the XML form", "match $n {\n  1, 2 => { echo \"low\" }\n}\n")]
-    [InlineData("match $n {\n  when $n > 9 { echo \"big\" }\n}\n", "'when' is the XML form", "match $n {\n  _ when $n > 9 => { echo \"big\" }\n}\n")]
-    [InlineData("match $n {\n  default { echo \"?\" }\n}\n", "'default' is the XML form", "match $n {\n  _ => { echo \"?\" }\n}\n")]
-    [InlineData("match $n {\n  default => echo \"?\"\n}\n", "Write _ for the arm that matches anything", "match $n {\n  _ => echo \"?\"\n}\n")]
-    [InlineData("match $n {\n  case 1 => echo \"one\"\n}\n", "Drop 'case'", "match $n {\n  1 => echo \"one\"\n}\n")]
-    [InlineData("match $n {\n  when $n > 9 => echo \"big\"\n}\n", "Write the test after a pattern", "match $n {\n  _ when $n > 9 => echo \"big\"\n}\n")]
+    [InlineData("match $n {\n  case 1, 2 { echo 'low' }\n}\n", "'case' is the XML form", "match $n {\n  1, 2 => { echo 'low' }\n}\n")]
+    [InlineData("match $n {\n  when $n > 9 { echo 'big' }\n}\n", "'when' is the XML form", "match $n {\n  _ when $n > 9 => { echo 'big' }\n}\n")]
+    [InlineData("match $n {\n  default { echo '?' }\n}\n", "'default' is the XML form", "match $n {\n  _ => { echo '?' }\n}\n")]
+    [InlineData("match $n {\n  default => echo '?'\n}\n", "Write _ for the arm that matches anything", "match $n {\n  _ => echo '?'\n}\n")]
+    [InlineData("match $n {\n  case 1 => echo 'one'\n}\n", "Drop 'case'", "match $n {\n  1 => echo 'one'\n}\n")]
+    [InlineData("match $n {\n  when $n > 9 => echo 'big'\n}\n", "Write the test after a pattern", "match $n {\n  _ when $n > 9 => echo 'big'\n}\n")]
     public void TheOldStatementFormsAreErrorsThatNameTheArm(string code, string message, string expected)
     {
         MarkupDocument parsed = CodeParser.Parse("$n = 1\n" + code);
@@ -473,8 +473,8 @@ public class SyntaxConventionTests
     [Fact]
     public void TheFormatterLaysOutArms()
     {
-        const string messy = "match $n {\n1,2=>echo \"low\"\n      3 => { $total+=1; echo \"three\" }\n_ when $n>9=>{\necho \"big\"\n}\n  _ => echo \"other\"\n}\n";
-        const string tidy = "match $n {\n  1, 2 => echo \"low\"\n  3 => {\n    $total += 1\n    echo \"three\"\n  }\n  _ when $n>9 => {\n    echo \"big\"\n  }\n  _ => echo \"other\"\n}\n";
+        const string messy = "match $n {\n1,2=>echo 'low'\n      3 => { $total+=1; echo 'three' }\n_ when $n>9=>{\necho 'big'\n}\n  _ => echo 'other'\n}\n";
+        const string tidy = "match $n {\n  1, 2 => echo 'low'\n  3 => {\n    $total += 1\n    echo 'three'\n  }\n  _ when $n>9 => {\n    echo 'big'\n  }\n  _ => echo 'other'\n}\n";
         FormatResult result = CodeFormatter.Format(messy);
         Assert.Equal(tidy, result.Text);
         Assert.Equal(tidy, CodeFormatter.Format(tidy).Text);

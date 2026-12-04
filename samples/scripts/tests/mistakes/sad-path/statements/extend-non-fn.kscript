@@ -2,7 +2,7 @@
 // expect check: warning KS6003 at 8:4: The variable $x is never used.
 // expect fix: Remove $x
 // expect fix: Rename to _x (unused on purpose)
-// expect run: Syntax: extend string { } holds fn methods only, not other statements such as $x = 1.
+// expect run: Syntax at 8:3: extend string { } holds fn methods only, not other statements such as $x = 1.
 
 extend string {
   $x = 1

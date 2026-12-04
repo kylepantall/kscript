@@ -94,6 +94,11 @@ namespace KScript.Metadata
                 MethodsSummary = "Lists such as `[1, 2, 3]`. Methods that change a list return a new one.",
                 Plain = true, ExtendsAs = KType.List, Testable = true, JsonType = "array",
             },
+            new BasicTypeInfo("set", "Items that each appear once, kept in the order they were first added: `['tea', 'milk'] as set`. `set(of: T)` is a set of T, such as `set(of: string)`.")
+            {
+                MethodsSummary = "Sets such as `['tea', 'milk'] as set`: each item once, with `in`, `+` and `-` that stay fast however big the set gets. Methods that change a set return a new one.",
+                IgnoresCase = false, ExtendsAs = KType.Set, Testable = true, JsonType = "array",
+            },
             new BasicTypeInfo("map", "Names and values: `{ name: 'Joan', age: 82 }`.")
             {
                 MethodsSummary = "Maps such as `{ name: 'Joan', age: 82 }`.",

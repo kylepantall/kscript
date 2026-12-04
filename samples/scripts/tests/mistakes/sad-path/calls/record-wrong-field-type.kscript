@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 8:27: This value must be an int, but got the string 'abc'.
-// expect run: Shape: The data doesn't fit User (1 problem):
+// expect run: Shape at 8:27: The data doesn't fit User (1 problem):
 
 type User {
   login: string

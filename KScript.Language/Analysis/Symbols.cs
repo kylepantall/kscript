@@ -152,6 +152,10 @@ namespace KScript.Language.Analysis
             {
                 return Element == null || Element.Type == KType.Any ? "list" : ListOf(Element.Display(depth + 1));
             }
+            if (Type == KType.Set)
+            {
+                return Element == null || Element.Type == KType.Any ? KType.Set : $"set(of: {Element.Display(depth + 1)})";
+            }
             if (Type == KType.Map && Fields.Count > 0)
             {
                 if (depth >= 2)

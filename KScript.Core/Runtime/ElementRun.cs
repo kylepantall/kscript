@@ -170,6 +170,21 @@ namespace KScript.Runtime
             return new KScriptException(message, type) { Offset = offset ?? Element.Span.Start, OffsetModule = Module };
         }
 
+        /// <summary>Points an error that has no place yet at <paramref name="attribute"/>'s value: <c>$count = 'abc'</c> points at <c>'abc'</c>.</summary>
+        public KScriptException At(KScriptException error, string attribute)
+        {
+            if (error.Offset == null && !error.HasLocation && Element.GetAttribute(attribute) is MarkupAttribute found)
+            {
+                int at = found.Value?.SourceSpan.Length > 0 ? found.Value.SourceSpan.Start : found.Span.Start;
+                // $max = 11: a variable's name is written after its $.
+                string text = Module?.Source?.Text;
+                if (text != null && at < text.Length - 1 && text[at] == '$' && attribute == "name") at++;
+                error.Offset = at;
+                error.OffsetModule = Module;
+            }
+            return error;
+        }
+
         private KScriptException Missing(string attribute)
         {
             AttributeInfo info = Definition.Info.GetAttribute(attribute);

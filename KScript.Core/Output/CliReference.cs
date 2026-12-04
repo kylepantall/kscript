@@ -319,17 +319,30 @@ namespace KScript
                 Details = "Editors start it and talk to it on stdin and stdout: it runs the script, stops at breakpoints, steps in, over and out, and shows the variables of every call on the stack.",
             },
             new CliCommand("lsp", "kscript lsp", "Start the language server (LSP over stdio).", Array.Empty<CliOption>(), Ex(("kscript lsp", "Starts the language server. Editors run it for you; kscript ide config shows how.")), "install") { Group = "tools" },
-            new CliCommand("update", "kscript update [--check] [--force] [--version <tag>]",
+            new CliCommand("update", "kscript update [--check] [--force] [--no-ide]",
                 "Update to the latest release.",
                 new[]
                 {
                     O("--check", "Only report whether there is a newer release."),
                     O("--force", "Install even if this version is already the latest."),
-                    O("--version tag", "Install a specific release, such as v0.3.0."),
                     O("--no-ide", "Leave the KScript extension in your editors as it is."),
                 },
-                Ex(("kscript update", "Updates kscript and its editor extension to the latest release."), ("kscript update --check", "Says whether there is a newer release, without installing it.")), "install") { Group = "tools", Details = "The KScript extension is updated to the same release in every editor that has it (VS Code, Cursor, VSCodium, Windsurf)." },
-            new CliCommand("version", "kscript --version | --help", "Print the version, or this help.", Array.Empty<CliOption>(), Ex(("kscript --version", "Prints the version of kscript."), ("kscript --help", "Lists every command."), ("kscript help serve", "Shows one command: its options and examples."))) { Group = "tools" },
+                Ex(("kscript update", "Updates kscript and its editor extension to the latest release."), ("kscript update --check", "Says whether there is a newer release, without installing it.")), "install") { Group = "tools", Details = "The KScript extension is updated to the same release in every editor that has it (VS Code, Cursor, VSCodium, Windsurf). A default chosen with kscript version use is cleared, so the computer runs the new release; a project's own version in its kscript.json stays. To run an older release, use kscript version." },
+            new CliCommand("version", "kscript version [list [--available]]\nkscript version install|use|pin|remove <version>\nkscript version unpin",
+                "Show the version of KScript that runs here, and switch between versions.",
+                new[]
+                {
+                    O("--available", "With list: every release on GitHub, newest first, not only the ones on this computer."),
+                },
+                Ex(("kscript version", "Shows the version that runs here, and what chose it: the project's kscript.json, KSCRIPT_USE or this computer's default."),
+                   ("kscript version use 0.50.0", "Runs KScript 0.50.0 everywhere on this computer, downloading it if it isn't here yet."),
+                   ("kscript version pin 0.50", "Writes \"kscript\": \"0.50\" into the project's kscript.json, so the project runs the newest 0.50.x for everyone."),
+                   ("kscript version list --available", "Lists every release, marking the ones on this computer."),
+                   ("kscript --version", "Prints just the version number that runs here.")), "install")
+            {
+                Group = "tools",
+                Details = "Versions are kept side by side in a versions folder beside the installed kscript (~/.kscript/versions), each checked against its release's SHA256SUMS. The kscript on your PATH picks the version for each command: KSCRIPT_USE first, then the nearest kscript.json's \"kscript\" setting, then the default from kscript version use, and otherwise itself. KSCRIPT_USE=0.49.0 kscript test runs one command with another version. A version can be exact (0.50.0), a series (0.50, its newest release) or latest.",
+            },
         };
 
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>

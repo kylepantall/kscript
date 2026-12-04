@@ -1,5 +1,5 @@
 // expect check: error KS3006 at 4:20: 'small' is listed twice.
-// expect run: Syntax: 'small' is listed twice.
+// expect run: Syntax at 4:13: 'small' is listed twice.
 
 enum Size { small, small, large }
 echo Size.small

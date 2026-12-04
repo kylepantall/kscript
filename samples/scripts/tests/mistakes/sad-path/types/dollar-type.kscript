@@ -1,6 +1,6 @@
 // expect check: error KS6014 at 8:46: Write Repo, without $: a type is named bare. $ reads a variable.
 // expect fix: Write Repo
-// expect run: Syntax: Write Repo, without $: a type is named bare. $ reads a variable.
+// expect run: Syntax at 8:47: Write Repo, without $: a type is named bare. $ reads a variable.
 
 type Repo {
   name: string

@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:13: ->upper() works on strings, but this value is a null.
-// expect run: Null: Can't call ->upper() on null. Use ?? to give a default, such as ($value ?? '')->upper().
+// expect run: Null at 5:13: Can't call ->upper() on null. Use ?? to give a default, such as ($value ?? '')->upper().
 
 $user = null
 echo $user->upper()

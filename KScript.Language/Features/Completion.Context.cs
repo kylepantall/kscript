@@ -231,7 +231,7 @@ namespace KScript.Language.Features
                 // A match block holds only its arms: pattern => result.
                 return new List<CompletionItem>
                 {
-                    new CompletionItem { Label = "value =>", Kind = CompletionKind.Keyword, Detail = "arm", Documentation = "An arm taken when the value is one of these: `1, 2 => echo \"low\"`, or `1, 2 => { }` for several statements.", InsertText = "${1:value} => $0", IsSnippet = true, ReplaceSpan = replace, SortText = "0a" },
+                    new CompletionItem { Label = "value =>", Kind = CompletionKind.Keyword, Detail = "arm", Documentation = "An arm taken when the value is one of these: `1, 2 => echo 'low'`, or `1, 2 => { }` for several statements.", InsertText = "${1:value} => $0", IsSnippet = true, ReplaceSpan = replace, SortText = "0a" },
                     new CompletionItem { Label = "_ when", Kind = CompletionKind.Keyword, Detail = "arm", Documentation = "An arm taken when its test is true: `_ when $n > 10 => { }`.", InsertText = "_ when ${1:condition} => $0", IsSnippet = true, ReplaceSpan = replace, SortText = "0b" },
                     new CompletionItem { Label = "_ =>", Kind = CompletionKind.Keyword, Detail = "arm", Documentation = "The arm taken when no other matched: `_ => { }`.", InsertText = "_ => $0", IsSnippet = true, ReplaceSpan = replace, SortText = "0c" },
                 };

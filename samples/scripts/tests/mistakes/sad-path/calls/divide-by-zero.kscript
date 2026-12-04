@@ -1,4 +1,4 @@
 // expect check: error KS5005 at 4:10: Division by zero in '1 / 0'.
-// expect run: Math: Division by zero in '1 / 0'.
+// expect run: Math at 4:10: Division by zero in '1 / 0'.
 
 echo 1 / 0

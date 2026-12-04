@@ -27,7 +27,7 @@
   "properties": {
     "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "name": { "type": "string", "description": "The project's name." },
-    "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Editors that fetch KScript for you use this release; leave it out to use the latest." },
+    "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Every kscript command in the project runs this release (downloading it the first time), and so do editors that fetch KScript for you. kscript version pin writes it; leave it out to run the computer's version." },
     "timezone": { "type": "string", "default": "Europe/London", "description": "The time zone the project's stored dates are in, by its IANA name: Europe/London (the default), America/New_York, UTC. A database column holds a date as a clock time with no zone; this says which zone that clock is in, so a row means the same moment on every computer." },
     "libraries": {
       "type": "object",
@@ -129,6 +129,7 @@
       "additionalProperties": false,
       "properties": {
         "root": { "type": "string", "default": ".", "description": "The site folder, relative to kscript.json. Its files and folders are the site's URLs." },
+        "public": { "type": "string", "description": "A folder, relative to kscript.json, whose files are served from the site's root as they are: /brand/logo.png is public/brand/logo.png. A file in the site folder wins, and nothing in this folder is run as a page." },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8080, "description": "The port to listen on." },
         "host": { "type": "string", "default": "localhost", "description": "localhost, an IP address to listen on, or * for every address." },
         "docs": { "type": "boolean", "default": false, "description": "Also serve the KScript docs, with a page about this project's routes, functions and types, on localhost while you work (like kscript serve --with-docs). Never on for compiled programs or the production environment." },

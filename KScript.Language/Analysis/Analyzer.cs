@@ -325,7 +325,7 @@ namespace KScript.Language.Analysis
         private void HoistImport(MarkupElement e, Scope root, KScript.Runtime.PackageSource packaged = null, string copy = null)
         {
             string src = packaged?.Package ?? e.GetAttributeValue("path")?.Trim();
-            string full = copy ?? packaged?.Path ?? ResolvePath(src);
+            string full = copy ?? packaged?.Path ?? ResolveImportPath(src);
             if (packaged == null) CheckImportCycle(e, src, full);
             Dictionary<string, (FunctionParameter[] Params, ExternalLocation Location, string Description)> exported = ReadExports(full);
             Dictionary<string, (ExternalLocation Location, string Description)> constants = ReadConstantExports(full);
@@ -1314,6 +1314,11 @@ namespace KScript.Language.Analysis
                 }
 
                 if (info.AllowsExtraAttributes || attr.Name.StartsWith("xmlns", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                // <respond header-set-cookie="..."> sends a header of that name.
+                if (info.Name == "respond" && attr.Name.StartsWith("header-", StringComparison.Ordinal) && attr.Name.Length > 7)
                 {
                     continue;
                 }

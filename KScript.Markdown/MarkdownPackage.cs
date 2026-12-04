@@ -11,7 +11,13 @@ namespace KScript.Markdown
     /// <summary>Markdown rendering shared by KScript.Markdown, KScript.Terminal and KScript.Web.</summary>
     public static class MarkdownText
     {
-        public static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+        // Heading ids are GitHub's (## 1. About us is #1-about-us, ## Änderungen is #änderungen), as GitHub, the
+        // KScript docs and most Markdown writers make them, so a link written for one works on the others.
+        public static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+            .UseAutoIdentifiers(Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)
+            .UseAdvancedExtensions()
+            .Use<EmailAutolinkExtension>()
+            .Build();
 
         public static string ToHtml(string markdown) => Markdig.Markdown.ToHtml(markdown ?? string.Empty, Pipeline);
 

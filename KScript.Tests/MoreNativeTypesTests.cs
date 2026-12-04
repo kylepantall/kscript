@@ -186,7 +186,7 @@ public class MoreNativeTypesTests
         Assert.Equal("example.com\n", ScriptRunner.RunBody("<let name=\"u\" type=\"url\" value=\"https://example.com/docs\" /><echo>{ $u.host }</echo>"));
         Assert.Equal("example.com\n", ScriptRunner.RunBody("<echo>{ (https://example.com/docs).host }</echo>"));
         // In text, a URL is only text: the // isn't a comment and nothing is evaluated.
-        Assert.Equal("See https://example.com/docs.", Code("echo \"See https://example.com/docs.\""));
+        Assert.Equal("See https://example.com/docs.", Code("echo 'See https://example.com/docs.'"));
         Assert.Equal("See https://example.com", Code("echo 'See https://example.com' // a comment"));
         // A // comment still works after a value, and http: alone is no URL.
         Assert.Equal("3", Code("$x = 1 + 2 // three\necho $x"));
