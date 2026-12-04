@@ -135,7 +135,7 @@ Each directive has one spelling. These older attributes are errors with a quick 
 | --- | --- |
 | `@bind-on(blur)`, `bind-on="blur"` | `@bind($draft, on: blur)` |
 | `live-confirm="Delete this note?"` | `@on-click(delete: $note, confirm: 'Delete this note?')` |
-| `prevent-default="keydown"` | `@on-keydown(save: $note, key: [ctrl, s], prevent: true)` |
+| `prevent-default="keydown"` | `@on-keydown(save: $note, key: [ctrl, s], prevent)` |
 
 ### Show a tag only when it's needed, or once per item
 
@@ -159,7 +159,7 @@ Use `<state name="…" value="…" />` at the top level of a component template 
 | An edit that waits for focus to leave | `<input @bind($draft, on: blur)>` |
 | A value sent with the next action | `<input @bind($draft, on: action)>` |
 | A value sent once typing stops | `<input @bind($query, debounce: 300ms)>` |
-| Spaces trimmed on the way in | `<input @bind($name, trim: true)>` |
+| Spaces trimmed on the way in | `<input @bind($name, trim)>` |
 | A value read as a type (refused if it isn't one) | `<input type="number" @bind($age, as: int)>` (`string`, `int`, `number` or `bool`) |
 | A checkbox | `<input type="checkbox" @bind($enabled)>` |
 | A radio group | Give radios the same binding and each its own `value`. |
@@ -488,21 +488,23 @@ A handler can name what it does instead of spelling out the statement. Each shor
 
 Modifiers go with the actions and change when or how they run. The browser applies them before it sends anything.
 
+A yes/no modifier is a flag, as it is in a call: `once` on its own turns it on, and `not once` turns it off. The same goes for `@bind`'s `trim` and `@drag`'s `front` and `copy`. Writing `once: true` still works, and the editor suggests the flag instead ([KS6024](errors.md#ks6024)).
+
 | Modifier | What it does |
 | --- | --- |
 | `confirm: 'Remove this note?'` | Asks first, and runs only if the person says yes. |
 | `key: enter`, `key: [ctrl, s]` | Runs only for that key, with exactly those modifier keys (`ctrl`, `alt`, `shift`, `meta`). Keys are `enter`, `escape`, `space`, `tab`, `up`, `down`, `left`, `right`, a letter or a digit. |
-| `prevent: true` | Stops the browser's own action, such as saving the page on ctrl+s. |
+| `prevent` | Stops the browser's own action, such as saving the page on ctrl+s. |
 | `debounce: 300ms` | Waits until the events stop for that long, then runs once. |
 | `throttle: 1s` | Runs at most once in that long. |
-| `once: true` | Runs the first time only. |
-| `self: true` | Runs only when the event starts on the element itself, not on something inside it. |
-| `disable: true` | Disables the element while its action runs. |
+| `once` | Runs the first time only. |
+| `self` | Runs only when the event starts on the element itself, not on something inside it. |
+| `disable` | Disables the element while its action runs. |
 
 ```html
 <input @bind($query, debounce: 300ms) @on-keydown(reset: $query, key: escape)>
 <button @on-click(delete: $note, confirm: 'Delete this note?', emit: 'notes-changed')>Delete</button>
-<form @on-keydown(save: $note, key: [ctrl, s], prevent: true)>…</form>
+<form @on-keydown(save: $note, key: [ctrl, s], prevent)>…</form>
 ```
 
 In a window, the actions go straight on a button or box: `Button(toggle: $open) "Details"` and `Button(increment: $count, by: 5) "+5"`. Modifiers need a browser, so a window handler that has one stops with an error saying so.
@@ -535,7 +537,7 @@ A condition is a bool, or a list of bools that must all be true. With the condit
 | Lifecycle | `on-init`, `on-visible`, `on-tick` with `every="1s"` |
 | Other components and client code | `on-event` and a named `on-action` |
 
-Use `prevent: true` in a handler to cancel a browser default synchronously, and `confirm: 'Remove this note?'` to confirm a destructive action before posting it. `@show($open)` keeps a tag in the page and hides it while the value is false, so focus and scroll survive, and `@live-disable(while: $saving)` disables a control while a condition holds as well as while an action runs. An action can call `@live_redirect('/notes')` for a same-site redirect or `@skip_render()` to save state without updating the current HTML.
+Use `prevent` in a handler to cancel a browser default synchronously, and `confirm: 'Remove this note?'` to confirm a destructive action before posting it. `@show($open)` keeps a tag in the page and hides it while the value is false, so focus and scroll survive, and `@live-disable(while: $saving)` disables a control while a condition holds as well as while an action runs. An action can call `@live_redirect('/notes')` for a same-site redirect or `@skip_render()` to save state without updating the current HTML.
 
 ### Events between components
 
@@ -543,7 +545,7 @@ Emit an event from an action with `@emit_event('notes-changed', data: $note.id, 
 
 ### Drag, drop and sorting
 
-To drag one element onto another, put `@drag(copy: true, value: $item.id)` on the source and `on-drop` on the destination (see the next section). The action reads `$event.drag_value`, and `$event.x` and `$event.y` give the drop point inside the destination. `@drop-class('over')` on the destination adds the class while something it takes is dragged over it.
+To drag one element onto another, put `@drag(copy, value: $item.id)` on the source and `on-drop` on the destination (see the next section). The action reads `$event.drag_value`, and `$event.x` and `$event.y` give the drop point inside the destination. `@drop-class('over')` on the destination adds the class while something it takes is dragged over it.
 
 ### Move an element with @drag
 
@@ -551,7 +553,7 @@ To drag one element onto another, put `@drag(copy: true, value: $item.id)` on th
 
 ```html
 <article class="note" style="left: {$note.x}px; top: {$note.y}px; z-index: {$note.z}"
-  @drag(front: true, skip: '.thumb')
+  @drag(front, skip: '.thumb')
   @on-dragend(call: $move, with: [$event.x, $event.y, $event.z, $event.vx])>
   …
 </article>
@@ -562,17 +564,17 @@ To drag one element onto another, put `@drag(copy: true, value: $item.id)` on th
 | `x`, `y` | The element's new `left` and `top`, in pixels inside its positioned parent. |
 | `vx`, `vy` | How fast it was moving when it was let go, in pixels per frame. |
 | `moved` | `false` when the press was a click. The handler still runs, so a click can bring an element to the front. |
-| `z` | With `front: true`, the z-index it was raised to above its siblings. |
+| `z` | With `front`, the z-index it was raised to above its siblings. |
 
 | Option | What it does |
 | --- | --- |
-| `front: true` | Raises the element above the other `@drag` elements in its positioned parent. |
+| `front` | Raises the element above the other `@drag` elements in its positioned parent. |
 | `scroll: '.surface'` | The container that scrolls when the pointer nears its edges. Defaults to the nearest scrolling ancestor. |
 | `skip: '.thumb'` | Presses on these belong to them, not to dragging. Fields, buttons, links and labels are always skipped. |
 | `threshold: 6` | How far the pointer moves before a press becomes a drag. Defaults to 4 pixels, so a click stays a click. |
-| `copy: true` | Drags a ghost copy instead of the element, onto an `on-drop` target. A plain click still runs the element's `on-click`. |
-| `value: $color` | With `copy:`, what the drop handler reads as `$event.drag_value`. |
-| `ghost: 'note-ghost'` | With `copy:`, the classes of the ghost. Its top centre follows the pointer. Defaults to the element's own classes. |
+| `copy` | Drags a ghost copy instead of the element, onto an `on-drop` target. A plain click still runs the element's `on-click`. |
+| `value: $color` | With `copy`, what the drop handler reads as `$event.drag_value`. |
+| `ghost: 'note-ghost'` | With `copy`, the classes of the ghost. Its top centre follows the pointer. Defaults to the element's own classes. |
 
 While it moves, the element (or the ghost) has the `dragging` class and the CSS variables `--drag-vx`, `--drag-vy` and `--drag-speed`, so a stylesheet can tilt it with the movement. After a drop it has `drag-settled` until its animation ends.
 
@@ -584,10 +586,10 @@ While it moves, the element (or the ghost) has the `dragging` class and the CSS 
 .note.drag-settled { animation: settle 0.5s ease-out; }
 ```
 
-A tray item that drops a new note on a board uses `copy:`:
+A tray item that drops a new note on a board uses `copy`:
 
 ```html
-<button type="button" class="pad" @drag(copy: true, value: $color, ghost: "note-ghost c-$color") @on-click($this->add($color))></button>
+<button type="button" class="pad" @drag(copy, value: $color, ghost: "note-ghost c-$color") @on-click($this->add($color))></button>
 <div class="surface" @on-drop(call: $add, with: [$event.drag_value, $event.x, $event.y]) @drop-class('over')>…</div>
 ```
 

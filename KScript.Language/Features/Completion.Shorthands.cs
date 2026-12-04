@@ -42,12 +42,13 @@ namespace KScript.Language.Features
             HandlerShorthands.Reading written = atStart ? null : HandlerShorthands.Read(before[..lead.Length].TrimEnd(','));
             items.AddRange(HandlerShorthands.Modifiers.Where(m => written?.Modifiers.Any(w => w.Modifier == m) != true).Select(m => new CompletionItem
             {
-                Label = m.Name + ":",
+                // A yes/no modifier is a bare flag (once), so it takes no colon.
+                Label = m.Written,
                 FilterText = m.Name,
                 Kind = CompletionKind.Keyword,
-                Detail = "modifier",
+                Detail = m.Value == HandlerShorthands.ModifierValue.Flag ? "modifier flag" : "modifier",
                 Documentation = m.Description,
-                InsertText = m.Name + ": ",
+                InsertText = m.Value == HandlerShorthands.ModifierValue.Flag ? m.Name : m.Name + ": ",
                 ReplaceSpan = replace,
                 SortText = "1" + m.Name,
             }));
@@ -167,7 +168,7 @@ namespace KScript.Language.Features
             foreach ((HandlerShorthands.Modifier modifier, var argument) in reading.Modifiers)
             {
                 if (local >= argument.NameSpan.Start && local <= argument.NameSpan.End)
-                    return new HoverResult($"**{modifier.Name}:** (handler modifier)\n\n{modifier.Description}", value.ToSource(argument.NameSpan));
+                    return new HoverResult($"**{modifier.Written}** (handler modifier)\n\n{modifier.Description}", value.ToSource(argument.NameSpan));
             }
             foreach (HandlerShorthands.Step step in reading.Steps)
             {

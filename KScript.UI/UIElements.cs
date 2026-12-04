@@ -87,10 +87,10 @@ namespace KScript.UI
                         break;
                     case AttributeKind.VariableReference when attr.Name == "bind":
                     {
-                        // TextBox(bind: $name, trim: true, on: blur): the element's own on:, trim: and as: are the
-                        // binding's options, read by the same reader as @bind($name, trim: true) on a page.
+                        // TextBox(bind: $name, trim, on: blur): the element's own on:, trim: and as: are the
+                        // binding's options, read by the same reader as @bind($name, trim) on a page.
                         if (attr.ValueText.Contains(','))
-                            throw run.Error($"In a window the binding's options are the element's own: {run.Element.Name}(bind: ${attr.ValueText.Split(',')[0].Trim().TrimStart('$')}, trim: true).", "bind", ErrorTypes.Syntax);
+                            throw run.Error($"In a window the binding's options are the element's own: {run.Element.Name}(bind: ${attr.ValueText.Split(',')[0].Trim().TrimStart('$')}, trim).", "bind", ErrorTypes.Syntax);
                         var options = BindDirective.Options.Select(o => run.Element.GetAttribute(o.Name)).Where(o => o?.Value != null && info.GetAttribute(o.Name) != null).ToList();
                         string written = "$" + attr.ValueText.Trim().TrimStart('$') + string.Concat(options.Select(o => ", " + o.Name + ": " + o.ValueText.Trim()));
                         BindDirective.Reading binding = BindDirective.Read(written);

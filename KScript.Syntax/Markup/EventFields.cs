@@ -77,7 +77,7 @@ namespace KScript.Pages
                 new Field("vx", KType.Number, "How fast the pointer moved across at the end, in pixels per frame."),
                 new Field("vy", KType.Number, "How fast the pointer moved down at the end, in pixels per frame."),
                 new Field("moved", KType.Bool, "True if the element was dragged, false for a press without moving."),
-                new Field("z", KType.Number, "With @drag(front: true): the z-index the element was given, or null."),
+                new Field("z", KType.Number, "With @drag(front): the z-index the element was given, or null."),
             },
         };
 

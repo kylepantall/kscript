@@ -1,3 +1,4 @@
+using KScript.Syntax;
 using KScript.Pages;
 using KScript.Syntax.Markup;
 using KScript.Syntax.Text;
@@ -48,6 +49,8 @@ public sealed partial class Analyzer
             }
             Report(value.ToSource(problemSpan), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, message);
         }
+        if (binding.Options.FirstOrDefault(o => o.Name == "trim") is ArgumentNode trim)
+            ReportDirectiveFlag(trim, value);
         if (binding.Get("debounce") is ExprNode debounce)
             AnalyzeExpressionRegion(Slice(value, debounce.Span), RegionKind.Expression, scope, element, attribute);
         string path = binding.Path;

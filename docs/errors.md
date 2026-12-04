@@ -468,6 +468,8 @@ $rows = $readings->cells(not header) // the same call, written as a flag
 
 The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.
 
+Directive options are checked the same way: `@on-click(toggle: $open, once: true)` is written `@on-click(toggle: $open, once)`, and `@bind($name, trim: true)` is written `@bind($name, trim)`.
+
 ## KS6025
 
 **A mask's symbol that maps a character to itself.** Every character of a mask's layout already matches a cell that holds the same character, so `symbols` is only for the ones that mean something else.

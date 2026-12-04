@@ -109,7 +109,7 @@ namespace KScript.Pages
                     object next = !typed && kv.Value is string text && old is double && Values.TryNumber(text, out double number) ? number : kv.Value;
                     if (BindingOf(el, kv.Key) is { } binding)
                     {
-                        // @bind($age, as: int, trim: true): read the value before it reaches the field.
+                        // @bind($age, as: int, trim): read the value before it reaches the field.
                         (object converted, string problem) = BoundValues.Read(next, binding, kv.Key);
                         if (problem != null) throw new PageResponseSignal(new PageResult { Status = 422, ContentType = "text/plain; charset=utf-8", Body = problem });
                         next = converted;

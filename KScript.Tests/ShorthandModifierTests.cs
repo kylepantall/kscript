@@ -21,10 +21,10 @@ public class ShorthandModifierTests
           <button @on-click(reset: $draft)>0</button>
           <button @on-click(cycle: $view, through: ['list', 'grid', 'table'])>1</button>
           <input @on-keydown(reset: $draft, key: escape)>
-          <button @on-click(toggle: $tips, confirm: 'Sure?', once: true, self: true, disable: true)>3</button>
+          <button @on-click(toggle: $tips, confirm: 'Sure?', once, self, disable)>3</button>
           <input @on-input(set: $view, to: 'x', debounce: 300ms, key: [ctrl, s])>
           <input @bind($goal, as: int, on: blur)>
-          <input @bind($name, trim: true, debounce: 250ms)>
+          <input @bind($name, trim, debounce: 250ms)>
           <em @show($tips)>tip</em>
           <button @live-disable(while: $name == '')>Save</button>
           ```
