@@ -17,7 +17,11 @@ namespace KScript.Runtime
     internal sealed partial class FastBlocks
     {
         /// <summary>KSCRIPT_NO_TREES=1 keeps regions in the first tier, to compare the two.</summary>
-        internal static readonly bool Trees = Environment.GetEnvironmentVariable(EnvironmentVariables.NoTrees) != "1";
+        internal static readonly bool Trees = System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled
+            && Environment.GetEnvironmentVariable(EnvironmentVariables.NoTrees) != "1";
+
+        private static readonly System.Reflection.PropertyInfo ChainHasValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.HasValue));
+        private static readonly System.Reflection.PropertyInfo ChainValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.Value));
 
         /// <summary>How often a region without a loop runs before it is compiled to a method.</summary>
         private const int TreeAfter = 64;
@@ -345,9 +349,9 @@ namespace KScript.Runtime
             Expression test = TreeAttribute(e, "test", lex, t);
             if (test == null) return null;
             ParameterExpression ok = t.Local(typeof(bool), "ok");
-            return Expression.IfThenElse(Expression.Not(Expression.Property(chain, "HasValue")),
+            return Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
                 Misplaced(e, lex, chain, t),
-                Expression.IfThen(Expression.Not(Expression.Property(chain, "Value")),
+                Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)),
                     Expression.Block(typeof(void),
                         Expression.Assign(ok, Truthy(test, t)),
                         Expression.IfThen(ok, TreeBody(e, lex, t)),
@@ -355,10 +359,10 @@ namespace KScript.Runtime
         }
 
         private Expression TreeElse(MarkupElement e, Lex lex, ParameterExpression chain, Tree t) =>
-            Expression.IfThenElse(Expression.Not(Expression.Property(chain, "HasValue")),
+            Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
                 Misplaced(e, lex, chain, t),
                 Expression.Block(typeof(void),
-                    Expression.IfThen(Expression.Not(Expression.Property(chain, "Value")), TreeBody(e, lex, t)),
+                    Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), TreeBody(e, lex, t)),
                     Expression.Assign(chain, Expression.Constant(null, typeof(bool?)))));
 
         // An elif or else with no if before it: the interpreter's error.
