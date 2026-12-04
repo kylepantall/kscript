@@ -41,6 +41,7 @@ public sealed class OidcProviderTests : IDisposable
                 ["redirect_uris"] = new JsonArray(Redirect), ["post_logout_redirect_uris"] = new JsonArray(AfterLogout),
                 ["account_deletion_uri"] = "https://shop.example.test/deleted",
                 ["subscriptions_uri"] = "https://shop.example.test/subscriptions", ["block_deletion_with_subscriptions"] = true,
+                ["data_export_uri"] = "https://shop.example.test/export",
             },
             new JsonObject
             {
@@ -568,10 +569,55 @@ public sealed class OidcProviderTests : IDisposable
         Assert.Equal("person-1", ((Dictionary<string, object>)read.Claims["sub_id"])["sub"]);
     }
 
+    [Fact]
+    public void Apps_are_asked_for_a_copy_of_someones_data()
+    {
+        var asked = new List<(string Uri, string Query)>();
+        int status = 200;
+        string answer = "{\"orders\":[{\"id\":1,\"total\":9.5}],\"name\":\"Sam\"}";
+        var ask = OidcProvider.AskAppForData;
+        try
+        {
+            OidcProvider.AskAppForData = (uri, query) => { asked.Add((uri, query)); return (status, answer); };
+            var shop = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.DataExports("person-1")));
+            Assert.Equal(AppId, shop["client_id"]);
+            Assert.Equal("The Shop", shop["client_name"]);
+            Assert.Equal(true, shop["included"]);
+            var data = Assert.IsType<Dictionary<string, object>>(shop["data"]);
+            Assert.Equal("Sam", data["name"]);
+            Assert.Single(Assert.IsType<List<object>>(data["orders"]));
+
+            answer = "[1,2]";
+            Assert.Equal(false, ((Dictionary<string, object>)Provider.DataExports("person-1")[0])["included"]);
+            answer = "{}";
+            status = 503;
+            var failed = (Dictionary<string, object>)Provider.DataExports("person-1")[0];
+            Assert.Equal(false, failed["included"]);
+            Assert.Null(failed["data"]);
+            OidcProvider.AskAppForData = (_, _) => throw new TaskCanceledException();
+            Assert.Equal(false, ((Dictionary<string, object>)Provider.DataExports("person-1")[0])["included"]);
+        }
+        finally { OidcProvider.AskAppForData = ask; }
+
+        Assert.Null(OidcProvider.ParseDataExport("not json"));
+        Assert.Null(OidcProvider.ParseDataExport(null));
+        var (uri, query) = asked[0];
+        Assert.Equal("https://shop.example.test/export", uri);
+        var read = Jose.Read(query).Value;
+        Assert.Equal(OidcProvider.DataExportQueryType, read.Header["typ"]);
+        Assert.Equal(AppId, read.Claims["aud"]);
+        Assert.Equal(Issuer, read.Claims["iss"]);
+        Assert.Equal(60.0, (double)read.Claims["exp"] - (double)read.Claims["iat"]);
+        Assert.Equal("person-1", ((Dictionary<string, object>)read.Claims["sub_id"])["sub"]);
+        Assert.NotEqual(Jose.Read(asked[1].Query).Value.Claims["jti"], read.Claims["jti"]);
+    }
+
     [Theory]
     [InlineData("\"block_deletion_with_subscriptions\":true", "needs a subscriptions_uri")]
     [InlineData("\"subscriptions_uri\":\"https://elsewhere.example/subs\"", "same origin as a redirect_uri")]
     [InlineData("\"subscriptions_uri\":\"https://x.example/s\",\"block_deletion_with_subscriptions\":\"yes\"", "must be true or false")]
+    [InlineData("\"data_export_uri\":\"https://elsewhere.example/export\"", "same origin as a redirect_uri")]
+    [InlineData("\"data_export_uri\":\"http://x.example/export\"", "must be https")]
     public void Subscription_settings_are_checked_when_the_clients_file_is_read(string extra, string message)
     {
         string path = Path.Combine(site.Root, "bad-clients.json");

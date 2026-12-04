@@ -30,6 +30,9 @@ namespace KScript.Auth.Provider
         /// <summary>The account can't be deleted while the app reports a subscription that still renews.</summary>
         public bool BlockDeletionWithSubscriptions { get; init; }
 
+        /// <summary>Where the app answers with a copy of what it holds about someone, for their data download.</summary>
+        public string DataExportUri { get; init; }
+
         public IEnumerable<string> Origins => RedirectUris.Concat(PostLogoutRedirectUris).Select(u => new Uri(u).GetLeftPart(UriPartial.Authority)).Distinct();
     }
 
@@ -130,6 +133,7 @@ namespace KScript.Auth.Provider
                 AccountDeletionUri = OwnUri(e, "account_deletion_uri", id, redirects, localIssuer),
                 SubscriptionsUri = subscriptionsUri,
                 BlockDeletionWithSubscriptions = blocking,
+                DataExportUri = OwnUri(e, "data_export_uri", id, redirects, localIssuer),
             };
         }
 
