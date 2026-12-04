@@ -1,0 +1,9 @@
+// expect check: error KS5004 at 8:6: User() needs id: it has no default and isn't optional. Give it here (id: ...), or give the field a default or a ? (id?: ...).
+// expect run: Shape: The data doesn't fit User (1 problem):
+
+type User {
+  login: string
+  id: int
+}
+$u = User(login: 'k')
+echo $u

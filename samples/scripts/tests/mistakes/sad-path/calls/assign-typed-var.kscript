@@ -1,0 +1,5 @@
+// expect check: error KS5012 at 4:15: This value must be an int, but got the string 'abc'.
+// expect run: Type: $count must be an int, but got the string 'abc'.
+
+$count: int = 'abc'
+echo $count

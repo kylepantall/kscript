@@ -1,0 +1,6 @@
+// expect check: error KS3007 at 4:1: 'finally' goes straight after the } of a try.
+// expect run: Syntax: 'finally' goes straight after the } of a try.
+
+finally {
+  echo 'x'
+}

@@ -1,0 +1,7 @@
+// expect check: error KS3009 at 7:6: @known_folder() is part of KScript.IO. Add import KScript.IO at the top of the script.
+// expect fix: Add import KScript.IO
+// expect check: error KS5009 at 7:20: 'downlods' isn't a valid name for @known_folder(). Did you mean downloads? Use one of: home, desktop, documents, downloads, music, pictures, videos, appdata, temp.
+// expect fix: Change to downloads
+// expect run: Import: @known_folder() is part of KScript.IO. Add import KScript.IO at the top of the script.
+
+echo @known_folder(downlods)

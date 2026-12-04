@@ -1,0 +1,7 @@
+// expect check: error KS5005 at 4:4: label() says it returns string, but it never returns a value, so every call gets null. Return one: return ..., or write string? if it may give nothing.
+// expect run: ok
+
+fn label(): string {
+  echo 'x'
+}
+echo @label()

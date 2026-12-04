@@ -1,0 +1,11 @@
+// expect check: warning KS6003 at 9:2: The variable $per_hour is never used.
+// expect fix: Remove $per_hour
+// expect fix: Rename to _per_hour (unused on purpose)
+// expect check: warning KS6022 at 10:19: // starts a comment, so $per_hour is never used. Whole-number division is ~/.
+// expect fix: Use ~/ for whole-number division
+// expect run: ok
+
+$minutes = 120
+$per_hour = 60
+$hours = $minutes // $per_hour
+echo $hours

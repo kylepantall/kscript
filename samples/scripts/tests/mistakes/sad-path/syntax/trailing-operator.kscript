@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 4:12: Expected an expression after '+'.
+// expect run: Syntax: Expected an expression after '+'.
+
+$total = 5 +
+echo $total

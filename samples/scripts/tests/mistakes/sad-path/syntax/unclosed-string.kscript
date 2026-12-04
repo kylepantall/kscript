@@ -1,0 +1,5 @@
+// expect check: error KS1001 at 4:6: This text is missing its closing ".
+// expect run: Syntax: This text is missing its closing ".
+
+echo "Hello
+echo 'done'

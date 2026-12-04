@@ -1,0 +1,11 @@
+// expect check: error KS5010 at 8:6: Note has no field 'txt'. Did you mean text?
+// expect fix: Change to text
+// expect run: Name: Note has no field 'txt'. Did you mean text?
+
+type Note {
+  text: string
+  fn clear() {
+    .txt = ''
+  }
+}
+Note(text: 'a')->clear()
