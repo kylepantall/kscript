@@ -349,6 +349,7 @@ namespace KScript.Runtime
 
             p.Element(new ElementInfo("fn", "Declares a function, called like a command: `@name(args)`, or piped: `$x |> @name()`. Functions can be called before the line that declares them.", ContentKind.Statements,
                 new A("name", K.DeclareFunction, "The function's name.", true),
+                new A("generics", K.Text, "Type parameters a call fills in, used in the parameter and return types: `T` for `fn first<T>(items: T[]): T`."),
                 new A("params", K.Parameters, "Parameters, with optional types and defaults: `who, greeting = 'Hello'` or `count: int = 1`."),
                 new A("value", K.Expression, "For one-line functions: the result, instead of a body."),
                 new A("returns", K.Text, "The declared return type."),

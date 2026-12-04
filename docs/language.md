@@ -465,7 +465,42 @@ $trees = 3
 @count_trees($trees->to_string())  // fine: the number 3, turned into the text '3'
 ```
 
+A record of one declared type is checked against the type a parameter, a result or a typed variable declares. A record that lacks one of that type's required fields is an error before the script runs, as it is at run time:
+
+```kscript wrong KS5005
+type Post {
+  title: string
+}
+
+type Comment {
+  body: string
+}
+
+fn headline(post: Post) => $post.title->upper()
+
+echo @headline(Comment(body: 'First!'))
+// Error: The 'post' argument needs Post, but this value is a Comment, which has no title field.
+```
+
 A `{ }` is always a map, even when it is written over two lines after an argument's name, so `least: {` and `}` on the next line is a map, not a block. The editor offers to replace `least: { }` with `least`.
+
+### Type parameters
+
+A function that works the same way on any type names the type in angle brackets after its name and uses it in its parameters and result. A call fills it in from what it is given:
+
+```kscript
+fn first<T>(items: T[]): T {
+  return $items[0]
+}
+
+fn same<T>(a: T, b: T): bool => $a == $b
+
+echo @first([3, 4])->round()       // 3: @first() of a list of numbers is a number
+echo @first(['fig'])->upper()      // FIG
+echo @same('a', 'b')               // false
+```
+
+One call gives each type parameter one type. `@same(1, 'x')` is an error in the editor, in `kscript check` and at run time, because `a` makes `T` a number and `b` is text. So is a result that isn't the type the call made `T`. Inside the function, `T` is any type, so `$items[0]` needs no check. Several type parameters are written with commas: `fn pair<K, V>(key: K, value: V)`. In XML they go in the `generics` attribute: `<fn name="first" generics="T" params="items: T[]" returns="T">`.
 
 ### Trailing commas
 
@@ -647,6 +682,32 @@ The type itself takes options in brackets: `type Repo(extra: error) { … }`. `e
 A small type can also go on one line, with the fields written like `fn` parameters: `type Point(fields: [x: int, y: int])`. `kscript convert` writes it as a block.
 
 In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" from="stargazers_count" />` element for each line, or a `fields="..."` attribute for the one-line form. Switch the examples to **XML** to see them.
+
+### Typed lists keep their item type
+
+A list declared with an item type, `$scores: int[] = [90, 72]`, keeps it: `$scores[0] = '85'` stores the number 85, and `$scores[1] = 'high'` stops with "An item of $scores must be an int". `kscript check` and the editor report a value written in place that can't be one (KS5012).
+
+### Values that may be null
+
+A type written with `?` says the value may be null: a function declared `fn find(slug: string): Post?`, a parameter `post: Post?`, a variable `$post: Post? = ...`, or a field `license?: string` with no default. Reading a field of null, or calling a method on it, stops the script, so `kscript check` and the editor warn ([KS5018](errors.md#ks5018)) when such a value is used before anything checks it:
+
+```kscript
+type Post {
+  title: string
+  summary?: string
+}
+
+fn find(slug: string): Post? {
+  return $slug == 'hello' ? Post(title: 'Hello') : null
+}
+
+$post = @find('hello')
+if $post == null => exit
+echo $post.title                                // fine: the line above stops when it is null
+echo ($post.summary ?? 'no summary')->upper()   // fine: ?? gives a default
+```
+
+Any of these counts as a check: an `if`, `elif` or `while` around the use (`if $post != null`, `if $post`, `if $post is Post`), an `else` after `if $post == null`, an `if $post == null { return }` (or `throw`, `break`, `continue`, `exit`) above it, and inside one expression `$post and $post.title`, `$post == null or $post.title == ''` and `$post ? $post.title : ''`. A record made just above with the field given, `$p = Post(title: 'x', summary: 'y')`, has it. An optional list, set or map is empty rather than null, and a model's fields are left to the run, since they come from the database.
 
 ### Where data meets a type
 

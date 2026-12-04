@@ -271,6 +271,9 @@ namespace KScript.Language.Analysis
         /// <summary>A field of a declared type with no default, no <c>?</c> and no <c>=&gt;</c>: making a record by name must give it.</summary>
         internal bool Required { get; init; }
 
+        /// <summary>A field of a declared type that is null when it isn't given: <c>license?: string</c> with no default.</summary>
+        internal bool MayBeNull { get; init; }
+
         /// <summary>The type has a construct block that doesn't list this field: a caller can't pass it.</summary>
         public bool OwnState { get; init; }
 
@@ -412,6 +415,9 @@ namespace KScript.Language.Analysis
 
         /// <summary>The type a variable was declared with (<c>$count: int = 1</c>), which every later assignment must fit; null without one.</summary>
         public string DeclaredType { get; internal set; }
+
+        /// <summary>A parameter's declared type as written (<c>Repo?</c>), or null when it has none.</summary>
+        internal string ParameterType { get; set; }
 
         private string MethodOwner => ExtensionOf ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name") : null);
 

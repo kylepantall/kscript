@@ -383,7 +383,7 @@ namespace KScript.Language.Analysis
             {
                 foreach ((string name, string type, TextSpan span, bool optional) in InlineFields(fields.Value))
                 {
-                    shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional) { Required = !optional };
+                    shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional) { Required = !optional, MayBeNull = optional };
                 }
             }
 
@@ -409,6 +409,8 @@ namespace KScript.Language.Analysis
                     OwnState = own,
                     PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
                     Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
+                    MayBeNull = field.GetAttribute("default") == null && field.GetAttribute("value") == null
+                        && (nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || type?.TrimEnd().EndsWith('?') == true),
                 };
             }
         }
