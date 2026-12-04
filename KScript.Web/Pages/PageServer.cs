@@ -80,6 +80,9 @@ namespace KScript.Pages
         /// <summary>The most bytes of files one request may upload (http.upload_limit in kscript.json; 8 MiB by default).</summary>
         public long UploadLimit { get; set; } = PageServer.DefaultUploadLimit;
 
+        /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
+        public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>The page for addresses the site has nothing at.</summary>
         public const string NotFoundFile = "_404.html";
 
@@ -397,6 +400,10 @@ namespace KScript.Pages
                         http.Response.StatusCode = result.Status;
                         http.Response.Headers.Server = KScript.Runtime.HttpIdentity.Product;
                         foreach (var h in result.Headers) http.Response.Headers[h.Key] = h.Value;
+                        foreach (var h in site.Headers)
+                        {
+                            if (!result.Headers.ContainsKey(h.Key)) http.Response.Headers[h.Key] = h.Value;
+                        }
                         foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
                         if (result.Status != 304 && !(result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
                         {
