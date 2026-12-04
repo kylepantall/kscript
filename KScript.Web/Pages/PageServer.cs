@@ -80,6 +80,9 @@ namespace KScript.Pages
         /// <summary>The most bytes of files one request may upload (http.upload_limit in kscript.json; 8 MiB by default).</summary>
         public long UploadLimit { get; set; } = PageServer.DefaultUploadLimit;
 
+        /// <summary>The most bytes a request's body may be when it carries no files (http.body_limit).</summary>
+        public long BodyLimit { get; set; } = PageServer.DefaultBodyLimit;
+
         /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -559,7 +562,7 @@ namespace KScript.Pages
                 if (!HttpMethods.IsPost(request.Method)) return new PageResult { Status = 405, Body = "POST only" };
                 // HttpServer signs every file and controller page for its original URL.
                 if (site.RenderPage != null) return new PageResult { Status = 409, Body = "Reload the page to continue." };
-                var (built, error) = await ReadPageRequestAsync(request, live: true, site.UploadLimit);
+                var (built, error) = await ReadPageRequestAsync(request, live: true, site.UploadLimit, site.BodyLimit);
                 if (error != null) return error;
                 return HandleLive(site, (string)built["body"], built);
             }
@@ -603,7 +606,7 @@ namespace KScript.Pages
 
                 case PageRoute.RouteKind.Page:
                 {
-                    var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit);
+                    var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
                     if (error != null) return error;
                     if (route.Locale != null) built[RequestFields.Locale.Name] = route.Locale;
                     PageResult rendered = site.RenderPage == null
@@ -619,7 +622,7 @@ namespace KScript.Pages
                     string notFound = Path.Combine(site.Root, PageSite.NotFoundFile);
                     if (File.Exists(notFound))
                     {
-                        var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit);
+                        var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
                         if (error != null) return error;
                         if (site.RenderPage == null)
                         {
@@ -680,12 +683,18 @@ namespace KScript.Pages
         }
 
         /// <summary>The <c>$request</c> map a page sees.</summary>
-        public static Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit);
+        public static Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit, DefaultBodyLimit);
 
         public const int MaxLiveBodyBytes = 1024 * 1024;
 
         /// <summary>The most bytes of files one request may upload unless http.upload_limit says otherwise.</summary>
         public const long DefaultUploadLimit = 8 * 1024 * 1024;
+
+        /// <summary>
+        /// The most bytes a body without files (a form post, JSON, plain text) may be unless http.body_limit says
+        /// otherwise. The whole body is held in memory as $request.body, so a few large ones at once would fill it.
+        /// </summary>
+        public const long DefaultBodyLimit = 1024 * 1024;
         public const string LiveFilesKey = "__kscriptLiveFiles";
 
         public static bool IsLiveRequest(HttpRequest request) => HttpMethods.IsPost(request.Method) && request.Headers.ContainsKey("X-KScript-Live");
@@ -728,11 +737,11 @@ namespace KScript.Pages
             return sb.ToString();
         }
 
-        public static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit)
+        public static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit)
         {
             try
             {
-                return await ReadRequestAsync(request, live, uploadLimit);
+                return await ReadRequestAsync(request, live, uploadLimit, bodyLimit);
             }
             catch (Exception ex) when (BodyProblem(ex) is int status)
             {
@@ -766,9 +775,9 @@ namespace KScript.Pages
             };
         }
 
-        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit)
+        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit, long bodyLimit)
         {
-            if (!live) return (await BuildRequestAsync(request, null, uploadLimit), null);
+            if (!live) return (await BuildRequestAsync(request, null, uploadLimit, bodyLimit), null);
             if (!System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(request.ContentType, out var type))
                 return (null, new PageResult { Status = 415 });
             if (string.Equals(type.MediaType, "multipart/form-data", StringComparison.OrdinalIgnoreCase))
@@ -787,7 +796,31 @@ namespace KScript.Pages
                 bytes.Write(buffer, 0, read);
             }
             string body = Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
-            return (await BuildRequestAsync(request, body, uploadLimit), null);
+            return (await BuildRequestAsync(request, body, uploadLimit, bodyLimit), null);
+        }
+
+        /// <summary>
+        /// The text of a body that carries no files, read only as far as <paramref name="limit"/> bytes: a longer one
+        /// is refused (413) before it is held in memory.
+        /// </summary>
+        private static async Task<string> ReadBodyAsync(HttpRequest request, long limit)
+        {
+            if (request.ContentLength > limit) throw new BadHttpRequestException("The request is too large.", 413);
+            var max = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
+            if (max != null && !max.IsReadOnly && (max.MaxRequestBodySize == null || max.MaxRequestBodySize > limit))
+                max.MaxRequestBodySize = limit;
+
+            // Content-Length is optional for HTTP/2 and chunked requests, so the bytes are counted as they arrive.
+            using var bytes = new MemoryStream();
+            var buffer = new byte[8192];
+            int read;
+            while ((read = await request.Body.ReadAsync(buffer, request.HttpContext.RequestAborted)) > 0)
+            {
+                if (bytes.Length + read > limit) throw new BadHttpRequestException("The request is too large.", 413);
+                bytes.Write(buffer, 0, read);
+            }
+            using var reader = new StreamReader(new MemoryStream(bytes.GetBuffer(), 0, (int)bytes.Length), Encoding.UTF8);
+            return await reader.ReadToEndAsync();
         }
 
         /// <summary>Caps the bytes Kestrel accepts for a multipart body: the files, the other fields and some room for the parts' headers.</summary>
@@ -859,12 +892,12 @@ namespace KScript.Pages
 
             var files = await ReadFilesAsync(request, form);
             if (files == null) return (null, new PageResult { Status = 400 });
-            var result = await BuildRequestAsync(request, body, uploadLimit);
+            var result = await BuildRequestAsync(request, body, uploadLimit, DefaultBodyLimit);
             result[LiveFilesKey] = files;
             return (result, null);
         }
 
-        private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit)
+        private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
         {
             var query = request.Query.ToDictionary(q => q.Key, q => RequestValue(q.Value));
             var headers = request.Headers.ToDictionary(h => h.Key.ToLowerInvariant(), h => (object)h.Value.ToString());
@@ -890,15 +923,13 @@ namespace KScript.Pages
             else if (readBody == null && request.HasFormContentType)
             {
                 // An ordinary form post: $request.body keeps the text as sent, and the fields are read from it.
-                using var reader = new StreamReader(request.Body, Encoding.UTF8);
-                body = await reader.ReadToEndAsync();
+                body = await ReadBodyAsync(request, bodyLimit);
                 foreach (var kv in UrlEncodedForm(body)) form[kv.Key] = kv.Value;
             }
             else if (readBody == null && (request.ContentLength > 0 || request.Headers.ContainsKey("Transfer-Encoding") ||
                      request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true))
             {
-                using var reader = new StreamReader(request.Body, Encoding.UTF8);
-                body = await reader.ReadToEndAsync();
+                body = await ReadBodyAsync(request, bodyLimit);
             }
 
             var built = new Dictionary<string, object>

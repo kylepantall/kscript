@@ -72,7 +72,7 @@ namespace KScript.Http
         private PageSite CreatePageSite()
         {
             if (StartupConfig == null) LoadStartupConfig();
-            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, PublicRoot = Project?.PublicRoot };
+            var site = new PageSite(SiteRoot) { StartupConfig = StartupConfig, UploadLimit = Settings.UploadLimit, BodyLimit = Settings.BodyLimit, PublicRoot = Project?.PublicRoot };
             if (StartupConfig != null)
                 foreach (string path in StartupConfig.FileSources)
                     site.HiddenFiles.Add(Path.GetRelativePath(site.Root, path).Replace('\\', '/'));
@@ -304,7 +304,7 @@ namespace KScript.Http
             bool live = PageServer.IsLiveRequest(request);
             if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
 
-            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit);
+            var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
                 return ToPage(HttpResponse.Json(new Dictionary<string, object>

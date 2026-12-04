@@ -644,6 +644,20 @@ A key with no record gets `404` before the policy is asked.
 
 A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`) is a list of texts, so no value is lost. A typed field says which you want: `tags: string[]` takes the name sent once or many times and is always a list, while `tag: string` answers `422` when it is sent twice.
 
+### How big a request may be
+
+A body is held in memory while your code reads it, so the server takes only so much of one. A body with no files, such as a form post, JSON or plain text, may be 1 MiB; a bigger one is answered `413` before any of your code runs, and the rest of it is not read. `http.body_limit` in `kscript.json` changes that:
+
+```json
+{
+  "http": {
+    "body_limit": "4MB"
+  }
+}
+```
+
+A form that uploads files is counted another way: its files may be 8 MiB in all (`http.upload_limit`, see [Uploaded files](#uploaded-files)) and each of its text fields 1 MiB. Raise a limit only as far as the largest request you expect, because every request being read at the same moment can hold that much.
+
 ## Responses
 
 `@response()`, `@view()` and `@redirect()` give a response value, and middleware gets one back from `$next($request)`. You may read it and change it:
@@ -734,6 +748,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
     "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
+    "body_limit": "1MB",                        // the most a body without files (a form, JSON, text) may be
     "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own; see below for the ones sent anyway
     "proxy": { "secret_env": "PROXY_SECRET", "header": "X-Proxy-Secret" },  // believe a reverse proxy's X-Forwarded-For
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
