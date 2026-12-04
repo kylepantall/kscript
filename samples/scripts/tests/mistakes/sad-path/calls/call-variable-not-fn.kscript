@@ -1,0 +1,5 @@
+// expect check: warning KS5005 at 5:6: $x is a number, not a function, so it can't be called.
+// expect run: Type: $x is a number (5), not a function.
+
+$x = 5
+echo $x(1)

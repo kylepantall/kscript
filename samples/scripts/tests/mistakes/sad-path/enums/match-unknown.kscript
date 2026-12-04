@@ -1,0 +1,11 @@
+// expect check: error KS5012 at 8:4: Size has no 'huge'. Use one of: small, medium, large.
+// expect run: ok
+
+enum Size { small, medium, large }
+$s = Size.small
+$x = match $s {
+  .small => 1
+  .huge => 2
+  _ => 3
+}
+echo $x

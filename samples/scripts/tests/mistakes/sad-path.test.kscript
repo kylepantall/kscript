@@ -1,0 +1,105 @@
+// Sad paths: every script in sad-path/ is wrong on purpose, and its first lines
+// say what must be reported about it.
+//
+//   // expect check: error KS2001 at 1:12: the whole message kscript check and
+// the editor give
+//   // expect fix: the title of a quick fix the problem above offers
+//   // expect run: Syntax: the whole message the run stops with
+//   // expect run: ok, for a script that runs (a warning is not a stop)
+//
+// The run line is the first line of the run's message: a long one (a record
+// that doesn't fit) lists its problems on the lines after.
+//
+// kscript check must report exactly the errors listed, each at its line and
+// column, in those words. A warning is checked when it is listed, and allowed
+// when it isn't (an unused variable next to the mistake). A script with no
+// expect run line isn't run. The folder is left out of kscript check and
+// kscript fmt (samples/scripts/kscript.json), so a new mistake is one more file
+// with its expect lines: nothing here needs to change.
+import KScript.IO
+
+/// The expect lines of one script, read from its text.
+fn expectations(text: string): map {
+  $checks = []
+  $runs = []
+  for line in $text->lines() {
+    $line = $line->trim()
+    if $line->starts_with('// expect check: ') {
+      $checks = $checks->push({
+        line: $line->after('// expect check: '),
+        fixes: []
+      })
+      continue
+    }
+    if $line->starts_with('// expect fix: ') {
+      $checks[-1].fixes = $checks[-1].fixes
+        ->push($line->after('// expect fix: '))
+      continue
+    }
+    if $line->starts_with('// expect run: ') {
+      $runs = $runs->push($line->after('// expect run: '))
+    }
+  }
+  return { checks: $checks, run: $runs->first() }
+}
+
+/// A problem written as an expect check line writes it: error KS2001 at 1:12:
+/// the message.
+fn described(problem: map): string =>
+  "{ $problem.severity } { $problem.code } at \
+    { $problem.line }:{ $problem.column }: { $problem.message }"
+
+// A helper another script imports starts // sad-path helper: it has no
+// mistake of its own.
+$scripts = @files('sad-path', pattern: '*.kscript', recursive)
+  ->map(fn(file) => $file.path->after('mistakes/', last))
+  ->filter(fn(path) => !@read_text($path)->starts_with('// sad-path helper'))
+  ->sort()
+
+describe(name: 'Scripts that are wrong on purpose') {
+  test(name: 'there are scripts to check') {
+    @assert($scripts->count() > 0, 'sad-path/ has no scripts')
+  }
+
+  for script in $scripts {
+    describe(name: $script) {
+      $wanted = @expectations(@read_text($script))
+
+      test(name: 'kscript check reports each mistake where it is, in its words') {
+        @assert(
+          $wanted.checks->count() > 0,
+          "{ $script } has no expect check lines"
+        )
+        $found = @check_script($script)
+        $said = $found->map(fn(problem) => @described($problem))
+        for want in $wanted.checks {
+          expect($said, contains: $want.line)
+          $problem = $found
+            ->filter(fn(problem) => @described($problem) == $want.line)
+            ->first()
+          for fix in $want.fixes {
+            expect($problem?.fixes ?? [], contains: $fix)
+          }
+        }
+        // Nothing else is an error: one mistake, one report.
+        $errors = $said->filter(fn(said) => $said->starts_with('error '))
+        $listed = $wanted.checks
+          ->map(.line)
+          ->filter(fn(said) => $said->starts_with('error '))
+        expect($errors, same: $listed)
+      }
+
+      if $wanted.run != null {
+        test(name: 'the run stops with the same mistake') {
+          $error = @run_script($script).error
+          // A long message goes on over several lines; its first says what
+          // went wrong.
+          $said = $error == null
+            ? 'ok'
+            : "{ $error.type }: { $error.message->lines()->first() }"
+          expect($said, same: $wanted.run)
+        }
+      }
+    }
+  }
+}

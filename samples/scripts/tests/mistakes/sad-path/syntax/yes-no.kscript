@@ -1,0 +1,6 @@
+// expect check: error KS6011 at 6:31: Write least: in a .kscript file yes and no aren't true and false, and a true/false option is a flag (least on its own for true, not least for false).
+// expect fix: Write least
+// expect run: Name: Unknown name 'yes' in ->common(). Variables start with $ ($yes), text needs quotes ('yes'), and a bare word must be one of its parameters (count, least, by) used as a flag.
+
+$rolls = [4, 6]
+echo $rolls->common(1, least: yes)

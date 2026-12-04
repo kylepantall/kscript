@@ -350,7 +350,7 @@ namespace KScript.Runtime
                 : e.Ancestors().Any(a => info.MustBeInside.Contains(BareName(a.Name))
                     || (info.Name == "return" && a.Name == "catch" && a.Parent?.Name is "type" or "model")
                     || (info.MustBeInside.Contains("fn") && module.Elements.TryGetValue(BareName(a.Name), out ElementDefinition outer) && outer.Info.IsFunctionBody))))
-                throw Located(new KScriptException($"<{info.Name}> must be inside {Values.OrList(info.MustBeInside.Select(n => module.ElementHint(n)).ToList())}.", ErrorTypes.Syntax), module, e.NameSpan.Start);
+                throw Located(new KScriptException(ContentRules.MustBeInside(info.Name, info.MustBeInside.ToList()), ErrorTypes.Syntax), module, e.NameSpan.Start);
 
             if (def.OwnsContent) return;
 
@@ -371,7 +371,8 @@ namespace KScript.Runtime
 
                 case ContentKind.Empty:
                     if (e.ChildElements.Any() || (content != null && content.Value.Trim().Length > 0))
-                        throw Located(new KScriptException(ContentRules.NoContent(info.Name), ErrorTypes.Syntax), module, e.ContentSpan.Start);
+                        throw Located(new KScriptException(ContentRules.NoContent(info.Name), ErrorTypes.Syntax), module,
+                            module.IsCode ? ContentRules.OpeningBrace(module.Source?.Text, e) ?? e.ContentSpan.Start : e.ContentSpan.Start);
                     break;
 
                 default:
@@ -737,7 +738,7 @@ namespace KScript.Runtime
         internal static KScriptException OutsideLoop(ControlSignal signal, Module module)
         {
             string word = signal is BreakSignal ? "break" : "continue";
-            return Located(new KScriptException($"<{word}/> must be inside a loop (<for> or <while>).", ErrorTypes.Syntax), signal.Module ?? module, signal.Offset);
+            return Located(new KScriptException(ContentRules.OutsideLoop(word), ErrorTypes.Syntax), signal.Module ?? module, signal.Offset);
         }
 
         /// <summary>Loads and runs a script file.</summary>

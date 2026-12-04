@@ -1,0 +1,6 @@
+// expect check: error KS6019 at 6:13: Wrap an interpolated value in { } inside a double-quoted string.
+// expect fix: Wrap in interpolation braces
+// expect run: Syntax: Wrap an interpolated value in { } inside a double-quoted string.
+
+$name = 'Joan'
+echo "Hello $name"

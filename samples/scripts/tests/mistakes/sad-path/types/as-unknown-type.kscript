@@ -1,0 +1,4 @@
+// expect check: error KS3006 at 4:36: Unknown type 'Rpo'. Write a type such as string, int or one you declared, with [] for a list: int[].
+// expect run: Type: Unknown type 'Rpo'. Declare it with type Rpo(fields: ...) or enum Rpo { ... }, or use one of: string, int, float, number, bool, list, map, fn, date, markdown, latex, formatted_file, document, email, password, handle, uuid, regex, url, domain, ip, cidr, mac, port, slug, slash_path, file_path, semver, mime, hex, base64, jwt, json, csv, phone, country, currency, locale, timezone, duration, date_format, cron, color, iban, card, money, any.
+
+echo '{}'->convert(from: json, as: Rpo)

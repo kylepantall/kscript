@@ -1,0 +1,6 @@
+// expect check: error KS5009 at 6:12: 'huge' isn't a Size. Use one of: small, medium, large.
+// expect run: Argument: 'huge' isn't a Size. Use small, medium or large.
+
+enum Size { small, medium, large }
+fn pack(size: Size) => 'Packing ' + $size
+echo @pack('huge')

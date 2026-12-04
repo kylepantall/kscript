@@ -1,0 +1,5 @@
+// expect check: warning KS6020 at 5:6: Nothing in "plain" is filled in, so write it in single quotes: 'plain'. Double quotes are for text with { } in it.
+// expect fix: Write 'plain'
+// expect run: ok
+
+echo "plain"

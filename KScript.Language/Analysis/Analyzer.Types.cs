@@ -218,6 +218,16 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            if (typeFallbacks == null && declared is { Length: > 0 } && !declared.EndsWith("?", StringComparison.Ordinal)
+                && declared is not ("any" or KType.Null or ComponentScript.Contract or ComponentScript.StyleContract)
+                && fn.GetAttributeValue("value") == null && fn.GetAttributeValue("signature") == null
+                && !BlockFunctions.GivesValue(fn))
+            {
+                // fn label(): string { echo 'x' }: the call gets null, which isn't the string it was promised.
+                Report(symbol.DeclarationSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{symbol.Name}() says it returns {declared}, but it never returns a value, so every call gets null. Return one: return ..., or write {declared}? if it may give nothing.");
+            }
+
             TypeShape returned = declared is ComponentScript.Contract or ComponentScript.StyleContract ? new TypeShape(declared)
                 : (declared != null ? TypeNamed(declared, fn.Span.Start) : null) ?? Unify(shapes);
             // A recursive function's own call gives nothing; keep what the last pass found rather than forgetting it.

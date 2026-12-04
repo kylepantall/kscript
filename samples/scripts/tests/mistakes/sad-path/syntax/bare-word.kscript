@@ -1,0 +1,6 @@
+// expect check: error KS4001 at 5:9: No type named Kyle is declared or imported here. Text needs quotes ('Kyle').
+// expect fix: Quote as 'Kyle'
+// expect run: Name: Unknown name 'Kyle'. Variables start with $ ($Kyle) and commands with @ (@Kyle(...)).
+
+$name = Kyle
+echo $name

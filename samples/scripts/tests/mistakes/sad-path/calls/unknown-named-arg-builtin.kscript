@@ -1,0 +1,5 @@
+// expect check: error KS5007 at 5:17: ->pad() has no parameter named 'widht'. Did you mean 'width'? Its parameters are: width, char, start.
+// expect fix: Change to width
+// expect run: Argument: ->pad() has no parameter named 'widht'. Did you mean width? Its parameters are: width, char, start.
+
+echo 'abc'->pad(widht: 6)

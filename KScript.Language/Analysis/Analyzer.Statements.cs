@@ -153,17 +153,72 @@ namespace KScript.Language.Analysis
                     if (effect is LambdaNode { DotName: not null } dotCall) effect = ExpressionParser.DotMethodCalls(dotCall.Body);
                     // @lib.size or @greet with no brackets names a value or a function without calling it.
                     bool isCall = effect is CommandCallNode { ArgumentList: not null } or MethodCallNode or CallNode or PipeNode;
+                    if (requireEffect && effect is MethodCallNode dropped && DroppedResult(dropped, region) is string droppedMessage)
+                    {
+                        TextSpan whole = region.Source.ToSource(node.Span);
+                        string target = dropped.Target is VariableNode held ? "$" + held.Name : null;
+                        Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.StatementSyntax, droppedMessage,
+                            target == null ? null : new[] { new QuickFix($"Write {target} = ...", new TextChange(new TextSpan(whole.Start, 0), target + " = ")) });
+                    }
+                    // $x++ and $total + : the syntax error says what's wrong, so "does nothing" would be a second report of it.
+                    if (requireEffect && !isCall && node.DescendantsAndSelf().Any(n => n is ErrorNode)) continue;
                     if (!requireEffect || !isCall)
                     {
                         TextSpan whole = region.Source.ToSource(node.Span);
                         Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
                             !requireEffect ? "Expected an assignment such as $x = 3."
                             : effect is CommandCallNode reference ? NoEffectReference(reference, region, scope)
+                            : effect is BinaryNode { Operator: "==" or "===", Left: VariableNode compared }
+                                ? $"This compares ${compared.Name} and does nothing with the answer. To give ${compared.Name} a value, write ${compared.Name} = ...; to test it, write if ${compared.Name} == ... {{ }}."
                             : "This statement does nothing. Assign it ($x = ...) or call something.",
                             requireEffect ? NoEffectFixes(effect, whole) : null);
                     }
                 }
             }
+        }
+
+        /// <summary>Values whose methods all give a new value and leave the one they're called on as it was.</summary>
+        private static readonly HashSet<string> UnchangedValues = new(StringComparer.Ordinal) { KType.String, KType.Number, KType.Bool, KType.Date, KType.List, KType.Map };
+
+        /// <summary>
+        /// <c>$items->push(2)</c> or <c>$name->upper()</c> on a line of its own: text, numbers, lists and maps never change,
+        /// so the method gives a new value, and a statement that drops it does nothing. Null when the call can do
+        /// something on its own: it takes a function (<c>->each()</c>), or the script gives the type a method of its own.
+        /// </summary>
+        /// <summary>
+        /// True inside expect_error { }, try { } and expect(..., throws: ...), where code can be there for the error it
+        /// raises: ->to_number() on text, or 1 / 0, is what the test checks.
+        /// </summary>
+        private static bool ForTheError(ExpressionRegion region)
+        {
+            for (MarkupElement e = region.Element; e != null; e = e.Parent)
+                if (e.Name is "expect_error" or "try" || (e.Name == "expect" && e.GetAttribute("throws") != null)) return true;
+            return false;
+        }
+
+        private string DroppedResult(MethodCallNode call, ExpressionRegion region)
+        {
+            if (ForTheError(region)) return null;
+            TypeShape receiver = Infer(call.Target, region);
+            if (!UnchangedValues.Contains(receiver.Type) || receiver.Methods.ContainsKey(call.Name)) return null;
+            List<CallableInfo> methods = catalog.MethodsFor(receiver.Type).Where(m => m.Name == call.Name).ToList();
+            if (methods.Count == 0 || methods.Any(m => m.Signatures.Any(sig => sig.Parameters.Any(p => p.Type == KType.Fn || p.FunctionSignature != null))))
+                return null;
+            if (call.Arguments.Any(a => a.Value is LambdaNode or FunctionBlockNode)) return null;
+            if (result.Symbols.Any(s => s.Kind == SymbolKind.Function && s.Name == call.Name && s.ExtensionOf != null)) return null;
+            (string values, string fresh) = receiver.Type switch
+            {
+                KType.String => ("text never changes", "new text"),
+                KType.List => ("lists never change", "a new list"),
+                KType.Map => ("maps never change", "a new map"),
+                KType.Date => ("dates never change", "a new date"),
+                KType.Bool => ("true and false never change", "a new value"),
+                _ => ("numbers never change", "a new number"),
+            };
+            string written = region.Source.Value.Substring(call.Span.Start, call.Span.Length).Trim();
+            return call.Target is VariableNode held
+                ? $"->{call.Name}() doesn't change ${held.Name}: {values}, so it gives {fresh}, and this line throws it away. Keep it: ${held.Name} = {written}."
+                : $"->{call.Name}() gives {fresh}, and this line throws it away. Keep it: $result = {written}.";
         }
 
         /// <summary>The message for a statement that only names something: <c>@lib.size</c> reads a constant, <c>@greet</c> names a function.</summary>

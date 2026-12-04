@@ -1,0 +1,9 @@
+// expect check: warning KS5010 at 8:13: An error has no field 'mesage'. Did you mean message? It has: type, message, line, column, file, status, cause, problems.
+// expect fix: Change to message
+// expect run: ok
+
+try {
+  throw NotFound "x"
+} catch NotFound as err {
+  echo $err.mesage
+}

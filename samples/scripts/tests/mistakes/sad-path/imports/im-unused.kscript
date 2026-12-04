@@ -1,0 +1,6 @@
+// expect check: warning KS6005 at 5:8: Nothing from KScript.IO is used.
+// expect fix: Remove the import
+// expect run: ok
+
+import KScript.IO
+echo 1

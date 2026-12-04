@@ -1,0 +1,5 @@
+// expect check: error KS5004 at 5:6: @file() needs add: or remove:.
+// expect run: Argument: @file() needs add: or remove:.
+
+fn file(note_id: int, add|remove: string) => "{ $note_id }{ $add }{ $remove }"
+echo @file(4)

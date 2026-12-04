@@ -166,7 +166,7 @@ namespace KScript.Syntax
                 }
                 if (p.Peek().Kind != TokenKind.EndOfInput)
                 {
-                    p.Error(p.Peek().Span, $"Expected ';' between statements, found '{p.Raw(p.Peek())}'.", DiagnosticCodes.StatementSyntax);
+                    p.Error(p.Peek().Span, p.UnknownUnit(p.Peek().Span) ?? $"Expected ';' between statements, found '{p.Raw(p.Peek())}'.", p.UnknownUnit(p.Peek().Span) != null ? DiagnosticCodes.ExpressionSyntax : DiagnosticCodes.StatementSyntax);
                     if (p.index == before)
                     {
                         p.Advance();
@@ -1094,6 +1094,9 @@ namespace KScript.Syntax
         /// (<c>_ when $n &gt; 9 =&gt;</c>). Arms are separated by a comma or a new line. The statement form in a .kscript
         /// file (<see cref="Markup.CodeParser"/>) writes its arms the same way.
         /// </summary>
+        /// <summary>The one wording for a match with no arms, in an expression and as a statement.</summary>
+        public const string EmptyMatch = "This match has no arms, so it never matches anything. Write one arm for each case: match $x { 1 => 'one', _ => 'other' }.";
+
         private ExprNode ParseMatch()
         {
             Token keyword = Advance();
@@ -1154,6 +1157,11 @@ namespace KScript.Syntax
                 }
             }
             inMatchArms = outer;
+            if (match.Arms.Count == 0 && Peek().Is("}"))
+            {
+                // match $x { } gives null for every value: there is nothing to match against.
+                Error(TextSpan.FromBounds(keyword.Span.Start, Peek().Span.End), EmptyMatch);
+            }
             Token close = Expect("}", "to close the match");
             match.Span = TextSpan.FromBounds(keyword.Span.Start, Math.Max(close.Span.End, lastEnd));
             return match;
@@ -1240,6 +1248,22 @@ namespace KScript.Syntax
                 {
                     Advance();
                     Advance();
+                    arg.Name = first.Text;
+                    arg.NameSpan = first.Span;
+                }
+                else if (first.Kind == TokenKind.Identifier && Peek(1).Is("=") && Peek(2).Kind != TokenKind.EndOfInput && !Peek(2).Is(")"))
+                {
+                    // ->common(count = 1): the other spelling of a named argument, from Python and C#.
+                    Advance();
+                    Token equals = Advance();
+                    TextSpan between = TextSpan.FromBounds(first.Span.End, Peek().Span.Start);
+                    if (errors.Count == 0)
+                    {
+                        errors.Add(new SyntaxError(between, $"Write {first.Text}: ...: an argument is named with a colon, not =.", DiagnosticCodes.OneSpelling)
+                        {
+                            Fix = new SyntaxFix($"Change to {first.Text}:", ": "),
+                        });
+                    }
                     arg.Name = first.Text;
                     arg.NameSpan = first.Span;
                 }
@@ -1367,7 +1391,8 @@ namespace KScript.Syntax
         {
             if (errors.Count == 0)
             {
-                errors.Add(SplitOperator(span) ?? ForeignOperator(span) ?? new SyntaxError(span, message, code));
+                errors.Add(SplitOperator(span) ?? ForeignOperator(span) ?? Increment(span)
+                    ?? (UnknownUnit(span) is string unit ? new SyntaxError(span, unit) : null) ?? new SyntaxError(span, message, code));
             }
         }
 
@@ -1400,6 +1425,16 @@ namespace KScript.Syntax
                     {
                         Fix = new SyntaxFix("Change to or", Spaced("or")),
                     };
+                case '+' or '-' when (Char(at - 1) == text[at] || Char(at + 1) == text[at]) && IncrementTarget(text, Char(at - 1) == text[at] ? at - 1 : at) is string target:
+                {
+                    // $count++ from C# or JavaScript: KScript adds one with +=.
+                    int start = Char(at - 1) == text[at] ? at - 1 : at;
+                    string op = text[at] == '+' ? "+=" : "-=";
+                    return new SyntaxError(new TextSpan(start, 2), $"KScript has no {text[at]}{text[at]}. Write {target} {op} 1.")
+                    {
+                        Fix = new SyntaxFix($"Change to {target} {op} 1", $" {op} 1"),
+                    };
+                }
                 case '<' or '>' when Char(at - 1) == text[at] || Char(at + 1) == text[at]:
                 {
                     int start = Char(at - 1) == text[at] ? at - 1 : at;
@@ -1410,6 +1445,44 @@ namespace KScript.Syntax
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// <c>5q</c>: a number with letters straight after it that aren't a unit, so neither a number nor a length of time.
+        /// The message for the letters, or null.
+        /// </summary>
+        private string UnknownUnit(TextSpan span)
+        {
+            string text = lexer.Text;
+            int at = span.Start;
+            if (at <= 0 || at >= text.Length || !char.IsLetter(text[at]) || !char.IsDigit(text[at - 1])) return null;
+            int start = at;
+            while (start > 0 && (char.IsDigit(text[start - 1]) || text[start - 1] == '.' || char.IsLetter(text[start - 1]))) start--;
+            if (!char.IsDigit(text[start])) return null;
+            int end = at;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            string written = text.Substring(start, end - start);
+            return $"{written} isn't a number or a length of time: a length of time ends in its unit, one of {string.Join(", ", Lexicon.DurationUnitWords)} (30s, 1h30m, 5y10mo).";
+        }
+
+        /// <summary><c>$count++</c> at the end of a statement: the error at its end is about the <c>++</c> before it.</summary>
+        private SyntaxError Increment(TextSpan span)
+        {
+            string text = lexer.Text;
+            int p = Math.Min(span.Start, text.Length) - 1;
+            while (p >= 0 && text[p] is ' ' or '\t') p--;
+            return p >= 1 && text[p] is '+' or '-' && text[p - 1] == text[p] ? ForeignOperator(new TextSpan(p, 1)) : null;
+        }
+
+        /// <summary>The <c>$count</c> written straight before <c>++</c> or <c>--</c> at <paramref name="at"/>, or null.</summary>
+        private static string IncrementTarget(string text, int at)
+        {
+            int start = at;
+            while (start > 0 && Lexer.IsIdentChar(text[start - 1])) start--;
+            if (start == at || start == 0 || text[start - 1] != '$') return null;
+            int end = at + 2;
+            while (end < text.Length && text[end] is ' ' or '\t') end++;
+            return end >= text.Length || text[end] is '\n' or '\r' or ';' or '}' ? text.Substring(start - 1, at - start + 1) : null;
         }
 
         /// <summary>

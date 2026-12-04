@@ -1,0 +1,5 @@
+// expect check: warning KS5005 at 5:15: '-' needs a number here, but 'abc' is text.
+// expect run: Type: '-' in '$today - 'abc'' needs a number, but got a date (2026-12-04 09:05).
+
+$today = @now()
+echo $today - 'abc'

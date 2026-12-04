@@ -1,0 +1,6 @@
+// expect check: warning KS2005 at 6:6: $name is not filled in here: single quotes keep text as written. Use double quotes to fill it in: "Hello { $name }".
+// expect fix: Change to "Hello { $name }"
+// expect run: ok
+
+$name = 'Joan'
+echo 'Hello $name'

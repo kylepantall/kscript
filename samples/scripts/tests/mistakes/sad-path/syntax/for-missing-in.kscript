@@ -1,0 +1,6 @@
+// expect check: error KS3005 at 4:7: Write 'in' and what to loop over: for item in $list { }.
+// expect run: Syntax: Write 'in' and what to loop over: for item in $list { }.
+
+for i 0..3 {
+  echo $i
+}

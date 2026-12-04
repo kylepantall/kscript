@@ -1,0 +1,5 @@
+// expect check: error KS3006 at 4:15: Unknown type 'Repoo'. Use one of: string, int, float, number, bool, list, map, fn, date, any, email, password, handle, uuid, regex, url, domain, ip, cidr, mac, port, slug, slash_path, file_path, semver, mime, hex, base64, jwt, json, csv, phone, country, currency, locale, timezone, duration, date_format, cron, color, iban, card, money, or declare it with enum Repoo { ... }.
+// expect run: Type: Unknown type 'Repoo' for a parameter of @show(). Declare it with type Repoo(fields: ...) or enum Repoo { ... }, or use one of: string, int, float, number, bool, list, map, fn, date, markdown, latex, formatted_file, document, email, password, handle, uuid, regex, url, domain, ip, cidr, mac, port, slug, slash_path, file_path, semver, mime, hex, base64, jwt, json, csv, phone, country, currency, locale, timezone, duration, date_format, cron, color, iban, card, money, any.
+
+fn show(repo: Repoo) => $repo
+echo @show({})

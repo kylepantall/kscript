@@ -1597,7 +1597,7 @@ try {
 } catch err {
   echo "Failed: {$err.message} (line {$err.line})"
 } finally {
-  echo "done"
+  echo 'done'
 }
 throw Validation "Age must be positive, got {$age}"
 ```

@@ -93,6 +93,7 @@ namespace KScript.Runtime
                 KScript.Syntax.Wording problem = KScript.Metadata.EnumValues.Problem(name, run.Raw("values"));
                 if (problem != null) throw run.Error(problem, "values", ErrorTypes.Syntax);
                 List<string> names = KScript.Metadata.EnumValues.Read(run.Raw("values"));
+                ThrowIfDeclared(run, name, "A type");
                 run.Scope.Declare(name, new EnumType(name, names) { Module = run.Module, DeclarationOffset = run.Element.NameSpan.Start }, isConst: true);
                 return null;
             });
@@ -118,6 +119,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 IKObject type = Shapes.Declare(run);
+                ThrowIfDeclared(run, type.ToText(), "A type");
                 run.Scope.Declare(type.ToText(), type, isConst: true);
                 return null;
             });
@@ -136,6 +138,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 ErrorType type = DeclareError(run);
+                ThrowIfDeclared(run, type.Name, "An error type");
                 run.Scope.Declare(type.Name, type, isConst: true);
                 return null;
             });
@@ -806,6 +809,13 @@ namespace KScript.Runtime
         internal static IEnumerable<string> ErrorNames(string text) => NameList.Names(text, bars: true);
 
         /// <summary>Builds the error type an &lt;error&gt; element declares.</summary>
+        /// <summary>type Point twice in one script: the same words as the check, at the second one's name.</summary>
+        private static void ThrowIfDeclared(ElementRun run, string name, string what)
+        {
+            if (run.Scope.HasOwn(name) && run.Scope.IsConst(name))
+                throw run.Error($"{what} named '{name}' is already declared.", "name", ErrorTypes.Syntax);
+        }
+
         private static ErrorType DeclareError(ElementRun run)
         {
             string name = run.VariableName("name");

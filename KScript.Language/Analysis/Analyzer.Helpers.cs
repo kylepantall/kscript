@@ -56,6 +56,8 @@ namespace KScript.Language.Analysis
         private void AnalyzeTemplate(DecodedText text, Scope scope, MarkupElement element, MarkupAttribute attribute, bool allowBare, TextLiterals literals = TextLiterals.None)
         {
             if (literals == TextLiterals.All) return;
+            // echo "Bye!" is text too: with nothing to fill in, it is written 'Bye!' like any other string.
+            if (attribute == null && element?.Name == "echo" && IsCodeFile) CheckPlainTextQuotes(element.ContentSpan);
             if (text.Value.IndexOf('{') < 0 && (!allowBare || (text.Value.IndexOf('$') < 0 && text.Value.IndexOf('@') < 0)))
             {
                 return;
@@ -207,7 +209,7 @@ namespace KScript.Language.Analysis
                 result.References.Add(new SymbolReference(symbol, span, false, isWrite));
                 if (mustBeMutable && symbol.IsConst)
                 {
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.AssignConst, $"${name} is a constant (const=\"true\") and can't be changed.");
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.AssignConst, $"${name} is const, so it can't be changed.");
                 }
                 else if (mustBeMutable && (symbol.Kind == SymbolKind.BuiltIn || symbol.Kind == SymbolKind.FrontMatter))
                 {

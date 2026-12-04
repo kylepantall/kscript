@@ -443,6 +443,8 @@ namespace KScript.Language.Analysis
                         previous == null && given.First >= 0 && given.First < piped ? $"'{name}' is already given as argument 1 (the piped value)."
                         : previous != null && shapes[given.First].Form is ArgumentForm.Value ? $"'{name}' is already given as argument {b.Slot + 1}."
                         : $"'{name}' is given twice.");
+                    // least, not least: the second is the mistake, so its word isn't also an unknown value.
+                    if (a != null) pendingBare.Remove(a);
                     continue;
                 }
                 if (b.Position >= 0) filled.TryAdd(b.Position, a);
@@ -622,6 +624,15 @@ namespace KScript.Language.Analysis
             TextSpan span = region.Source.ToSource(node?.Span ?? a.Value.Span);
             if (slot.Match(word) != null)
             {
+                return;
+            }
+            if (!slot.IsEnum && slot.Flag && a.Name != null && CodeArguments.IsBoolWord(word))
+            {
+                // least: yes: yes/no is XML's spelling of true/false, and a true/false option is written as a flag.
+                string flag = FlagText.IsYes(word) ? slot.Name : "not " + slot.Name;
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.BoolWords,
+                    $"Write {flag}: in a .kscript file yes and no aren't true and false, and a true/false option is a flag ({slot.Name} on its own for true, not {slot.Name} for false).",
+                    new[] { new QuickFix($"Write {flag}", new TextChange(region.Source.ToSource(a.Span), flag)) });
                 return;
             }
             if (!slot.IsEnum)
