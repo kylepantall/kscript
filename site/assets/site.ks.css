@@ -382,12 +382,24 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .morph .tab:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rim-2); }
 .morph .tab.is-on, .morph.is-auto .tab.is-lit { color: var(--night); background: var(--mint); }
 .morph .tab-play { margin-left: auto; }
-.morph-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: clamp(22px, 3vw, 36px); align-items: stretch; }
+.morph-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: clamp(22px, 3vw, 36px); align-items: start; }
 .morph-code .window-code pre { font-size: 13px; line-height: 1.65; }
-.morph-code .head, .morph .blk { display: block; margin-bottom: 1.65em; }
+.morph-code .head { display: block; margin-bottom: 1.65em; }
 .morph-code .head:last-child { margin-bottom: 0; }
-.morph .blk { margin-inline: -12px; padding: 0 12px; border-radius: 10px; opacity: 0.3; transition: opacity 0.45s, background 0.45s; }
-.m-web .blk-web, .m-app .blk-app, .m-term .blk-term, .m-doc .blk-doc { opacity: 1; background: rgba(138, 80, 255, 0.16); }
+/* The renders take turns: one at a time slides in, and the window grows or shrinks to its lines.
+   The page keeps room for the longest render, so nothing below moves; only the window's frame
+   (drawn behind it) and its closing brace follow --lines. */
+@property --lines { syntax: '<number>'; inherits: true; initial-value: 0; }
+.morph-code { --line: calc(13px * 1.65); --lines: var(--h0); --cut: calc((var(--hmax) - var(--lines)) * var(--line)); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible; isolation: isolate; transition: --lines 0.6s cubic-bezier(0.6, 0, 0.2, 1); }
+.morph-code::before { content: ''; position: absolute; inset: 0 0 var(--cut); z-index: -1; border-radius: 20px; background: linear-gradient(165deg, rgba(76, 60, 200, 0.32), rgba(20, 26, 80, 0.55) 45%, rgba(10, 18, 52, 0.75)); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px var(--rim-2), 0 30px 80px -30px rgba(40, 20, 120, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.2); }
+.morph-code .window-bar { border-radius: 20px 20px 0 0; }
+.m-app .morph-code { --lines: var(--h1); }
+.m-term .morph-code { --lines: var(--h2); }
+.m-doc .morph-code { --lines: var(--h3); }
+.morph .reel { display: grid; margin: 0 -12px 1.65em; padding: 0 12px; height: calc(var(--hmax) * 1.65em); clip-path: inset(0 0 var(--cut)); }
+.morph .reel + .head { display: block; transform: translateY(calc(var(--cut) * -1)); }
+.morph .blk { grid-area: 1 / 1; display: block; opacity: 0; transform: translateX(48px); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.6, 0, 0.2, 1); }
+.m-web .blk-web, .m-app .blk-app, .m-term .blk-term, .m-doc .blk-doc { opacity: 1; transform: none; transition-delay: 0.15s; }
 .morph-side { display: grid; grid-template-rows: 1fr auto; gap: 18px; }
 .morph-stage { position: relative; min-height: 440px; display: grid; place-items: center; border-radius: var(--radius); background: var(--glass); box-shadow: inset 0 0 0 1px var(--rim); overflow: hidden; }
 .morph-calls { margin: 0; padding: 14px 18px; border-radius: 16px; background: rgba(4, 8, 24, 0.45); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.6; overflow-x: auto; display: grid; color: {$palette.code.ink}; }
@@ -434,10 +446,19 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .morph.is-auto .frame { animation: morph-frame var(--tour) infinite; }
 .morph.is-auto .face { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
 .morph.is-auto .blk { transition: none; animation: morph-blk var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
+.morph.is-auto .morph-code { transition: none; animation: morph-lines var(--tour) infinite; }
 .morph.is-auto .call { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
 .morph.is-auto .tab[style] { transition: none; animation: morph-tab var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
 @keyframes morph-face { 0%, 2% { opacity: 0; transform: scale(0.96); } 5%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: scale(0.96); } }
-@keyframes morph-blk { 0%, 23% { opacity: 1; background: rgba(138, 80, 255, 0.16); } 26%, 97% { opacity: 0.3; background: transparent; } 100% { opacity: 1; background: rgba(138, 80, 255, 0.16); } }
+@keyframes morph-blk { 0% { opacity: 0; transform: translateX(48px); } 4%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateX(-48px); } }
+@keyframes morph-lines {
+  0%, 22% { --lines: var(--h0); }
+  27%, 47% { --lines: var(--h1); }
+  52%, 72% { --lines: var(--h2); }
+  77%, 97% { --lines: var(--h3); }
+  100% { --lines: var(--h0); }
+}
+
 @keyframes morph-tab { 0%, 24.9% { color: var(--night); background: var(--mint); } 25%, 100% { color: var(--ink-2); background: var(--glass); } }
 @keyframes morph-frame {
   0%, 22% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
@@ -447,8 +468,8 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   100% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .morph.is-auto .frame, .morph.is-auto .face, .morph.is-auto .blk, .morph.is-auto .call, .morph.is-auto .tab[style] { animation: none; }
-  .morph .frame, .morph .face, .morph .blk, .morph-calls .call { transition: none; }
+  .morph.is-auto .frame, .morph.is-auto .face, .morph.is-auto .blk, .morph.is-auto .morph-code, .morph.is-auto .call, .morph.is-auto .tab[style] { animation: none; }
+  .morph .frame, .morph .face, .morph .blk, .morph-code, .morph-calls .call { transition: none; }
 }
 @media (max-width: 960px) {
   .morph-grid { grid-template-columns: 1fr; }
