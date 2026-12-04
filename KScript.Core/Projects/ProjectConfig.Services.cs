@@ -278,6 +278,10 @@ namespace KScript.Projects
                             http.Timeout = TimeSpan.FromSeconds(seconds);
                         else config.Warnings.Add("http.timeout should be a number of seconds from 1 to 86400 (such as 120), or false for no limit.");
                         break;
+                    case "body_limit":
+                        if (Bytes(p.Value) is long bodyLimit) http.BodyLimit = bodyLimit;
+                        else config.Warnings.Add("http.body_limit should be a number of bytes, or text such as \"1MB\" or \"500KB\".");
+                        break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");

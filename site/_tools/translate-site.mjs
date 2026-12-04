@@ -216,6 +216,15 @@ You get a JSON array of pieces of one site. Return {"t": [...]} with exactly one
 - Write as a native technical writer would: short, plain sentences, the same tone as the English, the words a developer in that language actually uses. Don't add or leave out information.
 - If a piece has nothing to translate (a name, a number, code), return it unchanged.`;
 
+// The cache is written as it grows, at most every 30 seconds, so a run that is stopped part way
+// (a job time limit, say) keeps what it paid for and the next run starts from there.
+let lastSave = Date.now();
+const saveSoon = () => {
+  if (!CACHE || DRY || Date.now() - lastSave < 30000) return;
+  lastSave = Date.now();
+  fs.writeFileSync(CACHE, JSON.stringify(cache));
+};
+
 // At most PARALLEL requests at a time, across every language.
 const PARALLEL = Number(args.parallel ?? 12);
 let running = 0;
@@ -274,7 +283,7 @@ async function translateAll(lang, pieces) {
   if (DRY) return;
 
   let failed = 0;
-  const keep = (p, t) => { cache[key(lang, p.kind, p.source)] = t; };
+  const keep = (p, t) => { cache[key(lang, p.kind, p.source)] = t; saveSoon(); };
   const one = async (b) => {
     let out;
     try { out = await ask(lang, b); } catch (e) { out = null; if (b.length === 1) console.log(`::warning::${lang}: ${e.message}`); }
