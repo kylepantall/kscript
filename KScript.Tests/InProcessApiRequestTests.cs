@@ -39,6 +39,38 @@ public sealed class InProcessApiRequestTests : StorageFixture
     }
 
     [Fact]
+    public void A_job_a_route_dispatches_runs_straight_away_under_test()
+    {
+        // The project queues to its database, but a test runs jobs as they are dispatched, the route's too.
+        using var site = new TempSite(
+            ("kscript.json", """{ "name": "jobs", "queue": { "default": "database" } }"""),
+            ("routes/api.kscript", """
+                import KScript.Http
+                import KScript.Queue
+                import KScript.Cache
+
+                job Note(tries: 1) {
+                  text: string
+                  fn handle() { $cache->set('note', .text) }
+                }
+
+                Routes {
+                  Post(path: /note) {
+                    Note(text: 'hello')->dispatch()
+                    return { note: $cache->get('note') }
+                  }
+                }
+                """),
+            ("jobs.test.kscript", """
+                import KScript.Net
+                test(name: 'the job has run') {
+                  expect(@api('/api/note', post: {})->convert(from: json).note, equals: 'hello')
+                }
+                """));
+        AllPass(site, "jobs.test.kscript");
+    }
+
+    [Fact]
     public void Acting_as_applies_to_routes_the_test_calls()
     {
         using var site = new TempSite(

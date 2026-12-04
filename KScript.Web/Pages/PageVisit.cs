@@ -22,6 +22,8 @@ namespace KScript.Pages
 
         private readonly PageSite site;
         private readonly Dictionary<string, object> binds = new Dictionary<string, object>(StringComparer.Ordinal);
+        // Values typed into a plain form's named fields, sent when that form is submitted.
+        private readonly Dictionary<string, string> typed = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>The most redirects a visit follows, as a browser would, before it gives up.</summary>
         private const int MaxRedirects = 5;
@@ -198,14 +200,18 @@ namespace KScript.Pages
                     return true;
                 }
                 case "submit":
-                    Fire(call, "submit", call.Has(0) ? Label(call) : null);
+                {
+                    string label = call.Has(0) ? Label(call) : null;
+                    if (!HasHandler("submit", label) && PlainForm(label) is Match form) SubmitForm(call, form, label);
+                    else Fire(call, "submit", label);
                     return true;
+                }
                 case "fill":
                 {
                     string field = Values.ToStr(call.Arg(0)).TrimStart('$');
-                    if (!Html.Contains($"data-ks-bind=\"{Values.HtmlEscape(field)}\"", StringComparison.Ordinal))
-                        throw call.Error($"->fill('{field}', ...): the page has no input bound to {field}.", ErrorTypes.NotFound);
-                    binds[field] = call.Arg(1);
+                    if (Html.Contains($"data-ks-bind=\"{Values.HtmlEscape(field)}\"", StringComparison.Ordinal)) binds[field] = call.Arg(1);
+                    else if (Html.Contains($"name=\"{Values.HtmlEscape(field)}\"", StringComparison.Ordinal)) typed[field] = Values.ToStr(call.Arg(1));
+                    else throw call.Error($"->fill('{field}', ...): the page has no input bound to {field} or named {field}.", ErrorTypes.NotFound);
                     return true;
                 }
                 case "classes":
@@ -215,6 +221,100 @@ namespace KScript.Pages
                     result = null;
                     return false;
             }
+        }
+
+        /// <summary>Whether an element with that text (any, for null) has a live handler for the event.</summary>
+        private bool HasHandler(string eventName, string label)
+        {
+            foreach (Match tag in StartTag.Matches(Html))
+            {
+                if (!Regex.IsMatch(tag.Groups[2].Value, $@"\bdata-ks-on-{eventName}=""\d+""")) continue;
+                if (label == null || Text(Html[tag.Index..ElementEnd(tag)]).Contains(label, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The plain &lt;form&gt; holding a button with that text, or null. With no text, the form a field was typed into,
+        /// as pressing enter there would send, else the page's only form.
+        /// </summary>
+        private Match PlainForm(string label)
+        {
+            var forms = StartTag.Matches(Html).Where(t => t.Groups[1].Value.Equals("form", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (label != null) return forms.FirstOrDefault(f => SubmitButton(f, label) != null);
+            return forms.FirstOrDefault(f => Inside(f).Any(t => Decode(Attribute(t, "name")) is string n && typed.ContainsKey(n)))
+                ?? (forms.Count == 1 ? forms[0] : null);
+        }
+
+        private IEnumerable<Match> Inside(Match form)
+        {
+            int end = ElementEnd(form);
+            return StartTag.Matches(Html).Where(t => t.Index > form.Index && t.Index < end);
+        }
+
+        /// <summary>The submit button in <paramref name="form"/> whose text (or value or aria-label) is the label.</summary>
+        private Match SubmitButton(Match form, string label) =>
+            Inside(form).FirstOrDefault(t =>
+            {
+                string tag = t.Groups[1].Value.ToLowerInvariant();
+                string type = (Attribute(t, "type") ?? (tag == "button" ? "submit" : "")).ToLowerInvariant();
+                if (!(tag == "button" && type == "submit") && !(tag == "input" && (type == "submit" || type == "image"))) return false;
+                string text = tag == "button" ? Text(Html[t.Index..ElementEnd(t)]) : Decode(Attribute(t, "value")) ?? string.Empty;
+                return label == null || text == label || Decode(Attribute(t, "aria-label")) == label || Decode(Attribute(t, "title")) == label;
+            });
+
+        private static string Decode(string value) => value == null ? null : System.Net.WebUtility.HtmlDecode(value);
+
+        /// <summary>
+        /// Submits a plain form as a browser does: its named fields (what -&gt;fill() typed, else what the page holds) and
+        /// the clicked button's name, urlencoded, to its action with its method, then follows the answer's redirects.
+        /// </summary>
+        private void SubmitForm(CallContext call, Match form, string label)
+        {
+            var fields = new List<KeyValuePair<string, string>>();
+            Match button = SubmitButton(form, label);
+            foreach (Match t in Inside(form))
+            {
+                string tag = t.Groups[1].Value.ToLowerInvariant();
+                string name = Decode(Attribute(t, "name"));
+                if (string.IsNullOrEmpty(name) || Regex.IsMatch(t.Groups[2].Value, @"(?:^|\s)disabled(?:[\s=/]|$)")) continue;
+                string type = (Attribute(t, "type") ?? "").ToLowerInvariant();
+                string value;
+                if (tag == "input")
+                {
+                    if (type is "submit" or "image" or "button" or "reset" or "file") { if (t.Index == button?.Index) fields.Add(new(name, Decode(Attribute(t, "value")) ?? "")); continue; }
+                    if (type is "checkbox" or "radio" && !typed.ContainsKey(name) && !Regex.IsMatch(t.Groups[2].Value, @"(?:^|\s)checked(?:[\s=/]|$)")) continue;
+                    value = Decode(Attribute(t, "value")) ?? (type is "checkbox" or "radio" ? "on" : "");
+                }
+                else if (tag == "textarea") value = Decode(Html[(t.Index + t.Length)..Html.IndexOf("</textarea", t.Index, StringComparison.OrdinalIgnoreCase)]);
+                else if (tag == "select")
+                {
+                    var options = Inside(t).Where(o => o.Groups[1].Value.Equals("option", StringComparison.OrdinalIgnoreCase)).ToList();
+                    Match chosen = options.FirstOrDefault(o => Regex.IsMatch(o.Groups[2].Value, @"(?:^|\s)selected(?:[\s=/]|$)")) ?? options.FirstOrDefault();
+                    if (chosen == null) continue;
+                    value = Decode(Attribute(chosen, "value")) ?? Text(Html[chosen.Index..ElementEnd(chosen)]);
+                }
+                else if (tag == "button") { if (t.Index == button?.Index) fields.Add(new(name, Decode(Attribute(t, "value")) ?? "")); continue; }
+                else continue;
+                if (fields.Any(f => f.Key == name) && typed.ContainsKey(name)) continue;
+                fields.Add(new(name, typed.TryGetValue(name, out string given) ? given : value));
+            }
+            string method = (Attribute(form, "method") ?? "get").ToUpperInvariant() == "POST" ? "POST" : "GET";
+            string action = Decode(Attribute(form, "action"));
+            string target = string.IsNullOrEmpty(action) ? Path : action;
+            if (!target.StartsWith('/') || target.StartsWith("//", StringComparison.Ordinal))
+                throw call.Error($"{call.Display}: the form sends to {target}, which isn't a page of this site.", ErrorTypes.Argument);
+            string encoded = string.Join("&", fields.Select(f => Uri.EscapeDataString(f.Key) + "=" + Uri.EscapeDataString(f.Value ?? "")));
+            LocalResponse response;
+            if (method == "GET")
+            {
+                target = target.Split('?')[0] + (encoded.Length > 0 ? "?" + encoded : "");
+                response = Routed(call, "GET", target, null);
+            }
+            else response = Routed(call, "POST", target, encoded, new Dictionary<string, object> { ["content-type"] = "application/x-www-form-urlencoded" });
+            Path = target;
+            typed.Clear();
+            FollowRedirects(call, response ?? throw call.Error($"{call.Display}: the form sends to {target}, which has no route.", ErrorTypes.NotFound));
         }
 
         private static string Label(CallContext call) =>

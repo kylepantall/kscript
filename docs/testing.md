@@ -214,9 +214,10 @@ test(name: 'a map is not a flag') {
 - `->click(text)` runs the on-click handler of the button or link with that text (or `aria-label` or `title`).
 - `->change(text)` runs the on-change handler of the input whose `<label>` has that text, such as a checkbox.
 - `->fill(field, value)` types into the input bound to that field, and `->submit(text?)` runs a form's on-submit.
+- On a plain HTML form, with no live handler, `->fill(name, value)` types into the field with that `name`, and `->submit(text?)` sends the form as a browser does: every named field the page holds (hidden ones, a CSRF `_token`, checked boxes, a select's chosen option) with what you typed, and the button with that text, to the form's `action` with its `method`. With no text, it sends the form you typed into. The answer's redirects are followed, so `.path` is where the browser would land.
 - `.text` is the words on the page, `.html` its HTML, and `->classes(text)` the classes of the element whose own text that is.
 
-Each of these returns the page, so they chain. A page that isn't there is a `NotFound` error. Events a handler sends with `@emit_event()` (or `emit:`) reach the other blocks' `on-event` listeners, as they do in the browser: the block named by `target:`, or every block that listens.
+Each of these returns the page, so they chain. Jobs a route dispatches while a test calls it run straight away, as the test's own do (see [Testing jobs](queues.md#testing-jobs)). A page that isn't there is a `NotFound` error. Events a handler sends with `@emit_event()` (or `emit:`) reach the other blocks' `on-event` listeners, as they do in the browser: the block named by `target:`, or every block that listens.
 
 A visit to a route keeps the cookies the app sets (a guest cookie, the session) for its clicks, and follows redirects as a browser does: `.path` is where it ended up. `@acting_as()` signs the visit in, as it does for `@api(/...)`, and `@visit(path, { headers: { Cookie: 'guest=abc' } })` sends headers of its own (`bearer:` sends a token):
 
