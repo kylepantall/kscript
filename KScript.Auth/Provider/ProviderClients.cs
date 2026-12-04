@@ -24,6 +24,12 @@ namespace KScript.Auth.Provider
         /// <summary>Where the app takes a signed notice that an account was deleted (a Security Event Token, RFC 8417 and 8935).</summary>
         public string AccountDeletionUri { get; init; }
 
+        /// <summary>Where the app answers which subscriptions someone has with it, asked before their account is deleted.</summary>
+        public string SubscriptionsUri { get; init; }
+
+        /// <summary>The account can't be deleted while the app reports a subscription that still renews.</summary>
+        public bool BlockDeletionWithSubscriptions { get; init; }
+
         public IEnumerable<string> Origins => RedirectUris.Concat(PostLogoutRedirectUris).Select(u => new Uri(u).GetLeftPart(UriPartial.Authority)).Distinct();
     }
 
@@ -106,6 +112,11 @@ namespace KScript.Auth.Provider
                 if (secret == null || secret.Length < 32)
                     throw Bad(id, $"the environment variable {env ?? "(client_secret_env)"} must hold a secret of at least 32 characters.");
             }
+            string subscriptionsUri = OwnUri(e, "subscriptions_uri", id, redirects, localIssuer);
+            if (e.ContainsKey("block_deletion_with_subscriptions") && e["block_deletion_with_subscriptions"] is not bool)
+                throw Bad(id, "block_deletion_with_subscriptions must be true or false.");
+            bool blocking = e.GetValueOrDefault("block_deletion_with_subscriptions") is true;
+            if (blocking && subscriptionsUri == null) throw Bad(id, "block_deletion_with_subscriptions needs a subscriptions_uri.");
             return new ProviderClient
             {
                 Id = id,
@@ -117,6 +128,8 @@ namespace KScript.Auth.Provider
                 Jwks = jwks,
                 JwksUri = jwksUri,
                 AccountDeletionUri = OwnUri(e, "account_deletion_uri", id, redirects, localIssuer),
+                SubscriptionsUri = subscriptionsUri,
+                BlockDeletionWithSubscriptions = blocking,
             };
         }
 

@@ -40,6 +40,7 @@ public sealed class OidcProviderTests : IDisposable
                 ["client_id"] = AppId, ["client_name"] = "The Shop", ["client_secret_env"] = secretEnv,
                 ["redirect_uris"] = new JsonArray(Redirect), ["post_logout_redirect_uris"] = new JsonArray(AfterLogout),
                 ["account_deletion_uri"] = "https://shop.example.test/deleted",
+                ["subscriptions_uri"] = "https://shop.example.test/subscriptions", ["block_deletion_with_subscriptions"] = true,
             },
             new JsonObject
             {
@@ -514,6 +515,69 @@ public sealed class OidcProviderTests : IDisposable
         var subId = (Dictionary<string, object>)read.Claims["sub_id"];
         Assert.Equal(subject, subId["sub"]);
         Assert.True(((Dictionary<string, object>)read.Claims["events"]).ContainsKey(OidcProvider.AccountPurged));
+    }
+
+    [Fact]
+    public void Apps_are_asked_which_subscriptions_someone_has_and_a_renewing_one_holds_deletion()
+    {
+        var asked = new List<(string Uri, string Query)>();
+        string answer = "{\"subscriptions\":[{\"name\":\" Shop Plus \",\"store\":\"app_store\",\"renews\":true,\"ends_at\":\"2027-01-31T10:00:00+01:00\"," +
+            "\"manage_url\":\"https://apps.apple.com/account/subscriptions\"},{\"name\":\"Old\",\"renews\":false,\"manage_url\":\"http://plain.example\"},{\"store\":\"x\"},7]}";
+        int status = 200;
+        var ask = OidcProvider.AskApp;
+        try
+        {
+            OidcProvider.AskApp = (uri, query) => { asked.Add((uri, query)); return (status, answer); };
+            var shop = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.Subscriptions("person-1")));
+            Assert.Equal(AppId, shop["client_id"]);
+            Assert.Equal("The Shop", shop["client_name"]);
+            Assert.Equal(true, shop["checked"]);
+            Assert.Equal(true, shop["blocks"]);
+            var found = Assert.IsType<List<object>>(shop["subscriptions"]);
+            Assert.Equal(2, found.Count);
+            var plus = (Dictionary<string, object>)found[0];
+            Assert.Equal("Shop Plus", plus["name"]);
+            Assert.Equal("app_store", plus["store"]);
+            Assert.Equal("2027-01-31T09:00:00Z", plus["ends_at"]);
+            Assert.Equal("https://apps.apple.com/account/subscriptions", plus["manage_url"]);
+            var old = (Dictionary<string, object>)found[1];
+            Assert.Equal(false, old["renews"]);
+            Assert.Null(old["manage_url"]);
+
+            answer = "{\"subscriptions\":[{\"name\":\"Old\",\"renews\":false}]}";
+            Assert.Equal(false, ((Dictionary<string, object>)Provider.Subscriptions("person-1", blockingOnly: true)[0])["blocks"]);
+
+            status = 500;
+            var failed = (Dictionary<string, object>)Provider.Subscriptions("person-1")[0];
+            Assert.Equal(false, failed["checked"]);
+            Assert.Equal(false, failed["blocks"]);
+            OidcProvider.AskApp = (_, _) => throw new HttpRequestException("refused");
+            Assert.Equal(false, ((Dictionary<string, object>)Provider.Subscriptions("person-1")[0])["blocks"]);
+        }
+        finally { OidcProvider.AskApp = ask; }
+
+        Assert.Null(OidcProvider.ParseSubscriptions("[]"));
+        Assert.Null(OidcProvider.ParseSubscriptions("not json"));
+        var (uri, query) = asked[0];
+        Assert.Equal("https://shop.example.test/subscriptions", uri);
+        var read = Jose.Read(query).Value;
+        Assert.Equal(OidcProvider.SubscriptionsQueryType, read.Header["typ"]);
+        Assert.Equal(AppId, read.Claims["aud"]);
+        Assert.Equal(Issuer, read.Claims["iss"]);
+        Assert.Equal(60.0, (double)read.Claims["exp"] - (double)read.Claims["iat"]);
+        Assert.Equal("person-1", ((Dictionary<string, object>)read.Claims["sub_id"])["sub"]);
+    }
+
+    [Theory]
+    [InlineData("\"block_deletion_with_subscriptions\":true", "needs a subscriptions_uri")]
+    [InlineData("\"subscriptions_uri\":\"https://elsewhere.example/subs\"", "same origin as a redirect_uri")]
+    [InlineData("\"subscriptions_uri\":\"https://x.example/s\",\"block_deletion_with_subscriptions\":\"yes\"", "must be true or false")]
+    public void Subscription_settings_are_checked_when_the_clients_file_is_read(string extra, string message)
+    {
+        string path = Path.Combine(site.Root, "bad-clients.json");
+        File.WriteAllText(path, "[{\"client_id\":\"a\",\"client_secret_env\":\"S\",\"redirect_uris\":[\"https://x.example/cb\"]," + extra + "}]");
+        var ex = Assert.Throws<KScriptException>(() => ProviderClients.Load(path, false, _ => new string('s', 32)));
+        Assert.Contains(message, ex.Message);
     }
 
     [Fact]

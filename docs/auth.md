@@ -331,6 +331,8 @@ A grant belongs to the person, not to one browser: agreeing once counts on every
 
 When an account is deleted, call `@oidc_account_deleted($user)`. Each app with an `account_deletion_uri` is sent a signed Security Event Token (RFC 8417, pushed as RFC 8935 says) with the `account-purged` event and the user's `sub`, retried after a minute, five minutes, half an hour and so on up to a day, until it answers with 2xx.
 
+Before deleting, an app can say which subscriptions the person has with it. Give it a `subscriptions_uri` in `clients.json`, and `@oidc_subscriptions($user)` asks every such app at once: it POSTs a JWT (`typ` `subscriptions-query+jwt`, signed with the ID token key, naming the person in `sub_id` and lasting a minute) as `application/jwt`, and the app answers `{"subscriptions": [{"name", "store", "renews", "ends_at", "manage_url"}]}`. You get one map per app: `client_id`, `client_name`, `checked` (false when it couldn't be asked within five seconds or answered with something else) and its `subscriptions`. An app with `"block_deletion_with_subscriptions": true` also says `blocks` while one of them still renews; ask again with `blocking_only: true` just before deleting, since one can start after the page was drawn. An app that couldn't be asked never blocks.
+
 ## Protecting routes
 
 To let only signed-in people reach a route, put it behind the `auth` middleware. The `auth` middleware lets signed-in users through and sets `$request.user`. A browser is sent to `http.auth.login` (`/login`) and comes back afterwards. A request that wants JSON (an API route, an `Authorization` header, or `Accept: application/json`) gets a 401 instead. The `guest` middleware is the other way round: it sends people who are signed in to `http.auth.home`.

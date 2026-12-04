@@ -253,6 +253,12 @@ namespace KScript.Auth
                 KType.Number, c => (double)Provider(c).AccountDeleted(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
                     ?? throw new KScriptException("@oidc_account_deleted() needs the user, a map with its fields.", ErrorTypes.Argument))),
                 "<do>@oidc_account_deleted($user)</do>");
+            p.Command("oidc_subscriptions", "user, blocking_only?: bool",
+                "Asks each app with a subscriptions_uri which subscriptions the user has there, all at once, before their account is deleted: one map per app with client_id, client_name, blocking, checked (false when the app couldn't be asked), subscriptions (name, store, renews, ends_at, manage_url) and blocks (it has block_deletion_with_subscriptions and one still renews). blocking_only asks only those apps.",
+                KType.List, c => Provider(c).Subscriptions(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                    ?? throw new KScriptException("@oidc_subscriptions() needs the user, a map with its fields.", ErrorTypes.Argument)),
+                    c.Bool(1, false) || Values.Truthy(c.Named.GetValueOrDefault("blocking_only"))),
+                "<let name=\"held\" value=\"@oidc_subscriptions(@user(), blocking_only: true)->filter(fn(app) => $app.blocks)\" />");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");
