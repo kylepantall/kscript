@@ -1,0 +1,5 @@
+// expect check: error KS5001 at 5:6: KScript has no @count. Use the count method: $list->count().
+// expect run: Name: KScript has no @count. Use the count method: $list->count().
+
+$list = [1, 2]
+echo @count($list)

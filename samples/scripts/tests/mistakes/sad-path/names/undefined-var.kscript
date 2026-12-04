@@ -1,0 +1,9 @@
+// expect check: warning KS6003 at 8:2: The variable $name is never used.
+// expect fix: Remove $name
+// expect fix: Rename to _name (unused on purpose)
+// expect check: error KS4001 at 9:16: $nme is not defined. Did you mean $name?
+// expect fix: Change to $name
+// expect run: Name: $nme is not defined. Did you mean $name?
+
+$name = 'Joan'
+echo "Hello { $nme }"

@@ -137,6 +137,8 @@ namespace KScript.Runtime
             ("pow", "Use the ** operator: $base ** $exponent.", null),
             ("contrast", "Use @contrast_color(color, dark?, light?) (KScript.Style).", "contrast_color"),
             ("exit", "Use the exit statement: exit 1.", null),
+            // KScript.Net's HTTP command, renamed so the name says what it is for.
+            ("fetch", "Use @api(url), its new name (KScript.Net).", "api"),
             ("error", "Use the throw statement: throw Validation \"Too short\".", null),
             ("transaction", "Use the transaction statement around the work, or $db->transaction(fn) when you need its result (KScript.Data).", null),
             // Renamed so the standard packages follow one set of conventions (docs/contributing.md).

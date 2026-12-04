@@ -571,7 +571,7 @@ namespace KScript.Runtime
                     if (target == null)
                     {
                         if (member.NullSafe) return null;
-                        throw Fail(member, ctx, $"Can't read .{member.Name} of null{Where(member.Target, ctx)}. Use ?. if it may be missing: {SourceOf(member.Target, ctx)}?.{member.Name}", ErrorTypes.Null);
+                        throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
                     }
                     GuardPrivate(target, member.Name, method: false, scope, member, ctx);
                     return GetMember(target, member.Name, member, ctx);
@@ -716,6 +716,12 @@ namespace KScript.Runtime
             }
             throw Fail(node, ctx, $"Can't evaluate {node.GetType().Name}.");
         }
+
+        /// <summary>Reading a field of null (<c>$user.name</c> when <c>$user</c> is null): the run and the check say this.</summary>
+        internal static string NullFieldMessage(string field, string target) =>
+            string.IsNullOrEmpty(target)
+                ? $"Can't read .{field} of null."
+                : $"Can't read .{field} of null in '{target}'. Use ?. if it may be missing: {target}?.{field}";
 
         private static string Where(ExprNode node, EvalContext ctx)
         {
@@ -894,6 +900,10 @@ namespace KScript.Runtime
             return list;
         }
 
+        /// <summary>What the run and the checker say about <c>1.2.3</c> where no type reads it as text.</summary>
+        internal static string DottedNumberMessage(string written) =>
+            $"{written} isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '{written}'.";
+
         private object EvaluateBinary(BinaryNode bin, Scope scope, EvalContext ctx)
         {
             switch (bin.Operator)
@@ -911,7 +921,7 @@ namespace KScript.Runtime
                 {
                     string written = ctx.Origin != null && bin.Span.Start >= 0 && bin.Span.End <= ctx.Origin.Value.Length
                         ? ctx.Origin.Value.Substring(bin.Span.Start, bin.Span.Length) : "It";
-                    throw Fail(bin, ctx, $"{written} isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '{written}'.", ErrorTypes.Syntax);
+                    throw Fail(bin, ctx, DottedNumberMessage(written), ErrorTypes.Syntax);
                 }
             }
 
@@ -1049,7 +1059,7 @@ namespace KScript.Runtime
                 case "-":
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
-                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+                    if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return WholeNumbers.Apply("-", a, b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
@@ -1198,6 +1208,15 @@ namespace KScript.Runtime
             return onOwner;
         }
 
+        /// <summary>
+        /// $count = 'abc' after $count: int = 1: a variable keeps the type it was declared with, so the new value is
+        /// converted to it, or the run stops with the words the check gives.
+        /// </summary>
+        internal object KeepDeclaredType(string name, object value, Scope scope, Module module)
+        {
+            return scope.DeclaredType(name) is string type ? Shapes.Convert(this, value, type, "$" + name, scope, module) : value;
+        }
+
         internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare)
         {
             object value = Evaluate(node.Value, scope, ctx);
@@ -1210,11 +1229,11 @@ namespace KScript.Runtime
                 {
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    scope.Assign(name, value);
+                    scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
                     return;
                 }
                 if (declare) scope.Declare(name, value);
-                else scope.Assign(name, value);
+                else scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
                 return;
             }
 
@@ -1397,6 +1416,10 @@ namespace KScript.Runtime
             {
                 case CommandDefinition command:
                     return InvokeCommand(command, new CallContext(this, command.Name, args, named, scope, ctx.Module) { Site = site });
+                case Lambda lambda when (named == null || named.Count == 0) && args.Count > lambda.Parameters.Count
+                    && !args.Any(a => a is BareWord or BareList or LatePositional):
+                    // $f(1, 2) for fn(a) => ...: the 2 has nowhere to go. (A built-in passing more than a callback reads is fine.)
+                    throw Fail(node, ctx, Lambda.TooManyArguments(name, lambda.Parameters.Count, args.Count), ErrorTypes.Argument);
                 case ICallable fn:
                     return Call(fn, args, named, scope, ctx.Module);
             }

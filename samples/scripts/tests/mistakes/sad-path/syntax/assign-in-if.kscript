@@ -1,0 +1,7 @@
+// expect check: error KS2002 at 5:11: Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: $x = 1.
+// expect run: Syntax: Assignment isn't allowed here. Use == (or ===) to compare; assign on a line of its own: $x = 1.
+
+$count = 1
+if $count = 1 {
+  echo 'one'
+}

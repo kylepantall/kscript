@@ -1,0 +1,10 @@
+// expect check: warning KS6008 at 7:6: This file already declares NoteColor. Give each type its own file: move the type Note to types/note.kscript and import it where it is used.
+// expect fix: Move Note to types/note.kscript
+// expect check: error KS5012 at 8:23: NoteColor has no 'green'. Use one of: yellow, pink.
+// expect run: Shape: The data doesn't fit Note (1 problem):
+
+enum NoteColor { yellow, pink }
+type Note {
+  color: NoteColor = .green
+}
+echo Note()

@@ -96,6 +96,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         public int Picks { get; init; }
 
+        /// <summary>How many parameters a fn written in place takes (<c>fn(a) =&gt; $a</c> takes 1), or -1 when it isn't known.</summary>
+        public int Arity { get; init; } = -1;
+
         /// <summary>For a &lt;type&gt; value (<c>Repo</c>): the shape of the records it makes.</summary>
         public TypeShape Instance { get; init; }
 
@@ -261,6 +264,9 @@ namespace KScript.Language.Analysis
         internal string DeclaredType { get; }
         private bool Optional { get; }
 
+        /// <summary>A field of a declared type with no default, no <c>?</c> and no <c>=&gt;</c>: making a record by name must give it.</summary>
+        internal bool Required { get; init; }
+
         /// <summary>The type has a construct block that doesn't list this field: a caller can't pass it.</summary>
         public bool OwnState { get; init; }
 
@@ -399,6 +405,9 @@ namespace KScript.Language.Analysis
 
         /// <summary>For a method an extend block adds: the type it extends, such as date.</summary>
         public string ExtensionOf { get; internal set; }
+
+        /// <summary>The type a variable was declared with (<c>$count: int = 1</c>), which every later assignment must fit; null without one.</summary>
+        public string DeclaredType { get; internal set; }
 
         private string MethodOwner => ExtensionOf ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name") : null);
 

@@ -1,0 +1,8 @@
+// expect check: error KS2001 at 6:7: Use 'and' instead of '&&'.
+// expect run: Syntax: Use 'and' instead of '&&'.
+
+$a = true
+$b = false
+if $a && $b {
+  echo 'both'
+}

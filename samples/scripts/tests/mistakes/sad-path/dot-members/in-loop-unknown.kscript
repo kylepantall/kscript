@@ -1,0 +1,11 @@
+// expect check: error KS5010 at 10:9: Row has no field 'idd'. Did you mean id?
+// expect fix: Change to id
+// expect run: ok
+
+type Row {
+  id: int
+}
+$rows: Row[] = [Row(id: 1)]
+for row in $rows {
+  echo .idd
+}

@@ -1,0 +1,7 @@
+// expect check: warning KS6013 at 4:6: Name the type RepoInfo: types, models, enums, error types and jobs are PascalCase.
+// expect run: ok
+
+type repo_info {
+  name: string
+}
+echo repo_info(name: 'a')
