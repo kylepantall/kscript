@@ -83,6 +83,32 @@ namespace KScript.Pages
         /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// The headers every response carries unless the response or http.headers sets its own (an empty value in
+        /// http.headers sends none): browsers don't guess a file's type, other sites get only this site's origin as
+        /// the referrer, and other sites can't show this one in a frame.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string> DefaultHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["X-Content-Type-Options"] = "nosniff",
+            ["Referrer-Policy"] = "strict-origin-when-cross-origin",
+            ["X-Frame-Options"] = "SAMEORIGIN",
+        };
+
+        /// <summary>The headers to send with a response: its own, then http.headers, then <see cref="DefaultHeaders"/>.</summary>
+        internal Dictionary<string, string> HeadersFor(PageResult result)
+        {
+            var headers = new Dictionary<string, string>(result.Headers, StringComparer.OrdinalIgnoreCase);
+            foreach (var h in Headers) headers.TryAdd(h.Key, h.Value);
+            // A Content-Security-Policy that says who may frame the site is the newer way to say it, and wins.
+            bool framing = headers.TryGetValue("Content-Security-Policy", out string policy) && policy != null &&
+                policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase);
+            foreach (var h in DefaultHeaders)
+                if (!(framing && h.Key == "X-Frame-Options")) headers.TryAdd(h.Key, h.Value);
+            foreach (string unset in headers.Where(h => string.IsNullOrEmpty(h.Value)).Select(h => h.Key).ToList()) headers.Remove(unset);
+            return headers;
+        }
+
         /// <summary>The page for addresses the site has nothing at.</summary>
         public const string NotFoundFile = "_404.html";
 
@@ -111,6 +137,22 @@ namespace KScript.Pages
             return ext == ".json" && (name.StartsWith("config.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("kscript.", StringComparison.OrdinalIgnoreCase));
         }
 
+        private static readonly string[] ProjectFileNames = { "Dockerfile", "Makefile", "package.json", "package-lock.json" };
+        private static readonly string[] ProjectFileExtensions = { ".sqlite", ".sqlite3", ".db", ".log" };
+
+        /// <summary>
+        /// Dockerfile (and Dockerfile.dev), Makefile, package.json, package-lock.json, and any database (.sqlite,
+        /// .sqlite3, .db, with their -wal, -shm and -journal files) or .log file: never served from the site folder.
+        /// A file meant to be downloaded goes in the public folder (serve.public), which is served as it is.
+        /// </summary>
+        internal static bool IsProjectFile(string name)
+        {
+            if (ProjectFileNames.Contains(name, StringComparer.OrdinalIgnoreCase) || name.StartsWith("Dockerfile.", StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (string suffix in new[] { "-wal", "-shm", "-journal" })
+                if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+            return ProjectFileExtensions.Contains(Path.GetExtension(name).ToLowerInvariant());
+        }
+
         /// <summary>
         /// Site-relative folders that are never served, such as the views folder of KScript.Http (views are only
         /// rendered by controllers, with their data).
@@ -130,9 +172,18 @@ namespace KScript.Pages
 
         public PageRoute Resolve(string urlPath, Func<string, bool> isRoutedPath) => Resolve(urlPath, isRoutedPath, localePrefix: true);
 
+        /// <summary>
+        /// False for a path with a backslash or an empty part (<c>/\\host</c>, <c>//host/page</c>). Browsers read both
+        /// as the start of another site's address, so such a path never names a page or a route: a link or redirect
+        /// built from <c>$request.path</c> can't be made to leave the site.
+        /// </summary>
+        public static bool IsPlainPath(string path) =>
+            path != null && path.IndexOf('\\') < 0 && !path.Contains("//", StringComparison.Ordinal);
+
         private PageRoute Resolve(string urlPath, Func<string, bool> isRoutedPath, bool localePrefix)
         {
-            string path = Uri.UnescapeDataString((urlPath ?? "/").Split('?')[0]).Replace('\\', '/');
+            string path = Uri.UnescapeDataString((urlPath ?? "/").Split('?')[0]);
+            if (!IsPlainPath(path)) return NotFound();
             var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
 
             string relative = string.Join("/", segments);
@@ -162,7 +213,8 @@ namespace KScript.Pages
             {
                 string rel = string.Join("/", segments);
                 string full = Path.Combine(Root, rel);
-                if (File.Exists(full))
+                // What a project is built and run with, and its databases and logs, are not part of the site.
+                if (File.Exists(full) && !IsProjectFile(segments[^1]))
                 {
                     string ext = Path.GetExtension(full).ToLowerInvariant();
                     if (HiddenExtensions.Contains(ext)) return NotFound();
@@ -197,8 +249,11 @@ namespace KScript.Pages
             // Nor are the settings $config reads (kscript.staging.json, config.json), which may hold secrets.
             if (segments.Count > 0 && IsConfigFile(segments[^1]))
                 return true;
-            // Nor are the notes for coding agents (AGENTS.md, CLAUDE.md), with or without .md.
-            if (segments.Count == 1 && new[] { "AGENTS", "AGENTS.md", "CLAUDE", "CLAUDE.md" }.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
+            // Nor are the packages a project's tools install.
+            if (segments.Any(s => s.Equals("node_modules", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            // Nor are the project's own notes (README.md) and the notes for coding agents (AGENTS.md, CLAUDE.md), with or without .md.
+            if (segments.Count == 1 && new[] { "AGENTS", "AGENTS.md", "CLAUDE", "CLAUDE.md", "README", "README.md" }.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
                 return true;
 
             return false;
@@ -399,11 +454,7 @@ namespace KScript.Pages
                         if (revision != null) BrowserReload.Inject(result, http.Request, revision);
                         http.Response.StatusCode = result.Status;
                         http.Response.Headers.Server = KScript.Runtime.HttpIdentity.Product;
-                        foreach (var h in result.Headers) http.Response.Headers[h.Key] = h.Value;
-                        foreach (var h in site.Headers)
-                        {
-                            if (!result.Headers.ContainsKey(h.Key)) http.Response.Headers[h.Key] = h.Value;
-                        }
+                        foreach (var h in site.HeadersFor(result)) http.Response.Headers[h.Key] = h.Value;
                         foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
                         if (result.Status != 304 && !(result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
                         {
@@ -425,7 +476,7 @@ namespace KScript.Pages
                     CliStyle style = cli.Style;
                     string status = result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     string coloured = result.Status >= 500 ? style.Apply(status, "1;31") : result.Status >= 400 ? style.Apply(status, "1;33") : result.Status >= 300 ? style.Cyan(status) : style.Green(status);
-                    cli.TwoColumn($"{style.Gray(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} {http.Request.Method} {http.Request.Path}{http.Request.QueryString}",
+                    cli.TwoColumn($"{style.Gray(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
                         $"{style.Gray($"~ {(DateTime.UtcNow - started).TotalMilliseconds:0}ms")} {coloured}");
                 }
             });
@@ -452,6 +503,22 @@ namespace KScript.Pages
             }
             await app.StopAsync();
             return 0;
+        }
+
+        /// <summary>
+        /// A request's address for the server log: a control character a request put in it (%1B, a line break) is
+        /// shown as its code, so a request can't write colours, cursor moves or made-up lines into the log.
+        /// </summary>
+        public static string LogText(string text)
+        {
+            if (!text.Any(char.IsControl)) return text;
+            var sb = new StringBuilder(text.Length + 8);
+            foreach (char c in text)
+            {
+                if (char.IsControl(c)) sb.Append("%").Append(((int)c).ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+                else sb.Append(c);
+            }
+            return sb.ToString();
         }
 
         /// <summary>Handles one request. Separate from Kestrel so it can be tested directly.</summary>
@@ -650,11 +717,12 @@ namespace KScript.Pages
 
         private static string EncodeNonAscii(string text)
         {
-            if (text.All(c => c is > ' ' and <= '~')) return text;
+            // A backslash too: browsers read /\\host as //host, another site.
+            if (text.All(c => c is > ' ' and <= '~' and not '\\')) return text;
             var sb = new StringBuilder(text.Length + 16);
             foreach (byte b in Encoding.UTF8.GetBytes(text))
             {
-                if (b is > (byte)' ' and <= (byte)'~') sb.Append((char)b);
+                if (b is > (byte)' ' and <= (byte)'~' and not (byte)'\\') sb.Append((char)b);
                 else sb.Append('%').Append(b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
             }
             return sb.ToString();
