@@ -219,6 +219,8 @@ The file a URL serves comes from its path. `/people` serves `people.html`, `peop
 
 Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
 
+Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
+
 ## The request
 
 `$request` holds the request a page is answering: `method`, `scheme`, `path`, `url`, `query`, `form`, `headers`, `cookies`, `params` and `body`. For `https://example.com/people?page=2`, `$request.scheme` is `https`, `$request.path` is `/people` and `$request.url` is `/people?page=2`:

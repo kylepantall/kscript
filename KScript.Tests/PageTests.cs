@@ -503,6 +503,29 @@ public class PageSiteTests
     }
 
     [Fact]
+    public void Public_folder_files_are_served_from_the_root()
+    {
+        using var site = new TempSite(
+            ("site/index.html", ""),
+            ("site/logo.png", "site"),
+            ("public/logo.png", "public"),
+            ("public/brand/mark.webp", ""),
+            ("public/brand/page.html", ""),
+            ("secret.txt", ""));
+        var routes = new PageSite(Path.Combine(site.Root, "site")) { PublicRoot = Path.Combine(site.Root, "public") };
+
+        var mark = routes.Resolve("/brand/mark.webp");
+        Assert.Equal(PageRoute.RouteKind.Static, mark.Kind);
+        Assert.Equal(Path.Combine(site.Root, "public"), mark.Folder);
+        // The site's own file wins, a page in the public folder is only a file, and nothing outside it is reachable.
+        Assert.Null(routes.Resolve("/logo.png").Folder);
+        Assert.Equal(PageRoute.RouteKind.Static, routes.Resolve("/brand/page.html").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/../secret.txt").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/%2e%2e/secret.txt").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/nope.png").Kind);
+    }
+
+    [Fact]
     public void Routing_maps_urls_to_files()
     {
         using var site = new TempSite(

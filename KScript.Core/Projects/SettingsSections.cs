@@ -54,7 +54,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection App = new("app", "app", "main", "name", "id", "version", "icon", "user_config");
 
-        public static readonly SettingsSection Serve = new("serve", "serve", "root", "port", "host", "docs", "docs_port", "docker");
+        public static readonly SettingsSection Serve = new("serve", "serve", "root", "public", "port", "host", "docs", "docs_port", "docker");
 
         public static readonly SettingsSection ServeDocker = new("serve.docker", "serve/docker", "enabled", "build", "compose_file", "service", "mount");
 
