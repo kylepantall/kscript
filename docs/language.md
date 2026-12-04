@@ -2158,7 +2158,7 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | Package | What it adds |
 | --- | --- |
 | `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options, multiple)`, `progress(into, total)` with `->advance()`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
-| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
+| `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@random_generator(seed)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
 | `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.mime` `.size` `.modified`… and the methods `->read_text()` `->read_bytes()` `->read_json(as:)` `->sha256()` `->write_text(text)` `->copy_to(path)` `->move_to(path)` `->delete()`. |
 | `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:`, `as:`, `encoding:` (json, form or multipart) and `query:`. The response has `.status`, `.is_ok`, `.text`, `->convert(from: json)` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
 | `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->convert(from: markdown, to: html)` |
@@ -2188,6 +2188,22 @@ import KScript.Math
 $key = @random_bytes(16)                        // 32 hex characters
 $url_token = @random_bytes(16, format: base64url) // 22 characters
 ```
+
+### Random numbers from a seed
+
+`@random_generator(seed)` makes a generator that gives the same numbers for the same seed every time, on every machine and in every KScript version, so something made from it can be rebuilt later: a puzzle made for one person, or a test's data. The seed is hex text of at least 16 bytes, so a hash makes a good one, and `->hmac($secret)` keeps anyone without the secret from working it out. `@char_of(0)` between the parts keeps `'ab' + 'c'` and `'a' + 'bc'` apart:
+
+```kscript
+import KScript.Math
+
+$rng = @random_generator(['2026', 'L1', 'player-7']->join(@char_of(0))->hmac('season-secret'))
+$roll = $rng->int(1, 6)                  // a whole number from 1 to 6
+$is_rare = $rng->float() < 0.1           // true one time in ten
+$colour = $rng->pick(['red', 'green'])   // one of the items
+$order = $rng->shuffle([1, 2, 3, 4])     // a shuffled copy
+```
+
+`->next()` gives a whole number from 0 to 4294967295 and `->float()` a fraction below 1. The generator is sfc32, seeded with the first 16 bytes as four big-endian 32-bit words and run 15 times first, so a JavaScript sfc32 seeded the same way gives the same numbers. It is fast and well spread, but anyone who sees enough of its numbers can work out the rest: use `@random_bytes()` for secrets.
 
 ### Names of statements and arguments
 

@@ -110,6 +110,12 @@ namespace KScript.Mathematics
                 c.Host.Items[SeededKey] = new Random(c.Int(0));
                 return null;
             });
+            foreach (var m in SeededRandom.Methods)
+                p.Method(KType.RandomGenerator, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((SeededRandom)t).Invoke(c, m.Name));
+            p.Command("random_generator", "seed: string",
+                "A random generator that gives the same numbers for the same seed, on every machine and in every version, to rebuild something later from its seed (a puzzle made for one person, a test's data). The seed is hex text of at least 16 bytes, such as $id->hmac($secret). ->next() gives a whole number from 0 to 4294967295, ->float() a fraction below 1, ->int(low, high), ->pick(list) and ->shuffle(list). It is sfc32, run 15 times first; it isn't for secrets.",
+                KType.RandomGenerator, c => new SeededRandom(SeededRandom.SeedBytes(c, Values.ToStr(c.Arg(0, "seed")))),
+                "<let name=\"rng\" value=\"@random_generator('player-7'->hmac('season-1'))\" />\n<echo>{ $rng->int(1, 6) }</echo>");
             p.Command("pick", "list", "A random item from a list.", KType.Any, c =>
             {
                 List<object> list = c.List(0);
@@ -155,6 +161,13 @@ namespace KScript.Mathematics
         /// <summary>Usage examples, shown in hover and run by kscript docs.</summary>
         private static void RegisterExamples(PackageBuilder p)
         {
+            const string Seeded = "<let name=\"rng\" value=\"@random_generator('000102030405060708090a0b0c0d0e0f')\" />\n";
+            p.Examples(
+                ("random_generator->next", Seeded + "<echo>{ $rng->next() }</echo>"),
+                ("random_generator->float", Seeded + "<echo>{ $rng->float() }</echo>"),
+                ("random_generator->int", Seeded + "<echo>{ $rng->int(1, 6) }</echo>"),
+                ("random_generator->pick", Seeded + "<echo>{ $rng->pick(['red', 'green', 'blue']) }</echo>"),
+                ("random_generator->shuffle", Seeded + "<echo>{ $rng->shuffle([1, 2, 3, 4]) }</echo>"));
             p.Examples(
                 ("@cbrt", "@cbrt(27)"),
                 ("@abs", "@abs(-4.5)"),
