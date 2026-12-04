@@ -14,16 +14,18 @@ kscript check site
 - The code windows colour the examples, which are real files in `_examples/`,
   with `->highlight`, the same colours as the editor. `lib/releases.kscript`
   reads the published releases.
-- The words are in `locales/<language>.json`: English (`en.json`) and eight
+- The words are in `locales/<language>.json`: English (`en.json`) and nine
   translations (Spanish, Simplified Chinese, French, German, Brazilian
-  Portuguese, Japanese, Russian and Korean). `/fr/download` is the download
+  Portuguese, Italian, Japanese, Russian and Korean). `/fr/download` is the download
   page in French, and an address without a prefix is always English.
   `lib/i18n.kscript` lists the languages for the header's switcher and the
   `hreflang` links. Each page starts by fixing its language from the address
-  (`@page_language`), and sends a visitor whose `lang` cookie names another
-  language to that language's address (`@language_redirect`). The switcher
-  sets that cookie on `orimovo.co.uk`, so the other Orimovo sites share the
-  choice. A new string goes in `en.json` and every other file; a missing one
+  (`@page_language`), and sends a visitor whose `orimovo_lang` cookie names
+  another language to that language's address (`@language_redirect`); `?lang=`
+  in the address, which other Orimovo sites add to their links, moves any page
+  to that language. The switcher and `?lang=` set that cookie on
+  `orimovo.co.uk`, holding just the language (`pt`, `zh`), so the other Orimovo
+  sites share the choice. A new string goes in `en.json` and every other file; a missing one
   shows in English. Code examples, release notes and the docs stay in English.
 - `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
   dresses the docs in it. Both read their colours from `_data/palette.json`.
