@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 4:7: 5q isn't a number or a length of time: a length of time ends in its unit, one of y, mo, w, d, h, min, m, s, ms (30s, 1h30m, 5y10mo).
-// expect run: Syntax: 5q isn't a number or a length of time: a length of time ends in its unit, one of y, mo, w, d, h, min, m, s, ms (30s, 1h30m, 5y10mo).
+// expect run: Syntax at 4:7: 5q isn't a number or a length of time: a length of time ends in its unit, one of y, mo, w, d, h, min, m, s, ms (30s, 1h30m, 5y10mo).
 
 $d = 5q
 echo $d

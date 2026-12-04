@@ -189,12 +189,12 @@ public sealed class McpTests : IDisposable
         Assert.Contains("```xml", xml);
         Assert.NotEqual(kscript, xml);
 
-        string guide = DocsMarkdown.Guide("```\n<echo>a</echo>\n```\n```try\n<echo>b</echo>\n```\n```sh\nkscript x\n```\n```xml\n<echo>unclosed\n```\n```kscript\necho \"c\"\n```\n", "xml", "kscript");
+        string guide = DocsMarkdown.Guide("```\n<echo>a</echo>\n```\n```try\n<echo>b</echo>\n```\n```sh\nkscript x\n```\n```xml\n<echo>unclosed\n```\n```kscript\necho 'c'\n```\n", "xml", "kscript");
         Assert.Contains("```kscript\necho 'a'\n```", guide);
         Assert.Contains("```kscript\necho 'b'\n```", guide);
         Assert.Contains("```sh\nkscript x\n```", guide);
         Assert.Contains("```xml\n<echo>unclosed\n```", guide);
-        Assert.Contains("```kscript\necho \"c\"\n```", guide);
+        Assert.Contains("```kscript\necho 'c'\n```", guide);
     }
 
     [Fact]
@@ -479,7 +479,7 @@ public sealed class McpTests : IDisposable
         Assert.Contains("1:22: error KS5001", xml);
         Assert.Contains("1:31: error KS5001", Call(server, "check_code", new { code = "<kscript><let name=\"x\" value=\"@nope(1)\" /><echo>$x</echo></kscript>", format = "xml" }).Text);
 
-        Assert.Equal("No problems found.\n", Call(server, "check_code", new { code = "echo \"hi\"" }).Text);
+        Assert.Equal("No problems found.\n", Call(server, "check_code", new { code = "echo 'hi'" }).Text);
         var (warning, warningIsError) = Call(server, "check_code", new { code = "$x = 1" });
         Assert.False(warningIsError);
         Assert.Equal("0 errors, 1 warning:\n1:2: warning KS6003: The variable $x is never used.\n", warning);
@@ -498,7 +498,7 @@ public sealed class McpTests : IDisposable
 
         // A kscript.json that can't be read means the default rules.
         Write("broken/kscript.json", "{ nope");
-        Write("broken/b.kscript", "echo \"hi\"");
+        Write("broken/b.kscript", "echo 'hi'");
         Assert.Equal("No problems found.\n", Call(server, "check_code", new { path = "broken/b.kscript" }).Text);
     }
 
@@ -515,7 +515,7 @@ public sealed class McpTests : IDisposable
         Assert.Contains("\n    <echo>hi</echo>", Call(server, "format_code", new { path = "p/a.ks.xml" }).Text);
         Assert.Equal("<kscript><echo>hi</echo></kscript>", File.ReadAllText(script));
 
-        Assert.Equal("$x = 1\nif $x > 0 {\n  echo \"hi\"\n}\n", Call(server, "format_code", new { code = "$x=1\nif $x > 0 { echo \"hi\" }" }).Text);
+        Assert.Equal("$x = 1\nif $x > 0 {\n  echo 'hi'\n}\n", Call(server, "format_code", new { code = "$x=1\nif $x > 0 { echo 'hi' }" }).Text);
         var (kscript, error) = Call(server, "format_code", new { code = "if yes {\necho 1\n" });
         Assert.True(error);
         Assert.Contains("The code was left as it is.", kscript);
@@ -530,7 +530,7 @@ public sealed class McpTests : IDisposable
         Write("notes.txt", "a secret");
         Write("page.html", "<p>hi</p>\n");
         string outside = Path.Combine(Path.GetTempPath(), "kscript-mcp-outside-" + Guid.NewGuid().ToString("N") + ".kscript");
-        File.WriteAllText(outside, "echo \"secret\"\n");
+        File.WriteAllText(outside, "echo 'secret'\n");
         try
         {
             foreach (string tool in new[] { "format_code", "check_code" })
@@ -574,7 +574,7 @@ public sealed class McpTests : IDisposable
 
         Assert.Contains("Joan", Call(server, "run_code", new { code = "<import package=\"KScript.Terminal\" />\n<input into=\"name\">Name? </input><echo>$name</echo>", input = "Joan\n" }).Text);
         Assert.Contains("It printed nothing.", Call(server, "run_code", new { code = "$n = 1" }).Text);
-        Assert.Contains("cut short", Call(server, "run_code", new { code = "for i in 1..20000 {\n  echo \"0123456789\"\n}" }).Text);
+        Assert.Contains("cut short", Call(server, "run_code", new { code = "for i in 1..20000 {\n  echo '0123456789'\n}" }).Text);
 
         var (failed, failedError) = Call(server, "run_code", new { code = "throw 'boom'" });
         Assert.True(failedError);
@@ -584,7 +584,7 @@ public sealed class McpTests : IDisposable
         // The sandbox has KScript.Data too, as its description says, and none of this computer's environment variables.
         string description = Result(server, "tools/list")["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == "run_code")!["description"]!.GetValue<string>();
         Assert.Contains("Data", description);
-        Assert.False(Call(server, "run_code", new { code = "import KScript.Data\necho \"ok\"" }).IsError);
+        Assert.False(Call(server, "run_code", new { code = "import KScript.Data\necho 'ok'" }).IsError);
         Assert.Contains("Output:\n0 none\n", Call(server, "run_code", new { code = "echo \"{ $env->count() } { @env('PATH', 'none') }\"" }).Text);
     }
 

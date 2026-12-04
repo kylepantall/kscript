@@ -466,7 +466,52 @@ namespace KScript.Runtime
 
         private KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
         {
-            return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(node.Span.Start), OffsetModule = ctx.Module };
+            return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(PointAt(node, null, ctx.Origin?.Value)), OffsetModule = ctx.Module };
+        }
+
+        /// <summary>
+        /// Where in <paramref name="node"/> an error about it points, as the editor points: at the argument it names
+        /// (<c>@greet(whom: 'x')</c>), at the method or field (<c>'abc'->uper()</c>, <c>$user.name</c>), at a
+        /// variable's name without its <c>$</c>, and otherwise at the start of the expression.
+        /// </summary>
+        private static int PointAt(ExprNode node, KScriptException error, string text)
+        {
+            IReadOnlyList<ArgumentNode> arguments = node switch
+            {
+                CommandCallNode command => command.Arguments,
+                MethodCallNode method => method.Arguments,
+                CallNode call => call.Arguments,
+                _ => null,
+            };
+            if (arguments != null && error?.Argument is ArgumentPlace place && Written(arguments, place) is ArgumentNode argument)
+            {
+                if (place.AtName || argument.Value == null) return argument.Span.Start;
+                // @pack(.huge): the member's name, after its dot.
+                int start = argument.Value.Span.Start;
+                return text != null && start + 1 < text.Length && text[start] == '.' && Lexer.IsIdentChar(text[start + 1]) ? start + 1 : start;
+            }
+            return node switch
+            {
+                MethodCallNode method when method.NameSpan.Length > 0 => method.NameSpan.Start,
+                MemberNode member when member.NameSpan.Length > 0 => member.NameSpan.Start,
+                VariableNode variable when variable.Name is { Length: > 0 } => variable.NameSpan.Start,
+                _ => node.Span.Start,
+            };
+        }
+
+        /// <summary>The argument <paramref name="place"/> names: the one given by that name, else the one written in that place.</summary>
+        private static ArgumentNode Written(IReadOnlyList<ArgumentNode> arguments, ArgumentPlace place)
+        {
+            if (place.Name != null && arguments.FirstOrDefault(a => a.Name == place.Name) is ArgumentNode named) return named;
+            List<ArgumentNode> inPlace = arguments.Where(a => a.Name == null).ToList();
+            return place.Position >= 0 && place.Position < inPlace.Count ? inPlace[place.Position] : null;
+        }
+
+        /// <summary><c>1 / 0</c>: the error points at the 0, as the check does.</summary>
+        private KScriptException DivisionByZero(ExprNode node, EvalContext ctx, string where)
+        {
+            ExprNode divisor = node is BinaryNode binary ? binary.Right : node;
+            return Fail(divisor ?? node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
         }
 
         private static string SourceOf(ExprNode node, EvalContext ctx)
@@ -486,13 +531,13 @@ namespace KScript.Runtime
             }
             catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
             {
-                ex.Offset = ctx.ToSource(node.Span.Start);
+                ex.Offset = ctx.ToSource(PointAt(node, ex, ctx.Origin?.Value));
                 ex.OffsetModule = ctx.Module;
                 throw;
             }
             catch (Exception ex) when (ex is not ControlSignal && ex is not KScriptException && Wrap(ex) is KScriptException wrapped)
             {
-                wrapped.Offset = ctx.ToSource(node.Span.Start);
+                wrapped.Offset = ctx.ToSource(PointAt(node, null, ctx.Origin?.Value));
                 wrapped.OffsetModule = ctx.Module;
                 throw wrapped;
             }
@@ -795,7 +840,7 @@ namespace KScript.Runtime
                 if (a.Name != null)
                 {
                     named ??= new Dictionary<string, object>(StringComparer.Ordinal);
-                    if (!named.TryAdd(a.Name, value)) throw Fail(a.Value, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
+                    if (!named.TryAdd(a.Name, value)) throw Fail(a, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
                 }
                 else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
                 else args.Add(value);
@@ -1072,25 +1117,25 @@ namespace KScript.Runtime
                 case "/":
                 {
                     double divisor = Values.ToNumber(b, $"'/'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("/", a, b, $"'/'{where}");
                 }
                 case "%":
                 {
                     double divisor = Values.ToNumber(b, $"'%'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("%", a, b, $"'%'{where}");
                 }
                 case "%%":
                 {
                     double divisor = Values.ToNumber(b, $"'%%'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("%%", a, b, $"'%%'{where}");
                 }
                 case "~/":
                 {
                     double divisor = Values.ToNumber(b, $"'~/'{where}");
-                    if (divisor == 0) throw Fail(node, ctx, $"Division by zero{where}.", ErrorTypes.Math);
+                    if (divisor == 0) throw DivisionByZero(node, ctx, where);
                     return WholeNumbers.Apply("~/", a, b, $"'~/'{where}");
                 }
                 case "**":
@@ -1223,6 +1268,21 @@ namespace KScript.Runtime
             object value = Evaluate(node.Value, scope, ctx);
             ExprNode target = node.Target;
 
+            // $max = 11 for a const, $count += 1 before it is declared: the error points at the name, as the check does.
+            void AtName(Action assign)
+            {
+                try
+                {
+                    assign();
+                }
+                catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+                {
+                    e.Offset = ctx.ToSource(PointAt(target, null, ctx.Origin?.Value));
+                    e.OffsetModule = ctx.Module;
+                    throw;
+                }
+            }
+
             if (target is VariableNode || target is IdentifierNode)
             {
                 string name = node.Name;
@@ -1230,11 +1290,25 @@ namespace KScript.Runtime
                 {
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
+                    AtName(() => scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module)));
                     return;
                 }
-                if (declare) scope.Declare(name, value);
-                else scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
+                if (declare) AtName(() => scope.Declare(name, value));
+                else
+                {
+                    try
+                    {
+                        value = KeepDeclaredType(name, value, scope, ctx.Module);
+                    }
+                    catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+                    {
+                        // $count = 'abc' for an int: the value is what doesn't fit.
+                        e.Offset = ctx.ToSource(node.Value.Span.Start);
+                        e.OffsetModule = ctx.Module;
+                        throw;
+                    }
+                    AtName(() => scope.Assign(name, value));
+                }
                 return;
             }
 
@@ -1417,7 +1491,7 @@ namespace KScript.Runtime
                 case Lambda lambda when (named == null || named.Count == 0) && args.Count > lambda.Parameters.Count
                     && !args.Any(a => a is BareWord or BareList or LatePositional):
                     // $f(1, 2) for fn(a) => ...: the 2 has nowhere to go. (A built-in passing more than a callback reads is fine.)
-                    throw Fail(node, ctx, Lambda.TooManyArguments(name, lambda.Parameters.Count, args.Count), ErrorTypes.Argument);
+                    throw new KScriptException(Lambda.TooManyArguments(name, lambda.Parameters.Count, args.Count), ErrorTypes.Argument).AtArgument(null, lambda.Parameters.Count);
                 case ICallable fn:
                     return Call(fn, args, named, scope, ctx.Module);
             }

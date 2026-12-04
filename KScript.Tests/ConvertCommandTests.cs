@@ -57,7 +57,7 @@ public sealed class ConvertCommandTests : IDisposable
     [Fact]
     public void A_file_that_cannot_be_written_is_reported_in_plain_words()
     {
-        string script = Write("w/a.kscript", "echo \"hi\"\n");
+        string script = Write("w/a.kscript", "echo 'hi'\n");
         var (code, _, error) = Run(script, "--out", Path.Combine(dir, "w", "nowhere", "a.ks.xml"));
         Assert.Equal(1, code);
         Assert.Contains("there is no folder at", error);
@@ -83,7 +83,7 @@ public sealed class ConvertCommandTests : IDisposable
     public void Out_force_and_to_pick_the_files_and_names()
     {
         string xml = Write("a.ks.xml", "<kscript>\n  <echo>hi</echo>\n</kscript>\n");
-        string code = Write("b.kscript", "echo \"b\"\n");
+        string code = Write("b.kscript", "echo 'b'\n");
         Write("a.test.ks.xml", "<kscript>\n  <echo>t</echo>\n</kscript>\n");
 
         var tooMany = Run(dir, "--out", Path.Combine(dir, "x.kscript"));

@@ -1,7 +1,7 @@
 // expect check: warning KS6003 at 6:5: The loop variable $i is never used.
 // expect fix: Rename to _i (unused on purpose)
 // expect check: error KS3008 at 7:9: break doesn't take a body; remove the { } after it.
-// expect run: Syntax: break doesn't take a body; remove the { } after it.
+// expect run: Syntax at 7:9: break doesn't take a body; remove the { } after it.
 
 for i in 0..3 {
   break {

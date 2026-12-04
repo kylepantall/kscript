@@ -1,5 +1,5 @@
 // expect check: error KS1001 at 4:1: This comment is missing its closing */.
-// expect run: Syntax: This comment is missing its closing */.
+// expect run: Syntax at 4:1: This comment is missing its closing */.
 
 /* this comment
 echo 'x'

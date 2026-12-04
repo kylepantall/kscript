@@ -93,7 +93,22 @@ namespace KScript.Runtime
         public static object MapJson(CallContext call, object data, int index)
         {
             object type = call.Arg(index, "as");
-            return type == null ? data : MapAs(call.Interpreter, data, type, "The data", call.Scope, call.Module);
+            return type == null ? data : MapAsArgument(call, data, index, "The data");
+        }
+
+        /// <summary>Maps the data to the type the call's <c>as</c> argument (at <paramref name="index"/>) names.</summary>
+        internal static object MapAsArgument(CallContext call, object data, int index, string what)
+        {
+            try
+            {
+                return MapAs(call.Interpreter, data, call.Arg(index, "as"), what, call.Scope, call.Module);
+            }
+            catch (KScriptException e) when (e.Offset == null && !e.HasLocation)
+            {
+                // as: Rpo, or data that doesn't fit the type: the run points at the as: argument, not at a field of the data.
+                e.Argument = new ArgumentPlace("as", index, false);
+                throw;
+            }
         }
 
         /// <summary>The problems that stop <paramref name="value"/> fitting the type, as maps.</summary>

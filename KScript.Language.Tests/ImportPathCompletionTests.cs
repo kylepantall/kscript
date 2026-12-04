@@ -12,7 +12,7 @@ namespace KScript.Language.Tests
         {
             Write("kscript.json", "{}");
             Write("main.ks.xml", "<kscript />");
-            Write("tour.kscript", "echo \"hi\"");
+            Write("tour.kscript", "echo 'hi'");
             Write("lib/strings.ks.xml", "<kscript />");
             Write("lib/maths.kscript", "fn double(x) => $x * 2");
             Write("lib/deep/util.ks.xml", "<kscript />");

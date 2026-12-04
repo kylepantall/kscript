@@ -124,7 +124,7 @@ namespace KScript.Syntax.Markup
                     }
                     if (c == ',' && stop == Stop.Line && inArm)
                     {
-                        // 1 => echo "one", 2 => echo "two": a comma ends an arm's statement.
+                        // 1 => echo 'one', 2 => echo 'two': a comma ends an arm's statement.
                         break;
                     }
                     if (c == ',' && (stop == Stop.Argument || stop == Stop.Rule && (!plainRuleList || !RuleValueFollowsComma())))
@@ -380,7 +380,7 @@ namespace KScript.Syntax.Markup
         /// <summary>
         /// True when the quote found at <paramref name="close"/> is on a later line than the one that opened the string
         /// and is followed by a word or a variable, which never follow the end of a string: it is the opening quote of
-        /// another string (<c>echo "next"</c>), so the first string was never closed.
+        /// another string (<c>echo 'next'</c>), so the first string was never closed.
         /// </summary>
         private bool ClosesAnotherString(int open, int close) =>
             close + 1 < text.Length && (Lexer.IsIdentChar(text[close + 1]) || text[close + 1] is '$' or '{' or '\'' or '"')

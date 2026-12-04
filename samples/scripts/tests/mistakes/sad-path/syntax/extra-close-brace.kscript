@@ -1,5 +1,5 @@
 // expect check: error KS1001 at 5:1: This } doesn't close anything.
-// expect run: Syntax: This } doesn't close anything.
+// expect run: Syntax at 5:1: This } doesn't close anything.
 
 $x = 1
 }

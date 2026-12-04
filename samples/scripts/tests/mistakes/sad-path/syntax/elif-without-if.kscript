@@ -2,7 +2,7 @@
 // expect fix: Remove $n
 // expect fix: Rename to _n (unused on purpose)
 // expect check: error KS3007 at 8:1: 'elif' goes straight after the } of an if (or for).
-// expect run: Syntax: 'elif' goes straight after the } of an if (or for).
+// expect run: Syntax at 8:1: 'elif' goes straight after the } of an if (or for).
 
 $n = 1
 elif $n == 1 {

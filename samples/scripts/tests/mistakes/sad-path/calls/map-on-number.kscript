@@ -1,4 +1,4 @@
 // expect check: warning KS5005 at 4:9: ->map() works on lists, but this value is a number.
-// expect run: Name: Numbers have no method ->map(). Did you mean ->max()?
+// expect run: Name at 4:9: Numbers have no method ->map(). Did you mean ->max()?
 
 echo 5->map(fn(n) => $n)

@@ -1,6 +1,6 @@
 // expect check: error KS5007 at 6:13: @greet() has no parameter named 'whom'. Did you mean 'who'? Its parameters are: who.
 // expect fix: Change to who
-// expect run: Argument: @greet() has no parameter named 'whom'. Did you mean who? Its parameters are: who.
+// expect run: Argument at 6:13: @greet() has no parameter named 'whom'. Did you mean who? Its parameters are: who.
 
 fn greet(who: string) => 'Hi ' + $who
 echo @greet(whom: 'x')

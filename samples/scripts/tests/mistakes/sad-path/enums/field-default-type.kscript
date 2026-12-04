@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:16: This value must be an int, but got the string 'abc'.
-// expect run: Shape: The data doesn't fit Note (1 problem):
+// expect run: Shape at 7:6: The data doesn't fit Note (1 problem):
 
 type Note {
   count: int = 'abc'

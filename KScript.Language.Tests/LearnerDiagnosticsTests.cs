@@ -29,7 +29,7 @@ namespace KScript.Language.Tests
         {
             Diagnostic d = Assert.Single(Errors(text));
             Assert.Equal(DiagnosticCodes.UnknownElement, d.Code);
-            Assert.Equal($"KScript prints with echo, not {word}: echo \"Hello\".", d.Message);
+            Assert.Equal($"KScript prints with echo, not {word}: echo 'Hello'.", d.Message);
             Assert.Equal("Change to echo", d.Fixes[0].Title);
             Assert.Equal(expected, Fixed(text, d));
             Assert.Empty(Errors(expected));

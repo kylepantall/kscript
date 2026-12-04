@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:6: A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by a plain number.
-// expect run: Type: A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by a plain number.
+// expect run: Type at 5:6: A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by a plain number.
 
 $today = @now()
 echo $today + 3

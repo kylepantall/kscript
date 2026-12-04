@@ -692,7 +692,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void CheckPrintsJsonWithFixes()
         {
-            string file = Write("main.kscript", "import KScript.Math\necho \"hi\"\n");
+            string file = Write("main.kscript", "import KScript.Math\necho 'hi'\n");
             var output = new StringWriter();
             Assert.Equal(0, CheckCommand.Run(new[] { file }, output, json: true));
             JsonNode result = JsonNode.Parse(output.ToString());
@@ -723,7 +723,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void CheckJsonKeysAreSnakeCase()
         {
-            string file = Write("main.kscript", "import KScript.Math\necho \"hi\"\n");
+            string file = Write("main.kscript", "import KScript.Math\necho 'hi'\n");
             var output = new StringWriter();
             CheckCommand.Run(new[] { file }, output, json: true);
             JsonNode result = JsonNode.Parse(output.ToString());

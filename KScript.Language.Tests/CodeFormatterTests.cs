@@ -520,7 +520,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void TheMeaningCheckSpotsRealChanges()
         {
-            Assert.False(CodeMeaning.Same(CodeParser.Parse("echo \"a b\"\n"), CodeParser.Parse("echo \"a  b\"\n"), out _));
+            Assert.False(CodeMeaning.Same(CodeParser.Parse("echo 'a b'\n"), CodeParser.Parse("echo 'a  b'\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("$x = a b\n"), CodeParser.Parse("$x = ab\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("$a = 1\n$b = 2\n"), CodeParser.Parse("$a = 1\n"), out _));
             Assert.False(CodeMeaning.Same(CodeParser.Parse("// one\n"), CodeParser.Parse("// two\n"), out _));
@@ -635,7 +635,7 @@ namespace KScript.Language.Tests
         {
             Assert.Equal(Lines("model A extends [Timestamps] {", "  x: int = 1", "}"), Fmt(Lines("model A extends [Timestamps]{", "  x: int = 1}")));
             Assert.Equal(Lines("type T {", "  a: int[]", "}"), Fmt(Lines("type T{", "  a: int[]}")));
-            Assert.Equal(Lines("fn f() {", "  echo \"hi\"", "}"), Fmt(Lines("fn f(){", "  echo \"hi\"}")));
+            Assert.Equal(Lines("fn f() {", "  echo 'hi'", "}"), Fmt(Lines("fn f(){", "  echo 'hi'}")));
         }
 
         [Fact]
@@ -844,7 +844,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void WrapStringsCanBeTurnedOff()
         {
-            string input = Lines("echo \"Hello, this line of text is long enough that it runs past the print width.\"");
+            string input = Lines("echo 'Hello, this line of text is long enough that it runs past the print width.'");
             Assert.Equal(input, Fmt(input, new FormatOptions { PrintWidth = 40, WrapStrings = false }));
         }
 

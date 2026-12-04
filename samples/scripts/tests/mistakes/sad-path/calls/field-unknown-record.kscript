@@ -1,5 +1,5 @@
 // expect check: error KS5010 at 8:9: User has no field 'email'. Its fields are: login.
-// expect run: Name: User has no field 'email'. Its fields are: login.
+// expect run: Name at 8:9: User has no field 'email'. Its fields are: login.
 
 type User {
   login: string

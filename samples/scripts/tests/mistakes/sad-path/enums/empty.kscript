@@ -1,5 +1,5 @@
 // expect check: error KS3006 at 4:13: enum Size needs at least one value: enum Size { small, large }.
-// expect run: Syntax: enum Size needs at least one value: enum Size { small, large }.
+// expect run: Syntax at 4:13: enum Size needs at least one value: enum Size { small, large }.
 
 enum Size { }
 echo Size

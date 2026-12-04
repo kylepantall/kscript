@@ -1,0 +1,5 @@
+// expect check: warning KS6020 at 5:6: Nothing in "Bye!" is filled in, so write it in single quotes: 'Bye!'. Double quotes are for text with { } in it.
+// expect fix: Write 'Bye!'
+// expect run: ok
+// Plain text in "double quotes": nothing is filled in, so single quotes are the clean form.
+echo "Bye!"
