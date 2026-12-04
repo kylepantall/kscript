@@ -218,6 +218,34 @@
             "passkey_rp_id": { "type": "string", "description": "An optional relying party domain, such as example.com. Defaults to the passkey origin's hostname." },
             "passkeys": { "enum": ["file", "database"], "default": "file", "description": "Where passkeys are kept: file (a SQLite file in the app's data folder) or database (the kscript_passkeys tables of the project's database, shared by every server)." },
             "confirm_within": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "description": "How long after a sign-in or a passkey check someone may add or remove a passkey, such as \"5m\". Unset allows it whenever they are signed in." },
+            "passkey_remember": { "type": "boolean", "default": false, "description": "Keeps a passkey sign-in for the remember time, not only the browser session." },
+            "provider": {
+              "description": "Signs people in to other apps (OpenID Connect, the code flow with PKCE). true uses the defaults.",
+              "oneOf": [
+                { "type": "boolean" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "issuer": { "type": "string", "format": "uri", "description": "The provider's public origin. Defaults to passkey_origin." },
+                    "keys_env": { "type": "string", "default": "OIDC_KEYS", "description": "The environment variable holding the signing keys, a JWKS of private EC P-256 keys (kscript make provider-keys)." },
+                    "clients": { "type": "string", "default": "clients.json", "description": "The file listing the apps that may sign people in." },
+                    "interaction": { "type": "string", "default": "/interaction", "description": "Where the app's sign-in and consent pages are: {interaction}/{uid}." },
+                    "logout_page": { "type": "string", "default": "_logout.html", "description": "The page that asks before signing out." },
+                    "logged_out_page": { "type": "string", "default": "_logged-out.html", "description": "The page shown after signing out when the app gave nowhere to go." },
+                    "error_page": { "type": "string", "default": "_error.html", "description": "The page for a request that can't go back to its app." },
+                    "subject": { "type": "string", "default": "id", "description": "The user field apps know a person by (sub). It must never change or be reused." },
+                    "scopes": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } }, "description": "The scopes beyond openid and the user fields each gives, such as {\"profile\": [\"name\"]}." },
+                    "ui_locales": { "type": "array", "items": { "type": "string" }, "description": "The languages the sign-in pages are drawn in, for discovery." },
+                  "code_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "60", "description": "How long an authorization code works." },
+                  "access_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long an access token works." },
+                  "id_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long an ID token is valid." },
+                  "interaction_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long a sign-in step waits." },
+                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." }
+                  }
+                }
+              ]
+            },
             "reset_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long a password reset token works." },
             "guest_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long a browser keeps its @guest() id." },
             "guest_cookie": { "type": "string", "default": "ks_guest", "description": "The guest id cookie's name." },
