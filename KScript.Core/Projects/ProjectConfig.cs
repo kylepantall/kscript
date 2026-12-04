@@ -31,7 +31,8 @@ namespace KScript.Projects
 
         /// <summary>
         /// The KScript release the project is written for, from kscript.json's "kscript" setting: "0.51.0", or "0.51"
-        /// for the newest 0.51.x. Editors that fetch KScript for the project use this release. Null when not set.
+        /// for the newest 0.51.x. The installed kscript runs this release for every command in the project (KScript.Cli's
+        /// VersionSwitch reads the setting itself), and editors that fetch KScript for the project use it too. Null when not set.
         /// </summary>
         public string KScriptVersion { get; private set; }
 
