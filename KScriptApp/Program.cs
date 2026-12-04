@@ -27,9 +27,16 @@ namespace KScript
             if (CompiledApp.IsCompiled) return commandLine.RunCompiledSafely(CompiledApp.FindManifest(), args);
             // A project's kscript.json, KSCRIPT_USE or kscript version use can ask for another version of KScript:
             // that version's kscript runs the command instead.
-            if (KScript.Updates.VersionSwitch.Run(args, Console.Error) is int switched) return switched;
+            if (SwitchVersion(args) is int switched) return switched;
             return commandLine.Run(args);
         }
+
+        /// <summary>
+        /// Runs the command with another version of KScript when one is asked for. Its own method, so a compiled program,
+        /// which leaves KScript.Cli out and returns before this, never loads it when Main is compiled.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int? SwitchVersion(string[] args) => KScript.Updates.VersionSwitch.Run(args, Console.Error);
     }
 
     /// <summary>The kscript command: runs scripts and dispatches check, fmt, lsp, test, css, serve, docs, app, update, ide and make.</summary>
