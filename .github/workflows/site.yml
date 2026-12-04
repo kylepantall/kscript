@@ -184,9 +184,7 @@ jobs:
       # Only the paragraphs that changed since the last release are sent: the translations
       # already made are kept beside the docs, as translations.json. Without a
       # Claude API key the docs are published in English only.
-      # Which key and model: repo variables. CLAUDE_KEY=spare uses the
-      # ANTHROPIC_API_KEY_SPARE secret (else ANTHROPIC_API_KEY, which is also the
-      # fallback when the spare is unset); TRANSLATE_MODEL defaults to claude-opus-5-5.
+      # The ANTHROPIC_API_KEY_SPARE secret is used when it is set, else ANTHROPIC_API_KEY.
       - uses: actions/setup-node@v5
         if: env.DOCS != ''
         with: { node-version: 22 }
@@ -203,8 +201,7 @@ jobs:
         if: env.DOCS != ''
         timeout-minutes: 150
         env:
-          ANTHROPIC_API_KEY: ${{ vars.CLAUDE_KEY == 'spare' && secrets.ANTHROPIC_API_KEY_SPARE || secrets.ANTHROPIC_API_KEY }}
-          TRANSLATE_MODEL: ${{ vars.TRANSLATE_MODEL || 'claude-opus-5-5' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_SPARE || secrets.ANTHROPIC_API_KEY }}
         run: |
           curl -fsS https://kscript.orimovo.co.uk/docs/latest/translations.json -o docs-translations.json || echo '{}' > docs-translations.json
           if [ -s partial-translations.json ]; then
@@ -213,7 +210,7 @@ jobs:
           (cd site/_tools && npm ci --silent)
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
           node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache docs-translations.json \
-            --product KScript --json-script assets/search.js:t,s,d --lang-menu --parallel 24 --model "$TRANSLATE_MODEL"
+            --product KScript --json-script assets/search.js:t,s,d --lang-menu --parallel 24 --model claude-haiku-5-5
           cp docs-translations.json "$DOCS/translations.json"
 
       # Keep what was translated even when the step is stopped, so a re-run carries on from it.
