@@ -246,9 +246,18 @@ namespace KScript.Runtime
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
 
+        private string returns;
+        private bool returnsRead;
+        private bool plainValue;
+
         private object CheckReturn(object value)
         {
-            string type = Element.GetAttributeValue("returns")?.Trim();
+            if (!returnsRead)
+            {
+                returns = Element.GetAttributeValue("returns")?.Trim();
+                returnsRead = true;
+            }
+            string type = returns;
             if (type == null) return value;
             if (type == ComponentScript.Contract)
                 return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", ErrorTypes.Type);
@@ -273,6 +282,36 @@ namespace KScript.Runtime
         private object Invoke(CallContext call, Scope scope)
         {
             Interpreter interpreter = call.Interpreter;
+            ParameterPlan plan = parameterPlan ??= PlanParameters();
+            Dictionary<string, EnumType> enums = plan.Enums, enumLists = plan.EnumLists;
+            Dictionary<string, string> rawItems = plan.RawItems;
+            object[] args;
+            HashSet<int> given;
+            if (IsPlainCall(call, plan, Parameters.Count))
+            {
+                // Values in their places and nothing else (the usual call): each lands on its parameter as it is.
+                args = new object[Parameters.Count];
+                given = new HashSet<int>();
+                for (int i = 0; i < call.Args.Count; i++)
+                {
+                    args[i] = call.Args[i];
+                    given.Add(i);
+                }
+            }
+            else
+            {
+                (args, given) = BindArguments(call, enums, enumLists, rawItems);
+            }
+            return Run(call, scope, interpreter, args, given, enums);
+        }
+
+        private sealed record ParameterPlan(Dictionary<string, EnumType> Enums, Dictionary<string, EnumType> EnumLists, Dictionary<string, string> RawItems, bool HasGroups);
+
+        // What the parameters' types mean doesn't change between calls (the closure is fixed), so it is worked out once.
+        private ParameterPlan parameterPlan;
+
+        private ParameterPlan PlanParameters()
+        {
             var enums = new Dictionary<string, EnumType>();
             var enumLists = new Dictionary<string, EnumType>();
             Dictionary<string, string> rawItems = null;
@@ -309,6 +348,20 @@ namespace KScript.Runtime
                 }
                 if (declared is EnumType e) enums[p.Name] = e;
             }
+            return new ParameterPlan(enums, enumLists, rawItems, Parameters.Any(p => p.InGroup));
+        }
+
+        private static bool IsPlainCall(CallContext call, ParameterPlan plan, int parameterCount)
+        {
+            if (plan.HasGroups || plan.Enums.Count > 0 || plan.EnumLists.Count > 0 || plan.RawItems != null || call.Named.Count > 0 || call.Skipped.Count > 0 || call.Args.Count > parameterCount) return false;
+            for (int i = 0; i < call.Args.Count; i++)
+                if (call.Args[i] is BareWord or BareList or LatePositional or DotMember) return false;
+            return true;
+        }
+
+        private (object[] Args, HashSet<int> Given) BindArguments(CallContext call, Dictionary<string, EnumType> enums,
+            Dictionary<string, EnumType> enumLists, Dictionary<string, string> rawItems)
+        {
             // Members of a one-of group are named only: they bind after the others, so a positional argument never lands on one.
             int[] order = Enumerable.Range(0, Parameters.Count).OrderBy(i => Parameters[i].InGroup ? 1 : 0).ToArray();
             IReadOnlyList<object> bound = ArgumentBinder.BindByName(call,
@@ -326,6 +379,11 @@ namespace KScript.Runtime
             if (Parameter.GroupProblem($"@{Name}()", Parameters, p => given.Contains(IndexOf(p))) is string problem)
                 throw new KScriptException(problem, ErrorTypes.Argument)
                     .AtArgument(Parameters.Where(p => p.InGroup && given.Contains(IndexOf(p))).Skip(1).FirstOrDefault()?.Name, atName: true);
+            return (args, given);
+        }
+
+        private object Run(CallContext call, Scope scope, Interpreter interpreter, object[] args, HashSet<int> given, Dictionary<string, EnumType> enums)
+        {
             for (int i = 0; i < Parameters.Count; i++)
             {
                 Parameter p = Parameters[i];
@@ -361,6 +419,7 @@ namespace KScript.Runtime
                 scope.Declare(p.Name, value);
             }
 
+            if (ValueExpression != null && plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
             if (ValueExpression != null)
             {
                 var origin = Element.GetAttribute("value").Value;
@@ -369,10 +428,14 @@ namespace KScript.Runtime
                 if (ComponentScript.StyleBlock(Element, origin) is { Error: null } style)
                     return new ComponentStyle(style.Value, style.Language, Module);
                 if (ComponentSource.From(Element, origin, scope, Module) is ComponentSource source) return source;
+                // An ordinary expression (fn id(v) => $v): later calls skip the questions above.
+                plainValue = true;
                 return interpreter.Evaluate(ValueExpression, scope, ValueContext);
             }
 
-            interpreter.ExecuteNodes(body, scope, Module);
+            ControlSignal signal = interpreter.ExecuteNodesSignalled(body, scope, Module, scratch: true);
+            if (signal is ReturnSignal result) return result.Value;
+            if (signal != null) throw signal;
             return null;
         }
 

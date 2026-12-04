@@ -153,6 +153,16 @@ namespace KScript.Runtime
         /// <summary>Runs the child elements in a new child scope (or in <paramref name="scope"/>).</summary>
         public void RunChildren(Scope scope = null) => Interpreter.ExecuteChildren(Element, scope ?? Scope.Child(), Module);
 
+        /// <summary>Runs the child elements and gives back a return, break or continue among them instead of throwing it.</summary>
+        /// <remarks>The scope is the body's own and is dropped after it, so the body may keep its variables in slots (see <see cref="FastBlocks"/>).</remarks>
+        internal ControlSignal RunChildrenSignalled(Scope scope = null) => Interpreter.ExecuteNodesSignalled(Element.Children, scope ?? Scope.Child(), Module, scratch: true);
+
+        /// <summary>Runs the child elements; a return, break or continue among them is left for the statements around this one (see <see cref="Interpreter.Pending"/>).</summary>
+        internal void RunChildrenPassingSignals(Scope scope = null)
+        {
+            if (RunChildrenSignalled(scope) is ControlSignal signal) Interpreter.Pending = signal;
+        }
+
         /// <summary>Runs some of the child elements.</summary>
         public void Run(IEnumerable<MarkupNode> nodes, Scope scope) => Interpreter.ExecuteNodes(nodes.ToList(), scope, Module);
 

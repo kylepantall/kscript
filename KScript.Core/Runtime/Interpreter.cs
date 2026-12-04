@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KScript.Metadata;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -564,7 +565,18 @@ namespace KScript.Runtime
         }
 
         /// <summary>The text inside an element (comments skipped), with positions mapped back to the document.</summary>
+        private static readonly object NoContent = new object();
+
         internal DecodedText ContentOf(Module module, MarkupElement e)
+        {
+            // Read on every run of the element, so the element keeps its own copy and a loop body never takes the lock.
+            if (e.ContentMemo is object memo) return memo as DecodedText;
+            DecodedText content = ContentOfShared(module, e);
+            e.ContentMemo = content ?? NoContent;
+            return content;
+        }
+
+        private DecodedText ContentOfShared(Module module, MarkupElement e)
         {
             lock (module.ContentCache)
             {
@@ -892,6 +904,23 @@ namespace KScript.Runtime
         /// </summary>
         public void ExecuteNodes(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module)
         {
+            if (ExecuteNodesSignalled(nodes, scope, module) is ControlSignal signal) throw signal;
+        }
+
+        /// <summary>
+        /// A return, break or continue that has happened and not yet been taken. Throwing one costs far more than the
+        /// statement does, so the statements that leave (and the if, loop and function bodies around them) hand it back
+        /// this way; anything else that runs elements gets it thrown, as it always did (see <see cref="ExecuteElement"/>).
+        /// </summary>
+        [ThreadStatic]
+        internal static ControlSignal Pending;
+
+        /// <summary>
+        /// <see cref="ExecuteNodes"/>, but a return, break or continue among the nodes stops them and is given back
+        /// rather than thrown: the caller takes it (a loop, a function) or passes it on.
+        /// </summary>
+        internal ControlSignal ExecuteNodesSignalled(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, bool scratch = false)
+        {
             // Imports come first: a library can supply the base of a type declared below its import, and a function
             // the script declares itself wins over an imported one of the same name.
             int firstStatement = 0;
@@ -905,7 +934,17 @@ namespace KScript.Runtime
                 }
             }
 
+            // Compiled the first time it runs (see FastBlocks), unless a debugger is stepping through it.
+            if (firstStatement == 0 && Options.Compile != Compilation.Off && Options.Debugger == null && ReferenceEquals(module.Interpreter, this)
+                && (module.Fast ??= new FastBlocks(this, module)).Get(nodes, scratch) is FastBlocks.Block block)
+                return block.Run(scope);
+
+            // A body with no declarations in it (most loop and function bodies) skips straight to its statements.
+            bool declares = module.DeclaringBodies.GetValue(nodes, list => new StrongBox<bool>(list.Any(n => n is MarkupElement d
+                && (IsFunctionDeclaration(module, d) || IsTypeDeclaration(module, d) || IsExtension(module, d))))).Value;
             HashSet<string> functions = null;
+            if (declares)
+            {
             foreach (MarkupNode node in nodes)
             {
                 if (node is MarkupElement fn && IsFunctionDeclaration(module, fn))
@@ -938,23 +977,30 @@ namespace KScript.Runtime
             {
                 if (node is MarkupElement extend && IsExtension(module, extend)) ExecuteElement(extend, scope, module, null);
             }
+            }
 
             bool? chain = null;
             for (int i = firstStatement; i < nodes.Count; i++)
             {
                 if (nodes[i] is MarkupElement e)
                 {
-                    if (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e))
+                    if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e)))
                     {
                         chain = null;
                         continue;
                     }
-                    chain = ExecuteElement(e, scope, module, chain);
+                    chain = ExecuteElement(e, scope, module, chain, signalled: true);
+                    if (Pending is ControlSignal signal)
+                    {
+                        Pending = null;
+                        return signal;
+                    }
                 }
             }
+            return null;
         }
 
-        private bool IsFunctionDeclaration(Module module, MarkupElement e) =>
+        internal bool IsFunctionDeclaration(Module module, MarkupElement e) =>
             e.Name == "fn" && module.DefinitionOf(e)?.Package is CorePackage;
 
         private static bool IsExtension(Module module, MarkupElement e) =>
@@ -966,7 +1012,10 @@ namespace KScript.Runtime
             || (e.Name is "job" or "event" && module.DefinitionOf(e)?.Package?.Name == "KScript.Queue");
 
         /// <summary>Runs one element. <paramref name="chain"/> is the result of the element before it, for &lt;elif&gt; and &lt;else&gt;.</summary>
-        public bool? ExecuteElement(MarkupElement e, Scope scope, Module module, bool? chain)
+        public bool? ExecuteElement(MarkupElement e, Scope scope, Module module, bool? chain) => ExecuteElement(e, scope, module, chain, signalled: false);
+
+        /// <summary>With <paramref name="signalled"/>, a return, break or continue the element gives is left in <see cref="Pending"/> for the caller.</summary>
+        internal bool? ExecuteElement(MarkupElement e, Scope scope, Module module, bool? chain, bool signalled)
         {
             Step();
             if (Options.Debugger != null) DebugStatement(e, scope, module, chain);
@@ -976,10 +1025,17 @@ namespace KScript.Runtime
             NormaliseArguments(module, e, def.Info);
             try
             {
-                return def.Handler(new ElementRun(this, module, e, def, scope, chain));
+                bool? result = def.Handler(new ElementRun(this, module, e, def, scope, chain));
+                if (!signalled && Pending is ControlSignal signal)
+                {
+                    Pending = null;
+                    throw signal;
+                }
+                return result;
             }
             catch (KScriptException ex)
             {
+                Pending = null;
                 throw DebugThrown(Located(ex, module, e.Span.Start));
             }
             catch (ControlSignal)
@@ -988,10 +1044,12 @@ namespace KScript.Runtime
             }
             catch (OperationCanceledException) when (Options.Cancellation.IsCancellationRequested)
             {
+                Pending = null;
                 throw Located(new KScriptException("The script was stopped.", ErrorTypes.Cancelled), module, e.Span.Start);
             }
             catch (Exception ex) when (Wrap(ex) is KScriptException wrapped)
             {
+                Pending = null;
                 throw DebugThrown(Located(wrapped, module, e.Span.Start));
             }
         }
@@ -1010,7 +1068,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Tells the debugger about an error where it was thrown, before the calls it came through end.</summary>
-        private KScriptException DebugThrown(KScriptException error)
+        internal KScriptException DebugThrown(KScriptException error)
         {
             if (Options.Debugger != null && debugStack.Value is Debugging.DebugStack stack && !ReferenceEquals(stack.LastThrown, error))
             {
@@ -1082,7 +1140,9 @@ namespace KScript.Runtime
 
         internal void Step()
         {
-            long n = Interlocked.Increment(ref steps);
+            // Not atomic: the count is a guard against endless loops, and background functions sharing it may lose a
+            // few steps between them, which costs nothing; an atomic add on every statement costs a lot.
+            long n = ++steps;
             if (Options.MaxSteps is long max && n > max)
                 throw new KScriptException($"The script took more than {max:N0} steps. Is there an endless loop?", ErrorTypes.Limit);
             if ((n & 1023) == 0)

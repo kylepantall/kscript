@@ -138,8 +138,12 @@ namespace KScript.Metadata
                 if (Types.TryGetValue(info.Name, out NativeTypeInfo existing) && existing.Package != info.Package)
                     throw new InvalidOperationException($"There is already a native type called {info.Name}" + (existing.Package != null ? $" (from {existing.Package})." : "."));
                 Types[info.Name] = info;
+                Version++;
             }
         }
+
+        /// <summary>Changes whenever a type is registered, so what was worked out from the registry can be cached until then.</summary>
+        public static int Version { get; private set; }
 
         /// <summary>The native type with this name (case matters: Color is a script's own type, color is the native one).</summary>
         public static NativeTypeInfo Get(string name)
