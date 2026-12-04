@@ -75,6 +75,9 @@ namespace KScript.Runtime
             string t = s.Trim();
             if (t.Length == 0) return (null, "it is empty");
             if (t.Equals("utc", StringComparison.OrdinalIgnoreCase) || t.Equals("z", StringComparison.OrdinalIgnoreCase)) t = "UTC";
+            // Look a known zone up under its own spelling: on a case-insensitive disk (macOS) europe/london is
+            // found as a file, and the zone it caches keeps that spelling for every later Europe/London.
+            if (KnownNames.Value.TryGetValue(t, out string known)) t = known;
             TimeZoneInfo zone;
             try
             {
@@ -89,12 +92,27 @@ namespace KScript.Runtime
                 if (zone == null) return (null, "it isn't an IANA time zone, such as Europe/London");
             }
             string id = zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out string iana) ? iana : zone.Id;
+            if (KnownNames.Value.TryGetValue(id, out string named)) id = named;
             if (!t.Contains('/') && t != "UTC" && id != t) return (null, $"it isn't an IANA time zone; use {id}");
             return (new NativeText("timezone", id, new Dictionary<string, object> { ["zone"] = zone }), null);
         }
 
         /// <summary>The system's zone behind a timezone value.</summary>
         public static TimeZoneInfo Zone(object timezone) => (TimeZoneInfo)((NativeText)timezone).Part("zone");
+
+        // Every zone name the system lists, by its own spelling, read before any lookup in another case can change it.
+        private static readonly Lazy<Dictionary<string, string>> KnownNames = new(() =>
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones())
+            {
+                if (z.HasIanaId) names.TryAdd(z.Id, z.Id);
+                else if (TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out string iana)) names.TryAdd(iana, iana);
+            }
+
+            names.TryAdd("UTC", "UTC");
+            return names;
+        });
 
         private static TimeZoneInfo WithoutCase(string id)
         {
