@@ -336,6 +336,12 @@ namespace KScript.Projects
                     if (kind is "file" or "memory" or "database") auth.Sessions = kind;
                     else if (kind != null) config.Warnings.Add($"{name} should be file, memory or database.");
                     break;
+                case "passkeys":
+                    string where = String(a.Value, name, config);
+                    if (where is "file" or "database") auth.Passkeys = where;
+                    else if (where != null) config.Warnings.Add($"{name} should be file or database.");
+                    break;
+                case "confirm_within": auth.ConfirmWithin = Duration(a.Value, name, config) ?? auth.ConfirmWithin; break;
                 case "auto_create": auth.AutoCreate = Bool(a.Value, name, config) ?? auth.AutoCreate; break;
                 case "same_site":
                     string site = String(a.Value, name, config);

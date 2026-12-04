@@ -207,12 +207,20 @@ namespace KScript.Auth
             p.Command("has_passkeys", "", "True when this site has a configured passkey origin.", KType.Bool,
                 c => App(c).Settings.PasskeyOrigin != null,
                 "<if test=\"@has_passkeys()\"><button type=\"button\" passkey=\"login\">Sign in with a passkey</button></if>");
-            p.Command("passkeys", "", "Lists the signed-in session user's passkeys for this site, with each credential's id and creation date.", KType.List,
+            p.Command("passkeys", "", "Lists the signed-in session user's passkeys for this site: each one's id, created_at, last_used_at (null until it signs in) and synced (true for a passkey that is backed up, such as one in a password manager).", KType.List,
                 c => Passkeys.List(Need(c)),
                 "<for each=\"key\" in=\"@passkeys()\"><echo>{ $key.created_at }</echo></for>");
             p.Command("revoke_passkey", "id", "Revokes one of the signed-in session user's passkeys by its id. True when it was removed.", KType.Bool,
                 c => Passkeys.Revoke(Need(c), c.Str(0)),
                 "<do>@revoke_passkey($id)</do>");
+            p.Command("is_confirmed", "within?: duration",
+                "True when the signed-in user signed in or checked their passkey within this long (http.auth.confirm_within, or 5 minutes, by default). Ask for a passkey check before something that can't be undone, such as deleting the account.",
+                KType.Bool, c =>
+                {
+                    double within = c.Arg(0, "within") is { } given ? Duration.Seconds(given, "@is_confirmed()") : App(c).Settings.ConfirmWithin ?? 300;
+                    return Need(c).SessionUser != null && Need(c).ConfirmedWithin(within);
+                },
+                "<if test=\"!@is_confirmed()\"><button type=\"button\" passkey=\"login\">Confirm it's you</button></if>");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");
@@ -325,7 +333,7 @@ namespace KScript.Auth
             }
             auth.App.Succeeded(key);
             if (!session) return user;
-            return auth.Login(user, c.Bool(2, false) || Values.Truthy(c.Named.GetValueOrDefault("remember")));
+            return auth.LoginPassword(user, c.Bool(2, false) || Values.Truthy(c.Named.GetValueOrDefault("remember")));
         }
 
         private static object ResetToken(CallContext c)

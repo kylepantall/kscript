@@ -216,6 +216,8 @@
             "passkey_origin": { "type": "string", "format": "uri", "description": "The public HTTPS origin for passkeys, or http://localhost with an optional development port. Setting this enables passkeys." },
             "passkey_signup": { "type": "boolean", "default": false, "description": "Allows new accounts to sign up with a passkey. Requires passkey_origin." },
             "passkey_rp_id": { "type": "string", "description": "An optional relying party domain, such as example.com. Defaults to the passkey origin's hostname." },
+            "passkeys": { "enum": ["file", "database"], "default": "file", "description": "Where passkeys are kept: file (a SQLite file in the app's data folder) or database (the kscript_passkeys tables of the project's database, shared by every server)." },
+            "confirm_within": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "description": "How long after a sign-in or a passkey check someone may add or remove a passkey, such as \"5m\". Unset allows it whenever they are signed in." },
             "reset_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long a password reset token works." },
             "guest_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long a browser keeps its @guest() id." },
             "guest_cookie": { "type": "string", "default": "ks_guest", "description": "The guest id cookie's name." },

@@ -76,6 +76,15 @@ namespace KScript.Projects
         /// <summary>The relying party domain. Null uses the origin's host.</summary>
         public string PasskeyRpId { get; set; }
 
+        /// <summary>Where passkeys are kept: file (a SQLite file in the app's data folder) or database (tables of the project's database).</summary>
+        public string Passkeys { get; set; } = "file";
+
+        /// <summary>
+        /// Seconds after a sign-in or a passkey check that adding or removing a passkey is allowed. Null allows it
+        /// whenever someone is signed in.
+        /// </summary>
+        public double? ConfirmWithin { get; set; }
+
         /// <summary>Seconds a browser keeps its @guest() id (a year by default).</summary>
         public double GuestLifetime { get; set; } = 365 * 24 * 60 * 60;
 

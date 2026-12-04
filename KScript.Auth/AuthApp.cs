@@ -233,7 +233,9 @@ namespace KScript.Auth
                 Resets = new FileRecordStore(Path.Combine(state, "resets"));
                 Challenges = memory ? new MemoryRecordStore() : new FileRecordStore(Path.Combine(state, "passkey-challenges"));
             }
-            PasskeyStore = new PasskeyStore(Path.Combine(data, "_passkeys", "passkeys.sqlite"));
+            PasskeyStore = settings.Passkeys == "database"
+                ? new PasskeyStore(Database.For(AppFolders.TestHost ?? new KScriptHost(null) { WorkingDirectory = root }, root, null), settings.AutoCreate)
+                : new PasskeyStore(Path.Combine(data, "_passkeys", "passkeys.sqlite"));
         }
 
         /// <summary>The actual locations of the application's auth data and session state.</summary>
@@ -348,6 +350,8 @@ namespace KScript.Auth
             ["passkey_origin"] = s.PasskeyOrigin,
             ["passkey_signup"] = s.PasskeySignup,
             ["passkey_rp_id"] = s.PasskeyRpId,
+            ["passkeys"] = s.Passkeys,
+            ["confirm_within"] = s.ConfirmWithin,
             ["guest_lifetime"] = s.GuestLifetime,
             ["guest_cookie"] = s.GuestCookie,
             ["adopt_guest"] = s.AdoptGuest,
