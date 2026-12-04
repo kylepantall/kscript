@@ -63,6 +63,14 @@ namespace KScript.Language.Analysis
         /// <summary>True when the project's saved files (migrations, models) may be read for this document.</summary>
         internal bool ReadsDisk { get; set; }
 
+        /// <summary>
+        /// What completion found by reading the project's other files (the declarations in types/, models/ and
+        /// errors/, the constants scripts declare), by scan and project folder. Completion asks for them on most
+        /// requests, and reading every file again each time was most of its work. An edit gives a new analysis, so a
+        /// scan never outlives the text it was made for, as with everything else here.
+        /// </summary>
+        internal System.Collections.Concurrent.ConcurrentDictionary<string, object> ProjectScans { get; } = new(StringComparer.Ordinal);
+
         public MarkupDocument Markup { get; }
         internal List<(TextSpan Span, MarkupDocument Markup)> ComponentMarkup { get; } = new();
         internal MarkupDocument MarkupAt(int offset) => ComponentMarkup.FirstOrDefault(m => m.Span.Contains(offset)).Markup ?? Markup;

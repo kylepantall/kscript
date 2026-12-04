@@ -146,6 +146,23 @@ namespace KScript.Language.Features
         }
 
         /// <summary>
+        /// The declarations in the project's own files under <paramref name="root"/>, one per name, with their kind;
+        /// null when the folder has no kscript.json.
+        /// </summary>
+        private List<(string Name, string Path, string Kind)> ProjectDeclarationsIn(string root)
+        {
+            string file = Path.Combine(root, KScript.Projects.ProjectConfig.FileName);
+            if (!Files.FileExists(file)) return null;
+            KScript.Projects.ProjectConfig config = null;
+            try { config = Files.ReadText(file) is string json ? KScript.Projects.ProjectConfig.Parse(json, file) : null; }
+            catch (KScript.Projects.ProjectConfigException) { }
+            return ProjectDeclarations.Find(Files, root, config)
+                .DistinctBy(d => d.Name)
+                .Select(d => (d.Name, d.Path, ProjectDeclarations.KindIn(Files, d.Path, d.Name) ?? "type"))
+                .ToList();
+        }
+
+        /// <summary>
         /// The types, models, enums and errors the project keeps in files of their own that this script doesn't see
         /// yet, each with the import that brings it in. A file this script already imports with an alias gives its
         /// names through the alias (<c>colours.NoteColor</c>), with no second import. <paramref name="kinds"/> keeps
@@ -158,16 +175,13 @@ namespace KScript.Language.Features
             string self = Path.GetFullPath(analysis.Path);
             string here = Path.GetDirectoryName(self);
             string root = ProjectRoot(here);
-            if (!Files.FileExists(Path.Combine(root, KScript.Projects.ProjectConfig.FileName))) return items;
-            KScript.Projects.ProjectConfig config = null;
-            try { config = Files.ReadText(Path.Combine(root, KScript.Projects.ProjectConfig.FileName)) is string json ? KScript.Projects.ProjectConfig.Parse(json, Path.Combine(root, KScript.Projects.ProjectConfig.FileName)) : null; }
-            catch (KScript.Projects.ProjectConfigException) { }
+            var declarations = (List<(string Name, string Path, string Kind)>)analysis.ProjectScans.GetOrAdd("declarations|" + root, _ => ProjectDeclarationsIn(root));
+            if (declarations == null) return items;
             var known = analysis.Symbols.Where(s => s.Alias == null && (s.IsTypeDeclaration || s.EnumValues != null || s.Shape.Type == KType.Type)).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
             var imported = Imports(analysis.Markup, here).ToHashSet(StringComparer.Ordinal);
-            foreach ((string name, string path) in ProjectDeclarations.Find(Files, root, config).DistinctBy(d => d.Name))
+            foreach ((string name, string path, string kind) in declarations)
             {
                 if (path == self || known.Contains(name)) continue;
-                string kind = ProjectDeclarations.KindIn(Files, path, name) ?? "type";
                 if (kinds.Length > 0 && !kinds.Contains(kind)) continue;
                 if (ImportAlias.For(analysis.Symbols, path) is Symbol alias)
                 {
