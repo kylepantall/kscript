@@ -427,7 +427,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .face-doc { padding: 32px 28px; font-family: Georgia, 'Times New Roman', serif; color: #1A1A1A; }
 .face-doc small { display: block; margin-bottom: 18px; font: 11px/1 var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: #6B6B6B; }
 .face-doc h3 { font-size: 22px; font-weight: 600; letter-spacing: 0; margin-bottom: 14px; }
-.face-doc ol { font-size: 13px; line-height: 1.8; }
+.face-doc p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
 .face-doc .page-no { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; text-align: center; letter-spacing: 0; }
 
 /* The tour: each lit part follows its own quarter; the frame steps through all four shapes. */

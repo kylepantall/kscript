@@ -39,10 +39,9 @@ type RecipeCard extends Component {
 
   fn render(document) {
     Section(title: "{.recipe.title}") {
-      List(style: number) {
-        for step in .recipe.steps {
-          Item "{$step}"
-        }
+      Paragraph "Serves {.servings}"
+      for step in .recipe.steps {
+        Paragraph "{$step}"
       }
     }
   }

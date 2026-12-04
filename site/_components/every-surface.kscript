@@ -99,9 +99,8 @@ type EverySurface extends Component {
               <div class="face face-doc" style="--n: 3">
                 <small>{@t('home.surfaces.book')}</small>
                 <h3>1  {@t('home.surfaces.recipe')}</h3>
-                <ol>
-                  <li @each($steps, as: step)>{$step}</li>
-                </ol>
+                <p>{@t('home.surfaces.serves')}</p>
+                <p @each($steps, as: step)>{$step}</p>
                 <small class="page-no">1</small>
               </div>
             </div>
