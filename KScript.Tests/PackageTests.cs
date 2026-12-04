@@ -192,6 +192,35 @@ public class PackageTests
     }
 
     [Fact]
+    public void ASeededGeneratorGivesSfc32sNumbers()
+    {
+        // The numbers JavaScript's sfc32 gives for this seed, run 15 times first.
+        string Run(string body) => ScriptRunner.RunBody(
+            "<let name=\"r\" value=\"@random_generator('000102030405060708090a0b0c0d0e0f')\" />" + body, "", "KScript.Math").TrimEnd('\n');
+        Assert.Equal("1700192633 4113955211 2246991127",
+            Run("<echo value=\"[$r->next(), $r->next(), $r->next()]->join(' ')\" />"));
+        Assert.Equal("1700192633,4113955211,2246991127,0.932252493221313,49,-4,30,1 5 4 2 3",
+            Run("<echo value=\"[$r->next(), $r->next(), $r->next(), $r->float(), $r->int(1, 100), $r->int(-5, 5), $r->pick([10, 20, 30]), $r->shuffle([1, 2, 3, 4, 5])->join(' ')]->join(',')\" />"));
+        Assert.Equal(Eval("@random_generator('a'->hmac('key'))->next()", "KScript.Math"), Eval("@random_generator('a'->hmac('key'))->next()", "KScript.Math"));
+    }
+
+    [Theory]
+    [InlineData("'abc'")]
+    [InlineData("'00112233'")]
+    [InlineData("'zz0102030405060708090a0b0c0d0e0f'")]
+    public void ASeedMustBeSixteenBytesOfHex(string seed)
+    {
+        Assert.Equal("Argument", Fails($"<echo>{{ @random_generator({seed})->next() }}</echo>", "KScript.Math").Type);
+    }
+
+    [Fact]
+    public void ASeededIntNeedsLowAtMostHigh()
+    {
+        Assert.Equal("Argument", Fails("<echo>{ @random_generator('000102030405060708090a0b0c0d0e0f')->int(5, 1) }</echo>", "KScript.Math").Type);
+        Assert.Equal("Argument", Fails("<echo>{ @random_generator('000102030405060708090a0b0c0d0e0f')->pick([]) }</echo>", "KScript.Math").Type);
+    }
+
+    [Fact]
     public void MathKeepsWholeNumbersExactAtAnySize()
     {
         Assert.Equal("NaN 6 12 0", Eval("[@sign(@sqrt(-1)), @gcd(12, 18), @lcm(4, 6), @lcm(0, 5)]->join(' ')", "KScript.Math"));
