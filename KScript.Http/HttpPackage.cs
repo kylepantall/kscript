@@ -542,7 +542,7 @@ namespace KScript.Http
                 if (kv.Key == "status") status = kv.Value;
                 else data[kv.Key] = kv.Value;
             }
-            object view = ctx.RenderView(c.Str(0), data, fromController: true);
+            object view = ctx.RenderView(c.Str(0), data, fromController: true, locale: KScript.Runtime.Translator.ChosenOn(c.Host));
             if (status != null && view is HttpResponse response) response.Status = (int)Values.ToNumber(status, "status");
             return view;
         }

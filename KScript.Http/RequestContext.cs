@@ -193,14 +193,29 @@ namespace KScript.Http
 
         /// <summary>
         /// Renders a view: <c>people/show</c> is views/people/show.html (or .md), else people/show.html in the site
-        /// folder. The data become the page's variables; the page still sees <c>$request</c>.
+        /// folder. The data become the page's variables; the page still sees <c>$request</c>. A <paramref name="locale"/>
+        /// (the controller's locale(set:)) is the one the page is drawn in, ahead of the request's.
         /// </summary>
-        public HttpResponse RenderView(string name, IReadOnlyDictionary<string, object> data, bool fromController = false)
+        public HttpResponse RenderView(string name, IReadOnlyDictionary<string, object> data, bool fromController = false, string locale = null)
         {
             string file = App.FindView(name)
                 ?? throw new KScriptException($"There is no view '{name}'. Looked for {string.Join(", ", App.ViewCandidates(name))} in the site folder.", ErrorTypes.FileNotFound);
             Page.CanWriteLiveFiles = fromController && Settings.WriteFiles;
-            PageResult result = PageRenderer.RenderFile(Page, file, Route == null ? null : (Request["params"] as Dictionary<string, object>), data);
+            object pathLocale = Page.Request.GetValueOrDefault("locale");
+            if (locale != null) Page.Request["locale"] = locale;
+            PageResult result;
+            try
+            {
+                result = PageRenderer.RenderFile(Page, file, Route == null ? null : (Request["params"] as Dictionary<string, object>), data);
+            }
+            finally
+            {
+                if (locale != null)
+                {
+                    if (pathLocale != null) Page.Request["locale"] = pathLocale;
+                    else Page.Request.Remove("locale");
+                }
+            }
             var response = new HttpResponse(result.Status, result.Body, result.ContentType) { BodyBytes = result.BodyBytes };
             foreach (var h in result.Headers) response.Headers[h.Key] = h.Value;
             return response;
