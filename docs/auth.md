@@ -273,6 +273,8 @@ KScript then answers these addresses itself:
 | `/token/revocation` | Where an app gives a token back. |
 | `/session/end` | Where an app sends the browser to sign out. |
 
+One address may make 60 requests a minute to `/auth` and its steps, counted together; past that it gets a 429 with `Retry-After`. `auth_limit` changes the number, and `0` turns the limit off. Like `throttle`, it counts the visitor's own address when `http.proxy` is set, and an IPv6 visitor by their /64.
+
 Tokens are signed with ES256. The keys come from an environment variable, `OIDC_KEYS` by default: a JWKS of private EC P-256 keys. `kscript make provider-keys` prints a new one. The first key signs; all are published, so to change keys add the new one first, wait a day, then move it to the front and later remove the old one. Never put the keys in a file in the project.
 
 ID tokens carry `sub`, `amr`, the `nonce`, and the fields each granted scope gives: `profile` gives `name` unless `scopes` says otherwise (`{"profile": ["name", "picture"]}`). `sub` is the user's `id` unless `subject` names another field; whichever it is must never change or be reused. There are no refresh tokens: an access token lasts ten minutes and an ID token an hour, and the app signs in again (usually without the person seeing anything) when it needs to.
