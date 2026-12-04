@@ -38,6 +38,9 @@ namespace KScript.Projects
         /// <summary>The languages the sign-in pages are drawn in, for discovery's ui_locales_supported.</summary>
         public List<string> UiLocales { get; set; } = new List<string>();
 
+        /// <summary>How many requests a minute one address may make to /auth, the address apps send people to. 0 turns the limit off.</summary>
+        public int AuthLimit { get; set; } = 60;
+
         public double CodeLifetime { get; set; } = 60;
         public double AccessTokenLifetime { get; set; } = 10 * 60;
         public double IdTokenLifetime { get; set; } = 60 * 60;
