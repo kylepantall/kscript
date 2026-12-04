@@ -212,17 +212,25 @@ namespace KScript.Pages
                     hasBinding && inputType != null && !choice && a.Name == "value") continue;
                 if (a.Value == null) { sb.Append(' ').Append(a.SourceName ?? a.Name); continue; }
 
+                // A value in an attribute the browser runs (onclick, srcdoc) could break out into code, however it is escaped.
+                if (a.Value.IndexOf('{') >= 0 && AttributeSafety.IsCodeAttribute(a.SourceName ?? a.Name))
+                    throw AttributeSafety.CodeAttributeError(a.SourceName ?? a.Name);
+                bool urlFromValue = AttributeSafety.IsUrlAttribute(a.SourceName ?? a.Name) && AttributeSafety.ValueStartsUrl(a.Value);
+
                 if (TryWholeExpression(a.Value, out string expr, out bool raw))
                 {
                     object v = Eval(expr, scope, state);
                     if (v == null || v is bool b && !b) continue;
                     if (v is bool) { sb.Append(' ').Append(a.SourceName ?? a.Name); continue; }
                     string s = Values.ToStr(v);
+                    // {! } is the page's word that the value is safe as written, addresses included.
+                    if (urlFromValue && !raw) s = AttributeSafety.SafeUrl(s);
                     sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(raw ? s.Replace("\"", "&quot;") : Values.HtmlEscape(s)).Append('"');
                     continue;
                 }
 
                 string value = Interpolate(a.Value, scope, state, EscapeMode.Html);
+                if (urlFromValue) value = AttributeSafety.SafeUrl(value);
                 sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(value.Replace("\"", "&quot;")).Append('"');
             }
 

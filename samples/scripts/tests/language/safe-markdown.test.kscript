@@ -1,0 +1,40 @@
+import KScript.Test
+import KScript.Markdown
+
+describe(name: 'Markdown from visitors') {
+  test(name: 'raw HTML in the text is shown as text') {
+    $comment = @markdown('Nice post <script>steal()</script>')
+    expect($comment.html->contains('<script>'), same: false)
+    expect($comment.html->contains('&lt;script&gt;'), same: true)
+  }
+
+  test(name: 'a javascript: link goes nowhere') {
+    $comment = @markdown('[win a prize](javascript:steal())')
+    expect($comment.html->trim(), same: '<p><a href="#">win a prize</a></p>')
+  }
+
+  test(name: 'a link written in mixed case still goes nowhere') {
+    $comment = @markdown('[x](JaVaScRiPt:steal())')
+    expect($comment.html->contains('javascript', ignore_case), same: false)
+  }
+
+  test(name: 'attributes in braces are not read, so no onclick') {
+    $comment = @markdown('[home](/){onclick="steal()"}')
+    expect($comment.html->contains('onclick="'), same: false)
+  }
+
+  test(name: 'ordinary links and formatting are kept') {
+    $comment = @markdown('**Bold** and [docs](https://example.com/docs)')
+    expect(
+      $comment.html->trim(),
+      same: '<p><strong>Bold</strong> and <a href="https://example.com/docs">docs</a></p>'
+    )
+  }
+}
+
+describe(name: 'Markdown you wrote yourself') {
+  test(name: 'html keeps raw HTML') {
+    $intro = @markdown('Hello <b>there</b>', html)
+    expect($intro.html->trim(), same: '<p>Hello <b>there</b></p>')
+  }
+}
