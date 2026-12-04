@@ -89,7 +89,7 @@ namespace KScript.Projects
         public static readonly SettingsSection QueueEnvironment = new("queue.env.*", "queue/env/*", "default");
 
         public static readonly SettingsSection Auth = new("http.auth", "http/auth",
-            "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "passkey_remember", "passkeys", "confirm_within", "provider", "guest_lifetime", "guest_cookie", "adopt_guest");
+            "token_env", "login", "home", "sessions", "auto_create", "folder", "users", "lifetime", "remember", "cookie", "secure", "same_site", "csrf", "attempts", "lockout", "reset_lifetime", "passkey_origin", "passkey_rp_id", "passkey_signup", "passkey_remember", "passkeys", "confirm_within", "provider", "sign_in_with", "guest_lifetime", "guest_cookie", "adopt_guest");
 
         /// <summary>Every section, for the schema check.</summary>
         public static readonly IReadOnlyList<SettingsSection> All = new[]

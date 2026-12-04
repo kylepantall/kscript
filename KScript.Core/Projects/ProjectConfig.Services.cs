@@ -380,6 +380,7 @@ namespace KScript.Projects
                     break;
                 case "passkey_remember": auth.PasskeyRemember = Bool(a.Value, name, config) ?? auth.PasskeyRemember; break;
                 case "provider": auth.Provider = ReadProvider(a.Value, name, config); break;
+                case "sign_in_with": auth.SignInWith = ReadSignInWith(a.Value, name, config); break;
                 case "confirm_within": auth.ConfirmWithin = Duration(a.Value, name, config) ?? auth.ConfirmWithin; break;
                 case "auto_create": auth.AutoCreate = Bool(a.Value, name, config) ?? auth.AutoCreate; break;
                 case "same_site":
@@ -451,6 +452,42 @@ namespace KScript.Projects
             }
             return provider;
         }
+
+        private static SignInWithSettings ReadSignInWith(JsonElement e, string name, ProjectConfig config)
+        {
+            if (e.ValueKind == JsonValueKind.Null || !Object(e, name, config)) return null;
+            var settings = new SignInWithSettings();
+            foreach (var p in e.EnumerateObject())
+            {
+                string field = name + "." + p.Name;
+                switch (p.Name)
+                {
+                    case "issuer": settings.Issuer = String(p.Value, field, config)?.TrimEnd('/'); break;
+                    case "client_id": settings.ClientId = String(p.Value, field, config); break;
+                    case "secret_env": settings.SecretEnv = String(p.Value, field, config) ?? settings.SecretEnv; break;
+                    case "redirect_uri": settings.RedirectUri = String(p.Value, field, config); break;
+                    case "logout_redirect_uri": settings.LogoutRedirectUri = String(p.Value, field, config); break;
+                    case "lifetime": settings.Lifetime = Duration(p.Value, field, config) ?? settings.Lifetime; break;
+                    case "scopes":
+                        if (p.Value.ValueKind == JsonValueKind.Array && p.Value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String))
+                            settings.Scopes = p.Value.EnumerateArray().Select(v => v.GetString()).Where(s => s != "openid").ToList();
+                        else config.Warnings.Add($"{field} should be a list of scopes beyond openid, such as [\"profile\"].");
+                        break;
+                    default:
+                        config.Warnings.Add($"{field} isn't a setting. The settings are issuer, client_id, secret_env, redirect_uri, logout_redirect_uri, scopes and lifetime.");
+                        break;
+                }
+            }
+            if (!AbsoluteUri(settings.Issuer, localHttp: true)) config.Warnings.Add($"{name}.issuer must be the provider's https address, such as \"https://accounts.example.com\".");
+            if (string.IsNullOrWhiteSpace(settings.ClientId)) config.Warnings.Add($"{name}.client_id is needed: the id the provider knows this app by.");
+            if (!AbsoluteUri(settings.RedirectUri, localHttp: true)) config.Warnings.Add($"{name}.redirect_uri must be this app's full callback address, such as \"https://app.example.com/auth/callback\".");
+            if (settings.LogoutRedirectUri != null && !AbsoluteUri(settings.LogoutRedirectUri, localHttp: true)) config.Warnings.Add($"{name}.logout_redirect_uri must be a full address.");
+            return settings;
+        }
+
+        /// <summary>An absolute https address, or http for localhost when <paramref name="localHttp"/>.</summary>
+        internal static bool AbsoluteUri(string text, bool localHttp) =>
+            Uri.TryCreate(text, UriKind.Absolute, out Uri uri) && (uri.Scheme == Uri.UriSchemeHttps || (localHttp && uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback));
 
         /// <summary>A size in bytes: a whole number of bytes, or text such as "500KB", "8MB" or "1GB" (each 1024 of the one before). Null if it isn't above 0.</summary>
         public static long? Bytes(JsonElement e)

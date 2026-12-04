@@ -373,6 +373,11 @@ namespace KScript.Auth
                 ["issuer"] = s.Provider.Issuer, ["keys_env"] = s.Provider.KeysEnv, ["clients"] = s.Provider.Clients,
                 ["interaction"] = s.Provider.Interaction, ["subject"] = s.Provider.Subject,
             },
+            ["sign_in_with"] = s.SignInWith == null ? null : new Dictionary<string, object>
+            {
+                ["issuer"] = s.SignInWith.Issuer, ["client_id"] = s.SignInWith.ClientId, ["secret_env"] = s.SignInWith.SecretEnv,
+                ["redirect_uri"] = s.SignInWith.RedirectUri, ["logout_redirect_uri"] = s.SignInWith.LogoutRedirectUri,
+            },
             ["guest_lifetime"] = s.GuestLifetime,
             ["guest_cookie"] = s.GuestCookie,
             ["adopt_guest"] = s.AdoptGuest,

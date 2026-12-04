@@ -79,6 +79,9 @@ namespace KScript.Projects
         /// <summary>The app as an OpenID provider that other apps sign people in with. Null when it isn't one.</summary>
         public ProviderSettings Provider { get; set; }
 
+        /// <summary>Signing people in with another site's account (OpenID Connect). Null when the app doesn't.</summary>
+        public SignInWithSettings SignInWith { get; set; }
+
         /// <summary>True makes a passkey sign-in last for http.auth.remember after the browser closes, as remember does for @login().</summary>
         public bool PasskeyRemember { get; set; }
 
