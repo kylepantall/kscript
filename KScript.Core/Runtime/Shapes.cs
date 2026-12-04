@@ -58,9 +58,11 @@ namespace KScript.Runtime
         /// (<c>@count_trees(1)</c> for <c>input: string</c>), matching what the editor reports. Write <c>'1'</c> or
         /// <c>$n->to_string()</c> to pass it as text.
         /// </summary>
-        internal static void CheckText(object value, string type, string what)
+        internal static void CheckText(object value, string type, string what) => CheckText(value, TypeRef.Parse(type), what);
+
+        internal static void CheckText(object value, TypeRef type, string what)
         {
-            if (TypeRef.Parse(type) is not { IsSimple: true, IsBuiltIn: true, Name: "string" }) return;
+            if (type is not { Name: "string", IsSimple: true, IsBuiltIn: true }) return;
             if (Values.Unwrap(value) is double or System.Numerics.BigInteger or bool or int or long)
                 throw new KScriptException($"{what} needs text, but got {Values.Describe(value)}. Write it in quotes, or use ->to_string().", ErrorTypes.Type);
         }

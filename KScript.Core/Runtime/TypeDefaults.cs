@@ -20,13 +20,20 @@ namespace KScript.Runtime
         /// <summary>The defaults for <paramref name="type"/> in the project <paramref name="module"/> belongs to, or null.</summary>
         public static TypeRules For(Module module, string type)
         {
-            string dir = module?.Directory;
-            if (dir == null) return null;
-            Entry entry = Cache.TryGetValue(dir, out Entry cached) && Fresh(cached) ? cached : Cache[dir] = Load(dir);
+            if (module == null) return null;
+            // Each module keeps the entry it last found, so a typed call doesn't look its folder up again.
+            if (module.TypeDefaults is not Entry entry || !Fresh(entry))
+            {
+                string dir = module.Directory;
+                if (dir == null) return null;
+                entry = Cache.TryGetValue(dir, out Entry cached) && Fresh(cached) ? cached : Cache[dir] = Load(dir);
+                module.TypeDefaults = entry;
+            }
             return entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
         }
 
-        private static bool Fresh(Entry entry) => entry.File == null || (File.Exists(entry.File) && File.GetLastWriteTimeUtc(entry.File) == entry.Modified);
+        // One look at the file: a file that is gone reads as 1601, which is never the time it was loaded at.
+        private static bool Fresh(Entry entry) => entry.File == null || File.GetLastWriteTimeUtc(entry.File) == entry.Modified;
 
         private static Entry Load(string dir)
         {
