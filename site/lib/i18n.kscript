@@ -5,8 +5,8 @@
 // lang cookie that orimovo.co.uk shares, so a visitor who picks French on one
 // Orimovo site lands on the French pages of the others.
 
-/// The languages in the switcher's order: the code in the address, the name
-/// in that language, and the Open Graph locale.
+// The languages in the switcher's order: the code in the address, the name
+// in that language, and the Open Graph locale.
 const $languages = [
   { code: 'en', name: 'English', og: 'en_GB' },
   { code: 'es', name: 'Español', og: 'es_ES' },
