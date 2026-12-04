@@ -1,0 +1,9 @@
+// expect check: error KS5012 at 8:27: This value must be an int, but got the string 'abc'.
+// expect run: Shape: The data doesn't fit User (1 problem):
+
+type User {
+  login: string
+  id: int
+}
+$u = User(login: 'k', id: 'abc')
+echo $u

@@ -1,0 +1,12 @@
+// expect check: warning KS6008 at 8:6: This file already declares A. Give each type its own file: move the type B to types/b.kscript and import it where it is used.
+// expect fix: Move B to types/b.kscript
+// expect run: ok
+
+type A {
+  x: int
+}
+type B {
+  y: int
+}
+echo A(x: 1)
+echo B(y: 1)

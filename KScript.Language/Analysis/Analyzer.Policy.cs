@@ -14,6 +14,13 @@ namespace KScript.Language.Analysis
             // after if" says it, not "if needs the 'test' argument" as well.
             var unreadable = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.MarkupSyntax).Select(d => d.Span.Start).ToHashSet();
             result.Diagnostics.RemoveAll(d => d.Code == DiagnosticCodes.MissingAttribute && unreadable.Contains(d.Span.Start));
+            // elif with no if before it: where it goes is the mistake, so its condition isn't also reported as missing.
+            var misplaced = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.MisplacedElement).Select(d => d.Span.Start).ToHashSet();
+            result.Diagnostics.RemoveAll(d => d.Code == DiagnosticCodes.MissingAttribute && misplaced.Contains(d.Span.Start));
+            // for i 0..3 { }: the parser says where 'in' goes, so the statement isn't also reported as missing it.
+            var placed = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingAttribute && d.Span.Length == 0).Select(d => d.Span.Start).ToList();
+            result.Diagnostics.RemoveAll(d => d.Code == DiagnosticCodes.MissingAttribute && d.Span.Length > 0
+                && placed.Any(at => at >= d.Span.End && source.Text.IndexOf('\n', d.Span.End, Math.Max(0, Math.Min(at, source.Text.Length) - d.Span.End)) < 0));
 
             // A syntax error that shares its place with a more specific error says less: ->length is "use ->count()",
             // not also "methods are called with parentheses".

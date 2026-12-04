@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 4:13: Expected an expression after '=>'.
+// expect run: Syntax: Expected an expression after '=>'.
+
+$f = fn(x) =>
+echo $f

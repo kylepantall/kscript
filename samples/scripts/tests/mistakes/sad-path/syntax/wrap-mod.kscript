@@ -1,0 +1,6 @@
+// expect check: warning KS6021 at 6:6: Write $hour %% 24: %% wraps round like a clock, so adding 24 first isn't needed.
+// expect fix: Use %%
+// expect run: ok
+
+$hour = 25
+echo ($hour + 24) % 24

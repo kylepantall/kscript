@@ -46,13 +46,17 @@ namespace KScript.LanguageServer
                 .Select(d =>
                 {
                     LinePosition at = source.GetPosition(d.Span.Start);
+                    LinePosition end = source.GetPosition(d.Span.End);
                     return new Dictionary<string, object>
                     {
                         ["line"] = (double)(at.Line + 1),
                         ["column"] = (double)(at.Character + 1),
+                        ["end_line"] = (double)(end.Line + 1),
+                        ["end_column"] = (double)(end.Character + 1),
                         ["severity"] = d.Severity.ToString().ToLowerInvariant(),
                         ["code"] = d.Code,
                         ["message"] = (string)d.Message,
+                        ["fixes"] = d.Fixes.Select(f => (object)f.Title).ToList(),
                     };
                 }).ToList();
         }

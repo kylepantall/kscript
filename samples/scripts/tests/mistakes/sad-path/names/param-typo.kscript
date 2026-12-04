@@ -1,0 +1,8 @@
+// expect check: warning KS6004 at 7:11: The parameter $number is never used.
+// expect fix: Rename to _number (unused on purpose)
+// expect check: error KS4001 at 7:28: $numbr is not defined. Did you mean $number?
+// expect fix: Change to $number
+// expect run: Name: $numbr is not defined. Did you mean $number?
+
+fn double(number: int) => $numbr * 2
+echo @double(2)

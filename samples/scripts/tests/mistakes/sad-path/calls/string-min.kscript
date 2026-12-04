@@ -1,0 +1,8 @@
+// expect check: error KS5012 at 7:18: This doesn't fit string(min: 3): it must be at least 3 characters.
+// expect run: Shape: The data doesn't fit Post (1 problem):
+
+type Post {
+  title: string(min: 3)
+}
+$p = Post(title: 'a')
+echo $p

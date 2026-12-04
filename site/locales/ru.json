@@ -13,7 +13,8 @@
     "docs": "Доки",
     "download": "Скачать",
     "releases": "Релизы",
-    "install": "Установить"
+    "install": "Установить",
+    "menu": "Меню"
   },
   "footer": {
     "label": "Подвал",

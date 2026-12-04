@@ -1,0 +1,8 @@
+// expect check: error KS5012 at 7:17: This doesn't fit int(min: 0, max: 150): it must be at most 150.
+// expect run: Shape: The data doesn't fit Age (1 problem):
+
+type Age {
+  years: int(min: 0, max: 150)
+}
+$a = Age(years: 200)
+echo $a

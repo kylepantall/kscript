@@ -1,0 +1,16 @@
+// expect check: warning KS6008 at 12:6: This file already declares Summary. Give each type its own file: move the type NoteSummary to types/note-summary.kscript and import it where it is used.
+// expect fix: Move NoteSummary to types/note-summary.kscript
+// expect check: error KS3006 at 14:3: NoteSummary must match the signature fn label(prefix: string): string to extend Summary.
+// expect check: warning KS6002 at 14:6: The function label is never called.
+// expect fix: Remove the function label
+// expect fix: Rename to _label (unused on purpose)
+// expect run: Type: NoteSummary must match the signature fn label(prefix: string): string to extend Summary.
+
+type Summary {
+  fn label(prefix: string): string;
+}
+type NoteSummary extends Summary {
+  title: string
+  fn label(prefix: int): string => .title
+}
+echo NoteSummary(title: 'a')

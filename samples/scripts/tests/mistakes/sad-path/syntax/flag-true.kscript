@@ -1,0 +1,6 @@
+// expect check: warning KS6024 at 6:24: 'least' is a yes/no option, so write it as a flag: least. A flag on its own means true, and not in front means false.
+// expect fix: Write least
+// expect run: ok
+
+$rolls = [4, 6]
+echo $rolls->common(1, least: true)

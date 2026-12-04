@@ -80,6 +80,7 @@ namespace KScript.Language.Analysis
             if (region?.Parse?.Root != null)
             {
                 shape = Infer(region.Parse.Root, region);
+                if (declaredType != null && nameAttr?.Value != null) ReportKindForType(nameAttr.Value.Value.Trim(), region.Parse.Root, shape, declaredType, region);
             }
 
             foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value"))
@@ -105,6 +106,7 @@ namespace KScript.Language.Analysis
             {
                 bool isConst = e.Name == "const" || IsYes(e.GetAttributeValue("const"));
                 Symbol declared = DeclareFromAttribute(e, "name", scope, e.Span.End, isConst ? SymbolKind.Constant : SymbolKind.Variable, shape);
+                if (declared != null && type != null) declared.DeclaredType = type;
                 if (declared != null && region?.Parse?.Root is LambdaNode lambda)
                 {
                     declared.Description = "fn(" + string.Join(", ", lambda.Parameters.Select(p => p.Name)) + ")";

@@ -51,6 +51,9 @@ namespace KScript.Runtime
     /// </summary>
     internal static class Extensions
     {
+        /// <summary>What a statement in an extend block is, as its message names it: <c>$x = 1</c> is a statement, <c>echo</c> is echo.</summary>
+        internal static string Holding(string element) => element is "do" or "let" ? "other statements such as $x = 1" : element;
+
         /// <summary>The built-in types an extend block can name. Packages' own types (file, response, ...) work too.</summary>
         public static IEnumerable<string> BuiltInTypes =>
             KScript.Metadata.BasicTypes.All.Select(t => t.ExtendsAs).Where(r => r != null).Distinct().Concat(KScript.Metadata.NativeTypes.Names);
@@ -90,7 +93,7 @@ namespace KScript.Runtime
                 if (node is not MarkupElement e) continue;
                 if (e.Name != "fn")
                 {
-                    throw Located(run, e, code ? $"extend {type} {{ }} holds fn methods only, not {e.Name}." : $"<extend> holds <fn> elements only, not <{e.Name}>.");
+                    throw Located(run, e, code ? $"extend {type} {{ }} holds fn methods only, not {Holding(e.Name)}." : $"<extend> holds <fn> elements only, not <{e.Name}>.");
                 }
 
                 string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');

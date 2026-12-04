@@ -1,0 +1,9 @@
+// expect check: error KS6012 at 7:17: Join error types with |: catch NotFound | Conflict as e.
+// expect fix: Change to |
+// expect run: Syntax: Join error types with |: catch NotFound | Conflict as e.
+
+try {
+  throw NotFound "x"
+} catch NotFound, Conflict {
+  echo 'x'
+}

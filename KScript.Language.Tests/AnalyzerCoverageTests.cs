@@ -84,7 +84,7 @@ namespace KScript.Language.Tests
         [InlineData("<echo>{ char_of(65) }</echo>", DiagnosticCodes.UnknownCommand, "Commands start with @: @char_of(...).")]
         [InlineData("<echo>{ nothing('a') }</echo>", DiagnosticCodes.UnknownCommand, "Unknown function 'nothing'.")]
         [InlineData("<echo>{ 1 |> 2 }</echo>", DiagnosticCodes.ExpressionSyntax, "A pipe needs a method, function, command or lambda on its right")]
-        [InlineData("<try><do>@char_of(1)</do><catch as=\"e\"><echo>{$e.nope}</echo></catch></try>", DiagnosticCodes.UnknownMethod, "An error has no field 'nope'.")]
+        [InlineData("<try><do>@char_of(1)</do><catch as=\"e\"><echo>{$e.nope}</echo></catch></try>", DiagnosticCodes.UnknownField, "An error has no field 'nope'.")]
         [InlineData("<const name=\"c\" value=\"1\" /><let name=\"c\" value=\"2\" />", DiagnosticCodes.AssignConst, "$c is a constant and is already declared.")]
         [InlineData("<set name=\"1x\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "'1x' isn't a valid name.")]
         [InlineData("<fn name=\"f\" params=\"1a\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "'1a' isn't a valid parameter.")]
@@ -145,7 +145,7 @@ namespace KScript.Language.Tests
         [InlineData("<include path=\"{$x}.html\" />", null, null)]
         [InlineData("<p hidden>x</p>", null, null)]
         [InlineData("<live id='x'><span @live-action('save')></span></live>", DiagnosticCodes.MissingAttribute, "needs an on-action handler")]
-        [InlineData("<p>{ $request.nope }</p>", DiagnosticCodes.UnknownMethod, "$request has no field 'nope'.")]
+        [InlineData("<p>{ $request.nope }</p>", DiagnosticCodes.UnknownField, "$request has no field 'nope'.")]
         public void Pages(string body, string code, string fragment)
         {
             DocumentAnalysis a = Check(body, "page.html");

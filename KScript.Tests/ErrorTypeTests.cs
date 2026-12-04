@@ -56,7 +56,7 @@ public class ErrorTypeTests
     }
 
     [Theory]
-    [InlineData("throw if", "test")]
+    [InlineData("throw if", "condition")]
     [InlineData("throw if true { type: 'Network' message: 'x' }", "to close the map")]
     public void MalformedConditionalThrowsHaveSyntaxErrors(string source, string message)
     {
