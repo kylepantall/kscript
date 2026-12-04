@@ -72,7 +72,7 @@ type {{ pascal }}{{ component_suffix }} extends Component {
 {{/each}}
 {{#unless record_input}}
 {{#unless props}}
-    echo "{{ title }}"
+    echo '{{ title }}'
 {{/unless}}
 {{/unless}}
     slot
