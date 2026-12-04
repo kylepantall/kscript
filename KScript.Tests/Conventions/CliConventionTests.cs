@@ -133,7 +133,9 @@ public sealed class CliConventionTests : IDisposable
             Assert.True(c != null, $"CliFlags.RetiredFlags names the command '{command}', which CliReference doesn't have.");
             Assert.DoesNotContain(c.Options, o => o.Name.Split(' ', ',')[0] == flag);
             Assert.DoesNotContain(flag + " ", c.Usage + " ");
-            Assert.Contains(c.Options, o => o.Name.StartsWith(now.Split(' ')[0], StringComparison.Ordinal));
+            // The new spelling is an option of the same command, or another command ("kscript version use <version>").
+            if (now.StartsWith("kscript ", StringComparison.Ordinal)) Assert.NotNull(CliReference.Find(now.Split(' ')[1]));
+            else Assert.Contains(c.Options, o => o.Name.StartsWith(now.Split(' ')[0], StringComparison.Ordinal));
         }
     }
 
@@ -147,6 +149,7 @@ public sealed class CliConventionTests : IDisposable
     [InlineData(new[] { "make", "test", "cart", "--format", "xml" }, "--syntax kscript|xml")]
     [InlineData(new[] { "docs", "--format", "xml" }, "--syntax kscript|xml")]
     [InlineData(new[] { "convert", "a.kscript", "--to", "xml" }, "--syntax kscript|xml")]
+    [InlineData(new[] { "update", "--version", "v0.50.0" }, "kscript version use <version>")]
     public void An_old_flag_is_an_error_that_names_the_new_one(string[] args, string now)
     {
         var (code, output, err) = Kscript(args);

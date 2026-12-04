@@ -45,4 +45,55 @@ internal static class JsonConfigEdit
         }
         throw new InvalidOperationException();
     }
+    /// <summary>
+    /// Takes a top-level property out of a JSONC object, with its comma, leaving comments and everything else as it
+    /// was. The text is returned unchanged when the property isn't there.
+    /// </summary>
+    internal static string RemoveProperty(string json, string name)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(json);
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        reader.Read();
+        if (reader.TokenType != JsonTokenType.StartObject) return json;
+        int previousEnd = (int)reader.BytesConsumed;
+        reader.Read();
+        while (reader.TokenType == JsonTokenType.PropertyName)
+        {
+            bool found = reader.ValueTextEquals(name);
+            int start = (int)reader.TokenStartIndex;
+            reader.Read();
+            reader.Skip();
+            int end = (int)reader.BytesConsumed;
+            if (found)
+            {
+                // Take the comma after the value, or else the one before the property (it was the last one).
+                int after = end;
+                while (after < bytes.Length && (bytes[after] == ' ' || bytes[after] == '\t')) after++;
+                bool commaBefore = false;
+                if (after < bytes.Length && bytes[after] == ',') end = after + 1;
+                else
+                {
+                    int before = start - 1;
+                    while (before > previousEnd && char.IsWhiteSpace((char)bytes[before])) before--;
+                    if (bytes[before] == ',') { start = before; commaBefore = true; }
+                }
+                // The spaces after it go too, so { "a": 1, "b": 2 } loses "a" and leaves { "b": 2 }.
+                if (!commaBefore) while (end < bytes.Length && (bytes[end] == ' ' || bytes[end] == '\t')) end++;
+                // Take the rest of the line too when the property was on a line of its own.
+                int lineStart = start;
+                while (lineStart > 0 && (bytes[lineStart - 1] == ' ' || bytes[lineStart - 1] == '\t')) lineStart--;
+                int lineEnd = end;
+                while (lineEnd < bytes.Length && (bytes[lineEnd] == ' ' || bytes[lineEnd] == '\t')) lineEnd++;
+                if ((lineStart == 0 || bytes[lineStart - 1] == '\n') && lineEnd < bytes.Length && (bytes[lineEnd] == '\n' || bytes[lineEnd] == '\r'))
+                {
+                    start = lineStart;
+                    end = lineEnd + (bytes[lineEnd] == '\r' && lineEnd + 1 < bytes.Length && bytes[lineEnd + 1] == '\n' ? 2 : 1);
+                }
+                return Encoding.UTF8.GetString(bytes, 0, start) + Encoding.UTF8.GetString(bytes, end, bytes.Length - end);
+            }
+            previousEnd = end;
+            reader.Read();
+        }
+        return json;
+    }
 }
