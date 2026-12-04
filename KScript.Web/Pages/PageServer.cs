@@ -448,6 +448,31 @@ namespace KScript.Pages
         }
 
         /// <summary>Handles one request. Separate from Kestrel so it can be tested directly.</summary>
+        /// <summary>
+        /// A file as it is, with Last-Modified and an ETag from its size and time, so a browser asks
+        /// "has it changed?" and gets 304 Not Modified with no body when it hasn't.
+        /// </summary>
+        internal static PageResult StaticFile(HttpRequest request, string full, string contentType)
+        {
+            var info = new FileInfo(full);
+            DateTimeOffset modified = new DateTimeOffset(info.LastWriteTimeUtc.Ticks - info.LastWriteTimeUtc.Ticks % TimeSpan.TicksPerSecond, TimeSpan.Zero);
+            string tag = $"\"{info.Length:x}-{modified.ToUnixTimeSeconds():x}\"";
+            var result = new PageResult { ContentType = contentType, FilePath = full };
+            result.Headers["Last-Modified"] = modified.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            result.Headers["ETag"] = tag;
+            string match = request.Headers.IfNoneMatch.ToString();
+            bool unchanged = match.Length > 0
+                ? match.Split(',').Any(t => t.Trim() == "*" || t.Trim().TrimStart('W', '/') == tag)
+                : DateTimeOffset.TryParse(request.Headers.IfModifiedSince.ToString(), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out DateTimeOffset since) && modified <= since;
+            if (unchanged && (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)))
+            {
+                result.Status = 304;
+                result.FilePath = null;
+            }
+            return result;
+        }
+
         public static async Task<PageResult> HandleAsync(PageSite site, HttpRequest request, FileExtensionContentTypeProvider types = null)
         {
             types ??= new FileExtensionContentTypeProvider();
@@ -479,7 +504,7 @@ namespace KScript.Pages
                 {
                     string full = Path.Combine(route.Folder ?? site.Root, route.File);
                     if (!types.TryGetContentType(full, out string contentType)) contentType = "application/octet-stream";
-                    return new PageResult { ContentType = contentType, FilePath = full };
+                    return StaticFile(request, full, contentType);
                 }
 
                 case PageRoute.RouteKind.Stylesheet:

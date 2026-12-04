@@ -234,6 +234,8 @@ Files and folders whose names start with `_` or `.`, and KScript sources (`.kscr
 
 Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
 
+Every file is sent with `Last-Modified` and an `ETag`, so a browser that already has it asks whether it changed and gets `304 Not Modified`, with no body, when it hasn't.
+
 ## The request
 
 `$request` holds the request a page is answering: `method`, `scheme`, `path`, `url`, `query`, `form`, `headers`, `cookies`, `params` and `body`. For `https://example.com/people?page=2`, `$request.scheme` is `https`, `$request.path` is `/people` and `$request.url` is `/people?page=2`:

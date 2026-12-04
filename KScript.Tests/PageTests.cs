@@ -535,6 +535,30 @@ public class PageSiteTests
     }
 
     [Fact]
+    public async Task A_file_that_has_not_changed_is_answered_with_304()
+    {
+        using var site = new TempSite(("site/index.html", ""), ("site/logo.png", "png"));
+        var pages = new PageSite(Path.Combine(site.Root, "site"));
+        async Task<PageResult> Get(string header = null, string value = null)
+        {
+            var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            http.Request.Method = "GET";
+            http.Request.Path = "/logo.png";
+            if (header != null) http.Request.Headers[header] = value;
+            return await PageServer.HandleAsync(pages, http.Request);
+        }
+
+        PageResult first = await Get();
+        Assert.Equal(200, first.Status);
+        string tag = first.Headers["ETag"];
+        Assert.NotNull(first.Headers["Last-Modified"]);
+        Assert.Equal(304, (await Get("If-None-Match", tag)).Status);
+        Assert.Null((await Get("If-None-Match", tag)).FilePath);
+        Assert.Equal(304, (await Get("If-Modified-Since", first.Headers["Last-Modified"])).Status);
+        Assert.Equal(200, (await Get("If-None-Match", "\"other\"")).Status);
+    }
+
+    [Fact]
     public void Routing_maps_urls_to_files()
     {
         using var site = new TempSite(
