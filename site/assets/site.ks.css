@@ -453,8 +453,8 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .m-web .item-web .item-sig, .m-app .item-app .item-sig, .m-term .item-term .item-sig, .m-doc .item-doc .item-sig { opacity: 0; }
 .morph-side { display: grid; grid-template-rows: 1fr auto; gap: 18px; }
 /* The card itself, larger, with no panel behind it. */
-.morph-stage { position: relative; min-height: 520px; display: grid; place-items: center; }
-.morph-stage .frame { zoom: 1.2; }
+.morph-stage { position: relative; min-height: 520px; display: flex; align-items: center; justify-content: center; }
+.morph .morph-stage .frame { zoom: 1.2; max-width: calc(100% - 28px); }
 .morph-calls { margin: 0; padding: 14px 18px; border-radius: 16px; background: rgba(4, 8, 24, 0.45); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.6; display: grid; color: {$palette.code.ink}; }
 .morph-calls .call { grid-area: 1 / 1; opacity: 0; transition: opacity 0.35s; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-web .call-web, .m-app .call-app, .m-term .call-term, .m-doc .call-doc { opacity: 1; }
