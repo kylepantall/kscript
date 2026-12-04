@@ -535,13 +535,27 @@ namespace KScript.Language.Analysis
             return System.IO.Path.GetFullPath(System.IO.Path.Combine(Kind == DocumentKind.Script ? directory : SiteRoot(), trimmed));
         }
 
+        /// <summary>
+        /// Where an &lt;import path&gt; points, the way pages load it: from the importing file's folder, or from the site
+        /// folder when it starts with /. A component in _components/ imports ../lib/x.kscript.
+        /// </summary>
+        private string ResolveImportPath(string relative)
+        {
+            if (Kind == DocumentKind.Script || string.IsNullOrWhiteSpace(relative) || directory == null || relative.Contains('{') || relative.Contains('\0'))
+            {
+                return ResolvePath(relative);
+            }
+            string trimmed = relative.Trim();
+            return trimmed.StartsWith('/') ? ResolvePath(trimmed) : System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, trimmed));
+        }
+
         private string siteRoot;
 
         private string SiteRoot() => siteRoot ??= TemplateContracts.SiteRoot(files, directory);
 
         private void CheckPath(string relative, TextSpan span, string kind)
         {
-            string full = ResolvePath(relative);
+            string full = kind == "import" ? ResolveImportPath(relative) : ResolvePath(relative);
             if (full == null)
             {
                 return;

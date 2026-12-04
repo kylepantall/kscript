@@ -73,7 +73,7 @@ namespace KScript.Language.Analysis
             }
             foreach (MarkupElement import in result.Markup.DescendantElements().Where(x => IsKScriptElementName(x, "import") && x.GetAttribute("path") != null))
             {
-                AddExternalExtensions(ResolvePath(import.GetAttributeValue("path")?.Trim()), visited, project: false);
+                AddExternalExtensions(ResolveImportPath(import.GetAttributeValue("path")?.Trim()), visited, project: false);
             }
             List<string> projectFiles = ProjectExtensionFiles();
             projectExtensionFile = result.Path != null && projectFiles.Contains(System.IO.Path.GetFullPath(result.Path), StringComparer.Ordinal);

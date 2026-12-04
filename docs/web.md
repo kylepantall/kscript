@@ -222,6 +222,8 @@ pre .hl-com { color: #7f93bc; font-style: italic; }
 <respond status="404" />
 ```
 
+An attribute named `header-` and a header's name sends that header, such as `header-set-cookie="theme=dark; Path=/"` or `header-cache-control="no-store"`.
+
 A status is from 100 to 999, and header values are plain ASCII without line breaks. Anything else is an error page that says which value was wrong, so a visitor's text put in a header can't add a header of its own. A redirect to an address with other characters, such as `/café`, is sent percent-encoded.
 
 ## Routing
