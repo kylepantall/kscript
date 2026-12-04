@@ -258,6 +258,21 @@
                 }
               ]
             },
+            "sign_in_with": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Signs people in with another site's account (OpenID Connect, the code flow with PKCE): @openid_start, @openid_finish, @openid_logout_url and @openid_notice.",
+              "required": ["issuer", "client_id", "redirect_uri"],
+              "properties": {
+                "issuer": { "type": "string", "format": "uri", "description": "The provider's https address (http only for localhost)." },
+                "client_id": { "type": "string", "description": "The id the provider knows this app by." },
+                "secret_env": { "type": "string", "default": "OIDC_CLIENT_SECRET", "description": "The environment variable holding the app's client secret." },
+                "redirect_uri": { "type": "string", "format": "uri", "description": "This app's callback address, exactly as the provider has it." },
+                "logout_redirect_uri": { "type": "string", "format": "uri", "description": "Where the provider sends people after signing out there." },
+                "scopes": { "type": "array", "items": { "type": "string" }, "default": ["profile"], "description": "The scopes asked for beyond openid." },
+                "lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long someone has to finish signing in at the provider." }
+              }
+            },
             "reset_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long a password reset token works." },
             "guest_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long a browser keeps its @guest() id." },
             "guest_cookie": { "type": "string", "default": "ks_guest", "description": "The guest id cookie's name." },
