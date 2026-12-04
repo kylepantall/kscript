@@ -13,7 +13,8 @@
     "docs": "Docs",
     "download": "Télécharger",
     "releases": "Versions",
-    "install": "Installer"
+    "install": "Installer",
+    "menu": "Menu"
   },
   "footer": {
     "label": "Pied de page",
