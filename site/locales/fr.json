@@ -152,7 +152,10 @@
       "book": "Recettes",
       "step_1": "Fouetter farine, œufs et lait",
       "step_2": "Laisser reposer la pâte 10 minutes",
-      "step_3": "Cuire dans une poêle chaude beurrée"
+      "step_3": "Cuire dans une poêle chaude beurrée",
+      "run": "Exécuter",
+      "component": "composant",
+      "type": "type"
     }
   },
   "download": {

@@ -152,7 +152,10 @@
       "book": "Receitas",
       "step_1": "Bata farinha, ovos e leite",
       "step_2": "Deixe a massa descansar por 10 minutos",
-      "step_3": "Frite numa frigideira quente com manteiga"
+      "step_3": "Frite numa frigideira quente com manteiga",
+      "run": "Executar",
+      "component": "componente",
+      "type": "tipo"
     }
   },
   "download": {

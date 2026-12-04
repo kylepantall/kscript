@@ -152,7 +152,10 @@
       "book": "Recipes",
       "step_1": "Whisk flour, eggs and milk",
       "step_2": "Rest the batter for 10 minutes",
-      "step_3": "Fry in a hot buttered pan"
+      "step_3": "Fry in a hot buttered pan",
+      "run": "Run",
+      "component": "component",
+      "type": "type"
     }
   },
   "download": {

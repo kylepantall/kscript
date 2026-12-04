@@ -34,27 +34,70 @@ type EverySurface extends Component {
         ($starts[$n]..=$starts[$n] + $part->lines()->count() - 1))
     // The list keeps room for the longest render, so nothing below it moves.
     $longest = $parts->map(->lines()->count())->max()
-    // How each place draws the card: a tag on a page, a statement elsewhere.
-    $calls = @read_text('_examples/recipe-card-calls.txt')
-      ->trim(end)
-      ->lines()
-      ->map(fn(line, n) => $line->highlight(lang: $n == 0 ? 'html' : 'kscript'))
+    // How each place draws the card, typed out in the editor one line at a
+    // time: a tag on a page, a statement elsewhere. Typing stops for a moment
+    // after the first four letters of the component's name, while the
+    // suggestion popup offers it; then the cursor clicks Run.
+    $per_char = 26
+    $pause = 600
+    $calls = []
+    $typed = []
+    for n, block in @read_text('_examples/recipe-card-calls.txt')->blocks() {
+      $at = 250
+      $lines = []
+      $popup = null
+      for row, line in $block->trim(end)->lines() {
+        $name = $line->index_of($n == 0 ? 'recipe-card' : 'RecipeCard')
+        $split = $popup == null and $name >= 0 ? $name + 4 : $line->count()
+        $resume = $at + $split * $per_char + ($split < $line->count() ? $pause : 0)
+        if $split < $line->count() {
+          $popup = { row: $row, column: $split, at: $at + $split * $per_char }
+        }
+        $lines = $lines->push({
+          code: $line->highlight(lang: $n == 0 ? 'html' : 'kscript'),
+          chars: $line->count(),
+          split: $split,
+          at: $at,
+          rest: [$line->count() - $split, 1]->max(),
+          resume: $resume,
+          end: $resume + ($line->count() - $split) * $per_char
+        })
+        $at = $resume + ($line->count() - $split) * $per_char
+      }
+      $calls = $calls->push({
+        lines: $lines,
+        popup: $popup,
+        name: $n == 0 ? 'recipe-card' : 'RecipeCard'
+      })
+      $typed = $typed->push($at)
+    }
     $steps = [
       @t('home.surfaces.step_1'),
       @t('home.surfaces.step_2'),
       @t('home.surfaces.step_3')
     ]
     return ```html
-    <div class="morph m-{$surface}">
+    <div
+      class="morph m-{$surface}"
+      style="--typed: {$typed[$surfaces->index_of($surface)]}ms">
       <div class="morph-grid">
         <div class="morph-list" style="--hmax: {$longest}">
           <span
             @if($auto)
             @on-tick(set: $surface, to: $surfaces[($surfaces->index_of($surface) + 1) % 4])
-            every="4s"
+            every="7s"
             hidden></span>
           <div class="morph-top">
-            <button type="button" class="tab tab-play" @on-click(toggle: $auto)>{$auto ? @t('home.surfaces.pause') : @t('home.surfaces.play')}</button>
+            <button type="button" class="tab tab-play" @on-click(toggle: $auto)>
+              <svg @if($auto) viewBox="0 0 16 16" aria-hidden="true"><rect
+                x="3"
+                y="2"
+                width="3.5"
+                height="12"
+                rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" /></svg>
+              <svg @if(not $auto) viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.6v10.8a1 1 0 0 0 1.5.86l9-5.4a1 1 0 0 0 0-1.72l-9-5.4A1 1 0 0 0 4 2.6z" /></svg>
+              <span>{$auto ? @t('home.surfaces.pause') : @t('home.surfaces.play')}</span>
+            </button>
           </div>
           <div role="tablist" aria-label="{@t('home.surfaces.tabs')}">
             <div
@@ -121,7 +164,33 @@ type EverySurface extends Component {
               </div>
             </div>
           </div>
-          <pre class="morph-calls"><code @each($calls, as: call, at: n) class="call call-{$surfaces[$n]}">{! $call }</code></pre>
+          <div class="run">
+            <div
+              @each($calls, as: call, at: n)
+              class="call call-{$surfaces[$n]}"
+              style="--typed: {$typed[$n]}ms">
+              <div class="run-bar">
+                <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="run-file">main.kscript</span>
+                <span class="run-btn" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 2.6v10.8a1 1 0 0 0 1.5.86l9-5.4a1 1 0 0 0 0-1.72l-9-5.4A1 1 0 0 0 4 2.6z" /></svg>{@t('home.surfaces.run')}</span>
+              </div>
+              <div class="run-editor">
+                <code
+                  @each($call.lines, as: line)
+                  class="ln"
+                  style="--chars: {$line.chars}; --split: {$line.split}; --rest: {$line.rest}; --at: {$line.at}ms; --resume: {$line.resume}ms; --end: {$line.end}ms">{! $line.code }</code>
+                <span
+                  class="pop"
+                  aria-hidden="true"
+                  style="--row: {$call.popup.row}; --column: {$call.popup.column}; --at: {$call.popup.at}ms">
+                  <span class="pop-item"><b>{$call.name->slice(start: 0, end: 4)}</b>{$call.name->slice(start: 4)}<small>{@t('home.surfaces.component')}</small></span>
+                  <span @if($n > 0) class="pop-item"><b>Reci</b>pe<small>{@t('home.surfaces.type')}</small></span>
+                </span>
+                <span class="ring" aria-hidden="true"></span>
+                <svg class="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.6L9.6 19z" /></svg>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -152,7 +152,10 @@
       "book": "Rezepte",
       "step_1": "Mehl, Eier und Milch verquirlen",
       "step_2": "Den Teig 10 Minuten ruhen lassen",
-      "step_3": "In einer heißen, gebutterten Pfanne backen"
+      "step_3": "In einer heißen, gebutterten Pfanne backen",
+      "run": "Ausführen",
+      "component": "Komponente",
+      "type": "Typ"
     }
   },
   "download": {

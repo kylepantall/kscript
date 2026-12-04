@@ -152,7 +152,10 @@
       "book": "Recetas",
       "step_1": "Bate harina, huevos y leche",
       "step_2": "Deja reposar la masa 10 minutos",
-      "step_3": "Fríe en una sartén caliente con mantequilla"
+      "step_3": "Fríe en una sartén caliente con mantequilla",
+      "run": "Ejecutar",
+      "component": "componente",
+      "type": "tipo"
     }
   },
   "download": {
