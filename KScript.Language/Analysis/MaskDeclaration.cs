@@ -24,7 +24,7 @@ namespace KScript.Language.Analysis
         /// What a character matches, as hovers and colours tell it apart: itself (not in symbols), a value, a regex, a
         /// fn, any (not part of the shape), or null (the retired spelling of any).
         /// </summary>
-        public enum Meaning { Self, Value, Regex, Test, Anything, Null }
+        public enum Meaning { Self, Value, Regex, Test, Anything, Null, Same }
 
         /// <summary>One character of the layout, where it's written.</summary>
         public sealed record Cell(string Symbol, TextSpan Span, int Layer, int Row, int Column);
@@ -64,6 +64,9 @@ namespace KScript.Language.Analysis
         /// <summary>Where the layout's value is written.</summary>
         public TextSpan LayoutSpan { get; private init; }
 
+        /// <summary>The layout's regex as written (/[roygbv]+/) when the layout is a regex, which reads cells along a row; else null.</summary>
+        public string LayoutRegex { get; private init; }
+
         /// <summary>The first place the layout uses <paramref name="symbol"/>, or null.</summary>
         public Cell FirstCell(string symbol) => Cells.FirstOrDefault(c => c.Symbol == symbol);
 
@@ -81,10 +84,14 @@ namespace KScript.Language.Analysis
             MarkupElement layoutField = Field(MaskContract.Layout);
             MarkupElement symbolsField = Field(MaskContract.Symbols);
             (List<Cell> cells, List<Layer> layers, TextSpan layoutSpan) = (new List<Cell>(), new List<Layer>(), default);
+            string layoutRegex = null;
             if (layoutField?.GetAttribute("default") is { Value: not null } layout)
             {
                 layoutSpan = Trimmed(layout.Value);
-                (cells, layers) = CellsOf(layout.Value);
+                if (ExpressionParser.ParseExpression(layout.ValueText) is { Success: true, Root: LiteralNode { Kind: LiteralKind.Regex } })
+                    layoutRegex = layout.ValueText.Trim();
+                else
+                    (cells, layers) = CellsOf(layout.Value);
             }
 
             List<Symbol> list = null;
@@ -119,6 +126,7 @@ namespace KScript.Language.Analysis
                 Symbols = symbols,
                 SymbolsBraces = braces,
                 LayoutSpan = layoutSpan,
+                LayoutRegex = layoutRegex,
             };
         }
 
@@ -128,6 +136,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         public string Picture()
         {
+            if (LayoutRegex != null) return $"```kscript-code\n{LayoutRegex}\n```\nA regex: it reads cells along a row, any length.";
             if (Cells.Count == 0) return null;
             var lines = new List<string>();
             foreach (IGrouping<int, Cell> layer in Cells.GroupBy(c => c.Layer).OrderBy(g => g.Key))
@@ -162,6 +171,9 @@ namespace KScript.Language.Analysis
                 Meaning.Anything or Meaning.Null => $"'{symbol}' is any: not part of the shape. The cell can hold anything, and can hang over the edge.",
                 Meaning.Regex => $"'{symbol}' matches a cell whose text fits `{s.Written}`.",
                 Meaning.Test => $"'{symbol}' matches a cell when `{s.Written}` gives true for it.",
+                Meaning.Same => s.Written == MaskContract.Same
+                    ? $"'{symbol}' is same: every '{symbol}' cell holds one value, and another same character holds a different one."
+                    : $"'{symbol}' is `{s.Written}`: every '{symbol}' cell holds one value that fits it, and another same character holds a different one.",
                 _ => $"'{symbol}' matches a cell holding `{s.Written}`.",
             };
         }
@@ -170,6 +182,8 @@ namespace KScript.Language.Analysis
         {
             LiteralNode { Kind: LiteralKind.Null } => Meaning.Null,
             IdentifierNode { Name: MaskContract.Any } => Meaning.Anything,
+            IdentifierNode { Name: MaskContract.Same } => Meaning.Same,
+            CallNode { Callee: IdentifierNode { Name: MaskContract.Same } } => Meaning.Same,
             LiteralNode { Kind: LiteralKind.Regex } => Meaning.Regex,
             LambdaNode => Meaning.Test,
             _ => Meaning.Value,

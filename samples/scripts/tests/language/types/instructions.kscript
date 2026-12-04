@@ -1,0 +1,4 @@
+/// A printer's instructions: one or more colours, read along a row.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}

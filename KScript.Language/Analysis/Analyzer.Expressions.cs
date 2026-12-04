@@ -120,6 +120,7 @@ namespace KScript.Language.Analysis
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
+                    CheckMaskForRegex(m, receiver, region);
                     CheckPrivate(receiver, m.Name, method: true, region.Source.ToSource(m.NameSpan), region);
                     if (m.Name == "sql" && receiver.Type == KType.Database)
                     {
@@ -584,7 +585,7 @@ namespace KScript.Language.Analysis
 
             TextSpan span = region.Source.ToSource(id.Span);
             // any in a mask's symbols ({ '.': any }) is the word for a cell that isn't part of the shape.
-            if (id.Name == MaskContract.Any && maskAnySpans.Contains(span)) return;
+            if (id.Name is MaskContract.Any or MaskContract.Same && maskAnySpans.Contains(span)) return;
             Symbol symbol = scope.Lookup(id.Name, span.Start);
             if (symbol == null && allowPattern && TryPatternLiteral(id, region, scope)) return;
             List<QuickFix> fixes = new List<QuickFix>();
@@ -814,6 +815,8 @@ namespace KScript.Language.Analysis
                 case IdentifierNode id:
                 {
                     TextSpan span = region.Source.ToSource(id.Span);
+                    // same(/[a-z]/) in a mask's symbols.
+                    if (id.Name == MaskContract.Same && maskAnySpans.Contains(span)) return;
                     Symbol fn = scope.Lookup(id.Name, span.Start, includeMethods: true);
                     if (piped)
                     {
