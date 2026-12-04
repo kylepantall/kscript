@@ -119,22 +119,22 @@ namespace KScript.Language.Tests
         [Fact]
         public void IfChainsBecomeSiblings()
         {
-            Assert.Equal("kscript { if(test: $a) { echo \"a\" }; elif(test: $b) { echo \"b\" }; elif(test: $c) { echo \"c\" }; else { echo \"d\" } }",
-                Shape(Root("if $a {\n  echo \"a\"\n} elif $b {\n  echo \"b\"\n}\nelif $c { echo \"c\" } else {\n  echo \"d\"\n}")));
+            Assert.Equal("kscript { if(test: $a) { echo(value: 'a') }; elif(test: $b) { echo(value: 'b') }; elif(test: $c) { echo(value: 'c') }; else { echo(value: 'd') } }",
+                Shape(Root("if $a {\n  echo 'a'\n} elif $b {\n  echo 'b'\n}\nelif $c { echo 'c' } else {\n  echo 'd'\n}")));
         }
 
         [Fact]
         public void CatchAndFinallyGoInsideTry()
         {
-            Assert.Equal("kscript { try { do \"@risky()\"; catch(as: err, when: $err.type == 'X') { echo \"x\" }; catch { echo \"other\" }; finally { echo \"done\" } } }",
-                Shape(Root("try {\n  @risky()\n} catch err when $err.type == 'X' {\n  echo \"x\"\n} catch {\n  echo \"other\"\n} finally {\n  echo \"done\"\n}")));
+            Assert.Equal("kscript { try { do \"@risky()\"; catch(as: err, when: $err.type == 'X') { echo(value: 'x') }; catch { echo(value: 'other') }; finally { echo(value: 'done') } } }",
+                Shape(Root("try {\n  @risky()\n} catch err when $err.type == 'X' {\n  echo 'x'\n} catch {\n  echo 'other'\n} finally {\n  echo 'done'\n}")));
         }
 
         [Fact]
         public void MatchCases()
         {
-            Assert.Equal("kscript { match(value: $c) { case(is: 1, 2) { echo \"low\" }; case(when: $c > 9) { echo \"high\" }; default { echo \"?\" } } }",
-                Shape(Root("match $c {\n  1, 2 => echo \"low\"\n  _ when $c > 9 => { echo \"high\" }\n  _ => echo \"?\"\n}")));
+            Assert.Equal("kscript { match(value: $c) { case(is: 1, 2) { echo(value: 'low') }; case(when: $c > 9) { echo(value: 'high') }; default { echo(value: '?') } } }",
+                Shape(Root("match $c {\n  1, 2 => echo 'low'\n  _ when $c > 9 => { echo 'high' }\n  _ => echo '?'\n}")));
         }
 
         [Theory]
@@ -199,7 +199,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void HeaderBraceOpensTheBlockButBracketsInsideDoNot()
         {
-            MarkupElement root = Root("if $m->has({ a: 1 }->keys()[0]) { echo \"yes\" }");
+            MarkupElement root = Root("if $m->has({ a: 1 }->keys()[0]) { echo 'yes' }");
             Assert.Equal("$m->has({ a: 1 }->keys()[0])", root.ChildElements.Single().GetAttributeValue("test"));
         }
 
@@ -254,7 +254,7 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
-        [InlineData("if $a { echo \"a\"", "KS1003")]
+        [InlineData("if $a { echo 'a'", "KS1003")]
         [InlineData("echo \"unclosed", "KS1001")]
         [InlineData("}", "KS1001")]
         [InlineData("else { }", "KS3007")]

@@ -66,7 +66,7 @@ namespace KScript.Language.Tests.Editor
         };
 
         public static IEnumerable<EditorScenario> All() =>
-            Declaring().Concat(Checks()).Concat(Hovers()).Concat(Completion()).Concat(Colours()).Concat(Using()).Concat(Parameters()).Concat(Forms()).Concat(Rows());
+            Declaring().Concat(Checks()).Concat(Hovers()).Concat(Completion()).Concat(Colours()).Concat(Using()).Concat(Parameters()).Concat(Forms()).Concat(Rows()).Concat(CookieCutters());
 
         /// <summary>
         /// Kyle's Tree in every indentation, gap and fence placement, with symbols left out, empty or saying any: none of
@@ -257,7 +257,7 @@ namespace KScript.Language.Tests.Editor
                 yield return At($"mask-use-list-offers-rest-{spacing}", masks + $"echo $orchard->shapes{open}[Tree, ‸]{close}\n",
                     Expect.All(Expect.ShowsOnly(" ", "Step"), Expect.CompletesNone("circle", "$orchard")));
                 yield return At($"mask-use-after-mask-{spacing}", masks + $"echo $orchard->shapes{open}Tree, ‸{close}\n",
-                    Expect.All(Expect.CompletesNone("Step", "Tree", "$orchard"), Expect.ShowsAfterTyping(" ", "rotated")));
+                    Expect.All(Expect.CompletesNone("Step", "Tree", "$orchard"), Expect.ShowsAfterTyping(" ", "rotated", "repeated", "blank:")));
                 yield return At($"mask-use-match-fields-{spacing}", Filled + Text + $"echo $orchard->shapes{open}Tree{close}->first().‸\n", Expect.ShowsAfterTyping(".", "kind", "points"));
             }
         }
@@ -285,10 +285,10 @@ namespace KScript.Language.Tests.Editor
             yield return At("mask-hint-quoted-keys", "$symbols = { '#': '#', '.': 1 }\necho $sym‸bols\n", Expect.Hovers("{ '#': string, '.': number }"));
         }
 
-        private const string MaskForm = "->shapes(mask: Mask | Mask[], rotated?: bool)";
-        private const string SquareForm = "->shapes(square | rectangle, of: any, rotated?: bool)";
-        private const string LineForm = "->shapes(line, of: any, size: number, rotated?: bool)";
-        private const string CircleForm = "->shapes(circle, of: any, radius: number, distance?: straight|steps|moves)";
+        private const string MaskForm = "->shapes(mask: Mask | Mask[], rotated?: bool, repeated?: bool, blank?: any)";
+        private const string SquareForm = "->shapes(square | rectangle, of: any, rotated?: bool, blank?: any)";
+        private const string LineForm = "->shapes(line, of: any, size: number, rotated?: bool, blank?: any)";
+        private const string CircleForm = "->shapes(circle, of: any, radius: number, distance?: straight|steps|moves, blank?: any)";
 
         /// <summary>The helper shows the four forms, with <paramref name="label"/> the one in front.</summary>
         private static EditorCheck ShowsForm(string label) => c =>
@@ -316,7 +316,9 @@ namespace KScript.Language.Tests.Editor
                 yield return At($"form-mask-list-{name}", Script(open + "[Tree], ‸" + close), Expect.All(ShowsForm(MaskForm), Expect.SignatureHighlights("rotated")));
                 yield return At($"form-mask-named-{name}", Script(open + "mask: Tree, ‸" + close), ShowsForm(MaskForm));
                 yield return At($"form-square-{name}", Script(open + "square, ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights(null)));
-                yield return At($"form-rectangle-{name}", Script(open + "rectangle, of: '#', ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights("rotated")));
+                // rotated and blank: are both left, so neither is the one a value here would fill.
+                yield return At($"form-rectangle-{name}", Script(open + "rectangle, of: '#', ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights(null)));
+                yield return At($"form-rectangle-blank-{name}", Script(open + "rectangle, of: '#', blank: '?', ‸" + close), Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights("rotated")));
                 yield return At($"form-line-{name}", Script(open + "line, of: '#', ‸" + close), ShowsForm(LineForm));
                 yield return At($"form-circle-{name}", Script(open + "circle, of: '#', ‸" + close), ShowsForm(CircleForm));
                 yield return At($"form-radius-first-{name}", Script(open + "radius: 2, ‸" + close), ShowsForm(CircleForm));
@@ -349,10 +351,10 @@ namespace KScript.Language.Tests.Editor
             foreach ((string colonName, string colon) in Colons)
             {
                 yield return At($"row-layout-value-{colonName}", $"type Tree extends Mask {{\n    layout{colon}‸\n}}\n", Expect.All(
-                    Expect.CompletesOnly("```text"), Expect.CompletesNone("$orchard", "Tree", "string")));
+                    Expect.CompletesFirst("```text"), Expect.Completes("/…/"), Expect.CompletesNone("$orchard", "Tree", "string")));
                 yield return At($"row-symbols-value-{colonName}", Layout + $"    symbols{colon}‸\n}}\n", Expect.CompletesOnly("{ }"));
                 yield return At($"row-symbol-value-{colonName}", Tree($"{{ '.'{colon}‸ }}"), Expect.All(
-                    Expect.CompletesFirst("any"), Expect.Completes("'…'", "/…/", "fn(cell) =>"), Expect.CompletesNone("$orchard", "true")));
+                    Expect.CompletesFirst("any"), Expect.Completes("same", "same(/…/)", "'…'", "/…/", "fn(cell) =>"), Expect.CompletesNone("$orchard", "true")));
             }
             yield return At("row-symbol-value-typed", Tree("{ '.': an‸ }"), Expect.ShowsOnly("n", "any"));
             foreach ((int at, string text) in Carets("{ '.': |a|n|y| }"))
@@ -378,6 +380,76 @@ namespace KScript.Language.Tests.Editor
                 yield return At($"row-flat-layer-field-{spacing}", masks + $"echo $orchard->shapes{open}Tree{close}->first().points->first().la‸yer\n",
                     Expect.ReportsError("layer"));
             }
+        }
+
+        private const string Instructions = "type Instructions extends Mask {\n    layout: /[roygbv]+/\n}\n";
+
+        private const string Mirror = "type Mirror extends Mask {\n    layout: ```text\n        xyyx\n    ```\n    symbols: { x: same(/[a-z]/), y: same }\n}\n";
+
+        private const string Barcode = "$barcode = 'o??v???y'\n";
+
+        /// <summary>
+        /// Cookie cutters: a regex layout, same symbols, ->shapes(..., repeated, blank: '?'), and the mistakes around
+        /// them, each in every spacing it lists and at every caret of the words.
+        /// </summary>
+        private static IEnumerable<EditorScenario> CookieCutters()
+        {
+            foreach ((string colonName, string colon) in Colons)
+            {
+                yield return At($"cutter-regex-layout-{colonName}", Instructions.Replace("layout: ", "layout" + colon), Expect.ReportsNothing());
+                yield return At($"cutter-regex-named-{colonName}", $"type Part extends Mask {{\n    layout{colon}/(?<digit>\\d)+/\n}}\n", Expect.ReportsNothing());
+                yield return At($"cutter-regex-symbols-{colonName}", Instructions.Replace("\n}\n", $"\n    symbols{colon}{{ r: 'red' }}\n}}\n"), Expect.All(
+                    Expect.Reports("KS3006", DiagnosticSeverity.Error, "A regex layout has no characters to give meanings to. Name a part with (?<name>...) instead."),
+                    Expect.ReportsCount(1), FixWrites("Remove symbols", "layout: /[roygbv]+/\n}\n")));
+            }
+            foreach ((string name, string open, string close) in Braces)
+            {
+                yield return At($"cutter-same-{name}", Tree(open + "'#': same, '.': any" + close), Expect.ReportsNothing());
+                yield return At($"cutter-same-narrowed-{name}", Tree(open + "'#': same(/[#@]/), '.': any" + close), Expect.ReportsNothing());
+                yield return At($"cutter-same-quoted-{name}", Tree(open + "'#': 'same', '.': any" + close), Expect.All(
+                    Expect.Reports("KS3006", DiagnosticSeverity.Warning, "Write same without quotes"), Expect.ReportsCount(1),
+                    FixWrites("Write same", "'#': same,")));
+            }
+            yield return At("cutter-mirror", Mirror, Expect.ReportsNothing());
+            yield return At("cutter-same-elsewhere", "$value = sa‸me\necho $value\n", Expect.Reports("KS2004", DiagnosticSeverity.Error, "'same' isn't a value."));
+            yield return At("cutter-same-call-elsewhere", "$value = sa‸me(/a/)\necho $value\n", Expect.ReportsError("Unknown function 'same'"));
+            foreach ((int at, string text) in Carets("{ x: |s|a|m|e|(/[a-z]/), y: same }"))
+                yield return At($"cutter-hover-same-{at}", Mirror.Replace("{ x: same(/[a-z]/), y: same }", text), Expect.Hovers("Every cell drawn with this character holds one value"));
+            yield return At("cutter-hover-same-cell", Mirror.Replace("        xyyx", "        x‸yyx"), Expect.Hovers("'y' is same: every 'y' cell holds one value"));
+            yield return At("cutter-hover-narrowed-cell", Mirror.Replace("        xyyx", "        ‸xyyx"), Expect.Hovers("every 'x' cell holds one value that fits it"));
+            yield return At("cutter-symbol-value-typed", Tree("{ '.': sa‸ }"), Expect.ShowsFirst("a", "same"));
+            foreach ((int at, string text) in Carets("echo $barcode->shapes(|Instr|uctions|)\n"))
+                yield return At($"cutter-hover-regex-mask-{at}", Instructions + Barcode + text, Expect.Hovers("A regex: it reads cells along a row, any length."));
+
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                string call(string args) => Instructions + Barcode + $"echo $barcode->shapes{open}{args}{close}->first().points->count()\n";
+                yield return At($"cutter-use-repeated-{spacing}", call("Instructions, repeated, blank: '?'‸"), Expect.ReportsNothing());
+                yield return At($"cutter-use-blank-regex-{spacing}", call("Instructions, repeated, blank: /[?]/‸"), Expect.ReportsNothing());
+                yield return At($"cutter-use-blank-fn-{spacing}", call("Instructions, blank: fn(cell) => $cell == '?'‸"), Expect.ReportsNothing());
+                yield return At($"cutter-use-rotated-repeated-{spacing}", call("Instructions, rotated, repeated‸"), Expect.ReportsNothing());
+                yield return At($"cutter-use-blank-on-square-{spacing}", Text + $"echo $orchard->shapes{open}square, of: '#', blank: '?'‸{close}\n", Expect.ReportsNothing());
+                yield return At($"cutter-use-of-fn-{spacing}", Text + $"echo $orchard->shapes{open}square, of: fn(cell) => $cell == '#'‸{close}\n", Expect.ReportsNothing());
+                yield return At($"cutter-use-repeated-square-{spacing}", Text + $"echo $orchard->shapes{open}square, of: '#', rep‸eated{close}\n", Expect.All(
+                    Expect.Reports("KS5009", DiagnosticSeverity.Error, "repeated is for a mask: ->shapes(Checker, repeated)."),
+                    FixWrites("Remove repeated", $"->shapes{open}square, of: '#'{close}")));
+                yield return At($"cutter-use-repeated-alone-{spacing}", Text + $"echo $orchard->shapes{open}rep‸eated{close}\n",
+                    Expect.ReportsError("repeated is for a mask"));
+                yield return At($"cutter-use-after-repeated-{spacing}", call("Instructions, repeated, ‸"),
+                    Expect.All(Expect.ShowsAfterTyping(" ", "blank:", "rotated"), Expect.CompletesNone("Instructions", "$barcode")));
+                yield return At($"cutter-form-repeated-{spacing}", call("Instructions, repeated, ‸"), Expect.All(ShowsForm(MaskForm)));
+                yield return At($"cutter-form-blank-{spacing}", call("Instructions, blank: ‸"), Expect.All(ShowsForm(MaskForm), Expect.SignatureHighlights("blank")));
+                yield return At($"cutter-form-square-blank-{spacing}", Text + $"echo $orchard->shapes{open}square, of: '#', blank: ‸{close}\n",
+                    Expect.All(ShowsForm(SquareForm), Expect.SignatureHighlights("blank")));
+                foreach (string method in new[] { "find_all", "matches" })
+                    yield return At($"cutter-use-{method}-{spacing}", Instructions + Barcode + $"echo $barcode->{method}{open}Instr‸uctions{close}\n", Expect.All(
+                        Expect.Reports("KS5005", DiagnosticSeverity.Error, $"->{method}() takes a regex. To look for a mask, write ->shapes(Instructions)."),
+                        FixWrites("Write ->shapes(Instructions)", $"$barcode->shapes{open}Instructions{close}")));
+                yield return At($"cutter-use-copies-{spacing}", call("Instructions, repeated").Replace("->first().points->count()", "->first().‸"),
+                    Expect.ShowsAfterTyping(".", "kind", "points"));
+            }
+            foreach ((int at, string text) in Carets("echo $barcode->shapes(Instructions, |rep|eated|, |bl|ank|: '?')\n"))
+                yield return At($"cutter-form-caret-{at}", Instructions + Barcode + text, ShowsForm(MaskForm));
         }
     }
 }

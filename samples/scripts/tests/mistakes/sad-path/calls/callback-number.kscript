@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:28: The 'by' argument needs a function, but this is a number. Pass a function such as fn(item) => ..., or a function reference such as @handler.
-// expect run: Type: The 'by' argument needs a function, but this is a number. Pass a function such as fn(item) => ..., or a function reference such as @handler.
+// expect run: Type at 5:28: The 'by' argument needs a function, but this is a number. Pass a function such as fn(item) => ..., or a function reference such as @handler.
 
 $rolls = [4, 6]
 echo $rolls->common(1, by: 3)

@@ -1,5 +1,5 @@
-// expect check: error KS3001 at 5:1: KScript prints with echo, not print: echo "Hello".
+// expect check: error KS3001 at 5:1: KScript prints with echo, not print: echo 'Hello'.
 // expect fix: Change to echo
-// expect run: Syntax: Unknown statement print.
+// expect run: Syntax at 5:1: Unknown statement print.
 
 print "hi"

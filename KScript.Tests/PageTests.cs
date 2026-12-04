@@ -503,6 +503,62 @@ public class PageSiteTests
     }
 
     [Fact]
+    public void Three_dash_comments_never_reach_the_page()
+    {
+        string html = PageRenderer.RenderString("<!--- a note for editors ---><p>Hi</p><!-- kept -->").Body;
+        Assert.DoesNotContain("a note for editors", html);
+        Assert.Contains("<!-- kept -->", html);
+        Assert.Contains("<p>Hi</p>", html);
+    }
+
+    [Fact]
+    public void Public_folder_files_are_served_from_the_root()
+    {
+        using var site = new TempSite(
+            ("site/index.html", ""),
+            ("site/logo.png", "site"),
+            ("public/logo.png", "public"),
+            ("public/brand/mark.webp", ""),
+            ("public/brand/page.html", ""),
+            ("secret.txt", ""));
+        var routes = new PageSite(Path.Combine(site.Root, "site")) { PublicRoot = Path.Combine(site.Root, "public") };
+
+        var mark = routes.Resolve("/brand/mark.webp");
+        Assert.Equal(PageRoute.RouteKind.Static, mark.Kind);
+        Assert.Equal(Path.Combine(site.Root, "public"), mark.Folder);
+        // The site's own file wins, a page in the public folder is only a file, and nothing outside it is reachable.
+        Assert.Null(routes.Resolve("/logo.png").Folder);
+        Assert.Equal(PageRoute.RouteKind.Static, routes.Resolve("/brand/page.html").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/../secret.txt").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/%2e%2e/secret.txt").Kind);
+        Assert.Equal(PageRoute.RouteKind.NotFound, routes.Resolve("/nope.png").Kind);
+    }
+
+    [Fact]
+    public async Task A_file_that_has_not_changed_is_answered_with_304()
+    {
+        using var site = new TempSite(("site/index.html", ""), ("site/logo.png", "png"));
+        var pages = new PageSite(Path.Combine(site.Root, "site"));
+        async Task<PageResult> Get(string header = null, string value = null)
+        {
+            var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            http.Request.Method = "GET";
+            http.Request.Path = "/logo.png";
+            if (header != null) http.Request.Headers[header] = value;
+            return await PageServer.HandleAsync(pages, http.Request);
+        }
+
+        PageResult first = await Get();
+        Assert.Equal(200, first.Status);
+        string tag = first.Headers["ETag"];
+        Assert.NotNull(first.Headers["Last-Modified"]);
+        Assert.Equal(304, (await Get("If-None-Match", tag)).Status);
+        Assert.Null((await Get("If-None-Match", tag)).FilePath);
+        Assert.Equal(304, (await Get("If-Modified-Since", first.Headers["Last-Modified"])).Status);
+        Assert.Equal(200, (await Get("If-None-Match", "\"other\"")).Status);
+    }
+
+    [Fact]
     public void Routing_maps_urls_to_files()
     {
         using var site = new TempSite(

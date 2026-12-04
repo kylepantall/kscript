@@ -47,9 +47,36 @@ const liveDom = (() => {
     }
     let unkeyedIndex = 0;
     let position = current.firstChild;
-    for (const replacement of Array.from(next.childNodes)) {
+    const replacements = Array.from(next.childNodes);
+    // Unkeyed nodes pair up in order. When the next old node can't become the new one, it was either
+    // removed (a later old node fits, and nothing new still wants this one: drop the ones in between)
+    // or the new node was inserted (keep the old node for a later new one). Pairing by position alone
+    // would let one node that an @if took away shift every sibling after it into a fresh copy.
+    function unkeyedFor(replacement, at) {
+      const candidate = unkeyed[unkeyedIndex];
+      if (!candidate || compatible(candidate, replacement)) {
+        unkeyedIndex++;
+        return candidate;
+      }
+      const wanted = replacements.slice(at + 1).some(later => !key(later) && compatible(candidate, later));
+      if (wanted) return null;
+      for (let later = unkeyedIndex + 1; later < unkeyed.length; later++) {
+        if (!compatible(unkeyed[later], replacement)) continue;
+        for (; unkeyedIndex < later; unkeyedIndex++) {
+          const gone = unkeyed[unkeyedIndex];
+          if (gone === position) position = gone.nextSibling;
+          gone.remove();
+        }
+        unkeyedIndex++;
+        return unkeyed[later];
+      }
+      unkeyedIndex++;
+      return candidate;
+    }
+    for (let at = 0; at < replacements.length; at++) {
+      const replacement = replacements[at];
       const id = key(replacement);
-      const original = id ? keyed.get(id) : unkeyed[unkeyedIndex++];
+      const original = id ? keyed.get(id) : unkeyedFor(replacement, at);
       if (id) keyed.delete(id);
       if (original && compatible(original, replacement)) {
         if (original !== position) current.insertBefore(original, position);

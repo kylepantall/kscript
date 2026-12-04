@@ -4,11 +4,13 @@
 //   // expect check: error KS2001 at 1:12: the whole message kscript check and
 // the editor give
 //   // expect fix: the title of a quick fix the problem above offers
-//   // expect run: Syntax: the whole message the run stops with
+//   // expect run: Syntax at 1:12: the whole message the run stops with
 //   // expect run: ok, for a script that runs (a warning is not a stop)
 //
 // The run line is the first line of the run's message: a long one (a record
-// that doesn't fit) lists its problems on the lines after.
+// that doesn't fit) lists its problems on the lines after. Its line and
+// column are where the run points, which is where the check points wherever
+// both see the same mistake.
 //
 // kscript check must report exactly the errors listed, each at its line and
 // column, in those words (a line ending in ... only has to start the
@@ -113,7 +115,8 @@ describe(name: 'Scripts that are wrong on purpose') {
           // went wrong.
           $said = $error == null
             ? 'ok'
-            : "{ $error.type }: { $error.message->lines()->first() }"
+            : "{ $error.type } at { $error.line }:{ $error.column }: \
+              { $error.message->lines()->first() }"
           @assert(
             @fits($said, $wanted.run),
             "expected { $wanted.run }, got { $said }"

@@ -164,6 +164,11 @@ namespace KScript.Pages
                 }
             }
 
+            // render() ran before the state came back from the browser and before the action, so anything it worked
+            // out from a field (.surface, $marks) is from the first state. Run it again with the fields as they are now.
+            if (instance != null && state.RenderScope != null && classFields.Any(name => !SameClassValue(initial[name], instance[name])))
+                RenderAgain(instance, state);
+
             var body = new StringBuilder();
             var inner = state.With(liveScope: liveScope);
             inner.ActionScope = actionScope;
@@ -235,6 +240,16 @@ namespace KScript.Pages
                 throw new PageResponseSignal(result);
             }
             sb.Append(html);
+        }
+
+        /// <summary>Runs a script component's render() again and gives the template the new run's locals.</summary>
+        private static void RenderAgain(Record instance, RenderState state)
+        {
+            var call = state.Module.Globals.Child();
+            call.Declare("component", instance);
+            var again = state.Ctx.Runtime.Evaluate("$component->render()", call, state.Module) as ComponentTemplate
+                ?? throw new PageException($"{instance.Type.Name}->render() must return a Component.");
+            state.RenderScope.TakeVariables(again.Scope);
         }
 
         private static (List<string> Names, Dictionary<string, string> Queries, Dictionary<string, string> Sessions, HashSet<string> Locked)

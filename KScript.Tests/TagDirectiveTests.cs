@@ -27,6 +27,24 @@ public class TagDirectiveTests
         Assert.DoesNotContain("@each", body);
     }
 
+    [Fact]
+    public void TagsInsidePreLoopAndKeepTheirSpacing()
+    {
+        // A <pre>'s spacing is output as written, but its tags are still read, so @each and <for> repeat.
+        using var site = new TempSite(("index.html", """
+            <let name="parts" value="['<b>one</b>', '<i>two</i>']" />
+            <pre><code><span @each($parts, as: part) class="part">{! $part }</span></code></pre>
+            <pre>
+              kept   as written
+            <for each="part" in="$parts">{$part}
+            </for></pre>
+            """));
+        // Line endings follow the checkout (CRLF on Windows), so compare with \n.
+        string body = site.Render("index.html").Body.Replace("\r\n", "\n");
+        Assert.Contains("<pre><code><span class=\"part\"><b>one</b></span><span class=\"part\"><i>two</i></span></code></pre>", body);
+        Assert.Contains("  kept   as written\n&lt;b&gt;one&lt;/b&gt;\n&lt;i&gt;two&lt;/i&gt;\n</pre>", body);
+    }
+
     [Theory]
     [InlineData("<li @each(as: task)>x</li>", "@each")]
     [InlineData("<li @each($tasks)>x</li>", "@each needs as: with a name for each item")]

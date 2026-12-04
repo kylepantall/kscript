@@ -20,10 +20,20 @@ namespace KScript.Syntax.Grammar
             return Lexicon.WordContinuations.Any(w => line.EndsWith(" " + w, StringComparison.Ordinal));
         }
 
-        /// <summary>True when the line starting at <paramref name="p"/> (spaces before the code are skipped) continues the line before.</summary>
+        /// <summary>
+        /// True when the line starting at <paramref name="p"/> (spaces before the code are skipped) continues the line before.
+        /// Lines that hold only a // comment are looked past, so a note between the steps of a chain doesn't end it.
+        /// </summary>
         public static bool StartsWithContinuation(string text, int p)
         {
-            while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
+            while (true)
+            {
+                while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
+                if (p + 1 >= text.Length || text[p] != '/' || text[p + 1] != '/') break;
+                int newline = text.IndexOf('\n', p);
+                if (newline < 0) return false;
+                p = newline + 1;
+            }
             if (CastSyntax.StartsLine(text, p) || ExpressionParser.StartsArrowCatch(text, p)) return true;
             // .count = 1 and .save() start statements of their own: the record's member (see LambdaNode.DotName).
             if (p + 1 < text.Length && text[p] == '.' && Lexer.IsIdentStart(text[p + 1])) return false;

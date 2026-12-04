@@ -45,6 +45,9 @@ namespace KScript.Pages
         /// <summary>The locale from a /fr/... path prefix, when the site has translations for it.</summary>
         public string Locale { get; init; }
 
+        /// <summary>For a static file from the public folder (serve.public): that folder. Null means the site folder.</summary>
+        public string Folder { get; init; }
+
         /// <summary>Values captured by [name] segments, e.g. people/[id].html.</summary>
         public Dictionary<string, object> Params { get; init; } = new Dictionary<string, object>();
     }
@@ -67,6 +70,12 @@ namespace KScript.Pages
 
         public string Root { get; }
         public KScript.Runtime.ConfigValue StartupConfig { get; set; }
+
+        /// <summary>
+        /// serve.public: a folder whose files are served from the site's root, as they are (/brand/logo.png is
+        /// public/brand/logo.png). A file in the site folder wins, and nothing in it is ever run as a page.
+        /// </summary>
+        public string PublicRoot { get; set; }
 
         /// <summary>The most bytes of files one request may upload (http.upload_limit in kscript.json; 8 MiB by default).</summary>
         public long UploadLimit { get; set; } = PageServer.DefaultUploadLimit;
@@ -131,7 +140,7 @@ namespace KScript.Pages
             if (localePrefix && segments.Count > 0 && IsLocalePrefix(segments[0]))
             {
                 PageRoute inner = Resolve("/" + string.Join("/", segments.Skip(1)), isRoutedPath, localePrefix: false);
-                return new PageRoute { Kind = inner.Kind, File = inner.File, Params = inner.Params, Locale = segments[0] };
+                return new PageRoute { Kind = inner.Kind, File = inner.File, Params = inner.Params, Folder = inner.Folder, Locale = segments[0] };
             }
 
             // Stylesheets written in KScript are served compiled (theme.css from theme.ks.css), never as written.
@@ -156,9 +165,19 @@ namespace KScript.Pages
                     if (HiddenExtensions.Contains(ext)) return NotFound();
                     return CheckPageRoute(new PageRoute { Kind = PageExtensions.Contains(ext) ? PageRoute.RouteKind.Page : PageRoute.RouteKind.Static, File = rel }, relative, isRoutedPath);
                 }
+                if (PublicFile(rel) is PageRoute file && (isRoutedPath == null || !isRoutedPath("/" + rel))) return file;
             }
 
             return CheckPageRoute(MatchPage(Root, segments, 0, new Dictionary<string, object>()) ?? NotFound(), relative, isRoutedPath);
+        }
+
+        /// <summary>A file in the public folder, served as it is, or null.</summary>
+        private PageRoute PublicFile(string rel)
+        {
+            if (PublicRoot == null) return null;
+            string full = Path.GetFullPath(Path.Combine(PublicRoot, rel));
+            if (!full.StartsWith(Path.GetFullPath(PublicRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
+            return File.Exists(full) ? new PageRoute { Kind = PageRoute.RouteKind.Static, File = rel, Folder = PublicRoot } : null;
         }
 
         private bool IsHidden(IReadOnlyList<string> segments, string relative)
@@ -429,6 +448,31 @@ namespace KScript.Pages
         }
 
         /// <summary>Handles one request. Separate from Kestrel so it can be tested directly.</summary>
+        /// <summary>
+        /// A file as it is, with Last-Modified and an ETag from its size and time, so a browser asks
+        /// "has it changed?" and gets 304 Not Modified with no body when it hasn't.
+        /// </summary>
+        internal static PageResult StaticFile(HttpRequest request, string full, string contentType)
+        {
+            var info = new FileInfo(full);
+            DateTimeOffset modified = new DateTimeOffset(info.LastWriteTimeUtc.Ticks - info.LastWriteTimeUtc.Ticks % TimeSpan.TicksPerSecond, TimeSpan.Zero);
+            string tag = $"\"{info.Length:x}-{modified.ToUnixTimeSeconds():x}\"";
+            var result = new PageResult { ContentType = contentType, FilePath = full };
+            result.Headers["Last-Modified"] = modified.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            result.Headers["ETag"] = tag;
+            string match = request.Headers.IfNoneMatch.ToString();
+            bool unchanged = match.Length > 0
+                ? match.Split(',').Any(t => t.Trim() == "*" || t.Trim().TrimStart('W', '/') == tag)
+                : DateTimeOffset.TryParse(request.Headers.IfModifiedSince.ToString(), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out DateTimeOffset since) && modified <= since;
+            if (unchanged && (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)))
+            {
+                result.Status = 304;
+                result.FilePath = null;
+            }
+            return result;
+        }
+
         public static async Task<PageResult> HandleAsync(PageSite site, HttpRequest request, FileExtensionContentTypeProvider types = null)
         {
             types ??= new FileExtensionContentTypeProvider();
@@ -458,9 +502,9 @@ namespace KScript.Pages
             {
                 case PageRoute.RouteKind.Static:
                 {
-                    string full = Path.Combine(site.Root, route.File);
+                    string full = Path.Combine(route.Folder ?? site.Root, route.File);
                     if (!types.TryGetContentType(full, out string contentType)) contentType = "application/octet-stream";
-                    return new PageResult { ContentType = contentType, FilePath = full };
+                    return StaticFile(request, full, contentType);
                 }
 
                 case PageRoute.RouteKind.Stylesheet:

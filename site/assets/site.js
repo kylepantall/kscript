@@ -36,8 +36,25 @@
     if (logo.hasAttribute('data-autoplay')) setTimeout(function () { play(logo); }, 500);
   });
 
-  // The language menu: a click outside closes it, and a language picked is kept in the lang cookie,
-  // which every Orimovo site shares (domain=orimovo.co.uk), so the choice follows the visitor there.
+  // The language: kept in the orimovo_lang cookie that every orimovo.co.uk site shares, so the
+  // choice follows the visitor there. It holds the language alone (pt, zh), as the other sites
+  // read it. A language picked from the menu sets it, and so does ?lang=, which other Orimovo
+  // sites add to their links, when the page has moved to that language; then ?lang= is taken
+  // out of the address.
+  var remember = function (code) {
+    var shared = /(^|\.)orimovo\.co\.uk$/.test(location.hostname) ? '; domain=orimovo.co.uk' : '';
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'orimovo_lang=' + code.split('-')[0].toLowerCase() + '; path=/; max-age=31536000; SameSite=Lax' + shared + secure;
+  };
+  var params = new URLSearchParams(location.search);
+  if (params.has('lang')) {
+    var asked = params.get('lang').split('-')[0].toLowerCase();
+    if (asked === document.documentElement.lang.split('-')[0].toLowerCase()) remember(asked);
+    params.delete('lang');
+    var rest = params.toString();
+    history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  }
+
   // The header's menus (language and, on narrow screens, the links) are details elements:
   // a click outside or Escape closes them, and opening one closes the other.
   var menus = document.querySelectorAll('.lang-menu, .nav-menu');
@@ -53,9 +70,7 @@
   if (menu) {
     menu.addEventListener('click', function (e) {
       var choice = e.target.closest('[data-lang]');
-      if (!choice) return;
-      var shared = /(^|\.)orimovo\.co\.uk$/.test(location.hostname) ? '; domain=orimovo.co.uk' : '';
-      document.cookie = 'lang=' + choice.dataset.lang + '; path=/; max-age=31536000; SameSite=Lax' + shared + (location.protocol === 'https:' ? '; Secure' : '');
+      if (choice) remember(choice.dataset.lang);
     });
   }
 

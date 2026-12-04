@@ -126,7 +126,7 @@ namespace KScript.Runtime
             {
                 throw new KScriptException($"{described} isn't {Display(from)} ({ex.Message}).", ex.Type);
             }
-            return asIndex < 0 ? data : Shapes.MapAs(c.Interpreter, data, c.Arg(asIndex), described ?? "The data", c.Scope, c.Module);
+            return asIndex < 0 ? data : Shapes.MapAsArgument(c, data, asIndex, described ?? "The data");
         }
 
         private static object Write(CallContext c, object data, string to, int headersIndex, bool indented)

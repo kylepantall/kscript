@@ -382,7 +382,7 @@ echo 'tea'->sha512()->count()   // 128
 
 ## ->shapes()
 
-`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. See [list ->shapes()](list.md#-shapes) for every argument.
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. A mask's layout can be a regex, which reads along each line, any length. `repeated` stamps the mask over the whole text and gives the first copy, and `blank: '?'` lets the `?`s fit anything. See [list ->shapes()](list.md#-shapes) for every argument, and [masks](../language.md#shapes-of-your-own-masks) for the guide.
 
 ````kscript
 $orchard = ```text
@@ -402,6 +402,14 @@ type Tree extends Mask {
 echo $orchard->shapes(Tree)->count()                      // 1 because the V of three trees fits only at the top left
 echo $orchard->shapes(Tree, rotated)->count()             // 4 because turned upside down and on its sides it fits three more places
 echo $orchard->shapes(Tree)->first().points->map(.column) // [0, 2, 1] because the points come in reading order: the top two, then the middle
+
+/// A printer's instructions: one or more colours.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}
+
+echo 'rgbrgbrgbr'->shapes(Instructions, repeated)->first().points->count()   // 3 because rgb, repeated and cut off, prints the whole barcode
+echo '?rv'->shapes(Instructions, repeated, blank: '?')->first().points->count() // 2 because vr fits: the ? is a v
 ````
 
 ## ->slice()

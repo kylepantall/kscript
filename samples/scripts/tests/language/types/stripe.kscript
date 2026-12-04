@@ -1,0 +1,7 @@
+/// A stripe of one colour, then a gap of anything.
+type Stripe extends Mask {
+  layout: ```text
+    cc.
+    ```
+  symbols: { c: same, '.': any }
+}

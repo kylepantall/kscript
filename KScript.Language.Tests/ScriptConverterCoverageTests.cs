@@ -91,7 +91,7 @@ namespace KScript.Language.Tests
                 "  bar",
                 "}",
                 "do {",
-                "  echo \"inside\"",
+                "  echo 'inside'",
                 "}",
                 "$x = = 1",
                 ""));

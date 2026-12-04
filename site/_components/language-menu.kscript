@@ -4,7 +4,7 @@ import "../lib/i18n.kscript"
 /// The header's language switcher: the page's language, opening a list of the
 /// same page in every language. It is a details element, so it opens without
 /// script; site.js closes it on a click outside, and saves the choice in the
-/// lang cookie that every Orimovo site reads.
+/// orimovo_lang cookie that every Orimovo site reads.
 type LanguageMenu extends Component {
   current: string = 'en'
   path: string = '/'

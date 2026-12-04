@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 6:7: Use 'or' instead of '||'.
-// expect run: Syntax: Use 'or' instead of '||'.
+// expect run: Syntax at 6:7: Use 'or' instead of '||'.
 
 $a = true
 $b = false

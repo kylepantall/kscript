@@ -1,5 +1,5 @@
 // expect check: error KS3007 at 4:1: 'catch' goes straight after the } of a try.
-// expect run: Syntax: 'catch' goes straight after the } of a try.
+// expect run: Syntax at 4:1: 'catch' goes straight after the } of a try.
 
 catch err {
   echo 'x'

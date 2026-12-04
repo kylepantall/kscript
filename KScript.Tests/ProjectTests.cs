@@ -242,7 +242,7 @@ public class ProjectConfigTests
             Assert.Equal(string.Join(",", section.Keys.OrderBy(k => k, StringComparer.Ordinal)), Keys(at.GetProperty("properties")));
             Assert.Equal(System.Text.Json.JsonValueKind.False, at.GetProperty("additionalProperties").ValueKind);
         }
-        Assert.Equal("unknown setting 'serve.nope' (expected root, port, host, docs, docs_port or docker).", SettingsSections.Serve.Unknown("nope"));
+        Assert.Equal("unknown setting 'serve.nope' (expected root, public, port, host, docs, docs_port or docker).", SettingsSections.Serve.Unknown("nope"));
         var agents = Parse("""{ "agents": { "merge": ["docs/team.md", "docs/checks.md"] } }""");
         Assert.Empty(agents.Warnings);
         Assert.Equal(new[] { "docs/team.md", "docs/checks.md" }, agents.AgentMarkdown);

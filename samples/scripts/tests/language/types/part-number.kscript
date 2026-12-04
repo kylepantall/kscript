@@ -1,0 +1,4 @@
+/// A part number: digits side by side, each one named a digit.
+type PartNumber extends Mask {
+  layout: /(?<digit>\d)+/
+}

@@ -1,6 +1,6 @@
 // expect check: error KS3005 at 6:1: wait needs the 'duration' argument: How long to wait: 500ms, 2s, 1m30s. A plain number is seconds.
 // expect check: warning KS3003 at 6:6: wait has no 'duraton' argument. Did you mean 'duration'?
 // expect fix: Change to duration
-// expect run: Syntax: wait has no argument 'duraton'. Did you mean duration? Its arguments are: duration.
+// expect run: Syntax at 6:6: wait has no argument 'duraton'. Did you mean duration? Its arguments are: duration.
 
 wait(duraton: 2s)

@@ -47,7 +47,7 @@ A `{ }` in double quotes always holds an expression, whatever it opens with: a v
 
 ## Expressions
 
-`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals, `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
+`+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.`, `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals (a list becomes a set with `as set`), `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
 
 When comparing a number with a string using `<`, `<=`, `>` or `>=`, KScript compares numerically if the string can be parsed as a number. If parsing fails, the comparison returns `false`. Comparisons chain as in maths, which the [Maths](#maths) section shows. Two dates are equal with `==` only when they are the same moment, seconds included.
 
@@ -184,11 +184,11 @@ while $queue->count() > 0 {
 }
 
 match $choice {
-  1 => echo "One"
+  1 => echo 'One'
   2, 3 => {
     // …
   }
-  _ when $it > 9 => echo "Out of range"
+  _ when $it > 9 => echo 'Out of range'
   _ => {
     // …
   }
@@ -209,7 +209,7 @@ $budget = 3
 if $basket->is_empty() => exit
 
 // 3 items and a budget of 3: the test is true, so the line prints.
-if $basket->count() >= $budget => echo "The basket is full"
+if $basket->count() >= $budget => echo 'The basket is full'
 
 for fruit in $basket {
   // 'plum' is skipped, because continue moves on to the next fruit.
@@ -635,7 +635,7 @@ type Repo {
 
 | Part | What it does |
 | --- | --- |
-| `: type` | A built-in (`string`, `int`, `float`, `number`, `bool`, `date`, `list`, `map`, `fn`, `any`, `email`, `password`, `handle`, `uuid`, `regex`), an `enum`, another `type`, `T[]` for a list. Rules can follow in brackets: `string(min: 1)`. Without it the field takes any value. |
+| `: type` | A built-in (`string`, `int`, `float`, `number`, `bool`, `date`, `list`, `set`, `map`, `fn`, `any`, `email`, `password`, `handle`, `uuid`, `regex`), an `enum`, another `type`, `T[]` for a list, `set(of: T)` for a set of T. Rules can follow in brackets: `string(min: 1)`. Without it the field takes any value. |
 | `?` after the name | The value can be missing or null. This is the one way to mark an optional field, in a `type`, a `model`, an `error` and a `job`: `license?: string`, not `license: string?` (KS6014, with a quick fix). `T?` is for a type that isn't a field's own, such as a parameter that may be null: `fn show(repo: Repo?)`. |
 | `from path` | Where to read the value when it isn't the field's name: `stargazers_count`, `owner.login`, `items[0].name`. Nested data comes out flat. Quote a path that has spaces. |
 | `= default` | The value when the data has none. The field is then optional. |
@@ -924,6 +924,42 @@ $stock = { apples: 3, pears: 0, plums: 2 }
 $empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
 $order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
 $renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
+```
+
+### Sets
+
+A set is a group of items where each item appears once. Adding an item that is already there does nothing, and asking whether an item is in a set is quick however big the set gets. A set is written as a list and made a set with `as set`, or by declaring a variable or field as `set`:
+
+```kscript
+$line = 'rr?gb?r'
+$colours = $line->chars() as set   // ['r', '?', 'g', 'b'] because each character goes in once
+echo ($colours - ['?'])->count()   // 3 because r, g and b are left once ? is taken away
+```
+
+Sets are most useful for remembering what you have already seen. `$seen: set = []` starts an empty one, `+=` adds to it and `in` checks it, and both stay quick as the set grows:
+
+```kscript
+$seen: set = []
+for place in ['home', 'shop', 'home', 'park'] {
+  if $place in $seen {
+    echo "back at { $place }"   // back at home, once, because home was seen before
+  }
+  $seen += $place
+}
+```
+
+`+` joins two sets, `-` takes items away, and `->intersect()` keeps the items both have. The right-hand side can be a plain list. `set(of: string)` is a set of one type, and each item is converted to it as it goes in, as with a typed list. `$set as list` gives the items back as a list. Every set method, with examples, is in [Sets](methods/set.md).
+
+```kscript
+type Post {
+  title: string
+  tags: set(of: string) = []
+}
+
+$post = Post({ title: 'Hello', tags: ['news', 'tech', 'news'] })
+echo $post.tags                         // ['news', 'tech'] because the second 'news' is already in the set
+echo $post.tags->overlaps(['tech'])     // true
+echo $post.tags->is_subset(of: ['news', 'tech', 'sport']) // true because both tags are in the list
 ```
 
 ### Converting between formats: convert
@@ -1248,7 +1284,7 @@ echo $pond->shapes(circle, of: '~', radius: 1, distance: moves)->count()  // 0 b
 
 #### Shapes of your own: masks
 
-A mask is a shape you draw. Built-in shapes only know where the points are; a mask says exactly what every cell must hold, gaps included. Declare it as a type that `extends Mask`, and draw it in its `layout`: a text block that pictures the shape, one character a cell. Every character matches a cell that holds the same character. The indentation every line shares isn't part of the picture, so indent it with the code around it.
+A mask is a shape you draw. Built-in shapes only know where the points are; a mask says exactly what every cell must hold, gaps included. Declare it as a type that `extends Mask`, and draw it in its `layout`: a text block that pictures the shape, one character a cell (or a regex, for a shape of any length along a row: [regex layouts](#shapes-of-any-length-regex-layouts)). Every character matches a cell that holds the same character. The indentation every line shares isn't part of the picture, so indent it with the code around it.
 
 To find a solid two-by-two block of `#`s, draw it, and pass the mask to `->shapes()` by name:
 
@@ -1273,7 +1309,7 @@ echo $blocks->first().kind                       // 'Block' because a mask's mat
 echo $blocks->first().points->map(.column)       // [0, 1, 0, 1] because the first block covers columns 0 and 1 of rows 0 and 1
 ````
 
-`symbols` is only for the characters that mean something other than themselves. It maps a character to what it matches: a value (`t: 'taken'`) matches a cell that holds it, a regex (`/[#@]/`) a cell whose text fits, a `fn(cell)` a cell it gives true for, and `any` a cell that isn't part of the shape. An `any` cell can hold anything, can hang over the edge of the input, and is left out of the match's points. To find four trees at the corners of a three-by-three square, with anything between them:
+`symbols` is only for the characters that mean something other than themselves. It maps a character to what it matches: a value (`t: 'taken'`) matches a cell that holds it, a regex (`/[#@]/`) a cell whose text fits, a `fn(cell)` a cell it gives true for, `same` cells that must all hold one value ([below](#cells-that-agree-same)), and `any` a cell that isn't part of the shape. An `any` cell can hold anything, can hang over the edge of the input, and is left out of the match's points. To find four trees at the corners of a three-by-three square, with anything between them:
 
 ````kscript
 /// Trees at the four corners of a 3x3 square, anything between.
@@ -1399,7 +1435,121 @@ echo @count_in($roof, Block(symbols: { '#': /[#.]/ }))      // 6 because now a .
 echo @count_all($roof, [Block, Block(symbols: { '#': '.' })]) // 2 because no 2x2 of the roof is all .s, so only Block's 2 count
 ````
 
-A mask holds `layout`, `symbols` and its own methods, written with `:`. The editor and `kscript check` report a mask written wrong, most with a fix: a missing or empty layout, a layout that is all `any`, a tab in the picture, layers of different heights, a symbol that is more than one character or is listed twice, `null` for `any`, `layout =` for `layout:`, and `like:`, which `->shapes()` no longer takes. A symbol the layout doesn't use is a warning ([KS6026](errors.md#ks6026)), and so is one that maps a character to itself ([KS6025](errors.md#ks6025)), since every character already matches itself:
+#### Cells that agree: same
+
+Every symbol so far compares a cell with something fixed. `same` compares cells with each other: every cell drawn with that character must hold one value, whatever it is, and two different `same` characters must hold different values. `same(...)` narrows what that value can be, with a value, a regex or a `fn(cell)`. To find a word that reads the same out and back, such as `oxxo`:
+
+````kscript
+/// Two letters, then the same two backwards, like 'abba'.
+type Mirror extends Mask {
+  layout: ```text
+    xyyx
+    ```
+  symbols: { x: same(/[a-z]/), y: same(/[a-z]/) }
+}
+
+echo 'ioxxoj'->shapes(Mirror)->count()                       // 1 because only 'oxxo' reads the same letters out and back
+echo 'ioxxoj'->shapes(Mirror)->first().points->map(.value)   // ['o', 'x', 'x', 'o'] because x is o and y is x there
+echo 'aaaa'->shapes(Mirror)->count()                         // 0 because x and y are different characters, so they hold different letters
+````
+
+#### Shapes of any length: regex layouts
+
+A picture is a fixed size. A layout can be a regex instead, which reads the cells along each row, one cell after another, and matches as many as it needs. Each cell is read as its text, and a match must start and end between cells. A regex layout has no `symbols`: name a part with `(?<name>...)`, and each point's `symbol` is the name of the part it fell in:
+
+````kscript
+/// A part number: digits side by side, each one named a digit.
+type PartNumber extends Mask {
+  layout: /(?<digit>\d)+/
+}
+
+$schematic = ```text
+467..114
+...*....
+..35.633
+```
+
+echo $schematic->shapes(PartNumber)->count()                         // 4 because 467, 114, 35 and 633 are each a run of digits
+echo $schematic->shapes(PartNumber)->first().points->map(.column)    // [0, 1, 2] because 467 fills the first three columns of row 0
+echo $schematic->shapes(PartNumber)->first().points->map(.symbol)    // ['digit', 'digit', 'digit'] because each cell fell in the digit part
+````
+
+With `rotated`, a regex layout reads each row back to front too, and in a grid down and up each column. A list of words is read one word a cell, so `/\d+/` on `['ab', '12', '34']` finds `['12', '34']`.
+
+#### Stamping a mask: repeated
+
+With `repeated`, a mask is a cookie cutter: it is stamped from the top left again and again until it covers the whole input, and the copies at the right and bottom edges are cut off. It fits when every copy holds what the first copy holds, cell for cell (`any` cells are free). The match is the first copy, and `copies` says how many were stamped:
+
+````kscript
+/// One black and one white tile, and the same two swapped below.
+type Checker extends Mask {
+  layout: ```text
+    #.
+    .#
+    ```
+}
+
+$floor = ```text
+#.#.#
+.#.#.
+#.#.#
+```
+
+echo $floor->shapes(Checker, repeated)->count()            // 1 because the whole floor is a checkerboard
+echo $floor->shapes(Checker, repeated)->first().copies     // 6 because 2 rows of 3 stamps cover it, the last row and column cut off
+echo '#..'->shapes(Checker, repeated)->count()             // 0 because the third cell should be # like the first
+````
+
+A regex layout has no fixed size, so with `repeated` it tries the shortest cutter first and gives the shortest that fits: the first `size` cells, stamped along the row, must make the row, and the regex must fit those cells whole. It reads one row, so give it one line at a time:
+
+````kscript
+/// A printer's instructions: one or more colours, read along a row.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}
+
+$printed = 'rgbrgbrgbr'->shapes(Instructions, repeated)->first()
+echo $printed.points->map(.value)->join('')   // 'rgb' because rgb, stamped and cut off, prints rgbrgbrgbr
+echo $printed.copies                          // 4 because the fourth rgb is cut off after its r
+````
+
+#### Cells that fit anything: blank
+
+Input is sometimes damaged or unknown. `blank:` names the cells that fit anything, as a value (`'?'`), a regex or a `fn(cell)`. A blank cell fits every symbol, and with `same` or `repeated` it isn't compared, so the copies fill each other's blanks in: a point's `value` is the filled-in value when another copy knows it. `blank:` goes on the call rather than in the mask, because it describes the input, not the shape:
+
+````kscript
+/// A printer's instructions: one or more colours, read along a row.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}
+
+$cutter = 'o??v???y'->shapes(Instructions, repeated, blank: '?')->first()
+echo $cutter.points->count()                     // 5 because no shorter cutter agrees with every colour that can be read
+echo $cutter.points->map(.value)->join('')       // 'o?yv?' because the y comes from the second copy, and two cells are never read
+echo '???'->shapes(Instructions, repeated, blank: '?')->first().points->count()   // 1 because a barcode of blanks fits one instruction
+````
+
+Built-in shapes take `blank:` too, and `of:` takes a `fn(cell)` as well as a value or a regex, so the three read cells the same way: `$field->shapes(square, of: '#', blank: '?')` counts a `?` as a `#`.
+
+To find a shape among the rows of a list of barcodes, map over the lines:
+
+````kscript
+/// A printer's instructions: one or more colours, read along a row.
+type Instructions extends Mask {
+  layout: /[roygbv]+/
+}
+
+$barcodes = ```text
+rgbrgbrgbr
+?rv
+??b?????
+```
+
+echo $barcodes->lines()->sum(fn(barcode) => $barcode->shapes(Instructions, repeated, blank: '?')->first().points->count())
+// 6 because rgbrgbrgbr needs 3 instructions, ?rv needs 2 (vr) and ??b????? needs 1 (b)
+````
+
+A mask holds `layout`, `symbols` and its own methods, written with `:`. The editor and `kscript check` report a mask written wrong, most with a fix: a missing or empty layout, a layout that is all `any`, a tab in the picture, layers of different heights, a symbol that is more than one character or is listed twice, `null` for `any`, `'same'` in quotes for `same`, `symbols` beside a regex layout, `layout =` for `layout:`, `repeated` on a built-in shape, a mask given to `->find_all()` or `->matches()` (which take a regex), and `like:`, which `->shapes()` no longer takes. A symbol the layout doesn't use is a warning ([KS6026](errors.md#ks6026)), and so is one that maps a character to itself ([KS6025](errors.md#ks6025)), since every character already matches itself:
 
 ```kscript wrong KS6025
 type Block extends Mask {
@@ -1410,7 +1560,7 @@ type Block extends Mask {
 }
 ```
 
-In the editor, a mask is part of the language. `extends ‸` offers `Mask`, and inside a `Mask` type, typing `layout` writes the text block; once it has one, `symbols` comes written out with a character of the layout and `any`. Inside `symbols: { }`, completion offers the layout's characters not yet listed. Hovering a character of the layout says what it matches and how often the layout uses it, and each character is coloured by what it matches: itself or a value like text, a regex like a regex, a `fn` like a function, and `any` dimmed like a comment.
+In the editor, a mask is part of the language. `extends ‸` offers `Mask`, and inside a `Mask` type, typing `layout` writes the text block; once it has one, `symbols` comes written out with a character of the layout and `any`. Inside `symbols: { }`, completion offers the layout's characters not yet listed, and after a key's colon `any`, `same`, `same(/…/)`, a value, a regex and a `fn(cell)`. After `layout:` it offers the text block and a regex. The signature helper shows `->shapes(mask, rotated?, repeated?, blank?)` while a mask is written. Hovering a character of the layout says what it matches and how often the layout uses it, and each character is coloured by what it matches: itself or a value like text, a regex like a regex, a `fn` like a function, and `any` dimmed like a comment.
 
 ### Working through sequences
 
@@ -1530,7 +1680,7 @@ echo "{ '2026-11-25'->to_date()->api_date() } { '2026-11-25'->to_date()->is_payd
 echo "{ ['a', 'b', 'c']->second() } { 'Hello World'->slug() } { 'Hello World' |> slug() }"
 ```
 
-You can extend `string`, `number` (or `int` and `float`), `bool`, `list`, `map`, `fn`, `date`, `email`, `password`, `handle`, `uuid` and `regex`, a package's values such as `file` or `response`, and your own `type`s, whose methods see `$this` (a record) and its fields as `$this.name`. Methods take parameters, defaults and named arguments like any `fn`.
+You can extend `string`, `number` (or `int` and `float`), `bool`, `list`, `set`, `map`, `fn`, `date`, `email`, `password`, `handle`, `uuid` and `regex`, a package's values such as `file` or `response`, and your own `type`s, whose methods see `$this` (a record) and its fields as `$this.name`. Methods take parameters, defaults and named arguments like any `fn`.
 
 A method can't take the name of one the type already has, so a typo or a clash never changes what a built-in method does. To replace one on purpose, write `override`:
 
