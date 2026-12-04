@@ -171,6 +171,54 @@ namespace KScript.Auth
             return new Dictionary<string, object> { ["event"] = "purged", ["sub"] = sub, ["error"] = null, ["description"] = null };
         }
 
+
+        /// <summary>The questions a provider asks an app about one person, by the typ it signs them with.</summary>
+        private static readonly Dictionary<string, string> Questions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["data-export-query+jwt"] = "data_export",
+            ["subscriptions-query+jwt"] = "subscriptions",
+        };
+
+        /// <summary>The longest a question may have been signed for: they last a minute, so two allows for clocks.</summary>
+        private const double QuestionMaxAge = 120;
+
+        /// <summary>
+        /// Checks a question the provider posted about one person (application/jwt): a data-export-query+jwt (what do
+        /// you hold about them?) or a subscriptions-query+jwt (what are they subscribed to?). Its signature, issuer,
+        /// that it is for this app alone, that it hasn't run out and was signed in the last two minutes, and that it
+        /// names an account of the provider. Gives question (data_export or subscriptions) and sub, and error null; or
+        /// error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description.
+        /// </summary>
+        public Dictionary<string, object> Question(string body)
+        {
+            static Dictionary<string, object> Refused(string error, string description) =>
+                new Dictionary<string, object> { ["question"] = null, ["sub"] = null, ["error"] = error, ["description"] = description };
+            body = body?.Trim();
+            if (string.IsNullOrEmpty(body) || Jose.Read(body) is not { } read) return Refused("invalid_request", "Expected a signed question.");
+            string typ = (read.Header.GetValueOrDefault("typ") as string ?? string.Empty);
+            if (typ.StartsWith("application/", StringComparison.OrdinalIgnoreCase)) typ = typ["application/".Length..];
+            if (!Questions.TryGetValue(typ, out string question)) return Refused("invalid_request", "Not a question this app answers.");
+            Dictionary<string, object> doc;
+            Dictionary<string, object> claims;
+            try
+            {
+                doc = Discovery();
+                claims = Verified(doc, body, typ, out _);
+            }
+            catch (ProviderUnavailable) { throw new KScriptException("The sign-in provider couldn't be reached to check the question.", ErrorTypes.Network); }
+            if (claims == null) return Refused("authentication_failed", "The question is not signed by the provider.");
+            if (claims.GetValueOrDefault("iss") as string != Issuer(doc)) return Refused("invalid_issuer", "The question is from another issuer.");
+            List<object> audience = claims.GetValueOrDefault("aud") switch { string one => new List<object> { one }, List<object> many => many, _ => new List<object>() };
+            if (audience.Count != 1 || audience[0] as string != settings.ClientId) return Refused("invalid_audience", "The question is for another app.");
+            if (claims.GetValueOrDefault("exp") is not double exp || exp + ClockSkew <= Now()) return Refused("authentication_failed", "The question has run out.");
+            if (claims.GetValueOrDefault("iat") is not double iat || Now() - iat > QuestionMaxAge || iat > Now() + ClockSkew) return Refused("authentication_failed", "The question is too old.");
+            if (claims.ContainsKey("nonce") || claims.ContainsKey("events")) return Refused("invalid_request", "Not a question.");
+            if (claims.GetValueOrDefault("sub_id") is not Dictionary<string, object> subject || subject.GetValueOrDefault("format") as string != "iss_sub"
+                || subject.GetValueOrDefault("iss") as string != Issuer(doc) || subject.GetValueOrDefault("sub") is not string { Length: > 0 } sub)
+                return Refused("invalid_request", "The question does not name an account of this issuer.");
+            return new Dictionary<string, object> { ["question"] = question, ["sub"] = sub, ["error"] = null, ["description"] = null };
+        }
+
         #endregion
 
         #region Provider

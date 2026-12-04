@@ -57,8 +57,11 @@ public sealed class OpenIdClientTests : IDisposable
 
                 fn deleted(body: string) => @openid_notice($body)
 
+                fn asked(body: string) => @openid_question($body)
+
                 Routes {
                   Post(path: /account-deleted, to: @deleted)
+                  Post(path: /data-export, to: @asked)
                 }
                 """));
         var project = ProjectConfig.Load(Path.Combine(site.Root, "kscript.json"));
@@ -378,6 +381,67 @@ public sealed class OpenIdClientTests : IDisposable
         int fetched = provider.JwksFetches;
         Notice(Token(NoticeClaims(), "secevent+jwt"));
         Assert.Equal(fetched, provider.JwksFetches);
+    }
+
+    private Dictionary<string, object> Ask(string jwt)
+    {
+        PageResult result = Send(Request("POST", "/auth/data-export", jwt, "application/jwt"));
+        Assert.True(result.Status == 200, result.Body);
+        return (Dictionary<string, object>)Values.ParseJson(result.Body);
+    }
+
+    private Dictionary<string, object> QuestionClaims() => new()
+    {
+        ["iss"] = issuer, ["aud"] = ClientId, ["iat"] = Math.Floor(Now()), ["exp"] = Math.Floor(Now()) + 60, ["jti"] = Guid.NewGuid().ToString(),
+        ["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = issuer, ["sub"] = "user-1" },
+    };
+
+    [Theory]
+    [InlineData("data-export-query+jwt", "data_export")]
+    [InlineData("subscriptions-query+jwt", "subscriptions")]
+    public void A_question_names_what_is_asked_and_about_whom(string typ, string question)
+    {
+        var asked = Ask(Token(QuestionClaims(), typ));
+        Assert.Null(asked["error"]);
+        Assert.Equal(question, asked["question"]);
+        Assert.Equal("user-1", asked["sub"]);
+    }
+
+    [Theory]
+    [InlineData("unsigned", "authentication_failed")]
+    [InlineData("notice", "invalid_request")]
+    [InlineData("id_token", "invalid_request")]
+    [InlineData("iss", "invalid_issuer")]
+    [InlineData("aud", "invalid_audience")]
+    [InlineData("expired", "authentication_failed")]
+    [InlineData("no_exp", "authentication_failed")]
+    [InlineData("old", "authentication_failed")]
+    [InlineData("events", "invalid_request")]
+    [InlineData("other_subject_issuer", "invalid_request")]
+    [InlineData("garbage", "invalid_request")]
+    public void A_question_that_does_not_check_out_is_refused(string spoil, string error)
+    {
+        var claims = QuestionClaims();
+        string typ = "data-export-query+jwt";
+        using EcKey other = EcKey.FromJwk((Dictionary<string, object>)((List<object>)((Dictionary<string, object>)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
+        EcKey signer = null;
+        switch (spoil)
+        {
+            case "unsigned": signer = other; break;
+            case "notice": typ = "secevent+jwt"; break;
+            case "id_token": typ = "JWT"; break;
+            case "iss": claims["iss"] = "https://evil.example.test"; break;
+            case "aud": claims["aud"] = new List<object> { ClientId, "another-app" }; break;
+            case "expired": claims["exp"] = Math.Floor(Now()) - 600; break;
+            case "no_exp": claims.Remove("exp"); break;
+            case "old": claims["iat"] = Math.Floor(Now()) - 600; claims["exp"] = Math.Floor(Now()) + 600; break;
+            case "events": claims["events"] = new Dictionary<string, object> { [OpenIdClient.Verification] = new Dictionary<string, object>() }; break;
+            case "other_subject_issuer": ((Dictionary<string, object>)claims["sub_id"])["iss"] = "https://evil.example.test"; break;
+        }
+        var asked = Ask(spoil == "garbage" ? "not a token" : Token(claims, typ, signer));
+        Assert.Equal(error, asked["error"]);
+        Assert.Null(asked["question"]);
+        Assert.Null(asked["sub"]);
     }
 
     [Fact]
