@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:11: Size has no 'huge'. Use one of: small, medium, large.
-// expect run: Name: Size has no 'huge'. Use one of: small, medium, large.
+// expect run: Name at 5:11: Size has no 'huge'. Use one of: small, medium, large.
 
 enum Size { small, medium, large }
 echo Size.huge

@@ -5,6 +5,11 @@ import "types/ell.kscript"
 import "types/step.kscript"
 import "types/quiet-pair.kscript"
 import "types/plain-shape.kscript"
+import "types/instructions.kscript"
+import "types/part-number.kscript"
+import "types/checker.kscript"
+import "types/mirror.kscript"
+import "types/stripe.kscript"
 
 const $orchard = ```text
   #.#.#
@@ -128,6 +133,158 @@ describe(name: 'Finding masks') {
   }
 }
 
+describe(name: 'Cells that agree: same') {
+  test(name: 'every cell drawn with a same character holds one value') {
+    expect('ioxxoj'->shapes(Mirror)->count(), same: 1)
+    expect(
+      'ioxxoj'->shapes(Mirror)->first().points->map(.value),
+      same: ['o', 'x', 'x', 'o']
+    )
+  }
+
+  test(name: 'two same characters hold different values') {
+    expect('aaaa'->shapes(Mirror)->count(), same: 0)
+  }
+
+  test(name: 'same(...) narrows what the value can be') {
+    expect('1221'->shapes(Mirror)->count(), same: 0)
+  }
+
+  test(name: 'same works beside any') {
+    expect(
+      'rrbggb'
+        ->shapes(Stripe)
+        ->map(.points)
+        ->map(fn(points) => $points->map(.value)),
+      same: [['r', 'r'], ['g', 'g']]
+    )
+  }
+}
+
+describe(name: 'Regex layouts') {
+  test(name: 'a regex layout reads cells along each row, any length') {
+    $schematic = ```text
+      467..114
+      ...*....
+      ..35.633
+      ```
+    expect($schematic->shapes(PartNumber)->count(), same: 4)
+    expect(
+      $schematic->shapes(PartNumber)->first().points->map(.column),
+      same: [0, 1, 2]
+    )
+  }
+
+  test(name: 'a named group names the cells it covers') {
+    expect(
+      'a12'->shapes(PartNumber)->first().points->map(.symbol),
+      same: ['digit', 'digit']
+    )
+  }
+
+  test(name: 'rotated reads down the columns too: 4 and 2 alone, then 42') {
+    $column = ```text
+      4.
+      2.
+      ```
+    expect($column->shapes(PartNumber)->count(), same: 2)
+    expect($column->shapes(PartNumber, rotated)->count(), same: 3)
+  }
+
+  test(name: 'a list of words is read one word a cell') {
+    expect(
+      ['ab', '12', '34', 'cd']->shapes(PartNumber)->first().points->map(.value),
+      same: ['12', '34']
+    )
+  }
+}
+
+describe(name: 'Stamping a mask: repeated') {
+  test(name: 'a regex layout gives the shortest cutter that fits') {
+    $matches = 'rgbrgbrgbr'->shapes(Instructions, repeated)
+    expect($matches->count(), same: 1)
+    expect($matches->first().points->count(), same: 3)
+  }
+
+  test(name: 'rotated tries the row back to front as well') {
+    expect(
+      'rgbrgbrgbr'
+        ->shapes(Instructions, repeated, rotated)
+        ->map(fn(found) => $found.points->map(.value)->join('')),
+      same: ['rgb', 'rbg']
+    )
+  }
+
+  test(name: 'the first copy is the match, and copies counts the stamps') {
+    $first = 'rgbrgbrgbr'->shapes(Instructions, repeated)->first()
+    expect($first.points->map(.value), same: ['r', 'g', 'b'])
+    expect($first.copies, same: 4)
+  }
+
+  test(name: 'a drawn mask stamps over a whole grid, cut off at the edges') {
+    $floor = ```text
+      #.#.#
+      .#.#.
+      #.#.#
+      ```
+    expect($floor->shapes(Checker, repeated)->first().copies, same: 6)
+    expect('#..'->shapes(Checker, repeated)->count(), same: 0)
+  }
+}
+
+describe(name: 'Blank cells: blank:') {
+  test(name: 'a blank cell fits anything, and copies fill in each other') {
+    $first = 'o??v???y'->shapes(Instructions, repeated, blank: '?')->first()
+    expect($first.points->count(), same: 5)
+    expect($first.points->map(.value), same: ['o', '?', 'y', 'v', '?'])
+  }
+
+  test(name: 'a regex layout lets a blank cell stand for any one cell it reads') {
+    expect('12?4'->shapes(PartNumber)->count(), same: 2)
+    expect(
+      '12?4'->shapes(PartNumber, blank: '?')->first().points->count(),
+      same: 4
+    )
+  }
+
+  test(name: 'a barcode of blanks is one instruction') {
+    expect(
+      '???'
+        ->shapes(Instructions, repeated, blank: '?')
+        ->first().points
+        ->count(),
+      same: 1
+    )
+  }
+
+  test(name: 'same cells fill in a blank') {
+    expect(
+      'ab?a'->shapes(Mirror, blank: '?')->first().points->map(.value),
+      same: ['a', 'b', 'b', 'a']
+    )
+  }
+
+  test(name: 'built-in shapes count blank cells as part of the shape') {
+    $field = ```text
+      #?
+      ##
+      ```
+    expect($field->shapes(square, of: '#')->count(), same: 0)
+    expect($field->shapes(square, of: '#', blank: '?')->count(), same: 1)
+  }
+
+  test(name: 'of: takes a fn(cell) as well') {
+    $field = ```text
+      ab
+      cd
+      ```
+    expect(
+      $field->shapes(square, of: fn(cell) => $cell != '.')->count(),
+      same: 1
+    )
+  }
+}
+
 describe(name: 'Mask as a type') {
   test(name: 'a Mask parameter takes the type or one made from it') {
     expect(@count_in($roof, Block), same: 2)
@@ -162,6 +319,15 @@ describe(name: 'Mistakes with masks') {
       contains: 'Step has 2 layers, and this is one grid.'
     ) {
       echo $roof->shapes(Step)
+    }
+  }
+
+  test(name: 'repeated with a regex layout reads one row') {
+    expect_error(
+      type: Argument,
+      contains: 'repeated with a regex layout reads one row'
+    ) {
+      echo $roof->shapes(Instructions, repeated)
     }
   }
 

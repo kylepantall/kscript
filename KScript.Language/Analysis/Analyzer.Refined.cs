@@ -738,6 +738,12 @@ namespace KScript.Language.Analysis
         private void CheckTypeArguments(string text, TextSpan span)
         {
             string t = TypeText.WithoutOptional(text?.Trim() ?? string.Empty);
+            // set(of: string) names its items' type: of: isn't a rule.
+            if (TypeText.SetItem(t) is string setItem)
+            {
+                CheckTypeArguments(setItem, span);
+                return;
+            }
             int open = t.IndexOf('(');
             if (open <= 0 || !t.EndsWith(")", StringComparison.Ordinal)) return;
             string name = t.Substring(0, open).Trim();

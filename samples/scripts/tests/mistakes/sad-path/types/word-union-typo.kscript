@@ -1,6 +1,6 @@
 // expect check: error KS5009 at 6:19: 'drafty' isn't one of these words. Did you mean draft? Use one of: draft, live.
 // expect fix: Change to draft
-// expect run: Argument: 'drafty' isn't one of these words. Did you mean draft? Use draft or live.
+// expect run: Argument at 6:19: 'drafty' isn't one of these words. Did you mean draft? Use draft or live.
 
 fn publish(as: draft|live = 'live') => $as
 echo @publish(as: drafty)

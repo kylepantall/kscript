@@ -78,7 +78,7 @@ namespace KScript.Language.Tests
                   fn read(a: map?, b: Post, c: int) => true
                   fn read() => true
                   fn before(a: map?, b: Post) => null
-                  echo "no"
+                  echo 'no'
                 }
 
                 if true {

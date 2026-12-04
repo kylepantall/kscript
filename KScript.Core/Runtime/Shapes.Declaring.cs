@@ -197,7 +197,11 @@ namespace KScript.Runtime
                     throw run.Error(rulesAndMethods ? Wording.Of($"<type> can only hold <field>, <construct>, <validate>, <normalize> and <fn> elements, not <{e.Name}>.") : Wording.Of($"<{run.Name}> can only hold <field> elements, not <{e.Name}>."), null, ErrorTypes.Syntax);
                 }
                 FieldDefinition field = ParseFieldElement(e, run);
-                if (!seen.Add(field.Name)) throw run.Error($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", null, ErrorTypes.Syntax);
+                if (!seen.Add(field.Name))
+                {
+                    // The second one is the mistake: point at it, as the check does.
+                    throw new KScriptException($"<{run.Name} name=\"{name}\"> lists the field '{field.Name}' twice.", ErrorTypes.Syntax) { Offset = e.Span.Start, OffsetModule = run.Module };
+                }
                 SetOwnField(type, field, run);
             }
             type.Validators.AddRange(own.Validators);

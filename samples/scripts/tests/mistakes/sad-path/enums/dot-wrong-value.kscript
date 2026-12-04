@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 6:13: Size has no 'huge'. Use one of: small, medium, large.
-// expect run: Type: The 'size' argument of @pack() must be a Size: small, medium, large. It was the string 'huge'.
+// expect run: Type at 6:13: The 'size' argument of @pack() must be a Size: small, medium, large. It was the string 'huge'.
 
 enum Size { small, medium, large }
 fn pack(size: Size) => 'Packing ' + $size

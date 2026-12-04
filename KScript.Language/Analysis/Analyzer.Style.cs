@@ -318,6 +318,11 @@ namespace KScript.Language.Analysis
             {
                 return end;
             }
+            // A statement's span can take in the spaces before a } on its line (echo 'big' }): write after its last character.
+            while (end > 0 && (text[end - 1] == ' ' || text[end - 1] == '\t'))
+            {
+                end--;
+            }
             int p = end;
             while (p < limit && (text[p] == ' ' || text[p] == '\t'))
             {

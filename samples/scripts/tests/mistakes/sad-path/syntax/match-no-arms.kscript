@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 5:6: This match has no arms, so it never matches anything. Write one arm for each case: match $x { 1 => 'one', _ => 'other' }.
-// expect run: Syntax: This match has no arms, so it never matches anything. Write one arm for each case: match $x { 1 => 'one', _ => 'other' }.
+// expect run: Syntax at 5:6: This match has no arms, so it never matches anything. Write one arm for each case: match $x { 1 => 'one', _ => 'other' }.
 
 $x = 1
 $y = match $x { }

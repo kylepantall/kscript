@@ -1,4 +1,4 @@
 // expect check: error KS5002 at 4:1: @fetch was removed in KScript 2. Use @api(url), its new name (KScript.Net).
-// expect run: Retired: @fetch() was removed in KScript 2. Use @api(url), its new name (KScript.Net).
+// expect run: Retired at 4:1: @fetch() was removed in KScript 2. Use @api(url), its new name (KScript.Net).
 
 @fetch('https://a.com')

@@ -75,7 +75,7 @@ namespace KScript.Language.Tests
             Write("components/note-card.kscript", NoteCard.Replace(", tags: Tag[]", ""));
             Assert.Equal(string.Empty, Messages(Check("components/note-card.kscript", NoteCard.Replace(", tags: Tag[]", ""))));
             Assert.Equal(string.Empty, Messages(Check("window.kscript", Window)));
-            Assert.Equal(string.Empty, Messages(Check("terminal.kscript", "import \"components/note-card.kscript\"\n\nNoteCard(title: 'Milk') {\n  echo \"inside\"\n}\n")));
+            Assert.Equal(string.Empty, Messages(Check("terminal.kscript", "import \"components/note-card.kscript\"\n\nNoteCard(title: 'Milk') {\n  echo 'inside'\n}\n")));
             // The import is used, and the name goes to the component.
             DocumentAnalysis window = Check("window.kscript", Window);
             Assert.Contains(window.References, r => r.Symbol.Name == "NoteCard" && Window.Substring(r.Span.Start, r.Span.Length) == "NoteCard");

@@ -39,7 +39,7 @@ public sealed class AgentsCliTests : IDisposable
     [Fact]
     public void CheckTakesAFormat()
     {
-        string file = Write("main.kscript", "import KScript.Math\necho \"hi\"\n");
+        string file = Write("main.kscript", "import KScript.Math\necho 'hi'\n");
         Assert.Contains("warning KS6005", Kscript("check", file, "--output", "text").Out);
         Assert.Contains("\"code\": \"KS6005\"", Kscript("check", "--output", "json", file).Out);
         Assert.Contains("\"code\": \"KS6005\"", Kscript("check", file, "--output=json").Out);

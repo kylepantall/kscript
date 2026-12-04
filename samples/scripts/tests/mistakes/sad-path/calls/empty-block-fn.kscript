@@ -1,7 +1,7 @@
 // expect check: warning KS6004 at 7:31: The lambda parameter $word is never used.
 // expect fix: Rename to _word (unused on purpose)
 // expect check: error KS5005 at 7:37: This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives. Return a value: fn(item) { return ... }, or write fn(item) => value.
-// expect run: Type: This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives. Return a value: fn(item) { return ... }, or write fn(item) => value.
+// expect run: Type at 7:28: This fn block is empty, so it gives null each time it is called, and 'by' uses what it gives. Return a value: fn(item) { return ... }, or write fn(item) => value.
 
 $words = ['fig']
 echo $words->common(1, by: fn(word) {

@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 5:9: Nothing comes before this comma. Remove it: each comma follows an item.
 // expect fix: Remove the comma
-// expect run: Syntax: Nothing comes before this comma. Remove it: each comma follows an item.
+// expect run: Syntax at 5:9: Nothing comes before this comma. Remove it: each comma follows an item.
 
 echo [1,, 2]

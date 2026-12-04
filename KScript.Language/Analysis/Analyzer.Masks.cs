@@ -7,8 +7,22 @@ namespace KScript.Language.Analysis
 {
     public sealed partial class Analyzer
     {
-        /// <summary>Where a mask's symbols say any: the word is known there, and nowhere else.</summary>
+        /// <summary>Where a mask's symbols say any or same (same(...) too): the words are known there, and nowhere else.</summary>
         private readonly HashSet<TextSpan> maskAnySpans = new HashSet<TextSpan>();
+
+        /// <summary>Notes a symbol's value of any, same or same(...), so the words aren't reported as unknown there.</summary>
+        private void NoteMaskWord(ExprNode value, Func<TextSpan, TextSpan> toSource)
+        {
+            switch (value)
+            {
+                case IdentifierNode { Name: MaskContract.Any or MaskContract.Same } word:
+                    maskAnySpans.Add(toSource(word.Span));
+                    break;
+                case CallNode { Callee: IdentifierNode { Name: MaskContract.Same } callee }:
+                    maskAnySpans.Add(toSource(callee.Span));
+                    break;
+            }
+        }
 
         /// <summary>Block(symbols: { '#': any }): a mask made with other symbols, where any is the word for a cell that isn't part of the shape.</summary>
         private void NoteMaskSymbols(CallNode call, ExpressionRegion region)
@@ -18,8 +32,7 @@ namespace KScript.Language.Analysis
             if (!MaskContract.IsMaskType(result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at)))) return;
             MarkupElement type = result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at));
             if (call.Arguments.FirstOrDefault(a => a.Name == MaskContract.Symbols)?.Value is not MapNode map) return;
-            foreach (MapEntryNode entry in map.Entries)
-                if (entry.Value is IdentifierNode { Name: MaskContract.Any } any) maskAnySpans.Add(region.Source.ToSource(any.Span));
+            foreach (MapEntryNode entry in map.Entries) NoteMaskWord(entry.Value, region.Source.ToSource);
             // The same checks as in the declaration, against the mask's own layout.
             if (MaskDeclaration.Read(type) is not MaskDeclaration mask || map.Entries.Any(e => e.Value == null)) return;
             string Written(ExprNode value) => region.Source.Value.Substring(value.Span.Start, value.Span.Length).Trim();
@@ -30,7 +43,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>The bare flags of ->shapes(): its built-in shapes and rotated. Any other first argument is the mask.</summary>
-        internal static readonly string[] ShapeFlags = { "square", "rectangle", "line", "circle", "rotated" };
+        internal static readonly string[] ShapeFlags = { "square", "rectangle", "line", "circle", "rotated", MaskContract.Repeated };
 
         /// <summary>The arguments that only the built-in shapes take.</summary>
         private static readonly string[] BuiltInShapeArguments = { "of", "size", "radius", "distance" };
@@ -52,6 +65,11 @@ namespace KScript.Language.Analysis
             {
                 Report(region.Source.ToSource(m.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, MaskContract.NameOne);
             }
+            if (args.FirstOrDefault(a => a.Name == null && a.Value is IdentifierNode { Name: MaskContract.Repeated }) is ArgumentNode repeated && (mask == null || builtIn))
+            {
+                Report(region.Source.ToSource(repeated.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue, MaskContract.RepeatedIsForMasks,
+                    new[] { new QuickFix("Remove repeated", new TextChange(ArgumentWithComma(args, repeated, region), string.Empty)) });
+            }
             if (mask != null && !builtIn)
             {
                 foreach (ArgumentNode extra in args.Where(a => a.Name != null && BuiltInShapeArguments.Contains(a.Name)))
@@ -70,6 +88,17 @@ namespace KScript.Language.Analysis
             Report(region.Source.ToSource(shape.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
                 $"Say which cells of the grid make the {word}: ->shapes({word}, of: '#'). A grid's cells can hold anything, so there's no default.",
                 new[] { new QuickFix("Add of:", new TextChange(new TextSpan(after, 0), ", of: '#'")) });
+        }
+
+        /// <summary>->find_all() and ->matches() take a regex; a mask named there is looked for with ->shapes().</summary>
+        private void CheckMaskForRegex(MethodCallNode m, TypeShape receiver, ExpressionRegion region)
+        {
+            if (m.Name is not ("find_all" or "matches") || receiver.Type != KType.String || m.ArgumentList == null || m.Arguments.Count == 0) return;
+            if (m.Arguments[0].Value is not IdentifierNode id) return;
+            int at = region.Source.ToSource(id.Span.Start);
+            if (!MaskContract.IsMaskType(result.TypeElement(result.RootScope.Innermost(at).Lookup(id.Name, at)))) return;
+            Report(region.Source.ToSource(id.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, MaskContract.MaskNotRegex(m.Name, id.Name),
+                new[] { new QuickFix($"Write ->shapes({id.Name})", new TextChange(region.Source.ToSource(m.NameSpan), "shapes")) });
         }
 
         /// <summary>The argument of ->shapes() that holds the mask: mask: by name, or the first one without a name that isn't a flag.</summary>
@@ -181,6 +210,13 @@ namespace KScript.Language.Analysis
                 // layout: ``` ``` with nothing between the fences.
                 Report(TrimmedSpan(bare.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, MaskContract.EmptyLayout);
             }
+            if (mask.LayoutRegex != null)
+            {
+                if (mask.SymbolsField?.GetAttribute("name") is { Value: not null } symbolsName)
+                    Report(TrimmedSpan(symbolsName.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, MaskContract.RegexLayoutNoSymbols,
+                        new[] { new QuickFix("Remove symbols", new TextChange(WholeLine(source, mask.SymbolsField.Span), string.Empty)) });
+                return;
+            }
             if (mask.LayoutField?.GetAttribute("default") is { Value: not null } layout)
             {
                 bool text = ExpressionParser.ParseExpression(layout.ValueText) is { Success: true, Root: LiteralNode { Kind: LiteralKind.String, Template: null } }
@@ -225,6 +261,12 @@ namespace KScript.Language.Analysis
             foreach (MaskDeclaration.Symbol symbol in list)
             {
                 if (symbol.Meaning == MaskDeclaration.Meaning.Anything) maskAnySpans.Add(symbol.ValueSpan);
+                if (symbol.Meaning == MaskDeclaration.Meaning.Same) maskAnySpans.Add(new TextSpan(symbol.ValueSpan.Start, MaskContract.Same.Length));
+                if (symbol.Meaning == MaskDeclaration.Meaning.Value && symbol.Written is "'same'" or "\"same\"")
+                {
+                    Report(symbol.ValueSpan, DiagnosticSeverity.Warning, DiagnosticCodes.InvalidAttributeValue, MaskContract.SameQuoted,
+                        new[] { new QuickFix("Write same", new TextChange(symbol.ValueSpan, MaskContract.Same)) });
+                }
                 TextSpan entry = SymbolEntryWithComma(symbol, source);
                 QuickFix remove = new QuickFix($"Remove '{symbol.Character}'", new TextChange(entry, string.Empty));
                 if (System.Globalization.StringInfo.ParseCombiningCharacters(symbol.Character).Length != 1)

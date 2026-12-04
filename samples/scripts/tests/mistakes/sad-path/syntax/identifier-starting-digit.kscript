@@ -1,6 +1,6 @@
 // expect check: error KS2001 at 5:1: Unexpected character '$'.
 // expect check: error KS2001 at 6:6: Unexpected character '$'.
-// expect run: Syntax: Unexpected character '$'.
+// expect run: Syntax at 5:1: Unexpected character '$'.
 
 $1abc = 2
 echo $1abc

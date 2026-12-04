@@ -68,6 +68,7 @@ namespace KScript.Runtime
             "is",                                              // $error->is(NotFound), $mime->is('text/*'), Type->is(value)
             "test",                                            // $regex->test(text)
             "satisfies",                                       // $version->satisfies('^1.2')
+            "overlaps",                                        // $set->overlaps(other): do they share an item?
             "verify",                                          // $password->verify(hash): is this the password?
             "needs_rehash",                                    // $password->needs_rehash(hash)
             "can", "cannot",                                   // @can('edit', $post)

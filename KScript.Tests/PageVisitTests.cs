@@ -127,6 +127,40 @@ public class PageVisitTests
         Assert.Equal("A file page", Run(site, "echo @visit('/about').text"));
     }
 
+    private const string Picker = """
+        import KScript.Web
+
+        type PickOne extends Component {
+          pick: string = 'tea'
+
+          fn render() {
+            $marks = ['tea', 'coffee']->map(fn(drink) => $drink == .pick ? "[{$drink}]" : $drink)
+            $chosen = .pick
+            return ```html
+            <p>Marks {$marks->join(' ')}</p>
+            <p>Chosen {$chosen}</p>
+            <button @on-click(set: $pick, to: 'coffee')>Coffee</button>
+            <button @on-click(set: $pick, to: 'tea')>Tea</button>
+            ```
+          }
+        }
+        """;
+
+    [Fact]
+    public void Render_code_sees_the_fields_after_a_click()
+    {
+        // render() works things out from .pick before its html; a click has to run it again with the new value,
+        // and later clicks with the value that came back from the browser.
+        using var site = new TempSite(
+            ("index.html", "<body><pick-one live-id=\"p\" /></body>"),
+            ("_components/pick-one.kscript", Picker));
+        Assert.Contains("Marks [tea] coffee", Run(site, "echo @visit('/').text"));
+        string clicked = Run(site, "echo @visit('/')->click('Coffee').text");
+        Assert.Contains("Marks tea [coffee]", clicked);
+        Assert.Contains("Chosen coffee", clicked);
+        Assert.Contains("Marks [tea] coffee", Run(site, "echo @visit('/')->click('Coffee')->click('Tea').text"));
+    }
+
     [Theory]
     [InlineData("@visit('/gone')", "its route answered 404")]
     [InlineData("@visit('/loop')", "redirected more than 5 times")]

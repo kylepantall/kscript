@@ -12,7 +12,7 @@ Codes are grouped by what they are about: `KS1` the shape of the file, `KS2` val
 
 ```kscript wrong KS1001
 echo "Hello          // wrong: the text never ends
-echo "Hello"         // right
+echo 'Hello'         // right
 ```
 
 A missing quote is taken to end with its line, so the lines after it are still checked.
@@ -117,7 +117,7 @@ echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the 
 
 | You wrote | KScript writes |
 | --- | --- |
-| `print "hi"`, `console.log("hi")` | `echo "hi"` |
+| `print "hi"`, `console.log("hi")` | `echo 'hi'` |
 | `function greet() { }`, `def greet()` | `fn greet() { }` |
 | `foreach x in $list { }` | `for x in $list { }` |
 | `switch $x { }` | `match $x { }` |

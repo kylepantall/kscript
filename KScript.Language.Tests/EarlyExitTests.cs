@@ -222,19 +222,19 @@ namespace KScript.Language.Tests
         [Fact]
         public void CodeFormatRemovesElse()
         {
-            string text = "fn sign(n) {\n  if $n < 0 {\n    return -1\n  } else {\n    echo \"positive\"\n    return 1\n  }\n}\n";
+            string text = "fn sign(n) {\n  if $n < 0 {\n    return -1\n  } else {\n    echo 'positive'\n    return 1\n  }\n}\n";
             DocumentAnalysis a = Code(text);
             Diagnostic d = AssertSingle(a, DiagnosticCodes.PreferEarlyExit);
             Assert.Equal("else", a.Source[d.Span]);
             Assert.DoesNotContain("<", d.Message);
-            Assert.Equal("fn sign(n) {\n  if $n < 0 {\n    return -1\n  }\n  echo \"positive\"\n  return 1\n}\n", Fix(a, text, "test.kscript"));
+            Assert.Equal("fn sign(n) {\n  if $n < 0 {\n    return -1\n  }\n  echo 'positive'\n  return 1\n}\n", Fix(a, text, "test.kscript"));
         }
 
         [Fact]
         public void CodeFormatAddsContinue()
         {
-            string text = "for i in 0..5 {\n  if $i % 2 == 0 {\n    echo \"even\" // say so\n  } else {\n    echo \"odd\"\n  }\n}\n";
-            Assert.Equal("for i in 0..5 {\n  if $i % 2 == 0 {\n    echo \"even\" // say so\n    continue\n  }\n  echo \"odd\"\n}\n",
+            string text = "for i in 0..5 {\n  if $i % 2 == 0 {\n    echo 'even' // say so\n  } else {\n    echo 'odd'\n  }\n}\n";
+            Assert.Equal("for i in 0..5 {\n  if $i % 2 == 0 {\n    echo 'even' // say so\n    continue\n  }\n  echo 'odd'\n}\n",
                 Fix(Code(text), text, "test.kscript"));
         }
 
@@ -253,8 +253,8 @@ namespace KScript.Language.Tests
         [Fact]
         public void CodeFormatOneLiners()
         {
-            string text = "fn f(n) {\n  if $n > 9 { echo \"big\" } else { echo \"small\" }\n}\n";
-            Assert.Equal("fn f(n) {\n  if $n > 9 { echo \"big\"; return }\n  echo \"small\"\n}\n", Fix(Code(text), text, "test.kscript"));
+            string text = "fn f(n) {\n  if $n > 9 { echo 'big' } else { echo 'small' }\n}\n";
+            Assert.Equal("fn f(n) {\n  if $n > 9 { echo 'big'; return }\n  echo 'small'\n}\n", Fix(Code(text), text, "test.kscript"));
         }
 
         [Fact]
@@ -280,8 +280,8 @@ namespace KScript.Language.Tests
         public void OneLineIfOpensABlockForTheAddedExit()
         {
             // A ; after the one statement would end the one-line if, so continue would run every time: a block is opened.
-            string text = "for i in 0..5 {\n  if $i % 2 == 0 => echo \"even\"\n  else => echo \"odd\"\n}\n";
-            Assert.Equal("for i in 0..5 {\n  if $i % 2 == 0 {\n    echo \"even\"\n    continue\n  }\n  echo \"odd\"\n}\n",
+            string text = "for i in 0..5 {\n  if $i % 2 == 0 => echo 'even'\n  else => echo 'odd'\n}\n";
+            Assert.Equal("for i in 0..5 {\n  if $i % 2 == 0 {\n    echo 'even'\n    continue\n  }\n  echo 'odd'\n}\n",
                 Fix(Code(text), text, "test.kscript"));
         }
 

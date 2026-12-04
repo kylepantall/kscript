@@ -914,7 +914,11 @@ namespace KScript.Runtime
                     {
                         string name = DeclareFunction(fn, scope, module).Name;
                         if (!(functions ??= new HashSet<string>(StringComparer.Ordinal)).Add(name))
-                            throw new KScriptException($"A function named '{name}' is already declared.", ErrorTypes.Syntax);
+                        {
+                            // fn greet() a second time: the name is the mistake.
+                            int? at = fn.GetAttribute("name")?.Value?.SourceSpan.Start;
+                            throw new KScriptException($"A function named '{name}' is already declared.", ErrorTypes.Syntax) { Offset = at, OffsetModule = at == null ? null : module };
+                        }
                     }
                     catch (KScriptException ex)
                     {

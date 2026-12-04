@@ -4,7 +4,7 @@
 // expect fix: Remove the statement
 // expect check: error KS2003 at 11:5: Expected ';' between statements, found '=>'.
 // expect check: error KS1001 at 12:1: This } doesn't close anything.
-// expect run: Syntax: Put the next statement on a new line (or after ';').
+// expect run: Syntax at 10:8: Put the next statement on a new line (or after ';').
 
 $x = 1
 switch $x {

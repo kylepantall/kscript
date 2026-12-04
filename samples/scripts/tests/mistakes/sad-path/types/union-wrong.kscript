@@ -1,5 +1,5 @@
 // expect check: error KS5012 at 5:12: This doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
-// expect run: Shape: The 'id' argument of @find() doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
+// expect run: Shape at 5:12: The 'id' argument of @find() doesn't fit int|uuid: needs int or uuid, but got the string 'nope'.
 
 fn find(id: int|uuid) => $id
 echo @find('nope')

@@ -1,9 +1,9 @@
 // The site's languages. Each page's words are in locales/<code>.json, and
 // /fr/download is the download page in French. A page without a language
 // prefix is always English, so every address shows one language and search
-// engines can tell them apart. The language switcher remembers a choice in a
-// lang cookie that orimovo.co.uk shares, so a visitor who picks French on one
-// Orimovo site lands on the French pages of the others.
+// engines can tell them apart. The language switcher remembers a choice in the
+// orimovo_lang cookie that every orimovo.co.uk site shares, so a visitor who
+// picks French on one Orimovo site lands on the French pages of the others.
 
 // The languages in the switcher's order: the code in the address, the name
 // in that language, and the Open Graph locale.
@@ -14,6 +14,7 @@ const $languages = [
   { code: 'fr', name: 'Français', og: 'fr_FR' },
   { code: 'de', name: 'Deutsch', og: 'de_DE' },
   { code: 'pt-BR', name: 'Português (Brasil)', og: 'pt_BR' },
+  { code: 'it', name: 'Italiano', og: 'it_IT' },
   { code: 'ja', name: '日本語', og: 'ja_JP' },
   { code: 'ru', name: 'Русский', og: 'ru_RU' },
   { code: 'ko', name: '한국어', og: 'ko_KR' }
@@ -27,28 +28,34 @@ fn page_language(request: map): string {
   return @locale()
 }
 
-/// Where to send a visitor whose lang cookie names another language than
-/// English, when they open an address without a prefix: /fr/download for
-/// /download. Null to show the page as it is, which is always the case with a
-/// prefix, or with ?lang= in the address.
+/// Where to send a visitor who asked for another language than the page's.
+/// ?lang= in the address (how another Orimovo site, or a link from
+/// orimovo.co.uk, passes the language on) moves any page to that language, and
+/// keeps ?lang= so site.js remembers it. Without one, the shared orimovo_lang
+/// cookie (or this site's older lang cookie) moves an address without a prefix
+/// out of English. Null to show the page as it is: a language this site
+/// doesn't have, or the one it's already in.
 fn language_redirect(request: map) {
-  $wish = $request.cookies.lang ?? null
-  if $wish == null or $request.locale != null or $request.query.lang != null {
+  $asked = $request.query.lang ?? null
+  $wish = $asked ?? $request.cookies.orimovo_lang ?? $request.cookies.lang ?? null
+  if $wish == null or ($asked == null and $request.locale != null) {
     return null
   }
+  $page = @locale()
   locale(from: [$wish])
   $chosen = @locale()
-  if $chosen == 'en' or not @has_language($chosen) {
+  locale(set: $page)
+  if not @knows($wish, $chosen) or $chosen == $page {
     return null
   }
-  return @locale_path($request.url, $chosen)
+  $path = @locale_path($request.path, $chosen)
+  return $asked == null ? $path : $path + '?lang=' + $chosen
 }
 
-/// True when the site has a language with this code.
-fn has_language(code: string): bool {
-  return not $languages
-    ->filter(fn(language) => $language.code == $code)
-    ->is_empty()
+/// True when a wish (fr, pt, zh-Hans) found its language rather than falling
+/// back to English: its first part is the chosen language's.
+fn knows(wish: string, chosen: string): bool {
+  return $wish->lower()->before('-') == $chosen->lower()->before('-')
 }
 
 /// The language with this code, or English.

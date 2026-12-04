@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 5:8: Expected a field name after '.'.
-// expect run: Syntax: Expected a field name after '.'.
+// expect run: Syntax at 5:8: Expected a field name after '.'.
 
 $p = { a: 1 }
 echo $p.

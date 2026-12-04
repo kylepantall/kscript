@@ -18,6 +18,20 @@ public sealed class LanguageCoreAuditTests : IDisposable
     private string RunXml(string body) => ScriptRunner.Run("<kscript>" + body + "</kscript>", path: Path.Combine(dir, "main.ks.xml"));
 
     [Fact]
+    public void A_comment_between_the_steps_of_a_chain_does_not_end_it()
+    {
+        string code = """
+            $x = 'ab'
+              // the first step
+              ->replace('a', 'A')
+              /// and the second
+              ->replace('b', 'B')
+            echo $x
+            """;
+        Assert.Equal("AB", Run(code).Trim());
+    }
+
+    [Fact]
     public void A_type_named_like_a_built_in_error_makes_the_type()
     {
         string code = """
@@ -38,14 +52,14 @@ public sealed class LanguageCoreAuditTests : IDisposable
     public void Quoted_echo_text_in_a_code_file_is_printed_as_written()
     {
         string code = """
-            echo "  - item"
+            echo '  - item'
             $pad = 'x'->pad(5, start)
             echo "{ $pad }|"
             echo "{ $pad }"
             $lines = ['    if x:', '        return 1']->join("
             ")
             echo "{ $lines }"
-            echo " "
+            echo ' '
             """;
         Assert.Equal("  - item\n    x|\n    x\n    if x:\n        return 1\n \n", Run(code));
     }

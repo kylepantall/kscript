@@ -1,5 +1,5 @@
 // expect check: error KS2001 at 5:8: Expected a method name after '->'.
-// expect run: Syntax: Expected a method name after '->'.
+// expect run: Syntax at 5:8: Expected a method name after '->'.
 
 $p = 'abc'
 echo $p->

@@ -68,6 +68,11 @@ namespace KScript.Language.Features
             {
                 return new HoverResult($"```kscript-code\n{MaskContract.Any}\n```\n{MaskContract.AnyHelp}\n\nIn {name}, '{any.Character}' is any.", any.ValueSpan);
             }
+            if (mask.Symbols?.Values.FirstOrDefault(s => s.Meaning == MaskDeclaration.Meaning.Same && s.ValueSpan.Start <= offset && offset <= s.ValueSpan.Start + MaskContract.Same.Length) is MaskDeclaration.Symbol same)
+            {
+                return new HoverResult($"```kscript-code\n{same.Written}\n```\n{MaskContract.SameHelp}\n\nIn {name}, '{same.Character}' is same.",
+                    new TextSpan(same.ValueSpan.Start, MaskContract.Same.Length));
+            }
             if (BlankLayerLine(mask, analysis.Source.Text, offset) is (int startsLayer, TextSpan line))
             {
                 return new HoverResult($"**{name}** layout\n\nLayer {startsLayer} starts here. A blank line in the layout starts the next layer.", line);
@@ -148,6 +153,9 @@ namespace KScript.Language.Features
             }).ToList();
         }
 
+        private static readonly string RegexLayoutHelp = "A regex layout reads the cells along a row, any length: `layout: /[roygbv]+/`. "
+            + "Name a part with (?<name>...), and each point's symbol says which part it fell in. With ->shapes(..., repeated), it gives each size of cutter that fits, smallest first.";
+
         private static readonly System.Text.RegularExpressions.Regex MaskMemberValue =
             new System.Text.RegularExpressions.Regex(@"^[ \t]*(layout|symbols)[ \t]*:[ \t]*(\w*)$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -170,15 +178,18 @@ namespace KScript.Language.Features
                 TextSpan word = TextSpan.FromBounds(offset - value.Groups[1].Length, offset);
                 CompletionItem Item(string label, string insert, string detail, string doc, string sort) => new CompletionItem
                 {
-                    Label = label, Kind = label == MaskContract.Any ? CompletionKind.Keyword : CompletionKind.Snippet, Detail = detail, Documentation = doc,
-                    InsertText = insert, IsSnippet = true, ReplaceSpan = word, SortText = sort, FilterText = label == MaskContract.Any ? null : label.Substring(0, 1),
+                    Label = label, Kind = label is MaskContract.Any or MaskContract.Same ? CompletionKind.Keyword : CompletionKind.Snippet, Detail = detail, Documentation = doc,
+                    InsertText = insert, IsSnippet = true, ReplaceSpan = word, SortText = sort,
+                    FilterText = label is MaskContract.Any or MaskContract.Same ? null : label.StartsWith(MaskContract.Same, StringComparison.Ordinal) ? MaskContract.Same : label.Substring(0, 1),
                 };
                 return new List<CompletionItem>
                 {
                     Item(MaskContract.Any, MaskContract.Any, "not part of the shape", MaskContract.AnyHelp, "0"),
-                    Item("'…'", "'${1}'", "a cell holding this value", "Matches a cell holding this value: `'t': 'taken'`.", "1"),
-                    Item("/…/", "/${1}/", "a cell whose text fits", "Matches a cell whose text fits the regex: `'#': /[#@]/`.", "2"),
-                    Item("fn(cell) =>", "fn(cell) => ${1:\\$cell == '#'}", "a cell this gives true for", "Matches a cell when the function gives true: `'#': fn(cell) => $cell == '#'`.", "3"),
+                    Item(MaskContract.Same, MaskContract.Same, "cells that all hold one value", MaskContract.SameHelp, "1"),
+                    Item("same(/…/)", "same(/${1:[a-z]}/)", "one value, narrowed", MaskContract.SameHelp, "2"),
+                    Item("'…'", "'${1}'", "a cell holding this value", "Matches a cell holding this value: `'t': 'taken'`.", "3"),
+                    Item("/…/", "/${1}/", "a cell whose text fits", "Matches a cell whose text fits the regex: `'#': /[#@]/`.", "4"),
+                    Item("fn(cell) =>", "fn(cell) => ${1:\\$cell == '#'}", "a cell this gives true for", "Matches a cell when the function gives true: `'#': fn(cell) => $cell == '#'`.", "5"),
                 };
             }
             int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
@@ -186,11 +197,19 @@ namespace KScript.Language.Features
             TextSpan replace = TextSpan.FromBounds(offset - member.Groups[2].Length, offset);
             string name = mask.Type.GetAttributeValue("name")?.Trim() ?? "Mask";
             return member.Groups[1].Value == MaskContract.Layout
-                ? new List<CompletionItem> { new CompletionItem
+                ? new List<CompletionItem>
                 {
-                    Label = "```text", Kind = CompletionKind.Snippet, Detail = "the picture, one character a cell", Documentation = string.Format(LayoutHelp, name),
-                    InsertText = "```text\n\t${1:#.#}\n```", IsSnippet = true, ReplaceSpan = replace, FilterText = "```",
-                } }
+                    new CompletionItem
+                    {
+                        Label = "```text", Kind = CompletionKind.Snippet, Detail = "the picture, one character a cell", Documentation = string.Format(LayoutHelp, name),
+                        InsertText = "```text\n\t${1:#.#}\n```", IsSnippet = true, ReplaceSpan = replace, FilterText = "```", SortText = "0",
+                    },
+                    new CompletionItem
+                    {
+                        Label = "/…/", Kind = CompletionKind.Snippet, Detail = "a regex that reads cells along a row", Documentation = RegexLayoutHelp,
+                        InsertText = "/${1:#+}/", IsSnippet = true, ReplaceSpan = replace, FilterText = "/", SortText = "1",
+                    },
+                }
                 : new List<CompletionItem> { new CompletionItem
                 {
                     Label = "{ }", Kind = CompletionKind.Snippet, Detail = "what a layout character matches, when it is not itself", Documentation = SymbolsHelp,

@@ -684,6 +684,14 @@ echo @key_length($session_key)  // 13
 
 The opening slash comes before the `^` anchor in a regex literal. Here the normalizer receives the string before the pattern runs. You can also write `normalize: $value->trim()` directly.
 
+`as set` and `as list` move between a list and a [set](methods/set.md). A set keeps each item once, so `['tea', 'milk', 'tea'] as set` holds two items, and `$set as list` gives them back as a list in the order they were added:
+
+```kscript
+$drinks = ['tea', 'milk', 'tea'] as set
+echo $drinks->count()          // 2
+echo ($drinks as list)->type() // string[]
+```
+
 A helper can live on the type itself. The normalizer can call it with `@trim_key($value)` or pass the function as `normalize: @trim_key`. Both forms use the input string. KScript finds helpers declared later in the block, inherited methods, and functions declared in the surrounding module. A method on the type takes precedence over a module function of the same name.
 
 ```kscript

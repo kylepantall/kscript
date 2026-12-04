@@ -1,0 +1,147 @@
+import KScript.Test
+
+describe(name: 'Making a set') {
+  test(name: 'as set keeps each item once, in the order it first appears') {
+    $colours = ['red', 'green', 'red', 'blue'] as set
+    expect($colours as list, same: ['red', 'green', 'blue'])
+    expect($colours->count(), same: 3)
+    expect($colours->type(), same: 'set(of: string)')
+  }
+
+  test(name: 'a variable declared as set turns a list into one') {
+    $seen: set = []
+    expect($seen->is_empty(), same: true)
+    expect($seen->type(), same: 'set')
+  }
+
+  test(name: 'set(of: int) converts each item before dropping repeats') {
+    $ids: set(of: int) = ['1', '2', 2, 3]
+    expect($ids as list, same: [1, 2, 3])
+    expect($ids->type(), same: 'set(of: int)')
+  }
+
+  test(name: 'set(of: int) stops at an item that is not an int') {
+    fn ids(values: list): set(of: int) => $values
+    expect(@ids(['1', 2])->count(), same: 2)
+    expect(@ids(['x']), throws: Shape)
+  }
+
+  test(name: 'a record field typed as a set fills from a list') {
+    type Post {
+      title: string
+      tags: set(of: string) = []
+    }
+    $post = Post({ title: 'Hi', tags: ['news', 'tech', 'news'] })
+    expect($post.tags as list, same: ['news', 'tech'])
+    expect(Post({ title: 'Empty' }).tags->count(), same: 0)
+  }
+
+  test(name: 'items match with ===, and lists match by what they hold') {
+    $mixed = [1, '1', [0, 1], [0, 1]] as set
+    expect($mixed->count(), same: 3)
+    expect([0, 1] in $mixed, same: true)
+  }
+}
+
+describe(name: 'Operators') {
+  test(name: 'minus takes away the items of a list') {
+    $line = 'rr?gb?r'
+    expect(($line->chars() as set - ['?'])->count(), same: 3)
+  }
+
+  test(name: 'plus joins a set and a list, each item once') {
+    $mine = ['tea', 'milk'] as set
+    expect(($mine + ['milk', 'juice']) as list, same: ['tea', 'milk', 'juice'])
+  }
+
+  test(name: 'in, += and -= work on one item') {
+    $seen: set = []
+    $seen += 'home'
+    $seen += 'home'
+    $seen += 'shop'
+    expect('home' in $seen, same: true)
+    expect($seen->count(), same: 2)
+    $seen -= 'home'
+    expect('home' in $seen, same: false)
+  }
+
+  test(name: 'two sets are equal when they hold the same items in any order') {
+    expect(['a', 'b'] as set == ['b', 'a'] as set, same: true)
+    expect(['a', 'b'] as set == ['a', 'b'], same: false)
+  }
+
+  test(name: 'plus with one item says to use add') {
+    $tags = ['news'] as set
+    $one: any = 4
+    expect($tags + $one, throws: Type)
+  }
+
+  test(name: 'a loop walks the items in order') {
+    $names = []
+    for name in ['ada', 'bo', 'ada'] as set {
+      $names = $names->push($name)
+    }
+    expect($names, same: ['ada', 'bo'])
+  }
+}
+
+describe(name: 'Set methods') {
+  test(name: 'add and remove give new sets and leave the old one alone') {
+    $basket = ['apple', 'pear'] as set
+    expect($basket->add('fig', 'pear') as list, same: ['apple', 'pear', 'fig'])
+    expect($basket->remove('pear', 'kiwi') as list, same: ['apple'])
+    expect($basket as list, same: ['apple', 'pear'])
+  }
+
+  test(name: 'union, intersect and difference') {
+    $mine = ['tea', 'milk', 'sugar'] as set
+    $yours = ['milk', 'juice']
+    expect(
+      $mine->union($yours) as list,
+      same: ['tea', 'milk', 'sugar', 'juice']
+    )
+    expect($mine->intersect($yours) as list, same: ['milk'])
+    expect($mine->difference($yours) as list, same: ['tea', 'sugar'])
+    expect(
+      $mine->difference($yours, symmetric) as list,
+      same: ['tea', 'sugar', 'juice']
+    )
+  }
+
+  test(name: 'is_subset and overlaps') {
+    $needed = ['flour', 'eggs'] as set
+    expect($needed->is_subset(of: ['flour', 'eggs', 'milk']), same: true)
+    expect($needed->is_subset(of: ['flour', 'eggs'], strict), same: false)
+    expect($needed->is_subset(of: ['eggs']), same: false)
+    expect($needed->overlaps(['eggs', 'rice']), same: true)
+    expect($needed->overlaps(['rice']), same: false)
+  }
+
+  test(name: 'callbacks keep a set, and sort gives a list') {
+    $numbers = [3, 8, 3, 12, 5] as set
+    expect(
+      $numbers->filter(fn(number) => $number > 4) as list,
+      same: [8, 12, 5]
+    )
+    expect($numbers->map(fn(number) => $number %% 2) as list, same: [1, 0])
+    expect($numbers->sort(), same: [3, 5, 8, 12])
+    expect($numbers->sum(), same: 28)
+    expect($numbers->join('-'), same: '3-8-12-5')
+  }
+
+  test(name: 'json writes a set as a list') {
+    expect(
+      (['a', 'b'] as set)->convert(to: json)->to_string(),
+      same: '["a","b"]'
+    )
+  }
+
+  test(name: 'a big set still answers in at once') {
+    $seen: set = []
+    for number in 0..20000 {
+      $seen += $number
+    }
+    expect(19999 in $seen, same: true)
+    expect($seen->count(), same: 20000)
+  }
+}

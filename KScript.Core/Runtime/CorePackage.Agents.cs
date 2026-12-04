@@ -22,6 +22,9 @@ namespace KScript.Runtime
                 ("date->format", new AgentNotes(pitfall: ".NET patterns: 'yyyy-MM-dd HH:mm' (MM is the month, mm the minutes).")),
                 ("@range", new AgentNotes(pitfall: "The end is left out: @range(1, 11) is 1 to 10. So is 1..11.")),
                 ("any->convert", new AgentNotes(prefer: "$text->convert(from: json, as: Type) to check the shape and get a typed record.")),
+                ("set->add", new AgentNotes(pitfall: "Returns a new set: write $seen = $seen->add($x), or $seen += $x. There is no set() function or {a, b} literal: write ['a', 'b'] as set.")),
+                ("set->contains", new AgentNotes(prefer: "$x in $set; a set answers in at once, so use one (not ->unique() on a list) for things already seen in a loop.")),
+                ("list->unique", new AgentNotes(prefer: "$list as set when you then test membership or take items away: ($line->chars() as set - ['?'])->count().")),
                 ("string->to_number", new AgentNotes(prefer: "$n: int = $text when a bad value should stop with a clear error; ->to_number(0) gives the default instead.")));
         }
     }

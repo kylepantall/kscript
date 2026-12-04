@@ -1,6 +1,6 @@
 // expect check: error KS5005 at 6:31: The 'least' argument needs true or false, but this is a map. It is a flag: write least on its own for true, or not least for false.
 // expect fix: Write least on its own
-// expect run: Type: The 'least' argument needs true or false, but this is a map. It is a flag: write least on its own for true, or not least for false.
+// expect run: Type at 6:31: The 'least' argument needs true or false, but this is a map. It is a flag: write least on its own for true, or not least for false.
 
 $rolls = [4, 6]
 echo $rolls->common(1, least: {})

@@ -1,5 +1,5 @@
 // expect check: error KS5005 at 5:13: The 'items' argument needs a list, but 'abc' is text.
-// expect run: Shape: The 'items' argument of @total() doesn't fit int[]: needs a list of int, but got the string 'abc'.
+// expect run: Shape at 5:13: The 'items' argument of @total() doesn't fit int[]: needs a list of int, but got the string 'abc'.
 
 fn total(items: int[]) => $items->sum()
 echo @total('abc')

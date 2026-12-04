@@ -19,12 +19,25 @@ describe(name: 'Shapes in a grid') {
     }
   }
 
+  test(name: 'repeated is for a mask') {
+    expect_error(
+      type: Argument,
+      contains: 'repeated is for a mask: ->shapes(Checker, repeated).'
+    ) {
+      echo $field->shapes(square, of: '#', repeated)
+    }
+  }
+
   test(name: 'kscript check reports the missing of: with a fix') {
     $messages = @check_script('grid-shapes.test.kscript')
       ->map(fn(problem) => $problem.message)
     expect(
       $messages,
       contains: "Say which cells of the grid make the rectangle: ->shapes(rectangle, of: '#'). A grid's cells can hold anything, so there's no default."
+    )
+    expect(
+      $messages,
+      contains: 'repeated is for a mask: ->shapes(Checker, repeated).'
     )
   }
 }

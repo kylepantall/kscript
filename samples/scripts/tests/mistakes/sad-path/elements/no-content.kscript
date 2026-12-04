@@ -1,5 +1,5 @@
 // expect check: error KS3008 at 6:28: DropTable doesn't take a body; remove the { } after it.
-// expect run: Syntax: DropTable doesn't take a body; remove the { } after it.
+// expect run: Syntax at 6:28: DropTable doesn't take a body; remove the { } after it.
 
 import KScript.Data
 Migration {

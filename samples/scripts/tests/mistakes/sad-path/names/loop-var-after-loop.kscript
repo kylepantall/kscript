@@ -1,5 +1,5 @@
 // expect check: error KS4001 at 7:7: $i is not defined.
-// expect run: Name: $i is not defined. Declare it with $i = ....
+// expect run: Name at 7:7: $i is not defined. Declare it with $i = ....
 
 for i in 0..3 {
   echo $i

@@ -88,3 +88,23 @@ code, kbd, pre, textarea.code-input { font-variant-ligatures: none; }
 .card:hover { background: rgba(140, 120, 255, 0.12); border-color: rgba(178, 158, 255, 0.36); }
 .button { border-radius: 999px; }
 .button.primary { color: #0A0626; border: 0; background: linear-gradient(135deg, #D9C8FF, {$palette.light['violet-2']} 40%, #7C8CFF); }
+
+/* The language menu the translation step adds to each page's header
+   (site/_tools/translate-site.mjs), drawn as the site's own. */
+.lang-menu { position: relative; flex: none; }
+.lang-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 12px; cursor: pointer; color: {$palette.ink['ink-2']}; font-weight: 800; font-size: 14px; letter-spacing: 0.02em; user-select: none; }
+.lang-menu summary::-webkit-details-marker { display: none; }
+.lang-menu summary:hover, .lang-menu[open] summary { color: {$palette.ink.ink}; background: rgba(180, 140, 255, 0.12); }
+.lang-menu summary:focus-visible { outline: 2px solid {$palette.light['violet-2']}; outline-offset: 2px; }
+.lang-menu svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.lang-globe { width: 19px; height: 19px; stroke-width: 1.6; }
+.lang-chevron { width: 15px; height: 15px; stroke-width: 2.2; transition: transform 0.15s ease; }
+.lang-menu[open] .lang-chevron { transform: rotate(180deg); }
+.lang-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; width: max-content; min-width: 220px; padding: 10px; border-radius: 18px; background: color-mix(in srgb, {$palette.night} 94%, {$palette.light.violet}); box-shadow: inset 0 0 0 1px rgba(178, 158, 255, 0.22), 0 24px 48px -16px rgba(0, 0, 0, 0.7); }
+.lang-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lang-panel a { display: block; padding: 8px 12px; border-radius: 10px; text-decoration: none; color: {$palette.ink['ink-2']}; font-weight: 700; font-size: 15px; }
+.lang-panel a:hover, .lang-panel a:focus-visible { background: rgba(180, 140, 255, 0.14); color: {$palette.ink.ink}; }
+.lang-panel a[aria-current='true'] { color: {$palette.ink.ink}; background: rgba(180, 140, 255, 0.2); }
+.lang-head { margin: 2px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: {$palette.ink['ink-3']}; }
+.lang-note { margin: 8px 12px 2px; font-size: 13px; color: {$palette.ink['ink-3']}; max-width: 220px; }
+@media (max-width: 720px) { .lang-code { display: none; } .lang-panel { right: -8px; } }
