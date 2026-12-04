@@ -1,0 +1,115 @@
+import KScript.IO
+import KScript.Web
+
+/// The homepage's components section: one recipe card morphing between a web
+/// page, a desktop app, the terminal and a document, with the render that
+/// draws each one lit up in the code beside it. The tour plays with CSS alone;
+/// picking a tab stops it on that surface, and Play starts it again.
+type EverySurface extends Component {
+  surface: string = 'web'
+  auto: bool = true
+  open: bool = true
+
+  fn render() {
+    $surfaces = ['web', 'app', 'term', 'doc']
+    // Cut at blank lines, so each render can light up on its own.
+    $blocks = @read_text('_examples/recipe-card.kscript')->blocks()
+    $blocks = $blocks->replace_at(
+      $blocks->count() - 1,
+      $blocks->last()->trim('}', end)->trim(end)
+    )
+    $is_render = fn(block) => $block->trim()->starts_with('fn render')
+    $head = $blocks
+      ->take_while(fn(block) => not $is_render($block))
+      ->map(fn(block) => $block->highlight(lang: 'kscript'))
+    $renders = $blocks
+      ->skip_while(fn(block) => not $is_render($block))
+      ->map(fn(block) => $block->highlight(lang: 'kscript'))
+    // How each place draws the card: a tag on a page, a statement elsewhere.
+    $calls = @read_text('_examples/recipe-card-calls.txt')
+      ->trim(end)
+      ->lines()
+      ->map(fn(line, n) => $line->highlight(lang: $n == 0 ? 'html' : 'kscript'))
+    // Each part gets its surface's class, and the stage's m-web (or m-app...)
+    // class lights it.
+    $code_head = $head->map(fn(block) => '<span class="head">' + $block + '</span>')
+    $code_renders = $renders
+      ->map(fn(part, n) => '<span class="blk blk-' + $surfaces[$n] + '" style="--n: ' + $n + '">' + $part + '</span>')
+    $code = $code_head->join('') + $code_renders->join('') + '<span \
+      class="head">}</span>'
+    $calls = $calls
+      ->map(fn(call, n) => '<code class="call call-' + $surfaces[$n] + '" style="--n: ' + $n + '">' + $call + '</code>')
+      ->join('')
+    $steps = [
+      @t('home.surfaces.step_1'),
+      @t('home.surfaces.step_2'),
+      @t('home.surfaces.step_3')
+    ]
+    return ```html
+    <div class="morph {$auto ? 'is-auto' : ''} m-{$surface}">
+      <div
+        class="morph-tabs"
+        role="tablist"
+        aria-label="{@t('home.surfaces.tabs')}">
+        <button
+          @each($surfaces, as: s, at: n)
+          type="button"
+          role="tab"
+          class="tab {$s == $surface ? 'is-on' : ''}"
+          style="--n: {$n}"
+          aria-selected="{$s == $surface and not $auto ? 'true' : 'false'}"
+          @on-click(set: $surface, to: $s, set: $auto, to: false)>{@t("home.surfaces.tab_{$s}")}</button>
+        <button type="button" class="tab tab-play" @on-click(toggle: $auto)>{$auto ? @t('home.surfaces.pause') : @t('home.surfaces.play')}</button>
+      </div>
+      <div class="morph-grid">
+        <figure class="window morph-code">
+          <figcaption class="window-bar">
+            <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="window-title">recipe-card.kscript</span>
+          </figcaption>
+          <div class="window-code">
+            <pre><code>{! $code }</code></pre>
+          </div>
+        </figure>
+        <div class="morph-side">
+          <div class="morph-stage" aria-hidden="true">
+            <div class="frame">
+              <div class="face face-web" style="--n: 0">
+                <span class="pill">{@t('home.surfaces.tag')}</span>
+                <h3>{@t('home.surfaces.recipe')}</h3>
+                <p>{@t('home.surfaces.serves')}</p>
+                <span class="face-btn">{@t('home.surfaces.method')}</span>
+                <ol>
+                  <li @each($steps, as: step)>{$step}</li>
+                </ol>
+              </div>
+              <div class="face face-app" style="--n: 1">
+                <div class="face-bar"><i></i><i></i><i></i><span>{@t('home.surfaces.book')}</span></div>
+                <div class="face-body">
+                  <strong>{@t('home.surfaces.recipe')}</strong>
+                  <span class="face-btn">{@t('home.surfaces.method')}</span>
+                  <p @each($steps, as: step)>{$step}</p>
+                </div>
+              </div>
+              <div class="face face-term" style="--n: 2">
+                <p><b>$</b> kscript print.kscript</p>
+                <p>{@t('home.surfaces.recipe')}, {@t('home.surfaces.serves')->lower()}</p>
+                <p @each($steps, as: step) class="step">- {$step}</p>
+              </div>
+              <div class="face face-doc" style="--n: 3">
+                <small>{@t('home.surfaces.book')}</small>
+                <h3>1  {@t('home.surfaces.recipe')}</h3>
+                <ol>
+                  <li @each($steps, as: step)>{$step}</li>
+                </ol>
+                <small class="page-no">1</small>
+              </div>
+            </div>
+          </div>
+          <pre class="morph-calls">{! $calls }</pre>
+        </div>
+      </div>
+    </div>
+    ```
+  }
+}

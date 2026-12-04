@@ -131,6 +131,27 @@
     "cta": {
       "title": "Écrivez votre premier script en dix minutes",
       "start": "Premiers pas"
+    },
+    "surfaces": {
+      "kicker": "Composants",
+      "title": "Un composant. Tous les écrans.",
+      "body": "Écrivez un composant une seule fois, avec un render pour chaque endroit où il peut s'afficher. La même carte apparaît sur une page web, dans une application de bureau, dans le terminal et dans un document imprimé.",
+      "link": "Composants",
+      "tabs": "Où s'affiche la carte",
+      "tab_web": "Page web",
+      "tab_app": "App de bureau",
+      "tab_term": "Terminal",
+      "tab_doc": "Document",
+      "play": "Lire",
+      "pause": "Pause",
+      "tag": "Petit-déjeuner",
+      "recipe": "Pancakes",
+      "serves": "Pour 4",
+      "method": "Préparation",
+      "book": "Recettes",
+      "step_1": "Fouetter farine, œufs et lait",
+      "step_2": "Laisser reposer la pâte 10 minutes",
+      "step_3": "Cuire dans une poêle chaude beurrée"
     }
   },
   "download": {

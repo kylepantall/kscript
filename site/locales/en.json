@@ -131,6 +131,27 @@
     "cta": {
       "title": "Write your first script in ten minutes",
       "start": "Getting started"
+    },
+    "surfaces": {
+      "kicker": "Components",
+      "title": "One component. Every screen.",
+      "body": "Write a component once, with a render for each place it can draw. The same card shows on a web page, in a desktop app, in the terminal and in a printed document.",
+      "link": "Components",
+      "tabs": "Where the card draws",
+      "tab_web": "Web page",
+      "tab_app": "Desktop app",
+      "tab_term": "Terminal",
+      "tab_doc": "Document",
+      "play": "Play",
+      "pause": "Pause",
+      "tag": "Breakfast",
+      "recipe": "Pancakes",
+      "serves": "Serves 4",
+      "method": "Method",
+      "book": "Recipes",
+      "step_1": "Whisk flour, eggs and milk",
+      "step_2": "Rest the batter for 10 minutes",
+      "step_3": "Fry in a hot buttered pan"
     }
   },
   "download": {

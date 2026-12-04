@@ -1,0 +1,49 @@
+import KScript.Web
+import KScript.UI
+import KScript.Document
+
+type RecipeCard extends Component {
+  type Recipe {
+    title: string
+    steps: string[]
+  }
+
+  construct({ recipe: Recipe, servings: int = 2, compact: bool = false })
+
+  open: bool
+
+  fn render() => ```html
+    <article @class(compact: $compact)>
+      <h3>{$recipe.title}</h3>
+      <button @on-click(toggle: $open)>Method</button>
+      <li @each($recipe.steps, as: step) @show($open)>{$step}</li>
+    </article>
+    ```
+
+  fn render(window) {
+    Column(gap: 6) {
+      Text(weight: bold) "{.recipe.title}"
+      Button(toggle: $open) "Method"
+    }
+  }
+
+  fn render(terminal) {
+    echo "{.recipe.title}, serves {.servings}"
+    if .compact {
+      return
+    }
+    for step in .recipe.steps {
+      echo "  - {$step}"
+    }
+  }
+
+  fn render(document) {
+    Section(title: "{.recipe.title}") {
+      List(style: number) {
+        for step in .recipe.steps {
+          Item "{$step}"
+        }
+      }
+    }
+  }
+}

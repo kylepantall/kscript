@@ -54,7 +54,14 @@ type KsLogo extends Component {
         fill="none"
         stroke="url(#{$name}-r)"
         stroke-width="1.5" />
-      <rect class="ks-sel" x="20" y="21" width="62" height="56" rx="5" fill="rgba(4,189,252,.3)" />
+      <rect
+        class="ks-sel"
+        x="20"
+        y="21"
+        width="62"
+        height="56"
+        rx="5"
+        fill="rgba(4,189,252,.3)" />
       <g
         class="ks-strokes"
         fill="none"

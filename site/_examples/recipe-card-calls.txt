@@ -1,0 +1,4 @@
+<recipe-card recipe="{$pancakes}" servings="{4}" />
+Window(title: 'Recipes') { RecipeCard(recipe: $pancakes, servings: 4) }
+RecipeCard(recipe: $pancakes, compact)
+Document(title: 'Recipes', to: 'recipes.pdf') { RecipeCard(recipe: $pancakes) }

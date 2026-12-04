@@ -131,6 +131,27 @@
     "cta": {
       "title": "Schreib dein erstes Skript in zehn Minuten",
       "start": "Erste Schritte"
+    },
+    "surfaces": {
+      "kicker": "Komponenten",
+      "title": "Eine Komponente. Jeder Bildschirm.",
+      "body": "Schreib eine Komponente einmal, mit einem render für jeden Ort, an dem sie gezeichnet werden kann. Dieselbe Karte erscheint auf einer Webseite, in einer Desktop-App, im Terminal und in einem gedruckten Dokument.",
+      "link": "Komponenten",
+      "tabs": "Wo die Karte gezeichnet wird",
+      "tab_web": "Webseite",
+      "tab_app": "Desktop-App",
+      "tab_term": "Terminal",
+      "tab_doc": "Dokument",
+      "play": "Abspielen",
+      "pause": "Pause",
+      "tag": "Frühstück",
+      "recipe": "Pfannkuchen",
+      "serves": "Für 4",
+      "method": "Zubereitung",
+      "book": "Rezepte",
+      "step_1": "Mehl, Eier und Milch verquirlen",
+      "step_2": "Den Teig 10 Minuten ruhen lassen",
+      "step_3": "In einer heißen, gebutterten Pfanne backen"
     }
   },
   "download": {

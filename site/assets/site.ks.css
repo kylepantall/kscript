@@ -363,3 +363,88 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 /* Not found */
 .nf { min-height: 60vh; display: grid; align-items: center; }
 .nf h1 { margin-top: 24px; font-size: clamp(36px, 5vw, 60px); }
+
+/* Components: one recipe card morphing between a web page, a desktop app, the
+   terminal and a document, with the render that draws it lit up in the code.
+   .is-auto plays the tour with CSS alone: every part with --n (0 to 3) is lit
+   for its quarter of a 16s loop. Without it, m-web, m-app, m-term or m-doc holds one. */
+.surfaces-head { position: relative; margin-bottom: 28px; }
+.surfaces .kicker { color: var(--mint); }
+.morph { --tour: 16s; display: grid; gap: 22px; }
+.morph-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
+.morph .tab { font: 800 15px/1 var(--font); color: var(--ink-2); background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; padding: 0 18px; min-height: 44px; cursor: pointer; transition: background 0.3s, color 0.3s; }
+.morph .tab:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rim-2); }
+.morph .tab.is-on, .morph.is-auto .tab.is-lit { color: var(--night); background: var(--mint); }
+.morph .tab-play { margin-left: auto; }
+.morph-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: clamp(22px, 3vw, 36px); align-items: stretch; }
+.morph-code .window-code pre { font-size: 13px; line-height: 1.65; }
+.morph-code .head, .morph .blk { display: block; margin-bottom: 1.65em; }
+.morph-code .head:last-child { margin-bottom: 0; }
+.morph .blk { margin-inline: -12px; padding: 0 12px; border-radius: 10px; opacity: 0.3; transition: opacity 0.45s, background 0.45s; }
+.m-web .blk-web, .m-app .blk-app, .m-term .blk-term, .m-doc .blk-doc { opacity: 1; background: rgba(138, 80, 255, 0.16); }
+.morph-side { display: grid; grid-template-rows: 1fr auto; gap: 18px; }
+.morph-stage { position: relative; min-height: 440px; display: grid; place-items: center; border-radius: var(--radius); background: var(--glass); box-shadow: inset 0 0 0 1px var(--rim); overflow: hidden; }
+.morph-calls { margin: 0; padding: 14px 18px; border-radius: 16px; background: rgba(4, 8, 24, 0.45); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.6; overflow-x: auto; display: grid; color: {$palette.code.ink}; }
+.morph-calls .call { grid-area: 1 / 1; opacity: 0; transition: opacity 0.35s; white-space: pre; }
+.m-web .call-web, .m-app .call-app, .m-term .call-term, .m-doc .call-doc { opacity: 1; }
+
+.morph .frame { position: relative; overflow: hidden; max-width: calc(100% - 32px); transition: width 0.6s cubic-bezier(0.6, 0, 0.2, 1), height 0.6s cubic-bezier(0.6, 0, 0.2, 1), border-radius 0.6s, background 0.6s, box-shadow 0.6s, transform 0.6s; }
+.m-web .frame { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6); }
+.m-app .frame { width: 360px; height: 310px; border-radius: 12px; background: #151C38; box-shadow: 0 0 0 1px var(--rim-2), 0 30px 60px -20px rgba(0, 0, 0, 0.8); }
+.m-term .frame { width: 420px; height: 200px; border-radius: 8px; background: #02050D; box-shadow: 0 0 0 1px var(--line); }
+.m-doc .frame { width: 290px; height: 380px; border-radius: 2px; background: #FFFFFF; box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7); transform: rotate(-1.5deg); }
+.morph .face { position: absolute; inset: 0; opacity: 0; transform: scale(0.96); transition: opacity 0.35s, transform 0.5s; }
+.m-web .face-web, .m-app .face-app, .m-term .face-term, .m-doc .face-doc { opacity: 1; transform: none; transition-delay: 0.3s; }
+.face h3 { margin: 0; }
+.face ol { margin: 0; padding-left: 20px; }
+.face-btn { display: inline-flex; align-items: center; align-self: flex-start; min-height: 40px; padding: 0 16px; font-weight: 700; font-size: 14px; }
+.face-web { padding: 26px; display: flex; flex-direction: column; gap: 10px; color: #141833; }
+.face-web .pill { align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8A3B2C; background: #FFE1DA; border-radius: 999px; padding: 4px 10px; }
+.face-web h3 { font-size: 26px; }
+.face-web p { margin: 0; color: #4A5072; font-size: 15px; }
+.face-web .face-btn { border-radius: 12px; background: var(--blue); color: #fff; }
+.face-web ol { font-size: 14px; line-height: 1.7; color: #2B3052; }
+.face-app { display: flex; flex-direction: column; color: #E2E8F0; }
+.face-bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; background: #0E1430; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+.face-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--coral); }
+.face-bar i:nth-child(2) { background: #FFC27A; }
+.face-bar i:nth-child(3) { background: var(--mint); }
+.face-bar span { margin-left: 8px; }
+.face-body { padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.face-body strong { font-size: 18px; }
+.face-body .face-btn { margin: 6px 0; border-radius: 8px; background: #222B52; box-shadow: inset 0 0 0 1px var(--rim-2); }
+.face-body p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.face-term { padding: 18px 20px; font: 14px/1.7 var(--mono); color: #E8EEFF; }
+.face-term p { margin: 0; }
+.face-term .step { padding-left: 2ch; color: var(--ink-2); }
+.face-term b { color: var(--mint); font-weight: 400; }
+.face-doc { padding: 32px 28px; font-family: Georgia, 'Times New Roman', serif; color: #1A1A1A; }
+.face-doc small { display: block; margin-bottom: 18px; font: 11px/1 var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: #6B6B6B; }
+.face-doc h3 { font-size: 22px; font-weight: 600; letter-spacing: 0; margin-bottom: 14px; }
+.face-doc ol { font-size: 13px; line-height: 1.8; }
+.face-doc .page-no { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; text-align: center; letter-spacing: 0; }
+
+/* The tour: each lit part follows its own quarter; the frame steps through all four shapes. */
+.morph.is-auto .frame { animation: morph-frame var(--tour) infinite; }
+.morph.is-auto .face { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
+.morph.is-auto .blk { transition: none; animation: morph-blk var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
+.morph.is-auto .call { transition: none; animation: morph-face var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
+.morph.is-auto .tab[style] { transition: none; animation: morph-tab var(--tour) calc((var(--n) * 4 - 16) * 1s) infinite both; }
+@keyframes morph-face { 0%, 2% { opacity: 0; transform: scale(0.96); } 5%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: scale(0.96); } }
+@keyframes morph-blk { 0%, 23% { opacity: 1; background: rgba(138, 80, 255, 0.16); } 26%, 97% { opacity: 0.3; background: transparent; } 100% { opacity: 1; background: rgba(138, 80, 255, 0.16); } }
+@keyframes morph-tab { 0%, 24.9% { color: var(--night); background: var(--mint); } 25%, 100% { color: var(--ink-2); background: var(--glass); } }
+@keyframes morph-frame {
+  0%, 22% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
+  27%, 47% { width: 360px; height: 310px; border-radius: 12px; background: #151C38; transform: none; }
+  52%, 72% { width: 420px; height: 200px; border-radius: 8px; background: #02050D; transform: none; }
+  77%, 97% { width: 290px; height: 380px; border-radius: 2px; background: #FFFFFF; transform: rotate(-1.5deg); }
+  100% { width: 330px; height: 330px; border-radius: 20px; background: #F7F7FC; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .morph.is-auto .frame, .morph.is-auto .face, .morph.is-auto .blk, .morph.is-auto .call, .morph.is-auto .tab[style] { animation: none; }
+  .morph .frame, .morph .face, .morph .blk, .morph-calls .call { transition: none; }
+}
+@media (max-width: 960px) {
+  .morph-grid { grid-template-columns: 1fr; }
+  .morph-stage { min-height: 400px; }
+}
