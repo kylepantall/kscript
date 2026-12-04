@@ -627,6 +627,52 @@ public sealed class OidcProviderTests : IDisposable
     }
 
     [Fact]
+    public void One_address_may_ask_auth_sixty_times_a_minute()
+    {
+        var browser = new Browser(this);
+        DateTime now = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        app.Clock = () => now;
+        PageResult From(string ip, string url)
+        {
+            var request = browser.Request("GET", url);
+            request["ip"] = ip;
+            return browser.Send(request);
+        }
+
+        for (int i = 0; i < 60; i++) Assert.NotEqual(429, From("203.0.113.7", "/auth?client_id=nobody").Status);
+        PageResult refused = From("203.0.113.7", "/auth?client_id=nobody");
+        Assert.Equal(429, refused.Status);
+        Assert.Equal("60", refused.Headers["Retry-After"]);
+        Assert.Equal(429, From("203.0.113.7", "/auth/some-step").Status);
+
+        Assert.NotEqual(429, From("203.0.113.8", "/auth?client_id=nobody").Status);
+        Assert.NotEqual(429, From("203.0.113.7", "/.well-known/openid-configuration").Status);
+        Assert.NotEqual(429, From("203.0.113.7", "/token").Status);
+
+        now = now.AddSeconds(61);
+        Assert.NotEqual(429, From("203.0.113.7", "/auth?client_id=nobody").Status);
+    }
+
+    [Fact]
+    public void The_auth_limit_can_be_changed_or_turned_off()
+    {
+        string config = File.ReadAllText(Path.Combine(site.Root, "kscript.json"));
+        site.Write("kscript.json", config.Replace("\"provider\":{", "\"provider\":{\"auth_limit\":0,"));
+        var off = new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")));
+        var browser = new Browser(this);
+        for (int i = 0; i < 70; i++) Assert.NotEqual(429, off.Handle(browser.Request("GET", "/auth?client_id=nobody")).Status);
+
+        site.Write("kscript.json", config.Replace("\"provider\":{", "\"provider\":{\"auth_limit\":2,"));
+        var two = new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")));
+        Assert.NotEqual(429, two.Handle(browser.Request("GET", "/auth?client_id=nobody")).Status);
+        Assert.NotEqual(429, two.Handle(browser.Request("GET", "/auth?client_id=nobody")).Status);
+        Assert.Equal(429, two.Handle(browser.Request("GET", "/auth?client_id=nobody")).Status);
+
+        site.Write("kscript.json", config.Replace("\"provider\":{", "\"provider\":{\"auth_limit\":-1,"));
+        Assert.Contains(ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")).Warnings, w => w.Contains("auth_limit"));
+    }
+
+    [Fact]
     public async Task Headers_from_kscript_json_go_with_every_answer_and_name_the_apps_origins()
     {
         site.Write("kscript.json", File.ReadAllText(Path.Combine(site.Root, "kscript.json")).Replace("{\"http\":{",

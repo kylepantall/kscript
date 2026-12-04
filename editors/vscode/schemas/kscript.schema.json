@@ -251,7 +251,8 @@
                   "access_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long an access token works." },
                   "id_token_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "1h", "description": "How long an ID token is valid." },
                   "interaction_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "10m", "description": "How long a sign-in step waits." },
-                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." }
+                  "grant_lifetime": { "type": ["number", "string"], "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[smhdwSMHDW]?\\s*$", "default": "365d", "description": "How long someone's agreement to an app lasts." },
+                  "auth_limit": { "type": "integer", "minimum": 0, "default": 60, "description": "How many requests a minute one address may make to /auth. 0 turns the limit off." }
                   }
                 }
               ]
