@@ -90,7 +90,12 @@ namespace KScript.Language.Analysis
                         Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
                         if (assign.Target is IdentifierNode) CheckOwnFieldWrite(assign.Name, nameSpan, assigned, region);
                         else if (assign.Target is VariableNode written) CheckOwnFieldWrite(assign.Name, region.Source.ToSource(written.Span), assigned, region);
-                        if (assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode))
+                        if (plain && assigned?.DeclaredType is string declaredType)
+                        {
+                            // $count: int = 1, then $count = 'abc': the variable keeps its type, as the run does.
+                            KeepsDeclaredType(assign, declaredType, shape, region, scope);
+                        }
+                        else if (plain)
                         {
                             Widen(assigned, shape);
                         }
@@ -269,6 +274,25 @@ namespace KScript.Language.Analysis
             if (end < text.Length && text[end] == '\r') end++;
             if (end < text.Length && text[end] == '\n') end++;
             return TextSpan.FromBounds(start, end);
+        }
+
+        /// <summary>A new value for a typed variable must fit its type: a literal is checked as the declaration's is, anything else by its kind.</summary>
+        private void KeepsDeclaredType(AssignmentNode assign, string type, TypeShape shape, ExpressionRegion region, Scope scope)
+        {
+            int before = result.Diagnostics.Count;
+            CheckTypedLiteral(assign.Value, type, region.Source, scope, region.Source.ToSource(assign.Span.Start));
+            if (result.Diagnostics.Count == before) ReportKindForType(assign.Name, assign.Value, shape, type, region);
+        }
+
+        /// <summary>
+        /// A list or map where a declared type wants one value (<c>$count: int = [1]</c>): the run can't convert it. A
+        /// number where text is declared is fine: the run turns it into text.
+        /// </summary>
+        private void ReportKindForType(string name, ExprNode value, TypeShape shape, string type, ExpressionRegion region)
+        {
+            if (shape?.Type is not (KType.List or KType.Map) || AssignProblem(shape, type) is not string problem) return;
+            Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
+                $"${name} is declared {type}, but {problem}.");
         }
 
         private void AnalyzeAssignmentTarget(AssignmentNode assign, ExpressionRegion region, Scope scope)

@@ -1057,7 +1057,7 @@ namespace KScript.Runtime
                 case "-":
                     // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
-                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+                    if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     return WholeNumbers.Apply("-", a, b, $"'-'{where}");
                 case "*":
                     if (a is string rs && b is double times)
@@ -1206,6 +1206,15 @@ namespace KScript.Runtime
             return onOwner;
         }
 
+        /// <summary>
+        /// $count = 'abc' after $count: int = 1: a variable keeps the type it was declared with, so the new value is
+        /// converted to it, or the run stops with the words the check gives.
+        /// </summary>
+        internal object KeepDeclaredType(string name, object value, Scope scope, Module module)
+        {
+            return scope.DeclaredType(name) is string type ? Shapes.Convert(this, value, type, "$" + name, scope, module) : value;
+        }
+
         internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare)
         {
             object value = Evaluate(node.Value, scope, ctx);
@@ -1218,11 +1227,11 @@ namespace KScript.Runtime
                 {
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    scope.Assign(name, value);
+                    scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
                     return;
                 }
                 if (declare) scope.Declare(name, value);
-                else scope.Assign(name, value);
+                else scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module));
                 return;
             }
 

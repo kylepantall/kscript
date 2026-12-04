@@ -104,7 +104,7 @@ namespace KScript.Language.Analysis
             string op = binary.Operator;
             // A date moves only by a duration (or a native type whose operators move it); date - date is a duration.
             if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date
-                && TypeInference.OperandType(Infer(binary.Right, region)) is string by && by != KType.String
+                && TypeInference.OperandType(Infer(binary.Right, region)) is string by && (by != KType.String || op == "-")
                 && !(op == "-" && by == KType.Date) && NativeTypes.Operator(op, KType.Date, by) == null)
             {
                 Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,

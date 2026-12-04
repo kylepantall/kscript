@@ -1,5 +1,5 @@
-// expect check: warning KS5005 at 5:15: '-' needs a number here, but 'abc' is text.
-// expect run: Type: '-' in '$today - 'abc'' needs a number, but got a date (2026-12-04 09:05).
+// expect check: error KS5005 at 5:6: A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by a string ('abc').
+// expect run: Type: A date moves by a duration ($date + 1d, $date - 2h) or by calendar units ($date->add(days: 1)), not by the string 'abc'.
 
-$today = @now()
+$today = '2026-01-15'->to_date()
 echo $today - 'abc'

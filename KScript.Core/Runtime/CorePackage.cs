@@ -496,8 +496,8 @@ namespace KScript.Runtime
                 value = run.Interpreter.Combine(current, op, value);
             }
 
-            if (declare) run.Scope.Declare(name, value, run.Flag("const"));
-            else run.Scope.Assign(name, value);
+            if (declare) run.Scope.Declare(name, value, run.Flag("const"), type);
+            else run.Scope.Assign(name, type != null ? value : run.Interpreter.KeepDeclaredType(name, value, run.Scope, run.Module));
             return null;
         }
 

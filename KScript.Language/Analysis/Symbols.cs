@@ -406,6 +406,9 @@ namespace KScript.Language.Analysis
         /// <summary>For a method an extend block adds: the type it extends, such as date.</summary>
         public string ExtensionOf { get; internal set; }
 
+        /// <summary>The type a variable was declared with (<c>$count: int = 1</c>), which every later assignment must fit; null without one.</summary>
+        public string DeclaredType { get; internal set; }
+
         private string MethodOwner => ExtensionOf ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name") : null);
 
         public string Signature => Kind == SymbolKind.Function
