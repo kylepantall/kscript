@@ -580,6 +580,8 @@ Scripts in the page send `@csrf_token()` as an `X-CSRF-Token` header instead. A 
 
 `$session` keeps values between requests for the same browser. It is kept on the server, and the browser only holds a random id in a cookie.
 
+A session that holds nothing yet is not kept anywhere. A visitor who only loads a page with a form or a live component gets the cookie and a CSRF token made from its id, and the server writes its first record when something is set in the session or someone signs in. So a crowd of visitors, or a script loading a page over and over, can't fill the session store. The id is signed with `KSCRIPT_SECRET`, and an id the app didn't make is not a session.
+
 ```kscript
 import KScript.Auth
 

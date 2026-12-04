@@ -337,6 +337,8 @@ namespace KScript.Http
 
         public RouteMatch Match(string method, string path)
         {
+            // /\\host and //host are never a route's address (see PageSite.IsPlainPath).
+            if (!KScript.Pages.PageSite.IsPlainPath(path)) return null;
             Route pathRoute = null;
             Dictionary<string, object> pathParams = null;
             var allowed = new List<string>();
