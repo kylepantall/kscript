@@ -231,7 +231,9 @@ namespace KScript.Language.Analysis
             }
             if (slot.ScriptParameter && a.Value is LiteralNode { Kind: LiteralKind.Null }
                 && TypeRef.Parse(slot.Type) is { Optional: false } parameterType
-                && parameterType is not { IsSimple: true, IsBuiltIn: true, Name: KType.Any or KType.String })
+                && parameterType is not { IsSimple: true, IsBuiltIn: true, Name: KType.Any or KType.String }
+                // fn same<T>(a: T, b: T): T is any type, so null is one of them.
+                && TypeNamed(slot.Type, region.Source.ToSource(a.Value.Span.Start)) != null)
             {
                 // Plain string coerces null to empty text. A refinement, record or list goes through shape validation.
                 Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
@@ -289,7 +291,8 @@ namespace KScript.Language.Analysis
             {
                 CheckLiteralFits(word, slot.Type, region.Source.ToSource(node.Span), null, 0);
             }
-            else if (slot.ScriptParameter && Infer(a.Value, region) is var given && AssignProblem(given, slot.Type) is string problem)
+            else if (slot.ScriptParameter && Infer(a.Value, region) is var given
+                && (AssignProblem(given, slot.Type) ?? RecordProblem(given, slot.Type, region.Source.ToSource(a.Value.Span.Start))) is string problem)
             {
                 // @tag($author, $id, [1]) or @count_trees(1) for name: string: a list or a number never becomes the text the function expects.
                 Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,

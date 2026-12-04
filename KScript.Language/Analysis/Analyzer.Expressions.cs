@@ -715,6 +715,7 @@ namespace KScript.Language.Analysis
             {
                 result.References.Add(new SymbolReference(fn, nameSpan, false, false));
                 ReportIfDeprecated(fn, nameSpan);
+                if (piped == 0) CheckGenericCall(fn, c, region);
                 if (count >= 0 && !(fn.SourcePath != null && fn.Parameters.Count == 0 && !result.ExternalDeclarations.ContainsKey(fn))
                     && !CheckNamedArguments($"@{fn.Name}()", c.Arguments, piped, SlotsOf(fn, scope), region, full))
                 {

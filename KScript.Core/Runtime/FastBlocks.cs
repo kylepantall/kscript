@@ -582,6 +582,8 @@ namespace KScript.Runtime
                 Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
                 // A variable of the region is never const.
                 bool local = lex != null && lex.Candidates(name).Length > 0;
+                // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
+                string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
                 return env =>
                 {
                     object v = value(env);
@@ -593,7 +595,7 @@ namespace KScript.Runtime
                     try
                     {
                         object c = Values.Unwrap(container(env));
-                        if (key != null) SetIndex(node, (IndexNode)target, c, key(env), v, env.Scope, ctx);
+                        if (key != null) SetIndex(node, (IndexNode)target, c, key(env), v, env.Scope, ctx, typedItems);
                         else SetMember(node, (MemberNode)target, c, v, env.Scope, ctx);
                     }
                     catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
@@ -666,7 +668,7 @@ namespace KScript.Runtime
         }
 
         // The list and map cases of Interpreter.AssignValue, with the container and key worked out already.
-        private void SetIndex(AssignmentNode node, IndexNode index, object container, object key, object value, Scope scope, EvalContext ctx)
+        private void SetIndex(AssignmentNode node, IndexNode index, object container, object key, object value, Scope scope, EvalContext ctx, string typedItems)
         {
             key = Values.Unwrap(key);
             switch (container)
@@ -677,7 +679,7 @@ namespace KScript.Runtime
                     if (i < 0) i += list.Count;
                     if (i == list.Count && node.Operator == "=")
                     {
-                        list.Add(value);
+                        list.Add(typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module));
                         return;
                     }
                     if (i < 0 || i >= list.Count)
@@ -689,7 +691,7 @@ namespace KScript.Runtime
                             && Interpreter.PlainNumbers(op.Substring(0, 1), x, y) is object plain
                             ? plain : it.Combine(list[i], op, value, node, ctx);
                     }
-                    list[i] = value;
+                    list[i] = typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module);
                     return;
                 }
                 case Dictionary<string, object> map:
