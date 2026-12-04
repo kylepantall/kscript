@@ -203,6 +203,52 @@ public sealed class WebHardeningTests : IDisposable
         Assert.Equal(Path.Combine(project.Root, "public"), pages.Resolve("/Makefile").Folder);
     }
 
+    private static Microsoft.AspNetCore.Http.HttpRequest Post(string path, string contentType, byte[] body, bool withLength = true)
+    {
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = path;
+        context.Request.ContentType = contentType;
+        context.Request.Body = new MemoryStream(body);
+        if (withLength) context.Request.ContentLength = body.Length;
+        else context.Request.Headers["Transfer-Encoding"] = "chunked";
+        return context.Request;
+    }
+
+    [Theory]
+    [InlineData("text/plain", true)]
+    [InlineData("text/plain", false)]
+    [InlineData("application/json", true)]
+    [InlineData("application/x-www-form-urlencoded", true)]
+    [InlineData("application/x-www-form-urlencoded", false)]
+    public async Task A_body_without_files_past_the_limit_is_refused_before_it_is_held(string contentType, bool withLength)
+    {
+        using var project = new TempSite(("index.html", "<p>{$request.body->count()}</p>"));
+        var pages = new PageSite(project.Root);
+
+        // One byte over the 1 MiB a body may be, with and without a Content-Length to say so.
+        var tooBig = new byte[PageServer.DefaultBodyLimit + 1];
+        Array.Fill(tooBig, (byte)'a');
+        tooBig[1] = (byte)'=';
+        Assert.Equal(413, (await PageServer.HandleAsync(pages, Post("/", contentType, tooBig, withLength))).Status);
+
+        // A body of exactly the limit is read, and http.body_limit moves the line.
+        PageResult atLimit = await PageServer.HandleAsync(pages, Post("/", contentType, tooBig[..^1], withLength));
+        Assert.Equal("<p>1048576</p>", atLimit.Body);
+        pages.BodyLimit = 10;
+        Assert.Equal(413, (await PageServer.HandleAsync(pages, Post("/", contentType, "12345678901"u8.ToArray(), withLength))).Status);
+        Assert.Equal("<p>10</p>", (await PageServer.HandleAsync(pages, Post("/", contentType, "1234567890"u8.ToArray(), withLength))).Body);
+    }
+
+    [Fact]
+    public void The_body_limit_is_read_from_kscript_json()
+    {
+        Assert.Equal(1024L * 1024, ProjectConfig.Parse("{ }", "kscript.json").Http.BodyLimit);
+        Assert.Equal(4L * 1024 * 1024, ProjectConfig.Parse("""{ "http": { "body_limit": "4MB" } }""", "kscript.json").Http.BodyLimit);
+        Assert.Equal(5000L, ProjectConfig.Parse("""{ "http": { "body_limit": 5000 } }""", "kscript.json").Http.BodyLimit);
+        Assert.Contains(ProjectConfig.Parse("""{ "http": { "body_limit": "lots" } }""", "kscript.json").Warnings, w => w.Contains("http.body_limit"));
+    }
+
     [Fact]
     public void A_control_character_in_an_address_is_shown_as_its_code_in_the_log()
     {

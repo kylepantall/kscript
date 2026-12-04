@@ -191,6 +191,7 @@
           }
         },
         "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Response headers sent with everything the server answers (pages, files, routes and sign-in) unless a response sets the header itself, such as {\"X-Frame-Options\": \"DENY\"}. {client_origins} in a value is the origins of the sign-in provider's apps." },
+        "body_limit": { "type": ["integer", "string"], "default": "1MB", "description": "The most bytes a request's body may be when it carries no files (a form post, JSON or plain text): a number of bytes, or text such as \"4MB\". A bigger request is answered 413." },
         "upload_limit": { "type": ["integer", "string"], "default": "8MB", "description": "The most bytes of files one request may upload ($request.files and live uploads): a number of bytes, or text such as \"20MB\"." },
         "cors": {
           "type": "object",
