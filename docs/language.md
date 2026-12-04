@@ -648,6 +648,28 @@ A small type can also go on one line, with the fields written like `fn` paramete
 
 In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" from="stargazers_count" />` element for each line, or a `fields="..."` attribute for the one-line form. Switch the examples to **XML** to see them.
 
+### Values that may be null
+
+A type written with `?` says the value may be null: a function declared `fn find(slug: string): Post?`, a parameter `post: Post?`, a variable `$post: Post? = ...`, or a field `license?: string` with no default. Reading a field of null, or calling a method on it, stops the script, so `kscript check` and the editor warn ([KS5018](errors.md#ks5018)) when such a value is used before anything checks it:
+
+```kscript
+type Post {
+  title: string
+  summary?: string
+}
+
+fn find(slug: string): Post? {
+  return $slug == 'hello' ? Post(title: 'Hello') : null
+}
+
+$post = @find('hello')
+if $post == null => exit
+echo $post.title                                // fine: the line above stops when it is null
+echo ($post.summary ?? 'no summary')->upper()   // fine: ?? gives a default
+```
+
+Any of these counts as a check: an `if`, `elif` or `while` around the use (`if $post != null`, `if $post`, `if $post is Post`), an `else` after `if $post == null`, an `if $post == null { return }` (or `throw`, `break`, `continue`, `exit`) above it, and inside one expression `$post and $post.title`, `$post == null or $post.title == ''` and `$post ? $post.title : ''`. A record made just above with the field given, `$p = Post(title: 'x', summary: 'y')`, has it. An optional list, set or map is empty rather than null, and a model's fields are left to the run, since they come from the database.
+
 ### Where data meets a type
 
 ```kscript
