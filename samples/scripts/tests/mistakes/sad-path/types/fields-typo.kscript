@@ -1,0 +1,10 @@
+// expect check: error KS5009 at 10:18: 'titel' isn't one of Post's fields. Did you mean title? Use one of: title, body.
+// expect fix: Change to title
+// expect run: Argument: 'titel' isn't one of Post's fields. Did you mean title? Use title or body.
+
+type Post {
+  title: string
+  body: string
+}
+fn column(by: Post.fields) => $by
+echo @column(by: titel)

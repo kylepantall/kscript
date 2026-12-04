@@ -1,0 +1,6 @@
+// expect check: error KS3010 at 5:8: There is no package called KScript.Maths. Did you mean KScript.Math? Packages: KScript.Terminal, KScript.Math, KScript.IO, KScript.Net, KScript.Markdown, KScript.Web, KScript.Style, KScript.Storage, KScript.Document, KScript.Data, KScript.Cache, KScript.Queue, KScript.Mail, KScript.Http, KScript.Auth, KScript.Test, KScript.UI, KScript.AI.
+// expect fix: Change to KScript.Math
+// expect run: Import: There is no package called KScript.Maths. Did you mean KScript.Math? Packages: KScript.Terminal, KScript.Math, KScript.IO, KScript.Net, KScript.Markdown, KScript.Web, KScript.Style, KScript.Storage, KScript.Document, KScript.Data, KScript.Cache, KScript.Queue, KScript.Mail, KScript.Http, KScript.Auth, KScript.Test, KScript.UI, KScript.AI.
+
+import KScript.Maths
+echo 1

@@ -1,0 +1,9 @@
+// expect check: error KS5010 at 8:4: User has no field 'email'. Its fields are: login.
+// expect run: Name: User has no field 'email'. Its fields are: login.
+
+type User {
+  login: string
+}
+$u = User(login: 'k')
+$u.email = 'x'
+echo $u

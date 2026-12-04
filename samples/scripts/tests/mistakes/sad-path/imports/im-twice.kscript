@@ -1,0 +1,7 @@
+// expect check: warning KS6005 at 6:8: KScript.IO is already imported above, so this import brings nothing new.
+// expect fix: Remove the import
+// expect run: ok
+
+import KScript.IO
+import KScript.IO
+echo @exists('a.txt')

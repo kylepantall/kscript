@@ -1,0 +1,10 @@
+// expect check: error KS6012 at 8:3: Write elif: 'else if' is spelled elif in a .kscript file.
+// expect fix: Change to elif
+// expect run: Syntax: Write elif: 'else if' is spelled elif in a .kscript file.
+
+$n = 2
+if $n == 1 {
+  echo 'one'
+} else if $n == 2 {
+  echo 'two'
+}

@@ -41,7 +41,22 @@ namespace KScript.Language.Features
         /// <summary>True when the <c>{</c> just before <paramref name="offset"/> opens a statement's block: <c>for x in $xs {‸</c>.</summary>
         private static bool OpensBlock(DocumentAnalysis analysis, int offset) =>
             analysis.Markup.Syntax == SourceSyntax.Code && offset > 0 && analysis.Source.Text[offset - 1] == '{'
-            && analysis.Markup.FindElementAt(offset - 1) is MarkupElement block && block.StartTagSpan.End == offset - 1;
+            && (analysis.Markup.FindElementAt(offset - 1) is MarkupElement block && block.StartTagSpan.End == offset - 1
+                || EndsLineAfterHead(analysis.Source.Text, offset - 1));
+
+        /// <summary>
+        /// A <c>{</c> last on its line after a word or a <c>)</c>: <c>match $x {</c>, <c>=&gt; match .place {</c>,
+        /// <c>return {</c>. Enter starts the next line there, as for any block. A record written in place
+        /// (<c>= {</c>, <c>Repo({</c>) still lists its keys.
+        /// </summary>
+        private static bool EndsLineAfterHead(string text, int brace)
+        {
+            for (int i = brace + 1; i < text.Length && text[i] != '\n'; i++)
+                if (text[i] is not (' ' or '\t' or '\r' or '}')) return false;
+            int before = brace - 1;
+            while (before >= 0 && text[before] is ' ' or '\t') before--;
+            return before >= 0 && (text[before] == ')' || Lexer.IsIdentChar(text[before]));
+        }
 
         /// <summary>True when the spaces that end at <paramref name="offset"/> follow an arrow: <c>$x-&gt; ‸</c>.</summary>
         private static bool ArrowBeforeSpaces(string text, int offset)

@@ -41,7 +41,7 @@ namespace KScript.Language.Tests
         [InlineData("<let name=\"f\" value=\"fn(a) => $a\" /><echo>$a</echo>", DiagnosticCodes.UndefinedVariable, "a", null)]
         [InlineData("<set name=\"ghost\" value=\"1\" />", DiagnosticCodes.SetUndeclared, "ghost", "<let")]
         [InlineData("<do>$ghost = 1</do>", DiagnosticCodes.SetUndeclared, "ghost", null)]
-        [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><set name=\"c\" value=\"2\" />", DiagnosticCodes.AssignConst, "c", "constant")]
+        [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><set name=\"c\" value=\"2\" />", DiagnosticCodes.AssignConst, "c", "is const")]
         [InlineData("<let name=\"c\" value=\"1\" const=\"yes\" /><do>$c += 1</do>", DiagnosticCodes.AssignConst, "c", null)]
         [InlineData("<set name=\"args\" value=\"1\" />", DiagnosticCodes.AssignConst, "args", "provided by KScript")]
         [InlineData("<let name=\"2x\" value=\"1\" />", DiagnosticCodes.InvalidAttributeValue, "2x", "isn't a valid name")]

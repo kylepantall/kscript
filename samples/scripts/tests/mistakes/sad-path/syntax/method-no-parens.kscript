@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:13: Expected '(' after ->upper. Methods are always called with parentheses: ->upper().
+// expect run: Syntax: Expected '(' after ->upper. Methods are always called with parentheses: ->upper().
+
+$name = 'abc'
+echo $name->upper

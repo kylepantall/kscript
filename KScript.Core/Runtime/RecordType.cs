@@ -352,8 +352,33 @@ namespace KScript.Runtime
             {
                 throw new KScriptException($"{Name}() takes the data to check ({Name}($data)) or its fields by name ({Name}({Example()})).", ErrorTypes.Argument);
             }
-            object data = args.Count == 1 ? (ReadsText ? args[0] : Shapes.ParseIfText(args[0])) : new Dictionary<string, object>(named, StringComparer.Ordinal);
+            object data = args.Count == 1 ? (ReadsText ? args[0] : Shapes.ParseIfText(args[0])) : NamedFields(named);
             return Shapes.MapAs(interpreter, data, this, "The data");
+        }
+
+        /// <summary>
+        /// <c>Repo(name: 'x', stars: 2)</c>: the fields given by name, as the data that holds them. A field read
+        /// <c>from</c> another key (<c>stars: int from stargazers_count</c>) is given by its own name and put where it is read from.
+        /// </summary>
+        private Dictionary<string, object> NamedFields(IReadOnlyDictionary<string, object> named)
+        {
+            var data = new Dictionary<string, object>(named, StringComparer.Ordinal);
+            foreach (FieldDefinition field in Fields)
+            {
+                if (field.Path is not { Count: > 0 } path || !named.TryGetValue(field.Name, out object value) || path.Any(p => p is not string)) continue;
+                if (path.Count == 1 && (string)path[0] == field.Name) continue;
+                if (!Fields.Any(f => f != field && f.Path is { Count: 1 } && (string)f.Path[0] == field.Name)) data.Remove(field.Name);
+                Dictionary<string, object> at = data;
+                for (int i = 0; i < path.Count - 1; i++)
+                {
+                    string key = (string)path[i];
+                    if (!at.TryGetValue(key, out object inner) || inner is not Dictionary<string, object> nested)
+                        at[key] = nested = new Dictionary<string, object>(StringComparer.Ordinal);
+                    at = nested;
+                }
+                at[(string)path[^1]] = value;
+            }
+            return data;
         }
 
         private string Example() => fields.Count == 0 ? "..." : string.Join(", ", fields.Take(2).Select(f => f.Name + ": ..."));
@@ -376,6 +401,8 @@ namespace KScript.Runtime
             {
                 case "from":
                     throw new KScriptException($"->from() is gone: call the type to make a value of it, {Name}($data) or {Name}(field: value).", ErrorTypes.Retired);
+                case "new":
+                    throw new KScriptException($"->new() is gone: call the type to make a value of it, {Name}(...).", ErrorTypes.Retired);
                 case "check":
                     result = Shapes.Problems(call.Interpreter, ReadsText ? call.Arg(0) : Shapes.ParseIfText(call.Arg(0)), this);
                     return true;

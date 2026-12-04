@@ -1,0 +1,4 @@
+// expect check: error KS3012 at 3:9: There is no file at types/lnk.kscript.
+
+import "types/lnk.kscript"
+echo 1

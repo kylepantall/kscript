@@ -931,7 +931,7 @@ KScript.Data throws errors you can catch by type. In a route, each one becomes a
 try {
   User->create(email: 'ada@example.com')
 } catch UniqueViolation as e {
-  echo "That email is already taken."
+  echo 'That email is already taken.'
 }
 ```
 

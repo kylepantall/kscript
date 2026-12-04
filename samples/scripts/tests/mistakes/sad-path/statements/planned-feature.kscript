@@ -1,0 +1,7 @@
+// expect check: error KS3005 at 5:1: render needs the 'target' argument: The statement to fill, as a CSS selector.
+// expect check: error KS5006 at 5:1: render is planned but not built yet, so it can't run.
+// expect run: Syntax: Unknown statement render.
+
+render {
+  echo 'x'
+}

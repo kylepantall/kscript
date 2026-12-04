@@ -1,0 +1,8 @@
+// expect check: error KS3006 at 6:10: Unknown type 'itn'. Did you mean int?
+// expect fix: Change to int
+// expect run: ok
+
+type Repo {
+  stars: itn
+}
+echo Repo

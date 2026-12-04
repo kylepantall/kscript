@@ -1,0 +1,9 @@
+// expect check: error KS4004 at 7:3: The field 'code' is listed twice.
+// expect check: warning KS5016 at 9:1: This statement can let Oops escape the script. Handle the error with a matching catch.
+// expect run: Syntax: error Oops lists the field 'code' twice.
+
+error Oops {
+  code: int
+  code: int
+}
+throw Oops(code: 1)

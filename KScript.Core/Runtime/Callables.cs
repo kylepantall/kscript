@@ -128,6 +128,10 @@ namespace KScript.Runtime
 
         public string Name => "fn";
         internal LambdaNode Node { get; }
+
+        /// <summary><c>$f(1, 2)</c> when <c>$f = fn(a) =&gt; $a</c>: the run and the check say this.</summary>
+        public static string TooManyArguments(string written, int takes, int given) =>
+            $"{written} takes {takes} argument{(takes == 1 ? string.Empty : "s")} but was given {given}.";
         internal Scope Closure { get; }
         internal EvalContext Context { get; }
         public string Source { get; }
