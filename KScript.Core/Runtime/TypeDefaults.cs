@@ -11,11 +11,7 @@ namespace KScript.Runtime
     /// </summary>
     internal static class TypeDefaults
     {
-        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types)
-        {
-            // When the file was last looked at: every typed parameter asks, so the file is checked at most once a second.
-            public long CheckedAt { get; set; } = Environment.TickCount64;
-        }
+        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types);
 
         private static readonly ConcurrentDictionary<string, Entry> Cache = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
 
@@ -36,15 +32,8 @@ namespace KScript.Runtime
             return entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
         }
 
-        private static bool Fresh(Entry entry)
-        {
-            if (entry.File == null) return true;
-            long now = Environment.TickCount64;
-            if (now - entry.CheckedAt < 1000) return true;
-            if (!File.Exists(entry.File) || File.GetLastWriteTimeUtc(entry.File) != entry.Modified) return false;
-            entry.CheckedAt = now;
-            return true;
-        }
+        // One look at the file: a file that is gone reads as 1601, which is never the time it was loaded at.
+        private static bool Fresh(Entry entry) => entry.File == null || File.GetLastWriteTimeUtc(entry.File) == entry.Modified;
 
         private static Entry Load(string dir)
         {

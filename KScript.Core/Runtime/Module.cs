@@ -37,7 +37,7 @@ namespace KScript.Runtime
         public Debugging.ScriptDebugger Debugger { get; set; }
 
         /// <summary>How blocks run: compiled (the default), compiled with every variable in a scope, or interpreted. For tests that compare the three.</summary>
-        internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? Compilation.Full : Compilation.Scopes) : Compilation.Off;
+        internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? (FastBlocks.Trees ? Compilation.Full : Compilation.Regions) : Compilation.Scopes) : Compilation.Off;
     }
 
     /// <summary>

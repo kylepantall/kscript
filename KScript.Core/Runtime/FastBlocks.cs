@@ -20,9 +20,18 @@ namespace KScript.Runtime
     /// and then in the scope the region started in, which is the order the interpreter looks in.
     /// </para>
     /// </summary>
-    internal enum Compilation { Full, Scopes, Off }
+    internal enum Compilation
+    {
+        /// <summary>Regions, and loop-heavy regions compiled on to methods (see FastBlocks.Trees).</summary>
+        Full,
+        /// <summary>Regions, kept in the first tier.</summary>
+        Regions,
+        /// <summary>Compiled, with every variable in scopes.</summary>
+        Scopes,
+        Off,
+    }
 
-    internal sealed class FastBlocks
+    internal sealed partial class FastBlocks
     {
         /// <summary>KSCRIPT_INTERPRET=1 turns compilation off, to compare against the interpreter.</summary>
         internal static readonly bool Enabled = Environment.GetEnvironmentVariable(EnvironmentVariables.Interpret) != "1";
@@ -127,7 +136,7 @@ namespace KScript.Runtime
         internal Block Get(IReadOnlyList<MarkupNode> nodes, bool scratch)
         {
             // Looked up before GetValue, which would make a new delegate on every call of a function.
-            if (scratch && it.Options.Compile == Compilation.Full)
+            if (scratch && it.Options.Compile is Compilation.Full or Compilation.Regions)
             {
                 if (!regions.TryGetValue(nodes, out Block region)) region = regions.GetValue(nodes, CompileRegion);
                 if (region is not NotCompiled) return region;
@@ -154,14 +163,16 @@ namespace KScript.Runtime
             var root = new Lex(region, null);
             try
             {
-                if (!Declarations(nodes, root)) return NotCompiled.Instance;
+                if (!Declare(nodes, root)) return NotCompiled.Instance;
                 var statements = new List<Statement>();
                 foreach (MarkupNode node in nodes)
                 {
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
                 if (region.Refused) return NotCompiled.Instance;
-                return new RegionBlock(statements.ToArray(), region.Count);
+                var block = new RegionBlock(statements.ToArray(), region.Count);
+                if (it.Options.Compile != Compilation.Full) return block;
+                return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
             }
             catch (Exception)
             {
@@ -199,7 +210,59 @@ namespace KScript.Runtime
             // Set when something in the region needs its variables by name; the block is then compiled with scopes.
             public bool Refused;
             public readonly HashSet<string> Names = new HashSet<string>(StringComparer.Ordinal);
+            // How many places set each name: a lambda may read a region's variable only when it is set in one place.
+            public readonly Dictionary<string, int> Assigned = new Dictionary<string, int>(StringComparer.Ordinal);
+            public readonly List<(LambdaNode Lambda, string[] Reads, HashSet<string> Visible)> Lambdas =
+                new List<(LambdaNode, string[], HashSet<string>)>();
+            // The lambdas that can keep a copy of the region's variables, made when they are: see Settle.
+            public readonly HashSet<LambdaNode> SafeLambdas = new HashSet<LambdaNode>(ReferenceEqualityComparer.Instance);
+
+            public void Assign(string name) => Assigned[name] = Assigned.TryGetValue(name, out int n) ? n + 1 : 1;
         }
+
+        /// <summary>The region's declarations, then which of its lambdas may keep a copy of its variables.</summary>
+        private bool Declare(IReadOnlyList<MarkupNode> nodes, Lex root)
+        {
+            if (!Declarations(nodes, root)) return false;
+            Region region = root.Region;
+            // A lambda keeps the scope it was made in. In a region it gets a copy of the variables as they are then,
+            // which is the same thing when each variable it reads is set once, before it, and never again: a loop's
+            // body starts with fresh variables each time round, as a new scope would.
+            foreach ((LambdaNode lambda, string[] reads, HashSet<string> visible) in region.Lambdas)
+            {
+                bool safe = reads.All(name => !region.Names.Contains(name)
+                    || visible.Contains(name) && region.Assigned.TryGetValue(name, out int n) && n == 1);
+                if (!safe) continue;
+                foreach (LambdaNode inner in lambda.DescendantsAndSelf().OfType<LambdaNode>()) region.SafeLambdas.Add(inner);
+            }
+            return true;
+        }
+
+        private static void Vet(ExprNode node, Lex lex)
+        {
+            if (node == null) return;
+            foreach (LambdaNode lambda in node.DescendantsAndSelf().OfType<LambdaNode>())
+            {
+                if (lambda.DescendantsAndSelf().Any(n => n is AssignmentNode)) continue;
+                string[] reads = lambda.DescendantsAndSelf()
+                    .Select(n => n switch { VariableNode v => v.Name, IdentifierNode i => i.Name, _ => null })
+                    .Where(n => n != null && lambda.Parameters.All(p => p.Name != n)).Distinct().ToArray();
+                var visible = new HashSet<string>(StringComparer.Ordinal);
+                for (Lex l = lex; l != null; l = l.Parent) visible.UnionWith(l.Slots.Keys);
+                lex.Region.Lambdas.Add((lambda, reads, visible));
+            }
+        }
+
+        private static void CountAssignments(ExprNode node, Region region)
+        {
+            foreach (AssignmentNode a in node.DescendantsAndSelf().OfType<AssignmentNode>())
+            {
+                if (a.Target is VariableNode or IdentifierNode) region.Assign(a.Name);
+            }
+        }
+
+        private static bool UnsafeLambda(ExprNode node, Lex lex) =>
+            node.DescendantsAndSelf().Any(n => n is LambdaNode l && !lex.Region.SafeLambdas.Contains(l));
 
         /// <summary>A block inside a region, and the slots of the names it declares.</summary>
         private sealed class Lex
@@ -281,6 +344,8 @@ namespace KScript.Runtime
                         foreach (ExprNode statement in parsed.Nodes)
                         {
                             if (statement is CallNode { Callee: IdentifierNode }) return false;
+                            Vet(statement, lex);
+                            CountAssignments(statement, lex.Region);
                             if (statement is AssignmentNode { Target: VariableNode or IdentifierNode } assignment
                                 && (declare || declareNew && assignment.Operator == "="))
                                 lex.Declare(assignment.Name);
@@ -290,14 +355,20 @@ namespace KScript.Runtime
                     case "let":
                     {
                         if (e.GetAttribute("type") != null || e.GetAttribute("const") != null) return false;
-                        lex.Declare(new ElementRun(it, module, e, def, null, null).VariableName("name"));
+                        string declared = new ElementRun(it, module, e, def, null, null).VariableName("name");
+                        lex.Region.Assign(declared);
+                        lex.Declare(declared);
                         break;
                     }
                     case "set":
                         if (e.GetAttribute("type") != null) return false;
+                        lex.Region.Assign(new ElementRun(it, module, e, def, null, null).VariableName("name"));
                         break;
                     case "return" when !PlainReturn(e):
                         return false;
+                    case "return":
+                        VetAttribute(e, "value", lex);
+                        break;
                     case "if" or "elif" or "else" or "while":
                     {
                         var body = new Lex(lex.Region, lex);
@@ -311,10 +382,23 @@ namespace KScript.Runtime
                         lex.Children[e] = body;
                         string each = e.GetAttribute("each")?.ValueText;
                         if (each == null || e.GetAttribute("in") == null) return false;
-                        foreach (string name in each.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0)) body.Declare(name);
+                        VetAttribute(e, "in", lex);
+                        foreach (string name in each.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0))
+                        {
+                            lex.Region.Assign(name);
+                            body.Declare(name);
+                        }
                         string at = e.GetAttribute("at")?.ValueText?.Trim().TrimStart('$');
-                        if (!string.IsNullOrEmpty(at)) body.Declare(at);
-                        if (ReadsLoop(e)) body.Declare("loop");
+                        if (!string.IsNullOrEmpty(at))
+                        {
+                            lex.Region.Assign(at);
+                            body.Declare(at);
+                        }
+                        if (ReadsLoop(e))
+                        {
+                            lex.Region.Assign("loop");
+                            body.Declare("loop");
+                        }
                         // An <echo> runs in a scope made from the slots, and its text may read .name of the item.
                         if (HasEcho(e)) body.Declare(DotMembers.LoopItemVariable);
                         if (!Declarations(e.Children, body)) return false;
@@ -323,6 +407,19 @@ namespace KScript.Runtime
                 }
             }
             return true;
+        }
+
+        private void VetAttribute(MarkupElement e, string name, Lex lex)
+        {
+            if (e.GetAttribute(name)?.Value is not { } text) return;
+            try
+            {
+                Vet(it.GetParse(module, text, Interpreter.ParseMode.Expression).Root, lex);
+            }
+            catch (Exception)
+            {
+                // Not vetted: a lambda in it refuses the region, as before.
+            }
         }
 
         private static bool HasEcho(MarkupElement e) => e.ChildElements.Any(c => c.Name == "echo" || HasEcho(c));
@@ -400,8 +497,9 @@ namespace KScript.Runtime
                     "else" => Else(e, lex),
                     "while" => While(e, lex),
                     "for" => For(e, def, lex),
-                    "break" => (_, _) => { Interpreter.Pending = new BreakSignal { Module = module, Offset = e.Span.Start }; return null; },
-                    "continue" => (_, _) => { Interpreter.Pending = new ContinueSignal { Module = module, Offset = e.Span.Start }; return null; },
+                    // One signal per statement, made once: a signal is an exception, and making one costs far more than the loop turn.
+                    "break" => Leave(new BreakSignal { Module = module, Offset = e.Span.Start }),
+                    "continue" => Leave(new ContinueSignal { Module = module, Offset = e.Span.Start }),
                     "return" => Return(e, lex),
                     _ => null,
                 };
@@ -413,6 +511,12 @@ namespace KScript.Runtime
             }
             return compiled == null ? Refuse(e, lex) : Guarded(e, compiled);
         }
+
+        private static Statement Leave(ControlSignal signal) => (_, _) =>
+        {
+            Interpreter.Pending = signal;
+            return null;
+        };
 
         // Left to the interpreter. In a region only an <echo> may be: anything else could declare or keep variables.
         private Statement Refuse(MarkupElement e, Lex lex)
@@ -585,32 +689,50 @@ namespace KScript.Runtime
                 bool local = lex != null && lex.Candidates(name).Length > 0;
                 // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
                 string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
-                return env =>
-                {
-                    object v = value(env);
-                    if (!local && env.Scope.IsConst(name))
-                    {
-                        interpreter.AssignValue(node, v, Materialize(env, lex), ctx, false);
-                        return;
-                    }
-                    try
-                    {
-                        object c = Values.Unwrap(container(env));
-                        if (key != null) SetIndex(node, (IndexNode)target, c, key(env), v, env.Scope, ctx, typedItems);
-                        else SetMember(node, (MemberNode)target, c, v, env.Scope, ctx);
-                    }
-                    catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
-                    {
-                        // As the interpreter's statement does: an error without a place points at the assignment.
-                        ex.Offset = ctx.ToSource(Interpreter.PointAt(node, ex, ctx.Origin?.Value));
-                        ex.OffsetModule = ctx.Module;
-                        throw;
-                    }
-                };
+                return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex);
             }
 
             if (lex != null) lex.Region.Refused = true;
             return env => interpreter.AssignValue(node, value(env), env.Scope, ctx, declare);
+        }
+
+        /// <summary>$list[i] = v, $map.name = v: the container and key worked out, then set as the interpreter would.</summary>
+        private void AssignThrough(Env env, object v, AssignmentNode node, ExprNode target, Expr container, Expr key, bool local, string typedItems,
+            EvalContext ctx, Lex lex)
+        {
+            if (!local && env.Scope.IsConst(node.Name))
+            {
+                it.AssignValue(node, v, Materialize(env, lex), ctx, false);
+                return;
+            }
+            try
+            {
+                object c = Values.Unwrap(container(env));
+                if (key == null)
+                {
+                    SetMember(node, (MemberNode)target, c, v, env.Scope, ctx);
+                    return;
+                }
+                object k = key(env);
+                // The usual case, an item of a list that is already there.
+                if (c is List<object> list && k is double d && node.Operator == "=" && typedItems == null)
+                {
+                    int i = (int)d;
+                    if (i == d && i >= 0 && i < list.Count)
+                    {
+                        list[i] = v;
+                        return;
+                    }
+                }
+                SetIndex(node, (IndexNode)target, c, k, v, env.Scope, ctx, typedItems);
+            }
+            catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
+            {
+                // As the interpreter's statement does: an error without a place points at the assignment.
+                ex.Offset = ctx.ToSource(Interpreter.PointAt(node, ex, ctx.Origin?.Value));
+                ex.OffsetModule = ctx.Module;
+                throw;
+            }
         }
 
         // x = v, x += v in a region: the innermost block that has x, else the scope the region started in, else (for a
@@ -636,30 +758,39 @@ namespace KScript.Runtime
                 {
                     object current = slots[c];
                     if (current == Unset) continue;
-                    if (op == "=") slots[c] = v;
-                    else slots[c] = binary != null && current is double x && v is double y && Interpreter.PlainNumbers(binary, x, y) is object plain
-                        ? plain : interpreter.Combine(current, op, v, node, ctx);
+                    slots[c] = op == "=" ? v : Combined(current, v, binary, node, ctx);
                     return;
                 }
-                Scope scope = env.Scope;
-                if (mayDeclare && own >= 0 && !scope.Has(name))
-                {
-                    slots[own] = v;
-                    return;
-                }
-                if (op == "=")
-                {
-                    if (!scope.TryAssignPlain(name, v)) interpreter.AssignValue(node, v, Materialize(env, lex), ctx, false);
-                    return;
-                }
-                if (scope.TryGet(name, out object outer))
-                {
-                    object combined = binary != null && outer is double x && v is double y
-                        && Interpreter.PlainNumbers(binary, x, y) is object plain ? plain : interpreter.Combine(outer, op, v, node, ctx);
-                    if (scope.TryAssignPlain(name, combined)) return;
-                }
-                interpreter.AssignValue(node, v, Materialize(env, lex), ctx, false);
+                AssignOutside(env, v, node, ctx, lex, mayDeclare, own, binary);
             };
+        }
+
+        /// <summary>x op= v once x's current value is known: plain numbers here, anything else as the interpreter does.</summary>
+        private object Combined(object current, object v, string binary, AssignmentNode node, EvalContext ctx) =>
+            binary != null && current is double x && v is double y && Interpreter.PlainNumbers(binary, x, y) is object plain
+                ? plain : it.Combine(current, node.Operator, v, node, ctx);
+
+        /// <summary>x = v in a region when no block of it holds x: a new variable of this block, or the scope's.</summary>
+        private void AssignOutside(Env env, object v, AssignmentNode node, EvalContext ctx, Lex lex, bool mayDeclare, int own, string binary)
+        {
+            string name = node.Name;
+            Scope scope = env.Scope;
+            if (mayDeclare && own >= 0 && !scope.Has(name))
+            {
+                env.Slots[own] = v;
+                return;
+            }
+            if (node.Operator == "=")
+            {
+                if (!scope.TryAssignPlain(name, v)) it.AssignValue(node, v, Materialize(env, lex), ctx, false);
+                return;
+            }
+            if (scope.TryGet(name, out object outer))
+            {
+                object combined = Combined(outer, v, binary, node, ctx);
+                if (scope.TryAssignPlain(name, combined)) return;
+            }
+            it.AssignValue(node, v, Materialize(env, lex), ctx, false);
         }
 
         private static ExprNode Root(ExprNode node)
@@ -868,7 +999,7 @@ namespace KScript.Runtime
         private Statement For(MarkupElement e, ElementDefinition def, Lex lex)
         {
             if (e.GetAttribute("each") == null || e.GetAttribute("in") == null) return null;
-            Expr source = Attribute(e, "in", lex);
+            Expr source = LoopSource(e, lex);
             if (lex == null)
             {
                 Func<Scope, ControlSignal> body = ScopeBody(e);
@@ -896,9 +1027,9 @@ namespace KScript.Runtime
             {
                 // The names, what to loop over and its items, with the interpreter's errors.
                 var run = new ElementRun(interpreter, module, e, def, Materialize(env, lex), chain);
-                (object[] items, object[] keys, int count) = CorePackage.ForItems(run, () => source(env));
+                (IReadOnlyList<object> items, object[] keys, int count) = CorePackage.ForItems(run, () => source(env));
                 object[] slots = env.Slots;
-                for (int i = 0; i < items.Length; i++)
+                for (int i = 0; i < items.Count; i++)
                 {
                     Reset(slots, own);
                     if (count == 2)
@@ -923,8 +1054,8 @@ namespace KScript.Runtime
                         {
                             ["index"] = (double)i,
                             ["first"] = i == 0,
-                            ["last"] = i == items.Length - 1,
-                            ["count"] = (double)items.Length,
+                            ["last"] = i == items.Count - 1,
+                            ["count"] = (double)items.Count,
                         };
                     }
                     ControlSignal signal;
@@ -942,8 +1073,21 @@ namespace KScript.Runtime
                         break;
                     }
                 }
-                return items.Length > 0;
+                return items.Count > 0;
             };
+        }
+
+        /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>
+        private Expr LoopSource(MarkupElement e, Lex lex)
+        {
+            MarkupAttribute a = e.GetAttribute("in");
+            if (a.Value == null || it.GetParse(module, a.Value, Interpreter.ParseMode.Expression).Root is not RangeNode { Start: not null, End: not null } range)
+                return Attribute(e, "in", lex);
+            var ctx = new EvalContext(module, a.Value);
+            Expr from = Compile(range.Start, ctx, lex), to = Compile(range.End, ctx, lex);
+            Expr by = range.Step != null ? Compile(range.Step, ctx, lex) : null;
+            Interpreter interpreter = it;
+            return env => interpreter.LoopRange(range, from(env), to(env), by?.Invoke(env), ctx);
         }
 
         private Statement Return(MarkupElement e, Lex lex)
@@ -967,7 +1111,7 @@ namespace KScript.Runtime
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
-            if (lex != null && node is LambdaNode) lex.Region.Refused = true;
+            if (lex != null && node is LambdaNode && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
             Expr core;
             try
             {
@@ -980,7 +1124,7 @@ namespace KScript.Runtime
             Interpreter interpreter = it;
             if (core == null)
             {
-                if (lex != null && node.DescendantsAndSelf().Any(n => n is LambdaNode)) lex.Region.Refused = true;
+                if (lex != null && UnsafeLambda(node, lex)) lex.Region.Refused = true;
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
             }
@@ -1133,29 +1277,7 @@ namespace KScript.Runtime
                 {
                     Expr target = Compile(index.Target, ctx, lex);
                     Expr key = Compile(index.Index, ctx, lex);
-                    return env =>
-                    {
-                        object t = target(env);
-                        object k = key(env);
-                        if (t is List<object> list && k is double d)
-                        {
-                            int i = (int)d;
-                            if (i == d)
-                            {
-                                if (i < 0) i += list.Count;
-                                return i >= 0 && i < list.Count ? list[i] : null;
-                            }
-                        }
-                        try
-                        {
-                            if (k is string field) interpreter.GuardPrivate(t, field, method: false, env.Scope, index, ctx);
-                            return interpreter.GetIndex(t, k, index, ctx);
-                        }
-                        catch (Exception ex) when (NeedsPlace(ex))
-                        {
-                            throw Place(ex, index, ctx);
-                        }
-                    };
+                    return env => ReadIndex(target(env), key(env), index, ctx, env);
                 }
 
                 case MethodCallNode method:
@@ -1300,6 +1422,42 @@ namespace KScript.Runtime
             return null;
         }
 
+        /// <summary>$list[i], $map['key']: an item of a list by number here, anything else as the interpreter reads it.</summary>
+        private object ReadIndex(object t, object k, IndexNode index, EvalContext ctx, Env env)
+        {
+            if (t is List<object> list && k is double d)
+            {
+                int i = (int)d;
+                if (i == d)
+                {
+                    if (i < 0) i += list.Count;
+                    return i >= 0 && i < list.Count ? list[i] : null;
+                }
+            }
+            try
+            {
+                if (k is string field) it.GuardPrivate(t, field, method: false, env.Scope, index, ctx);
+                return it.GetIndex(t, k, index, ctx);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, index, ctx);
+            }
+        }
+
+        /// <summary>a op b for anything but two plain numbers, as the interpreter works it out.</summary>
+        private object BinarySlow(string op, object a, object b, BinaryNode bin, EvalContext ctx)
+        {
+            try
+            {
+                return it.Binary(op, a, b, bin, ctx);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, bin, ctx);
+            }
+        }
+
         private Expr Binary(BinaryNode bin, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -1328,14 +1486,7 @@ namespace KScript.Runtime
                 object a = left(env);
                 object b = right(env);
                 if (a is double x && b is double y && Interpreter.PlainNumbers(op, x, y) is object plain) return plain;
-                try
-                {
-                    return interpreter.Binary(op, a, b, bin, ctx);
-                }
-                catch (Exception ex) when (NeedsPlace(ex))
-                {
-                    throw Place(ex, bin, ctx);
-                }
+                return BinarySlow(op, a, b, bin, ctx);
             };
         }
 
@@ -1345,7 +1496,7 @@ namespace KScript.Runtime
         /// </summary>
         private Expr[] PlainArguments(IReadOnlyList<ArgumentNode> arguments, string callName, EvalContext ctx, Lex lex)
         {
-            if (lex != null && arguments.Any(a => a.Value != null && a.Value.DescendantsAndSelf().Any(n => n is LambdaNode))) lex.Region.Refused = true;
+            if (lex != null && arguments.Any(a => a.Value != null && UnsafeLambda(a.Value, lex))) lex.Region.Refused = true;
             var result = new Expr[arguments.Count];
             for (int i = 0; i < arguments.Count; i++)
             {

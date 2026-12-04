@@ -37,6 +37,7 @@ namespace KScript.Runtime
         public const string NoModifyPath = "KSCRIPT_NO_MODIFY_PATH";
         public const string Interpret = "KSCRIPT_INTERPRET";
         public const string NoRegions = "KSCRIPT_NO_REGIONS";
+        public const string NoTrees = "KSCRIPT_NO_TREES";
 
         /// <summary>The headings of the docs page, in order.</summary>
         public static readonly string[] Areas = { "Running scripts", "Serving and Docker", "Projects and data", "Language models", "Installing and updating", "Terminal output" };
@@ -61,6 +62,9 @@ namespace KScript.Runtime
             new Variable(NoRegions, "Running scripts", "a function or loop body keeps the variables it declares in numbered slots",
                 "Set to `1` to keep every variable of a compiled body in scopes found by name, as the interpreter does, to check whether slots change what a script does.",
                 "KSCRIPT_NO_REGIONS=1 kscript solve.kscript", "/guide/language"),
+            new Variable(NoTrees, "Running scripts", "a body with a loop, or one that has run 64 times, is compiled to a .NET method",
+                "Set to `1` to keep compiled bodies as chains of small functions rather than turning busy ones into .NET methods, to check whether that step changes what a script does.",
+                "KSCRIPT_NO_TREES=1 kscript solve.kscript", "/guide/language"),
 
             new Variable(Secret, "Serving and Docker", "a new random key each time kscript starts",
                 "The app's secret: `kscript serve` signs live pages and components with it, and `@signed_url()`, `@encrypt()` and `@decrypt()` use keys made from it. Set it to a long random value so pages already open, signed links and encrypted values keep working after a restart, and so every server behind a load balancer accepts them.",

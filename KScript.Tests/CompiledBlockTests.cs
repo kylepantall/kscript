@@ -5,8 +5,8 @@ using KScript.Runtime;
 namespace KScript.Tests;
 
 /// <summary>
-/// Blocks are compiled before they run (see FastBlocks). Every program here runs three ways (compiled with variables
-/// in slots, compiled with variables in scopes, and interpreted) and must print the same thing, or stop with the
+/// Blocks are compiled before they run (see FastBlocks). Every program here runs four ways (compiled to methods,
+/// compiled with variables in slots, compiled with variables in scopes, and interpreted) and must print the same thing, or stop with the
 /// same error at the same place.
 /// </summary>
 public class CompiledBlockTests
@@ -30,6 +30,7 @@ public class CompiledBlockTests
     {
         var interpreted = Run(code, Compilation.Off);
         Assert.Equal(interpreted, Run(code, Compilation.Scopes));
+        Assert.Equal(interpreted, Run(code, Compilation.Regions));
         Assert.Equal(interpreted, Run(code, Compilation.Full));
         return interpreted;
     }
@@ -175,6 +176,71 @@ public class CompiledBlockTests
         }
         echo @count()
         """, "12\n")]
+    // A loop over a range walks its numbers as it goes: far past the 10 million a range value may hold.
+    [InlineData("""
+        fn first(n) {
+            $seen = []
+            for i in 0..$n {
+                if $i == 3 { break }
+                $seen = $seen->push($i)
+            }
+            return $seen
+        }
+        echo @first(50000000)
+        for i in 0..50000000 {
+            if $i == 2 { break }
+            echo $i
+        }
+        """, "0, 1, 2\n0\n1\n")]
+    [InlineData("""
+        fn walk() {
+            $out = []
+            for i in 0..=1 step 0.25 { $out = $out->push($i) }
+            for i in 5..0 { $out = $out->push($i) }
+            for i in 10..=0 step -5 { $out = $out->push($i) }
+            for i in 3..3 { $out = $out->push($i) }
+            for i in 4 { $out = $out->push($i) }
+            return $out
+        }
+        echo @walk()
+        $top = []
+        for i in 1..=3 { $top = $top->push($i) }
+        echo $top
+        """, "0, 0.25, 0.5, 0.75, 1, 5, 4, 3, 2, 1, 10, 5, 0, 0, 1, 2, 3\n1, 2, 3\n")]
+    [InlineData("""
+        fn make() {
+            $fs = []
+            for i in 0..3 {
+                $k = $i * 10
+                $fs = $fs->push(fn(x) => $x + $k + $i)
+            }
+            return $fs
+        }
+        echo @make()->map(fn(f) => $f(1))
+        fn later() {
+            $t = 1
+            $g = fn(x) => $x + $t
+            $t = 5
+            return $g(0)
+        }
+        echo @later()
+        fn early() {
+            $g = fn(x) => $x + $u
+            $u = 7
+            return $g(0)
+        }
+        echo @early()
+        fn param(w: bool) {
+            return [1, 2]->map(fn(c) => $w ? $c : 0)
+        }
+        echo @param(true)
+        """, "1, 12, 23\n5\n7\n1, 2\n")]
+    [InlineData("""
+        fn bad() {
+            for i in 0..10 step 0 { echo $i }
+        }
+        @bad()
+        """, null)]
     public void CompiledAndInterpretedAgree(string code, string expected)
     {
         var result = Same(code);
