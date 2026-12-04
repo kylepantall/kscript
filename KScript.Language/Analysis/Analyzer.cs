@@ -1399,7 +1399,7 @@ namespace KScript.Language.Analysis
                 bool ok = (info.Name != "catch" && info.MustBeInside.Contains("fn")) || info.InsideAnyAncestor
                     ? e.Ancestors().Any(a => info.MustBeInside.Contains(ElementInfo.BareName(a.Name))
                         || (info.MustBeInside.Contains("fn") && catalog.GetElement(ElementInfo.BareName(a.Name))?.IsFunctionBody == true))
-                    : e.Parent != null && info.MustBeInside.Contains(ElementInfo.BareName(e.Parent.Name), StringComparer.OrdinalIgnoreCase);
+                    : OwningParent(e) is MarkupElement owner && info.MustBeInside.Contains(ElementInfo.BareName(owner.Name), StringComparer.OrdinalIgnoreCase);
                 if (!ok && info.Name == "return")
                     ok = e.Ancestors().Any(a => a.Name == "catch" && a.Parent?.Name is "type" or "model");
                 if (!ok && info.Name == "state" && (inComponentHtml || IsComponentPage))

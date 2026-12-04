@@ -1,0 +1,13 @@
+// The card in a document: inside Document, a component draws with its
+// document render. The book is saved as a PDF and printed as Markdown.
+import KScript.Document
+import "lib/recipes.kscript"
+import "_components/recipe-card.kscript"
+
+Document(title: 'Recipes', into: book) {
+  RecipeCard(recipe: $pancakes, servings: 4)
+  RecipeCard(recipe: $flapjacks)
+}
+
+$book->save('recipes.pdf')
+echo $book->convert(to: markdown)
