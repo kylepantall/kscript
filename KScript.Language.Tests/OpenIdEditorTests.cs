@@ -9,7 +9,7 @@ namespace KScript.Language.Tests
 
         private static readonly LanguageService Service = new LanguageService(files: new MemoryFiles());
 
-        private static readonly string[] Commands = { "openid_start", "openid_finish", "openid_logout_url", "openid_notice" };
+        private static readonly string[] Commands = { "openid_start", "openid_finish", "openid_logout_url", "openid_notice", "openid_question" };
 
         private static List<CompletionItem> Complete(string textWithCaret)
         {

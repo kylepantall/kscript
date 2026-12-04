@@ -280,6 +280,10 @@ namespace KScript.Auth
                 "Checks a signed notice (a security event token, application/secevent+jwt) the sign-in provider posted, such as when an account there is deleted. Gives event (purged, with sub, the account that is gone; or verification, the provider's dry run) and error null; or error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description, to answer 400 with.",
                 KType.Map, c => OpenIdClient.For(App(c)).Notice(AuthApp.Text(c.Arg(0, "body"))),
                 "<let name=\"notice\" value=\"@openid_notice($body)\" />");
+            p.Command("openid_question", "body: string",
+                "Checks a question the sign-in provider posted about one person (application/jwt): a data-export-query+jwt, asking what the app holds about them for their data download, or a subscriptions-query+jwt, asking what they are subscribed to before their account is deleted. Gives question (data_export or subscriptions) and sub, the account asked about, and error null; or error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description, to answer 400 with.",
+                KType.Map, c => OpenIdClient.For(App(c)).Question(AuthApp.Text(c.Arg(0, "body"))),
+                "<let name=\"asked\" value=\"@openid_question($body)\" />");
             p.Command("is_signed_in", "", "True when someone is signed in (by the session or an API token).", KType.Bool,
                 c => Policies.User(c.Host) != null,
                 "<if test=\"@is_signed_in()\"><echo>Welcome back</echo></if>");
