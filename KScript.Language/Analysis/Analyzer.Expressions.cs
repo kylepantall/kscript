@@ -118,6 +118,7 @@ namespace KScript.Language.Analysis
                     TypeShape outerReceiver = methodReceiver;
                     methodReceiver = receiver;
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
+                    if (!TakesNull(m.Name)) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
                     CheckMaskForRegex(m, receiver, region);
@@ -161,6 +162,7 @@ namespace KScript.Language.Analysis
                         AnalyzeExpr(member.Target, region, scope, ExprContext.Value);
                         CheckThisMember(member, region, scope);
                         CheckField(member, region);
+                        if (!member.NullSafe && member.Name.Length > 0) CheckMaybeNull(member.Target, "." + member.Name, region);
                         CheckPrivate(Infer(member.Target, region), member.Name, method: false, region.Source.ToSource(member.NameSpan), region);
                     }
                     return;
