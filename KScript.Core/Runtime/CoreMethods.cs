@@ -76,10 +76,35 @@ namespace KScript.Runtime
         /// <summary>The characters of text as a reader sees them: an emoji, or a letter with its accents, is one.</summary>
         private static List<string> Characters(string text)
         {
+            // Plain text (no line breaks, surrogates or combining marks): each char is one character, and ASCII ones come
+            // from a table, so ->chars() on a long line in a loop stays cheap.
+            if (IsPlain(text))
+            {
+                var plain = new List<string>(text.Length);
+                foreach (char ch in text) plain.Add(ch < 128 ? Ascii[ch] : ch.ToString());
+                return plain;
+            }
             var characters = new List<string>();
             TextElementEnumerator each = StringInfo.GetTextElementEnumerator(text);
             while (each.MoveNext()) characters.Add(each.GetTextElement());
             return characters;
+        }
+
+        private static readonly string[] Ascii = Enumerable.Range(0, 128).Select(i => ((char)i).ToString()).ToArray();
+
+        /// <summary>Text whose every char is a whole character: no \r (\r\n is one), surrogates, or marks and joiners that combine with the one before.</summary>
+        private static bool IsPlain(string text)
+        {
+            foreach (char ch in text)
+            {
+                if (ch < 128) { if (ch == '\r') return false; continue; }
+                if (char.IsSurrogate(ch) || ch is '\u200D' or >= '\uFE00' and <= '\uFE0F') return false;
+                UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(ch);
+                if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format) return false;
+                // Hangul jamo combine into syllables.
+                if (ch is >= '\u1100' and <= '\u11FF') return false;
+            }
+            return true;
         }
 
         /// <summary>Text without the given characters at its ends. Works by whole characters, so trimming one emoji never cuts another.</summary>
@@ -291,7 +316,10 @@ namespace KScript.Runtime
             p.Method(l, "chunk", "size: number", "The items in lists of size.", l, (t, c) =>
             {
                 int size = Math.Max(1, c.Int(0));
-                return L(t).Select((x, i) => (x, i)).GroupBy(e => e.i / size).Select(g => (object)g.Select(e => e.x).ToList()).ToList();
+                List<object> items = L(t);
+                var chunks = new List<object>((items.Count + size - 1) / size);
+                for (int i = 0; i < items.Count; i += size) chunks.Add(items.GetRange(i, Math.Min(size, items.Count - i)));
+                return chunks;
             });
             p.Method(l, "zip", "other", "Pairs of items from both lists: [[a1, b1], [a2, b2]...].", l, (t, c) => L(t).Zip(c.List(0), (a, b) => (object)new List<object> { a, b }).ToList());
             p.Method(l, "to_map", "fn(item)", "A map with fn(item) as each item's key.", KType.Map, (t, c) =>
@@ -550,7 +578,7 @@ namespace KScript.Runtime
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
                 : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Cast<object>().ToList());
             p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
-            p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).Cast<object>().ToList());
+            p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).ConvertAll(ch => (object)ch));
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
                 (double)(c.Bool(2) ? S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)) : S(t).IndexOf(c.Str(0), CaseOf(c, 1))));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>

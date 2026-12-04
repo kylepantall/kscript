@@ -1,0 +1,7 @@
+/// One black and one white tile, and the same two swapped below.
+type Checker extends Mask {
+  layout: ```text
+    #.
+    .#
+    ```
+}

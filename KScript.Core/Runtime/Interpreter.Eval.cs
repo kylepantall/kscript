@@ -596,6 +596,8 @@ namespace KScript.Runtime
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
                     // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
                     if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
+                    // { x: same }: cells that all hold one value.
+                    if (id.Name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
@@ -1467,6 +1469,9 @@ namespace KScript.Runtime
             KScriptPackage owner = Packages.FindCommand(name, module?.Packages).FirstOrDefault();
             if (owner != null)
                 throw Fail(node, ctx, $"@{name}() is part of {owner.Name}. Add {ImportHint(module, owner.Name)} at the top of the script.", ErrorTypes.Import);
+
+            // { x: same(/[a-z]/) }: the narrowed same of a mask's symbols.
+            if (name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
 
             // A habit from another language (@len($list)) gets the hint the editor gives.
             if (ForeignHabits.UnknownCommand(name) is string foreign)
