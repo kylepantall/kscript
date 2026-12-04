@@ -150,7 +150,7 @@ public class UITests
 
     [Theory]
     [InlineData("<TextBox bind=\"name\" on=\"action\" />", "on=\"action\" isn't one")]
-    [InlineData("<TextBox bind=\"$name, trim: true\" />", "the binding's options are the element's own: TextBox(bind: $name, trim: true)")]
+    [InlineData("<TextBox bind=\"$name, trim\" />", "the binding's options are the element's own: TextBox(bind: $name, trim)")]
     [InlineData("<TextBox bind=\"name\" as=\"date\" />", "as=\"date\" isn't one")]
     public void TextBoxBindingOptionsAreChecked(string box, string message)
     {

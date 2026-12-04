@@ -26,15 +26,15 @@ type TaskBoard extends Component {
   fn render() => ```html
     <p @show($tips)>
       Tip: press Escape in the search box to clear it.
-      <button type="button" @on-click(toggle: $tips, once: true)>Hide tips</button>
+      <button type="button" @on-click(toggle: $tips, once)>Hide tips</button>
     </p>
     <form @on-submit(add: $draft, to: $tasks, increment: $added, reset: $draft)>
-      <input @bind($draft, trim: true) placeholder="New task">
+      <input @bind($draft, trim) placeholder="New task">
       <button @live-disable(while: $draft == '')>Add</button>
     </form>
     <p>
       <input
-        @bind($search, debounce: 300ms, trim: true)
+        @bind($search, debounce: 300ms, trim)
         @on-keydown(reset: $search, key: escape)
         placeholder="Search">
       <label>Goal <input type="number" @bind($goal, as: int)></label>
@@ -51,7 +51,7 @@ type TaskBoard extends Component {
         @if(($filter == 'all' or not $done->contains($task)) and $task->lower()->contains($search->lower()))>
         <span
           @class({ $done->contains($task): ['done', 'struck'] })
-          @drag(copy: true, value: $task)>{$task}</span>
+          @drag(copy, value: $task)>{$task}</span>
         <button
           type="button"
           @on-click(call: $finish, with: [$task], emit: 'task-finished')>Finish {$task}</button>
