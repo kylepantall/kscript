@@ -13,7 +13,8 @@
     "docs": "문서",
     "download": "다운로드",
     "releases": "릴리스",
-    "install": "설치"
+    "install": "설치",
+    "menu": "메뉴"
   },
   "footer": {
     "label": "바닥글",

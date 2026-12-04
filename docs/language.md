@@ -24,6 +24,16 @@ A map, or a list of maps, on its own in `echo` prints as indented JSON, coloured
 
 Variables belong to the block they are declared in. `{{` and `}}` are literal braces.
 
+A variable declared with a type keeps it. Each later assignment is converted to that type, the way the first value was, or the script stops there:
+
+```kscript
+$count: int = '3' // 3, because '3' reads as an int
+$count = 4.0 // 4: still an int
+$count += 1 // 5
+```
+
+After that, `$count = 'many'` is an error in the editor, and the run stops on it: `$count must be an int, but got the string 'many'`.
+
 `"Double quotes"` interpolate expressions in `{ }` after `echo`, in assignments, in return values, and in call arguments. In `.kscript`, [KS6019](errors.md#ks6019) catches bare references and offers to wrap them in braces. `'Single quotes'` keep text exactly as written, so text with nothing to fill in goes in them ([KS6020](errors.md#ks6020) suggests the change). Quoted text after `echo` is printed as written too, with its spaces: `echo "  - { $item }"` prints the two spaces. In XML, the text between `<echo>` and `</echo>` is trimmed and loses the indentation its lines share, and the values filled into it are left alone, except that an empty value leaves no stray space behind and the text never ends in a line break.
 
 ```kscript
@@ -1633,7 +1643,7 @@ try {
 } catch err {
   echo "Failed: {$err.message} (line {$err.line})"
 } finally {
-  echo "done"
+  echo 'done'
 }
 throw Validation "Age must be positive, got {$age}"
 ```

@@ -1,0 +1,7 @@
+// expect check: warning KS6004 at 6:8: The parameter $a is never used.
+// expect fix: Rename to _a (unused on purpose)
+// expect check: error KS4004 at 6:16: The parameter 'a' is listed twice.
+// expect run: ok
+
+fn add(a: int, a: int) => $a + $a
+echo @add(1, 2)

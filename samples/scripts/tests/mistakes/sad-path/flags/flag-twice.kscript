@@ -1,0 +1,5 @@
+// expect check: error KS5008 at 5:31: 'least' is given twice.
+// expect run: Argument: ->common() was given 'least' twice.
+
+$rolls = [4, 6]
+echo $rolls->common(1, least, not least)

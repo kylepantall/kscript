@@ -160,7 +160,7 @@ namespace KScript.Language.Tests
                 Assert.Equal(route, fields.Contains(field));
                 DocumentAnalysis read = Service.Analyze(text.Replace("‸", field), path);
                 if (route) TestHelpers.AssertClean(read);
-                else Assert.Contains(read.Diagnostics, d => d.Code == DiagnosticCodes.UnknownMethod && d.Message.Contains("'" + field + "'"));
+                else Assert.Contains(read.Diagnostics, d => d.Code == DiagnosticCodes.UnknownField && d.Message.Contains("'" + field + "'"));
             }
         }
 

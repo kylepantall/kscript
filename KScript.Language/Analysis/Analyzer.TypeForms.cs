@@ -97,6 +97,19 @@ namespace KScript.Language.Analysis
                 }
                 ClaimRawListItems(argument, expected, region, scope, span.Start);
             }
+            if (record && named && positional == 0 && instance.Table == null && symbol.Shape.Type == KType.Type)
+            {
+                // User(login: 'k') for a User that also has id: the run stops, as every field without a default is needed.
+                List<string> missing = instance.Fields.Values
+                    .Where(f => f.Required && !f.OwnState && f.PrivateTo == null && !f.Generated && call.Arguments.All(a => a.Name != f.Name))
+                    .Select(f => f.Name).ToList();
+                if (missing.Count > 0)
+                {
+                    string list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.Take(missing.Count - 1)) + " and " + missing[^1];
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                        $"{id.Name}() needs {list}: {(missing.Count == 1 ? "it has" : "they have")} no default and {(missing.Count == 1 ? "isn't" : "aren't")} optional. Give {(missing.Count == 1 ? "it" : "them")} here ({missing[0]}: ...), or give the field a default or a ? ({missing[0]}?: ...).");
+                }
+            }
             if (record && instance.Closed && instance.Fields.Count > 0)
             {
                 foreach (ArgumentNode arg in call.Arguments.Where(a => a.Name != null && !instance.Fields.ContainsKey(a.Name)))
@@ -133,7 +146,7 @@ namespace KScript.Language.Analysis
         private bool CheckRetiredConstructor(MethodCallNode m, TypeShape receiver, ExpressionRegion region)
         {
             bool from = m.Name == "from" && receiver.Type == KType.Type;
-            if (!from && !(m.Name == "new" && receiver.Type == KType.ErrorType))
+            if (!from && !(m.Name == "new" && receiver.Type is KType.ErrorType or KType.Type))
             {
                 return false;
             }

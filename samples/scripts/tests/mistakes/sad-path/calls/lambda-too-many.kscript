@@ -1,0 +1,5 @@
+// expect check: error KS5004 at 5:12: $f takes 1 argument but was given 2.
+// expect run: Argument: $f takes 1 argument but was given 2.
+
+$f = fn(a) => $a
+echo $f(1, 2)

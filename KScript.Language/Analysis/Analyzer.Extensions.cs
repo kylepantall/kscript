@@ -262,7 +262,7 @@ namespace KScript.Language.Analysis
                 }
                 if (!IsKScriptElementName(child, "fn"))
                 {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, code ? $"extend {type} {{ }} holds fn methods only, not {child.Name}." : $"<extend> holds <fn> elements only, not <{child.Name}>.");
+                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.StrayText, code ? $"extend {type} {{ }} holds fn methods only, not {KScript.Runtime.Extensions.Holding(child.Name)}." : $"<extend> holds <fn> elements only, not <{child.Name}>.");
                     continue;
                 }
                 if (receiver == null)

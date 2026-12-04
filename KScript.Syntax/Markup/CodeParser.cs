@@ -401,8 +401,14 @@ namespace KScript.Syntax.Markup
                 case "throw": ParseThrow(parent, start); return;
                 case "break":
                 case "continue":
-                    Finish(Begin(parent, word, start), start);
+                {
+                    MarkupElement e = Begin(parent, word, start);
+                    SkipSpaces();
+                    // break { ... }: read the block, so the check says break takes none, as it does for DropTable { }.
+                    if (Peek(0) == '{') ParseBlock(e);
+                    Finish(e, start);
                     return;
+                }
                 case "elif":
                 case "else":
                 case "catch":
@@ -987,7 +993,12 @@ namespace KScript.Syntax.Markup
             (int s, int end) = ReadExpression(stop, beforeWord: beforeWord, arrowEnds: arrowEnds);
             if (end == s)
             {
-                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, $"Write the {name} for this {e.Name}.");
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, (e.Name, name) switch
+                {
+                    ("if" or "elif" or "while", "test") => $"Write the condition after {e.Name}: {e.Name} $count > 0 {{ }}.",
+                    ("for", "in") => "Write what to loop over after in: for item in $list { }.",
+                    _ => $"Write the {name} for this {e.Name}.",
+                });
                 return;
             }
             AddRawAttribute(e, name, TextSpan.FromBounds(s, end));

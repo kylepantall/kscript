@@ -38,10 +38,19 @@
 
   // The language menu: a click outside closes it, and a language picked is kept in the lang cookie,
   // which every Orimovo site shares (domain=orimovo.co.uk), so the choice follows the visitor there.
+  // The header's menus (language and, on narrow screens, the links) are details elements:
+  // a click outside or Escape closes them, and opening one closes the other.
+  var menus = document.querySelectorAll('.lang-menu, .nav-menu');
+  menus.forEach(function (m) {
+    m.addEventListener('toggle', function () { if (m.open) menus.forEach(function (o) { if (o !== m) o.open = false; }); });
+  });
+  document.addEventListener('click', function (e) { menus.forEach(function (m) { if (m.open && !m.contains(e.target)) m.open = false; }); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    menus.forEach(function (m) { if (m.open) { m.open = false; m.querySelector('summary').focus(); } });
+  });
   var menu = document.querySelector('.lang-menu');
   if (menu) {
-    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
     menu.addEventListener('click', function (e) {
       var choice = e.target.closest('[data-lang]');
       if (!choice) return;

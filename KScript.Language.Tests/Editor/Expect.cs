@@ -69,14 +69,18 @@ namespace KScript.Language.Tests.Editor
         internal static List<string> ShownInEditor(EditorContext c, string trigger)
         {
             int caret = c.RequireCaret();
-            return c.Service.GetCompletions(c.Analysis, caret, trigger).Where(i =>
+            return ShownInEditor(c.Text, caret, c.Service.GetCompletions(c.Analysis, caret, trigger));
+        }
+
+        /// <summary>The labels VS Code shows from <paramref name="items"/> with the caret at <paramref name="caret"/> in <paramref name="text"/>.</summary>
+        internal static List<string> ShownInEditor(string text, int caret, IEnumerable<CompletionItem> items) =>
+            items.Where(i =>
             {
                 int start = i.ReplaceSpan.Start;
                 if (start > caret) return false;
-                string typed = c.Text.Substring(start, caret - start).TrimStart(' ', '\t');
+                string typed = text.Substring(start, caret - start).TrimStart(' ', '\t');
                 return Fuzzy(typed, i.FilterText ?? i.Label);
             }).OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal).Select(i => i.Label).ToList();
-        }
 
         /// <summary>VS Code's match: the typed letters in order, the first one at the start of the word or of a part of it.</summary>
         private static bool Fuzzy(string typed, string word)

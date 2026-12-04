@@ -1,0 +1,5 @@
+// expect check: error KS5004 at 5:6: @double(n: int) takes 1 argument, but 2 were given.
+// expect run: Argument: @double() takes 1 argument but was given 2.
+
+fn double(n: int) => $n * 2
+echo @double(1, 2)

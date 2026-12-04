@@ -1,0 +1,4 @@
+// expect check: warning KS5005 at 4:9: ->upper() works on strings, but this value is a number. Use ->to_string()->upper() to work on its text.
+// expect run: Name: Numbers have no method ->upper(). Use ->to_string()->upper() to work on its text.
+
+echo 5->upper()

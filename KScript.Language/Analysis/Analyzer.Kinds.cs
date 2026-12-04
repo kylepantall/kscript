@@ -104,7 +104,7 @@ namespace KScript.Language.Analysis
             string op = binary.Operator;
             // A date moves only by a duration (or a native type whose operators move it); date - date is a duration.
             if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date
-                && TypeInference.OperandType(Infer(binary.Right, region)) is string by && by != KType.String
+                && TypeInference.OperandType(Infer(binary.Right, region)) is string by && (by != KType.String || op == "-")
                 && !(op == "-" && by == KType.Date) && NativeTypes.Operator(op, KType.Date, by) == null)
             {
                 Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
@@ -205,6 +205,43 @@ namespace KScript.Language.Analysis
             string text = span.End <= region.Source.Value.Length ? region.Source.Value.Substring(span.Start, span.End - span.Start).Trim() : string.Empty;
             string kind = NativeTypes.Get(type)?.WithArticle ?? (type == KType.Number ? "a number" : "a " + type);
             return text.Length == 0 ? kind : $"{kind} ({Shown(text)})";
+        }
+
+        /// <summary>Values that are never a function, a list, a map or text, whatever they hold.</summary>
+        private static bool IsPlainScalar(string type) => type is KType.Number or KType.Bool or KType.Date or KType.Null;
+
+        private static string ScalarKind(string type) => type switch
+        {
+            KType.Bool => "true or false",
+            KType.Null => "null",
+            _ => Article(type),
+        };
+
+        /// <summary><c>$count(1)</c>: a number, true/false or date held in a variable can't be called, so the run stops there.</summary>
+        private void CheckCallable(CallNode call, ExpressionRegion region)
+        {
+            TypeShape callee = Infer(call.Callee, region);
+            string written = region.Source.Value.Substring(call.Callee.Span.Start, call.Callee.Span.Length).Trim();
+            int given = call.Arguments.Count(a => a.Name == null);
+            if (callee.Type == KType.Fn && callee.Arity >= 0 && given > callee.Arity && call.Arguments.Count == given)
+            {
+                // $f = fn(a) => $a, then $f(1, 2): the run stops, because the 2 has nowhere to go.
+                Report(region.Source.ToSource(call.Arguments[callee.Arity].Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                    KScript.Runtime.Lambda.TooManyArguments(written, callee.Arity, given));
+                return;
+            }
+            if (!IsPlainScalar(callee.Type)) return;
+            Report(region.Source.ToSource(call.Callee.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                $"{written} is {ScalarKind(callee.Type)}, not a function, so it can't be called.");
+        }
+
+        /// <summary><c>$count[0]</c>: a number, true/false or date has no items, so the run stops there.</summary>
+        private void CheckIndexable(IndexNode index, ExpressionRegion region)
+        {
+            TypeShape target = Infer(index.Target, region);
+            if (!IsPlainScalar(target.Type) || target.Type == KType.Null) return;
+            Report(region.Source.ToSource(index.Target.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                $"Can't index into {ScalarKind(target.Type)}: only a list, a map and text have items to read with [ ].");
         }
 
         /// <summary><c>$list + 1</c>: + joins two lists, two maps or text, but a list and a number is an error.</summary>

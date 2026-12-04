@@ -280,7 +280,8 @@ namespace KScript.Language.Tests
             var wrong = new List<string>();
             int checkedFiles = 0;
             foreach (string file in Directory.EnumerateFiles(root, "*.kscript", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.Contains("node_modules")))
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.Contains("node_modules")
+                    && !f.Replace('\\', '/').Contains("/tests/mistakes/sad-path/", StringComparison.Ordinal)))
             {
                 string text = File.ReadAllText(file).Replace("\r\n", "\n");
                 if (text.Contains("{{", StringComparison.Ordinal)) continue; // a stub's template, not KScript yet

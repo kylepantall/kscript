@@ -1,0 +1,6 @@
+// expect check: error KS5005 at 6:28: The 'overwrite' argument needs true or false, but this is a number. It is a flag: write overwrite on its own for true, or not overwrite for false.
+// expect fix: Write overwrite on its own
+// expect run: ok
+
+fn save(path: string, overwrite: bool = false) => "{ $path }{ $overwrite }"
+echo @save('a', overwrite: 2)

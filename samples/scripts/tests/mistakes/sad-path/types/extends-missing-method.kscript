@@ -1,0 +1,12 @@
+// expect check: warning KS6008 at 9:6: This file already declares Summary. Give each type its own file: move the type NoteSummary to types/note-summary.kscript and import it where it is used.
+// expect fix: Move NoteSummary to types/note-summary.kscript
+// expect check: error KS3006 at 9:26: NoteSummary must implement fn label(prefix: string): string to extend Summary.
+// expect run: Type: NoteSummary must implement fn label(prefix: string): string to extend Summary.
+
+type Summary {
+  fn label(prefix: string): string;
+}
+type NoteSummary extends Summary {
+  title: string
+}
+echo NoteSummary(title: 'a')

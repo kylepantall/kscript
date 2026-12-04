@@ -195,8 +195,8 @@ namespace KScript.Language.Analysis
                 case LambdaNode { DotName: not null }:
                     return TypeShape.Unknown;
 
-                case LambdaNode _:
-                    return new TypeShape(KType.Fn);
+                case LambdaNode lambda:
+                    return new TypeShape(KType.Fn) { Arity = lambda.Parameters.Count };
 
                 case VariableNode v:
                 {

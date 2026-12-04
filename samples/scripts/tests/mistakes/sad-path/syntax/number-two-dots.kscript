@@ -1,0 +1,6 @@
+// expect check: error KS2001 at 5:6: 1.2.3 isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '1.2.3'.
+// expect fix: Quote as '1.2.3'
+// expect run: Syntax: 1.2.3 isn't a number. Without quotes it works only where the type reads text, such as an ip or a semver; anywhere else, put it in quotes: '1.2.3'.
+
+$x = 1.2.3
+echo $x

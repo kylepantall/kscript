@@ -178,4 +178,4 @@ while true {
     'quit' => break
   }
 }
-echo "Bye!"
+echo 'Bye!'

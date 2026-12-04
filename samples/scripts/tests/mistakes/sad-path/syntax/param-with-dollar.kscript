@@ -1,0 +1,6 @@
+// expect check: error KS6010 at 5:11: Declare the parameter as n: a name is declared without $, and read with it (fn double(n) => $n * 2).
+// expect fix: Change to n
+// expect run: Syntax: Declare the parameter as n: a name is declared without $, and read with it (fn double(n) => $n * 2).
+
+fn double($n: int) => $n * 2
+echo @double(2)

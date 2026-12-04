@@ -56,6 +56,8 @@ public class SyntaxConventionTests
             }
             foreach (string file in Directory.EnumerateFiles(full, "*.kscript", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
             {
+                // The sad-path scripts are wrong on purpose.
+                if (file.Replace('\\', '/').Contains("/tests/mistakes/sad-path/", StringComparison.Ordinal)) continue;
                 yield return new object[] { Path.GetRelativePath(root, file).Replace('\\', '/') };
             }
         }
