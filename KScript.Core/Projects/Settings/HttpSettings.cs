@@ -67,6 +67,18 @@ namespace KScript.Projects
         /// <summary>The most bytes of files one request may upload, for $request.files and live uploads (8 MiB by default).</summary>
         public long UploadLimit { get; set; } = 8 * 1024 * 1024;
 
+        /// <summary>How long kscript serve lets one request run before it stops it with a 503 (http.timeout): 30 seconds by default, null for no limit.</summary>
+        public TimeSpan? Timeout { get; set; } = DefaultTimeout;
+
+        /// <summary>
+        /// http.outbound.allow: hosts that code answering a request may call with @api even though they are inside the
+        /// server's network (localhost, 10.x, 192.168.x...). Every other private address is refused.
+        /// </summary>
+        public List<string> OutboundAllow { get; set; } = new List<string>();
+
+        /// <summary>The request time limit when http.timeout isn't set.</summary>
+        public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+
         /// <summary>Requests per window for the throttle middleware, per client address.</summary>
         public int ThrottleLimit { get; set; } = 60;
         public double ThrottleSeconds { get; set; } = 60;

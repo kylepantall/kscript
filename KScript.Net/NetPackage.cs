@@ -138,10 +138,66 @@ namespace KScript.Net
         {
             // No cookie jar: the client is shared by every script and request of the process, so a cookie one
             // answer sets must never ride along on a later call. A script that wants a cookie sends the header.
-            var client = new HttpClient(new SocketsHttpHandler { UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan };
+            var client = new HttpClient(new SocketsHttpHandler { UseCookies = false, ConnectCallback = ConnectAsync }) { Timeout = Timeout.InfiniteTimeSpan };
             client.DefaultRequestHeaders.UserAgent.ParseAdd(HttpIdentity.Product);
             return client;
         });
+
+        /// <summary>The outbound policy of the request that made an HTTP request, carried to the connection it opens.</summary>
+        private static readonly HttpRequestOptionsKey<OutboundPolicy> PolicyKey = new HttpRequestOptionsKey<OutboundPolicy>("kscript.outbound");
+
+        /// <summary>
+        /// Refuses a request to a private address when the code making it is answering a served request
+        /// (<see cref="OutboundPolicy"/>), and marks the request so its connections are checked again: a name can
+        /// resolve to another address by the time it connects, and a redirect can lead anywhere.
+        /// </summary>
+        private static void Guard(HttpRequestMessage request, CancellationToken stop)
+        {
+            if (OutboundPolicy.Current is not OutboundPolicy policy) return;
+            string host = request.RequestUri.IdnHost;
+            System.Net.IPAddress[] addresses;
+            try
+            {
+                addresses = OutboundPolicy.Resolve(host, stop);
+            }
+            catch (System.Net.Sockets.SocketException ex)
+            {
+                throw new KScriptException($"Couldn't reach {request.RequestUri}: {ex.Message}", ErrorTypes.Network);
+            }
+            policy.Check(host, addresses);
+            request.Options.Set(PolicyKey, policy);
+        }
+
+        /// <summary>Opens each connection, checking its addresses against the request's outbound policy first.</summary>
+        private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken stop)
+        {
+            string host = context.DnsEndPoint.Host;
+            System.Net.IPAddress[] addresses = System.Net.IPAddress.TryParse(host.Trim('[', ']'), out System.Net.IPAddress ip)
+                ? new[] { ip } : await System.Net.Dns.GetHostAddressesAsync(host, stop);
+            HttpRequestMessage request = context.InitialRequestMessage;
+            if (request.Options.TryGetValue(PolicyKey, out OutboundPolicy policy) && !IsProxy(request.RequestUri, context.DnsEndPoint))
+                policy.Check(host, addresses);
+            var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, stop);
+                return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>True when the connection is to the machine's HTTP proxy (which then reaches the address itself), not the address.</summary>
+        private static bool IsProxy(Uri uri, System.Net.DnsEndPoint endPoint)
+        {
+            System.Net.IWebProxy proxy = HttpClient.DefaultProxy;
+            if (proxy == null || proxy.IsBypassed(uri)) return false;
+            Uri through = proxy.GetProxy(uri);
+            return through != null && string.Equals(through.IdnHost, endPoint.Host, StringComparison.OrdinalIgnoreCase) && through.Port == endPoint.Port;
+        }
 
         public override string Name => "KScript.Net";
 
@@ -229,7 +285,9 @@ namespace KScript.Net
                 string partial = to + ".download";
                 try
                 {
-                    using HttpResponseMessage response = Client.Value.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
+                    using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                    Guard(request, timeout.Token);
+                    using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
                     if (!response.IsSuccessStatusCode)
                         throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Network);
                     string dir = Path.GetDirectoryName(to);
@@ -502,6 +560,7 @@ namespace KScript.Net
         {
             try
             {
+                Guard(request, stop);
                 using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop).GetAwaiter().GetResult();
                 if (response.Content.Headers.ContentLength > maxSize) throw TooLarge(uri, maxSize);
                 try

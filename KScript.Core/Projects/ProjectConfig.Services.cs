@@ -264,6 +264,20 @@ namespace KScript.Projects
                             else config.Warnings.Add($"http.proxy.{x.Name} isn't a setting. The settings are secret_env and header, both text.");
                         }
                         break;
+                    case "outbound":
+                        if (!Object(p.Value, "http.outbound", config)) break;
+                        foreach (var o in p.Value.EnumerateObject())
+                        {
+                            if (o.Name == "allow") http.OutboundAllow = Strings(o.Value, "http.outbound.allow", config) ?? http.OutboundAllow;
+                            else config.Warnings.Add(SettingsSections.HttpOutbound.Unknown(o.Name));
+                        }
+                        break;
+                    case "timeout":
+                        if (p.Value.ValueKind == JsonValueKind.False) http.Timeout = null;
+                        else if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetDouble(out double seconds) && seconds > 0 && seconds <= 86400)
+                            http.Timeout = TimeSpan.FromSeconds(seconds);
+                        else config.Warnings.Add("http.timeout should be a number of seconds from 1 to 86400 (such as 120), or false for no limit.");
+                        break;
                     case "upload_limit":
                         if (Bytes(p.Value) is long uploadLimit) http.UploadLimit = uploadLimit;
                         else config.Warnings.Add("http.upload_limit should be a number of bytes, or text such as \"8MB\" or \"500KB\".");

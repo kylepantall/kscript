@@ -80,6 +80,12 @@ namespace KScript.Pages
         /// <summary>The most bytes of files one request may upload (http.upload_limit in kscript.json; 8 MiB by default).</summary>
         public long UploadLimit { get; set; } = PageServer.DefaultUploadLimit;
 
+        /// <summary>How long one request may run before it is stopped with a 503 (http.timeout); null for no limit.</summary>
+        public TimeSpan? RequestTimeout { get; set; } = KScript.Projects.HttpSettings.DefaultTimeout;
+
+        /// <summary>Which addresses code answering a request may call (http.outbound): private ones only when allowed.</summary>
+        public KScript.Runtime.OutboundPolicy Outbound { get; set; } = new KScript.Runtime.OutboundPolicy();
+
         /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -422,6 +428,10 @@ namespace KScript.Pages
                 string revision = reload?.Revision;
                 var started = DateTime.UtcNow;
                 PageResult result;
+                // Everything that answers this request stops when its time runs out (http.timeout).
+                using var deadline = KScript.Runtime.RequestDeadline.Start(site.RequestTimeout, http.RequestAborted);
+                // ...and may call only public addresses, unless http.outbound.allow lists the host.
+                KScript.Runtime.OutboundPolicy.Use(site.Outbound);
                 try
                 {
                     // The folder kscript serve started in may have been deleted or recreated since: go back to it.
@@ -431,6 +441,11 @@ namespace KScript.Pages
                 catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
                 {
                     return;
+                }
+                catch (Exception) when (deadline?.Expired == true)
+                {
+                    result = TimedOut(deadline, !site.HideErrorDetails);
+                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", new PageException(deadline.Message));
                 }
                 catch (Exception ex)
                 {
@@ -519,6 +534,15 @@ namespace KScript.Pages
                 else sb.Append(c);
             }
             return sb.ToString();
+        }
+
+        /// <summary>The 503 for a request that ran out of time: the reason in development, a plain message in production.</summary>
+        internal static PageResult TimedOut(KScript.Runtime.RequestDeadline deadline, bool details)
+        {
+            PageResult page = ErrorPage(new PageException(deadline.Message), details);
+            page.Status = 503;
+            page.Headers["Retry-After"] = "5";
+            return page;
         }
 
         /// <summary>Handles one request. Separate from Kestrel so it can be tested directly.</summary>

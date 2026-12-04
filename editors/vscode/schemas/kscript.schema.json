@@ -263,6 +263,22 @@
             "adopt_guest": { "type": "boolean", "default": false, "description": "Moves a guest's rows of Ownable models to their account when they sign in." }
           }
         },
+        "outbound": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Which addresses code answering a request may call with @api and @download. Addresses inside the server's network (localhost, 10.x, 172.16-31.x, 192.168.x, 169.254.x where clouds keep their metadata) are refused, so a route that fetches an address a visitor gave can't reach the server's own services.",
+          "properties": {
+            "allow": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Hosts inside the server's network that the app may call anyway, such as \"localhost\" or \"search.internal\"." }
+          }
+        },
+        "timeout": {
+          "description": "How many seconds one request may run before kscript serve stops it and answers 503, so slow requests can't pile up and hold the server. false means no limit.",
+          "default": 30,
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0, "maximum": 86400 },
+            { "const": false }
+          ]
+        },
         "throttle": {
           "type": "object",
           "additionalProperties": false,
