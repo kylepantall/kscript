@@ -274,15 +274,14 @@
           }
         },
         "openapi": {
-          "description": "The OpenAPI 3.1 document made from the routes. kscript serve answers /_openapi.json, /_openapi.yaml and the /_api page; kscript openapi writes it. false turns the served copies off.",
-          "default": true,
+          "description": "The OpenAPI 3.1 document made from the routes. kscript serve answers /_openapi.json, /_openapi.yaml and the /_api page, except in production unless this is true; kscript openapi writes it. false turns the served copies off everywhere.",
           "oneOf": [
             { "type": "boolean" },
             {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "enabled": { "type": "boolean", "default": true, "description": "false stops kscript serve answering /_openapi.json, /_openapi.yaml and /_api." },
+                "enabled": { "type": "boolean", "description": "true serves /_openapi.json, /_openapi.yaml and /_api in production too; false stops kscript serve answering them anywhere. Not set: on except in production." },
                 "title": { "type": "string", "description": "info.title. Defaults to the project's name." },
                 "version": { "type": "string", "description": "info.version. Defaults to app.version, then 1.0.0." },
                 "description": { "type": "string", "description": "info.description." },

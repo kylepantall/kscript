@@ -53,6 +53,12 @@ namespace KScript.Http
 
         public string SiteRoot { get; }
 
+        /// <summary>Served with --env production: the API docs are off unless http.openapi turns them on.</summary>
+        public bool Production { get; set; }
+
+        /// <summary>Whether /_openapi.json, /_openapi.yaml and /_api are answered.</summary>
+        public bool ServesOpenApi => Settings.OpenApi.ServedIn(Production);
+
         private readonly string projectRoot;
         private AuthApp auth;
 
@@ -299,7 +305,7 @@ namespace KScript.Http
                 return ErrorPage(ex);
             }
 
-            if (Settings.OpenApi.Enabled && OpenApiPage(path, table) is PageResult docs) return docs;
+            if (ServesOpenApi && OpenApiPage(path, table) is PageResult docs) return docs;
 
             bool live = PageServer.IsLiveRequest(request);
             if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
@@ -745,7 +751,7 @@ namespace KScript.Http
             return page;
         }
 
-        /// <summary>The paths of the OpenAPI document and its page, served while http.openapi is on.</summary>
+        /// <summary>The paths of the OpenAPI document and its page, served while <see cref="ServesOpenApi"/>.</summary>
         public static readonly string[] OpenApiPaths = { "/_openapi.json", "/_openapi.yaml", "/_api" };
 
         /// <summary>/_openapi.json, /_openapi.yaml or the /_api page; null for any other path.</summary>

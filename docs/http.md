@@ -736,7 +736,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
     "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own; see below for the ones sent anyway
     "proxy": { "secret_env": "PROXY_SECRET", "header": "X-Proxy-Secret" },  // believe a reverse proxy's X-Forwarded-For
-    "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or false
+    "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or true / false
   }
 }
 ```
@@ -805,7 +805,11 @@ The document is OpenAPI 3.1, and each part comes from your code:
 | tags | The controller's import name (`people` for `people.show`). |
 | info | `http.openapi.title` and `version`, else the project's `name` and `app.version`. |
 
-Only the API routes (from `api.*` files) are included when there are any, otherwise every route. Set `http.openapi.routes` to `"all"` or `"api"` to choose. `"openapi": false` stops `kscript serve` answering `/_api`, `/_openapi.json` and `/_openapi.yaml`, for example on a public server, while `kscript openapi` still works.
+Only the API routes (from `api.*` files) are included when there are any, otherwise every route. Set `http.openapi.routes` to `"all"` or `"api"` to choose. In production (`kscript serve --env production`) `/_api`, `/_openapi.json` and `/_openapi.yaml` are off, because they list every route to anyone who asks. A public API that wants them there turns them on with `"openapi": true` (or `"enabled": true` in the object form). `"openapi": false` turns them off everywhere, including while you develop. `kscript openapi` always works.
+
+```json
+{ "http": { "openapi": true } }
+```
 
 To keep the document in your project, for example to commit it or hand it to a client generator, set `http.openapi.file`:
 
