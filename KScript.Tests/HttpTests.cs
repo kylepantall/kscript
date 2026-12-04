@@ -496,6 +496,26 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void CorsNeverSendsCookiesForEverySite()
+    {
+        using var site = Site("""
+            <KScript.Routes middleware="cors">
+              <Post path="/items"><return value="{ ok: true }" /></Post>
+            </KScript.Routes>
+            """);
+        // The config check refuses this pair; the middleware still never echoes an origin with credentials for "*".
+        var app = App(site, """{ "http": { "cors": { "origins": ["*"], "credentials": true } } }""");
+        PageResult post = Send(app, "POST", "/items", headers: new() { ["origin"] = "https://evil.test" });
+        Assert.Equal("*", post.Headers["Access-Control-Allow-Origin"]);
+        Assert.False(post.Headers.ContainsKey("Access-Control-Allow-Credentials"));
+
+        var listed = App(site, """{ "http": { "cors": { "origins": ["https://app.test"], "credentials": true } } }""");
+        PageResult mine = Send(listed, "POST", "/items", headers: new() { ["origin"] = "https://app.test" });
+        Assert.Equal("https://app.test", mine.Headers["Access-Control-Allow-Origin"]);
+        Assert.Equal("true", mine.Headers["Access-Control-Allow-Credentials"]);
+    }
+
+    [Fact]
     public void ThrottleLimitsRequestsPerWindow()
     {
         using var site = Site("""
@@ -797,4 +817,10 @@ public class HttpSettingsTests
     [InlineData("""{ "http": { "throttle": { "nope": 1 } } }""", "http.throttle.nope")]
     public void WarnsAboutMistakes(string json, string warning) =>
         Assert.Contains(ProjectConfig.Parse(json, "/tmp/kscript.json").Warnings, w => w.Contains(warning));
+
+    [Theory]
+    [InlineData("""{ "http": { "cors": { "credentials": true } } }""")]
+    [InlineData("""{ "http": { "cors": { "origins": ["https://a.test", "*"], "credentials": true } } }""")]
+    public void CookiesForEverySiteAreRefused(string json) =>
+        Assert.Contains(ProjectConfig.Parse(json, "/tmp/kscript.json").Errors, e => e.Contains("any website could make requests as the person signed in"));
 }

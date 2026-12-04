@@ -92,6 +92,13 @@ namespace KScript.Language.Analysis
         /// <summary>Variables given text in "double quotes" that was filled in: <c>query = "... {$id}"</c>.</summary>
         private readonly HashSet<string> filledTexts = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>Variables given text joined with + (or added to with +=): @sql would get its values pasted in.</summary>
+        private readonly HashSet<string> joinedTexts = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>True for an expression that joins text with +, such as <c>'... where id = ' + $id</c>.</summary>
+        private static bool JoinsText(ExprNode node) => node is BinaryNode { Operator: "+" } join
+            && (join.Left is LiteralNode { Kind: LiteralKind.String } || join.Right is LiteralNode { Kind: LiteralKind.String } || JoinsText(join.Left) || JoinsText(join.Right));
+
         /// <summary>
         /// <c>greeting = 'Hello $name'</c>: "double quotes" fill in <c>$name</c> and <c>{ $expr }</c>, 'single quotes' keep
         /// the text as written. Warns when single-quoted text names a variable that exists, and offers double quotes
@@ -179,6 +186,18 @@ namespace KScript.Language.Analysis
                 Report(region.Source.ToSource(v.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TextNotFilledIn,
                     $"${v.Name} was given text in double quotes, so its values are already pasted into the SQL and are not sent as parameters. "
                     + $"Give ${v.Name} its text in single quotes, or write the text inside the call.");
+            }
+            else if (args.Count > 0 && args[0].Name == null && args[0].Value is VariableNode joined && joinedTexts.Contains(joined.Name))
+            {
+                Report(region.Source.ToSource(joined.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TextNotFilledIn,
+                    $"${joined.Name} was built by joining text with +, so its values are pasted into the SQL and are not sent as parameters: anyone who controls a value can change the query. "
+                    + "Write the SQL inside the call with each value in { }: @sql(\"select * from users where email = {$email}\").");
+            }
+            else if (args.Count > 0 && args[0].Name == null && JoinsText(args[0].Value))
+            {
+                Report(region.Source.ToSource(args[0].Value.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TextNotFilledIn,
+                    "This SQL is joined with +, so its values are pasted in and are not sent as parameters: anyone who controls a value can change the query. "
+                    + "Write the SQL as one text with each value in { }: @sql(\"select * from users where email = {$email}\").");
             }
         }
 

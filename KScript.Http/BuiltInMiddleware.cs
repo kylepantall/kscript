@@ -80,10 +80,11 @@ namespace KScript.Http
 
             if (allowed)
             {
-                // A wildcard can't be used with credentials, so the origin is echoed back then.
-                response.Headers["Access-Control-Allow-Origin"] = any && !settings.CorsCredentials ? "*" : origin;
-                if (!any || settings.CorsCredentials) response.Headers["Vary"] = "Origin";
-                if (settings.CorsCredentials) response.Headers["Access-Control-Allow-Credentials"] = "true";
+                // Every site gets "*", which browsers never send cookies with; a listed site gets its own origin back.
+                response.Headers["Access-Control-Allow-Origin"] = any ? "*" : origin;
+                if (!any) response.Headers["Vary"] = "Origin";
+                // Never with "*": that would let every site send requests with the visitor's cookies.
+                if (settings.CorsCredentials && !any) response.Headers["Access-Control-Allow-Credentials"] = "true";
             }
             return response;
         }

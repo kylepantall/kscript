@@ -213,6 +213,9 @@ namespace KScript.Projects
                                 default: config.Warnings.Add(SettingsSections.HttpCors.Unknown(c.Name)); break;
                             }
                         }
+                        // A browser sends cookies with any site's request then, so every site could act as whoever is signed in.
+                        if (http.CorsCredentials && http.CorsOrigins.Contains("*"))
+                            config.Errors.Add("http.cors.credentials is true while http.cors.origins allows every site (\"*\"), so any website could make requests as the person signed in. List the sites that may, such as \"origins\": [\"https://app.example.com\"].");
                         break;
                     case "auth":
                         if (!Object(p.Value, "http.auth", config)) break;
@@ -260,6 +263,20 @@ namespace KScript.Projects
                             else if (x.Name == "header" && !string.IsNullOrEmpty(text)) http.ProxyHeader = text;
                             else config.Warnings.Add($"http.proxy.{x.Name} isn't a setting. The settings are secret_env and header, both text.");
                         }
+                        break;
+                    case "outbound":
+                        if (!Object(p.Value, "http.outbound", config)) break;
+                        foreach (var o in p.Value.EnumerateObject())
+                        {
+                            if (o.Name == "allow") http.OutboundAllow = Strings(o.Value, "http.outbound.allow", config) ?? http.OutboundAllow;
+                            else config.Warnings.Add(SettingsSections.HttpOutbound.Unknown(o.Name));
+                        }
+                        break;
+                    case "timeout":
+                        if (p.Value.ValueKind == JsonValueKind.False) http.Timeout = null;
+                        else if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetDouble(out double seconds) && seconds > 0 && seconds <= 86400)
+                            http.Timeout = TimeSpan.FromSeconds(seconds);
+                        else config.Warnings.Add("http.timeout should be a number of seconds from 1 to 86400 (such as 120), or false for no limit.");
                         break;
                     case "body_limit":
                         if (Bytes(p.Value) is long bodyLimit) http.BodyLimit = bodyLimit;

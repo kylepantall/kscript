@@ -64,11 +64,13 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Format = new("format", "format", "enabled", "rules", "indent", "tab_width", "print_width", "max_blank_lines", "end_of_line", "preserve", "include", "exclude");
 
-        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "body_limit", "headers", "proxy", "openapi");
+        public static readonly SettingsSection Http = new("http", "http", "routes", "middleware", "groups", "views", "api_prefix", "write_files", "cors", "auth", "throttle", "upload_limit", "body_limit", "headers", "proxy", "openapi", "timeout", "outbound");
 
         public static readonly SettingsSection HttpRoute = new("http.routes[]", "http/routes/[]/oneOf1", "file", "prefix", "api");
 
         public static readonly SettingsSection HttpCors = new("http.cors", "http/cors", "origins", "methods", "headers", "credentials");
+
+        public static readonly SettingsSection HttpOutbound = new("http.outbound", "http/outbound", "allow");
 
         public static readonly SettingsSection HttpThrottle = new("http.throttle", "http/throttle", "limit", "seconds", "store");
 
@@ -92,7 +94,7 @@ namespace KScript.Projects
         /// <summary>Every section, for the schema check.</summary>
         public static readonly IReadOnlyList<SettingsSection> All = new[]
         {
-            Root, Agents, Make, App, Serve, ServeDocker, Lint, Test, Format, Http, HttpRoute, HttpCors, HttpThrottle, HttpOpenApi,
+            Root, Agents, Make, App, Serve, ServeDocker, Lint, Test, Format, Http, HttpRoute, HttpCors, HttpOutbound, HttpThrottle, HttpOpenApi,
             Queue, QueueConnection, QueueTables, QueueFailed, QueueWorker, QueueEnvironment, Auth,
         };
     }

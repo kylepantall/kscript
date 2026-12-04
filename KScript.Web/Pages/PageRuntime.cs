@@ -59,7 +59,7 @@ namespace KScript.Pages
             ctx.StartupConfig?.CopyTo(host);
             Interpreter = new Interpreter(host, options: new InterpreterOptions
             {
-                MaxSteps = ctx.MaxSteps, MaxCallDepth = 200, Cancellation = LiveActionStream.Cancellation(ctx.Request),
+                MaxSteps = ctx.MaxSteps, MaxCallDepth = 200, Cancellation = KScript.Runtime.RequestDeadline.TokenOr(LiveActionStream.Cancellation(ctx.Request)),
                 // Scripts are parsed once for the whole server, and again only when they change.
                 Scripts = KScript.Runtime.Dependencies.ScriptCache.Server,
             });

@@ -5,6 +5,7 @@ using KScript.Metadata;
 using KScript.Runtime;
 
 using Markdig;
+using Markdig.Syntax;
 
 namespace KScript.Markdown
 {
@@ -19,7 +20,48 @@ namespace KScript.Markdown
             .Use<EmailAutolinkExtension>()
             .Build();
 
+        /// <summary>
+        /// Markdown for text a visitor wrote: the same extensions without raw HTML (it is shown as text) and without
+        /// {attributes} (which could add onclick), so a comment can't add a script to the page.
+        /// </summary>
+        public static readonly MarkdownPipeline SafePipeline = new MarkdownPipelineBuilder()
+            .UseAutoIdentifiers(Markdig.Extensions.AutoIdentifiers.AutoIdentifierOptions.GitHub)
+            .UseAlertBlocks()
+            .UseAbbreviations()
+            .UseCitations()
+            .UseCustomContainers()
+            .UseDefinitionLists()
+            .UseEmphasisExtras()
+            .UseFigures()
+            .UseFooters()
+            .UseFootnotes()
+            .UseGridTables()
+            .UseMathematics()
+            .UsePipeTables()
+            .UseListExtras()
+            .UseTaskLists()
+            .UseDiagrams()
+            .UseAutoLinks()
+            .Use<EmailAutolinkExtension>()
+            .DisableHtml()
+            .Build();
+
         public static string ToHtml(string markdown) => Markdig.Markdown.ToHtml(markdown ?? string.Empty, Pipeline);
+
+        /// <summary>
+        /// Markdown as HTML. Without <paramref name="html"/> raw HTML is shown as text and links that would run code
+        /// (javascript:, vbscript:) go nowhere: the form for text a visitor wrote.
+        /// </summary>
+        public static string ToHtml(string markdown, bool html)
+        {
+            if (html) return ToHtml(markdown);
+            Markdig.Syntax.MarkdownDocument doc = Markdig.Markdown.Parse(markdown ?? string.Empty, SafePipeline);
+            foreach (var link in doc.Descendants<Markdig.Syntax.Inlines.LinkInline>())
+                if (UrlSafety.RunsCode(link.Url)) link.Url = "#";
+            foreach (var link in doc.Descendants<Markdig.Syntax.Inlines.AutolinkInline>())
+                if (UrlSafety.RunsCode(link.Url)) link.Url = "#";
+            return doc.ToHtml(SafePipeline);
+        }
 
         /// <summary>
         /// Splits a leading <c>---</c> front matter block off a document. Lines are <c>key: value</c>; values that
@@ -64,11 +106,14 @@ namespace KScript.Markdown
         }
 
         /// <summary>A Markdown document as a map: <c>html</c>, <c>meta</c> (front matter), <c>title</c> and <c>text</c>.</summary>
-        public static Dictionary<string, object> Document(string text)
+        public static Dictionary<string, object> Document(string text) => Document(text, html: true);
+
+        /// <summary>A Markdown document as a map; without <paramref name="html"/> its raw HTML and code links are left out (<see cref="ToHtml(string, bool)"/>).</summary>
+        public static Dictionary<string, object> Document(string text, bool html)
         {
             var (meta, body) = SplitFrontMatter(text);
             string title = meta.TryGetValue("title", out object t) && t != null ? Values.ToStr(t) : FirstHeading(body);
-            return new Dictionary<string, object> { ["html"] = ToHtml(body), ["meta"] = meta, ["title"] = title, ["text"] = body };
+            return new Dictionary<string, object> { ["html"] = ToHtml(body, html), ["meta"] = meta, ["title"] = title, ["text"] = body };
         }
 
         private static string FirstHeading(string body)
@@ -103,8 +148,8 @@ namespace KScript.Markdown
 
         protected override void Register(PackageBuilder p)
         {
-            p.Command("markdown", "text", "Renders Markdown: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text.", KType.Map,
-                c => MarkdownText.Document(c.Str(0)), "<let name=\"post\" value=\"@markdown('# Hello *world*')\" />\n<echo>{ $post.title }: { $post.html }</echo>");
+            p.Command("markdown", "text, html?: bool", "Renders Markdown: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Raw HTML in the text is shown as text and javascript: links go nowhere, so a visitor's comment can't add a script; html keeps raw HTML, for text you wrote yourself.", KType.Map,
+                c => MarkdownText.Document(c.Str(0), html: c.Bool(1)), "<let name=\"post\" value=\"@markdown('# Hello *world*')\" />\n<echo>{ $post.title }: { $post.html }</echo>");
             p.Command("read_markdown", "path", "Reads a Markdown file: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Relative paths are from the script's folder.", KType.Map,
                 c => MarkdownText.Document(KScript.Runtime.Dependencies.DependencyTrace.ReadText(c.Host.ResolvePath(c.Str(0), c.Module?.Directory ?? c.Host.WorkingDirectory))),
                 "<let name=\"post\" value=\"@read_markdown('posts/hello.md')\" />");

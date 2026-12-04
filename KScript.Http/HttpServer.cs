@@ -24,6 +24,8 @@ namespace KScript.Http
             PageSite site = app.PageSite;
             // In production a visitor is not shown an error's message, file and line; the log has them.
             site.HideErrorDetails = production;
+            site.RequestTimeout = app.Settings.Timeout;
+            site.Outbound = new OutboundPolicy(app.Settings.OutboundAllow);
             site.RenderPage = app.RenderFilePage;
             if (app.HasRoutes)
             {

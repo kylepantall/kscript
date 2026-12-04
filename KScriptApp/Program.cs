@@ -187,6 +187,13 @@ namespace KScript
 
             if (project != null)
                 foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
+            // A setting that is wrong in a way that matters (an unknown time zone, cookies for every site) stops the
+            // server, as it fails kscript check, instead of serving with it.
+            if (project != null && project.Errors.Count > 0)
+            {
+                foreach (string problem in project.Errors) Error.WriteLine($"{project.FilePath}: {problem}");
+                return ExitCodes.Usage;
+            }
 
             string root = project?.Directory ?? Path.GetFullPath(folder ?? ".");
             string environment = project?.ConfigOptions(EnvironmentName).Environment ?? EnvironmentName ?? Environment.GetEnvironmentVariable("KSCRIPT_ENV");
@@ -246,6 +253,8 @@ namespace KScript
                 Error.WriteLine($"'{host}' isn't an address this computer can listen on. Use localhost, an IP address such as 127.0.0.1, or 0.0.0.0 for every network, e.g. --host 0.0.0.0");
                 return ExitCodes.Usage;
             }
+
+            foreach (string warning in ServeWarnings.For(host, environment, inDocker, Environment.GetEnvironmentVariable)) Error.WriteLine(warning);
 
             if (migrate)
             {

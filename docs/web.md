@@ -56,6 +56,25 @@ For a development site in a container, add a Compose file and run `kscript serve
 
 An attribute that is exactly `{ value }` is left out when the value is `false` or `null`, so `checked="{$done}"` just works.
 
+### Values in links and scripts
+
+Escaping keeps a value inside its attribute, but a browser does more with some attributes than show them. So a few attributes have rules of their own.
+
+An address that starts with a value can't be a `javascript:` (or `vbscript:`) link. If someone gives `javascript:alert(1)` as their website, the link goes to `about:blank#blocked` instead of running it. This applies to `href`, `src`, `action`, `formaction` and the other attributes a browser follows. An address whose start you wrote yourself, such as `href="/people/{$p.id}"`, is left as it is:
+
+```html
+<a href="{$user.website}">Website</a>      <!--- javascript: becomes about:blank#blocked --->
+<a href="/people/{$p.id}">Profile</a>     <!--- a path on this site: nothing to check --->
+```
+
+An event handler such as `onclick`, and an iframe's `srcdoc`, can't hold `{ }` values at all, because the browser runs that text as code and a value could break out of its quotes. Put the value in a `data-` attribute for your script to read, or use a live handler such as `on-click`:
+
+```html
+<button data-id="{$note.id}" onclick="remove(this.dataset.id)">Remove</button>
+```
+
+`{! value }` is your word that a value is safe as written, so it skips the address check too.
+
 Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
 ### Comments
@@ -167,6 +186,15 @@ This page was written in Markdown.
 ```
 
 Markdown is read the way GitHub reads it. Headings get GitHub's ids, so `## 1. About us` is `#1-about-us` and `## Änderungen` is `#änderungen`. A bare address such as hello@example.com becomes a `mailto:` link, as a bare `https://` address becomes a link.
+
+`@markdown(text)` is for text someone else wrote, such as a comment or a post. Raw HTML in it is shown as text, `{attributes}` are not read, and a `javascript:` link goes nowhere, so a visitor can't add a script to your page. For Markdown you wrote yourself and want HTML in, say so with `html`:
+
+```kscript
+$comment = @markdown($request.form.body)          // <script> shows as text
+$intro = @markdown(@read_text('intro.md'), html)  // your own file: its HTML is kept
+```
+
+Write either one with `{! $comment.html }`. `.md` pages and `@read_markdown()` read your own files, so they keep their HTML.
 
 ### Highlighting code
 
