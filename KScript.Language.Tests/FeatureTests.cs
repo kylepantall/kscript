@@ -519,6 +519,29 @@ namespace KScript.Language.Tests
         }
     }
 
+    /// <summary>The disk, read once: for tests whose files don't change while they run.</summary>
+    internal sealed class CachedDisk : IFileSystem
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> files = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> directories = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> texts = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> listed = new();
+
+        public bool FileExists(string path) =>
+            !string.IsNullOrEmpty(path) && files.GetOrAdd(path, DiskFileSystem.Instance.FileExists);
+
+        public bool DirectoryExists(string path) =>
+            !string.IsNullOrEmpty(path) && directories.GetOrAdd(path, DiskFileSystem.Instance.DirectoryExists);
+
+        public string ReadText(string path) => path == null ? null : texts.GetOrAdd(path, DiskFileSystem.Instance.ReadText);
+
+        public IEnumerable<string> ListFiles(string directory, string pattern) =>
+            listed.GetOrAdd("f|" + pattern + "|" + directory, _ => DiskFileSystem.Instance.ListFiles(directory, pattern).ToArray());
+
+        public IEnumerable<string> ListDirectories(string directory) =>
+            listed.GetOrAdd("d|" + directory, _ => DiskFileSystem.Instance.ListDirectories(directory).ToArray());
+    }
+
     [CollectionDefinition(Name, DisableParallelization = true)]
     public sealed class SampleSweepCollection
     {
@@ -534,6 +557,12 @@ namespace KScript.Language.Tests
         /// minutes and held up the whole test run in CI. Each file has its own LanguageService, as each open file has in
         /// the editor. A failure names the file and the offset.
         /// </summary>
+        /// <remarks>
+        /// The samples don't change while it runs, so the disk is read once (<see cref="CachedDisk"/>): completion reads
+        /// the project's type and constant files on each request, and re-reading them was most of the time. It uses
+        /// every core, so it runs alone (<see cref="SampleSweepCollection"/>): beside the language server and debug
+        /// adapter tests it starved their timeouts on a 4-core runner.
+        /// </remarks>
         [Fact]
         public void FeaturesNeverThrowAnywhereInTheSamples()
         {
@@ -542,10 +571,11 @@ namespace KScript.Language.Tests
                 .OrderByDescending(file => new FileInfo(file).Length)
                 .ToArray();
             var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
+            var disk = new CachedDisk();
             Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, file =>
             {
                 string text = File.ReadAllText(file);
-                var service = new LanguageService(files: DiskFileSystem.Instance);
+                var service = new LanguageService(files: disk);
                 int offset = -1;
                 try
                 {
