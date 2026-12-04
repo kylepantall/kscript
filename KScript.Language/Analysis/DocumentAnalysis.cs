@@ -104,6 +104,9 @@ namespace KScript.Language.Analysis
         /// <summary>Each <c>.red</c> that is an enum's value, with what it stands for (<c>NoteColor.red</c>), for hover.</summary>
         internal List<(TextSpan Span, string Shown, Symbol Enum)> DotTargets { get; } = new List<(TextSpan, string, Symbol)>();
 
+        /// <summary>Statements written as calls in a &lt;do&gt; (locale(set: 'fr')), read as the elements they name.</summary>
+        internal List<MarkupElement> StatementElements { get; } = new List<MarkupElement>();
+
         /// <summary>The innermost value at the offset that has an expected type (its start or end counts), or null.</summary>
         internal ExpectedType ExpectedTypeAt(int offset) => ExpectedTypes.Where(e => e.Span.Start <= offset && offset <= e.Span.End)
             .OrderBy(e => e.Span.Length).FirstOrDefault();

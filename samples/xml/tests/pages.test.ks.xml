@@ -1,0 +1,16 @@
+<kscript>
+  <import package="KScript.Web" />
+
+  <!-- @visit renders a page of site/ the way kscript serve answers it. -->
+  <describe name="the greeting page">
+    <test name="sets the locale with locale(set:) in a do">
+      <expect
+        value="@visit('/greeting?lang=fr').text"
+        contains="'Language: fr'" />
+    </test>
+
+    <test name="falls back to English">
+      <expect value="@visit('/greeting').text" contains="'Language: en'" />
+    </test>
+  </describe>
+</kscript>

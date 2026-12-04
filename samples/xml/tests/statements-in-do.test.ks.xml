@@ -1,0 +1,38 @@
+<kscript>
+  <!-- A statement written as a call in a <do>, such as locale(set: 'fr'), runs that statement, as the same line does in a .kscript file. -->
+
+  <describe name="locale statements in a do">
+    <after_each>
+      <locale set="en" />
+    </after_each>
+
+    <test name="locale(set:) changes the locale">
+      <do>locale(set: 'fr')</do>
+      <expect value="@locale()" equals="'fr'" />
+    </test>
+
+    <test name="locale(set:) reads a variable">
+      <let name="code" value="'de'" />
+      <do>locale(set: $code)</do>
+      <expect value="@locale()" equals="'de'" />
+    </test>
+
+    <test name="locale(from:) picks the first wish there are translations for">
+      <do>locale(from: ['xx', 'fr', 'en'])</do>
+      <expect value="@locale()" equals="'fr'" />
+    </test>
+
+    <test name="locale(set:) runs among other statements">
+      <let name="seen" value="''" />
+      <do>locale(set: 'es'); $seen = @locale()</do>
+      <expect value="$seen" equals="'es'" />
+    </test>
+
+    <test name="the locale command in a do still reads the locale">
+      <locale set="fr" />
+      <let name="read" value="''" />
+      <do>$read = @locale()</do>
+      <expect value="$read" equals="'fr'" />
+    </test>
+  </describe>
+</kscript>

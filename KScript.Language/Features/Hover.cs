@@ -61,6 +61,10 @@ namespace KScript.Language.Features
                 string type = column.Type != null ? $": `{column.Type}`" : string.Empty;
                 return new HoverResult($"**{column.Name}**{type}\n\nA {column.What} of {column.Owner ?? "the table"}.", column.Span);
             }
+            if (StatementElementHover(analysis, offset) is HoverResult statement)
+            {
+                return statement;
+            }
             Cursor cursor = Locate(analysis, offset);
             if (cursor.InAttributeValue && ShorthandHover(cursor) is HoverResult shorthand)
             {
@@ -138,6 +142,25 @@ namespace KScript.Language.Features
             if (fileLink != null)
             {
                 return new HoverResult($"`{fileLink.TargetPath}`", fileLink.Span);
+            }
+            return null;
+        }
+
+        /// <summary>locale(set: 'fr') in a &lt;do&gt;: the statement's name and argument names hover as the element's.</summary>
+        private HoverResult StatementElementHover(DocumentAnalysis analysis, int offset)
+        {
+            foreach (MarkupElement e in analysis.StatementElements)
+            {
+                if (!e.Span.Contains(offset)) continue;
+                ElementInfo info = Catalog.GetElement(e.Name);
+                if (info == null) return null;
+                if (e.NameSpan.Start <= offset && offset <= e.NameSpan.End)
+                    return new HoverResult(ElementMarkdown(info, code: true) + (info.Planned ? string.Empty : DocsLink(info.Name)), e.NameSpan);
+                foreach (MarkupAttribute attr in e.Attributes)
+                {
+                    if (attr.NameSpan.Start <= offset && offset <= attr.NameSpan.End && info.GetAttribute(attr.Name) is AttributeInfo a)
+                        return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}{(info.Planned ? string.Empty : DocsLink(info.Name))}", attr.NameSpan);
+                }
             }
             return null;
         }

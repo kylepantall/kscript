@@ -1,0 +1,3 @@
+<!-- locale(set: ...) in a <do> sets the page's language, as it does on a line of a .kscript file. -->
+<do>locale(set: $request.query.lang ?? 'en')</do>
+<p>Language: { @locale() }</p>
