@@ -22,6 +22,8 @@ namespace KScript.LanguageServer
             JsonNode edit = p?["capabilities"]?["workspace"]?["workspaceEdit"];
             var operations = edit?["resourceOperations"]?.AsArray().Select(o => o?.GetValue<string>()).ToHashSet() ?? new HashSet<string>();
             fileOperations = edit?["documentChanges"]?.GetValue<bool>() == true && operations.Contains("create") && operations.Contains("rename");
+            retriedWhenModified = (p?["capabilities"]?["general"]?["staleRequestSupport"]?["retryOnContentModified"] as JsonArray)?
+                .Select(m => m?.GetValue<string>()).Where(m => m != null).ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
         }
 
         /// <summary>The scripts and pages willRenameFiles hears about: files, and folders that hold them.</summary>
