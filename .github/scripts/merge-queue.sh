@@ -89,6 +89,20 @@ stop() {
   api write -X POST "repos/$GH_REPO/actions/runs/$1/force-cancel" --silent 2>/dev/null ||
     api write -X POST "repos/$GH_REPO/actions/runs/$1/cancel" --silent
 }
+# only_master_merged OLD NEW: NEW is OLD with nothing but master merged into it, by merges git makes by itself (no
+# hand-resolved conflict, no other commit), at most five of them.
+only_master_merged() {
+  local at=$2 hops=0 first second
+  git cat-file -e "$2^{commit}" 2>/dev/null || git fetch --quiet origin "$2" || return 1
+  while [ "$(git rev-parse "$at")" != "$1" ]; do
+    hops=$((hops + 1)); [ $hops -le 5 ] || return 1
+    first=$(git rev-parse --verify --quiet "$at^1") && second=$(git rev-parse --verify --quiet "$at^2") || return 1
+    git rev-parse --verify --quiet "$at^3" > /dev/null && return 1
+    git merge-base --is-ancestor "$second" origin/master || return 1
+    [ "$(git merge-tree --write-tree "$first" "$second" 2>/dev/null)" = "$(git rev-parse "$at^{tree}")" ] || return 1
+    at=$first
+  done
+}
 # The riders of a train, as "number sha" lines in boarding order.
 riders_of() {
   git log --reverse --merges --first-parent --format=%s "origin/master..$1" | sed -n 's/^Train: #\([0-9]*\) \([0-9a-f]*\)$/\1 \2/p'
@@ -178,6 +192,12 @@ for train in $trains; do
       page=$(train_page "$train")
       while read -r number sha; do
         [ -z "$number" ] && continue
+        # "Update branch" pressed on a rider while the train ran: the same change with master merged in, which the
+        # train had under it anyway, so it lands at its new commit.
+        now=$(api read "repos/$GH_REPO/pulls/$number" --jq .head.sha) || now=$sha
+        if [ "$now" != "$sha" ] && only_master_merged "$sha" "$now"; then
+          echo "#$number had master merged in while it rode; landing it at ${now:0:8}"; sha=$now
+        fi
         api read -X POST "repos/$GH_REPO/statuses/$sha" -f context="CI result" -f state=success \
           -f description="Passed on the merge train" -f target_url="$page" --silent 2>/dev/null || true
         # (With its check passed, GitHub's own auto-merge may get there first, and a merge right after another can be
