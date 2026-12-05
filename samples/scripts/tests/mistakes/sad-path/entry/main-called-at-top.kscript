@@ -1,0 +1,8 @@
+// expect check: warning KS5019 at 8:2: main runs by itself once the script's top-level code has run, so calling it here runs it twice. Remove this call.
+// expect fix: Remove the call to main
+// expect run: ok
+
+fn main() {
+  echo 'main ran'
+}
+@main()
