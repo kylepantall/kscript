@@ -632,15 +632,49 @@ namespace KScript.Runtime
             run.RequiredRaw("each").Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
 
         /// <summary>
-        /// What a &lt;for&gt; loops over: its items, the keys of a map (else null), and how many names it gives each
-        /// turn. The names and <c>at</c> are checked first, as the loop always has.
+        /// The names a &lt;for&gt; gives each turn, with <c>at</c>: what is checked before anything is run, and depends on
+        /// nothing but the element.
         /// </summary>
-        internal static (IReadOnlyList<object> Items, object[] Keys, int Names) ForItems(ElementRun run, Func<object> evalIn)
+        internal sealed class LoopNaming
+        {
+            public readonly string[] Names;
+            public readonly string At;
+            // Every name a turn declares, in order, for a scope made fresh each turn; null when two are the same.
+            private readonly string[] turn, turnWithLoop;
+
+            public LoopNaming(string[] names, string at)
+            {
+                Names = names;
+                At = at;
+                var all = new List<string>(names);
+                if (at != null) all.Add(at);
+                all.Add(DotMembers.LoopItemVariable);
+                turn = all.Distinct(StringComparer.Ordinal).Count() == all.Count ? all.ToArray() : null;
+                all.Add("loop");
+                turnWithLoop = all.Distinct(StringComparer.Ordinal).Count() == all.Count ? all.ToArray() : null;
+            }
+
+            public string[] Turn(bool declareLoop) => declareLoop ? turnWithLoop : turn;
+        }
+
+        internal static LoopNaming ForNames(ElementRun run)
         {
             string[] names = LoopNames(run);
             if (names.Length == 0 || names.Length > 2) throw run.Error($"each=\"...\" names the loop variable (each=\"item\"), or a key and value for a map (each=\"key, value\").", "each", ErrorTypes.Syntax);
-            run.VariableName("at", required: false);
-            object source = Values.Unwrap(evalIn());
+            return new LoopNaming(names, run.VariableName("at", required: false));
+        }
+
+        /// <summary>
+        /// What a &lt;for&gt; loops over: its items, the keys of a map (else null), and how many names it gives each
+        /// turn. The names and <c>at</c> are checked first, as the loop always has.
+        /// </summary>
+        internal static (IReadOnlyList<object> Items, object[] Keys, int Names) ForItems(ElementRun run, Func<object> evalIn) =>
+            ForItems(run, ForNames(run).Names, evalIn());
+
+        /// <summary>What a &lt;for&gt; whose names are checked loops over, from the value of its <c>in</c>.</summary>
+        private static (IReadOnlyList<object> Items, object[] Keys, int Names) ForItems(ElementRun run, string[] names, object evaluated)
+        {
+            object source = Values.Unwrap(evaluated);
 
             IReadOnlyList<object> items;
             object[] keys = null;
@@ -683,37 +717,61 @@ namespace KScript.Runtime
         /// (see <see cref="FastBlocks"/>). Without <paramref name="declareLoop"/> no $loop is made, for a body that
         /// never reads it.
         /// </summary>
-        internal static bool? ForLoop(ElementRun run, Func<object> evalIn, Func<Scope, ControlSignal> body, bool declareLoop)
+        internal static bool? ForLoop(ElementRun run, Func<object> evalIn, Func<Scope, ControlSignal> body, bool declareLoop) =>
+            ForLoop(run, ForNames(run), evalIn, body, declareLoop);
+
+        /// <summary>The &lt;for&gt; loop, with its names already checked (see <see cref="ForNames"/>).</summary>
+        internal static bool? ForLoop(ElementRun run, LoopNaming naming, Func<object> evalIn, Func<Scope, ControlSignal> body, bool declareLoop)
         {
-            (IReadOnlyList<object> items, object[] keys, int count) = ForItems(run, evalIn);
-            string[] names = LoopNames(run);
-            string indexName = run.VariableName("at", required: false);
+            (IReadOnlyList<object> items, object[] keys, int count) = ForItems(run, naming.Names, evalIn());
+            string[] names = naming.Names;
+            string indexName = naming.At;
+            string[] turn = naming.Turn(declareLoop);
+            // The loop around this one, for .name: only a turn's own scope ever declares it, so it is the same each turn.
+            DotMembers.LoopItem outer = items.Count > 0 ? DotMembers.OuterLoopItem(run.Scope) : null;
 
             for (int i = 0; i < items.Count; i++)
             {
                 Scope iteration = run.Scope.Child();
-                if (count == 2)
-                {
-                    // each="i, item" over a list: the index and the item.
-                    iteration.Declare(names[0], keys != null ? keys[i] : (double)i);
-                    iteration.Declare(names[1], items[i]);
-                }
-                else
-                {
-                    iteration.Declare(names[0], items[i]);
-                }
-                if (indexName != null) iteration.Declare(indexName, (double)i);
-                // .name in the body reads the item's member (see DotMembers).
-                iteration.Declare(DotMembers.LoopItemVariable, DotMembers.NextLoopItem(run.Scope, items[i]));
-                if (declareLoop)
-                {
-                    iteration.Declare("loop", new Dictionary<string, object>
+                object item = items[i];
+                var loopItem = new DotMembers.LoopItem(item, outer);
+                Dictionary<string, object> loop = declareLoop
+                    ? new Dictionary<string, object>
                     {
                         ["index"] = (double)i,
                         ["first"] = i == 0,
                         ["last"] = i == items.Count - 1,
                         ["count"] = (double)items.Count,
-                    });
+                    }
+                    : null;
+                if (turn != null)
+                {
+                    // The same names as below, declared at once in the scope no other code has seen yet.
+                    var values = new object[turn.Length];
+                    int at = 0;
+                    if (count == 2) values[at++] = keys != null ? keys[i] : (double)i;
+                    values[at++] = item;
+                    if (indexName != null) values[at++] = (double)i;
+                    values[at++] = loopItem;
+                    if (declareLoop) values[at] = loop;
+                    iteration.DeclareFresh(turn, values);
+                }
+                else
+                {
+                    if (count == 2)
+                    {
+                        // each="i, item" over a list: the index and the item.
+                        iteration.Declare(names[0], keys != null ? keys[i] : (double)i);
+                        iteration.Declare(names[1], item);
+                    }
+                    else
+                    {
+                        iteration.Declare(names[0], item);
+                    }
+                    if (indexName != null) iteration.Declare(indexName, (double)i);
+                    // .name in the body reads the item's member (see DotMembers).
+                    iteration.Declare(DotMembers.LoopItemVariable, loopItem);
+                    if (declareLoop) iteration.Declare("loop", loop);
                 }
                 ControlSignal signal;
                 try
