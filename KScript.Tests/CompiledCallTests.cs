@@ -495,6 +495,69 @@ public class CompiledCallTests
             """, "81100 200\n");
     }
 
+    // The slow paths of a compiled callee are calls out of its method; each still fails where the interpreter does,
+    // after the callee has been called often enough to be compiled.
+    [Fact]
+    public void SlowPathsOfCompiledCalleesKeepTheirPlace()
+    {
+        foreach (string bad in new[]
+        {
+            "$a - $b", "-$b", "$a < $b", "$b[1]", "$b.k", "$b->nope()", "$a ~/ $b", "$a + $b * 2",
+            "@missing($a)", "$g[$b] = 1", "$c[0] = $b", "$g2 += $b", "$k = $b", "$u.x = $b",
+        })
+        {
+            string code = $$"""
+                $g = [0, 0]
+                const $c = [1]
+                $g2 = 0
+                $k = 0
+                $u = { x: 0 }
+                fn f(a, b) {
+                    $t = $a
+                    if $b == 'x' { {{bad}} }
+                    return $t + $b
+                }
+                fn run() {
+                    $s = 0
+                    for i in 0..200 { $s += @f($i, 1) }
+                    echo $s
+                    echo @f(1, 'x')
+                    return @f(2, [1])
+                }
+                echo @run()
+                echo "{$g2} {$k} {$u.x}"
+                """;
+            var interpreted = Run(code, Compilation.Off, null);
+            Assert.StartsWith("20100\n", interpreted.Output);
+            Expect(code, interpreted.Output, interpreted.Error);
+        }
+    }
+
+    // A variable of the scope outside is read again after anything that could change it, here a closure that sets it.
+    [Fact]
+    public void OutsideVariablesReadAgainAfterCalls()
+    {
+        SameAsInterpreted("""
+            $n = 1
+            fn bump() { $n += 1 }
+            fn f(a) {
+                $x = $n + $a
+                @bump()
+                $y = $n + $a
+                $z = $n + $x
+                return $x * 100 + $y * 10 + $z
+            }
+            fn run() {
+                $t = 0
+                for i in 0..100 { $t += @f(1) }
+                echo $t
+                $n = 'a'
+                return @f(1)
+            }
+            echo @run()
+            """);
+    }
+
     // A deep recursion of a compiled function hits the same limit at the same place.
     [Fact]
     public void RecursionLimitInCompiledCallees()
