@@ -3,4 +3,7 @@
 /// A friendly hello for someone.
 fn greeting(name: string) => 'Hello, ' + $name->trim()->title() + '!'
 
-echo "{ @greeting($args[0] ?? 'world') }"
+/// Runs by itself when the script runs, with the words typed after its name.
+fn main(args: list) {
+  echo @greeting($args[0] ?? 'world')
+}
