@@ -147,6 +147,16 @@ namespace KScript.Runtime
         // The parameters' names when they can be declared together (distinct, and few enough), else empty.
         private string[] names;
 
+        // The parameters' written types (fn(n: int) => ...), by position, or empty when none has one.
+        private TypeRef[] types;
+
+        /// <summary>An argument for a typed parameter, converted to its type as a function's would be, or the run stops.</summary>
+        private object Typed(Interpreter interpreter, int index, object value)
+        {
+            if (types.Length == 0 || types[index] is not TypeRef type) return value;
+            return Shapes.Convert(interpreter, value, type, $"The '{Node.Parameters[index].Name}' argument", Closure, Context.Module);
+        }
+
         public object Call(CallContext call)
         {
             Scope scope = Closure.Child();
@@ -154,17 +164,18 @@ namespace KScript.Runtime
             int count = Node.Parameters.Count;
             names ??= Node.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == count && count <= 8
                 ? Node.Parameters.Select(p => p.Name).ToArray() : Array.Empty<string>();
+            types ??= Node.Parameters.Any(p => p.Type != null) ? Node.Parameters.Select(p => p.Type == null ? null : TypeRef.Parse(p.Type)).ToArray() : Array.Empty<TypeRef>();
             if (count > 0 && names.Length == count)
             {
                 var values = new object[count];
-                for (int i = 0; i < count; i++) values[i] = i < args.Count ? args[i] : null;
+                for (int i = 0; i < count; i++) values[i] = Typed(call.Interpreter, i, i < args.Count ? args[i] : null);
                 scope.DeclareFresh(names, values);
             }
             else
             {
                 for (int i = 0; i < count; i++)
                 {
-                    scope.Declare(Node.Parameters[i].Name, i < args.Count ? args[i] : null);
+                    scope.Declare(Node.Parameters[i].Name, Typed(call.Interpreter, i, i < args.Count ? args[i] : null));
                 }
             }
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Lambda, this, Timing.TimingNames.Lambda, Node);

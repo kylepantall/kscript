@@ -98,7 +98,7 @@ namespace KScript.Language.Features
         private static (int Layer, TextSpan Line)? BlankLayerLine(MaskDeclaration mask, string text, int offset)
         {
             if (mask.LayerList.Count < 2) return null;
-            int start = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int start = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
             int end = text.IndexOf('\n', offset);
             if (end < 0 || text.Substring(start, end - start).Trim().Length > 0) return null;
             // The layer whose first row comes after this line, where the one before it starts above.
@@ -192,7 +192,7 @@ namespace KScript.Language.Features
                     Item("fn(cell) =>", "fn(cell) => ${1:\\$cell == '#'}", "a cell this gives true for", "Matches a cell when the function gives true: `'#': fn(cell) => $cell == '#'`.", "5"),
                 };
             }
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
             if (MaskMemberValue.Match(text.Substring(lineStart, offset - lineStart)) is not { Success: true } member) return null;
             TextSpan replace = TextSpan.FromBounds(offset - member.Groups[2].Length, offset);
             string name = mask.Type.GetAttributeValue("name")?.Trim() ?? "Mask";
