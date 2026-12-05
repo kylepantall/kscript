@@ -146,13 +146,29 @@ for stale in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/orig
   remote --delete "$stale" 2>/dev/null && echo "Removed the stale $stale"
 done
 
+# The train's run now decides, so the own runs of every pull request in the queue stop. A rider's run would only hold
+# the runners the train is waiting for. One left off the train boards the next: if its own run went green first it
+# would merge by itself, master would move and the train in flight would be scrapped. (A cancelled run doesn't keep a
+# pull request off a train; a failed one does, and after a failed train each gets its own run again.)
+stop_own_runs() {
+  local sha runs run
+  while read -r sha; do
+    [ -z "$sha" ] && continue
+    runs=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" \
+      --jq '.workflow_runs[] | select(.status != "completed") | .id') || continue
+    for run in $runs; do
+      api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent && echo "Stopped run $run"
+    done
+  done < <(printf '%s\n' "$queue" | cut -d' ' -f2)
+}
+
 if git rev-parse --verify --quiet "origin/$train" > /dev/null; then
   ci=$(ci_of "$train" branch) || { [ $? -eq 75 ] && busy "the train"; ci=unknown; }
   case "$ci" in
     none)
       GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" && echo "Started CI on $train"
       exit 0 ;;
-    running|unknown) echo "$train is in CI; nothing to do until it finishes"; exit 0 ;;
+    running|unknown) echo "$train is in CI; nothing to do until it finishes"; stop_own_runs; exit 0 ;;
     success)
       # Land it: each pull request squash-merged in the train's order, at the commit the train carried.
       landed=0
@@ -264,13 +280,5 @@ GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
   { echo "::error::Couldn't start CI on $train"; exit 1; }
 echo "$train left with $boarded pull requests; CI is running on it"
 
-# The train's run now decides for its riders, so their own runs stop: they would only hold the runners the train
-# and the pull requests not on it are waiting for. (A cancelled run doesn't keep a pull request off a later train.)
-while read -r sha; do
-  runs=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" \
-    --jq '.workflow_runs[] | select(.status != "completed") | .id') || continue
-  for run in $runs; do
-    api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent && echo "Stopped run $run of a rider"
-  done
-done < <(git log --merges --first-parent --format=%s "origin/master..HEAD" | sed -n 's/^Train: #[0-9]* \([0-9a-f]*\)$/\1/p')
+stop_own_runs
 exit 0
