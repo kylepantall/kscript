@@ -163,7 +163,7 @@ namespace KScript.Runtime
         internal readonly Dictionary<string, MethodDefinition> Methods = new Dictionary<string, MethodDefinition>(StringComparer.Ordinal);
 
         /// <summary>Which method a plain value of a type finds for a name, as <see cref="Methods"/> stood when it was found (see Interpreter.TryFindMethod).</summary>
-        internal readonly Dictionary<(string Type, string Name), MethodDefinition> MethodLookup = new();
+        internal readonly System.Collections.Concurrent.ConcurrentDictionary<(string Type, string Name), MethodDefinition> MethodLookup = new(MethodKeys.Instance);
 
         /// <summary>For each list of statements run so far, whether it declares a function, type or extension (see Interpreter.ExecuteNodes).</summary>
         internal readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> DeclaringBodies = new();
@@ -171,6 +171,9 @@ namespace KScript.Runtime
         /// <summary>This module's blocks, compiled as they first run.</summary>
         internal FastBlocks Fast;
         internal int MethodLookupBasis = -1;
+
+        /// <summary>Which of a few core methods plain values find here, as MethodLookup stood (see Interpreter.CoreMethod).</summary>
+        internal CoreMethodsFound CoreMethods;
         /// <summary>Fields the imported packages add to values, by "receiver:name".</summary>
         internal readonly Dictionary<string, ValueFieldDefinition> Fields = new Dictionary<string, ValueFieldDefinition>(StringComparer.Ordinal);
         /// <summary>Methods this script's extend blocks add, and those of the scripts it imports, by "receiver:name".</summary>
@@ -225,5 +228,30 @@ namespace KScript.Runtime
         }
 
         public override string ToString() => DisplayName;
+    }
+
+    /// <summary>Type and method names compared as text, hashed without the randomised string hash, which costs more than the lookup.</summary>
+    internal sealed class MethodKeys : IEqualityComparer<(string Type, string Name)>
+    {
+        public static readonly MethodKeys Instance = new MethodKeys();
+
+        public bool Equals((string Type, string Name) a, (string Type, string Name) b) =>
+            string.Equals(a.Type, b.Type, StringComparison.Ordinal) && string.Equals(a.Name, b.Name, StringComparison.Ordinal);
+
+        public int GetHashCode((string Type, string Name) key) => Fold(key.Type) * 31 + Fold(key.Name);
+
+        private static int Fold(string text)
+        {
+            if (text == null) return 0;
+            int hash = text.Length;
+            foreach (char c in text) hash = hash * 31 + c;
+            return hash;
+        }
+    }
+
+    internal sealed class CoreMethodsFound
+    {
+        public int Basis;
+        public bool ListCount, MapCount, MapHas, NumberToString;
     }
 }

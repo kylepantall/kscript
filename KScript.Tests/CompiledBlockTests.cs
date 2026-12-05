@@ -241,6 +241,21 @@ public class CompiledBlockTests
         }
         @bad()
         """, null)]
+    // A function with a body of statements changes a variable of the function that made it.
+    [InlineData("""
+        fn apply(f) {
+            @f()
+            @f()
+            @f()
+        }
+        fn run() {
+            $count = 0
+            $bump = fn() { $count += 1 }
+            @apply($bump)
+            return $count
+        }
+        echo @run()
+        """, "3\n")]
     public void CompiledAndInterpretedAgree(string code, string expected)
     {
         var result = Same(code);

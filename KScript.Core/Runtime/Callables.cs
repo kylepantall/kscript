@@ -144,13 +144,28 @@ namespace KScript.Runtime
 
         public IReadOnlyList<string> Parameters => Node.Parameters.Select(p => p.Name).ToList();
 
+        // The parameters' names when they can be declared together (distinct, and few enough), else empty.
+        private string[] names;
+
         public object Call(CallContext call)
         {
             Scope scope = Closure.Child();
             IReadOnlyList<object> args = call.Named.Count == 0 && !call.Args.Any(a => a is BareWord or BareList or LatePositional) ? call.Args : ArgumentBinder.BindByName(call, Parameters, out _, lenient: true);
-            for (int i = 0; i < Node.Parameters.Count; i++)
+            int count = Node.Parameters.Count;
+            names ??= Node.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == count && count <= 8
+                ? Node.Parameters.Select(p => p.Name).ToArray() : Array.Empty<string>();
+            if (count > 0 && names.Length == count)
             {
-                scope.Declare(Node.Parameters[i].Name, i < args.Count ? args[i] : null);
+                var values = new object[count];
+                for (int i = 0; i < count; i++) values[i] = i < args.Count ? args[i] : null;
+                scope.DeclareFresh(names, values);
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    scope.Declare(Node.Parameters[i].Name, i < args.Count ? args[i] : null);
+                }
             }
             if (Node.Body is FunctionBlockNode block)
             {
@@ -177,7 +192,11 @@ namespace KScript.Runtime
             }
             try
             {
-                interpreter.ExecuteNodes(body.Children, scope.Child(), module);
+                // A return is handed back rather than thrown, which costs far more than the call.
+                ControlSignal signal = interpreter.ExecuteNodesSignalled(body.Children, scope.Child(), module);
+                if (signal is ReturnSignal r) return r.Value;
+                // Anything else is taken below, as when it was thrown.
+                if (signal != null) throw signal;
                 return null;
             }
             catch (ReturnSignal r) { return r.Value; }
@@ -227,7 +246,34 @@ namespace KScript.Runtime
             return p.Default == null || Interpreter.IsRawWord(p.Default, kind, Closure, Module, typed: true) || Interpreter.LooksRaw(p.DefaultText, kind) ? p.DefaultText : null;
         }
 
-        public object Call(CallContext call)
+        public object Call(CallContext call) => Call(call.Interpreter, call, null);
+
+        /// <summary>
+        /// Whether a call with these values in their places and nothing else can skip the binding (see
+        /// <see cref="CallPlain"/>). False until a call has worked out what the parameters' types mean.
+        /// </summary>
+        internal bool TakesPlain(object[] args)
+        {
+            ParameterPlan plan = parameterPlan;
+            if (plan is null || !plan.Plain || plan.TypesVersion != KScript.Metadata.NativeTypes.Version || args.Length > Parameters.Count) return false;
+            for (int i = 0; i < args.Length; i++)
+                if (args[i] is BareWord or BareList or LatePositional or DotMember) return false;
+            return true;
+        }
+
+        internal bool TakesPlain(List<object> args)
+        {
+            ParameterPlan plan = parameterPlan;
+            if (plan is null || !plan.Plain || plan.TypesVersion != KScript.Metadata.NativeTypes.Version || args.Count > Parameters.Count) return false;
+            for (int i = 0; i < args.Count; i++)
+                if (args[i] is BareWord or BareList or LatePositional or DotMember) return false;
+            return true;
+        }
+
+        /// <summary>A call <see cref="TakesPlain"/> allowed: as <see cref="Call(CallContext)"/> with no context made.</summary>
+        internal object CallPlain(Interpreter interpreter, object[] args) => Call(interpreter, null, args);
+
+        private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
             Scope scope = Closure.Child();
@@ -235,14 +281,14 @@ namespace KScript.Runtime
             {
                 try
                 {
-                    return CheckReturn(InvokeWithFunctionCatches(call, scope), scope);
+                    return CheckReturn(InvokeWithFunctionCatches(interpreter, call, plain, scope), scope);
                 }
                 catch (KScriptException error) when (TypeCatches is { Count: > 0 })
                 {
                     foreach (var handler in TypeCatches)
                     {
                         Scope receiverScope = CatchClauses.BindReceiver(handler.Closure, Receiver, handler.RecordFields);
-                        CatchClauses.HandleDeclaration(call.Interpreter, handler.Clause, receiverScope, handler.Module, error);
+                        CatchClauses.HandleDeclaration(interpreter, handler.Clause, receiverScope, handler.Module, error);
                     }
                     throw;
                 }
@@ -291,44 +337,98 @@ namespace KScript.Runtime
             return Shapes.Convert(Module.Interpreter, value, type, $"The result of {Name}()", Closure, Module);
         }
 
-        private object InvokeWithFunctionCatches(CallContext call, Scope scope)
+        private object InvokeWithFunctionCatches(Interpreter interpreter, CallContext call, object[] plain, Scope scope)
         {
-            try { return Invoke(call, scope); }
+            try { return Invoke(interpreter, call, plain, scope); }
             catch (KScriptException error) when (catches.Length > 0)
             {
                 Interpreter.Located(error, Module, Element.NameSpan.Start);
                 foreach (var clause in catches)
-                    CatchClauses.HandleDeclaration(call.Interpreter, clause, scope, Module, error);
+                    CatchClauses.HandleDeclaration(interpreter, clause, scope, Module, error);
                 throw;
             }
         }
 
-        private object Invoke(CallContext call, Scope scope)
+        private object Invoke(Interpreter interpreter, CallContext call, object[] plain, Scope scope)
         {
-            Interpreter interpreter = call.Interpreter;
             ParameterPlan plan = parameterPlan;
-            if (plan == null || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) parameterPlan = plan = PlanParameters();
+            if (plan is null || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) parameterPlan = plan = PlanParameters();
             Dictionary<string, EnumType> enums = plan.Enums, enumLists = plan.EnumLists;
             Dictionary<string, string> rawItems = plan.RawItems;
-            object[] args;
+            IReadOnlyList<object> args;
             Given given;
-            if (IsPlainCall(call, plan, Parameters.Count))
+            // A plain call made without a context was vetted by TakesPlain against this same plan.
+            if (plain != null) (args, given) = (plain, new Given(null, plain.Length));
+            else if (IsPlainCall(call, plan, Parameters.Count))
             {
                 // Values in their places and nothing else (the usual call): each lands on its parameter as it is.
-                args = new object[Parameters.Count];
-                for (int i = 0; i < call.Args.Count; i++) args[i] = call.Args[i];
+                args = call.Args;
                 given = new Given(null, call.Args.Count);
             }
             else
             {
-                (args, HashSet<int> named) = BindArguments(call, enums, enumLists, rawItems);
-                given = new Given(named, 0);
+                (object[] bound, HashSet<int> named) = BindArguments(call, enums, enumLists, rawItems);
+                (args, given) = (bound, new Given(named, 0));
             }
-            return Run(call, scope, interpreter, args, given, enums, plan.Types);
+            if (plain != null && plan.Names != null && plain.Length == plan.Names.Length && catches.Length == 0)
+                return RunPlain(scope, interpreter, plain, plan);
+            return Run(scope, interpreter, args, given, enums, plan.Types);
+        }
+
+        /// <summary>
+        /// <see cref="Run"/> for a plain call that gave every parameter, of a function with no type parameters and no
+        /// catches: nothing can look at the scope before the body runs, so the values are checked first and declared
+        /// together.
+        /// </summary>
+        private object RunPlain(Scope scope, Interpreter interpreter, object[] values, ParameterPlan plan)
+        {
+            // The values are the call's own, and become the scope's.
+            for (int i = 0; i < values.Length; i++)
+            {
+                object value = values[i];
+                // Already of its built-in type, with no project defaults for it: every check below would pass it as it is.
+                if (plan.BuiltIn[i] is string simple && plan.Kinds[i].Holds(value) && TypeDefaults.For(Module, simple) == null) continue;
+                Parameter p = Parameters[i];
+                if (p.Type != null)
+                {
+                    try
+                    {
+                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        TypeRef declared = plan.Types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
+                        Shapes.CheckText(value, declared, what);
+                        // As Shapes.Convert, which asks the same of a built-in type before anything else; a value that
+                        // is already of the type is one Values.ConvertTo gives back as it is.
+                        if (plan.BuiltIn[i] is not string builtIn || TypeDefaults.For(Module, builtIn) != null)
+                            value = Shapes.Convert(interpreter, value, declared, what, Closure, Module);
+                        else if (!plan.Kinds[i].Holds(value))
+                            value = Values.ConvertTo(value, builtIn, what);
+                    }
+                    catch (KScriptException e)
+                    {
+                        e.Argument = new ArgumentPlace(p.Name, i, false);
+                        throw;
+                    }
+                }
+                values[i] = value;
+            }
+            scope.DeclareFresh(plan.Names, values);
+            return RunBody(scope, interpreter);
         }
 
         private sealed record ParameterPlan(Dictionary<string, EnumType> Enums, Dictionary<string, EnumType> EnumLists, Dictionary<string, string> RawItems, bool HasGroups)
         {
+            // No groups, enums or raw text: a call with only values in their places needs no binding.
+            public bool Plain { get; } = !HasGroups && Enums.Count == 0 && EnumLists.Count == 0 && RawItems == null;
+
+            // The parameters' names, when they can be declared together (see RunPlain); else null.
+            public string[] Names { get; init; }
+
+            // For each parameter of a built-in type that Shapes.Convert hands straight to Values.ConvertTo, its name.
+            public string[] BuiltIn { get; init; }
+
+            // For each parameter, the values Values.ConvertTo gives back unchanged for its type.
+            public PlainKind[] Kinds { get; init; }
+
             // Each parameter's type, parsed (null when it has none), for the native types registered when the plan was made.
             public TypeRef[] Types { get; init; }
             public int TypesVersion { get; init; }
@@ -375,10 +475,18 @@ namespace KScript.Runtime
                 }
                 if (declared is EnumType e) enums[p.Name] = e;
             }
+            TypeRef[] types = Parameters.Select(p => p.Type == null ? null : TypeRef.Parse(p.Type)).ToArray();
+            // Interned, as compiled code's names are, so a read finds its parameter by reference.
+            string[] names = Parameters.Select(p => string.Intern(p.Name)).ToArray();
+            bool together = names.Length > 0 && names.Distinct(StringComparer.Ordinal).Count() == names.Length
+                && Parameters.All(p => p.TypeParameter == null && !p.InGroup);
             return new ParameterPlan(enums, enumLists, rawItems, Parameters.Any(p => p.InGroup))
             {
-                Types = Parameters.Select(p => p.Type == null ? null : TypeRef.Parse(p.Type)).ToArray(),
+                Types = types,
                 TypesVersion = KScript.Metadata.NativeTypes.Version,
+                Names = together ? names : null,
+                BuiltIn = types.Select(t => t is { IsSimple: true, IsBuiltIn: true, SetItem: null } ? t.Name : null).ToArray(),
+                Kinds = types.Select(t => PlainKinds.Of(t?.Name)).ToArray(),
             };
         }
 
@@ -422,7 +530,7 @@ namespace KScript.Runtime
             public bool Contains(int i) => Set?.Contains(i) ?? i < Count;
         }
 
-        private object Run(CallContext call, Scope scope, Interpreter interpreter, object[] args, Given given, Dictionary<string, EnumType> enums, TypeRef[] types)
+        private object Run(Scope scope, Interpreter interpreter, IReadOnlyList<object> args, Given given, Dictionary<string, EnumType> enums, TypeRef[] types)
         {
             for (int i = 0; i < Parameters.Count; i++)
             {
@@ -465,9 +573,16 @@ namespace KScript.Runtime
                 scope.Declare(p.Name, value);
             }
 
-            if (ValueExpression != null && plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
+            return RunBody(scope, interpreter);
+        }
+
+        private FastBlocks.Compiled compiledBody;
+
+        private object RunBody(Scope scope, Interpreter interpreter)
+        {
             if (ValueExpression != null)
             {
+                if (plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
                 var origin = Element.GetAttribute("value").Value;
                 if (ComponentScript.HtmlBlock(Element, origin) is { Error: null } html)
                     return new ComponentTemplate(html, scope, Module, origin);
@@ -479,10 +594,10 @@ namespace KScript.Runtime
                 return interpreter.Evaluate(ValueExpression, scope, ValueContext);
             }
 
-            ControlSignal signal = interpreter.ExecuteNodesSignalled(body, scope, Module, scratch: true);
+            ControlSignal signal = interpreter.ExecuteBody(body, scope, Module, ref compiledBody, out object returned);
+            if (signal == null) return returned;
             if (signal is ReturnSignal result) return result.Value;
-            if (signal != null) throw signal;
-            return null;
+            throw signal;
         }
 
         private int IndexOf(Parameter p)
@@ -493,6 +608,35 @@ namespace KScript.Runtime
         }
 
         public override string ToString() => $"fn {Name}({Parameter.Label(Parameters)})";
+    }
+
+    /// <summary>The values <see cref="Values.ConvertTo"/> hands back as they are, for a type's name.</summary>
+    internal enum PlainKind { None, Number, String, Bool, Map, List, Any }
+
+    internal static class PlainKinds
+    {
+        /// <summary>As the first switch of <see cref="Values.ConvertTo"/>.</summary>
+        public static PlainKind Of(string type) => type switch
+        {
+            "number" or "float" => PlainKind.Number,
+            "string" => PlainKind.String,
+            "bool" => PlainKind.Bool,
+            "map" => PlainKind.Map,
+            "list" => PlainKind.List,
+            "any" => PlainKind.Any,
+            _ => PlainKind.None,
+        };
+
+        public static bool Holds(this PlainKind kind, object value) => kind switch
+        {
+            PlainKind.Number => value is double,
+            PlainKind.String => value is string,
+            PlainKind.Bool => value is bool,
+            PlainKind.Map => value is Dictionary<string, object>,
+            PlainKind.List => value is List<object>,
+            PlainKind.Any => true,
+            _ => false,
+        };
     }
 
     /// <summary>A command or method used as a value (<c>$people->map(@greet)</c>), or a function written in C#.</summary>

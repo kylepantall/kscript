@@ -19,7 +19,12 @@ namespace KScript.Runtime
         private readonly Dictionary<string, Module> modulesByPath = new Dictionary<string, Module>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         private readonly HashSet<string> loading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<Thread> spawned = new List<Thread>();
-        private readonly ThreadLocal<int> callDepth = new ThreadLocal<int>();
+        // How deep calls are on each thread. The box this thread last used is kept at hand (see Depth).
+        private readonly ThreadLocal<StrongBox<int>> callDepth = new ThreadLocal<StrongBox<int>>(() => new StrongBox<int>());
+        private static int interpreters;
+        private readonly int id = Interlocked.Increment(ref interpreters);
+        [ThreadStatic] private static int depthOwner;
+        [ThreadStatic] private static StrongBox<int> depthBox;
         // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
         private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
         private readonly DateTime started = DateTime.UtcNow;
@@ -923,6 +928,27 @@ namespace KScript.Runtime
         internal static ControlSignal Pending;
 
         /// <summary>
+        /// A function's body: <see cref="ExecuteNodesSignalled"/> with a scratch scope, except that a return from a
+        /// compiled body may come back as its value in <paramref name="returned"/>, with null for the signal.
+        /// </summary>
+        internal ControlSignal ExecuteBody(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, ref FastBlocks.Compiled compiled, out object returned)
+        {
+            // When there are imports, ExecuteNodesSignalled compiles only a body that starts with an element other than an import.
+            Compilation mode = Options.Compile;
+            if ((module.ScriptImports.Count == 0 || nodes.Count > 0 && nodes[0] is MarkupElement { Name: not "import" })
+                && mode != Compilation.Off && Options.Debugger == null && ReferenceEquals(module.Interpreter, this))
+            {
+                FastBlocks fast = module.Fast ??= new FastBlocks(this, module);
+                // What Get gives for the nodes never changes for one FastBlocks and mode, so the body keeps it.
+                FastBlocks.Compiled known = compiled;
+                if (known is null || !ReferenceEquals(known.Fast, fast) || known.Mode != mode) compiled = known = new FastBlocks.Compiled(fast, mode, fast.Get(nodes, scratch: true));
+                if (known.Block != null) return known.Block.RunFunction(scope, out returned);
+            }
+            returned = null;
+            return ExecuteNodesSignalled(nodes, scope, module, scratch: true);
+        }
+
+        /// <summary>
         /// <see cref="ExecuteNodes"/>, but a return, break or continue among the nodes stops them and is given back
         /// rather than thrown: the caller takes it (a loop, a function) or passes it on.
         /// </summary>
@@ -1180,13 +1206,63 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// <see cref="Call(ICallable, IReadOnlyList{object}, IReadOnlyDictionary{string, object}, Scope, Module)"/> for a
+        /// function and arguments <see cref="UserFunction.TakesPlain"/> allowed, with no debugger: the same depth limit,
+        /// without the context the call doesn't need.
+        /// </summary>
+        internal object CallPlain(UserFunction fn, object[] args)
+        {
+            StrongBox<int> box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", ErrorTypes.Limit);
+            box.Value = depth;
+            try
+            {
+                return fn.CallPlain(this, args);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
+        /// <summary>This thread's call depth for this interpreter.</summary>
+        private StrongBox<int> Depth()
+        {
+            if (depthOwner == id) return depthBox;
+            StrongBox<int> box = callDepth.Value;
+            depthBox = box;
+            depthOwner = id;
+            return box;
+        }
+
+        /// <summary>
+        /// As <see cref="CallResolved"/> with positional arguments: a function that takes them as they are is called
+        /// straight, anything else the usual way.
+        /// </summary>
+        internal object CallResolvedPlain(object target, string name, List<object> args, Scope scope, EvalContext ctx, ExprNode node, CallSite site)
+        {
+            if (target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args)) return CallPlain(fn, args.ToArray());
+            return CallResolved(target, name, args, null, scope, ctx, node, site);
+        }
+
+        /// <summary>As the other overload, with the values in an array that the call may keep.</summary>
+        internal object CallResolvedPlain(object target, string name, object[] args, Scope scope, EvalContext ctx, ExprNode node, CallSite site)
+        {
+            if (target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args)) return CallPlain(fn, args);
+            return CallResolved(target, name, new List<object>(args), null, scope, ctx, node, site);
+        }
+
         /// <summary>Calls a function value.</summary>
         public object Call(ICallable fn, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named = null, Scope scope = null, Module module = null)
         {
-            int depth = callDepth.Value + 1;
-            if (depth > Options.MaxCallDepth || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            StrongBox<int> box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                 throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", ErrorTypes.Limit);
-            callDepth.Value = depth;
+            box.Value = depth;
             Debugging.DebugStack stack = Options.Debugger != null ? debugStack.Value : null;
             Debugging.DebugFrame frame = stack?.Enter(fn);
             try
@@ -1195,7 +1271,7 @@ namespace KScript.Runtime
             }
             finally
             {
-                callDepth.Value = depth - 1;
+                box.Value = depth - 1;
                 if (frame != null) stack.Leave(frame);
             }
         }

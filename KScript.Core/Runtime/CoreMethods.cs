@@ -35,6 +35,13 @@ namespace KScript.Runtime
         };
 
         private static List<object> L(object target) => (List<object>)target;
+
+        // Kept so compiled code can tell these are the methods a call found, and do what they do without binding (see Module.CoreMethods).
+        internal static readonly MethodHandler AnyToString = (t, c) => Values.ToStr(t);
+        internal static readonly MethodHandler ListCount = (t, c) =>
+            c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", ErrorTypes.Argument) : (double)L(t).Count;
+        internal static readonly MethodHandler MapHas = (t, c) => M(t).ContainsKey(c.Str(0));
+        internal static readonly MethodHandler MapCount = (t, c) => (double)M(t).Count;
         private static Dictionary<string, object> M(object target) => (Dictionary<string, object>)target;
         private static string S(object target) => (string)target;
         /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
@@ -129,7 +136,7 @@ namespace KScript.Runtime
             // Any value.
             Conversions.Register(p);
             p.Method(KType.Any, "type", "", "Returns the value's type name. A list with one element type returns its type followed by `[]`, such as `number[]`. Mixed or untyped empty lists return `any[]`. A record returns its declared type name.", KType.String, (t, c) => Shapes.RuntimeTypeName(t));
-            p.Method(KType.Any, "to_string", "", "The value as text.", KType.String, (t, c) => Values.ToStr(t));
+            p.Method(KType.Any, "to_string", "", "The value as text.", KType.String, AnyToString);
             p.Method(KType.Any, "is_null", "", "True when the value is null.", KType.Bool, (t, c) => t == null);
             p.Method(KType.Any, "or", "fallback", "The value if it is truthy, otherwise fallback.", KType.Any, (t, c) => Values.Truthy(t) ? t : c.Arg(0));
             p.Method(KType.Fn, "call", "args...", "Calls the function with these arguments.", KType.Any, (t, c) =>
@@ -166,8 +173,7 @@ namespace KScript.Runtime
         private static void RegisterListMethods(PackageBuilder p)
         {
             string l = KType.List;
-            p.Method(l, "count", "", "The number of items.", KType.Number, (t, c) =>
-                c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", ErrorTypes.Argument) : (double)L(t).Count);
+            p.Method(l, "count", "", "The number of items.", KType.Number, ListCount);
             p.Method(l, "count_of", "match", "Counts items for which a function is true, or items equal to a value using ==.", KType.Number, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is ICallable predicate ? (double)L(t).Where((x, i) => Values.Truthy(Apply(c, predicate, x, i))).Count() : (double)L(t).Count(x => Values.LooseEquals(x, c.Arg(0))));
             p.Method(l, "is_empty", "", "True when the list has no items.", KType.Bool, (t, c) => L(t).Count == 0);
@@ -389,7 +395,7 @@ namespace KScript.Runtime
             p.Method(m, "values", "", "The values, as a list.", KType.List, (t, c) => M(t).Values.ToList());
             p.Method(m, "entries", "", "The entries, as a list of { key, value } maps.", KType.List, (t, c) =>
                 M(t).Select(kv => (object)new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }).ToList());
-            p.Method(m, "has", "key", "True when the key exists.", KType.Bool, (t, c) => M(t).ContainsKey(c.Str(0)));
+            p.Method(m, "has", "key", "True when the key exists.", KType.Bool, MapHas);
             p.Method(m, "get", "key, default?", "The value for a key, or the default.", KType.Any, (t, c) => M(t).TryGetValue(c.Str(0), out object v) ? v : c.Arg(1));
             p.Method(m, "set", "key, value", "A new map with the key set.", m, (t, c) => new Dictionary<string, object>(M(t)) { [c.Str(0)] = c.Arg(1) });
             p.Method(m, "remove", "key", "A new map without the key.", m, (t, c) => { var copy = new Dictionary<string, object>(M(t)); copy.Remove(c.Str(0)); return copy; });
@@ -402,7 +408,7 @@ namespace KScript.Runtime
             p.Method(m, "pick", "keys: Self.fields[]", "A copy containing only the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), Keys(t, c), keep: true)).Info.KeepsBareWords = true;
             p.Method(m, "omit", "keys: Self.fields[]", "A copy without the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), Keys(t, c), keep: false)).Info.KeepsBareWords = true;
             p.Method(m, "deep_merge", "other: map", "Recursively merges maps. The right value replaces lists, nulls, and other leaves.", m, (t, c) => DeepMerge(M(t), c.Map(0), c, 0));
-            p.Method(m, "count", "", "The number of keys.", KType.Number, (t, c) => (double)M(t).Count);
+            p.Method(m, "count", "", "The number of keys.", KType.Number, MapCount);
             p.Method(m, "is_empty", "", "True when the map has no keys.", KType.Bool, (t, c) => M(t).Count == 0);
             p.Method(m, "map", "fn(value, key?)", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToDictionary(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
             p.Method(m, "filter", "fn(value, key?)", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value));

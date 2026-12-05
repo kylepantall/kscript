@@ -67,6 +67,14 @@ namespace KScript.Runtime
         private static readonly PropertyInfo ListItem = typeof(List<object>).GetProperty("Item");
         private static readonly PropertyInfo ListCount = typeof(List<object>).GetProperty("Count");
         private static readonly MethodInfo ListAdd = typeof(List<object>).GetMethod("Add");
+        private static readonly MethodInfo CallCommandMethod = typeof(FastBlocks).GetMethod(nameof(CallCommand), Any);
+        private static readonly MethodInfo CoreMethodMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.CoreMethod), Any);
+        private static readonly MethodInfo MethodSlowMethod = typeof(FastBlocks).GetMethod(nameof(MethodSlow), Any);
+        private static readonly MethodInfo NewArgsMethod = typeof(FastBlocks).GetMethod(nameof(NewArgs), Any);
+        private static readonly MethodInfo MemberSlowMethod = typeof(FastBlocks).GetMethod(nameof(MemberSlow), Any);
+        private static readonly MethodInfo MapTryGet = typeof(Dictionary<string, object>).GetMethod(nameof(Dictionary<string, object>.TryGetValue));
+        private static readonly PropertyInfo MapItem = typeof(Dictionary<string, object>).GetProperty("Item");
+        private static readonly MethodInfo IsConstMethod = typeof(FastBlocks).GetMethod(nameof(IsConst), Any);
         private static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
         private static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
         private static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
@@ -98,6 +106,30 @@ namespace KScript.Runtime
 
             public override ControlSignal Run(Scope scope)
             {
+                ControlSignal signal = Execute(scope);
+                if (signal != Returning) return signal;
+                object value = ReturnedValue;
+                ReturnedValue = null;
+                return new ReturnSignal(value);
+            }
+
+            // The method's return leaves its value aside rather than making a signal (see TreeReturn).
+            public override ControlSignal RunFunction(Scope scope, out object returned)
+            {
+                ControlSignal signal = Execute(scope);
+                if (signal != Returning)
+                {
+                    returned = null;
+                    return signal;
+                }
+                returned = ReturnedValue;
+                ReturnedValue = null;
+                return null;
+            }
+
+            // The block's signal as it ran, with Returning for a return the method made.
+            private ControlSignal Execute(Scope scope)
+            {
                 Func<Env, ControlSignal> fn = compiled;
                 if (fn == null)
                 {
@@ -118,6 +150,15 @@ namespace KScript.Runtime
                 return fn(new Env(scope, Frame(slots)));
             }
         }
+
+        /// <summary>What a compiled method's return gives back, beside <see cref="Returning"/>, until its block takes it.</summary>
+        [ThreadStatic]
+        private static object ReturnedValue;
+
+        /// <summary>A compiled method's return: the value is in <see cref="ReturnedValue"/>. Never leaves its block.</summary>
+        private static readonly ControlSignal Returning = new ReturnSignal(null);
+
+        private static readonly FieldInfo ReturnedField = typeof(FastBlocks).GetField(nameof(ReturnedValue), Any);
 
         private static bool HasLoop(IReadOnlyList<MarkupNode> nodes) =>
             nodes.OfType<MarkupElement>().Any(e => e.Name is "for" or "while" || HasLoop(e.Children));
@@ -553,8 +594,9 @@ namespace KScript.Runtime
             CorePackage.PlainReturns.AddOrUpdate(e, null);
             var code = new List<Expression>();
             Expression value = e.GetAttribute("value") is { } a ? Boxed(TreeText(a.Value, lex, t, code)) : Expression.Constant(null);
+            code.Add(Expression.Assign(Expression.Field(null, ReturnedField), value));
             code.Add(t.Leaving());
-            code.Add(Expression.Return(t.Exit, Expression.New(typeof(ReturnSignal).GetConstructor(new[] { typeof(object) }), value)));
+            code.Add(Expression.Return(t.Exit, Expression.Constant(Returning, typeof(ControlSignal))));
             return Expression.Block(typeof(void), code);
         }
 
@@ -656,27 +698,30 @@ namespace KScript.Runtime
                 {
                     Val container = TreeExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, t, code);
                     Val key = TreeExpr(index.Index, ctx, lex, t, code);
-                    LabelTarget slow = Expression.Label("slow"), done = Expression.Label("set");
-                    if (key.IsNumber != false && container.Kind == Kind.Dual)
-                    {
-                        ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
-                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(List<object>))), Expression.Goto(slow)));
-                        if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
-                        code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
-                        code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
-                        code.Add(Expression.Assign(list, Expression.Convert(container.O, typeof(List<object>))));
-                        code.Add(Expression.Assign(n, Expression.Property(list, ListCount)));
-                        code.Add(Expression.IfThen(
-                            Expression.LessThan(Expression.Convert(i, typeof(uint)), Expression.Convert(n, typeof(uint))),
-                            Expression.Block(typeof(void), Expression.Assign(Expression.Property(list, ListItem, i), Boxed(value)), Expression.Goto(done))));
-                        code.Add(Expression.IfThen(Expression.Equal(i, n),
-                            Expression.Block(typeof(void), Expression.Call(list, ListAdd, Boxed(value)), Expression.Goto(done))));
-                    }
-                    code.Add(Expression.Label(slow));
-                    code.Add(t.Leaving());
-                    code.Add(Expression.Call(self, SetItemSlowMethod, t.Env, Boxed(value), Expression.Constant(node), Expression.Constant(index),
-                        Boxed(container), Boxed(key), Expression.Constant(ctx)));
-                    code.Add(t.Called());
+                    SetItem(node, index, value, container, key, null, ctx, t, code);
+                    return;
+                }
+
+                // $t.cover[i] = v and $index[k] = v on a variable from outside the region: the same, once it is
+                // known not to be a const, which is what AssignThrough asks first.
+                if (!local && op == "=" && target is IndexNode outside && !Interpreter.MayBeCompound(outside.Target))
+                {
+                    LabelTarget done = Expression.Label("set");
+                    ParameterExpression constant = t.Temp(typeof(bool));
+                    code.Add(Expression.Assign(constant, Expression.Call(IsConstMethod, t.Env, Expression.Constant(string.Intern(node.Name)))));
+                    var slowly = new List<Expression>();
+                    Expr through0 = Compile(Interpreter.AssignedThrough(outside.Target), ctx, lex);
+                    Expr key0 = Compile(outside.Index, ctx, lex);
+                    slowly.Add(t.Leaving());
+                    slowly.Add(Expression.Call(self, AssignThroughMethod, t.Env, Boxed(value), Expression.Constant(node),
+                        Expression.Constant(target, typeof(ExprNode)), Expression.Constant(through0, typeof(Expr)), Expression.Constant(key0, typeof(Expr)),
+                        Expression.Constant(false), Expression.Constant(typedItems, typeof(string)), Expression.Constant(ctx), Expression.Constant(lex)));
+                    slowly.Add(t.Called());
+                    slowly.Add(Expression.Goto(done));
+                    code.Add(Expression.IfThen(constant, Expression.Block(typeof(void), slowly)));
+                    Val container = TreeExpr(Interpreter.AssignedThrough(outside.Target), ctx, lex, t, code);
+                    Val key = TreeExpr(outside.Index, ctx, lex, t, code);
+                    SetItem(node, outside, value, container, key, typedItems, ctx, t, code);
                     code.Add(Expression.Label(done));
                     return;
                 }
@@ -699,12 +744,56 @@ namespace KScript.Runtime
             code.Add(t.Called());
         }
 
-        /// <summary>$list[i] = v with the list and i worked out, for what the method doesn't set itself.</summary>
-        private void SetItemSlow(Env env, object v, AssignmentNode node, IndexNode target, object container, object key, EvalContext ctx)
+        /// <summary>
+        /// $x[k] = v with x and k worked out: an item of a list (or one added at its end) or a key of a plain map set
+        /// here, as SetIndex would set it, and anything else left to SetIndex.
+        /// </summary>
+        private void SetItem(AssignmentNode node, IndexNode index, Val value, Val container, Val key, string typedItems, EvalContext ctx, Tree t, List<Expression> code)
+        {
+            LabelTarget slow = Expression.Label("slow"), done = Expression.Label("set");
+            // A map's key: SetIndex guards a record's private fields and lets a record check the value, and a plain map has neither.
+            if (container.Kind == Kind.Dual && key.Kind == Kind.Dual && key.IsNumber != true)
+            {
+                LabelTarget notMap = Expression.Label("notMap");
+                code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(Dictionary<string, object>))), Expression.Goto(notMap)));
+                code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
+                code.Add(Expression.Assign(Expression.Property(Expression.Convert(container.O, typeof(Dictionary<string, object>)), MapItem,
+                    Expression.Convert(key.O, typeof(string))), Boxed(value)));
+                code.Add(Expression.Goto(done));
+                code.Add(Expression.Label(notMap));
+            }
+            // A list's item, when its items keep no declared type.
+            if (typedItems == null && key.IsNumber != false && container.Kind == Kind.Dual)
+            {
+                ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
+                code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(List<object>))), Expression.Goto(slow)));
+                if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
+                code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
+                code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
+                code.Add(Expression.Assign(list, Expression.Convert(container.O, typeof(List<object>))));
+                code.Add(Expression.Assign(n, Expression.Property(list, ListCount)));
+                code.Add(Expression.IfThen(
+                    Expression.LessThan(Expression.Convert(i, typeof(uint)), Expression.Convert(n, typeof(uint))),
+                    Expression.Block(typeof(void), Expression.Assign(Expression.Property(list, ListItem, i), Boxed(value)), Expression.Goto(done))));
+                code.Add(Expression.IfThen(Expression.Equal(i, n),
+                    Expression.Block(typeof(void), Expression.Call(list, ListAdd, Boxed(value)), Expression.Goto(done))));
+            }
+            code.Add(Expression.Label(slow));
+            code.Add(t.Leaving());
+            code.Add(Expression.Call(Expression.Constant(this), SetItemSlowMethod, t.Env, Boxed(value), Expression.Constant(node), Expression.Constant(index),
+                Boxed(container), Boxed(key), Expression.Constant(ctx), Expression.Constant(typedItems, typeof(string))));
+            code.Add(t.Called());
+            code.Add(Expression.Label(done));
+        }
+
+        private static bool IsConst(Env env, string name) => env.Scope.IsConst(name);
+
+        /// <summary>$x[k] = v with x and k worked out, for what the method doesn't set itself.</summary>
+        private void SetItemSlow(Env env, object v, AssignmentNode node, IndexNode target, object container, object key, EvalContext ctx, string typedItems)
         {
             try
             {
-                SetIndex(node, target, Values.Unwrap(container), key, v, env.Scope, ctx, null);
+                SetIndex(node, target, Values.Unwrap(container), key, v, env.Scope, ctx, typedItems);
             }
             catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
             {
@@ -1299,6 +1388,18 @@ namespace KScript.Runtime
                     Val target = TreeExpr(index.Target, ctx, lex, t, code), key = TreeExpr(index.Index, ctx, lex, t, code);
                     ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
                     LabelTarget slow = Expression.Label("slow"), done = Expression.Label("read");
+                    // As ReadIndex: a plain map's key that is text is looked up, and one it hasn't reads null.
+                    LabelTarget map = Expression.Label("map");
+                    if (target.Kind == Kind.Dual && key.IsNumber != true && key.Kind == Kind.Dual)
+                    {
+                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(Dictionary<string, object>))), Expression.Goto(map)));
+                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
+                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet,
+                            Expression.Convert(key.O, typeof(string)), o));
+                        code.Add(Unboxed(o, d));
+                        code.Add(Expression.Goto(done));
+                    }
+                    code.Add(Expression.Label(map));
                     if (target.Kind == Kind.Dual && key.IsNumber != false)
                     {
                         ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
@@ -1319,6 +1420,29 @@ namespace KScript.Runtime
                     code.Add(t.Leaving());
                     code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), ReadIndexMethod, Boxed(target), Boxed(key),
                         Expression.Constant(index), Expression.Constant(ctx), t.Env)));
+                    code.Add(t.Called());
+                    code.Add(Unboxed(o, d));
+                    code.Add(Expression.Label(done));
+                    return Val.Dual(o, d);
+                }
+
+                case MemberNode member:
+                {
+                    // As the first tier: a field of a plain map is looked up here, anything else is MemberSlow's.
+                    Val target = TreeExpr(member.Target, ctx, lex, t, code);
+                    ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+                    LabelTarget slow = Expression.Label("slow"), done = Expression.Label("read");
+                    if (target.Kind == Kind.Dual)
+                    {
+                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(Dictionary<string, object>))), Expression.Goto(slow)));
+                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet, Expression.Constant(member.Name), o));
+                        code.Add(Unboxed(o, d));
+                        code.Add(Expression.Goto(done));
+                    }
+                    code.Add(Expression.Label(slow));
+                    code.Add(t.Leaving());
+                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), MemberSlowMethod, Boxed(target), t.Env,
+                        Expression.Constant(member), Expression.Constant(ctx))));
                     code.Add(t.Called());
                     code.Add(Unboxed(o, d));
                     code.Add(Expression.Label(done));
@@ -1384,8 +1508,96 @@ namespace KScript.Runtime
                     Val a = TreeExpr(bin.Left, ctx, lex, t, code), b = TreeExpr(bin.Right, ctx, lex, t, code);
                     return Arithmetic(bin.Operator, a, b, () => SlowBinary(bin, a, b, ctx), code, t);
                 }
+
+                case CommandCallNode { ArgumentList: not null } command
+                    when !lex.Region.Names.Contains(command.Name) && PlainArguments(command.Arguments, command.Name, ctx, lex) != null:
+                    return TreeCommand(command, ctx, lex, t, code);
+
+                case MethodCallNode method when Interpreter.CoreMethodCode(method.Name, method.Arguments.Count) != 0
+                    && PlainArguments(method.Arguments, method.Name, ctx, lex) != null:
+                    return TreeMethod(method, ctx, lex, t, code);
             }
             return Fallback(node, ctx, lex, t, code);
+        }
+
+        /// <summary>@name(values): the values worked out here, then the call made as the first tier makes it.</summary>
+        private Val TreeCommand(CommandCallNode command, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
+        {
+            ParameterExpression args = t.Temp(typeof(object[]), "args");
+            int n = command.Arguments.Count;
+            // A new array each call: the callee may keep it as its parameters.
+            code.Add(Expression.Assign(args, n == 0 ? Expression.Constant(Array.Empty<object>()) : Expression.Call(NewArgsMethod, Expression.Constant(n))));
+            for (int i = 0; i < n; i++)
+            {
+                Val value = TreeExpr(command.Arguments[i].Value, ctx, lex, t, code);
+                code.Add(Expression.Assign(Expression.ArrayAccess(args, Expression.Constant(i)), Boxed(value)));
+            }
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            code.Add(t.Leaving());
+            code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), CallCommandMethod, t.Env, args,
+                Expression.Constant(command), Expression.Constant(ctx), Expression.Constant(new CallSite(command, command.Arguments, ctx)),
+                Expression.Constant(command.Name.Contains('.')))));
+            // The callee may run a closure that changes the region's variables, as Fallback allows for.
+            code.Add(Reload(lex, t));
+            code.Add(t.Called());
+            code.Add(Unboxed(o, d));
+            return Val.Dual(o, d);
+        }
+
+        /// <summary>
+        /// value->count(), ->has(key), ->to_string(): answered here when CoreMethod can (no call out, so nothing to
+        /// reload), else as the first tier calls it.
+        /// </summary>
+        private Val TreeMethod(MethodCallNode method, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
+        {
+            int n = method.Arguments.Count;
+            ParameterExpression target = t.Temp(typeof(object)), arg = t.Temp(typeof(object));
+            code.Add(Expression.Assign(target, Boxed(TreeExpr(method.Target, ctx, lex, t, code))));
+            code.Add(Expression.Assign(arg, n == 1 ? Boxed(TreeExpr(method.Arguments[0].Value, ctx, lex, t, code)) : Expression.Constant(null)));
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(it), CoreMethodMethod, target,
+                Expression.Constant(Interpreter.CoreMethodCode(method.Name, n)), arg, Expression.Constant(ctx.Module, typeof(Module)))));
+            code.Add(Expression.IfThen(Expression.ReferenceEqual(o, Expression.Constant(Interpreter.NotCore)),
+                Expression.Block(typeof(void),
+                    t.Leaving(),
+                    Expression.Assign(o, Expression.Call(Expression.Constant(this), MethodSlowMethod, t.Env, target, arg,
+                        Expression.Constant(n), Expression.Constant(method), Expression.Constant(ctx))),
+                    Reload(lex, t),
+                    t.Called())));
+            code.Add(Unboxed(o, d));
+            return Val.Dual(o, d);
+        }
+
+        /// <summary>A method TreeMethod left: called as the first tier calls it, with its target and arguments worked out.</summary>
+        private object MethodSlow(Env env, object target, object arg, int count, MethodCallNode method, EvalContext ctx)
+        {
+            var args = new List<object>(count);
+            if (count == 1) args.Add(arg);
+            try
+            {
+                return it.InvokeMethod(target, method.Name, args, null, env.Scope, ctx, method);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, method, ctx);
+            }
+        }
+
+        // Made here rather than with Expression.NewArrayBounds, which native AOT refuses.
+        private static object[] NewArgs(int n) => new object[n];
+
+        private object CallCommand(Env env, object[] args, CommandCallNode command, EvalContext ctx, CallSite site, bool dotted)
+        {
+            try
+            {
+                string name = command.Name;
+                object target = dotted ? it.ResolveCallable(name, env.Scope, ctx, command) : it.ResolveUndotted(name, env.Scope, ctx, command);
+                return it.CallResolvedPlain(target, name, args, env.Scope, ctx, command, site);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, command, ctx);
+            }
         }
 
         // -x for anything but a plain number other than 0, as the first tier works it out.
@@ -1412,7 +1624,7 @@ namespace KScript.Runtime
         /// </summary>
         private Val TreeVariable(VariableNode v, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
         {
-            string name = v.Name;
+            string name = string.Intern(v.Name);
             if (!t.Outers.TryGetValue(name, out Outer outer))
             {
                 outer = new Outer { O = t.Local(typeof(object), name), D = t.Local(typeof(double)), Seen = t.Local(typeof(int)), Own = t.Local(typeof(int)) };

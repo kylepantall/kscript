@@ -63,11 +63,18 @@ namespace KScript.Runtime.Dependencies
     {
         private static readonly AsyncLocal<DependencySet> current = new AsyncLocal<DependencySet>();
 
+        // Whether a set was ever made current: until then there is nothing to look up on every call.
+        private static volatile bool used;
+
         /// <summary>Where what runs now is recorded, or null.</summary>
         public static DependencySet Current
         {
             get => current.Value;
-            set => current.Value = value;
+            set
+            {
+                if (value != null) used = true;
+                current.Value = value;
+            }
         }
 
         /// <summary>A script was loaded: its imports, constants and top-level code are now in play.</summary>
@@ -110,7 +117,7 @@ namespace KScript.Runtime.Dependencies
         /// <summary>Code ran inside the top-level declaration of <paramref name="module"/> that holds <paramref name="offset"/>.</summary>
         public static void Reached(Module module, int offset)
         {
-            if (current.Value is not DependencySet set || !UserFile(module?.Path) || module.Root == null) return;
+            if (!used || current.Value is not DependencySet set || !UserFile(module?.Path) || module.Root == null) return;
             if (module.DeclarationAt(offset) is string key) set.Add(module.Path, key);
         }
 

@@ -118,6 +118,17 @@ namespace KScript.Runtime
 
         public void Clear() => Volatile.Write(ref table, Table.Empty);
 
+        /// <summary>
+        /// Fills an empty set with distinct names and their values in one go. The names array is shared and never
+        /// written: it is exactly as long as the count, so a name added later copies it first.
+        /// </summary>
+        public bool TryFill(string[] names, object[] values)
+        {
+            if (table.Count != 0 || table.Map != null || names.Length > Small || names.Length == 0) return false;
+            Volatile.Write(ref table, new Table(names, values, names.Length, null));
+            return true;
+        }
+
         public IEnumerable<string> Keys => this.Select(entry => entry.Key);
 
         public IEnumerator<KeyValuePair<string, object>> GetEnumerator()
