@@ -27,12 +27,24 @@ Text is sent a paragraph, heading or table cell at a time, with its markup and c
 numbered placeholders, so links, ids and code can't change; a paragraph whose placeholders don't
 come back intact stays in English.
 
-The translations live in `translations.json` here, keyed by each piece's English text.
-`translate-docs.yml` keeps it current: after each release, and when the translator or the
-languages change, it sends only the pieces with no translation yet to Claude Haiku, prints what
-that cost, and opens a pull request with the result that merges itself. Merging it publishes the
-latest docs again. `site.yml` never calls Claude: it uses this file as it is.
+The translations live in `translations.json` here, keyed by each piece's language and English
+text. Publishing (`site.yml`) only reads them; nothing calls a model's API.
 
-It needs the `ANTHROPIC_API_KEY` secret. Without it the docs are published in English only. To try
-it on a folder without sending anything, `TRANSLATE_FAKE=1` marks each translated piece with its
-language instead, and `--dry-run` counts what would be sent.
+## Translating the docs
+
+CI's `Docs translations` job writes the docs with the pull request's build and fails while any
+piece has no translation, listing a few of them. Whoever changes the English (usually the coding
+agent writing the pull request) translates the new pieces in the same pull request:
+
+1. `site/_tools/docs-translations.sh missing` builds kscript, writes the docs, and puts every
+   piece with no translation yet in `docs-translations.todo.json` at the repository's root, by
+   language, with notes on how to translate for that language.
+2. Fill in each piece's `"t"`. In `"html"` pieces keep every placeholder (`<1>…</1>`, `<2/>`,
+   `<c3/>`) exactly once: they stand for the markup and code, which never change. Code, names,
+   paths and flags stay as they are. A piece with nothing to translate is copied as it is.
+3. `site/_tools/docs-translations.sh import` checks each translation's placeholders, adds the good
+   ones to `translations.json`, and lists any it refused. Fix those and import again, then commit
+   `translations.json`.
+
+`site/_tools/docs-translations.sh check` runs the same check as CI. `KSCRIPT=...` runs a kscript you
+already built instead of building this checkout.
