@@ -28,8 +28,12 @@ jobs:
   # passed for the "CI result" check at the end, which is the one check the "main" ruleset requires.
   #
   # - dotnet: anything but the files listed below. That's the solution, the tests, docs, samples, the libraries and
-  #   the VS Code grammars and README (the tests read those), and this file (a change here can affect any job).
-  # - vscode: the VS Code extension, or anything dotnet covers (the extension runs the language server).
+  #   the VS Code grammars and README (the tests read those), and this file (a change here can affect any job). It
+  #   runs the Linux build, the Linux tests and the docs translations.
+  # - full: dotnet, unless every file is docs or site: docs/, site/, README.md and .github/release-notes/. It runs
+  #   the rest: Windows and macOS, Native AOT, the databases and the project templates. The Linux tests still run
+  #   for docs, as they check the docs (examples, links, error tables) and the docs are built into kscript.
+  # - vscode: the VS Code extension, or anything full covers (the extension runs the language server).
   #
   # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
   changes:
@@ -41,6 +45,7 @@ jobs:
       contents: read
     outputs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
+      full: ${{ steps.filter.outputs.full }}
       vscode: ${{ steps.filter.outputs.vscode }}
     steps:
       - id: filter
@@ -58,6 +63,8 @@ jobs:
           # Files no .NET job reads.
           not_dotnet='^(\.github/workflows/(release|update-prs)\.yml|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.github/[^/]+\.md)$'
           not_dotnet_vscode='^editors/vscode/(syntaxes/|README\.md$)'
+          # Docs and site text: only the Linux build, its tests and the docs translations read them.
+          docs='^(docs/|site/|README\.md$|\.github/release-notes/)'
 
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ]; then
             dotnet=true
@@ -67,11 +74,18 @@ jobs:
           else
             dotnet=false
           fi
-          if [ "$dotnet" = true ] || printf '%s\n' "$files" | grep -q '^editors/vscode/'; then vscode=true; else vscode=false; fi
+          if [ "$dotnet" = true ] && [ "$count" -gt 0 ] && [ "$count" -lt 300 ] &&
+             ! printf '%s\n' "$files" | grep . | grep -Ev "$not_dotnet" | grep -Evq "$docs"; then
+            full=false
+          else
+            full=$dotnet
+          fi
+          if [ "$full" = true ] || printf '%s\n' "$files" | grep -q '^editors/vscode/'; then vscode=true; else vscode=false; fi
 
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "vscode=$vscode" >> "$GITHUB_OUTPUT"
-          echo "dotnet: $dotnet, vscode: $vscode"
+          echo "dotnet: $dotnet, full: $full, vscode: $vscode"
 
   # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
   # GitHub-hosted runner, free for this public repository and with no queue: on home-ci (runner-warden) it waited
@@ -82,11 +96,11 @@ jobs:
   # where the tests find the repository by KScript.sln as they do after a local build. Windows and macOS build their
   # own below.
   build-linux:
-    name: Build and test (linux)
+    name: Build (linux)
     needs: changes
-    # The VS Code extension needs this build too; its tests and sample checks run only for dotnet.
-    if: needs.changes.outputs.vscode == 'true'
-    timeout-minutes: 25
+    # The VS Code extension needs this build too; the tests and sample checks run only for dotnet.
+    if: needs.changes.outputs.dotnet == 'true' || needs.changes.outputs.vscode == 'true'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -116,7 +130,7 @@ jobs:
             --exclude='*/runtimes/ios*' --exclude='*/runtimes/tvos*' --exclude='*/runtimes/android*' \
             --exclude='*/runtimes/browser*' --exclude='*/runtimes/linux-arm*' --exclude='*/runtimes/linux-musl*' \
             --exclude='*/runtimes/linux-x86' --exclude='*/runtimes/linux-bionic*' \
-            KScriptApp/bin/Release/net8.0 KScript.Tests/bin/Release/net8.0
+            KScriptApp/bin/Release/net8.0 KScript.Tests/bin/Release/net8.0 KScript.Language.Tests/bin/Release/net8.0
           ls -lh "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - uses: actions/upload-artifact@v6
@@ -125,12 +139,37 @@ jobs:
           path: ${{ runner.temp }}/kscript-linux-release.tar
           retention-days: 1
 
+  # The Linux tests, from the build above. They were steps of that job, so every job that needs the build waited
+  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded.
+  test-linux:
+    name: Test (linux)
+    needs: [ changes, build-linux ]
+    if: needs.changes.outputs.dotnet == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      # Both test assemblies at once, each in its own process (MaxCpuCount=0), as dotnet test on the solution does.
       - name: Test
-        if: needs.changes.outputs.dotnet == 'true'
-        run: dotnet test KScript.sln --configuration Release --no-build --verbosity normal
+        run: >-
+          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=normal"
+          -- RunConfiguration.MaxCpuCount=0
 
       - name: Check the samples and new projects
-        if: needs.changes.outputs.dotnet == 'true'
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
 
   # Every kscript make project template, with the option mixes in .github/scripts/check-templates.sh, made and
@@ -139,7 +178,7 @@ jobs:
   templates:
     name: Project templates
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.full == 'true'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -169,6 +208,9 @@ jobs:
     if: needs.changes.outputs.dotnet == 'true'
     timeout-minutes: 10
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v5
 
@@ -193,20 +235,37 @@ jobs:
           KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net8.0/KScript.dll
         run: site/_tools/docs-translations.sh check
 
+      # It answers within about 2 minutes, long before the tests: when it fails, stop the rest of the run rather
+      # than spend 10 more minutes on a result that can't pass. The fix is in the log above.
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }} || true
+
   # Windows and macOS build their own: a Linux build can't stand in for them. They run on GitHub-hosted runners,
   # which are free for this public repo and faster than queueing for a Windows machine at home.
   test:
     name: Build and test (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.full == 'true'
     timeout-minutes: 20
     runs-on: ${{ matrix.os }}
+    # Windows sets the length of a run: KScript.Tests alone took 12.3 minutes there, one test at a time (its tests
+    # share the process's directory and console, so they can't run in parallel). So Windows runs it as two jobs of
+    # about 6 minutes, split by class: the first filter holds the slowest classes (FastLoopTests alone is 2.5
+    # minutes), the second is everything else, so a new test class always runs. KScript.Language.Tests (7 minutes)
+    # and the sample checks are a third. macOS has only 5 runners across the account, so it stays one job.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: windows, os: windows-latest }
-          - { name: macos,   os: macos-latest }
+          - { name: 'windows, language', os: windows-latest, tests: KScript.Language.Tests/KScript.Language.Tests.csproj, samples: true }
+          - { name: 'windows, runtime 1', os: windows-latest, tests: KScript.Tests/KScript.Tests.csproj,
+              filter: 'FullyQualifiedName~KScript.Tests.FastLoopTests|FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.Migration|FullyQualifiedName~KScript.Tests.Queue' }
+          - { name: 'windows, runtime 2', os: windows-latest, tests: KScript.Tests/KScript.Tests.csproj,
+              filter: 'FullyQualifiedName!~KScript.Tests.FastLoopTests&FullyQualifiedName!~KScript.Tests.Data&FullyQualifiedName!~KScript.Tests.Migration&FullyQualifiedName!~KScript.Tests.Queue' }
+          - { name: macos, os: macos-latest, tests: KScript.sln, samples: true }
 
     steps:
       - uses: actions/checkout@v5
@@ -232,9 +291,11 @@ jobs:
         run: dotnet build KScript.sln --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test KScript.sln --configuration Release --no-build --verbosity normal
+        shell: bash
+        run: dotnet test ${{ matrix.tests }} --configuration Release --no-build --verbosity normal ${{ matrix.filter && format('--filter "{0}"', matrix.filter) || '' }}
 
       - name: Check the samples and new projects
+        if: matrix.samples
         shell: bash
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
 
@@ -243,7 +304,7 @@ jobs:
   databases:
     name: Databases (${{ matrix.name }})
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.full == 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
@@ -300,7 +361,7 @@ jobs:
   native-aot:
     name: Native AOT and kscript compile (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.full == 'true'
     timeout-minutes: 30
     # kscript releases are Native AOT builds. This publishes one per OS, fails on any new trim or AOT warning, and runs
     # the commands that matter with it: scripts, check/fmt/test, openapi, serve, docs, MCP, KScript.AI (against a
@@ -551,7 +612,7 @@ jobs:
   result:
     name: CI result
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, templates, docs-translations, test, databases, native-aot, vscode ]
+    needs: [ changes, build-linux, test-linux, templates, docs-translations, test, databases, native-aot, vscode ]
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
