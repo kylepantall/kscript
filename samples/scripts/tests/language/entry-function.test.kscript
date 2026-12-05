@@ -1,0 +1,56 @@
+import KScript.Test
+
+describe(name: 'The entry function') {
+  test(name: 'main runs by itself once the top-level code has run') {
+    $run = @run_script('entry/greet.kscript')
+    expect(
+      $run.output->lines(),
+      equals: ['top-level code runs first', 'Hello, everyone!']
+    )
+  }
+
+  test(name: 'main(args) gets the script arguments') {
+    $run = @run_script(
+      'entry/greet.kscript',
+      options: { args: ['Ada', 'Grace'] }
+    )
+    expect($run.output->lines()[1], equals: 'Hello, Ada and Grace!')
+  }
+
+  test(name: 'the whole number main returns is the exit code') {
+    // Two names, so main returns 2.
+    $run = @run_script(
+      'entry/greet.kscript',
+      options: { args: ['Ada', 'Grace'] }
+    )
+    expect($run.code, equals: 2)
+  }
+
+  test(name: 'a main with no parameters runs too') {
+    $run = @run_script('entry/no-parameters.kscript')
+    expect($run.output, equals: 'main ran')
+    expect($run.code, equals: 0)
+  }
+
+  test(name: 'an imported script keeps its main to itself') {
+    // uses-tools.kscript imports tools.kscript, whose main never runs.
+    $run = @run_script('entry/uses-tools.kscript')
+    expect($run.output, equals: 'tool: saw')
+  }
+
+  test(name: 'app.main_function in kscript.json names another function') {
+    // renamed/kscript.json says start, so start runs and main is left alone.
+    $run = @run_script('entry/renamed/start.kscript')
+    expect($run.output, equals: 'start ran')
+  }
+
+  test(name: 'kscript check never calls main unused') {
+    $problems = @check_script('entry/tools.kscript')
+    expect($problems, count: 0)
+  }
+
+  test(name: 'calling main from the top-level code is a warning') {
+    $problems = @check_script('../mistakes/sad-path/entry/main-called-at-top.kscript')
+    expect($problems->map(fn(problem) => $problem.code), equals: ['KS5019'])
+  }
+}
