@@ -28,8 +28,16 @@ namespace KScript
             // A project's kscript.json, KSCRIPT_USE or kscript version use can ask for another version of KScript:
             // that version's kscript runs the command instead.
             if (SwitchVersion(args) is int switched) return switched;
+            InstallStrictChecker();
             return commandLine.Run(args);
         }
+
+        /// <summary>
+        /// Strict scripts are held to the editor's type checks before they run. Its own method, so a compiled program
+        /// never loads KScript.Language.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void InstallStrictChecker() => KScript.Language.Analysis.StrictChecker.Install();
 
         /// <summary>
         /// Runs the command with another version of KScript when one is asked for. Its own method, so a compiled program,

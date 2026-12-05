@@ -114,6 +114,7 @@ namespace KScript.Runtime
 
                 ResolveImports(module);
                 CheckElement(module, root, isRoot: true);
+                CheckStrict(module);
                 if (module.Path != null) modulesByPath[module.Path] = module;
                 return module;
             }
@@ -121,6 +122,27 @@ namespace KScript.Runtime
             {
                 if (module.Path != null) loading.Remove(module.Path);
             }
+        }
+
+        /// <summary>
+        /// <c>strict</c> goes at the top of the script, before anything but imports. A strict script (it says so, or its
+        /// project does) doesn't run with a type error: it stops here, at the first one, before any of it runs.
+        /// </summary>
+        private static void CheckStrict(Module module)
+        {
+            foreach (MarkupElement e in module.Document.DescendantElements().Where(e => e.Name == StrictTypes.Element))
+            {
+                bool topLevel = e.Parent == module.Root;
+                bool first = topLevel && module.Root.ChildElements.TakeWhile(c => c != e).All(c => c.Name is "import" or StrictTypes.Element);
+                if (first) continue;
+                string message = module.IsCode
+                    ? "strict goes at the top of the file, before anything but imports."
+                    : "<strict /> goes at the top of <kscript>, before anything but <import>.";
+                throw Located(new KScriptException(message, ErrorTypes.Syntax), module, e.Span.Start);
+            }
+            IReadOnlyList<StrictProblem> problems = StrictTypes.Problems(module);
+            if (problems.Count > 0)
+                throw Located(new KScriptException(StrictTypes.Describe(problems), ErrorTypes.Type), module, problems[0].Offset);
         }
 
         /// <summary>Gives a module a package (and the packages it needs). With an alias, its commands are reached as <c>@alias.name</c>.</summary>

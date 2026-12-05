@@ -46,7 +46,7 @@ namespace KScript.Projects
     public static class SettingsSections
     {
         public static readonly SettingsSection Root = new("", "",
-            "$schema", "name", "kscript", "jit", "timezone", "standard", "packages", "extensions", "natives", "paths", "types", "serve", "http", "queue", "lint", "test", "config", "format", "agents", "make", "app", "library", "libraries");
+            "$schema", "name", "kscript", "jit", "timezone", "standard", "strict", "packages", "extensions", "natives", "paths", "types", "serve", "http", "queue", "lint", "test", "config", "format", "agents", "make", "app", "library", "libraries");
 
         public static readonly SettingsSection Agents = new("agents", "agents", "merge");
 
