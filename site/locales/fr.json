@@ -20,7 +20,8 @@
     "label": "Pied de page",
     "tagline": "Un langage lisible pour les scripts, les sites et les applications de bureau.",
     "getting_started": "Premiers pas",
-    "orimovo": "Fait partie d’Orimovo"
+    "orimovo": "Fait partie d’Orimovo",
+    "made_with": "Fait avec KScript"
   },
   "copy": {
     "label": "Copier",

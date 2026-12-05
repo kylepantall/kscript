@@ -20,7 +20,8 @@
     "label": "Pie de página",
     "tagline": "Un lenguaje legible para scripts, sitios web y apps de escritorio.",
     "getting_started": "Primeros pasos",
-    "orimovo": "Parte de Orimovo"
+    "orimovo": "Parte de Orimovo",
+    "made_with": "Hecho con KScript"
   },
   "copy": {
     "label": "Copiar",
