@@ -1500,6 +1500,7 @@ namespace KScript.Runtime
                     throw it.Fail(member, ctx, Interpreter.NullFieldMessage(name, Interpreter.SourceOf(member.Target, ctx)), ErrorTypes.Null);
                 }
                 it.GuardPrivate(t, name, method: false, env.Scope, member, ctx);
+                if (t is RefinedValue placed && Neighbours.IsName(name)) it.GuardNeighbour(placed, member, env.Scope, ctx);
                 if (t is EnumType words && !words.ContainsKey(name) && name.Length > 0)
                     throw it.Fail(member, ctx, EnumType.NoMember(words.Name, name, words.Keys.ToList()), ErrorTypes.Name);
                 return it.GetMember(t, name, member, ctx);
