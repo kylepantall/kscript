@@ -203,8 +203,8 @@ namespace KScript.Language.Analysis
 
         private Symbol ReferenceVariable(string name, TextSpan span, Scope scope, bool isWrite, bool mustBeMutable, int offset)
         {
-            Symbol symbol = scope.Lookup(name, offset);
-            if (symbol != null && symbol.Kind != SymbolKind.Function && symbol.Kind != SymbolKind.Import)
+            Symbol symbol = scope.LookupVariable(name, offset);
+            if (symbol != null)
             {
                 result.References.Add(new SymbolReference(symbol, span, false, isWrite));
                 if (mustBeMutable && symbol.IsConst)

@@ -773,6 +773,13 @@ namespace KScript.Runtime
                     return null;
                 }
 
+                case FunctionBlockNode block:
+                    // _ => { statements }: a match arm's block, whose return gives the arm's value.
+                    return Lambda.RunStatements(this, ctx.ToSource(block.Span.Start) is int at ? ctx.Module?.Document?.FunctionBlockAt(at) : null, scope, ctx.Module);
+
+                case ThrowNode thrown:
+                    throw Thrown(thrown, scope, ctx);
+
                 case AssignmentNode assignment:
                     throw Fail(assignment, ctx, $"Assignment isn't allowed here. Use == (or ===) to compare; assign with <let>, <set> or <do>.", ErrorTypes.Syntax);
 
@@ -780,6 +787,26 @@ namespace KScript.Runtime
                     throw Fail(node, ctx, "This expression has a syntax error.", ErrorTypes.Syntax);
             }
             throw Fail(node, ctx, $"Can't evaluate {node.GetType().Name}.");
+        }
+
+        /// <summary>
+        /// What <c>throw</c> written as a value throws (<c>_ =&gt; throw Validation "Unknown"</c>): the same error the
+        /// throw statement makes, pointing at the throw.
+        /// </summary>
+        private KScriptException Thrown(ThrowNode node, Scope scope, EvalContext ctx)
+        {
+            KScriptException Locate(KScriptException ex)
+            {
+                ex.Offset ??= ctx.ToSource(node.Span.Start);
+                ex.OffsetModule ??= ctx.Module;
+                return ex;
+            }
+            if (node.Value != null)
+            {
+                return CorePackage.ThrownValue(this, Evaluate(node.Value, scope, ctx), (message, type) => Fail(node.Value, ctx, message, type), Locate);
+            }
+            string message = node.Message == null ? null : Values.ToStr(Evaluate(node.Message, scope, ctx));
+            return CorePackage.NewError(this, scope, node.ErrorType, message, null, (words, type, _) => Fail(node, ctx, words, type), Locate);
         }
 
         /// <summary>Reading a field of null (<c>$user.name</c> when <c>$user</c> is null): the run and the check say this.</summary>
