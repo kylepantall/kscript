@@ -11,6 +11,8 @@
     <Product>KScript</Product>
     <Description>The kscript command line: make, ide, update and run.</Description>
     <NoWarn>$(NoWarn);IDE1006</NoWarn>
+    <!-- The JIT hand-over calls execve and kill through function pointers (Updates/ProcessHandover.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Only tagged release builds can promise a Git revision the Docker generator can fetch. -->

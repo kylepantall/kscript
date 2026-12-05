@@ -345,6 +345,20 @@ public sealed class ConfigTests : IDisposable
     }
 
     [Fact]
+    public void Kscript_json_says_whether_to_run_on_the_jit_runtime()
+    {
+        string file = Path.Combine(dir, "kscript.json");
+        Assert.Null(ProjectConfig.Parse("{}", file).Jit);
+        ProjectConfig on = ProjectConfig.Parse("{ \"jit\": true }", file);
+        Assert.Empty(on.Warnings);
+        Assert.True(on.Jit);
+        Assert.False(ProjectConfig.Parse("{ \"jit\": false }", file).Jit);
+        ProjectConfig wrong = ProjectConfig.Parse("{ \"jit\": \"yes\" }", file);
+        Assert.Equal("jit should be true or false.", Assert.Single(wrong.Warnings));
+        Assert.Null(wrong.Jit);
+    }
+
+    [Fact]
     public void Yaml_parses_types_and_writes_back()
     {
         string yaml = "a: 1\nb: 1.5e3\nc: 'text'\nd: \"2\"\ne: ~\nf: True\ng: no\nh: 0x1F\ni: .inf\nj: -.inf\nk: 1_000\nl: 007\nm: FALSE\nbase: &base\n  x: 1\n  y: 2\nmerged:\n  <<: *base\n  y: 3\nboth:\n  <<: [*base]\nlist:\n  - name: Ann\n    age: 3\n  - [1, 2]\n  - {}\n  - []\n";

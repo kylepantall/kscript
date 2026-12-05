@@ -538,9 +538,9 @@ namespace KScript.Compile
             if (target.Runtime == env.HostRuntime && env.CurrentBinary != null) return env.CurrentBinary;
 
             string version = env.Version;
-            string cached = Path.Combine(env.RuntimeCache, version, target.Runtime, BinaryName(target));
+            string cached = CachedPath(target);
             if (File.Exists(cached)) return cached;
-            if (env.DevelopmentBuild || !SelfUpdater.TryParseVersion(version, out Version parsed) || parsed == new Version(0, 0, 0) || version.Contains("-dev", StringComparison.Ordinal))
+            if (IsDevelopment(env))
                 throw new CompileException($"This kscript is a development build ({version}), so there's no release to get the {target.Name} kscript from. Use a release kscript, or pass --runtime with a kscript built for {target.Name}.");
 
             string asset = SelfUpdater.RuntimeAssetName(target.Runtime);
@@ -583,6 +583,17 @@ namespace KScript.Compile
             File.Move(staged, cached, overwrite: true);
             return cached;
         }
+
+        /// <summary>
+        /// True when this kscript has no release to download runtimes from: it was built from the repository, or its
+        /// version is 0.0.0, a -dev build or not a version at all.
+        /// </summary>
+        public static bool IsDevelopment(CompileEnvironment env) =>
+            env.DevelopmentBuild || !SelfUpdater.TryParseVersion(env.Version, out Version parsed) || parsed == new Version(0, 0, 0)
+            || env.Version.Contains("-dev", StringComparison.Ordinal);
+
+        /// <summary>Where the runtime for <paramref name="target"/> is kept once downloaded: ~/.kscript/runtimes/&lt;version&gt;/&lt;rid&gt;/kscript.</summary>
+        public string CachedPath(CompileCommand.Target target) => Path.Combine(env.RuntimeCache, env.Version, target.Runtime, BinaryName(target));
 
         private static string BinaryName(CompileCommand.Target target) => target.Windows ? "kscript.exe" : "kscript";
 
