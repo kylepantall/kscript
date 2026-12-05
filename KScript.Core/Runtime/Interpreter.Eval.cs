@@ -1943,6 +1943,9 @@ namespace KScript.Runtime
             {
                 if (refined.Type.TryFindMethod(name, out RefinedType declaringType, out MarkupElement declaration))
                     return Call(BindRefinedMethod(refined, declaringType, declaration), args, named, scope, ctx.Module);
+                // .group(1) inside a type with a pattern: what the pattern captured, rather than slicing the text.
+                if (name == PatternGroups.Method && PatternGroups.PatternOf(refined.Type) is RegexValue pattern)
+                    return PatternGroups.Call(refined, pattern, new CallContext(this, name, args, named, scope, ctx.Module, isMethod: true) { Target = refined });
                 target = refined.Value;
             }
             // extend date { fn api_date() => ... }: methods the script (its imports, its project) adds to the type come first.
