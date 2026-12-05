@@ -242,6 +242,29 @@ public class CompiledBlockTests
         @bad()
         """, null)]
     // A function with a body of statements changes a variable of the function that made it.
+    // An if's chain carried through elifs, a for's else and an elif left to the first tier, in a function called
+    // often enough to be compiled.
+    [InlineData("""
+        fn pick(n) {
+            $out = ''
+            for i in 0..$n {
+                if $i % 3 == 0 { $out = $out + 'a' } elif $i % 3 == 1 { $out = $out + 'b' } else { $out = $out + 'c' }
+                for k in 0..($i % 2) { $out = $out + 'x' }
+                else { $out = $out + 'e' }
+                for k in [] { $out = $out + 'y' }
+                else { $out = $out + 'n' }
+                if $i > 100 { $out = $out + 'z' }
+                elif @string_of($i) == '4' { $out = $out + 'f' }
+                elif $i == 5 { $out = $out + 'g' }
+                else { $out = $out + '.' }
+            }
+            return $out
+        }
+        fn string_of(v) { return "{ $v }" }
+        $last = ''
+        for r in 0..80 { $last = @pick(9) }
+        echo $last
+        """, "aen.bxn.cen.axn.benfcxngaen.bxn.cen.\n")]
     [InlineData("""
         fn apply(f) {
             @f()

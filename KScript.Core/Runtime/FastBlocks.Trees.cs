@@ -31,8 +31,6 @@ namespace KScript.Runtime
         private static readonly System.Reflection.PropertyInfo RangeStart = typeof(NumberRange).GetProperty(nameof(NumberRange.Start), Any);
         private static readonly System.Reflection.PropertyInfo RangeStep = typeof(NumberRange).GetProperty(nameof(NumberRange.Step), Any);
         private static readonly System.Reflection.PropertyInfo RangeCount = typeof(NumberRange).GetProperty(nameof(NumberRange.Count), Any);
-        private static readonly System.Reflection.PropertyInfo ChainHasValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.HasValue));
-        private static readonly System.Reflection.PropertyInfo ChainValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.Value));
 
         /// <summary>How often a region without a loop runs before it is compiled to a method.</summary>
         private const int TreeAfter = 64;
@@ -91,7 +89,10 @@ namespace KScript.Runtime
 
         private static readonly Expression NumberTag = Expression.Constant(Number, typeof(object));
         private static readonly Expression UnsetTag = Expression.Constant(Unset, typeof(object));
-        private static readonly Expression NoChain = Expression.Constant(null, typeof(bool?));
+        // The chain of an if, elif and else, which the first tier keeps as a bool?, is an int in the method: none, held
+        // or not. A bool? in the method is a struct made and read through its address, and kept in the method's frame.
+        private static readonly Expression NoChain = Expression.Constant(0), ChainHeld = Expression.Constant(1), ChainFailed = Expression.Constant(2);
+        private static readonly MethodInfo ChainOfMethod = typeof(FastBlocks).GetMethod(nameof(ChainOf), Any);
 
         /// <summary>A region that starts in the first tier and moves to a compiled method (see the class summary).</summary>
         private sealed class TieredBlock : Block
@@ -369,7 +370,11 @@ namespace KScript.Runtime
 
         private static Expression SiteOf(Site site) => Expression.Constant(site, typeof(object));
 
-        private static bool? RunStatement(object statement, Scope scope, Cell[] slots, bool? chain) => ((Statement)statement)(new Env(scope, slots), chain);
+        private static int RunStatement(object statement, Scope scope, Cell[] slots, int chain) => ChainIn(((Statement)statement)(new Env(scope, slots), ChainOf(chain)));
+
+        private static bool? ChainOf(int chain) => chain == 0 ? null : chain == 1;
+
+        private static int ChainIn(bool? chain) => chain == null ? 0 : chain.Value ? 1 : 2;
 
         private static object RunExpr(object expr, Scope scope, Cell[] slots) => ((Expr)expr)(new Env(scope, slots));
 
@@ -641,7 +646,7 @@ namespace KScript.Runtime
 
         private Expression TreeStatements(IEnumerable<MarkupElement> elements, Lex lex, Tree t)
         {
-            ParameterExpression chain = t.Local(typeof(bool?), "chain");
+            ParameterExpression chain = t.Local(typeof(int), "chain");
             var list = new List<Expression> { Expression.Assign(chain, NoChain) };
             foreach (MarkupElement e in elements) list.Add(TreeStatement(e, lex, chain, t));
             list.Add(Expression.Empty());
@@ -706,7 +711,7 @@ namespace KScript.Runtime
                 return Expression.Block(typeof(void),
                     Expression.Goto(reached),
                     Expression.Label(t.ResumeAt(e)),
-                    Expression.Assign(chain, Expression.Constant(false, typeof(bool?))),
+                    Expression.Assign(chain, ChainFailed),
                     Expression.Label(reached),
                     written);
             }
@@ -1107,8 +1112,8 @@ namespace KScript.Runtime
         // so a statement in it can be taken up from the nest's second copy.
         private static Expression Branch(Expression test, Expression body, ParameterExpression chain) =>
             Expression.IfThenElse(test,
-                Expression.Block(typeof(void), body, Expression.Assign(chain, Expression.Constant(true, typeof(bool?)))),
-                Expression.Assign(chain, Expression.Constant(false, typeof(bool?))));
+                Expression.Block(typeof(void), body, Expression.Assign(chain, ChainHeld)),
+                Expression.Assign(chain, ChainFailed));
 
         private Expression TreeElif(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
@@ -1116,16 +1121,16 @@ namespace KScript.Runtime
             Expression test = TreeTest(e, lex, t, code);
             if (test == null) return null;
             code.Add(Branch(test, TreeBody(e, lex, t), chain));
-            return Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
+            return Expression.IfThenElse(Expression.Equal(chain, NoChain),
                 Misplaced(e, lex, chain, t),
-                Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), Expression.Block(typeof(void), code)));
+                Expression.IfThen(Expression.Equal(chain, ChainFailed), Expression.Block(typeof(void), code)));
         }
 
         private Expression TreeElse(MarkupElement e, Lex lex, ParameterExpression chain, Tree t) =>
-            Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
+            Expression.IfThenElse(Expression.Equal(chain, NoChain),
                 Misplaced(e, lex, chain, t),
                 Expression.Block(typeof(void),
-                    Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), TreeBody(e, lex, t)),
+                    Expression.IfThen(Expression.Equal(chain, ChainFailed), TreeBody(e, lex, t)),
                     Expression.Assign(chain, NoChain)));
 
         // An elif or else with no if before it: the interpreter's error.
@@ -1256,7 +1261,7 @@ namespace KScript.Runtime
             Expression walked(Expression source) => Expression.Block(typeof(void),
                 t.Leaving(),
                 Expression.Assign(items, Expression.Call(self, LoopItemsMethod, Expression.Constant(e), Expression.Constant(def),
-                    Expression.Constant(lex), t.Env, chain, source, keys)),
+                    Expression.Constant(lex), t.Env, Expression.Call(ChainOfMethod, chain), source, keys)),
                 t.Called(),
                 Expression.Assign(range, Expression.TypeAs(items, typeof(NumberRange))),
                 Expression.IfThenElse(Expression.NotEqual(range, Expression.Constant(null, typeof(NumberRange))),
@@ -1347,7 +1352,7 @@ namespace KScript.Runtime
                 Expression.Label(cont),
                 Expression.PreIncrementAssign(i)), brk));
             if (nest != null) code.AddRange(SecondCopy(nest, lex, t));
-            code.Add(Expression.Assign(chain, Expression.Convert(Expression.GreaterThan(count, Expression.Constant(0)), typeof(bool?))));
+            code.Add(Expression.Assign(chain, Expression.Condition(Expression.GreaterThan(count, Expression.Constant(0)), ChainHeld, ChainFailed)));
             // The loop's own locals are the block's, not the statement's: a loop inside this one must not reuse them.
             return Expression.Block(typeof(void), code);
         }
