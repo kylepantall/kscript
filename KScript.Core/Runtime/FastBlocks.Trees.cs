@@ -31,8 +31,6 @@ namespace KScript.Runtime
         private static readonly System.Reflection.PropertyInfo RangeStart = typeof(NumberRange).GetProperty(nameof(NumberRange.Start), Any);
         private static readonly System.Reflection.PropertyInfo RangeStep = typeof(NumberRange).GetProperty(nameof(NumberRange.Step), Any);
         private static readonly System.Reflection.PropertyInfo RangeCount = typeof(NumberRange).GetProperty(nameof(NumberRange.Count), Any);
-        private static readonly System.Reflection.PropertyInfo ChainHasValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.HasValue));
-        private static readonly System.Reflection.PropertyInfo ChainValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.Value));
 
         /// <summary>How often a region without a loop runs before it is compiled to a method.</summary>
         private const int TreeAfter = 64;
@@ -40,28 +38,33 @@ namespace KScript.Runtime
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
         private static readonly MethodInfo StepCheckMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.StepCheck), Any);
+        private static readonly MethodInfo StepDueMethod = typeof(FastBlocks).GetMethod(nameof(StepDue), Any);
         private static readonly FieldInfo StepsField = typeof(Interpreter).GetField(nameof(Interpreter.steps), Any);
         private static readonly FieldInfo StepStopField = typeof(Interpreter).GetField(nameof(Interpreter.stepStop), Any);
         private static readonly MethodInfo TruthyMethod = typeof(Values).GetMethod(nameof(Values.Truthy), Any);
         private static readonly MethodInfo BoxNumber = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(double) });
+        private static readonly MethodInfo BoxDualMethod = typeof(FastBlocks).GetMethod(nameof(BoxDual), Any);
         private static readonly MethodInfo BoxBool = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(bool) });
         private static readonly MethodInfo AbsMethod = typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(double) });
         private static readonly MethodInfo FloorMethod = typeof(Math).GetMethod(nameof(Math.Floor), new[] { typeof(double) });
-        private static readonly MethodInfo ReadIndexMethod = typeof(FastBlocks).GetMethod(nameof(ReadIndex), Any);
-        private static readonly MethodInfo BinarySlowMethod = typeof(FastBlocks).GetMethod(nameof(BinarySlow), Any);
-        private static readonly MethodInfo NegateSlowMethod = typeof(FastBlocks).GetMethod(nameof(NegateSlow), Any);
-        private static readonly MethodInfo CombinedMethod = typeof(FastBlocks).GetMethod(nameof(Combined), Any);
-        private static readonly MethodInfo AssignOutsideMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutside), Any);
-        private static readonly MethodInfo AssignOutsideOrDeclareMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclare), Any);
-        private static readonly MethodInfo AssignThroughMethod = typeof(FastBlocks).GetMethod(nameof(AssignThrough), Any);
-        private static readonly MethodInfo SetItemSlowMethod = typeof(FastBlocks).GetMethod(nameof(SetItemSlow), Any);
+        private static readonly MethodInfo ReadIndexAtMethod = typeof(FastBlocks).GetMethod(nameof(ReadIndexAt), Any);
+        private static readonly MethodInfo BinaryAtMethod = typeof(FastBlocks).GetMethod(nameof(BinaryAt), Any);
+        private static readonly MethodInfo NegateAtMethod = typeof(FastBlocks).GetMethod(nameof(NegateAt), Any);
+        private static readonly MethodInfo CombinedAtMethod = typeof(FastBlocks).GetMethod(nameof(CombinedAt), Any);
+        private static readonly MethodInfo AssignOutsideAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideAt), Any);
+        private static readonly MethodInfo AssignOutsideOrDeclareAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclareAt), Any);
+        private static readonly MethodInfo AssignThroughAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignThroughAt), Any);
+        private static readonly MethodInfo SetItemAtMethod = typeof(FastBlocks).GetMethod(nameof(SetItemAt), Any);
+        private static readonly MethodInfo RunStatementMethod = typeof(FastBlocks).GetMethod(nameof(RunStatement), Any);
+        private static readonly MethodInfo RunExprMethod = typeof(FastBlocks).GetMethod(nameof(RunExpr), Any);
+        private static readonly MethodInfo RunAssignMethod = typeof(FastBlocks).GetMethod(nameof(RunAssign), Any);
+        private static readonly MethodInfo ScopeHasMethod = typeof(FastBlocks).GetMethod(nameof(ScopeHas), Any);
         private static readonly MethodInfo LoopItemsMethod = typeof(FastBlocks).GetMethod(nameof(LoopItems), Any);
         private static readonly MethodInfo LoopRangeMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.LoopRange), Any);
         private static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
         private static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
         private static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
-        private static readonly MethodInfo ReadOwnMethod = typeof(FastBlocks).GetMethod(nameof(ReadOwn), Any);
-        private static readonly MethodInfo OuterOwnMethod = typeof(FastBlocks).GetMethod(nameof(OuterOwn), Any);
+        private static readonly MethodInfo ReadOuterMethod = typeof(FastBlocks).GetMethod(nameof(ReadOuter), Any);
         private static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
         private static readonly MethodInfo ItemMethod = typeof(IReadOnlyList<object>).GetProperty("Item").GetMethod;
         private static readonly PropertyInfo CountProperty = typeof(IReadOnlyCollection<object>).GetProperty("Count");
@@ -72,18 +75,24 @@ namespace KScript.Runtime
         private static readonly MethodInfo CoreMethodMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.CoreMethod), Any);
         private static readonly MethodInfo MethodSlowMethod = typeof(FastBlocks).GetMethod(nameof(MethodSlow), Any);
         private static readonly MethodInfo NewArgsMethod = typeof(FastBlocks).GetMethod(nameof(NewArgs), Any);
-        private static readonly MethodInfo MemberSlowMethod = typeof(FastBlocks).GetMethod(nameof(MemberSlow), Any);
+        private static readonly MethodInfo MemberAtMethod = typeof(FastBlocks).GetMethod(nameof(MemberAt), Any);
         private static readonly MethodInfo MapTryGet = typeof(Dictionary<string, object>).GetMethod(nameof(Dictionary<string, object>.TryGetValue));
         private static readonly PropertyInfo MapItem = typeof(Dictionary<string, object>).GetProperty("Item");
         private static readonly MethodInfo IsConstMethod = typeof(FastBlocks).GetMethod(nameof(IsConst), Any);
         private static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
+        private static readonly FieldInfo OuterValueValue = typeof(OuterValue).GetField(nameof(OuterValue.Value));
+        private static readonly FieldInfo OuterValueOwn = typeof(OuterValue).GetField(nameof(OuterValue.Own));
+        private static readonly FieldInfo EnvScopeField = typeof(Env).GetField(nameof(Env.Scope));
         private static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
         private static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
         private static readonly FieldInfo CellD = typeof(Cell).GetField(nameof(Cell.D));
 
         private static readonly Expression NumberTag = Expression.Constant(Number, typeof(object));
         private static readonly Expression UnsetTag = Expression.Constant(Unset, typeof(object));
-        private static readonly Expression NoChain = Expression.Constant(null, typeof(bool?));
+        // The chain of an if, elif and else, which the first tier keeps as a bool?, is an int in the method: none, held
+        // or not. A bool? in the method is a struct made and read through its address, and kept in the method's frame.
+        private static readonly Expression NoChain = Expression.Constant(0), ChainHeld = Expression.Constant(1), ChainFailed = Expression.Constant(2);
+        private static readonly MethodInfo ChainOfMethod = typeof(FastBlocks).GetMethod(nameof(ChainOf), Any);
 
         /// <summary>A region that starts in the first tier and moves to a compiled method (see the class summary).</summary>
         private sealed class TieredBlock : Block
@@ -179,6 +188,9 @@ namespace KScript.Runtime
         {
             public readonly ParameterExpression Env = Expression.Parameter(typeof(Env), "env");
             public readonly ParameterExpression Slots = Expression.Variable(typeof(Cell[]), "slots");
+            // The env's scope. Calls out of the method are given the env in its parts, scope and slots: an env passed
+            // whole is copied for each call, and each copy takes a place in the method's frame that is cleared on entry.
+            public readonly ParameterExpression InScope = Expression.Variable(typeof(Scope), "scope");
             // The statement running, for the place of an error that isn't placed yet.
             public readonly ParameterExpression At = Expression.Variable(typeof(int), "at");
             // Counts the calls out of the method that could have run any code at all, so what was read before one
@@ -259,14 +271,24 @@ namespace KScript.Runtime
             /// <summary>After a call out of the method that could have run any code.</summary>
             public Expression Called() => Expression.Block(typeof(void), Expression.PreIncrementAssign(Calls), Back());
 
-            /// <summary>As Interpreter.Step.</summary>
+            /// <summary>As Interpreter.Step; the check that is due now and then is out of the method (see StepDue).</summary>
             public Expression Step() => Expression.IfThen(
                 Expression.GreaterThanOrEqual(Expression.PreIncrementAssign(Counted), Budget),
                 Expression.Block(typeof(void),
-                    Leaving(),
-                    Expression.IfThen(Expression.GreaterThanOrEqual(Steps, Expression.Field(Interpreter, StepStopField)),
-                        Expression.Call(Interpreter, StepCheckMethod)),
-                    Back()));
+                    Expression.Assign(Budget, Expression.Call(StepDueMethod, Interpreter, Counted)),
+                    Expression.Assign(Counted, Expression.Constant(0L))));
+        }
+
+        /// <summary>
+        /// A step check the method's count came due for: the steps it counted are brought to the interpreter, which checks
+        /// them if they reach its stop, and the steps left before the next check are given back. Leaving, the check
+        /// and Back, written out of the method.
+        /// </summary>
+        private static long StepDue(Interpreter it, long counted)
+        {
+            it.steps += counted;
+            if (it.steps >= it.stepStop) it.StepCheck();
+            return it.stepStop - it.steps;
         }
 
         /// <summary>The region compiled to one method, or null when it can't be.</summary>
@@ -288,6 +310,7 @@ namespace KScript.Runtime
             var all = new List<Expression>
             {
                 Expression.Assign(t.Slots, Expression.Field(t.Env, SlotsField)),
+                Expression.Assign(t.InScope, Expression.Field(t.Env, EnvScopeField)),
                 Expression.Assign(t.Calls, Expression.Constant(0)),
                 Expression.Assign(t.Counted, Expression.Constant(0L)),
                 t.Back(),
@@ -298,7 +321,7 @@ namespace KScript.Runtime
                 Expression.Catch(error, Expression.Throw(Expression.Call(Expression.Constant(this), StatementErrorMethod, error,
                     Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))))));
             all.Add(Expression.Label(t.Exit, Expression.Constant(null, typeof(ControlSignal))));
-            Expression method = Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
+            Expression method = Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.InScope, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
             return Expression.Lambda<Func<Env, ControlSignal>>(method, t.Env).Compile();
         }
 
@@ -323,6 +346,96 @@ namespace KScript.Runtime
             }
             return ex;
         }
+
+        #region Calls out
+
+        /// <summary>
+        /// What a call out of the method needs to know of the place it was written for, given to it as one object.
+        /// Each object the method passes is a constant it loads, and one typed as anything but object is checked as
+        /// it is loaded; the site is one load and no check.
+        /// </summary>
+        private sealed class Site
+        {
+            public ExprNode Node;
+            public EvalContext Ctx;
+            public Lex Lex;
+            // The operator of x op= v; the declared type of the items of $x[k] = v.
+            public string Text;
+            public ExprNode Target;
+            public Expr Through, Key;
+            public bool Local;
+            public CallSite Call;
+            public CallCache Cache;
+        }
+
+        private static Expression SiteOf(Site site) => Expression.Constant(site, typeof(object));
+
+        private static int RunStatement(object statement, Scope scope, Cell[] slots, int chain) => ChainIn(((Statement)statement)(new Env(scope, slots), ChainOf(chain)));
+
+        private static bool? ChainOf(int chain) => chain == 0 ? null : chain == 1;
+
+        private static int ChainIn(bool? chain) => chain == null ? 0 : chain.Value ? 1 : 2;
+
+        private static object RunExpr(object expr, Scope scope, Cell[] slots) => ((Expr)expr)(new Env(scope, slots));
+
+        private static void RunAssign(object assign, Scope scope, Cell[] slots) => ((Action<Env>)assign)(new Env(scope, slots));
+
+        private object BinaryAt(object a, object b, object site)
+        {
+            var at = (Site)site;
+            var bin = (BinaryNode)at.Node;
+            return BinarySlow(bin.Operator, a, b, bin, at.Ctx);
+        }
+
+        private object CombinedAt(object current, object v, object site)
+        {
+            var at = (Site)site;
+            return Combined(current, v, at.Text, (AssignmentNode)at.Node, at.Ctx);
+        }
+
+        private bool AssignOutsideOrDeclareAt(Scope scope, Cell[] slots, object v, object site)
+        {
+            var at = (Site)site;
+            return AssignOutsideOrDeclare(new Env(scope, slots), v, (AssignmentNode)at.Node, at.Ctx, at.Lex, true, at.Text);
+        }
+
+        private void AssignOutsideAt(Scope scope, Cell[] slots, object v, object site)
+        {
+            var at = (Site)site;
+            AssignOutside(new Env(scope, slots), v, (AssignmentNode)at.Node, at.Ctx, at.Lex, false, -1, at.Text);
+        }
+
+        private void AssignThroughAt(Scope scope, Cell[] slots, object v, object site)
+        {
+            var at = (Site)site;
+            AssignThrough(new Env(scope, slots), v, (AssignmentNode)at.Node, at.Target, at.Through, at.Key, at.Local, at.Text, at.Ctx, at.Lex);
+        }
+
+        private void SetItemAt(Scope scope, Cell[] slots, object v, object container, object key, object site)
+        {
+            var at = (Site)site;
+            SetItemSlow(new Env(scope, slots), v, (AssignmentNode)at.Node, (IndexNode)at.Target, container, key, at.Ctx, at.Text);
+        }
+
+        private object ReadIndexAt(object target, object key, object site, Scope scope, Cell[] slots)
+        {
+            var at = (Site)site;
+            return ReadIndex(target, key, (IndexNode)at.Node, at.Ctx, new Env(scope, slots));
+        }
+
+        private object MemberAt(object target, object site, Scope scope, Cell[] slots)
+        {
+            var at = (Site)site;
+            return MemberSlow(target, new Env(scope, slots), (MemberNode)at.Node, at.Ctx);
+        }
+
+        private object NegateAt(object value, object site)
+        {
+            var at = (Site)site;
+            return NegateSlow(value, (UnaryNode)at.Node, at.Ctx);
+        }
+
+        #endregion
 
         #region Values
 
@@ -365,6 +478,14 @@ namespace KScript.Runtime
             Kind.Flag => Expression.Call(BoxBool, v.N),
             _ => v.N == null ? v.O : Expression.Condition(v.NumberTest, Expression.Call(BoxNumber, v.N), v.O),
         };
+
+        /// <summary>
+        /// A value boxed for the call of a slow path: a <see cref="Kind.Dual"/> is boxed by <see cref="BoxDual"/>, out of
+        /// the method, which keeps the method small.
+        /// </summary>
+        private static Expression ColdBoxed(Val v) => v.Kind == Kind.Dual && v.N != null ? Expression.Call(BoxDualMethod, v.O, v.N) : Boxed(v);
+
+        private static object BoxDual(object o, double d) => ReferenceEquals(o, Number) ? Boxes.Of(d) : o;
 
         /// <summary>An object taken as a value: a boxed number becomes the number.</summary>
         private static Val Taken(Expression value, List<Expression> code, Tree t)
@@ -467,6 +588,8 @@ namespace KScript.Runtime
 
         private static bool OuterHas(Env env, string name) => env.Scope.Has(name);
 
+        private static bool ScopeHas(Scope scope, string name) => scope.Has(name);
+
         /// <summary>Where a variable of the scope outside was found among that scope's own, last time.</summary>
         private sealed class ReadHint
         {
@@ -483,13 +606,47 @@ namespace KScript.Runtime
 
         private static bool OuterOwn(Env env, string name) => env.Scope.HasOwnPlain(name);
 
+        /// <summary>A read of a variable of the scope outside (see TreeVariable).</summary>
+        private sealed class OuterRead
+        {
+            public string Name;
+            public readonly ReadHint Hint = new ReadHint();
+            public Expr Read;
+        }
+
+        /// <summary>
+        /// A variable of the scope outside, read again: found among the scope's own plain variables it is what the read
+        /// gives, with no step counted. <see cref="OuterValue.Own"/> is <paramref name="own"/> once it is known whether
+        /// the variable is one of those, which may then be kept (1), or not (2), and 0 until then. The env comes in
+        /// parts and the site as an object, which spares the method a copy of the env and a check of the site's type.
+        /// </summary>
+        private static OuterValue ReadOuter(Scope scope, Cell[] slots, object site, int own)
+        {
+            var env = new Env(scope, slots);
+            var read = (OuterRead)site;
+            if (ReadOwn(env, read.Name, read.Hint, out object value))
+            {
+                if (own == 0) own = 1;
+            }
+            else value = read.Read(env);
+            if (own == 0) own = OuterOwn(env, read.Name) ? 1 : 2;
+            return new OuterValue { Value = value, Own = own };
+        }
+
+        /// <summary>What <see cref="ReadOuter"/> gives back.</summary>
+        private struct OuterValue
+        {
+            public object Value;
+            public int Own;
+        }
+
         #endregion
 
         #region Statements
 
         private Expression TreeStatements(IEnumerable<MarkupElement> elements, Lex lex, Tree t)
         {
-            ParameterExpression chain = t.Local(typeof(bool?), "chain");
+            ParameterExpression chain = t.Local(typeof(int), "chain");
             var list = new List<Expression> { Expression.Assign(chain, NoChain) };
             foreach (MarkupElement e in elements) list.Add(TreeStatement(e, lex, chain, t));
             list.Add(Expression.Empty());
@@ -554,7 +711,7 @@ namespace KScript.Runtime
                 return Expression.Block(typeof(void),
                     Expression.Goto(reached),
                     Expression.Label(t.ResumeAt(e)),
-                    Expression.Assign(chain, Expression.Constant(false, typeof(bool?))),
+                    Expression.Assign(chain, ChainFailed),
                     Expression.Label(reached),
                     written);
             }
@@ -567,7 +724,7 @@ namespace KScript.Runtime
             return Expression.Block(typeof(void),
                 Mark(e, t),
                 t.Leaving(),
-                Expression.Assign(chain, Expression.Invoke(Expression.Constant(compiled), t.Env, chain)),
+                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(compiled, typeof(object)), t.InScope, t.Slots, chain)),
                 Reload(lex, t),
                 t.Called(),
                 TakePending(t));
@@ -653,7 +810,8 @@ namespace KScript.Runtime
                     return;
                 }
                 LabelTarget done = Expression.Label("assigned"), outside = Expression.Label("outside");
-                Expression boxed = Boxed(value);
+                Expression boxed = ColdBoxed(value);
+                Expression site = SiteOf(new Site { Node = node, Ctx = ctx, Lex = lex, Text = binary });
                 foreach (int c in lex.Candidates(name))
                 {
                     var set = new List<Expression>();
@@ -663,7 +821,7 @@ namespace KScript.Runtime
                     {
                         set.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
                             Expression.Block(typeof(void),
-                                Expression.IfThen(Expression.Call(OuterHasMethod, t.Env, Expression.Constant(name)),
+                                Expression.IfThen(Expression.Call(ScopeHasMethod, t.InScope, Expression.Constant(name)),
                                     Expression.Block(typeof(void), Unset_(t, c), Expression.Goto(outside))),
                                 Expression.Assign(seen, t.Calls))));
                     }
@@ -672,8 +830,7 @@ namespace KScript.Runtime
                     {
                         Val current = Val.Dual(t.O[c], t.D[c]);
                         Val combined = Arithmetic(binary, current, value,
-                            () => Expression.Call(self, CombinedMethod, Boxed(current), boxed, Expression.Constant(binary, typeof(string)),
-                                Expression.Constant(node), Expression.Constant(ctx)), set, t);
+                            () => Expression.Call(self, CombinedAtMethod, ColdBoxed(current), boxed, site), set, t);
                         set.Add(Store(t, c, combined));
                     }
                     set.Add(Expression.Goto(done));
@@ -686,15 +843,13 @@ namespace KScript.Runtime
                     var declared = new List<Expression> { Store(t, own, value) };
                     if (t.Kept.TryGetValue(own, out ParameterExpression seen)) declared.Add(Expression.Assign(seen, t.Calls));
                     code.Add(Expression.IfThenElse(
-                        Expression.Call(self, AssignOutsideOrDeclareMethod, t.Env, boxed, Expression.Constant(node), Expression.Constant(ctx),
-                            Expression.Constant(lex), Expression.Constant(true), Expression.Constant(binary, typeof(string))),
+                        Expression.Call(self, AssignOutsideOrDeclareAtMethod, t.InScope, t.Slots, boxed, site),
                         Expression.Block(typeof(void), declared),
                         t.Called()));
                 }
                 else
                 {
-                    code.Add(Expression.Call(self, AssignOutsideMethod, t.Env, boxed, Expression.Constant(node), Expression.Constant(ctx),
-                        Expression.Constant(lex), Expression.Constant(false), Expression.Constant(-1), Expression.Constant(binary, typeof(string))));
+                    code.Add(Expression.Call(self, AssignOutsideAtMethod, t.InScope, t.Slots, boxed, site));
                     code.Add(t.Called());
                 }
                 code.Add(Expression.Label(done));
@@ -723,14 +878,15 @@ namespace KScript.Runtime
                 {
                     LabelTarget done = Expression.Label("set");
                     ParameterExpression constant = t.Temp(typeof(bool));
-                    code.Add(Expression.Assign(constant, Expression.Call(IsConstMethod, t.Env, Expression.Constant(string.Intern(node.Name)))));
+                    code.Add(Expression.Assign(constant, Expression.Call(IsConstMethod, t.InScope, Expression.Constant(string.Intern(node.Name)))));
                     var slowly = new List<Expression>();
                     Expr through0 = Compile(Interpreter.AssignedThrough(outside.Target), ctx, lex);
                     Expr key0 = Compile(outside.Index, ctx, lex);
                     slowly.Add(t.Leaving());
-                    slowly.Add(Expression.Call(self, AssignThroughMethod, t.Env, Boxed(value), Expression.Constant(node),
-                        Expression.Constant(target, typeof(ExprNode)), Expression.Constant(through0, typeof(Expr)), Expression.Constant(key0, typeof(Expr)),
-                        Expression.Constant(false), Expression.Constant(typedItems, typeof(string)), Expression.Constant(ctx), Expression.Constant(lex)));
+                    slowly.Add(Expression.Call(self, AssignThroughAtMethod, t.InScope, t.Slots, ColdBoxed(value), SiteOf(new Site
+                    {
+                        Node = node, Target = target, Through = through0, Key = key0, Local = false, Text = typedItems, Ctx = ctx, Lex = lex,
+                    })));
                     slowly.Add(t.Called());
                     slowly.Add(Expression.Goto(done));
                     code.Add(Expression.IfThen(constant, Expression.Block(typeof(void), slowly)));
@@ -744,9 +900,10 @@ namespace KScript.Runtime
                 Expr through = Compile(Interpreter.AssignedThrough(target is IndexNode ix ? ix.Target : ((MemberNode)target).Target), ctx, lex);
                 Expr keyOf = target is IndexNode keyed ? Compile(keyed.Index, ctx, lex) : null;
                 code.Add(t.Leaving());
-                code.Add(Expression.Call(self, AssignThroughMethod, t.Env, Boxed(value), Expression.Constant(node),
-                    Expression.Constant(target, typeof(ExprNode)), Expression.Constant(through, typeof(Expr)), Expression.Constant(keyOf, typeof(Expr)),
-                    Expression.Constant(local), Expression.Constant(typedItems, typeof(string)), Expression.Constant(ctx), Expression.Constant(lex)));
+                code.Add(Expression.Call(self, AssignThroughAtMethod, t.InScope, t.Slots, ColdBoxed(value), SiteOf(new Site
+                {
+                    Node = node, Target = target, Through = through, Key = keyOf, Local = local, Text = typedItems, Ctx = ctx, Lex = lex,
+                })));
                 code.Add(t.Called());
                 return;
             }
@@ -754,7 +911,7 @@ namespace KScript.Runtime
             // Anything else, as the first tier does it.
             Action<Env> assign = Assignment(node, ctx, lex, declare, declareNew);
             code.Add(t.Leaving());
-            code.Add(Expression.Invoke(Expression.Constant(assign), t.Env));
+            code.Add(Expression.Call(RunAssignMethod, Expression.Constant(assign, typeof(object)), t.InScope, t.Slots));
             code.Add(Reload(lex, t));
             code.Add(t.Called());
         }
@@ -766,6 +923,14 @@ namespace KScript.Runtime
         private void SetItem(AssignmentNode node, IndexNode index, Val value, Val container, Val key, string typedItems, EvalContext ctx, Tree t, List<Expression> code)
         {
             LabelTarget slow = Expression.Label("slow"), done = Expression.Label("set");
+            // Every way through sets the value once, boxed here once.
+            Expression boxed = Boxed(value);
+            if (boxed is not ParameterExpression and not ConstantExpression)
+            {
+                ParameterExpression box = t.Temp(typeof(object));
+                code.Add(Expression.Assign(box, boxed));
+                boxed = box;
+            }
             // A map's key: SetIndex guards a record's private fields and lets a record check the value, and a plain map has neither.
             if (container.Kind == Kind.Dual && key.Kind == Kind.Dual && key.IsNumber != true)
             {
@@ -773,7 +938,7 @@ namespace KScript.Runtime
                 code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(Dictionary<string, object>))), Expression.Goto(notMap)));
                 code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
                 code.Add(Expression.Assign(Expression.Property(Expression.Convert(container.O, typeof(Dictionary<string, object>)), MapItem,
-                    Expression.Convert(key.O, typeof(string))), Boxed(value)));
+                    Expression.Convert(key.O, typeof(string))), boxed));
                 code.Add(Expression.Goto(done));
                 code.Add(Expression.Label(notMap));
             }
@@ -789,19 +954,19 @@ namespace KScript.Runtime
                 code.Add(Expression.Assign(n, Expression.Property(list, ListCount)));
                 code.Add(Expression.IfThen(
                     Expression.LessThan(Expression.Convert(i, typeof(uint)), Expression.Convert(n, typeof(uint))),
-                    Expression.Block(typeof(void), Expression.Assign(Expression.Property(list, ListItem, i), Boxed(value)), Expression.Goto(done))));
+                    Expression.Block(typeof(void), Expression.Assign(Expression.Property(list, ListItem, i), boxed), Expression.Goto(done))));
                 code.Add(Expression.IfThen(Expression.Equal(i, n),
-                    Expression.Block(typeof(void), Expression.Call(list, ListAdd, Boxed(value)), Expression.Goto(done))));
+                    Expression.Block(typeof(void), Expression.Call(list, ListAdd, boxed), Expression.Goto(done))));
             }
             code.Add(Expression.Label(slow));
             code.Add(t.Leaving());
-            code.Add(Expression.Call(Expression.Constant(this), SetItemSlowMethod, t.Env, Boxed(value), Expression.Constant(node), Expression.Constant(index),
-                Boxed(container), Boxed(key), Expression.Constant(ctx), Expression.Constant(typedItems, typeof(string))));
+            code.Add(Expression.Call(Expression.Constant(this), SetItemAtMethod, t.InScope, t.Slots, boxed, ColdBoxed(container), ColdBoxed(key),
+                SiteOf(new Site { Node = node, Target = index, Ctx = ctx, Text = typedItems })));
             code.Add(t.Called());
             code.Add(Expression.Label(done));
         }
 
-        private static bool IsConst(Env env, string name) => env.Scope.IsConst(name);
+        private static bool IsConst(Scope scope, string name) => scope.IsConst(name);
 
         /// <summary>$x[k] = v with x and k worked out, for what the method doesn't set itself.</summary>
         private void SetItemSlow(Env env, object v, AssignmentNode node, IndexNode target, object container, object key, EvalContext ctx, string typedItems)
@@ -947,8 +1112,8 @@ namespace KScript.Runtime
         // so a statement in it can be taken up from the nest's second copy.
         private static Expression Branch(Expression test, Expression body, ParameterExpression chain) =>
             Expression.IfThenElse(test,
-                Expression.Block(typeof(void), body, Expression.Assign(chain, Expression.Constant(true, typeof(bool?)))),
-                Expression.Assign(chain, Expression.Constant(false, typeof(bool?))));
+                Expression.Block(typeof(void), body, Expression.Assign(chain, ChainHeld)),
+                Expression.Assign(chain, ChainFailed));
 
         private Expression TreeElif(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
@@ -956,16 +1121,16 @@ namespace KScript.Runtime
             Expression test = TreeTest(e, lex, t, code);
             if (test == null) return null;
             code.Add(Branch(test, TreeBody(e, lex, t), chain));
-            return Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
+            return Expression.IfThenElse(Expression.Equal(chain, NoChain),
                 Misplaced(e, lex, chain, t),
-                Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), Expression.Block(typeof(void), code)));
+                Expression.IfThen(Expression.Equal(chain, ChainFailed), Expression.Block(typeof(void), code)));
         }
 
         private Expression TreeElse(MarkupElement e, Lex lex, ParameterExpression chain, Tree t) =>
-            Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
+            Expression.IfThenElse(Expression.Equal(chain, NoChain),
                 Misplaced(e, lex, chain, t),
                 Expression.Block(typeof(void),
-                    Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), TreeBody(e, lex, t)),
+                    Expression.IfThen(Expression.Equal(chain, ChainFailed), TreeBody(e, lex, t)),
                     Expression.Assign(chain, NoChain)));
 
         // An elif or else with no if before it: the interpreter's error.
@@ -973,7 +1138,8 @@ namespace KScript.Runtime
         {
             Statement misplaced = Interpreted(e, lex);
             return Expression.Block(typeof(void), t.Leaving(),
-                Expression.Assign(chain, Expression.Invoke(Expression.Constant(misplaced), t.Env, chain)), t.Back(), TakePending(t));
+                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(misplaced, typeof(object)), t.InScope, t.Slots, chain)),
+                t.Back(), TakePending(t));
         }
 
         /// <summary>
@@ -1095,7 +1261,7 @@ namespace KScript.Runtime
             Expression walked(Expression source) => Expression.Block(typeof(void),
                 t.Leaving(),
                 Expression.Assign(items, Expression.Call(self, LoopItemsMethod, Expression.Constant(e), Expression.Constant(def),
-                    Expression.Constant(lex), t.Env, chain, source, keys)),
+                    Expression.Constant(lex), t.Env, Expression.Call(ChainOfMethod, chain), source, keys)),
                 t.Called(),
                 Expression.Assign(range, Expression.TypeAs(items, typeof(NumberRange))),
                 Expression.IfThenElse(Expression.NotEqual(range, Expression.Constant(null, typeof(NumberRange))),
@@ -1114,8 +1280,8 @@ namespace KScript.Runtime
                 var ctx = new EvalContext(module, source.Value);
                 Val start = TreeExpr(numbers.Start, ctx, lex, t, code), end = TreeExpr(numbers.End, ctx, lex, t, code);
                 Val step = numbers.Step != null ? TreeExpr(numbers.Step, ctx, lex, t, code) : default;
-                Expression slow = walked(Expression.Call(Expression.Constant(it), LoopRangeMethod, Expression.Constant(numbers), Boxed(start), Boxed(end),
-                    numbers.Step != null ? Boxed(step) : Expression.Constant(null), Expression.Constant(ctx)));
+                Expression slow = walked(Expression.Call(Expression.Constant(it), LoopRangeMethod, Expression.Constant(numbers), ColdBoxed(start), ColdBoxed(end),
+                    numbers.Step != null ? ColdBoxed(step) : Expression.Constant(null), Expression.Constant(ctx)));
                 Expression plain = null;
                 foreach (Val v in numbers.Step != null ? new[] { start, end, step } : new[] { start, end })
                 {
@@ -1139,9 +1305,18 @@ namespace KScript.Runtime
                 Expr sourceOf = LoopSource(e, lex);
                 ParameterExpression walk = t.Temp(typeof(object), "walk");
                 code.Add(t.Leaving());
-                code.Add(Expression.Assign(walk, Expression.Invoke(Expression.Constant(sourceOf), t.Env)));
+                code.Add(Expression.Assign(walk, Expression.Call(RunExprMethod, Expression.Constant(sourceOf, typeof(object)), t.InScope, t.Slots)));
                 if (!Pure(it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root)) code.Add(Reload(lex, t));
-                code.Add(walked(walk));
+                // A list is copied here: the loop walks it as it was, whatever the body then does to it.
+                ParameterExpression copy = t.Temp(typeof(object[]), "copy");
+                code.Add(Expression.IfThenElse(Expression.TypeEqual(walk, typeof(List<object>)),
+                    Expression.Block(typeof(void),
+                        Expression.Assign(copy, Expression.Call(Expression.Convert(walk, typeof(List<object>)), ListToArray)),
+                        Expression.Assign(items, copy),
+                        Expression.Assign(keys, Expression.Constant(null, typeof(object[]))),
+                        Expression.Assign(count, Expression.ArrayLength(copy)),
+                        t.Called()),
+                    walked(walk)));
             }
 
             LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
@@ -1186,7 +1361,7 @@ namespace KScript.Runtime
                 Expression.Label(cont),
                 Expression.PreIncrementAssign(i)), brk));
             if (nest != null) code.AddRange(SecondCopy(nest, lex, t));
-            code.Add(Expression.Assign(chain, Expression.Convert(Expression.GreaterThan(count, Expression.Constant(0)), typeof(bool?))));
+            code.Add(Expression.Assign(chain, Expression.Condition(Expression.GreaterThan(count, Expression.Constant(0)), ChainHeld, ChainFailed)));
             // The loop's own locals are the block's, not the statement's: a loop inside this one must not reuse them.
             return Expression.Block(typeof(void), code);
         }
@@ -1237,7 +1412,7 @@ namespace KScript.Runtime
             Expr first = Compile(node, ctx, lex);
             ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
             code.Add(t.Leaving());
-            code.Add(Expression.Assign(o, Expression.Invoke(Expression.Constant(first), t.Env)));
+            code.Add(Expression.Assign(o, Expression.Call(RunExprMethod, Expression.Constant(first, typeof(object)), t.InScope, t.Slots)));
             if (!Pure(node)) code.Add(Reload(lex, t));
             code.Add(t.Called());
             code.Add(Unboxed(o, d));
@@ -1294,7 +1469,7 @@ namespace KScript.Runtime
             !(bin.Operator is "==" or "!=" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }));
 
         private Expression SlowBinary(BinaryNode bin, Val a, Val b, EvalContext ctx) =>
-            Expression.Call(Expression.Constant(this), BinarySlowMethod, Expression.Constant(bin.Operator), Boxed(a), Boxed(b), Expression.Constant(bin), Expression.Constant(ctx));
+            Expression.Call(Expression.Constant(this), BinaryAtMethod, ColdBoxed(a), ColdBoxed(b), SiteOf(new Site { Node = bin, Ctx = ctx }));
 
         // Null when both are known to be numbers, a false constant when one is known not to be, else the test.
         private static Expression BothNumbers(Val a, Val b)
@@ -1433,8 +1608,8 @@ namespace KScript.Runtime
                     }
                     code.Add(Expression.Label(slow));
                     code.Add(t.Leaving());
-                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), ReadIndexMethod, Boxed(target), Boxed(key),
-                        Expression.Constant(index), Expression.Constant(ctx), t.Env)));
+                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), ReadIndexAtMethod, ColdBoxed(target), ColdBoxed(key),
+                        SiteOf(new Site { Node = index, Ctx = ctx }), t.InScope, t.Slots)));
                     code.Add(t.Called());
                     code.Add(Unboxed(o, d));
                     code.Add(Expression.Label(done));
@@ -1456,8 +1631,8 @@ namespace KScript.Runtime
                     }
                     code.Add(Expression.Label(slow));
                     code.Add(t.Leaving());
-                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), MemberSlowMethod, Boxed(target), t.Env,
-                        Expression.Constant(member), Expression.Constant(ctx))));
+                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), MemberAtMethod, ColdBoxed(target),
+                        SiteOf(new Site { Node = member, Ctx = ctx }), t.InScope, t.Slots)));
                     code.Add(t.Called());
                     code.Add(Unboxed(o, d));
                     code.Add(Expression.Label(done));
@@ -1473,7 +1648,7 @@ namespace KScript.Runtime
                     ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
                     Expression slow = Expression.Block(typeof(void),
                         t.Leaving(),
-                        Expression.Assign(o, Expression.Call(Expression.Constant(this), NegateSlowMethod, Boxed(operand), Expression.Constant(minus), Expression.Constant(ctx))),
+                        Expression.Assign(o, Expression.Call(Expression.Constant(this), NegateAtMethod, ColdBoxed(operand), SiteOf(new Site { Node = minus, Ctx = ctx }))),
                         t.Called(),
                         Unboxed(o, d));
                     if (operand.IsNumber == false) code.Add(slow);
@@ -1549,9 +1724,10 @@ namespace KScript.Runtime
             }
             ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
             code.Add(t.Leaving());
-            code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), CallCommandMethod, t.Env, args,
-                Expression.Constant(command), Expression.Constant(ctx), Expression.Constant(new CallSite(command, command.Arguments, ctx)),
-                Expression.Constant(command.Name.Contains('.') ? null : new CallCache(), typeof(CallCache)))));
+            code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), CallCommandMethod, t.InScope, args, SiteOf(new Site
+            {
+                Node = command, Ctx = ctx, Call = new CallSite(command, command.Arguments, ctx), Cache = command.Name.Contains('.') ? null : new CallCache(),
+            }))));
             // The callee may run a closure that changes the region's variables, as Fallback allows for.
             code.Add(Reload(lex, t));
             code.Add(t.Called());
@@ -1575,8 +1751,7 @@ namespace KScript.Runtime
             code.Add(Expression.IfThen(Expression.ReferenceEqual(o, Expression.Constant(Interpreter.NotCore)),
                 Expression.Block(typeof(void),
                     t.Leaving(),
-                    Expression.Assign(o, Expression.Call(Expression.Constant(this), MethodSlowMethod, t.Env, target, arg,
-                        Expression.Constant(n), Expression.Constant(method), Expression.Constant(ctx))),
+                    Expression.Assign(o, Expression.Call(Expression.Constant(this), MethodSlowMethod, t.InScope, target, arg, SiteOf(new Site { Node = method, Ctx = ctx }))),
                     Reload(lex, t),
                     t.Called())));
             code.Add(Unboxed(o, d));
@@ -1584,13 +1759,17 @@ namespace KScript.Runtime
         }
 
         /// <summary>A method TreeMethod left: called as the first tier calls it, with its target and arguments worked out.</summary>
-        private object MethodSlow(Env env, object target, object arg, int count, MethodCallNode method, EvalContext ctx)
+        private object MethodSlow(Scope scope, object target, object arg, object site)
         {
+            var at = (Site)site;
+            var method = (MethodCallNode)at.Node;
+            EvalContext ctx = at.Ctx;
+            int count = method.Arguments.Count;
             var args = new List<object>(count);
             if (count == 1) args.Add(arg);
             try
             {
-                return it.InvokeMethod(target, method.Name, args, null, env.Scope, ctx, method);
+                return it.InvokeMethod(target, method.Name, args, null, scope, ctx, method);
             }
             catch (Exception ex) when (NeedsPlace(ex))
             {
@@ -1607,22 +1786,26 @@ namespace KScript.Runtime
             public Scope.FunctionSeen Seen;
         }
 
-        /// <summary>A call TreeCommand made; <paramref name="cache"/> is null for a dotted name.</summary>
-        private object CallCommand(Env env, object[] args, CommandCallNode command, EvalContext ctx, CallSite site, CallCache cache)
+        /// <summary>A call TreeCommand made; the site's cache is null for a dotted name.</summary>
+        private object CallCommand(Scope scope, object[] args, object at)
         {
+            var site = (Site)at;
+            var command = (CommandCallNode)site.Node;
+            EvalContext ctx = site.Ctx;
+            CallCache cache = site.Cache;
             try
             {
                 string name = command.Name;
                 object target;
-                if (cache == null) target = it.ResolveCallable(name, env.Scope, ctx, command);
+                if (cache == null) target = it.ResolveCallable(name, scope, ctx, command);
                 // The same function ResolveUndotted would find first, without looking it up by name again.
-                else if (cache.Seen is { } seen && env.Scope.SeenFunction(name, seen) is UserFunction known) target = known;
+                else if (cache.Seen is { } seen && scope.SeenFunction(name, seen) is UserFunction known) target = known;
                 else
                 {
-                    target = it.ResolveUndotted(name, env.Scope, ctx, command);
-                    if (target is UserFunction && env.Scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
+                    target = it.ResolveUndotted(name, scope, ctx, command);
+                    if (target is UserFunction && scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
                 }
-                return it.CallResolvedPlain(target, name, args, env.Scope, ctx, command, site);
+                return it.CallResolvedPlain(target, name, args, scope, ctx, command, site.Call);
             }
             catch (Exception ex) when (NeedsPlace(ex))
             {
@@ -1662,20 +1845,17 @@ namespace KScript.Runtime
                 t.Start.Add(Expression.Assign(outer.Own, Expression.Constant(0)));
                 t.Outers[name] = outer;
             }
-            Expr read = OuterVariable(v, ctx, lex);
+            // The read itself is out of the method, which keeps a method with many reads small.
+            var site = new OuterRead { Name = name, Read = OuterVariable(v, ctx, lex) };
+            ParameterExpression read = t.Temp(typeof(OuterValue));
             Expression outside = Expression.IfThen(Expression.NotEqual(outer.Seen, t.Calls),
                 Expression.Block(typeof(void),
-                    // Found among the scope's own plain variables, it is what the read gives, with no step counted.
-                    Expression.IfThenElse(Expression.Call(ReadOwnMethod, t.Env, Expression.Constant(name), Expression.Constant(new ReadHint()), outer.O),
-                        Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(0)), Expression.Assign(outer.Own, Expression.Constant(1))),
-                        Expression.Block(typeof(void),
-                            t.Leaving(),
-                            Expression.Assign(outer.O, Expression.Invoke(Expression.Constant(read), t.Env)),
-                            t.Back())),
+                    t.Leaving(),
+                    Expression.Assign(read, Expression.Call(ReadOuterMethod, t.InScope, t.Slots, Expression.Constant(site, typeof(object)), outer.Own)),
+                    t.Back(),
+                    Expression.Assign(outer.O, Expression.Field(read, OuterValueValue)),
+                    Expression.Assign(outer.Own, Expression.Field(read, OuterValueOwn)),
                     Unboxed(outer.O, outer.D),
-                    Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(0)),
-                        Expression.Assign(outer.Own, Expression.Condition(Expression.Call(OuterOwnMethod, t.Env, Expression.Constant(name)),
-                            Expression.Constant(1), Expression.Constant(2)))),
                     Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(1)), Expression.Assign(outer.Seen, t.Calls))));
 
             ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
