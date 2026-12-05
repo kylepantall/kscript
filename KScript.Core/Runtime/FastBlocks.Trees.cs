@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -13,6 +14,13 @@ namespace KScript.Runtime
     /// list, break, continue, return); everything else calls the delegate the first tier made for it, so the two
     /// tiers behave the same, errors and their places included. A region with a loop in it is compiled the first
     /// time it runs; any other once it has run often enough to pay for the compiling.
+    /// <para>
+    /// In the method each of the region's variables is a pair of .NET locals: the value as an object, and, when it is
+    /// a plain number, the number itself with the object set to <see cref="Number"/>. Adding two numbers is then an
+    /// add of two doubles with nothing made on the heap. What is written to a local is written to the variable's
+    /// <see cref="Cell"/> too, so the first tier's delegates and the interpreter see every variable as it is; the
+    /// locals are read back from the cells after a delegate that may have set one.
+    /// </para>
     /// </summary>
     internal sealed partial class FastBlocks
     {
@@ -28,24 +36,42 @@ namespace KScript.Runtime
 
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        private static readonly MethodInfo StepMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.Step), Any);
+        private static readonly MethodInfo StepCheckMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.StepCheck), Any);
+        private static readonly FieldInfo StepsField = typeof(Interpreter).GetField(nameof(Interpreter.steps), Any);
+        private static readonly FieldInfo StepStopField = typeof(Interpreter).GetField(nameof(Interpreter.stepStop), Any);
         private static readonly MethodInfo TruthyMethod = typeof(Values).GetMethod(nameof(Values.Truthy), Any);
-        private static readonly MethodInfo UnwrapMethod = typeof(Values).GetMethod(nameof(Values.Unwrap), Any, new[] { typeof(object) });
         private static readonly MethodInfo BoxNumber = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(double) });
         private static readonly MethodInfo BoxBool = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(bool) });
-        private static readonly MethodInfo PlainNumbersMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.PlainNumbers), Any);
-        private static readonly MethodInfo CompareMethod = typeof(double).GetMethod(nameof(double.CompareTo), new[] { typeof(double) });
+        private static readonly MethodInfo AbsMethod = typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(double) });
+        private static readonly MethodInfo FloorMethod = typeof(Math).GetMethod(nameof(Math.Floor), new[] { typeof(double) });
         private static readonly MethodInfo ReadIndexMethod = typeof(FastBlocks).GetMethod(nameof(ReadIndex), Any);
         private static readonly MethodInfo BinarySlowMethod = typeof(FastBlocks).GetMethod(nameof(BinarySlow), Any);
+        private static readonly MethodInfo NegateSlowMethod = typeof(FastBlocks).GetMethod(nameof(NegateSlow), Any);
         private static readonly MethodInfo CombinedMethod = typeof(FastBlocks).GetMethod(nameof(Combined), Any);
         private static readonly MethodInfo AssignOutsideMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutside), Any);
+        private static readonly MethodInfo AssignOutsideOrDeclareMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclare), Any);
         private static readonly MethodInfo AssignThroughMethod = typeof(FastBlocks).GetMethod(nameof(AssignThrough), Any);
+        private static readonly MethodInfo SetItemSlowMethod = typeof(FastBlocks).GetMethod(nameof(SetItemSlow), Any);
         private static readonly MethodInfo LoopItemsMethod = typeof(FastBlocks).GetMethod(nameof(LoopItems), Any);
+        private static readonly MethodInfo LoopRangeMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.LoopRange), Any);
+        private static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
         private static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
+        private static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
+        private static readonly MethodInfo OuterOwnMethod = typeof(FastBlocks).GetMethod(nameof(OuterOwn), Any);
+        private static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
         private static readonly MethodInfo ItemMethod = typeof(IReadOnlyList<object>).GetProperty("Item").GetMethod;
-        private static readonly MethodInfo CountMethod = typeof(IReadOnlyCollection<object>).GetProperty("Count").GetMethod;
+        private static readonly PropertyInfo CountProperty = typeof(IReadOnlyCollection<object>).GetProperty("Count");
+        private static readonly PropertyInfo ListItem = typeof(List<object>).GetProperty("Item");
+        private static readonly PropertyInfo ListCount = typeof(List<object>).GetProperty("Count");
+        private static readonly MethodInfo ListAdd = typeof(List<object>).GetMethod("Add");
         private static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
         private static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
+        private static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
+        private static readonly FieldInfo CellD = typeof(Cell).GetField(nameof(Cell.D));
+
+        private static readonly Expression NumberTag = Expression.Constant(Number, typeof(object));
+        private static readonly Expression UnsetTag = Expression.Constant(Unset, typeof(object));
+        private static readonly Expression NoChain = Expression.Constant(null, typeof(bool?));
 
         /// <summary>A region that starts in the first tier and moves to a compiled method (see the class summary).</summary>
         private sealed class TieredBlock : Block
@@ -86,26 +112,69 @@ namespace KScript.Runtime
                     if (fn == null) return first.Run(scope);
                     compiled = fn;
                 }
-                object[] frame = new object[slots];
-                for (int i = 0; i < frame.Length; i++) frame[i] = Unset;
-                return fn(new Env(scope, frame));
+                return fn(new Env(scope, Frame(slots)));
             }
         }
 
         private static bool HasLoop(IReadOnlyList<MarkupNode> nodes) =>
             nodes.OfType<MarkupElement>().Any(e => e.Name is "for" or "while" || HasLoop(e.Children));
 
-        /// <summary>What a tree being built needs at hand: the env, its slots, labels and locals.</summary>
+        /// <summary>A variable of the scope the region started in, kept at hand between the calls that could change it.</summary>
+        private sealed class Outer
+        {
+            public ParameterExpression O, D;
+            // The count of slow calls (Tree.Calls) the copy was read at; -1 when there is no copy.
+            public ParameterExpression Seen;
+            // 0 not looked at yet, 1 the scope's own plain variable, which may be kept, 2 anything else.
+            public ParameterExpression Own;
+        }
+
+        /// <summary>What a tree being built needs at hand: the env, its cells, labels and locals.</summary>
         private sealed class Tree
         {
             public readonly ParameterExpression Env = Expression.Parameter(typeof(Env), "env");
-            public readonly ParameterExpression Slots = Expression.Variable(typeof(object[]), "slots");
+            public readonly ParameterExpression Slots = Expression.Variable(typeof(Cell[]), "slots");
             // The statement running, for the place of an error that isn't placed yet.
             public readonly ParameterExpression At = Expression.Variable(typeof(int), "at");
+            // Counts the calls out of the method that could have run any code at all, so what was read before one
+            // (a variable of the scope outside, whether that scope has a name) is read again after it.
+            public readonly ParameterExpression Calls = Expression.Variable(typeof(int), "calls");
             public readonly LabelTarget Exit = Expression.Label(typeof(ControlSignal), "exit");
             public readonly List<MarkupElement> Elements = new List<MarkupElement>();
             public readonly List<ParameterExpression> Locals = new List<ParameterExpression>();
+            public readonly List<Expression> Start = new List<Expression>();
             public readonly Stack<(LabelTarget Break, LabelTarget Continue)> Loops = new Stack<(LabelTarget, LabelTarget)>();
+            // For each loop being written, how many of its own statements were left to the first tier.
+            public readonly Stack<int[]> Left = new Stack<int[]>();
+            public readonly Stack<List<ParameterExpression>> Temps = new Stack<List<ParameterExpression>>();
+            public readonly Dictionary<string, Outer> Outers = new Dictionary<string, Outer>(StringComparer.Ordinal);
+            // The slots that keep their value from one turn of their block to the next (see Kept), and for each the
+            // count of slow calls at which the scope outside was last seen not to have the name.
+            public readonly Dictionary<int, ParameterExpression> Kept = new Dictionary<int, ParameterExpression>();
+            public ParameterExpression[] O, D;
+            // The nests of number loops being written (see FastBlocks.Loops), innermost last. A nest's second copy
+            // hands back to the middle of the first: every local of the first belongs to the method, as a jump can't
+            // enter a block that has locals of its own.
+            public readonly List<Nest> Nests = new List<Nest>();
+            public Nest Nest => Nests.Count > 0 ? Nests[Nests.Count - 1] : null;
+            public readonly Dictionary<MarkupElement, LabelTarget> Resume = new Dictionary<MarkupElement, LabelTarget>();
+            public readonly Dictionary<MarkupElement, Turn> Turns = new Dictionary<MarkupElement, Turn>();
+
+            /// <summary>Where a nest's second copy hands a statement back.</summary>
+            public LabelTarget ResumeAt(MarkupElement e) => Resume.TryGetValue(e, out LabelTarget l) ? l : Resume[e] = Expression.Label("resume");
+
+            public Turn TurnOf(MarkupElement e)
+            {
+                if (Turns.TryGetValue(e, out Turn turn)) return turn;
+                return Turns[e] = new Turn
+                {
+                    I = Local(typeof(int), "i"),
+                    Count = Local(typeof(int), "count"),
+                    From = Local(typeof(double), "from"),
+                    By = Local(typeof(double), "by"),
+                    Items = Local(typeof(IReadOnlyList<object>), "items"),
+                };
+            }
 
             public ParameterExpression Local(Type type, string name = null)
             {
@@ -113,6 +182,46 @@ namespace KScript.Runtime
                 Locals.Add(p);
                 return p;
             }
+
+            /// <summary>A local for the statement being written; the method reuses it for the next one.</summary>
+            public ParameterExpression Temp(Type type, string name = null)
+            {
+                ParameterExpression p = Expression.Variable(type, name);
+                if (Temps.Count > 0 && Nest == null) Temps.Peek().Add(p);
+                else Locals.Add(p);
+                return p;
+            }
+
+            // Steps counted in the method and not yet added to the interpreter's count, and how many more it can
+            // count before a check is due: a count kept in the interpreter would be read and written through memory
+            // by every statement, each waiting on the one before.
+            public readonly ParameterExpression Counted = Expression.Variable(typeof(long), "counted");
+            public readonly ParameterExpression Budget = Expression.Variable(typeof(long), "budget");
+            public Expression Interpreter;
+
+            private Expression Steps => Expression.Field(Interpreter, StepsField);
+
+            /// <summary>Before a call out of the method: the interpreter's count is brought up to date.</summary>
+            public Expression Leaving() => Expression.Block(typeof(void),
+                Expression.AddAssign(Steps, Counted),
+                // What is left of the budget stays right when nothing sets it again after the call.
+                Expression.SubtractAssign(Budget, Counted),
+                Expression.Assign(Counted, Expression.Constant(0L)));
+
+            /// <summary>After a call that counts steps but can't change a variable.</summary>
+            public Expression Back() => Expression.Assign(Budget, Expression.Subtract(Expression.Field(Interpreter, StepStopField), Steps));
+
+            /// <summary>After a call out of the method that could have run any code.</summary>
+            public Expression Called() => Expression.Block(typeof(void), Expression.PreIncrementAssign(Calls), Back());
+
+            /// <summary>As Interpreter.Step.</summary>
+            public Expression Step() => Expression.IfThen(
+                Expression.GreaterThanOrEqual(Expression.PreIncrementAssign(Counted), Budget),
+                Expression.Block(typeof(void),
+                    Leaving(),
+                    Expression.IfThen(Expression.GreaterThanOrEqual(Steps, Expression.Field(Interpreter, StepStopField)),
+                        Expression.Call(Interpreter, StepCheckMethod)),
+                    Back()));
         }
 
         /// <summary>The region compiled to one method, or null when it can't be.</summary>
@@ -121,17 +230,30 @@ namespace KScript.Runtime
             var region = new Region();
             var root = new Lex(region, null);
             if (!Declare(nodes, root)) return null;
-            var t = new Tree();
+            var t = new Tree { O = new ParameterExpression[region.Count], D = new ParameterExpression[region.Count], Interpreter = Expression.Constant(it) };
+            for (int i = 0; i < region.Count; i++)
+            {
+                t.O[i] = t.Local(typeof(object), "o" + i);
+                t.D[i] = t.Local(typeof(double), "d" + i);
+                t.Start.Add(Expression.Assign(t.O[i], UnsetTag));
+            }
             Expression body = TreeStatements(nodes.OfType<MarkupElement>(), root, t);
             if (region.Refused) return null;
             ParameterExpression error = Expression.Variable(typeof(Exception), "error");
-            Expression method = Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.At }.Concat(t.Locals),
+            var all = new List<Expression>
+            {
                 Expression.Assign(t.Slots, Expression.Field(t.Env, SlotsField)),
-                Expression.TryCatch(
-                    Expression.Block(typeof(void), body, Expression.Return(t.Exit, Expression.Constant(null, typeof(ControlSignal)))),
-                    Expression.Catch(error, Expression.Throw(Expression.Call(Expression.Constant(this), StatementErrorMethod, error,
-                        Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))))),
-                Expression.Label(t.Exit, Expression.Constant(null, typeof(ControlSignal))));
+                Expression.Assign(t.Calls, Expression.Constant(0)),
+                Expression.Assign(t.Counted, Expression.Constant(0L)),
+                t.Back(),
+            };
+            all.AddRange(t.Start);
+            all.Add(Expression.TryCatch(
+                Expression.Block(typeof(void), body, t.Leaving(), Expression.Return(t.Exit, Expression.Constant(null, typeof(ControlSignal)))),
+                Expression.Catch(error, Expression.Throw(Expression.Call(Expression.Constant(this), StatementErrorMethod, error,
+                    Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))))));
+            all.Add(Expression.Label(t.Exit, Expression.Constant(null, typeof(ControlSignal))));
+            Expression method = Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
             return Expression.Lambda<Func<Env, ControlSignal>>(method, t.Env).Compile();
         }
 
@@ -157,12 +279,159 @@ namespace KScript.Runtime
             return ex;
         }
 
+        #region Values
+
+        private enum Kind { Num, Flag, Dual }
+
+        /// <summary>
+        /// A value worked out in the method. Each part is a local or a constant, so it can be read more than once.
+        /// <see cref="Kind.Num"/>: a number, in N. <see cref="Kind.Flag"/>: true or false, in N. <see cref="Kind.Dual"/>:
+        /// anything; when O is <see cref="Number"/> the value is the number in N, and O is never a boxed number.
+        /// </summary>
+        private readonly struct Val
+        {
+            public Val(Kind kind, Expression o, Expression n)
+            {
+                Kind = kind;
+                O = o;
+                N = n;
+            }
+
+            public readonly Kind Kind;
+            public readonly Expression O;
+            public readonly Expression N;
+
+            public static Val Num(Expression n) => new Val(Kind.Num, null, n);
+            public static Val Flag(Expression n) => new Val(Kind.Flag, null, n);
+            public static Val Dual(Expression o, Expression n) => new Val(Kind.Dual, o, n);
+
+            /// <summary>A value that is known not to be a number: text, null.</summary>
+            public static Val Fixed(object value) => new Val(Kind.Dual, Expression.Constant(value, typeof(object)), null);
+
+            /// <summary>True, false, or null when only the running method can tell.</summary>
+            public bool? IsNumber => Kind == Kind.Num ? true : Kind == Kind.Flag || N == null ? false : null;
+
+            public Expression NumberTest => Expression.ReferenceEqual(O, NumberTag);
+        }
+
+        private static Expression Boxed(Val v) => v.Kind switch
+        {
+            Kind.Num => Expression.Call(BoxNumber, v.N),
+            Kind.Flag => Expression.Call(BoxBool, v.N),
+            _ => v.N == null ? v.O : Expression.Condition(v.NumberTest, Expression.Call(BoxNumber, v.N), v.O),
+        };
+
+        /// <summary>An object taken as a value: a boxed number becomes the number.</summary>
+        private static Val Taken(Expression value, List<Expression> code, Tree t)
+        {
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            code.Add(Expression.Assign(o, value));
+            code.Add(Unboxed(o, d));
+            return Val.Dual(o, d);
+        }
+
+        private static Expression Unboxed(ParameterExpression o, ParameterExpression d) =>
+            Expression.IfThen(Expression.TypeIs(o, typeof(double)),
+                Expression.Block(typeof(void), Expression.Assign(d, Expression.Unbox(o, typeof(double))), Expression.Assign(o, NumberTag)));
+
+        /// <summary>The value copied into the locals o and d, which then hold it as a <see cref="Kind.Dual"/>.</summary>
+        private static Expression Into(ParameterExpression o, ParameterExpression d, Val v) => v.Kind switch
+        {
+            Kind.Num => Expression.Block(typeof(void), Expression.Assign(d, v.N), Expression.Assign(o, NumberTag)),
+            Kind.Flag => Expression.Block(typeof(void), Expression.Assign(o, Expression.Call(BoxBool, v.N))),
+            _ => v.N == null ? Expression.Block(typeof(void), Expression.Assign(o, v.O))
+                : Expression.Block(typeof(void), Expression.Assign(o, v.O), Expression.Assign(d, v.N)),
+        };
+
+        private static Expression IsTruthy(Val v, List<Expression> code, Tree t)
+        {
+            switch (v.Kind)
+            {
+                case Kind.Flag:
+                    return v.N;
+                case Kind.Num:
+                    return NumberTruthy(v.N);
+            }
+            ParameterExpression ok = t.Temp(typeof(bool));
+            Expression other = Expression.Condition(Expression.TypeIs(v.O, typeof(bool)), Expression.Unbox(v.O, typeof(bool)), Expression.Call(TruthyMethod, v.O));
+            code.Add(Expression.Assign(ok, v.N == null ? other : Expression.Condition(v.NumberTest, NumberTruthy(v.N), other)));
+            return ok;
+        }
+
+        // As Values.Truthy: every number but 0 and NaN.
+        private static Expression NumberTruthy(Expression n) =>
+            Expression.AndAlso(Expression.NotEqual(n, Expression.Constant(0d)), Expression.Equal(n, n));
+
+        private static Expression CellField(Tree t, int slot, FieldInfo field) =>
+            Expression.Field(Expression.ArrayAccess(t.Slots, Expression.Constant(slot)), field);
+
+        /// <summary>Sets a variable of the region: its locals, and its cell for whatever reads it from outside the method.</summary>
+        private static Expression Store(Tree t, int slot, Val v)
+        {
+            ParameterExpression o = t.O[slot], d = t.D[slot];
+            Expression number(Expression n) => Expression.Block(typeof(void),
+                Expression.Assign(d, n),
+                Expression.Assign(CellField(t, slot, CellD), d),
+                Expression.IfThen(Expression.Not(Expression.ReferenceEqual(o, NumberTag)),
+                    Expression.Block(typeof(void), Expression.Assign(o, NumberTag), Expression.Assign(CellField(t, slot, CellO), NumberTag))));
+            Expression other(Expression value) => Expression.Block(typeof(void),
+                Expression.Assign(o, value),
+                Expression.Assign(CellField(t, slot, CellO), o));
+            switch (v.Kind)
+            {
+                case Kind.Num:
+                    return number(v.N);
+                case Kind.Flag:
+                    return other(Expression.Call(BoxBool, v.N));
+            }
+            if (v.N == null) return other(v.O);
+            return Expression.IfThenElse(v.NumberTest, number(v.N), other(v.O));
+        }
+
+        private static Expression Unset_(Tree t, int slot) =>
+            Expression.IfThen(Expression.Not(Expression.ReferenceEqual(t.O[slot], UnsetTag)),
+                Expression.Block(typeof(void), Expression.Assign(t.O[slot], UnsetTag), Expression.Assign(CellField(t, slot, CellO), UnsetTag)));
+
+        /// <summary>The locals of every variable the block can see, read back from their cells.</summary>
+        private static Expression Reload(Lex lex, Tree t)
+        {
+            var steps = new List<Expression> { Expression.Call(SettleMethod, t.Slots) };
+            for (Lex l = lex; l != null; l = l.Parent)
+            {
+                foreach (int slot in l.Slots.Values)
+                {
+                    steps.Add(Expression.Assign(t.O[slot], CellField(t, slot, CellO)));
+                    steps.Add(Expression.Assign(t.D[slot], CellField(t, slot, CellD)));
+                }
+            }
+            return Expression.Block(typeof(void), steps);
+        }
+
+        /// <summary>A number the first tier put in a cell as an object becomes the number, as the method's locals hold it.</summary>
+        private static void Settle(Cell[] cells)
+        {
+            for (int i = 0; i < cells.Length; i++)
+            {
+                if (cells[i].O is double d)
+                {
+                    cells[i].D = d;
+                    cells[i].O = Number;
+                }
+            }
+        }
+
+        private static bool OuterHas(Env env, string name) => env.Scope.Has(name);
+
+        private static bool OuterOwn(Env env, string name) => env.Scope.HasOwnPlain(name);
+
+        #endregion
+
         #region Statements
 
         private Expression TreeStatements(IEnumerable<MarkupElement> elements, Lex lex, Tree t)
         {
             ParameterExpression chain = t.Local(typeof(bool?), "chain");
-            var list = new List<Expression> { Expression.Assign(chain, Expression.Constant(null, typeof(bool?))) };
+            var list = new List<Expression> { Expression.Assign(chain, NoChain) };
             foreach (MarkupElement e in elements) list.Add(TreeStatement(e, lex, chain, t));
             list.Add(Expression.Empty());
             return Expression.Block(typeof(void), list);
@@ -182,6 +451,8 @@ namespace KScript.Runtime
         private Expression TreeStatement(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
             Expression inline = null;
+            t.Temps.Push(new List<ParameterExpression>());
+            List<ParameterExpression> temps;
             try
             {
                 ElementDefinition def = it.ResolveElement(module, e);
@@ -209,20 +480,44 @@ namespace KScript.Runtime
             {
                 inline = null;
             }
-            if (inline != null) return Expression.Block(typeof(void), Mark(e, t), Expression.Call(Expression.Constant(it), StepMethod), inline);
+            finally
+            {
+                temps = t.Temps.Pop();
+            }
+            if (inline != null)
+            {
+                Expression written = Expression.Block(typeof(void), temps, Mark(e, t), t.Step(), inline);
+                if (t.Nest == null) return written;
+                // Where the nest's second copy hands this statement back.
+                if (e.Name != "elif") return Expression.Block(typeof(void), Expression.Label(t.ResumeAt(e)), written);
+                // An elif that is handed back is one whose turn has come: nothing before it held.
+                LabelTarget reached = Expression.Label("reached");
+                return Expression.Block(typeof(void),
+                    Expression.Goto(reached),
+                    Expression.Label(t.ResumeAt(e)),
+                    Expression.Assign(chain, Expression.Constant(false, typeof(bool?))),
+                    Expression.Label(reached),
+                    written);
+            }
+            foreach (Nest nest in t.Nests) nest.Left++;
 
-            // The first tier's statement, which counts its step and places its errors itself.
+            // The first tier's statement, which counts its step and places its errors itself. It may set any
+            // variable it can see, so the locals are read back after it.
             Statement compiled = CompileStatement(e, lex);
+            if (t.Left.Count > 0) t.Left.Peek()[0]++;
             return Expression.Block(typeof(void),
                 Mark(e, t),
+                t.Leaving(),
                 Expression.Assign(chain, Expression.Invoke(Expression.Constant(compiled), t.Env, chain)),
+                Reload(lex, t),
+                t.Called(),
                 TakePending(t));
         }
 
         /// <summary>After a first-tier statement: a return, break or continue it left is taken as the interpreter would.</summary>
         private Expression TakePending(Tree t)
         {
-            ParameterExpression signal = t.Local(typeof(ControlSignal), "signal");
+            ParameterExpression signal = Expression.Variable(typeof(ControlSignal), "signal");
             Expression pending = Expression.Field(null, PendingField);
             var take = new List<Expression> { Expression.Assign(pending, Expression.Constant(null, typeof(ControlSignal))) };
             if (t.Loops.Count > 0)
@@ -232,16 +527,20 @@ namespace KScript.Runtime
                 take.Add(Expression.IfThen(Expression.TypeIs(signal, typeof(ContinueSignal)), Expression.Goto(cont)));
             }
             take.Add(Expression.Return(t.Exit, signal));
-            return Expression.Block(typeof(void),
+            return Expression.Block(typeof(void), new[] { signal },
                 Expression.Assign(signal, pending),
                 Expression.IfThen(Expression.NotEqual(signal, Expression.Constant(null, typeof(ControlSignal))), Expression.Block(typeof(void), take)));
         }
 
         private Expression TreeLeave(ControlSignal signal, ParameterExpression chain, Tree t)
         {
-            var leave = new List<Expression> { Expression.Assign(chain, Expression.Constant(null, typeof(bool?))) };
+            var leave = new List<Expression> { Expression.Assign(chain, NoChain) };
             if (t.Loops.Count > 0) leave.Add(Expression.Goto(signal is BreakSignal ? t.Loops.Peek().Break : t.Loops.Peek().Continue));
-            else leave.Add(Expression.Return(t.Exit, Expression.Constant(signal, typeof(ControlSignal))));
+            else
+            {
+                leave.Add(t.Leaving());
+                leave.Add(Expression.Return(t.Exit, Expression.Constant(signal, typeof(ControlSignal))));
+            }
             return Expression.Block(typeof(void), leave);
         }
 
@@ -249,8 +548,11 @@ namespace KScript.Runtime
         {
             if (!PlainReturn(e)) return null;
             CorePackage.PlainReturns.AddOrUpdate(e, null);
-            Expression value = e.GetAttribute("value") is { } a ? TreeText(a.Value, lex, t) : Expression.Constant(null);
-            return Expression.Return(t.Exit, Expression.New(typeof(ReturnSignal).GetConstructor(new[] { typeof(object) }), value));
+            var code = new List<Expression>();
+            Expression value = e.GetAttribute("value") is { } a ? Boxed(TreeText(a.Value, lex, t, code)) : Expression.Constant(null);
+            code.Add(t.Leaving());
+            code.Add(Expression.Return(t.Exit, Expression.New(typeof(ReturnSignal).GetConstructor(new[] { typeof(object) }), value)));
+            return Expression.Block(typeof(void), code);
         }
 
         // <do>, and <let>/<set> without a name: assignments and expressions, one after another.
@@ -258,104 +560,298 @@ namespace KScript.Runtime
         {
             DecodedText content = it.ContentOf(module, e);
             if (content == null || content.Value.Trim().Length == 0)
-                return e.Name == "do" ? Expression.Assign(chain, Expression.Constant(null, typeof(bool?))) : null;
+                return e.Name == "do" ? Expression.Assign(chain, NoChain) : null;
             ParseResult parsed = it.GetParse(module, content, Interpreter.ParseMode.Statements);
             var ctx = new EvalContext(module, content);
             var steps = new List<Expression>();
             foreach (ExprNode node in parsed.Nodes)
             {
                 if (node is CallNode { Callee: IdentifierNode }) return null;
-                steps.Add(node is AssignmentNode assignment ? TreeAssignment(assignment, ctx, lex, declare, declareNew, t) : TreeExpr(node, ctx, lex, t));
+                if (node is AssignmentNode assignment) TreeAssignment(assignment, ctx, lex, declare, declareNew, t, steps);
+                else TreeExpr(node, ctx, lex, t, steps);
             }
-            steps.Add(Expression.Assign(chain, Expression.Constant(null, typeof(bool?))));
+            steps.Add(Expression.Assign(chain, NoChain));
             return Expression.Block(typeof(void), steps);
         }
 
-        private Expression TreeAssignment(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, bool declareNew, Tree t)
+        private void TreeAssignment(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, bool declareNew, Tree t, List<Expression> code)
         {
             ExprNode target = node.Target;
             string op = node.Operator;
             string binary = op.Length == 2 && op[1] == '=' && op[0] != '?' ? op.Substring(0, 1) : null;
-            bool plainTarget = target is VariableNode or IdentifierNode;
-            ParameterExpression v = t.Local(typeof(object), "value");
+            Expression self = Expression.Constant(this);
 
-            if (plainTarget)
+            if (target is VariableNode or IdentifierNode)
             {
+                string name = node.Name;
                 bool mayDeclare = declareNew && op == "=";
-                int own = lex.Slots.TryGetValue(node.Name, out int slot) ? slot : -1;
-                Expression value = TreeExpr(node.Value, ctx, lex, t);
-                if (declare) return Expression.Assign(Slot(t, own), value);
-                LabelTarget done = Expression.Label("assigned");
-                var steps = new List<Expression> { Expression.Assign(v, value) };
-                foreach (int c in lex.Candidates(node.Name))
+                int own = lex.Slots.TryGetValue(name, out int slot) ? slot : -1;
+                Val value = TreeExpr(node.Value, ctx, lex, t, code);
+                if (declare)
                 {
-                    ParameterExpression current = t.Local(typeof(object), "current");
-                    Expression set = op == "="
-                        ? v
-                        : Expression.Call(Expression.Constant(this), CombinedMethod, current, v, Expression.Constant(binary, typeof(string)),
-                            Expression.Constant(node), Expression.Constant(ctx));
-                    steps.Add(Expression.Assign(current, Slot(t, c)));
-                    steps.Add(Expression.IfThen(Expression.NotEqual(current, Expression.Constant(Unset)),
-                        Expression.Block(Expression.Assign(Slot(t, c), set), Expression.Goto(done))));
+                    code.Add(Store(t, own, value));
+                    return;
                 }
-                steps.Add(Expression.Call(Expression.Constant(this), AssignOutsideMethod, t.Env, v, Expression.Constant(node), Expression.Constant(ctx),
-                    Expression.Constant(lex), Expression.Constant(mayDeclare), Expression.Constant(own), Expression.Constant(binary, typeof(string))));
-                steps.Add(Expression.Label(done));
-                return Expression.Block(typeof(void), steps);
+                LabelTarget done = Expression.Label("assigned"), outside = Expression.Label("outside");
+                Expression boxed = Boxed(value);
+                foreach (int c in lex.Candidates(name))
+                {
+                    var set = new List<Expression>();
+                    // A slot that keeps its value between turns stands in for a new variable each turn, which is only
+                    // right while the scope outside has no variable of the name: looked at again after any call out.
+                    if (t.Kept.TryGetValue(c, out ParameterExpression seen))
+                    {
+                        set.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
+                            Expression.Block(typeof(void),
+                                Expression.IfThen(Expression.Call(OuterHasMethod, t.Env, Expression.Constant(name)),
+                                    Expression.Block(typeof(void), Unset_(t, c), Expression.Goto(outside))),
+                                Expression.Assign(seen, t.Calls))));
+                    }
+                    if (op == "=") set.Add(Store(t, c, value));
+                    else
+                    {
+                        Val current = Val.Dual(t.O[c], t.D[c]);
+                        Val combined = Arithmetic(binary, current, value,
+                            () => Expression.Call(self, CombinedMethod, Boxed(current), boxed, Expression.Constant(binary, typeof(string)),
+                                Expression.Constant(node), Expression.Constant(ctx)), set, t);
+                        set.Add(Store(t, c, combined));
+                    }
+                    set.Add(Expression.Goto(done));
+                    code.Add(Expression.IfThen(Expression.Not(Expression.ReferenceEqual(t.O[c], UnsetTag)), Expression.Block(typeof(void), set)));
+                }
+                code.Add(Expression.Label(outside));
+                code.Add(t.Leaving());
+                if (mayDeclare && own >= 0)
+                {
+                    var declared = new List<Expression> { Store(t, own, value) };
+                    if (t.Kept.TryGetValue(own, out ParameterExpression seen)) declared.Add(Expression.Assign(seen, t.Calls));
+                    code.Add(Expression.IfThenElse(
+                        Expression.Call(self, AssignOutsideOrDeclareMethod, t.Env, boxed, Expression.Constant(node), Expression.Constant(ctx),
+                            Expression.Constant(lex), Expression.Constant(true), Expression.Constant(binary, typeof(string))),
+                        Expression.Block(typeof(void), declared),
+                        t.Called()));
+                }
+                else
+                {
+                    code.Add(Expression.Call(self, AssignOutsideMethod, t.Env, boxed, Expression.Constant(node), Expression.Constant(ctx),
+                        Expression.Constant(lex), Expression.Constant(false), Expression.Constant(-1), Expression.Constant(binary, typeof(string))));
+                    code.Add(t.Called());
+                }
+                code.Add(Expression.Label(done));
+                return;
             }
 
             ExprNode root = Root(target);
             if (target is IndexNode or MemberNode && root is VariableNode or IdentifierNode && !(root is IdentifierNode { Name: "this", Span.Length: 0 }))
             {
-                Expr container = Compile(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
-                Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
                 bool local = lex.Candidates(node.Name).Length > 0;
                 string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? node.Name : null;
-                return Expression.Call(Expression.Constant(this), AssignThroughMethod, t.Env, TreeExpr(node.Value, ctx, lex, t), Expression.Constant(node),
-                    Expression.Constant(target, typeof(ExprNode)), Expression.Constant(container, typeof(Expr)), Expression.Constant(key, typeof(Expr)),
-                    Expression.Constant(local), Expression.Constant(typedItems, typeof(string)), Expression.Constant(ctx), Expression.Constant(lex));
+                Val value = TreeExpr(node.Value, ctx, lex, t, code);
+
+                // $list[i] = v on a list the region made: set (or added at the end) here.
+                if (local && op == "=" && target is IndexNode index && !Interpreter.MayBeCompound(index.Target))
+                {
+                    Val container = TreeExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, t, code);
+                    Val key = TreeExpr(index.Index, ctx, lex, t, code);
+                    LabelTarget slow = Expression.Label("slow"), done = Expression.Label("set");
+                    if (key.IsNumber != false && container.Kind == Kind.Dual)
+                    {
+                        ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
+                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(List<object>))), Expression.Goto(slow)));
+                        if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
+                        code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
+                        code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
+                        code.Add(Expression.Assign(list, Expression.Convert(container.O, typeof(List<object>))));
+                        code.Add(Expression.Assign(n, Expression.Property(list, ListCount)));
+                        code.Add(Expression.IfThen(
+                            Expression.LessThan(Expression.Convert(i, typeof(uint)), Expression.Convert(n, typeof(uint))),
+                            Expression.Block(typeof(void), Expression.Assign(Expression.Property(list, ListItem, i), Boxed(value)), Expression.Goto(done))));
+                        code.Add(Expression.IfThen(Expression.Equal(i, n),
+                            Expression.Block(typeof(void), Expression.Call(list, ListAdd, Boxed(value)), Expression.Goto(done))));
+                    }
+                    code.Add(Expression.Label(slow));
+                    code.Add(t.Leaving());
+                    code.Add(Expression.Call(self, SetItemSlowMethod, t.Env, Boxed(value), Expression.Constant(node), Expression.Constant(index),
+                        Boxed(container), Boxed(key), Expression.Constant(ctx)));
+                    code.Add(t.Called());
+                    code.Add(Expression.Label(done));
+                    return;
+                }
+
+                Expr through = Compile(Interpreter.AssignedThrough(target is IndexNode ix ? ix.Target : ((MemberNode)target).Target), ctx, lex);
+                Expr keyOf = target is IndexNode keyed ? Compile(keyed.Index, ctx, lex) : null;
+                code.Add(t.Leaving());
+                code.Add(Expression.Call(self, AssignThroughMethod, t.Env, Boxed(value), Expression.Constant(node),
+                    Expression.Constant(target, typeof(ExprNode)), Expression.Constant(through, typeof(Expr)), Expression.Constant(keyOf, typeof(Expr)),
+                    Expression.Constant(local), Expression.Constant(typedItems, typeof(string)), Expression.Constant(ctx), Expression.Constant(lex)));
+                code.Add(t.Called());
+                return;
             }
 
             // Anything else, as the first tier does it.
             Action<Env> assign = Assignment(node, ctx, lex, declare, declareNew);
-            return Expression.Invoke(Expression.Constant(assign), t.Env);
+            code.Add(t.Leaving());
+            code.Add(Expression.Invoke(Expression.Constant(assign), t.Env));
+            code.Add(Reload(lex, t));
+            code.Add(t.Called());
         }
 
-        private static Expression Slot(Tree t, int slot) => Expression.ArrayAccess(t.Slots, Expression.Constant(slot));
+        /// <summary>$list[i] = v with the list and i worked out, for what the method doesn't set itself.</summary>
+        private void SetItemSlow(Env env, object v, AssignmentNode node, IndexNode target, object container, object key, EvalContext ctx)
+        {
+            try
+            {
+                SetIndex(node, target, Values.Unwrap(container), key, v, env.Scope, ctx, null);
+            }
+            catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
+            {
+                // As the interpreter's statement does: an error without a place points at the assignment.
+                ex.Offset = ctx.ToSource(Interpreter.PointAt(node, ex, ctx.Origin?.Value));
+                ex.OffsetModule = ctx.Module;
+                throw;
+            }
+        }
 
-        /// <summary>A block's statements in a region: its own slots emptied, as a new scope would be, then each in turn.</summary>
+        /// <summary>
+        /// A block's statements in a region. A new scope would start it with none of its own variables set; here the
+        /// ones that could be read before they are set again are emptied, and the rest keep their value (see Kept).
+        /// </summary>
         private Expression TreeBody(MarkupElement e, Lex lex, Tree t)
         {
             Lex inner = lex.Child(e) ?? throw new InvalidOperationException("A block the region didn't see.");
-            return Expression.Block(typeof(void), Reset(inner, t).Append(TreeStatements(e.ChildElements, inner, t)));
+            HashSet<int> kept = Kept(e, inner, t);
+            var steps = new List<Expression>();
+            foreach (int slot in inner.Own)
+            {
+                if (!kept.Contains(slot)) steps.Add(Unset_(t, slot));
+            }
+            steps.Add(TreeStatements(e.ChildElements, inner, t));
+            return Expression.Block(typeof(void), steps);
         }
 
-        private static IEnumerable<Expression> Reset(Lex lex, Tree t) =>
-            lex.Own.Select(slot => (Expression)Expression.Assign(Slot(t, slot), Expression.Constant(Unset))).ToList();
+        /// <summary>
+        /// The block's own variables that are always set before anything in the block reads them: the first
+        /// statement to name one is a plain <c>x = value</c> of the block itself, whose value doesn't name it. Such a
+        /// variable needn't be emptied when the block starts again, which saves writing to it twice a turn.
+        /// </summary>
+        private HashSet<int> Kept(MarkupElement block, Lex inner, Tree t)
+        {
+            var kept = new HashSet<int>();
+            string text = module.Source?.Text;
+            if (text == null) return kept;
+            foreach (KeyValuePair<string, int> slot in inner.Slots)
+            {
+                string name = slot.Key;
+                if (inner.Candidates(name).Length != 1) continue;
+                foreach (MarkupElement e in block.ChildElements)
+                {
+                    if (e.Span.Start < 0 || e.Span.End > text.Length) break;
+                    if (!Mentions(text.AsSpan(e.Span.Start, e.Span.Length), name)) continue;
+                    if (FirstSets(e, name))
+                    {
+                        kept.Add(slot.Value);
+                        if (!t.Kept.ContainsKey(slot.Value))
+                        {
+                            ParameterExpression seen = t.Local(typeof(int), "seen");
+                            t.Start.Add(Expression.Assign(seen, Expression.Constant(-1)));
+                            t.Kept[slot.Value] = seen;
+                        }
+                    }
+                    break;
+                }
+            }
+            return kept;
+        }
+
+        /// <summary>
+        /// Whether the text has the name in it as a word of its own, however it is used there: a longer name that
+        /// only has it inside (the t of $nxt) is a different variable.
+        /// </summary>
+        private static bool Mentions(ReadOnlySpan<char> text, string name)
+        {
+            for (int from = 0; from <= text.Length - name.Length;)
+            {
+                int at = text.Slice(from).IndexOf(name.AsSpan(), StringComparison.Ordinal);
+                if (at < 0) return false;
+                at += from;
+                int end = at + name.Length;
+                if ((at == 0 || !NameChar(text[at - 1])) && (end == text.Length || !NameChar(text[end]))) return true;
+                from = at + 1;
+            }
+            return false;
+        }
+
+        private static bool NameChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+        // Whether the first thing in the statement to name the variable is a plain assignment to it.
+        private bool FirstSets(MarkupElement e, string name)
+        {
+            if (e.Name is not ("do" or "let") || e.GetAttribute("name") != null) return false;
+            try
+            {
+                DecodedText content = it.ContentOf(module, e);
+                if (content == null) return false;
+                foreach (ExprNode node in it.GetParse(module, content, Interpreter.ParseMode.Statements).Nodes)
+                {
+                    if (!Names(node, name)) continue;
+                    return node is AssignmentNode { Operator: "=", Target: VariableNode or IdentifierNode } a && a.Name == name && !Names(a.Value, name);
+                }
+            }
+            catch (Exception)
+            {
+                // Not kept.
+            }
+            return false;
+        }
+
+        // Whether anything in the expression could read or set the variable; what can't be seen into counts as naming it.
+        private static bool Names(ExprNode node, string name)
+        {
+            foreach (ExprNode n in node.DescendantsAndSelf())
+            {
+                switch (n)
+                {
+                    case VariableNode v when v.Name == name:
+                    case IdentifierNode i when i.Name == name:
+                    case AssignmentNode a when a.Name == name:
+                    case CommandCallNode c when c.Name == name:
+                        return true;
+                    case LiteralNode { FenceTag: null }:
+                    case VariableNode or IdentifierNode or AssignmentNode or CommandCallNode or ArgumentNode or MethodCallNode or CallNode or MemberNode
+                        or IndexNode or UnaryNode or ChainNode or BinaryNode or ConditionalNode or ListNode or MapNode or MapEntryNode or RangeNode:
+                        break;
+                    default:
+                        return true;
+                }
+            }
+            return false;
+        }
 
         private Expression TreeIf(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
-            Expression test = TreeAttribute(e, "test", lex, t);
+            var code = new List<Expression>();
+            Expression test = TreeTest(e, lex, t, code);
             if (test == null) return null;
-            ParameterExpression ok = t.Local(typeof(bool), "ok");
-            return Expression.Block(typeof(void),
-                Expression.Assign(ok, Truthy(test, t)),
-                Expression.IfThen(ok, TreeBody(e, lex, t)),
-                Expression.Assign(chain, Expression.Convert(ok, typeof(bool?))));
+            code.Add(Branch(test, TreeBody(e, lex, t), chain));
+            return Expression.Block(typeof(void), code);
         }
+
+        // The body when the test holds, and the chain told either way. Nothing is read after the body but the chain,
+        // so a statement in it can be taken up from the nest's second copy.
+        private static Expression Branch(Expression test, Expression body, ParameterExpression chain) =>
+            Expression.IfThenElse(test,
+                Expression.Block(typeof(void), body, Expression.Assign(chain, Expression.Constant(true, typeof(bool?)))),
+                Expression.Assign(chain, Expression.Constant(false, typeof(bool?))));
 
         private Expression TreeElif(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
-            Expression test = TreeAttribute(e, "test", lex, t);
+            var code = new List<Expression>();
+            Expression test = TreeTest(e, lex, t, code);
             if (test == null) return null;
-            ParameterExpression ok = t.Local(typeof(bool), "ok");
+            code.Add(Branch(test, TreeBody(e, lex, t), chain));
             return Expression.IfThenElse(Expression.Not(Expression.Property(chain, ChainHasValue)),
                 Misplaced(e, lex, chain, t),
-                Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)),
-                    Expression.Block(typeof(void),
-                        Expression.Assign(ok, Truthy(test, t)),
-                        Expression.IfThen(ok, TreeBody(e, lex, t)),
-                        Expression.Assign(chain, Expression.Convert(ok, typeof(bool?))))));
+                Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), Expression.Block(typeof(void), code)));
         }
 
         private Expression TreeElse(MarkupElement e, Lex lex, ParameterExpression chain, Tree t) =>
@@ -363,44 +859,94 @@ namespace KScript.Runtime
                 Misplaced(e, lex, chain, t),
                 Expression.Block(typeof(void),
                     Expression.IfThen(Expression.Not(Expression.Property(chain, ChainValue)), TreeBody(e, lex, t)),
-                    Expression.Assign(chain, Expression.Constant(null, typeof(bool?)))));
+                    Expression.Assign(chain, NoChain)));
 
         // An elif or else with no if before it: the interpreter's error.
         private Expression Misplaced(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
         {
             Statement misplaced = Interpreted(e, lex);
-            return Expression.Block(typeof(void), Expression.Assign(chain, Expression.Invoke(Expression.Constant(misplaced), t.Env, chain)), TakePending(t));
+            return Expression.Block(typeof(void), t.Leaving(),
+                Expression.Assign(chain, Expression.Invoke(Expression.Constant(misplaced), t.Env, chain)), t.Back(), TakePending(t));
         }
 
-        /// <summary>A loop body, with break and continue thrown by something the interpreter ran inside it taken too.</summary>
-        private Expression LoopBody(Expression body, LabelTarget brk, LabelTarget cont) =>
-            Expression.TryCatch(Expression.Block(typeof(void), body),
-                Expression.Catch(typeof(BreakSignal), Expression.Goto(brk)),
-                Expression.Catch(typeof(ContinueSignal), Expression.Goto(cont)));
-
-        private Expression TreeWhile(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
+        /// <summary>
+        /// A loop body. When one of its statements was left to the first tier, a break or continue thrown by what
+        /// that ran is taken too; a body the method wrote out whole can't throw one, and is left without the handler,
+        /// which would keep every variable the loop uses out of the processor's registers.
+        /// </summary>
+        private Expression LoopBody(Func<Expression> write, Lex inner, LabelTarget brk, LabelTarget cont, Tree t)
         {
-            Expression test = TreeAttribute(e, "test", lex, t);
-            if (test == null) return null;
-            LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
             Expression body;
+            var left = new int[1];
             t.Loops.Push((brk, cont));
+            t.Left.Push(left);
             try
             {
-                body = TreeBody(e, lex, t);
+                body = write();
             }
             finally
             {
+                t.Left.Pop();
                 t.Loops.Pop();
             }
-            return Expression.Block(typeof(void),
-                Expression.Loop(Expression.Block(typeof(void),
-                    Mark(e, t),
-                    Expression.Call(Expression.Constant(it), StepMethod),
-                    Expression.IfThen(Expression.Not(Truthy(test, t)), Expression.Goto(brk)),
-                    LoopBody(body, brk, cont),
-                    Expression.Label(cont)), brk),
-                Expression.Assign(chain, Expression.Constant(null, typeof(bool?))));
+            if (left[0] == 0) return Expression.Block(typeof(void), body);
+            return Expression.TryCatch(Expression.Block(typeof(void), body),
+                Expression.Catch(typeof(BreakSignal), Expression.Block(typeof(void), Reload(inner, t), t.Called(), Expression.Goto(brk))),
+                Expression.Catch(typeof(ContinueSignal), Expression.Block(typeof(void), Reload(inner, t), t.Called(), Expression.Goto(cont))));
+        }
+
+        private Expression TreeWhile(MarkupElement e, Lex lex, ParameterExpression chain, Tree t)
+        {
+            var code = new List<Expression>();
+            Expression test = TreeTest(e, lex, t, code);
+            if (test == null) return null;
+            Lex inner = lex.Child(e) ?? throw new InvalidOperationException("A loop the region didn't see.");
+            LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
+            Nest nest = PlanNest(e, lex, t);
+            if (nest != null)
+            {
+                // The test was written before the nest was known, with locals of the statement's own.
+                t.Nests.Add(nest);
+                code.Clear();
+                test = TreeTest(e, lex, t, code);
+            }
+            try
+            {
+                Expression body = LoopBody(() => TreeBody(e, lex, t), inner, brk, cont, t);
+                var turn = new List<Expression>();
+                if (t.Nest != null) turn.Add(TurnStart(nest, e, t));
+                turn.Add(Mark(e, t));
+                turn.Add(t.Step());
+                turn.AddRange(code);
+                turn.Add(Expression.IfThen(Expression.Not(test), Expression.Goto(brk)));
+                turn.Add(body);
+                turn.Add(Expression.Label(cont));
+                var all = new List<Expression>();
+                if (nest != null) all.Add(Expression.Assign(nest.Bails, Expression.Constant(0)));
+                all.Add(Expression.Loop(Expression.Block(typeof(void), turn), brk));
+                if (nest != null) all.AddRange(SecondCopy(nest, lex, t));
+                all.Add(Expression.Assign(chain, NoChain));
+                return Expression.Block(typeof(void), all);
+            }
+            finally
+            {
+                if (nest != null) t.Nests.Remove(nest);
+            }
+        }
+
+        // After the first copy of a nest's outermost loop: where the second copy's return is taken (only ever jumped
+        // to), and where the loop is carried on from when the second copy finished it.
+        private IEnumerable<Expression> SecondCopy(Nest nest, Lex lex, Tree t)
+        {
+            LabelTarget past = Expression.Label("past");
+            return new[]
+            {
+                Expression.Goto(past),
+                FinishNest(nest, lex, t),
+                Expression.Label(past),
+                Expression.Label(nest.After),
+                Expression.Empty(),
+            };
         }
 
         private Expression TreeFor(MarkupElement e, ElementDefinition def, Lex lex, ParameterExpression chain, Tree t)
@@ -411,46 +957,131 @@ namespace KScript.Runtime
             if (names.Length is 0 or > 2 || inner.Slots.ContainsKey("loop") || inner.Slots.ContainsKey(DotMembers.LoopItemVariable)) return null;
             int first = inner.Slots[names[0]];
             int second = names.Length > 1 ? inner.Slots[names[1]] : -1;
-            Expr source = LoopSource(e, lex);
-
-            ParameterExpression items = t.Local(typeof(IReadOnlyList<object>), "items");
-            ParameterExpression keys = t.Local(typeof(object[]), "keys");
-            ParameterExpression count = t.Local(typeof(int), "count");
-            ParameterExpression i = t.Local(typeof(int), "i");
-            LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
-            Expression statements;
-            t.Loops.Push((brk, cont));
+            Expression self = Expression.Constant(this);
+            Nest nest = PlanNest(e, lex, t);
+            if (nest != null) t.Nests.Add(nest);
             try
             {
-                statements = TreeStatements(e.ChildElements, inner, t);
+                return TreeFor(e, def, lex, chain, t, inner, names, first, second, nest);
             }
             finally
             {
-                t.Loops.Pop();
+                if (nest != null) t.Nests.Remove(nest);
+            }
+        }
+
+        private Expression TreeFor(MarkupElement e, ElementDefinition def, Lex lex, ParameterExpression chain, Tree t, Lex inner, string[] names,
+            int first, int second, Nest nest)
+        {
+            Expression self = Expression.Constant(this);
+            Turn fast = t.Nest != null ? t.TurnOf(e) : null;
+
+            // What the loop walks: the numbers of a range, counted here, or the items of anything else.
+            ParameterExpression items = fast?.Items ?? t.Temp(typeof(IReadOnlyList<object>), "items");
+            ParameterExpression range = t.Temp(typeof(NumberRange), "range");
+            ParameterExpression keys = t.Local(typeof(object[]), "keys");
+            ParameterExpression count = fast?.Count ?? t.Temp(typeof(int), "count");
+            ParameterExpression from = fast?.From ?? t.Temp(typeof(double), "from"), by = fast?.By ?? t.Temp(typeof(double), "by");
+            ParameterExpression i = fast?.I ?? t.Temp(typeof(int), "i");
+            var code = new List<Expression> { Expression.Assign(items, Expression.Constant(null, typeof(IReadOnlyList<object>))) };
+
+            Expression walked(Expression source) => Expression.Block(typeof(void),
+                t.Leaving(),
+                Expression.Assign(items, Expression.Call(self, LoopItemsMethod, Expression.Constant(e), Expression.Constant(def),
+                    Expression.Constant(lex), t.Env, chain, source, keys)),
+                t.Called(),
+                Expression.Assign(range, Expression.TypeAs(items, typeof(NumberRange))),
+                Expression.IfThenElse(Expression.NotEqual(range, Expression.Constant(null, typeof(NumberRange))),
+                    Expression.Block(typeof(void),
+                        Expression.Assign(from, Expression.Property(range, nameof(NumberRange.Start))),
+                        Expression.Assign(by, Expression.Property(range, nameof(NumberRange.Step))),
+                        Expression.Assign(count, Expression.Property(range, nameof(NumberRange.Count))),
+                        Expression.Assign(items, Expression.Constant(null, typeof(IReadOnlyList<object>)))),
+                    Expression.Assign(count, Expression.Property(items, CountProperty))));
+
+            MarkupAttribute source = e.GetAttribute("in");
+            RangeNode numbers = source.Value != null
+                && it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root is RangeNode { Start: not null, End: not null } r ? r : null;
+            if (numbers != null)
+            {
+                var ctx = new EvalContext(module, source.Value);
+                Val start = TreeExpr(numbers.Start, ctx, lex, t, code), end = TreeExpr(numbers.End, ctx, lex, t, code);
+                Val step = numbers.Step != null ? TreeExpr(numbers.Step, ctx, lex, t, code) : default;
+                Expression slow = walked(Expression.Call(Expression.Constant(it), LoopRangeMethod, Expression.Constant(numbers), Boxed(start), Boxed(end),
+                    numbers.Step != null ? Boxed(step) : Expression.Constant(null), Expression.Constant(ctx)));
+                Expression plain = null;
+                foreach (Val v in numbers.Step != null ? new[] { start, end, step } : new[] { start, end })
+                {
+                    if (v.IsNumber == false) plain = Expression.Constant(false);
+                    else if (v.IsNumber == null) plain = plain == null ? v.NumberTest : Expression.AndAlso(plain, v.NumberTest);
+                }
+                if (plain is ConstantExpression) code.Add(slow);
+                else
+                {
+                    Expression counted = Expression.Block(typeof(void),
+                        Expression.Assign(from, start.N),
+                        Expression.Assign(by, numbers.Step != null ? step.N
+                            : Expression.Condition(Expression.GreaterThanOrEqual(end.N, start.N), Expression.Constant(1d), Expression.Constant(-1d))),
+                        Expression.Assign(count, Expression.Call(LoopCountMethod, from, end.N, by, Expression.Constant(numbers.Inclusive))),
+                        Expression.IfThen(Expression.LessThan(count, Expression.Constant(0)), slow));
+                    code.Add(plain == null ? counted : Expression.IfThenElse(plain, counted, slow));
+                }
+            }
+            else
+            {
+                Expr sourceOf = LoopSource(e, lex);
+                ParameterExpression walk = t.Temp(typeof(object), "walk");
+                code.Add(t.Leaving());
+                code.Add(Expression.Assign(walk, Expression.Invoke(Expression.Constant(sourceOf), t.Env)));
+                if (!Pure(it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root)) code.Add(Reload(lex, t));
+                code.Add(walked(walk));
             }
 
-            var turn = new List<Expression>(Reset(inner, t));
-            Expression item = Expression.Call(items, ItemMethod, i);
+            LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
+            HashSet<int> kept = Kept(e, inner, t);
+            var turn = new List<Expression>();
+            foreach (int slot in inner.Own)
+            {
+                if (slot != first && slot != second && !kept.Contains(slot)) turn.Add(Unset_(t, slot));
+            }
+            Val number = Val.Num(Expression.Add(from, Expression.Multiply(Expression.Convert(i, typeof(double)), by)));
+            Expression item(int slot)
+            {
+                var take = new List<Expression>();
+                var taken = new List<ParameterExpression>();
+                t.Temps.Push(taken);
+                Val v = Taken(Expression.Call(items, ItemMethod, i), take, t);
+                t.Temps.Pop();
+                take.Add(Store(t, slot, v));
+                return Expression.IfThenElse(Expression.Equal(items, Expression.Constant(null, typeof(IReadOnlyList<object>))),
+                    Store(t, slot, number), Expression.Block(typeof(void), taken, take));
+            }
             if (second >= 0)
             {
-                turn.Add(Expression.Assign(Slot(t, first), Expression.Condition(Expression.Equal(keys, Expression.Constant(null, typeof(object[]))),
-                    Expression.Call(BoxNumber, Expression.Convert(i, typeof(double))), Expression.ArrayIndex(keys, i))));
-                turn.Add(Expression.Assign(Slot(t, second), item));
+                ParameterExpression key = Expression.Variable(typeof(object), "key"), keyNumber = Expression.Variable(typeof(double), "keyNumber");
+                turn.Add(Expression.IfThenElse(Expression.Equal(keys, Expression.Constant(null, typeof(object[]))),
+                    Store(t, first, Val.Num(Expression.Convert(i, typeof(double)))),
+                    Expression.Block(typeof(void), new[] { key, keyNumber },
+                        Expression.Assign(key, Expression.ArrayIndex(keys, i)),
+                        Unboxed(key, keyNumber),
+                        Store(t, first, Val.Dual(key, keyNumber)))));
+                turn.Add(item(second));
             }
-            else turn.Add(Expression.Assign(Slot(t, first), item));
-            turn.Add(LoopBody(statements, brk, cont));
+            else turn.Add(item(first));
+            turn.Add(LoopBody(() => TreeStatements(e.ChildElements, inner, t), inner, brk, cont, t));
 
-            return Expression.Block(typeof(void),
-                Expression.Assign(items, Expression.Call(Expression.Constant(this), LoopItemsMethod, Expression.Constant(e), Expression.Constant(def),
-                    Expression.Constant(lex), t.Env, chain, Expression.Invoke(Expression.Constant(source), t.Env), keys)),
-                Expression.Assign(count, Expression.Property(items, typeof(IReadOnlyCollection<object>).GetProperty("Count"))),
-                Expression.Assign(i, Expression.Constant(0)),
-                Expression.Loop(Expression.Block(typeof(void),
-                    Expression.IfThen(Expression.GreaterThanOrEqual(i, count), Expression.Goto(brk)),
-                    Expression.Block(typeof(void), turn),
-                    Expression.Label(cont),
-                    Expression.PostIncrementAssign(i)), brk),
-                Expression.Assign(chain, Expression.Convert(Expression.GreaterThan(count, Expression.Constant(0)), typeof(bool?))));
+            code.Add(Expression.Assign(i, Expression.Constant(0)));
+            if (nest != null) code.Add(Expression.Assign(nest.Bails, Expression.Constant(0)));
+            code.Add(Expression.Loop(Expression.Block(typeof(void),
+                Expression.IfThen(Expression.GreaterThanOrEqual(i, count), Expression.Goto(brk)),
+                fast != null ? TurnStart(nest, e, t) : Expression.Empty(),
+                Expression.Block(typeof(void), turn),
+                Expression.Label(cont),
+                Expression.PreIncrementAssign(i)), brk));
+            if (nest != null) code.AddRange(SecondCopy(nest, lex, t));
+            code.Add(Expression.Assign(chain, Expression.Convert(Expression.GreaterThan(count, Expression.Constant(0)), typeof(bool?))));
+            // The loop's own locals are the block's, not the statement's: a loop inside this one must not reuse them.
+            return Expression.Block(typeof(void), code);
         }
 
         /// <summary>What a loop walks, with its value worked out: a range or list as it is, anything else as the interpreter takes it.</summary>
@@ -474,136 +1105,342 @@ namespace KScript.Runtime
 
         #region Expressions
 
-        private Expression TreeAttribute(MarkupElement e, string name, Lex lex, Tree t)
+        // A test attribute as a bool; null when the element has none.
+        private Expression TreeTest(MarkupElement e, Lex lex, Tree t, List<Expression> code)
         {
-            MarkupAttribute a = e.GetAttribute(name);
+            MarkupAttribute a = e.GetAttribute("test");
             if (a == null) return null;
-            if (a.Value == null) return Expression.Constant(Boxes.True);
-            return TreeText(a.Value, lex, t);
+            if (a.Value == null) return Expression.Constant(true);
+            ParseResult parsed = it.GetParse(module, a.Value, Interpreter.ParseMode.Expression);
+            return TreeTruthy(parsed.Root, new EvalContext(module, a.Value), lex, t, code);
         }
 
-        private Expression TreeText(DecodedText text, Lex lex, Tree t)
+        private Val TreeText(DecodedText text, Lex lex, Tree t, List<Expression> code)
         {
             ParseResult parsed = it.GetParse(module, text, Interpreter.ParseMode.Expression);
-            return TreeExpr(parsed.Root, new EvalContext(module, text), lex, t);
+            return TreeExpr(parsed.Root, new EvalContext(module, text), lex, t, code);
         }
 
-        private static Expression Truthy(Expression value, Tree t)
-        {
-            // and/or boxes its answer: take the bool before it is boxed.
-            if (value is MethodCallExpression call && call.Method == BoxBool) return call.Arguments[0];
-            ParameterExpression v = t.Local(typeof(object), "test");
-            return Expression.Block(typeof(bool),
-                Expression.Assign(v, value),
-                Expression.Condition(Expression.TypeIs(v, typeof(bool)), Expression.Unbox(v, typeof(bool)), Expression.Call(TruthyMethod, v)));
-        }
+        // Whether an expression only reads: nothing in it sets a variable, and there is nothing it can't be seen into.
+        private static bool Pure(ExprNode node) => !Names(node, null) && !node.DescendantsAndSelf().Any(n => n is AssignmentNode);
 
-        /// <summary>An expression as an object; what isn't written out here calls the first tier's delegate for it.</summary>
-        private Expression TreeExpr(ExprNode node, EvalContext ctx, Lex lex, Tree t)
+        /// <summary>The first tier's delegate for an expression the method doesn't write out.</summary>
+        private Val Fallback(ExprNode node, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
         {
             Expr first = Compile(node, ctx, lex);
-            Expression fallback = Expression.Invoke(Expression.Constant(first), t.Env);
-            if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return fallback;
-            switch (node)
-            {
-                case LiteralNode { FenceTag: null, Kind: LiteralKind.Number, Memo: double } number:
-                    return Expression.Constant(number.Memo, typeof(object));
-
-                case VariableNode v when lex != null:
-                {
-                    int[] candidates = lex.Candidates(v.Name);
-                    if (candidates.Length == 0) return fallback;
-                    ParameterExpression value = t.Local(typeof(object), v.Name);
-                    LabelTarget found = Expression.Label(typeof(object), "found");
-                    var steps = new List<Expression>();
-                    foreach (int c in candidates)
-                    {
-                        steps.Add(Expression.Assign(value, Slot(t, c)));
-                        steps.Add(Expression.IfThen(Expression.NotEqual(value, Expression.Constant(Unset)), Expression.Return(found, value)));
-                    }
-                    steps.Add(Expression.Label(found, fallback));
-                    return Expression.Block(typeof(object), steps);
-                }
-
-                case IndexNode index:
-                    return Expression.Call(Expression.Constant(this), ReadIndexMethod,
-                        TreeExpr(index.Target, ctx, lex, t), TreeExpr(index.Index, ctx, lex, t), Expression.Constant(index), Expression.Constant(ctx), t.Env);
-
-                case BinaryNode bin:
-                    return TreeBinary(bin, ctx, lex, t) ?? fallback;
-            }
-            return fallback;
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            code.Add(t.Leaving());
+            code.Add(Expression.Assign(o, Expression.Invoke(Expression.Constant(first), t.Env)));
+            if (!Pure(node)) code.Add(Reload(lex, t));
+            code.Add(t.Called());
+            code.Add(Unboxed(o, d));
+            return Val.Dual(o, d);
         }
 
-        private Expression TreeBinary(BinaryNode bin, EvalContext ctx, Lex lex, Tree t)
+        /// <summary>Whether an expression holds, as a bool that was never an object when the method can tell it is one.</summary>
+        private Expression TreeTruthy(ExprNode node, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
         {
-            string op = bin.Operator;
-            switch (op)
+            if (!(node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)))
             {
-                case "and":
-                    return Expression.Call(BoxBool, Expression.AndAlso(Truthy(TreeExpr(bin.Left, ctx, lex, t), t), Truthy(TreeExpr(bin.Right, ctx, lex, t), t)));
-                case "or":
-                    return Expression.Call(BoxBool, Expression.OrElse(Truthy(TreeExpr(bin.Left, ctx, lex, t), t), Truthy(TreeExpr(bin.Right, ctx, lex, t), t)));
-                case "??" or ".":
-                    return null;
+                switch (node)
+                {
+                    case UnaryNode { Operator: "not" } not:
+                        return Expression.Not(TreeTruthy(not.Operand, ctx, lex, t, code));
+
+                    case BinaryNode { Operator: "and" or "or" } logic:
+                    {
+                        ParameterExpression ok = t.Temp(typeof(bool));
+                        code.Add(Expression.Assign(ok, TreeTruthy(logic.Left, ctx, lex, t, code)));
+                        var right = new List<Expression>();
+                        Expression holds = TreeTruthy(logic.Right, ctx, lex, t, right);
+                        right.Add(Expression.Assign(ok, holds));
+                        code.Add(Expression.IfThen(logic.Operator == "and" ? ok : Expression.Not(ok), Expression.Block(typeof(void), right)));
+                        return ok;
+                    }
+
+                    case BinaryNode { Operator: "<" or "<=" or ">" or ">=" or "==" or "!=" } compare when Comparable(compare):
+                    {
+                        Val a = TreeExpr(compare.Left, ctx, lex, t, code), b = TreeExpr(compare.Right, ctx, lex, t, code);
+                        Expression slow = Expression.Call(TruthyMethod, SlowBinary(compare, a, b, ctx));
+                        Expression both = BothNumbers(a, b);
+                        if (both is ConstantExpression { Value: false })
+                        {
+                            ParameterExpression held = t.Temp(typeof(bool));
+                            code.Add(t.Leaving());
+                            code.Add(Expression.Assign(held, slow));
+                            code.Add(t.Called());
+                            return held;
+                        }
+                        Expression fast = Compared(compare.Operator, a.N, b.N);
+                        if (both == null) return fast;
+                        ParameterExpression ok = t.Temp(typeof(bool));
+                        code.Add(Expression.IfThenElse(both, Expression.Assign(ok, fast), Expression.Block(typeof(void), t.Leaving(), Expression.Assign(ok, slow), t.Called())));
+                        return ok;
+                    }
+                }
             }
-            if (op is "==" or "!=" or "===" or "!==" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }))
-                return null;
-            ParameterExpression a = t.Local(typeof(object), "a"), b = t.Local(typeof(object), "b");
-            ParameterExpression x = t.Local(typeof(double), "x"), y = t.Local(typeof(double), "y");
-            ParameterExpression result = t.Local(typeof(object), "result");
-            Expression slow = Expression.Call(Expression.Constant(this), BinarySlowMethod, Expression.Constant(op), a, b, Expression.Constant(bin), Expression.Constant(ctx));
-            Expression both = Expression.AndAlso(Expression.TypeIs(a, typeof(double)), Expression.TypeIs(b, typeof(double)));
-            Expression unboxed = Expression.Block(Expression.Assign(x, Expression.Unbox(a, typeof(double))), Expression.Assign(y, Expression.Unbox(b, typeof(double))));
-            Expression plain;
-            switch (op)
+            return IsTruthy(TreeExpr(node, ctx, lex, t, code), code, t);
+        }
+
+        // $user.handle == @kyle: whether @kyle is a handle depends on the scope, so the interpreter decides.
+        private static bool Comparable(BinaryNode bin) =>
+            !(bin.Operator is "==" or "!=" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }));
+
+        private Expression SlowBinary(BinaryNode bin, Val a, Val b, EvalContext ctx) =>
+            Expression.Call(Expression.Constant(this), BinarySlowMethod, Expression.Constant(bin.Operator), Boxed(a), Boxed(b), Expression.Constant(bin), Expression.Constant(ctx));
+
+        // Null when both are known to be numbers, a false constant when one is known not to be, else the test.
+        private static Expression BothNumbers(Val a, Val b)
+        {
+            if (a.IsNumber == false || b.IsNumber == false) return Expression.Constant(false);
+            if (a.IsNumber == true) return b.IsNumber == true ? null : b.NumberTest;
+            return b.IsNumber == true ? a.NumberTest : Expression.AndAlso(a.NumberTest, b.NumberTest);
+        }
+
+        // As x.CompareTo(y) orders them, which puts NaN below every number and equal to itself.
+        private static Expression Compared(string op, Expression x, Expression y) => op switch
+        {
+            "<" => Expression.OrElse(Expression.LessThan(x, y), Expression.AndAlso(Expression.NotEqual(x, x), Expression.Equal(y, y))),
+            "<=" => Expression.OrElse(Expression.LessThanOrEqual(x, y), Expression.NotEqual(x, x)),
+            ">" => Expression.OrElse(Expression.GreaterThan(x, y), Expression.AndAlso(Expression.NotEqual(y, y), Expression.Equal(x, x))),
+            ">=" => Expression.OrElse(Expression.GreaterThanOrEqual(x, y), Expression.NotEqual(y, y)),
+            "==" => Expression.Equal(x, y),
+            _ => Expression.NotEqual(x, y),
+        };
+
+        /// <summary>
+        /// a op b for + - * / % %% ~/: the numbers' own arithmetic when both are plain numbers and
+        /// <see cref="Interpreter.PlainNumbers"/> would answer, else <paramref name="slow"/>, which is the interpreter's.
+        /// Null for any other operator.
+        /// </summary>
+        private static Val Arithmetic(string op, Val a, Val b, Func<Expression> slow, List<Expression> code, Tree t)
+        {
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            Expression both = op is "+" or "-" or "*" or "/" or "%" or "%%" or "~/" ? BothNumbers(a, b) : Expression.Constant(false);
+            LabelTarget slowly = Expression.Label("slowly"), done = Expression.Label("worked");
+            if (both is not ConstantExpression)
             {
-                case "+" or "-" or "*":
+                if (both != null) code.Add(Expression.IfThen(Expression.Not(both), Expression.Goto(slowly)));
+                Expression x = a.N, y = b.N;
+                Expression zero = Expression.Constant(0d);
+                switch (op)
                 {
-                    // As PlainNumbers: past 2^53 the interpreter works it out exactly.
-                    ParameterExpression r = t.Local(typeof(double), "r");
-                    Expression computed = op switch
-                    {
-                        "+" => Expression.Add(x, y),
-                        "-" => Expression.Subtract(x, y),
-                        _ => Expression.Multiply(x, y),
-                    };
-                    plain = Expression.Block(typeof(object),
-                        unboxed,
-                        Expression.Assign(r, computed),
-                        Expression.Condition(Expression.GreaterThanOrEqual(Expression.Call(typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(double) }), r),
-                                Expression.Constant(WholeNumbers.SafeLimit)),
-                            slow, Expression.Call(BoxNumber, r)));
-                    break;
+                    case "+" or "-" or "*":
+                        // Past 2^53 the interpreter works it out exactly.
+                        code.Add(Expression.Assign(d, op == "+" ? Expression.Add(x, y) : op == "-" ? Expression.Subtract(x, y) : Expression.Multiply(x, y)));
+                        code.Add(Expression.IfThen(Expression.GreaterThanOrEqual(Expression.Call(AbsMethod, d), Expression.Constant(WholeNumbers.SafeLimit)),
+                            Expression.Goto(slowly)));
+                        break;
+                    case "/":
+                        code.Add(Expression.IfThen(Expression.Equal(y, zero), Expression.Goto(slowly)));
+                        code.Add(Expression.Assign(d, Expression.Divide(x, y)));
+                        break;
+                    case "%":
+                        code.Add(Expression.IfThen(Expression.Equal(y, zero), Expression.Goto(slowly)));
+                        code.Add(Expression.Assign(d, Expression.Modulo(x, y)));
+                        break;
+                    case "%%":
+                        code.Add(Expression.IfThen(Expression.Equal(y, zero), Expression.Goto(slowly)));
+                        code.Add(Expression.Assign(d, Expression.Modulo(x, y)));
+                        code.Add(Expression.IfThen(
+                            Expression.AndAlso(Expression.NotEqual(d, zero), Expression.NotEqual(Expression.LessThan(d, zero), Expression.LessThan(y, zero))),
+                            Expression.Assign(d, Expression.Add(d, y))));
+                        break;
+                    default:
+                        code.Add(Expression.IfThen(Expression.Equal(y, zero), Expression.Goto(slowly)));
+                        code.Add(Expression.Assign(d, Expression.Call(FloorMethod, Expression.Divide(x, y))));
+                        break;
                 }
-                case "<" or "<=" or ">" or ">=":
-                {
-                    Expression compare = Expression.Call(x, CompareMethod, y);
-                    Expression zero = Expression.Constant(0);
-                    Expression holds = op switch
-                    {
-                        "<" => Expression.LessThan(compare, zero),
-                        "<=" => Expression.LessThanOrEqual(compare, zero),
-                        ">" => Expression.GreaterThan(compare, zero),
-                        _ => Expression.GreaterThanOrEqual(compare, zero),
-                    };
-                    plain = Expression.Block(typeof(object), unboxed, Expression.Call(BoxBool, holds));
-                    break;
-                }
-                case "==" or "!=":
-                    plain = Expression.Block(typeof(object), unboxed, Expression.Call(BoxBool, op == "==" ? Expression.Equal(x, y) : Expression.NotEqual(x, y)));
-                    break;
-                default:
-                    plain = Expression.Block(typeof(object),
-                        unboxed,
-                        Expression.Assign(result, Expression.Call(PlainNumbersMethod, Expression.Constant(op), x, y)),
-                        Expression.Condition(Expression.NotEqual(result, Expression.Constant(null)), result, slow));
-                    break;
+                code.Add(Expression.Assign(o, NumberTag));
+                code.Add(Expression.Goto(done));
             }
-            return Expression.Block(typeof(object),
-                Expression.Assign(a, TreeExpr(bin.Left, ctx, lex, t)),
-                Expression.Assign(b, TreeExpr(bin.Right, ctx, lex, t)),
-                Expression.Condition(both, plain, slow));
+            code.Add(Expression.Label(slowly));
+            code.Add(t.Leaving());
+            code.Add(Expression.Assign(o, slow()));
+            code.Add(t.Called());
+            code.Add(Unboxed(o, d));
+            code.Add(Expression.Label(done));
+            return Val.Dual(o, d);
+        }
+
+        /// <summary>
+        /// An expression worked out in the method; what isn't written out here calls the first tier's delegate for it.
+        /// The code that works it out is added to <paramref name="code"/>, and the value it leaves is returned.
+        /// </summary>
+        private Val TreeExpr(ExprNode node, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
+        {
+            if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return Fallback(node, ctx, lex, t, code);
+            switch (node)
+            {
+                case LiteralNode { FenceTag: null, Kind: LiteralKind.Number } number:
+                {
+                    object n = number.Memo ??= WholeNumbers.TryParseBig(number.Value, out object big) ? big
+                        : double.Parse(number.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    return n is double d ? Val.Num(Expression.Constant(d)) : Val.Fixed(n);
+                }
+
+                case LiteralNode { FenceTag: null, Kind: LiteralKind.String, Template: null } text:
+                    return Val.Fixed(text.Value);
+
+                case LiteralNode { FenceTag: null, Kind: LiteralKind.Bool } flag:
+                    return Val.Flag(Expression.Constant(flag.Value == "true"));
+
+                case LiteralNode { FenceTag: null, Kind: LiteralKind.Null }:
+                    return Val.Fixed(null);
+
+                case VariableNode v when lex != null:
+                    return TreeVariable(v, ctx, lex, t, code);
+
+                case IndexNode index:
+                {
+                    Val target = TreeExpr(index.Target, ctx, lex, t, code), key = TreeExpr(index.Index, ctx, lex, t, code);
+                    ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+                    LabelTarget slow = Expression.Label("slow"), done = Expression.Label("read");
+                    if (target.Kind == Kind.Dual && key.IsNumber != false)
+                    {
+                        ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
+                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(List<object>))), Expression.Goto(slow)));
+                        if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
+                        code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
+                        code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
+                        code.Add(Expression.Assign(list, Expression.Convert(target.O, typeof(List<object>))));
+                        code.Add(Expression.Assign(n, Expression.Property(list, ListCount)));
+                        // As ReadIndex: a negative index counts from the end, and one outside the list reads null.
+                        code.Add(Expression.IfThen(Expression.LessThan(i, Expression.Constant(0)), Expression.AddAssign(i, n)));
+                        code.Add(Expression.IfThenElse(Expression.LessThan(Expression.Convert(i, typeof(uint)), Expression.Convert(n, typeof(uint))),
+                            Expression.Block(typeof(void), Expression.Assign(o, Expression.Property(list, ListItem, i)), Unboxed(o, d)),
+                            Expression.Assign(o, Expression.Constant(null))));
+                        code.Add(Expression.Goto(done));
+                    }
+                    code.Add(Expression.Label(slow));
+                    code.Add(t.Leaving());
+                    code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), ReadIndexMethod, Boxed(target), Boxed(key),
+                        Expression.Constant(index), Expression.Constant(ctx), t.Env)));
+                    code.Add(t.Called());
+                    code.Add(Unboxed(o, d));
+                    code.Add(Expression.Label(done));
+                    return Val.Dual(o, d);
+                }
+
+                case UnaryNode { Operator: "not" } not:
+                    return Val.Flag(Expression.Not(TreeTruthy(not.Operand, ctx, lex, t, code)));
+
+                case UnaryNode { Operator: "-" } minus:
+                {
+                    Val operand = TreeExpr(minus.Operand, ctx, lex, t, code);
+                    ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+                    Expression slow = Expression.Block(typeof(void),
+                        t.Leaving(),
+                        Expression.Assign(o, Expression.Call(Expression.Constant(this), NegateSlowMethod, Boxed(operand), Expression.Constant(minus), Expression.Constant(ctx))),
+                        t.Called(),
+                        Unboxed(o, d));
+                    if (operand.IsNumber == false) code.Add(slow);
+                    else
+                    {
+                        // -0 is left to the slow path, as the first tier leaves it.
+                        Expression plain = Expression.NotEqual(operand.N, Expression.Constant(0d));
+                        if (operand.IsNumber == null) plain = Expression.AndAlso(operand.NumberTest, plain);
+                        code.Add(Expression.IfThenElse(plain,
+                            Expression.Block(typeof(void), Expression.Assign(d, Expression.Negate(operand.N)), Expression.Assign(o, NumberTag)), slow));
+                    }
+                    return Val.Dual(o, d);
+                }
+
+                case ConditionalNode conditional:
+                {
+                    Expression test = TreeTruthy(conditional.Condition, ctx, lex, t, code);
+                    ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+                    var yes = new List<Expression>();
+                    yes.Add(Into(o, d, TreeExpr(conditional.WhenTrue, ctx, lex, t, yes)));
+                    var no = new List<Expression>();
+                    no.Add(Into(o, d, TreeExpr(conditional.WhenFalse, ctx, lex, t, no)));
+                    code.Add(Expression.IfThenElse(test, Expression.Block(typeof(void), yes), Expression.Block(typeof(void), no)));
+                    return Val.Dual(o, d);
+                }
+
+                case BinaryNode { Operator: "and" or "or" }:
+                    return Val.Flag(TreeTruthy(node, ctx, lex, t, code));
+
+                case BinaryNode { Operator: "??" or "." }:
+                    break;
+
+                case BinaryNode { Operator: "<" or "<=" or ">" or ">=" or "==" or "!=" } compare when Comparable(compare):
+                {
+                    Val a = TreeExpr(compare.Left, ctx, lex, t, code), b = TreeExpr(compare.Right, ctx, lex, t, code);
+                    Expression both = BothNumbers(a, b);
+                    if (both == null) return Val.Flag(Compared(compare.Operator, a.N, b.N));
+                    ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+                    Expression slow = Expression.Block(typeof(void), t.Leaving(), Expression.Assign(o, SlowBinary(compare, a, b, ctx)), t.Called(), Unboxed(o, d));
+                    code.Add(both is ConstantExpression ? slow
+                        : Expression.IfThenElse(both, Expression.Assign(o, Expression.Call(BoxBool, Compared(compare.Operator, a.N, b.N))), slow));
+                    return Val.Dual(o, d);
+                }
+
+                case BinaryNode bin when Comparable(bin) && bin.Operator is not ("===" or "!=="):
+                {
+                    Val a = TreeExpr(bin.Left, ctx, lex, t, code), b = TreeExpr(bin.Right, ctx, lex, t, code);
+                    return Arithmetic(bin.Operator, a, b, () => SlowBinary(bin, a, b, ctx), code, t);
+                }
+            }
+            return Fallback(node, ctx, lex, t, code);
+        }
+
+        // -x for anything but a plain number other than 0, as the first tier works it out.
+        private object NegateSlow(object value, UnaryNode unary, EvalContext ctx)
+        {
+            object o = Values.Unwrap(value);
+            if (o is double d && d != 0) return Boxes.Of(-d);
+            try
+            {
+                if (NativeTypeRegistry.TryNegate(o, out object negated)) return negated;
+                if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
+                return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, unary, ctx);
+            }
+        }
+
+        /// <summary>
+        /// A variable: the innermost block of the region that has it, else the scope the region started in. The
+        /// scope's own plain variables (a function's parameters) are read once and kept until a call out of the
+        /// method, which is the only thing that could change one.
+        /// </summary>
+        private Val TreeVariable(VariableNode v, EvalContext ctx, Lex lex, Tree t, List<Expression> code)
+        {
+            string name = v.Name;
+            if (!t.Outers.TryGetValue(name, out Outer outer))
+            {
+                outer = new Outer { O = t.Local(typeof(object), name), D = t.Local(typeof(double)), Seen = t.Local(typeof(int)), Own = t.Local(typeof(int)) };
+                t.Start.Add(Expression.Assign(outer.Seen, Expression.Constant(-1)));
+                t.Start.Add(Expression.Assign(outer.Own, Expression.Constant(0)));
+                t.Outers[name] = outer;
+            }
+            Expr read = OuterVariable(v, ctx, lex);
+            Expression outside = Expression.IfThen(Expression.NotEqual(outer.Seen, t.Calls),
+                Expression.Block(typeof(void),
+                    t.Leaving(),
+                    Expression.Assign(outer.O, Expression.Invoke(Expression.Constant(read), t.Env)),
+                    t.Back(),
+                    Unboxed(outer.O, outer.D),
+                    Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(0)),
+                        Expression.Assign(outer.Own, Expression.Condition(Expression.Call(OuterOwnMethod, t.Env, Expression.Constant(name)),
+                            Expression.Constant(1), Expression.Constant(2)))),
+                    Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(1)), Expression.Assign(outer.Seen, t.Calls))));
+
+            ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
+            Expression found = Expression.Block(typeof(void), outside, Expression.Assign(o, outer.O), Expression.Assign(d, outer.D));
+            int[] candidates = lex.Candidates(name);
+            for (int i = candidates.Length - 1; i >= 0; i--)
+            {
+                int c = candidates[i];
+                found = Expression.IfThenElse(Expression.Not(Expression.ReferenceEqual(t.O[c], UnsetTag)),
+                    Expression.Block(typeof(void), Expression.Assign(o, t.O[c]), Expression.Assign(d, t.D[c])),
+                    found);
+            }
+            code.Add(found);
+            return Val.Dual(o, d);
         }
 
         #endregion

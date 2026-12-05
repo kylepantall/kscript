@@ -23,7 +23,14 @@ namespace KScript.Runtime
         // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
         private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
         private readonly DateTime started = DateTime.UtcNow;
-        private long steps;
+        // Counted by compiled code too (FastBlocks.Trees), which checks stepStop itself and calls StepCheck.
+        internal long steps;
+        // The step the next check is due at: every 1024th, and the first one past Options.MaxSteps.
+        internal long stepStop;
+        // The step the next look at the clock and at cancellation is due at.
+        private long stepDue = 1024;
+        // The last step Options.MaxSteps allows, as StepCheck last read it.
+        internal long stepLimit = long.MaxValue;
 
         public Interpreter(KScriptHost host = null, PackageRegistry packages = null, InterpreterOptions options = null)
         {
@@ -1144,10 +1151,28 @@ namespace KScript.Runtime
         {
             // Not atomic: the count is a guard against endless loops, and background functions sharing it may lose a
             // few steps between them, which costs nothing; an atomic add on every statement costs a lot.
-            long n = ++steps;
-            if (Options.MaxSteps is long max && n > max)
-                throw new KScriptException($"The script took more than {max:N0} steps. Is there an endless loop?", ErrorTypes.Limit);
-            if ((n & 1023) == 0)
+            if (++steps >= stepStop) StepCheck();
+        }
+
+        /// <summary>The most steps a compiled loop counts by itself before it brings the count here.</summary>
+        internal const long StepBatch = 1 << 20;
+
+        /// <summary>The checks a step needs now and then; it also works out the step the next ones are due at.</summary>
+        internal void StepCheck()
+        {
+            long n = steps;
+            long? max = Options.MaxSteps;
+            stepLimit = max ?? long.MaxValue;
+            if (max != null && n > max.Value)
+            {
+                stepStop = n + 1;
+                throw new KScriptException($"The script took more than {max.Value:N0} steps. Is there an endless loop?", ErrorTypes.Limit);
+            }
+            // Every 1024th step; compiled loops count many steps at once, so the count may have gone past one.
+            bool due = n >= stepDue;
+            if (due) stepDue = (n | 1023) + 1;
+            stepStop = max != null && max.Value + 1 < stepDue ? max.Value + 1 : stepDue;
+            if (due)
             {
                 Options.Cancellation.ThrowIfCancellationRequested();
                 if (Options.Timeout is TimeSpan limit && DateTime.UtcNow - started > limit)

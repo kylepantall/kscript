@@ -76,6 +76,9 @@ namespace KScript.Runtime
             return vars.ContainsKey(name);
         }
 
+        /// <summary>True if this scope itself holds the variable as a plain value, not as a record's field.</summary>
+        internal bool HasOwnPlain(string name) => vars.TryGetValue(name, out object value) && value is not FieldBinding;
+
         /// <summary>Declares (or redeclares) a variable in this scope.</summary>
         public void Declare(string name, object value, bool isConst = false) => Declare(name, value, isConst, type: null);
 

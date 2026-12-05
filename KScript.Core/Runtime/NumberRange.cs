@@ -14,6 +14,9 @@ namespace KScript.Runtime
         private readonly double start;
         private readonly double step;
 
+        public double Start => start;
+        public double Step => step;
+
         public NumberRange(double start, double step, int count)
         {
             this.start = start;
@@ -36,6 +39,18 @@ namespace KScript.Runtime
             return inclusive
                 ? (span < -Math.Abs(span) * 1e-12 ? 0 : Math.Floor(span + Math.Max(Math.Abs(span), 1) * 1e-12) + 1)
                 : Math.Ceiling(span - Math.Abs(span) * 1e-12);
+        }
+
+        /// <summary>
+        /// How many numbers a loop over <c>start..end</c> walks, or -1 when the range is one the interpreter has
+        /// something to say about (a step of 0, more numbers than a loop can walk).
+        /// </summary>
+        public static int LoopCount(double start, double end, double step, bool inclusive)
+        {
+            if (step == 0) return -1;
+            double count = CountOf(start, end, step, inclusive);
+            if (double.IsNaN(count) || count > Limit) return -1;
+            return (int)Math.Max(0, count);
         }
 
         public IEnumerator<object> GetEnumerator()
