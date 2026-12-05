@@ -1,0 +1,10 @@
+// expect check: error KS5005 at 10:14: ->upper() works on strings, but this value is declared as a number. Use ->to_string()->upper() to work on its text.
+// expect run: Name at 10:14: Numbers have no method ->upper(). Use ->to_string()->upper() to work on its text.
+
+type Multiplier with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+$entry = Multiplier('x11')
+echo $entry->upper()

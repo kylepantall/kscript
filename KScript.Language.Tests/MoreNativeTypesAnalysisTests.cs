@@ -128,6 +128,21 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void A_type_a_script_imports_wins_over_a_native_type_of_the_same_name()
+        {
+            // As at run time: the imported Sku reads as a number, the native one is text with a pattern.
+            string dir = TempProject(
+                ("kscript.json", "{ \"name\": \"p\" }"),
+                ("natives/sku.kscript", "type Sku with [string] {\n  pattern: /^[A-Z]{3}-\\d{4}$/\n}\n"),
+                ("lib/sku.kscript", "type Sku with [string] {\n  pattern: /^n(\\d+)$/\n  value: .group(1)->to_int()\n}\n"));
+            string main = Path.Combine(dir, "main.kscript");
+            DocumentAnalysis imported = WithoutUnused(Service.Analyze("import \"lib/sku.kscript\"\n$sku = Sku('n12')\necho $sku->round() + 1", main));
+            AssertClean(imported);
+            DocumentAnalysis native = Service.Analyze("$sku = Sku('ABC-1234')\necho $sku->round()", main);
+            Assert.Contains(native.Diagnostics, d => d.Code == DiagnosticCodes.TypeMismatch || d.Message.Contains("->round()"));
+        }
+
+        [Fact]
         public void KscriptJsonCanNameTheNativesFolders()
         {
             string dir = TempProject(

@@ -1,0 +1,10 @@
+// expect check: error KS5012 at 9:22: 'y11' doesn't fit Multiplier: it must match /^x(\d+)$/.
+// expect run: Shape at 9:22: $entry doesn't fit Multiplier: must match /^x(\d+)$/.
+
+type Multiplier with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+$entry: Multiplier = 'y11'
+echo $entry

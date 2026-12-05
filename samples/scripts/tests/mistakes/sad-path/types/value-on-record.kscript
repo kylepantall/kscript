@@ -1,0 +1,9 @@
+// expect check: error KS3007 at 6:3: value: only goes in a type made from one other type, such as type MultiplierEntry with [string] { value: .group(1)->to_int() }. A type with fields reads as its record.
+// expect run: Syntax at 6:3: value: only goes in a type made from one other type, such as type MultiplierEntry with [string] { value: .group(1)->to_int() }. A type with fields reads as its record.
+
+type Point {
+  x: int
+  value: $x + 1
+}
+
+echo Point(x: 1).x
