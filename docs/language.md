@@ -2024,7 +2024,7 @@ try {
   }
 } catch Error as err {
   echo "{ $err.type }: { $err.message }"
-  echo "Rejected value: { $err['value'] }"
+  echo "Rejected value: { $err.value }"
   echo "Caused by: { $err.cause.message }"
 }
 ```
@@ -2035,7 +2035,7 @@ Rejected value: -1
 Caused by: Age must be positive, got -1
 ```
 
-Omit `cause:` when raising the first error. Use bracket lookup, such as `$err['value']`, for fields added directly to a built-in error. For fields callers should be able to discover and type-check, [declare an error type](#error-types) and catch that type. Its declared fields can be read with dot syntax, such as `$err.value`.
+Omit `cause:` when raising the first error. A field added to a built-in error, like `value:` here, is read with dot syntax (`$err.value`) in any catch of that type, or of a type it extends, in the same file, and the editor completes it. When the error is thrown in another file, read it with bracket lookup, `$err['value']`. For fields every caller can discover and type-check, [declare an error type](#error-types) and catch that type.
 
 If you already have a map with `type`, `message`, and other fields, throw the map directly with `throw $payload`. Passing the map as the first argument to `Error($payload)` converts it to message text. The error constructor offers named arguments in editor completion.
 
