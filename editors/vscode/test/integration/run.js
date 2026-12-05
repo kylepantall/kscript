@@ -34,6 +34,24 @@ const { runTests } = require('@vscode/test-electron');
     'echo $label',
     '',
   ].join('\n'));
+  // Built-ins with no source to go to: a Cmd-click on Shape or Validation shows their docs in a popup instead.
+  fs.writeFileSync(path.join(workspace, 'docs.kscript'), [
+    'fn rename(name: string) {',
+    '  if $name->count() < 3 {',
+    "    throw Validation(message: 'Names need at least 3 letters')",
+    '  }',
+    '  return $name->title()',
+    '}',
+    '',
+    'try {',
+    "  echo @rename('al')",
+    '} catch Shape {',
+    "  echo 'never'",
+    '} catch Validation as err {',
+    '  echo $err.message',
+    '}',
+    '',
+  ].join('\n'));
   for (const folder of ['tools', 'lib']) {
     fs.cpSync(path.join(__dirname, '../fixtures/diagnostics', folder), path.join(workspace, folder), { recursive: true });
   }
