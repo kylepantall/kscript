@@ -84,14 +84,65 @@ namespace KScript.Runtime
 
         private readonly Interpreter it;
         private readonly Module module;
-        private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> blocks = new();
-        private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> regions = new();
-        private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> functions = new();
+        private readonly BlockTable blocks;
+        private readonly BlockTable regions;
+        private readonly BlockTable functions;
 
         internal FastBlocks(Interpreter interpreter, Module module)
         {
             it = interpreter;
             this.module = module;
+            bool shared = interpreter.Options.Scripts != null;
+            blocks = new BlockTable(shared);
+            regions = new BlockTable(shared);
+            functions = new BlockTable(shared);
+        }
+
+        /// <summary>
+        /// The compiled blocks of one interpreter, by the statements they were compiled from. A compiled block holds
+        /// its interpreter. Kept weakly by default, so a block goes when its statements do (code a long script made
+        /// and dropped). But a server's interpreters share their parsed scripts (<see cref="Dependencies.ScriptCache"/>),
+        /// which outlive every request: a weak table keeps a value for as long as its key lives, so those statements
+        /// would hold each request's blocks, and through them its interpreter and everything it made, for good. There
+        /// the blocks are held by the table alone, and go with the interpreter.
+        /// </summary>
+        private sealed class BlockTable
+        {
+            private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> weak;
+            private readonly Dictionary<IReadOnlyList<MarkupNode>, Block> owned;
+
+            public BlockTable(bool sharedStatements)
+            {
+                if (sharedStatements) owned = new Dictionary<IReadOnlyList<MarkupNode>, Block>(ReferenceEqualityComparer.Instance);
+                else weak = new ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block>();
+            }
+
+            public bool TryGetValue(IReadOnlyList<MarkupNode> nodes, out Block block)
+            {
+                if (weak != null) return weak.TryGetValue(nodes, out block);
+                lock (owned)
+                {
+                    return owned.TryGetValue(nodes, out block);
+                }
+            }
+
+            /// <summary>The block kept for <paramref name="nodes"/>, compiled with <paramref name="compile"/> the first time.</summary>
+            public Block GetValue(IReadOnlyList<MarkupNode> nodes, Func<IReadOnlyList<MarkupNode>, Block> compile)
+            {
+                if (weak != null) return weak.GetValue(nodes, list => compile(list));
+                lock (owned)
+                {
+                    if (owned.TryGetValue(nodes, out Block known)) return known;
+                }
+                // Compiled outside the lock, as the weak table does: compiling a block can ask for the blocks inside it.
+                Block made = compile(nodes);
+                lock (owned)
+                {
+                    if (owned.TryGetValue(nodes, out Block known)) return known;
+                    owned[nodes] = made;
+                    return made;
+                }
+            }
         }
 
         #region Blocks
