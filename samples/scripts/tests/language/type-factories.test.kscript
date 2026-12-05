@@ -22,7 +22,7 @@ fn digits(text: string): int {
 /// The number in a word: one, two or three.
 fn word(text: string): int {
   $numbers = { one: 1, two: 2, three: 3 }
-  if not $numbers->has($text) => throw Validation "'{$text}' isn't a number word"
+  if not $numbers->has($text) => throw Validation "not a number word"
   return $numbers[$text]
 }
 
@@ -110,7 +110,8 @@ describe(name: 'A native type with a factory') {
   }
 
   test(name: 'a field of the type is made by the factory too') {
-    $buttons = ['3', '[*2]']->map(fn(label) => { label: MicrowaveButton($label) })
+    $buttons = ['3', '[*2]']
+      ->map(fn(label) => { label: MicrowaveButton($label) })
     expect($buttons[1].label->is_a(MultiplierEntry), same: true)
   }
 }
@@ -142,7 +143,10 @@ describe(name: 'try each') {
       $none = try each 'many' |> @digits, @word
       expect($none, same: null)
     } catch Shape as err {
-      expect($err.message, same: "the string 'many' fits none of @digits, @word.")
+      expect(
+        $err.message,
+        same: "the string 'many' fits none of @digits, @word."
+      )
     }
   }
 
