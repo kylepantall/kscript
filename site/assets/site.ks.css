@@ -585,3 +585,72 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .morph-side { min-height: 0; padding-block: 12px; }
   .morph-stage .frame { zoom: 1; }
 }
+
+/* Light mode. The page follows the device and switches live when it does: a daylight
+   sky, frosted white glass and navy ink. Code windows, terminals and the editor stay
+   dark islands, as an editor would, so the code colours read the same in both. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --night: #F1F3FC;
+    --night-2: #FFFFFF;
+    --glass: rgba(255, 255, 255, 0.66);
+    --glass-2: rgba(110, 90, 230, 0.1);
+    --rim: rgba(60, 50, 150, 0.14);
+    --rim-2: rgba(110, 80, 230, 0.32);
+    --line: rgba(40, 40, 110, 0.12);
+    --ink: #10143A;
+    --ink-2: #3E4672;
+    --ink-3: #5F6896;
+  }
+  .window, .copy-line, .run .call, .run .pop, .run .typo-tip, .rel-notes pre,
+  :is(.m-web .item-web, .m-app .item-app, .m-term .item-term, .m-doc .item-doc) {
+    color-scheme: dark;
+    --night: {$palette.night};
+    --glass: rgba(120, 110, 255, 0.07);
+    --rim: rgba(178, 158, 255, 0.22);
+    --rim-2: rgba(178, 158, 255, 0.36);
+    --line: rgba(160, 170, 255, 0.14);
+<for each="name, colour" in="$palette.ink">
+    --{$name}: {$colour};
+</for>
+    color: var(--ink);
+  }
+  .window, :is(.m-web .item-web, .m-app .item-app, .m-term .item-term, .m-doc .item-doc) { background: linear-gradient(165deg, #2B2478, #151C55 45%, #0C1438); }
+  .copy-line { background: #0C1438; }
+  .rel-notes pre { background: #0C1438; }
+
+  .sky { background:
+    radial-gradient(60vw 50vh at 85% -10%, rgba(138, 80, 255, 0.16), transparent 70%),
+    radial-gradient(50vw 40vh at -10% 20%, rgba(36, 92, 250, 0.12), transparent 70%),
+    radial-gradient(40vw 40vh at 100% 90%, rgba(48, 233, 193, 0.1), transparent 70%),
+    linear-gradient(180deg, #E9E8FB, var(--night) 60%); }
+  .glass { background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(240, 238, 255, 0.6)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px var(--rim), 0 24px 50px -32px rgba(40, 30, 120, 0.4); }
+  .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 10px 26px -10px rgba(138, 80, 255, 0.6); }
+  .btn-ghost { background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.7)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px var(--rim), 0 6px 16px -10px rgba(40, 30, 120, 0.3); }
+  .btn-ghost:hover { background: #fff; }
+  .arrow-link { color: #5B2BD9; }
+  .eyebrow .dot { background: #12B892; box-shadow: 0 0 10px rgba(18, 184, 146, 0.6); }
+  .glow { background: linear-gradient(100deg, #7A3CF0, #5B4BFF 35%, #0E8FD8 75%, #0FA584); -webkit-background-clip: text; background-clip: text; }
+  .site-header, .site-header.scrolled { background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px var(--rim), 0 18px 40px -22px rgba(40, 30, 120, 0.35); }
+  .lang-panel, .nav-panel { background: #fff; box-shadow: inset 0 0 0 1px var(--rim), 0 24px 48px -16px rgba(40, 30, 120, 0.35); }
+  .lang-menu summary:hover, .lang-menu[open] summary, .nav-menu summary:hover, .nav-menu[open] summary,
+  .lang-panel a:hover, .lang-panel a:focus-visible, .site-nav .nav-panel a:hover, .site-nav .nav-panel a:focus-visible { background: rgba(110, 80, 230, 0.09); }
+  .lang-panel a[aria-current='true'], .site-nav .nav-panel a[aria-current='page'], .tabs button[aria-selected='true'] { background: rgba(110, 80, 230, 0.12); }
+  .site-footer { background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(232, 234, 250, 0.9)); }
+  .hero-window { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px var(--rim-2), 0 40px 100px -30px rgba(138, 80, 255, 0.5), 0 0 80px -30px rgba(48, 233, 193, 0.4); }
+  .show-lift:hover .window { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px var(--rim-2), 0 40px 80px -34px rgba(60, 30, 160, 0.6); }
+  .tabs { background: rgba(255, 255, 255, 0.7); }
+  .show-art img, .surfaces-art img { filter: drop-shadow(0 18px 30px rgba(60, 40, 150, 0.3)); }
+  .show-art-fade::before { background: radial-gradient(closest-side, rgba(241, 243, 252, var(--fade)) 55%, rgba(241, 243, 252, 0) 100%); }
+  .pkg { background: color-mix(in srgb, #fff 92%, var(--violet)); }
+  .pkg:hover, .pkg:focus-visible { background: color-mix(in srgb, #fff 82%, var(--violet)); }
+  .rel-tag, .run-btn { color: #04121F; }
+  .item-head { color: var(--ink-2); }
+  .kicker, .why-num, .cmds dt span { color: #6A35E8; }
+  .show-scripts .kicker, .surfaces .kicker { color: #0C8F73; }
+  .show-data .kicker { color: #0B7FBF; }
+  .install-next a, .dl-version, .dl-note a, .rel-notes a, .rel-more a, .rel-head:hover .rel-version,
+  .pkg::after, .pkg:hover code, .pkg:focus-visible code { color: #0C8F73; }
+  .item-sig { filter: brightness(0.6) saturate(1.4); }
+}
