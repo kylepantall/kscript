@@ -155,6 +155,7 @@
 "xCDFp_DRMJzXNg4GKFyqc8":"El depurador ejecuta scripts. Un archivo de pruebas (<code>*.test.kscript</code>) se ejecuta con <strong>Ejecutar pruebas</strong>, que muestra el resultado de cada prueba en la vista Pruebas.",
 "xImMrmb6ZcnSLI2WisKGLZ":"<a href=\"#hovers-watches-and-the-debug-console\">Información emergente, expresiones de seguimiento y la consola de depuración</a>",
 "yl-aQVGH_fIPHO1njgGM4N":"Puntos de interrupción condicionales",
+"yv0HwO7ozYY9gcwFEP7nHO":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Anterior</span>Otros editores</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Siguiente</span>Tiempos</a>",
 "zPM_bnVICdsd8c_u5ZwN9I":"Mientras el script está en pausa, los botones de la parte superior del editor (y sus teclas) lo hacen avanzar:",
 "zQPTlK7pgXuSe19eLzEDQx":"Depuración de scripts",
 "zWONZMfU6CL5wUuBgQyzby":"Pulsa <strong>F5</strong> con un script abierto.",

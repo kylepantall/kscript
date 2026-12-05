@@ -60,6 +60,7 @@
 "NGlqNh3moB6kxedK9qfmbr":"Outros editores · Documentação do KScript",
 "NRgCjwdMgrW9AKaZWgYL8i":"Pausa na primeira linha dentro da função chamada pela linha. Em uma linha sem chamada, o mesmo que Passar por cima.",
 "NyUWTxAk8jeYC2-PSZA6mb":"Pausando em erros · Documentação do KScript",
+"OLkjXXxAxWybKY6niV21vZ":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Anterior</span>Outros editores</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Próximo</span>Tempos</a>",
 "OO8ERaNW-ZMcdnyg2d6ini":"Um ponto de interrupção em uma linha em branco ou em um comentário é movido para a próxima instrução, como no editor. Um erro pausa o script onde ele é lançado, com a sua mensagem, para que você possa imprimir as variáveis que levaram a ele. A saída do próprio script é impressa no terminal entre as paradas. Como a entrada do terminal serve aos comandos do depurador, o script não lê nada dela: <code>@ask()</code> não recebe nada de volta.",
 "OPLDCGoBj5VzwrmBlGX-iu":"launch.json",
 "OSF3mPyxdUW602CwHHLA08":"A visualização de Variáveis",

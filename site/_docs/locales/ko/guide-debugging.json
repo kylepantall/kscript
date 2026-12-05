@@ -110,6 +110,7 @@
 "a-I_Bg8KhMOvq5k14y8M_6":"<a href=\"../../guide/debugging/starting-the-debugger.html\" aria-current=\"page\">디버거 시작</a>",
 "aShXlDud5fy5El6nFf2pco":"<a href=\"#hit-counts\">조회수</a>",
 "b9GJdSyVa3jM4xaMIs8QFo":"디버거가 아직 지원하지 않는 기능 · KScript 문서",
+"byNLi-byRoR0Z7j0tMrv9q":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>이전</span>다른 편집기</a><a class=\"next\" href=\"../../guide/timings.html\"><span>다음</span>실행 시간 측정</a>",
 "cl4UDaXdlnJ4z-lbixr-rp":"디버거는 스크립트를 실행해요. 테스트 파일(<code>*.test.kscript</code>)은 대신 <strong>테스트 실행</strong>으로 실행하며, 각 테스트의 결과는 테스트 보기에 표시돼요.",
 "f0py0LhVLULR3G6rID-hHw":"<strong>전역 변수</strong>: 스크립트가 최상위 수준에서 설정한 변수예요. 함수와 타입은 바뀌지 않으므로 표시되지 않아요.",
 "f1E--4haFjbtszxM5vt5ld":"아무 문장도 없는 줄(예: 빈 줄, 주석 또는 닫는 <code>}</code>)에 설정한 중단점은 문장이 있는 다음 줄로 내려갑니다. 선택한 줄에서는 스크립트가 멈추지 않으므로, VS Code는 실제로 멈출 위치에 점을 표시합니다.",

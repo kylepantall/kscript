@@ -3,7 +3,6 @@
 "13ceFfX7COGZru3bmWvpfG":"As configurações da própria pessoa",
 "1JKFqB4NvfC3vsPzesWhJX":"Lendo arquivos",
 "1bOiSZFBNioL2G0Y2OsJu3":"Uma pasta também tem os campos <code>.app</code>, <code>.kind</code> e <code>.path</code> (seu próprio caminho completo), e se exibe como seu caminho. Quando você precisar de mais do que esses métodos, <code>-&gt;path_of()</code> devolve o caminho completo de um arquivo para passar ao KScript.IO.",
-"1iU4a26xP0kZ_Sp9j1hlYb":"Tipo",
 "1uWmftAhW7zPEaS8eAjv1A":"<a href=\"../reference/environment.html#env-kscript-storage-root\"><code>KSCRIPT_STORAGE_ROOT</code></a> move as pastas de cada aplicativo para <code>&lt;root&gt;/&lt;app&gt;/&lt;kind&gt;</code>, como <code>&lt;root&gt;/notes/data</code>.",
 "26C7EsDNfZxfsDhrbS7vhu":"<a href=\"../../guide/storage/the-persons-own-settings.html\" aria-current=\"page\">As configurações da própria pessoa</a>",
 "27fUfxB6Eadpm4Ie5rUN2z":"<code>-&gt;read_bytes()</code> e <code>-&gt;write_bytes()</code> leem e escrevem qualquer arquivo, uma imagem por exemplo, como um valor <code>base64</code>. <code>-&gt;file()</code> devolve um arquivo da pasta como um <a href=\"../../guide/language.html\">valor de arquivo</a>, com <code>.size</code>, <code>.modified</code>, <code>.mime</code> e os métodos de arquivo. <code>-&gt;move()</code> e <code>-&gt;copy()</code> mantêm um arquivo dentro da pasta, e <code>overwrite</code> substitui o que já estiver lá:",

@@ -13,7 +13,6 @@
 "5xxHO9Fa_Bw2wFIXF5pCon":"파일 읽기",
 "62INrdYCvykz4r_eqBXyeb":"<a href=\"../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a>은(는) <code>kscript.json</code>에서 상대 인증 및 SQLite 경로의 기준이 되는 폴더예요. 프로젝트 폴더 대신 이 폴더를 사용해요. 이 폴더를 벗어나는 경로는 오류로 처리돼요.",
 "7Wuhmw7ScYxVrMSwR2lzSN":"두 개의 환경 변수로 폴더 위치를 옮길 수 있어요. 테스트, 이동식 설치, 컨테이너 환경에서 주로 사용해요:",
-"8etCJBcbwA9ZEO7Fyk8Gip":"종류",
 "A5QVTLEpuX-bXlbL74fHPx":"사용자 본인의 설정 · KScript 문서",
 "A97mvT6LZeV0oQMxjJx3Bv":"<code>@app_name()</code>은 스크립트가 받을 이름을 알려 줘요. <code>/</code>나 <code>:</code>처럼 폴더 이름에 쓸 수 없는 문자는 대시(-)로 바뀌어요.",
 "AoodLXMXsm_Nvyf2z6mVIV":"<a href=\"../../guide/storage/reading-and-writing-files.html\">파일 읽기와 쓰기</a>",

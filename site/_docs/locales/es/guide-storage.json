@@ -34,7 +34,6 @@
 "QSFxBlDr-bwdqO44qdjNGJ":"<a href=\"../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> es la carpeta para las rutas relativas de autenticación y SQLite en <code>kscript.json</code>, en lugar de la carpeta del proyecto. Una ruta que salga de ella es un error.",
 "QU3liQxEYcCiH0Kp-KJcca":"Los cuadros de «pruébalo» de la documentación no ejecutan KScript.Storage, porque escribe fuera de la carpeta propia del ejemplo.",
 "QzrH-0oFgOOeKSqE6iPqCh":"<a href=\"../guide/storage/where-storage-works.html\">Dónde funciona el almacenamiento</a>",
-"RLNZNi7hCh7WoolfUhgmOe":"Tipo",
 "RlGdDTu41c_pipf-OA4AJZ":"El argumento <code>app</code>: <code>@storage(data, app: 'Notes')</code>.",
 "S2hNRag1fg-pY-6z1DkwNZ":"<a class=\"prev\" href=\"../../guide/storage/the-folders.html\"><span>Anterior</span>Las carpetas</a><a class=\"next\" href=\"../../guide/storage/the-persons-own-settings.html\"><span>Siguiente</span>Los ajustes de la persona</a>",
 "SjSVShrmlTSxA479Wg8G54":"<a href=\"../../guide/storage/the-persons-own-settings.html\" aria-current=\"page\">Los ajustes propios de la persona</a>",

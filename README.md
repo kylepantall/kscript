@@ -241,6 +241,7 @@ Run `kscript docs` to open the full documentation in your browser. It is built i
 - [Programs](docs/compile.md): `kscript compile`, targets, icons and what a program holds
 - [Testing](docs/testing.md): `kscript test` and every check
 - [Debugging](docs/debugging.md): breakpoints, stepping and the Variables view in VS Code, with `kscript debug`
+- [Timings](docs/timings.md): `kscript --timings` shows where a run's time goes, and saves traces for Perfetto and speedscope
 - [Formatting](docs/formatting.md): `kscript fmt`, Format Document and the `format` settings
 - [Coding agents](docs/agents.md): `kscript agents`, AGENTS.md, agent doc tags and `kscript check --output json`
 - [Standards](docs/standards.md): shareable lint and format standards, `kscript:recommended` and `kscript check --print-config`

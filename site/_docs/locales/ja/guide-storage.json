@@ -2,7 +2,6 @@
 "-wiTxTfyyuN1MvXNboRC9T":"<a href=\"../../guide/storage/the-persons-own-settings.html\">ユーザー自身の設定</a>",
 "0iVZ8ovKPHB3R75AqGPaQa":"どちらも絶対パスが必要です。Dockerでは、両方をボリュームに配置してください。配置しないと、コンテナを再作成したときにユーザー、セッション、保存ファイルが失われます。<code>kscript make docker</code> が書き込むファイルは、これを自動的に行います（<a href=\"../../guide/projects.html#where-a-container-keeps-its-data\">コンテナがデータを保存する場所</a>を参照）。",
 "3-kcVz_qdfJXJkvfmRp5Iq":"<a href=\"#the-folders\">フォルダー</a>",
-"3L50GZPgSXCu91-g2_8WCb":"種類",
 "4sav0uaJTSdtOxb3HaMDLI":"KScript.Cacheは、ファイルキャッシュを<code>cache</code>フォルダに保存します(<a href=\"../guide/cache.html\">キャッシュ</a>を参照してください)。",
 "56DGisovFAPcleQ73hsf87":"<a href=\"../../reference/environment.html#env-kscript-storage-root\"><code>KSCRIPT_STORAGE_ROOT</code></a> は、すべてのアプリのフォルダーを <code>&lt;root&gt;/&lt;app&gt;/&lt;kind&gt;</code> に移動します。例：<code>&lt;root&gt;/notes/data</code>。",
 "5UJVLDxhQB0VJLE4BMvOpv":"フォルダーには、そのフォルダー内のファイルを扱うメソッドがあります。ファイル名は、フォルダー内でのパスです。フォルダーの区切りには、どのプラットフォームでも / を使います。フォルダーの外に出てしまう名前、たとえば…",

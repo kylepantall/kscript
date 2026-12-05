@@ -199,6 +199,7 @@
 "eDQJJaN1D5OCtidxAREeH6":"프로젝트 안에서 하위 폴더에서 실행하더라도 <code>kscript make page about</code>은 사이트 루트에 페이지를 만듭니다.",
 "eUDz6YxjNw2BHrBmPnTdxk":"이름이 지정된 라이브러리 게시하기",
 "ewBLzU4oKhSNXUC7Y_gmvA":"<a href=\"#installing-source-libraries\">소스 라이브러리 설치</a>",
+"fD6desNDQC13KfFiCLMKi8":"<a class=\"prev\" href=\"../guide/timings/things-to-know.html\"><span>이전</span>알아 둘 점</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>다음</span>소개</a>",
 "fFY2BGLeVaQFzb0eFKJJIu":"<a href=\"#a-web-app-with-its-api---template-fullstack\">API가 포함된 웹 앱: --template fullstack</a>",
 "fmhs5YcXrrmPJwn5eniLnT":"<a href=\"../../guide/projects/project-settings-kscriptjson.html\" aria-current=\"page\">프로젝트 설정: kscript.json</a>",
 "fnqS5Wt8ReCv-uU3pcfPmQ":"프로젝트 밖에서: ~/.kscript/templates/project로 복사해요.",

@@ -109,6 +109,7 @@
 "e9dqec4MdPsdf8AKsKpaY1":"<code>d 12</code> 会删除第 12 行的断点。",
 "eEQ4lDxhEMHVS_6wUM6v7k":"要改为在某一行暂停，请使用行号指定<code>--break</code>。脚本会一直运行，直到到达该行。对每一行使用一次<code>--break</code>，若要指定其他脚本（例如脚本导入的脚本）中的某一行，请使用<code>file:line</code>：",
 "earvQc10kGfp4WPyNEJFQX":"<strong>单步进入</strong>会在 <code>greeting()</code> 内的第 2 行暂停,此时<strong>局部变量</strong>会显示 <code>$name = 'Ada'</code>。<strong>单步跳过</strong>运行第 2 行并在第 3 行暂停,此时 <code>$message = 'Hello, Ada!'</code> 已经出现。<strong>单步跳出</strong>运行 <code>return</code> 并在第 7 行暂停,回到顶层,此时<strong>全局变量</strong>会显示 <code>$text = 'Hello, Ada!'</code>。",
+"edvHL5YbxCYJKuM4xmbEnb":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>上一页</span>其他编辑器</a><a class=\"next\" href=\"../../guide/timings.html\"><span>下一页</span>耗时统计</a>",
 "esRRS7ZJwUordbY1Tb2hkb":"在终端中调试",
 "gK_wTP060N8IvFyPjfSDtY":"这是篮子脚本，使用 <code>--break 11</code> 运行，进入 <code>line_total()</code>，并输出它计算出的结果：",
 "gKtPrx4Pi4JnLHzCtjFcqe":"<a href=\"#hit-counts\">命中次数</a>",

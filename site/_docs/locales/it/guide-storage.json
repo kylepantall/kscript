@@ -52,7 +52,6 @@
 "X_IH9Sc5sFmkVr7LVRXK0N":"Dove funziona lo storage",
 "Xp1KQ5Krfuvrw2egNYq7A6":"File di log",
 "Z8gKuhad-sZyLi2Cgb4hGa":"<code>app.name</code> nel <code>kscript.json</code> più vicino, poi il suo <code>name</code> (vedi <a href=\"../../guide/projects.html\">Progetti</a>).",
-"ZBaWCmuaONPlnPngKmtQc0":"Tipo",
 "ZgKHZmpljCH-DBeJfDNop4":"<a href=\"#folders-inside-folders\">Cartelle dentro cartelle</a>",
 "_d7LJkA-p5oAqUdvszEQPA":"<code>$config</code> contiene le impostazioni del progetto, dalla sezione <code>config</code> di <code>kscript.json</code> (vedi <a href=\"../../guide/language.html#settings-config\">Impostazioni</a>). Con <code>&quot;user_config&quot;: true</code> nella sezione <code>app</code>, legge anche <code>config.json</code> dalla cartella di configurazione dell'app, dopo le impostazioni del progetto:",
 "aM8HvKvRswO3P7XJCCOJ6L":"<a href=\"../guide/storage.html\" aria-current=\"page\">Cartelle dell'app: KScript.Storage</a>",

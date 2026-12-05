@@ -165,6 +165,7 @@
 "_HBxYdR6yNa664GaxauoYl":"Ajoute Get(path: /users, to: @users.index) à routes/web.kscript, et crée controllers/users.kscript avec index()",
 "_INgVYYf8rJoQ2058CIVig":"Un nom se terminant par <code>.stub</code> perd cette terminaison : le modèle conserve <code>kscript.json.stub</code> afin que les éditeurs et <code>kscript check</code> ne le lisent pas comme un vrai projet.",
 "_L9Gx1CddRAFWRhmRf5WvJ":"Pour une installation directe, <code>kscript lib add owner/repo</code> ou <code>kscript lib add https://github.com/owner/repo</code> part de la racine du dépôt. Si son <code>kscript.json</code> pointe vers un dossier de bibliothèque, l'installateur copie uniquement ce dossier. Sinon, il installe l'intégralité du dépôt. Une URL d'arborescence GitHub sélectionne une branche, une étiquette, un commit ou un dossier à l'intérieur de celui-ci, comme <code>kscript lib add https://github.com/owner/repo/tree/v1.0.0/libraries/slugs</code>. Les installations directes fonctionnent sans enregistrer de dépôt.",
+"_NNfjK12c79xI-4b7ayTnV":"<a class=\"prev\" href=\"../guide/timings/things-to-know.html\"><span>Précédent</span>Bon à savoir</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>Suivant</span>Introduction</a>",
 "_UoO2wEaNMCtOBNmHTYb41":"<a href=\"../guide/projects/introduction.html\">Introduction</a>",
 "_hgscsHHtJlumkLFimS2hR":"En dehors d'un projet : copie vers ~/.kscript/templates/project.",
 "_xmtzE94cNadqLv7dz4kmF":"Un script s'est arrêté avec une erreur (ou avec le code que le script a transmis à <code>exit</code>).",

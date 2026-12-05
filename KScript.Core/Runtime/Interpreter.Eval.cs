@@ -1691,7 +1691,15 @@ namespace KScript.Runtime
             call = ArgumentBinder.Bind(command.Info, call);
             call.Site = site;
             CallableInfoCheck(command.Info, call);
-            return command.Handler(call);
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Command, command, Timing.TimingNames.Command);
+            try
+            {
+                return command.Handler(call);
+            }
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         private static void CallableInfoCheck(Metadata.CallableInfo info, CallContext call)
@@ -2000,7 +2008,15 @@ namespace KScript.Runtime
             if (method.Receiver != KType.Any) target = Values.Unwrap(target);
             if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
             if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
-            return method.Handler(target, call);
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Method, method, Timing.TimingNames.Method);
+            try
+            {
+                return method.Handler(target, call);
+            }
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         /// <summary>A regex, email, UUID, URL, slash path or duration written without quotes. One that isn't valid fails at the literal.</summary>

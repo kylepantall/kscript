@@ -20,6 +20,7 @@
 "7P3wZbdR314FUUhJ1OztrF":"Подсказки, наблюдаемые выражения и Debug Console",
 "7j_x6nEyAhecFsLQ0VxUD9":"<strong>Shift+F11</strong>",
 "7sFzETGP2Wj5md8t9ijy_2":"<code>d 12</code> удаляет точку останова на строке 12.",
+"81BBsv75WJsWjRUhLQtSXS":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Назад</span>Другие редакторы</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Далее</span>Замеры времени</a>",
 "8UN_NzoQl0ftr5b_FcaQWV":"Вот скрипт, который подсчитывает итог корзины:",
 "8nDD1YN0GJIj2afff1s2_h":"Тестовые файлы запускаются через <strong>Run Tests</strong> (или <code>kscript test</code>), а не через отладчик.",
 "9Z33pA7mzBwup4Gy_2wp2D":"Другие редакторы · Документация KScript",
