@@ -66,6 +66,22 @@
   89.53% { opacity: 1; transform: translateX(54px); }
   100% { opacity: 0; transform: translateX(54px); }
 }
+/* A site with a light mode adds ks-made-adapts, and the badge turns to light
+   glass when the device asks for light. Dark-only sites leave it off, so a
+   light device never puts light glass on a dark footer. */
+@media (prefers-color-scheme: light) {
+  .ks-made.ks-made-adapts {
+    color: #3A2A8F;
+    background: linear-gradient(135deg, rgba(138, 80, 255, 0.16), rgba(36, 92, 250, 0.10));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 0 1px rgba(124, 92, 230, 0.35),
+      0 8px 20px -12px rgba(88, 48, 220, 0.45);
+  }
+  .ks-made.ks-made-adapts:hover, .ks-made.ks-made-adapts:focus-visible {
+    color: #24166E;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(4, 150, 200, 0.6),
+      0 0 22px -8px rgba(4, 189, 252, 0.6);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ks-made { transition: none; }
   .ks-made .ks-mark i { animation: none !important; }

@@ -64,5 +64,6 @@ those sites keeps the same markup and only its own words:
 
 Their content security policy allows `https://kscript.orimovo.co.uk` in
 `style-src` and `img-src`. Keep the class names and the markup stable: a site
-only picks up a change that fits the markup it already has. Here, the badge is
-`_components/made-with-kscript.kscript`.
+only picks up a change that fits the markup it already has. A site with a light mode adds the class `ks-made-adapts` to the link, and
+the badge turns to light glass when the device asks for light; this site does.
+Here, the badge is `_components/made-with-kscript.kscript`.
