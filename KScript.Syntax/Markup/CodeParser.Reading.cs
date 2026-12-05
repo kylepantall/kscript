@@ -15,6 +15,9 @@ namespace KScript.Syntax.Markup
         /// </summary>
         /// <param name="arrowEnds">An if's condition: a <c>=&gt;</c> outside brackets ends it (<c>if $done =&gt; return</c>),
         /// unless it belongs to <c>fn(x) =&gt;</c> or <c>catch =&gt;</c>.</param>
+        /// <summary>The bracket <see cref="ReadExpression"/> keeps for the <c>{</c> that holds a match expression's arms.</summary>
+        private const char MatchArms = 'm';
+
         private (int Start, int End) ReadExpression(Stop stop, bool plainRuleList = false, bool recoverModelList = false, string beforeWord = null, bool arrowEnds = false)
         {
             SkipSpaces();
@@ -97,7 +100,13 @@ namespace KScript.Syntax.Markup
                     {
                         break;
                     }
-                    brackets.Push(c);
+                    if (c == '{' && brackets.Count > 0 && brackets.Peek() == MatchArms && BlockFunctions.OpensArmBody(text, pos))
+                    {
+                        // _ => { statements }: a match arm's block is read as statements, as a fn block is.
+                        ParseFunctionBlock(pos, pos, pos);
+                        continue;
+                    }
+                    brackets.Push(c == '{' && BlockFunctions.OpensMatchArms(text, start, pos) ? MatchArms : c);
                     pos++;
                     continue;
                 }
@@ -241,10 +250,12 @@ namespace KScript.Syntax.Markup
             MarkupElement e = new MarkupElement
             {
                 Name = "fn",
-                NameSpan = new TextSpan(start, 2),
+                // A match arm's block (_ => { }) has no fn before its brace: the brace stands for it.
+                NameSpan = new TextSpan(start, start == open ? 1 : 2),
                 StartTagClosed = true,
                 Span = new TextSpan(start, 0),
                 IsFunctionBlock = true,
+                IsArmBlock = start == open,
             };
             if (paramsEnd > paramsStart)
             {
@@ -255,6 +266,8 @@ namespace KScript.Syntax.Markup
             StringBuilder doc = pendingDoc;
             pendingDoc = null;
             ParseBlock(e);
+            // _ => { }: nothing comes before the brace, so the brace is the block's head (an empty one would be read as all of it).
+            if (e.IsArmBlock) e.StartTagSpan = new TextSpan(open, 1);
             commentTarget = target;
             pendingDoc = doc;
             Finish(e, start);
