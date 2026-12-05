@@ -81,6 +81,14 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 /* Header */
 .site-header { position: fixed; z-index: 30; top: 12px; left: var(--gutter); right: var(--gutter); max-width: calc(var(--max) + 48px); margin-inline: auto; display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 10px 0 14px; border-radius: 22px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), color-mix(in srgb, var(--night) 40%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 18px 40px -20px rgba(0, 0, 0, 0.6); transition: background-color 0.2s ease; }
 .site-header.scrolled { background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), color-mix(in srgb, var(--night) 72%, transparent); }
+/* Once the page starts passing under the bar, a shimmer in the KScript colours sweeps round
+   its edge and across its glass once (the shimmer every Orimovo site's nav shares). */
+.site-header::before, .site-header::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: 100% 0 / 300% 100% no-repeat; }
+.site-header::before { padding: 1.5px; background-image: linear-gradient(100deg, transparent 30%, var(--violet) 40%, var(--blue) 47%, var(--cyan) 54%, var(--mint) 61%, transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.site-header::after { background-image: linear-gradient(100deg, transparent 35%, rgba(138, 80, 255, 0.16) 43%, rgba(36, 92, 250, 0.18) 48%, rgba(4, 189, 252, 0.16) 53%, rgba(48, 233, 193, 0.12) 58%, transparent 66%); }
+.site-header.scrolled::before, .site-header.scrolled::after { animation: bar-shimmer 1.5s 0.12s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes bar-shimmer { 0% { opacity: 0; background-position: 100% 0; } 18%, 70% { opacity: 1; } 100% { opacity: 0; background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .site-header.scrolled::before, .site-header.scrolled::after { animation: none; } }
 .lockup { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 900; font-size: 21px; letter-spacing: -0.03em; }
 .site-nav { display: flex; align-items: center; gap: 24px; margin-left: auto; }
 .site-nav a:not(.btn) { text-decoration: none; color: var(--ink-2); font-weight: 700; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
