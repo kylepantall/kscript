@@ -170,7 +170,7 @@ if git rev-parse --verify --quiet "origin/$train" > /dev/null; then
   ci=$(ci_of "$train" branch) || { [ $? -eq 75 ] && busy "the train"; ci=unknown; }
   case "$ci" in
     none)
-      GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" && echo "Started CI on $train"
+      GH_TOKEN=$WRITE_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" && echo "Started CI on $train"
       exit 0 ;;
     running|unknown) echo "$train is in CI; nothing to do until it finishes"; stop_own_runs; exit 0 ;;
     success)
@@ -280,7 +280,9 @@ if [ "$boarded" -lt 2 ]; then
 fi
 
 remote "HEAD:refs/heads/$train" || { echo "::error::Couldn't push $train"; exit 1; }
-GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
+# Started with the queue token: a run the workflow's own token starts sends no "completed" event when it ends, and that
+# event is what brings the queue back to land the train.
+GH_TOKEN=$WRITE_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
   { echo "::error::Couldn't start CI on $train"; exit 1; }
 echo "$train left with $boarded pull requests; CI is running on it"
 
