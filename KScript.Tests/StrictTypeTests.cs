@@ -95,7 +95,7 @@ public class StrictTypeTests : IDisposable
             """);
         Assert.Equal(2, e.Line);
         Assert.Contains("The checker can't tell what the items of $empty are.", e.Message);
-        Assert.Contains("(KS5019) There are 2 more type errors; kscript check lists them all.", e.Message);
+        Assert.Contains("(KS5020) There are 2 more type errors; kscript check lists them all.", e.Message);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class StrictTypeTests : IDisposable
     {
         string path = Path.Combine(Here, "loose", "strict.ks.xml");
         Assert.Equal("3\n", Runs("<kscript>\n  <strict />\n  <let name=\"n\" value=\"3\" />\n  <echo value=\"$n\" />\n</kscript>\n", path));
-        Assert.Contains("(KS5019)", Stops("<kscript>\n  <strict />\n  <let name=\"n\" value=\"[]\" />\n  <echo value=\"$n\" />\n</kscript>\n", path).Message);
+        Assert.Contains("(KS5020)", Stops("<kscript>\n  <strict />\n  <let name=\"n\" value=\"[]\" />\n  <echo value=\"$n\" />\n</kscript>\n", path).Message);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class StrictTypeTests : IDisposable
             File.WriteAllText(Path.Combine(project, "kscript.json"), "{ \"name\": \"strict-project\", \"strict\": true }");
             string script = Path.Combine(project, "lib", "main.kscript");
             KScriptException e = Stops("$empty = []\necho $empty\n", script);
-            Assert.Contains("(KS5019)", e.Message);
+            Assert.Contains("(KS5020)", e.Message);
             Assert.Equal("1\n", Runs("$n = 1\necho $n\n", script));
         }
         finally

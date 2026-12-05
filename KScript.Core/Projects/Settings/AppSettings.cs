@@ -12,6 +12,12 @@ namespace KScript.Projects
         /// <summary>The script the app runs, relative to kscript.json (usually one whose root is &lt;KScript.Window&gt;).</summary>
         public string Main { get; set; }
 
+        /// <summary>
+        /// The function an entry script runs once its top-level code has run (<c>app.main_function</c>). Null means
+        /// <see cref="EntryScript.DefaultFunction"/>: <c>main</c>.
+        /// </summary>
+        public string MainFunction { get; set; }
+
         /// <summary>The app's name, as shown in the Dock, Start menu or launcher. Defaults to the project's name.</summary>
         public string Name { get; set; }
 

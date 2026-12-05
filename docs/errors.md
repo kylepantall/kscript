@@ -383,12 +383,25 @@ echo @find('kscript').name    // warning: @find() returns Repo?
 
 Check it first, or give a default: `$repo = @find('kscript')` then `if $repo != null { echo $repo.name }`, or `echo @find('kscript')?.name ?? 'none'`. See [Values that may be null](language.md#values-that-may-be-null) for every check the editor understands.
 
-
 ## KS5019
+
+**A script calls its own main function.** `main` runs by itself once the script's top-level code has run (see [The main function](language.md#the-main-function)), so a call to it in the top-level code runs it a second time. Remove the call; the quick fix does that.
+
+```kscript wrong KS5019
+fn main() {
+  echo 'Hello'
+}
+
+@main()    // warning: main runs by itself after this, so Hello is printed twice
+```
+
+A call inside another function, or in a `fn() => @main()` kept for later, isn't reported: it runs only when something calls that.
+
+## KS5020
 
 **In a [strict](language.md#strict-types) file, a value whose type the checker can't prove.** Write the type where the value is declared. In a strict file it is an error, and the script doesn't run until it is fixed:
 
-```kscript wrong KS5019
+```kscript wrong KS5020
 strict
 
 $names = []                   // error: write the item type, such as $names: string[] = []
@@ -398,6 +411,7 @@ $n = $data.n                  // error: the checker can't tell what $n holds; wr
 ```
 
 The same code reports a variable given values of different types, a lambda parameter with nothing to take a type from (write `fn(n: number) => ...`), a function whose result can't be worked out (write `fn first(items: list): string`) and a field with no type and no default.
+
 ## Style
 
 The KS6xxx codes come in two kinds.

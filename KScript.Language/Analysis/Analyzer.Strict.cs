@@ -35,7 +35,7 @@ namespace KScript.Language.Analysis
 
         /// <summary>
         /// Strict types. <c>strict</c> goes at the top of the file. In a strict file, the type checks are errors that
-        /// stop the script before it runs, and every value needs a type the checker can prove (KS5019): a variable
+        /// stop the script before it runs, and every value needs a type the checker can prove (KS5020): a variable
         /// takes its type from its value or says it, a parameter says it, a function's result is known, and a list's
         /// items have one type.
         /// </summary>
@@ -67,7 +67,7 @@ namespace KScript.Language.Analysis
             }
         }
 
-        /// <summary>KS5019: every variable, parameter, result, list and field of a strict file has a type the checker can prove.</summary>
+        /// <summary>KS5020: every variable, parameter, result, list and field of a strict file has a type the checker can prove.</summary>
         private void CheckProvenTypes()
         {
             foreach (Symbol symbol in result.Symbols.ToList())

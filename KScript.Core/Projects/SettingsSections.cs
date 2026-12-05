@@ -52,7 +52,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Make = new("make", "make", "syntax");
 
-        public static readonly SettingsSection App = new("app", "app", "main", "name", "id", "version", "icon", "user_config");
+        public static readonly SettingsSection App = new("app", "app", "main", "main_function", "name", "id", "version", "icon", "user_config");
 
         public static readonly SettingsSection Serve = new("serve", "serve", "root", "public", "port", "host", "docs", "docs_port", "docker");
 

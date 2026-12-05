@@ -397,6 +397,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
   },
   "app": {
     "main": "app.kscript",      // what `kscript run` and `kscript compile` start from (default: main.kscript, then index.kscript)
+    "main_function": "start",   // the function a script runs by itself after its top-level code (default: main)
     "name": "My App",           // shown in the Dock, Start menu or launcher (default: the project's name)
     "id": "com.example.myapp",  // the macOS bundle id
     "version": "1.0.0",

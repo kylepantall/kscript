@@ -402,6 +402,7 @@
       "additionalProperties": false,
       "properties": {
         "main": { "type": "string", "description": "The script the app runs, relative to kscript.json. Usually one that imports KScript.UI and holds a Window { } (<KScript.Window> as the root of an XML file)." },
+        "main_function": { "type": "string", "default": "main", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The function a script runs by itself once its top-level code has run, when it is the script being run (not one imported): fn main by default. It gets $args when it takes a parameter, and a whole number it returns is the exit code." },
         "name": { "type": "string", "description": "The app's name in the Dock, Start menu or launcher. Defaults to the project's name." },
         "id": { "type": "string", "description": "A reverse-DNS id such as com.example.lifelab (the macOS bundle id)." },
         "version": { "type": "string", "description": "The app's version, such as 1.0.0." },

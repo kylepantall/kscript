@@ -42,6 +42,16 @@ The order is always the same: the script you name, then `app.main`, then `main.k
 
 A script runs from top to bottom, one statement per line. `//` starts a comment.
 
+A script can also put its work in `fn main`, which runs by itself once the top-level code has run, with the script's arguments if it takes a parameter:
+
+```kscript
+fn main(args: list) {
+  echo "Hello, { $args[0] ?? 'world' }!"   // kscript . Joan prints Hello, Joan!
+}
+```
+
+See [The main function](language.md#the-main-function) for what it returns and how to rename it.
+
 ## Variables
 
 `$name = value` declares a variable, and assigning to it again changes it. Values are numbers, text, true/false, lists, maps and functions. Read a variable with `$name`. In text, `$name` and `{ }` put a value in.

@@ -7,7 +7,7 @@ namespace KScript.Language.Tests.Editor
 {
     /// <summary>
     /// Strict types: <c>strict</c> at the top of a file. Where it may go, the type checks it turns into errors, every
-    /// kind of value whose type it asks to be proven (KS5019) and the ones it proves on its own, typed lambda
+    /// kind of value whose type it asks to be proven (KS5020) and the ones it proves on its own, typed lambda
     /// parameters (<c>fn(n: int) =&gt; ...</c>), and how the editor offers, colours and explains the word.
     /// </summary>
     public static class StrictTypeScenarios
@@ -27,7 +27,7 @@ namespace KScript.Language.Tests.Editor
 
         private static EditorScenario Raw(string id, string text, EditorCheck check) => new EditorScenario(id, File, null, text, check);
 
-        private static EditorCheck Unproven(string message) => Reports("KS5019", DiagnosticSeverity.Error, message);
+        private static EditorCheck Unproven(string message) => Reports("KS5020", DiagnosticSeverity.Error, message);
 
         private static EditorCheck StrictError(string code) => c =>
         {
@@ -76,11 +76,11 @@ namespace KScript.Language.Tests.Editor
             yield return Strict("strict-null-default", "fn greet(who = null) => 'hi'‸\necho @greet()\n", Unproven("Give who a type"));
 
             // Values a strict file proves on its own.
-            yield return Strict("strict-literals", "$n = 1\n$s = 'a'\n$ok = true\n$list = [1, 2]\n$map = { name: 'Joan' }\necho \"{ $n }{ $s }{ $ok }{ $list }{ $map }\"\n", DoesNotReport("KS5019"));
-            yield return Strict("strict-typed-empty-list", "$names: string[] = []\n$names = $names->push('a')\necho $names\n", DoesNotReport("KS5019"));
-            yield return Strict("strict-typed-null", "$found: Repo? = null\necho $found\n", DoesNotReport("KS5019"));
-            yield return Strict("strict-any-written", "$data: any = '{\"a\": 1}'->convert(from: json)\necho $data\n", DoesNotReport("KS5019"));
-            yield return Strict("strict-typed-from-unknown", "$data: any = '{\"a\": 1}'->convert(from: json)\n$a: int = $data.a\necho $a\n", DoesNotReport("KS5019"));
+            yield return Strict("strict-literals", "$n = 1\n$s = 'a'\n$ok = true\n$list = [1, 2]\n$map = { name: 'Joan' }\necho \"{ $n }{ $s }{ $ok }{ $list }{ $map }\"\n", DoesNotReport("KS5020"));
+            yield return Strict("strict-typed-empty-list", "$names: string[] = []\n$names = $names->push('a')\necho $names\n", DoesNotReport("KS5020"));
+            yield return Strict("strict-typed-null", "$found: Repo? = null\necho $found\n", DoesNotReport("KS5020"));
+            yield return Strict("strict-any-written", "$data: any = '{\"a\": 1}'->convert(from: json)\necho $data\n", DoesNotReport("KS5020"));
+            yield return Strict("strict-typed-from-unknown", "$data: any = '{\"a\": 1}'->convert(from: json)\n$a: int = $data.a\necho $a\n", DoesNotReport("KS5020"));
             yield return Strict("strict-function", "fn area(w: number, h: number) => $w * $h\necho @area(2, 3)\n", ReportsNoErrors());
             yield return Strict("strict-declared-result", "fn first(items: int[]): int {\n  return $items[0]\n}\necho @first([1])\n", ReportsNoErrors());
             yield return Strict("strict-no-result", "fn hello(name: string) {\n  echo \"hi { $name }\"\n}\n@hello('a')\n", ReportsNoErrors());
