@@ -150,6 +150,12 @@ namespace KScript.Projects
         /// </summary>
         public List<string> Packages { get; set; } = new List<string>();
 
+        /// <summary>
+        /// <c>"strict": true</c>: every script in the project is checked as if it began with <c>strict</c>, so every value
+        /// needs a type the checker can prove and a type mistake stops the script before it runs.
+        /// </summary>
+        public bool Strict { get; set; }
+
         /// <summary>Source package metadata when this project is published as an installable library.</summary>
         public LibraryManifest Library { get; private set; }
 
@@ -514,6 +520,9 @@ namespace KScript.Projects
                             break;
                         case "paths":
                             ReadPaths(prop.Value, config);
+                            break;
+                        case "strict":
+                            config.Strict = Bool(prop.Value, "strict", config) ?? config.Strict;
                             break;
                         case "extensions":
                             config.Extensions = Strings(prop.Value, "extensions", config) ?? config.Extensions;

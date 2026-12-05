@@ -121,7 +121,7 @@ namespace KScript.Language.Features
             List<CompletionItem> items = new List<CompletionItem>();
             string typed = text.Substring(spot.LineContentStart, offset - spot.LineContentStart);
             Symbol fn = DocumentedFunction(analysis, spot);
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
             (HashSet<string> written, HashSet<string> documented) = WrittenTags(text, spot, lineStart);
             List<FunctionParameter> undocumented = fn?.Parameters.Where(p => !documented.Contains(p.Name)).ToList() ?? new List<FunctionParameter>();
 

@@ -397,6 +397,21 @@ fn main() {
 
 A call inside another function, or in a `fn() => @main()` kept for later, isn't reported: it runs only when something calls that.
 
+## KS5020
+
+**In a [strict](language.md#strict-types) file, a value whose type the checker can't prove.** Write the type where the value is declared. In a strict file it is an error, and the script doesn't run until it is fixed:
+
+```kscript wrong KS5020
+strict
+
+$names = []                   // error: write the item type, such as $names: string[] = []
+$found = null                 // error: write its type: $found: string? = null
+$data: any = '{"n": 1}'->convert(from: json)
+$n = $data.n                  // error: the checker can't tell what $n holds; write $n: int = $data.n
+```
+
+The same code reports a variable given values of different types, a lambda parameter with nothing to take a type from (write `fn(n: number) => ...`), a function whose result can't be worked out (write `fn first(items: list): string`) and a field with no type and no default.
+
 ## Style
 
 The KS6xxx codes come in two kinds.
@@ -431,7 +446,7 @@ The KS6xxx codes come in two kinds.
 
 ## KS6007
 
-**A function parameter with no type.** Write one, so callers and the editor know what it takes: `fn cached(key: string, compute: fn)`. When every call in the file passes the same type, the editor shows it beside the name and the quick fix writes it in. A parameter with a default (`$count = 0`) takes its type from the default, and functions inside a `job` are left alone, because the queue calls them.
+**A function parameter with no type.** Write one, so callers and the editor know what it takes: `fn cached(key: string, compute: fn)`. When every call in the file passes the same type, the editor shows it beside the name and the quick fix writes it in. A parameter with a default (`$count = 0`) takes its type from the default, and functions inside a `job` are left alone, because the queue calls them. In a [strict](language.md#strict-types) file this is an error, whatever the standard says.
 
 ## KS6008
 

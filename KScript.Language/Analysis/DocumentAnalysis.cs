@@ -76,6 +76,9 @@ namespace KScript.Language.Analysis
         internal MarkupDocument MarkupAt(int offset) => ComponentMarkup.FirstOrDefault(m => m.Span.Contains(offset)).Markup ?? Markup;
         public List<Diagnostic> Diagnostics { get; } = new List<Diagnostic>();
 
+        /// <summary>True for a strict file (it starts with strict, or its project's kscript.json says "strict": true).</summary>
+        public bool IsStrict { get; internal set; }
+
         /// <summary>
         /// Code actions that fix no problem but help write the code, offered when the cursor is on their span: adding
         /// a job's <c>fn failed(err)</c>, or overriding a method a joined type gets from its bases.

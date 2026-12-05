@@ -124,7 +124,7 @@ namespace KScript.Language.Features
         {
             if (analysis.Markup.Syntax != SourceSyntax.Code) return null;
             string text = analysis.Source.Text;
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
             Match m = RenderSurfaceBefore.Match(text, lineStart, offset - lineStart);
             if (!m.Success) return null;
             MarkupElement at = analysis.Markup.FindElementAt(m.Index);

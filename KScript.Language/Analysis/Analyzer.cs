@@ -76,6 +76,7 @@ namespace KScript.Language.Analysis
             analyzer.LinkDocMentions();
             analyzer.SpeakCode();
             analyzer.OneReportPerMistake();
+            analyzer.CheckStrict();
             return analyzer.result;
         }
 
