@@ -35,6 +35,9 @@ services:
       KSCRIPT_STORAGE_ROOT: /tmp/storage
       KSCRIPT_PROJECT_DATA_ROOT: /tmp/project
       HOME: /tmp
+      # /tmp is the only folder that can be written, and nothing runs from it (tmpfs is noexec), so the JIT
+      # runtime can't be kept here: serve from the installed kscript.
+      KSCRIPT_JIT: "0"
     # The download page lists the releases from v/index.json.
     volumes:
       - ./v:/app/_releases:ro

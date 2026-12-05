@@ -53,6 +53,17 @@ public sealed class JitHandoverTests : IDisposable
     private sealed record Launched(string Binary, string[] Args, IReadOnlyDictionary<string, string> Variables);
 
     /// <summary>A release kscript 0.60.0 for linux-x64, with no JIT compiler, nothing kept and no variables set.</summary>
+    [Fact]
+    public void Serve_carries_on_here_when_the_runtime_cannot_be_started()
+    {
+        KeepRuntime();
+        JitEnvironment env = Env();
+        env.Launch = (_, _, _) => throw new System.ComponentModel.Win32Exception(13);
+        var (code, error) = Run(env, JitWork.Serve, null, "serve");
+        Assert.Null(code);
+        Assert.Contains(Kept, error);
+    }
+
     private JitEnvironment Env(FakeReleases releases = null, Dictionary<string, string> variables = null, List<Launched> launched = null)
     {
         Directory.CreateDirectory(Project);
