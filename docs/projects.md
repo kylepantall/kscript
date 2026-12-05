@@ -360,6 +360,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 {
   "name": "my-site",
   "kscript": "0.51.0",                             // the KScript release the project is written for (see below)
+  "jit": true,                                     // run scripts on the JIT runtime too; false keeps kscript serve off it
   "timezone": "Europe/London",                     // the zone stored dates are in (see docs/data.md); this is the default
   "standard": "kscript:recommended",               // lint rules and format settings to start from (see Standards)
   "packages": ["KScript.Terminal", "KScript.IO"],   // imported by every script in the project
@@ -416,6 +417,7 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 
 - A pattern without a `/` (such as `_templates` or `*.draft.html`) matches a file or folder of that name anywhere. Otherwise it is matched against the path from `kscript.json`: `*` stays within a folder, `**` spans folders, and a folder matches everything in it.
 - `kscript` names the KScript release the project is written for: an exact release such as `"0.51.0"`, or `"0.51"` for the newest 0.51.x. Every `kscript` command in the project runs that release, downloading it the first time, and so do editors that fetch KScript for you, such as FlowIDE. `kscript version pin 0.51` writes it, and `kscript version unpin` takes it out (see [Switching versions](install.md#switching-versions)). Without it, the project runs the computer's version.
+- `jit` says where the project runs when the installed kscript is the release build: `true` runs its scripts on the [JIT runtime](install.md#the-jit-runtime) too, for scripts that spend seconds in loops, and `false` keeps `kscript serve` in the installed kscript. Without it, `kscript serve` runs on the JIT runtime and scripts don't. `--jit`, `--no-jit` and `KSCRIPT_JIT` win over it.
 - `standard` picks the [standard](standards.md) the project's `lint` and `format` settings start from: `kscript:recommended` (the default), `kscript:strict`, or a standard file of your own that you can share between projects. Anything set in `kscript.json` itself wins over the standard. `kscript check --print-config` shows the result and where each setting came from.
 - `rules` changes how serious a diagnostic is (see [the codes](language-server.md#diagnostic-codes)). The longest match wins, so `"KS3*": "warning"` with `"KS3001": "error"` keeps unknown elements as errors.
 - Comments and trailing commas are allowed. Unknown settings are reported as warnings rather than ignored silently, and the VS Code extension validates the file and completes its settings as you type.
