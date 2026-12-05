@@ -76,10 +76,16 @@ namespace KScript.Data
             return now.AddTicks(-(now.Ticks % 10));
         }
 
+        /// <summary>
+        /// What a column keeps of a value: the value its type checked, so a type with value: (one that reads as a number
+        /// worked out from text) stores its text and works the number out again when the row is read.
+        /// </summary>
+        private static object Stored(object value) => value is RefinedValue refined ? refined.Checked : value;
+
         /// <summary>A value as a parameter, for a column (or, with no column, as the value itself suggests).</summary>
         public static object ToDb(object value, Column column, Dialect dialect)
         {
-            value = Values.Unwrap(value);
+            value = Stored(value);
             switch (value)
             {
                 case null:
@@ -118,7 +124,7 @@ namespace KScript.Data
         /// </summary>
         public static object ForColumn(object value, Column column, Dialect dialect)
         {
-            value = Values.Unwrap(value);
+            value = Stored(value);
             if (value is BareWord word) value = word.Name;
             if (column == null || value == null) return ToDb(value, column, dialect);
             if (column.Kind == ColumnKind.Password && value is not PasswordHash && value is not PasswordValue)
@@ -150,9 +156,9 @@ namespace KScript.Data
         public static object FromDb(object raw, Column column, Interpreter interpreter = null)
         {
             object value = ReadColumn(raw, column);
-            if (interpreter == null || value is null or PasswordHash || column?.Refinement is not { HasMethods: true } type)
+            if (interpreter == null || value is null or PasswordHash || column?.Refinement is not { KeepsType: true } type)
                 return value;
-            // The row already contains the normalized value. Restore its methods after checking the stored form.
+            // The row already contains the normalized value. Restore its methods (and what value: makes of it) after checking the stored form.
             try
             {
                 return Shapes.Convert(interpreter, value, TypeRef.Of(type), column.Name, type.Closure, type.Module, normalize: false);
