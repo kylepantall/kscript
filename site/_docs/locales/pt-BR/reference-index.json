@@ -354,6 +354,7 @@
 "OWlzOFSZVvHiGdyyYwXKJu":"Desative regras de formatação individuais, por exemplo { \"statement_per_line\": false }. Todas as regras estão ativas, salvo as listadas. Para…",
 "OqDD2FvL44g9zaNJN19oLZ":"Caminho no contêiner para uma montagem somente leitura do projeto. Null usa os arquivos da imagem.",
 "OrO-FXRbxgH5GQj6jKIGMS":"Texto que não é JSON válido.",
+"OvuGcjF1z51yBZqgltSKcc":"Aquilo em que um valor deste tipo é transformado, depois de passar nas regras do próprio tipo: factory(label) =&gt; try each $label…",
 "OwcmqB5EnSW2OfQu25DW2V":"linha de comando",
 "Oz-nS5l2dXaAXFOzsT-oqd":"Verdadeiro quando dois segredos, como uma assinatura de webhook e a que você calculou, são iguais. Aceita os mesmos…",
 "P6UJJF8yHXuw0bQ39gyUIu":"Renderiza Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. HTML bruto no texto é exibido…",

@@ -17,7 +17,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>Rule lines a type's block can start with, by whether the type is made from one other type (<c>with [int]</c>).</summary>
-        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", TypeVariants.Rule, "validate", "normalize", ComputedValues.Rule };
+        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", "validate", "normalize", TypeFactory.Rule, ComputedValues.Rule };
         private static readonly string[] RecordRuleLines = { "pattern", "parse", "validate" };
 
         private static readonly Regex BodyWordLine = new Regex(@"^[ \t]*(\w*)$", RestrictOptions);
@@ -80,9 +80,9 @@ namespace KScript.Language.Features
                 return new List<CompletionItem>();
             }
 
-            if (owner.Name == "type" && VariantListAt(analysis, owner, offset) is (TextSpan variantSpan, HashSet<string> listed))
+            if (owner.Name == "type" && FactoryItemsAt(analysis, owner, offset) is (TextSpan variantSpan, HashSet<string> listed))
             {
-                return VariantCompletions(analysis, owner, variantSpan, listed);
+                return FactoryItemCompletions(analysis, owner, variantSpan, listed);
             }
 
             // On the line of the { (type X {‸), what counts is what follows it.
@@ -305,61 +305,63 @@ namespace KScript.Language.Features
                 "normalize" => "normalize: ${1:\\$value->trim()}",
                 ComputedValues.Rule => "value: ${1:\\$value}",
                 "pattern" => "pattern: /${1:^[a-z]+\\$}/",
-                "one_of" or "not" or TypeVariants.Rule => rule + ": [$1]",
+                "one_of" or "not" => rule + ": [$1]",
+                // factory(label) => try each $label |> ‸: Enter goes straight on to the types it can give back.
+                TypeFactory.Rule => rule + "(${1:value}) => try each \\$$1 |> $2",
                 _ => rule + ": $1",
             };
             return new CompletionItem
             {
                 Label = rule,
                 Kind = CompletionKind.Keyword,
-                Detail = rule == TypeVariants.Rule ? "the types to try, in order" : rule == ComputedValues.Rule ? "what the value reads as" : "rule",
+                Detail = rule == TypeFactory.Rule ? "makes a value of a type made from this one" : rule == ComputedValues.Rule ? "what the value reads as" : "rule",
                 Documentation = doc,
                 InsertText = snippet,
                 IsSnippet = true,
                 ReplaceSpan = replace,
                 SortText = sortGroup + rule,
-                // variants: [‸] goes straight on to the types it can list.
-                SuggestAgain = rule == TypeVariants.Rule,
+                SuggestAgain = rule == TypeFactory.Rule,
             };
         }
 
-        private static readonly Regex VariantLineBefore = new Regex(@"(?:^|\n)[ \t]*variants[ \t]*:[ \t]*\[([\w \t,\r\n]*)$", RestrictOptions);
+        /// <summary>A factory's try each up to the caret: the names after its |&gt;, one per line too.</summary>
+        private static readonly Regex FactoryItemsBefore = new Regex(@"(?:^|\n)[ \t]*factory\b[^\n]*?\btry[ \t]+each\b[^|\n]*\|>([\w \t,\r\n]*)$", RestrictOptions);
 
         /// <summary>
-        /// The word at the caret in a type's <c>variants: [NumberEntry, ‸]</c> list (one name per line too), and the names
-        /// already listed, or null when the caret isn't in one.
+        /// The word at the caret among the types a type's factory tries (<c>factory(label) =&gt; try each $label |&gt; NumberEntry, ‸</c>,
+        /// one per line too), and the names already written, or null when the caret isn't there.
         /// </summary>
-        private static (TextSpan Replace, HashSet<string> Listed)? VariantListAt(DocumentAnalysis analysis, MarkupElement owner, int offset)
+        private static (TextSpan Replace, HashSet<string> Listed)? FactoryItemsAt(DocumentAnalysis analysis, MarkupElement owner, int offset)
         {
             string text = analysis.Source.Text;
             int open = owner.ContentSpan.Start;
             if (offset < open || offset > text.Length) return null;
-            Match match = VariantLineBefore.Match(text, open, offset - open);
+            Match match = FactoryItemsBefore.Match(text, open, offset - open);
             if (!match.Success || match.Index + match.Length != offset) return null;
             int start = offset;
             while (start > 0 && Lexer.IsIdentChar(text[start - 1])) start--;
             int end = offset;
             while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
-            // Every name in the list counts as listed, before the caret and after it up to the ], except the one being replaced.
-            int close = text.IndexOf(']', offset);
-            int brace = text.IndexOf('}', offset);
-            string list = match.Groups[1].Value + (close >= 0 && (brace < 0 || close < brace) ? text.Substring(offset, close - offset) : string.Empty);
+            // Every name written counts as listed, before the caret and after it up to the _ => line or the type's }, except the one being replaced.
+            int stop = offset;
+            while (stop < text.Length && (Lexer.IsIdentChar(text[stop]) || text[stop] is ' ' or '\t' or ',' or '\r' or '\n') && !(text[stop] == '_' && (stop + 1 >= text.Length || !Lexer.IsIdentChar(text[stop + 1])))) stop++;
+            string list = match.Groups[1].Value + text.Substring(offset, stop - offset);
             string current = text.Substring(start, end - start);
             var listed = NameList.Split(list).Select(n => n.Name).Where(n => n != current).ToHashSet(StringComparer.Ordinal);
             return (TextSpan.FromBounds(start, end), listed);
         }
 
-        /// <summary>The types made from <paramref name="owner"/> that its variants list doesn't name yet, in the order found.</summary>
-        private static List<CompletionItem> VariantCompletions(DocumentAnalysis analysis, MarkupElement owner, TextSpan replace, HashSet<string> listed)
+        /// <summary>The types made from <paramref name="owner"/> that its factory doesn't try yet, in the order found.</summary>
+        private static List<CompletionItem> FactoryItemCompletions(DocumentAnalysis analysis, MarkupElement owner, TextSpan replace, HashSet<string> listed)
         {
             string parent = owner.GetAttributeValue("name")?.Trim();
             if (string.IsNullOrEmpty(parent)) return new List<CompletionItem>();
-            return analysis.VariantCandidates(parent).Where(name => !listed.Contains(name)).Select((name, i) => new CompletionItem
+            return analysis.FactoryCandidates(parent).Where(name => !listed.Contains(name)).Select((name, i) => new CompletionItem
             {
                 Label = name,
                 Kind = CompletionKind.Constant,
                 Detail = $"made from {parent}",
-                Documentation = $"`type {name} with [{parent}]`: tried in the order the variants are listed.",
+                Documentation = $"`type {name} with [{parent}]`: a value {parent}'s factory can give back.",
                 ReplaceSpan = replace,
                 SortText = i.ToString("D3"),
             }).ToList();

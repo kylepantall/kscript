@@ -1,4 +1,5 @@
 {
+"-501sJofckVO3abMZDiune":"이 타입의 값이 타입 자신의 규칙을 통과한 뒤 무엇으로 만들어지는지 정해요. <code>factory(label) =&gt; try each $label |<wbr>&gt; NumberEntry, MultiplierEntry</code>, 또는 값을 <code>$value</code>로 둔 <code>factory: ...</code>예요. 그 타입이나 그 타입에서 만든 타입의 값을 돌려주고, 그 값은 어디로 가든 그 타입을 유지해요. <code>MicrowaveButton('[*11]')</code>는 이를 실행하고, <code>MultiplierEntry('[*11]')</code>는 실행하지 않아요.",
 "-EGIH0tbtMifSHcWFnZNuK":"<span class=\"f-xml\">자기 닫기 태그입니다.</span><span class=\"f-ks\">독립된 문장입니다.</span> <span class=\"f-xml\"><code>&lt;type&gt;</code></span><span class=\"f-ks\"><code>type</code></span> 또는 <span class=\"f-xml\"><code>&lt;model&gt;</code></span><span class=\"f-ks\"><code>model</code></span> 안에 들어갑니다.",
 "-MltXEKlFkh147iLuMjtCC":"<a class=\"anchor\" href=\"#cmd-locale-path\">#</a><code>@<span class=\"name\">locale_path</span>(<span class=\"param\">path</span>, <span class=\"param\">locale?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "-a0KM8bS3Pk1ADE1toQyOC":"<span class=\"f-xml\">오류를 발생시키며, &lt;catch&gt;로 처리할 수 있습니다. &lt;try&gt; 없이 실행하면 스크립트가 메시지와 함께 멈춥니다. <code>value</code>는 타입(<code>NotFound(id: 42)</code>)으로 만든 오류를 던지거나, 잡은 오류를 다시 던집니다. &lt;catch&gt; 안에서 값 없이 &lt;throw /&gt;를 쓰면 처리 중인 오류를 다시 던집니다.</span><span class=\"f-ks\">오류를 발생시키며, catch err로 처리할 수 있습니다. try 없이 실행하면 스크립트가 메시지와 함께 멈춥니다. <code>value</code>는 타입(<code>NotFound(id: 42)</code>)으로 만든 오류를 던지거나, 잡은 오류를 다시 던집니다. catch err 안에서 값 없이 throw를 쓰면 처리 중인 오류를 다시 던집니다.</span>",
@@ -181,6 +182,7 @@
 "OtaqgJqKKIeg_c4tjJk8xb":"반드시 설정해야 하는 항목은 다음과 같습니다: <code>['database.host', 'api.key']</code> (XML에서는 <code>database.host, api.key</code>).",
 "OuL0Y3B8jiXD2y-cikR0Rc":"<a href=\"#el-field\"><span class=\"f-xml\">&lt;field&gt;</span><span class=\"f-ks\">name: type</span></a>",
 "P2dg9zuFlfcgf5zcLuQwkU":"<a href=\"#el-catch\"><span class=\"f-xml\">&lt;catch&gt;</span><span class=\"f-ks\">catch err</span></a>",
+"P5oIooW5bDWiuDGr1amHbY":"<code>$value</code>의 표현식: <code>try each $value |<wbr>&gt; NumberEntry, MultiplierEntry</code>",
 "P8otuWzJMvzzeOgh-Ul0jh":"스크립트를 멈춰요. 프로세스 종료 상태를 설정하려면 <code>exit 3</code>를, 상태 0으로 끝내려면 <code>exit</code>를 써요.",
 "PEDa2PIhQeLKJztwR6E_yF":"<a class=\"anchor\" href=\"#cmd-format-relative\">#</a><code>@<span class=\"name\">format_relative</span>(<span class=\"param\">date: date</span>, <span class=\"param\">from?: date</span>, <span class=\"param\">locale?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "PNSOdai2IO6Uhz5U8m4UYR":"<a href=\"#cmd-set-exchange-rate\">@set_exchange_rate</a>",

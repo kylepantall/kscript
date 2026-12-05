@@ -1,5 +1,5 @@
-/// A chat reply. Every short reply is also any reply, so ShortReply is listed
-/// first: the first variant that fits wins.
+/// A chat reply. Every short reply is also any reply, so ShortReply is tried
+/// first: the first type that fits wins.
 type Reply with [string] {
-  variants: [ShortReply, AnyReply]
+  factory: try each $value |> ShortReply, AnyReply
 }

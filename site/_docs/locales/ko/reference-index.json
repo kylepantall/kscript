@@ -672,6 +672,7 @@
 "ntnP7v5C7UXyaJn1ruR7I0":"경로(database.port, servers.0.name)로 찾은 설정 값입니다. 설정되어 있지 않으면 default를 돌려줍니다.",
 "ny7sLk_vrAzeghPPophMja":"다른 옵션과 함께 스크립트 설정을 읽어요: 환경, 다른 파일, 환경 변수 접두사…",
 "o54XEyPLUOgQycXCGPc7jD":"본문을 실행하며, 오류는 &lt;catch&gt; 요소로 넘겨요. &lt;finally&gt;는 항상 실행돼요.",
+"o5kPxsJA71nlknR--HpVPa":"이 타입의 값이 타입 자신의 규칙을 통과한 뒤 무엇으로 만들어지는지 정해요: factory(label) =&gt; try each $label…",
 "o9d8N34vvjOnmO9um2aF7k":"텍스트 양 끝의 공백(또는 지정한 문자)을 제거합니다. 시작 또는 끝 쪽만 제거할 수도 있습니다.",
 "oC6d8KgT4-E0rnRa6qnVBx":"모델이 없는 테이블에 대한 쿼리입니다(@db('users')->where(active: 1)->get()은 맵을 줍니다). 테이블이 없으면 …",
 "oIStk5X057lA7onqychkcm":"문서를 파일로 써요. 파일 확장자(또는 as:)로 형식을 정해요: .md는 소스를 유지해요.",

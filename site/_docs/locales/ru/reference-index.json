@@ -820,6 +820,7 @@
 "yGOWvnviXtH6pz7xGyHe33":"Сегодняшняя дата, на полночь.",
 "yGveRreyk1CMjy2rfqIdi8":"метод formatted_file",
 "yHkK4RIRU6Lv8d98XwIUw5":"Дата и время: @now(), @today(), '2026-11-19'->to_date().",
+"yJyTT8OY3CoetXstFTqO-a":"Во что превращается значение этого типа после того, как пройдёт собственные правила типа: factory(label) =&gt; try each $label…",
 "yLIQEAjXoaEnYDsfn_baDW":"Прерывает запрос с кодом ошибки, например @abort(404) или @abort(403, 'Только для администраторов').",
 "yTmWm6KqnF-ne2aPjEDZ0R":" Объединяет записи в одно значение: fn(total, value, key) возвращает следующий итог, начиная с initial…",
 "yXKMKOiuwIaYluSHzr7UnQ":"Все способы выбрать size элементов, порядок не важен, в порядке списка: [1, 2, 3]->combinations(2) даёт [[1, 2], [1…",

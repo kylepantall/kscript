@@ -1,0 +1,7 @@
+// expect check: error KS5010 at 6:9: .ahead is read inside MicrowaveButton's own methods, such as fn next(): MicrowaveButton? => .ahead, where a value knows the list it was read into.
+// expect run: Name at 6:9: .ahead is read inside MicrowaveButton's own methods, such as fn next(): MicrowaveButton? => .ahead, where a value knows the list it was read into.
+
+$buttons = '7 <'->split(' ') as MicrowaveButton[]
+for button in $buttons {
+  echo .ahead
+}

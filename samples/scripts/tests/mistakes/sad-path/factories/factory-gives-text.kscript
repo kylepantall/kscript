@@ -1,0 +1,7 @@
+// expect check: error KS5005 at 5:12: Coin's factory gave back a string, but it must give a value of Coin or of a type made from it (type NumberEntry with [Coin]).
+// expect run: Type at 7:6: Coin's factory gave back the string 'HEADS', but it must give a value of Coin or of a type made from it (type NumberEntry with [Coin]).
+
+type Coin with [string] {
+  factory: $value->upper()
+}
+echo Coin('heads')

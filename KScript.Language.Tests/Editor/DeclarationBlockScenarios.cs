@@ -25,9 +25,9 @@ namespace KScript.Language.Tests.Editor
         private static readonly Block[] Blocks =
         {
             new("native", "natives/line-values.kscript", "/// Line Values: a native type built on int.\ntype LineValues with [int]", "min: 0",
-                new[] { "min", "max", "pattern", "one_of", "not", "variants", "validate", "normalize", "value", "fn" }, "min"),
+                new[] { "min", "max", "pattern", "one_of", "not", "validate", "normalize", "factory", "value", "fn" }, "min"),
             new("native-string", "natives/sku.kscript", "type Sku with [string]", "pattern: /^[A-Z]{3}$/",
-                new[] { "min", "max", "pattern", "one_of", "not", "variants", "validate", "normalize", "value", "fn" }, "pattern"),
+                new[] { "min", "max", "pattern", "one_of", "not", "validate", "normalize", "factory", "value", "fn" }, "pattern"),
             new("record", "types/point.kscript", "type Point", "x: int", new[] { "pattern", "parse", "validate", "fn", "construct" }),
             new("model", "models/note.kscript", "import KScript.Data\n\nmodel Note", "title: string",
                 new[] { "validate", "fn", "fn saving", "fn saved", "fn creating", "fn created", "fn deleting", "fn deleted" }),

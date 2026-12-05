@@ -605,6 +605,7 @@
 "h3ZjGrnR_7UPsEmaeKaNIx":"metodo di iban",
 "hAb8MFprMskFsqa9-ox9n6":"metodo di archiviazione",
 "hD3ytSJmX4iwmQK26CjJZa":"true o false.",
+"hJxbvXDaB8Zr_pmsmaUlC_":"Ciò in cui viene trasformato un valore di questo tipo, una volta superate le regole del tipo stesso: factory(label) =&gt; try each $label…",
 "hLDGHruQSVh8qT7bVLko80":"opzione di fn",
 "hNJbU_OQ-dX__qKR--qU_X":"Job in coda: dichiarazioni di job, invio, nuovi tentativi con backoff, job falliti, il worker che li esegue e il…",
 "hSFX6DCUwKS9NqwZYN3qZG":"Come ->reduce(), ma conserva ogni totale parziale: [1, 2, 3]->scan(fn(total, n) => $total + $n) è [1, 3, 6]…",

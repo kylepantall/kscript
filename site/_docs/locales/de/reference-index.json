@@ -114,6 +114,7 @@
 "70p74SsVUJpfNeuWaymtiu":"Prüft KScript in .html- und .md-Seiten (Websites, die mit kscript serve laufen).",
 "75RUOzVHgxH4rG3Fw-DgjU":"Wird von CI-Diensten wie GitHub Actions gesetzt. Ist sie gesetzt (und nicht false oder 0), führt kscript test alle Tests…",
 "7Eyfz2o6PML2RGhnkW1OfK":"Ein Eingabefeld, das an eine Variable gebunden ist. on:, trim: und as: legen fest, wann und wie der eingegebene Wert gespeichert wird, wie bei …",
+"7KFwfg8I2dBsZ4mkxTqvgn":"Wozu ein Wert dieses Typs gemacht wird, sobald er die eigenen Regeln des Typs erfüllt: factory(label) =&gt; try each $label…",
 "7KaZHzEcOszupm4RbHEIw3":"Die Schlüssel, die erhalten bleiben und noch nicht abgelaufen sind.",
 "7MMmME6gLGvpJTe375yNmt":"Methode von map",
 "7OD_2ZPuBCfnqIhemQYwuv":"Anweisung in KScript.Style",
