@@ -80,6 +80,11 @@ namespace KScript.Syntax.Grammar
                 Snippet = "import $0",
                 Help = """Imports a package with `import KScript.IO`, or another script with `import "./helpers.kscript"`.""",
             },
+            new Statement("strict", Declaration)
+            {
+                Snippet = "strict",
+                Help = "Turns on strict types: every value needs a type the checker can prove, and a type mistake stops the script before it runs. Write `strict` at the top of the file, before anything but imports.",
+            },
             new Statement("const", Declaration)
             {
                 Snippet = "const \\$${1:name} = $0", CodeForm = "const $name = value",

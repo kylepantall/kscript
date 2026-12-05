@@ -62,7 +62,7 @@ namespace KScript.Language.Features
         private List<CompletionItem> TypeBodyCompletions(DocumentAnalysis analysis, int offset)
         {
             string text = analysis.Source.Text;
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
 
             if (TypeArgumentAt(analysis, offset) is (string typeName, TextSpan replace, HashSet<string> written))
             {

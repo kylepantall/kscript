@@ -31,8 +31,9 @@ namespace KScript.Language.Analysis
             for (int i = diagnostics.Count - 1; i >= 0; i--)
             {
                 Diagnostic d = diagnostics[i];
-                // An old spelling in a .kscript file is an error the script doesn't run with: no setting changes that.
-                if (d.Severity == DiagnosticSeverity.Error && KScript.Syntax.Markup.OldSpellings.IsOldSpelling(d.Code))
+                // An old spelling in a .kscript file, or a type error in a strict file, is an error the script doesn't
+                // run with: no setting changes that.
+                if (d.Strict || d.Severity == DiagnosticSeverity.Error && KScript.Syntax.Markup.OldSpellings.IsOldSpelling(d.Code))
                 {
                     continue;
                 }
