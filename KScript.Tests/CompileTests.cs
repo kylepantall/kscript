@@ -637,6 +637,15 @@ public sealed class CompileTests : IDisposable
         SingleFileBundle program = SingleFileBundle.Read(Path.Combine(dir, "site", "dist", "linux-x64", "site"));
         Assert.Contains("\"main\": \"app/.\"", Encoding.UTF8.GetString(program.Find("kscript-app/kscript-app.json")!.Content()));
 
+        // Tests stay out of the program, except one a page names: it is shown there as an example.
+        Write("site/index.html", "<pre>{ @read_text('examples/greeting.test.kscript') }</pre>");
+        Write("site/examples/greeting.test.kscript", "test 'greets' { }");
+        Write("site/examples/unused.test.kscript", "test 'unused' { }");
+        Assert.Equal(0, Compile(Env(current: runtime), Path.Combine(dir, "site")).Code);
+        program = SingleFileBundle.Read(Path.Combine(dir, "site", "dist", "linux-x64", "site"));
+        Assert.NotNull(program.Find("kscript-app/app/examples/greeting.test.kscript"));
+        Assert.Null(program.Find("kscript-app/app/examples/unused.test.kscript"));
+
         // In a project, the site root and name come from kscript.json.
         Write("project/kscript.json", """{ "name": "team", "serve": { "root": "public" }, "packages": ["Math"] }""");
         Write("project/public/index.html", "<h1>Team</h1>");

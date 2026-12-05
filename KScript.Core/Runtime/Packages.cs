@@ -528,6 +528,9 @@ namespace KScript.Runtime
 
         public static PackageRegistry Default => DefaultInstance.Value;
 
+        /// <summary>The tables of a script that has imported nothing yet; the tables every set of imports leads to hang off it.</summary>
+        internal PackageTables Tables { get; } = new PackageTables();
+
         private readonly object gate = new object();
         private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         private volatile bool checkedTogether;

@@ -95,6 +95,21 @@ namespace KScript
             _ = watcher.RunAsync(stop);
         }
 
+        /// <summary>The whole command line, for handing it over to the JIT runtime. Null in a compiled program.</summary>
+        string[] handoverArgs;
+
+        /// <summary>--jit (true) or --no-jit (false), else null.</summary>
+        bool? JitFlag;
+
+        /// <summary>
+        /// Runs the whole command on the JIT runtime when this kscript has no JIT compiler and the command should (see
+        /// <see cref="KScript.Updates.JitHandover"/>): its exit code, or null to run it here. Its own method, so a
+        /// compiled program, which leaves KScript.Cli out and never calls it, never loads it.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        int? HandOver(bool serve, string folder) =>
+            KScript.Updates.JitHandover.Run(serve ? KScript.Updates.JitWork.Serve : KScript.Updates.JitWork.Script, JitFlag, folder, handoverArgs, Error);
+
         /// <summary>
         /// kscript serve [folder] [--port N] [--host H] [--with-docs]: serves KScript pages from a folder. In a project, the
         /// nearest kscript.json gives the defaults (serve.root, serve.port, serve.host, serve.docs); options on the
@@ -193,12 +208,11 @@ namespace KScript
                 return ExitCodes.Usage;
             }
 
-            if (project != null)
-                foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
             // A setting that is wrong in a way that matters (an unknown time zone, cookies for every site) stops the
             // server, as it fails kscript check, instead of serving with it.
             if (project != null && project.Errors.Count > 0)
             {
+                foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
                 foreach (string problem in project.Errors) Error.WriteLine($"{project.FilePath}: {problem}");
                 return ExitCodes.Usage;
             }
@@ -206,12 +220,19 @@ namespace KScript
             string root = project?.Directory ?? Path.GetFullPath(folder ?? ".");
             string environment = project?.ConfigOptions(EnvironmentName).Environment ?? EnvironmentName ?? Environment.GetEnvironmentVariable("KSCRIPT_ENV");
             bool inDocker = DockerServe.IsContainer(Environment.GetEnvironmentVariable(DockerServe.ContainerMarker));
-            if (inDocker && DockerServe.StorageWarning(Environment.GetEnvironmentVariable) is string storageWarning) Error.WriteLine(storageWarning);
             bool subfolder = folder != null && project != null && !Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Equals(
                 root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
             bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler;
             var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
-            if (watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions))
+            bool docker = watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions);
+
+            // The release kscript has no JIT compiler, so it hands the server to the JIT runtime, which says the rest.
+            if (watch && !docker && handoverArgs != null && HandOver(serve: true, root) is int handedOver) return handedOver;
+
+            if (project != null)
+                foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
+            if (inDocker && DockerServe.StorageWarning(Environment.GetEnvironmentVariable) is string storageWarning) Error.WriteLine(storageWarning);
+            if (docker)
             {
                 if (subfolder)
                 {
@@ -363,10 +384,11 @@ namespace KScript
         /// <param name="Breaks">--break values, for kscript --debug: lines of the script, or file:line.</param>
         /// <param name="Timings">--timings: time the command and show where the time went.</param>
         /// <param name="TimingsFile">--timings file.json: also save the timings to this file.</param>
-        internal sealed record GlobalOptions(string[] Rest, bool StackTrace, bool? Ansi, string Environment, bool Debug = false, IReadOnlyList<string> Breaks = null, bool Timings = false, string TimingsFile = null);
+        /// <param name="Jit">--jit (true) or --no-jit (false), for kscript serve and scripts; null when neither is given.</param>
+        internal sealed record GlobalOptions(string[] Rest, bool StackTrace, bool? Ansi, string Environment, bool Debug = false, IReadOnlyList<string> Breaks = null, bool Timings = false, string TimingsFile = null, bool? Jit = null);
 
         /// <summary>
-        /// Takes --env name, --ansi, --no-ansi, --stack-trace, --timings [file.json], --debug and --break line out of the arguments. After one
+        /// Takes --env name, --ansi, --no-ansi, --stack-trace, --timings [file.json], --debug, --break line, --jit and --no-jit out of the arguments. After one
         /// of kscript's own commands they are read anywhere; for a script (kscript app.kscript, or kscript run
         /// app.kscript) only before the script, because what follows it is the script's own arguments. --debug and
         /// --break run a script in the debugger, so they go with a script only.
@@ -377,7 +399,7 @@ namespace KScript
             var breaks = new List<string>();
             bool stackTrace = false, debug = false, timings = false;
             string timingsFile = null;
-            bool? ansi = null;
+            bool? ansi = null, jit = null;
             string environment = null;
             string ownCommand = null;
             bool open = true, command = false, run = false;
@@ -407,6 +429,7 @@ namespace KScript
                         continue;
                     }
                     if (a == "--ansi" || a == "--no-ansi") { ansi = a == "--ansi"; continue; }
+                    if (a == "--jit" || a == "--no-jit") { jit = a == "--jit"; continue; }
                     if (a == "--env" || a.StartsWith("--env=", StringComparison.Ordinal))
                     {
                         string value = a == "--env" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(6);
@@ -434,7 +457,9 @@ namespace KScript
                 throw new ArgumentException($"--debug runs a script in the debugger, so it goes with kscript run or a script, not kscript {ownCommand}. "
                     + "For the .NET stack trace behind an error, --debug was renamed to --stack-trace.");
             }
-            return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks, timings, timingsFile);
+            if (jit != null && ownCommand != null && ownCommand != "serve")
+                throw new ArgumentException($"--{(jit == true ? "" : "no-")}jit goes with kscript serve or a script, not kscript {ownCommand}.");
+            return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks, timings, timingsFile, jit);
         }
 
         /// <summary>kscript openapi [folder] [--output json|yaml] [--out file]: the OpenAPI document made from a site's routes.</summary>
@@ -569,6 +594,7 @@ namespace KScript
         /// </summary>
         public int Run(string[] args)
         {
+            handoverArgs = args;
             // @check_script() in tests asks the same checker kscript check uses.
             KScript.Testing.ScriptChecks.Checker = KScript.LanguageServer.ProjectChecker.ProblemsAsValues;
             GlobalOptions options;
@@ -582,6 +608,7 @@ namespace KScript
                 return ExitCodes.Usage;
             }
             if (options.StackTrace) ErrorReport.StackTrace = true;
+            JitFlag = options.Jit;
             KScript.Runtime.Timing.TimingRecorder timings = options.Timings ? StartTimings() : null;
             try
             {
@@ -967,10 +994,36 @@ namespace KScript
             CompiledApp.Manifest app = CompiledApp.Read(manifest);
             return app.Kind switch
             {
-                "site" => Serve(new[] { app.Main }.Concat(args).ToArray(), allowDocs: false, watch: false),
+                "site" => ServeCompiled(app.Main, args),
                 "window" => RunWindow(app.Main, args),
                 _ => RunScript(app.Main, args),
             };
+        }
+
+        /// <summary>
+        /// Serves a compiled site. It takes kscript serve's options and --env name (or --env=name), which kscript
+        /// itself reads before the command: site --env production --port 80.
+        /// </summary>
+        int ServeCompiled(string main, string[] args)
+        {
+            var rest = new List<string> { main };
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (a != "--env" && !a.StartsWith("--env=", StringComparison.Ordinal))
+                {
+                    rest.Add(a);
+                    continue;
+                }
+                string value = a == "--env" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(6);
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    Error.WriteLine("--env needs a name, e.g. --env production");
+                    return ExitCodes.Usage;
+                }
+                EnvironmentName = value;
+            }
+            return Serve(rest.ToArray(), allowDocs: false, watch: false);
         }
 
         /// <summary>Runs a compiled desktop app. Opened from Finder or the Start menu there is no terminal, so a script that
@@ -1123,6 +1176,9 @@ namespace KScript
 
         int RunScript(string path, string[] scriptArgs)
         {
+            // With --jit (or KSCRIPT_JIT=1, or "jit": true), the release kscript runs the script on the JIT runtime.
+            if (handoverArgs != null && DebugBreaks == null && HandOver(serve: false, Path.GetDirectoryName(path)) is int handedOver) return handedOver;
+
             var options = new InterpreterOptions();
             ConfigOptions config = null;
             try

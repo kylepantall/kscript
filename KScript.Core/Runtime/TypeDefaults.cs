@@ -11,7 +11,14 @@ namespace KScript.Runtime
     /// </summary>
     internal static class TypeDefaults
     {
-        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types);
+        private sealed record Entry(string File, DateTime Modified, IReadOnlyDictionary<string, TypeRules> Types)
+        {
+            /// <summary>When the file was last seen unchanged (Environment.TickCount64).</summary>
+            public long Seen = Environment.TickCount64;
+        }
+
+        /// <summary>How long, in milliseconds, <see cref="NoneNow"/> goes without looking at the file again.</summary>
+        private const long SeenFor = 250;
 
         private static readonly ConcurrentDictionary<string, Entry> Cache = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
 
@@ -33,10 +40,21 @@ namespace KScript.Runtime
         }
 
         /// <summary>
-        /// True when <see cref="For"/> gives null for every type in this module, now and from now on: it has found no
-        /// kscript.json, and an entry with no file is never looked up again.
+        /// True when <see cref="For"/> gives null for every type in this module: it has no kscript.json, or one with
+        /// no "types" that was seen unchanged a moment ago. A call with typed parameters asks this each time, and
+        /// looking at the file is a system call, so types added to kscript.json while a script runs reach its calls
+        /// within a quarter of a second, not at once.
         /// </summary>
-        public static bool NoneEver(Module module) => module?.TypeDefaults is Entry { File: null };
+        public static bool NoneNow(Module module)
+        {
+            if (module?.TypeDefaults is not Entry entry || entry.Types.Count > 0) return false;
+            if (entry.File == null) return true;
+            long now = Environment.TickCount64;
+            if (now - Volatile.Read(ref entry.Seen) < SeenFor) return true;
+            if (!Fresh(entry)) return false;
+            Volatile.Write(ref entry.Seen, now);
+            return true;
+        }
 
         // One look at the file: a file that is gone reads as 1601, which is never the time it was loaded at.
         private static bool Fresh(Entry entry) => entry.File == null || File.GetLastWriteTimeUtc(entry.File) == entry.Modified;

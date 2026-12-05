@@ -48,6 +48,11 @@ namespace KScript.Updates
         /// <summary>Runs another version's kscript with these arguments and returns its exit code (kscript version's switch).</summary>
         public Func<string, IReadOnlyList<string>, string, int> Launch { get; set; } = VersionSwitch.Launch;
 
+        private JitEnvironment jit;
+
+        /// <summary>The JIT runtime kscript serve and --jit hand over to (kscript version and kscript version jit).</summary>
+        public JitEnvironment Jit { get => jit ??= new JitEnvironment(); set => jit = value; }
+
         /// <summary>The versions kept beside the installed kscript, or null when running from a .NET build.</summary>
         public VersionStore Store => TargetPath == null ? null : new VersionStore(VersionsFolder ?? VersionStore.FolderFor(TargetPath), Windows);
 

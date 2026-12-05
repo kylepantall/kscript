@@ -86,6 +86,7 @@ namespace KScript.Runtime
         private readonly Module module;
         private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> blocks = new();
         private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> regions = new();
+        private readonly ConditionalWeakTable<IReadOnlyList<MarkupNode>, Block> functions = new();
 
         internal FastBlocks(Interpreter interpreter, Module module)
         {
@@ -111,6 +112,18 @@ namespace KScript.Runtime
             {
                 returned = null;
                 return Run(scope);
+            }
+
+            /// <summary>
+            /// A function's body for a call that gave every parameter: as <see cref="RunFunction"/> in a child of
+            /// <paramref name="closure"/> that declares <paramref name="names"/> with <paramref name="values"/>. A
+            /// compiled method makes that scope only when something could see it (see FastBlocks.Trees).
+            /// </summary>
+            public virtual ControlSignal RunCall(Scope closure, string[] names, object[] values, out object returned)
+            {
+                Scope scope = closure.Child();
+                scope.DeclareFresh(names, values);
+                return RunFunction(scope, out returned);
             }
         }
 
@@ -180,6 +193,18 @@ namespace KScript.Runtime
             return block is NotCompiled ? null : block;
         }
 
+        /// <summary>
+        /// <see cref="Get"/> with scratch for the body of a function whose parameters are <paramref name="names"/>
+        /// (null when they can't be declared together): its method can run a call before the call's scope is made.
+        /// </summary>
+        internal Block GetFunction(IReadOnlyList<MarkupNode> nodes, string[] names)
+        {
+            if (names == null || it.Options.Compile != Compilation.Full) return Get(nodes, scratch: true);
+            if (!functions.TryGetValue(nodes, out Block function))
+                function = functions.GetValue(nodes, list => CompileRegion(list, names));
+            return function is NotCompiled ? Get(nodes, scratch: true) : function;
+        }
+
         private Block CompileBlock(IReadOnlyList<MarkupNode> nodes)
         {
             if (!Plain(nodes)) return null;
@@ -191,7 +216,9 @@ namespace KScript.Runtime
             return new ScopeBlock(statements.ToArray());
         }
 
-        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes)
+        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
+
+        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters)
         {
             if (!Plain(nodes)) return NotCompiled.Instance;
             var region = new Region();
@@ -207,6 +234,7 @@ namespace KScript.Runtime
                 if (region.Refused) return NotCompiled.Instance;
                 var block = new RegionBlock(statements.ToArray(), region.Count);
                 if (it.Options.Compile != Compilation.Full) return block;
+                if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
             }
             catch (Exception)

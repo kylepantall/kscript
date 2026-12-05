@@ -36,6 +36,12 @@ namespace KScript.Projects
         /// </summary>
         public string KScriptVersion { get; private set; }
 
+        /// <summary>
+        /// kscript.json's "jit" setting: true runs scripts on the JIT runtime too, false keeps kscript serve in the
+        /// installed kscript. Null when not set. KScript.Cli's JitHandover reads the setting itself, before the project loads.
+        /// </summary>
+        public bool? Jit { get; private set; }
+
         /// <summary>Accepted "kscript" settings: 1, 1.2 or 1.2.3, with an optional v and pre-release suffix.</summary>
         public static readonly System.Text.RegularExpressions.Regex KScriptVersionPattern =
             new(@"^v?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -469,6 +475,9 @@ namespace KScript.Projects
                                 if (KScriptVersionPattern.IsMatch(pinned.Trim())) config.KScriptVersion = pinned.Trim();
                                 else config.Warnings.Add($"kscript: '{pinned}' isn't a KScript version. Use a release such as \"0.51.0\", or \"0.51\" for the newest 0.51.x.");
                             }
+                            break;
+                        case "jit":
+                            config.Jit = Bool(prop.Value, "jit", config);
                             break;
                         case "timezone":
                             if (String(prop.Value, "timezone", config) is string zoneName)

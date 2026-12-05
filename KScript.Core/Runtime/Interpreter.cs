@@ -181,6 +181,22 @@ namespace KScript.Runtime
         }
 
         /// <summary>Gives a module a package (and the packages it needs). With an alias, its commands are reached as <c>@alias.name</c>.</summary>
+        private KeyValuePair<string, string>[] processEnvironment;
+
+        /// <summary>
+        /// The process's environment variables, for $env. Each module has its own $env, and a request makes a module
+        /// for every page, layout and component: a short-lived interpreter reads the environment once for them all.
+        /// </summary>
+        internal IReadOnlyList<KeyValuePair<string, string>> ProcessEnvironment()
+        {
+            if (processEnvironment != null) return processEnvironment;
+            var all = new List<KeyValuePair<string, string>>();
+            foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) all.Add(new((string)e.Key, (string)e.Value));
+            var read = all.ToArray();
+            if (Options.ShortLived) processEnvironment = read;
+            return read;
+        }
+
         private void AddPackage(Module module, KScriptPackage package, string alias)
         {
             if (alias != null)
@@ -195,17 +211,13 @@ namespace KScript.Runtime
                     KScriptPackage dependency = Packages.Get(required) ?? throw new KScriptException($"{package.Name} needs {required}, which isn't installed.", ErrorTypes.Import);
                     AddPackage(module, dependency, null);
                 }
-                foreach (var e in package.Elements) module.Elements[e.Key] = e.Value;
-                foreach (MethodDefinition m in package.Methods) module.Methods[m.Receiver + ":" + m.Name] = m;
-                foreach (ValueFieldDefinition f in package.Fields) module.Fields[f.Receiver + ":" + f.Name] = f;
-                foreach (var v in package.Variables) module.Variables[v.Key] = v.Value;
-                foreach (var f in package.EchoFormats) module.EchoFormats[f.Key] = f.Value;
+                module.Tables = module.Tables.With(package, commands: false);
                 // A module made for a page is already running: the package's scripts go in at once, below its globals.
                 if (module.HasRun && module.Globals?.Parent is Scope packaged) DeclarePackageSources(module, package, packaged);
             }
             if ((alias == null || package == Packages.Core) && module.UnqualifiedCommandPackages.Add(package))
             {
-                foreach (var c in package.Commands) module.Commands[c.Key] = c.Value;
+                module.Tables = module.Tables.With(package, commands: true);
             }
         }
 
@@ -1022,8 +1034,11 @@ namespace KScript.Runtime
         /// <summary>
         /// A function's body: <see cref="ExecuteNodesSignalled"/> with a scratch scope, except that a return from a
         /// compiled body may come back as its value in <paramref name="returned"/>, with null for the signal.
+        /// <paramref name="parameters"/> are the function's parameters' names when a call can declare them together (see
+        /// <see cref="FastBlocks.GetFunction"/>).
         /// </summary>
-        internal ControlSignal ExecuteBody(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, ref FastBlocks.Compiled compiled, out object returned)
+        internal ControlSignal ExecuteBody(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, ref FastBlocks.Compiled compiled, out object returned,
+            string[] parameters = null)
         {
             // When there are imports, ExecuteNodesSignalled compiles only a body that starts with an element other than an import.
             Compilation mode = Options.Compile;
@@ -1033,7 +1048,8 @@ namespace KScript.Runtime
                 FastBlocks fast = module.Fast ??= new FastBlocks(this, module);
                 // What Get gives for the nodes never changes for one FastBlocks and mode, so the body keeps it.
                 FastBlocks.Compiled known = compiled;
-                if (known is null || !ReferenceEquals(known.Fast, fast) || known.Mode != mode) compiled = known = new FastBlocks.Compiled(fast, mode, fast.Get(nodes, scratch: true));
+                if (known is null || !ReferenceEquals(known.Fast, fast) || known.Mode != mode)
+                    compiled = known = new FastBlocks.Compiled(fast, mode, fast.GetFunction(nodes, parameters));
                 if (known.Block != null) return known.Block.RunFunction(scope, out returned);
             }
             returned = null;

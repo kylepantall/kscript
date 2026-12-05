@@ -294,7 +294,9 @@ namespace KScript.Compile
             }
 
             var skipped = new List<string>();
-            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped);
+            var tests = new List<string>();
+            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped, tests);
+            KeepNamedTests(sourceFolder, plan, tests);
             if (skipped.Count > 0) log.WriteLine($"Left out {string.Join(", ", skipped)}: secrets don't belong in a program. Set them as environment variables where it runs.");
             if (plan.Kind == ProgramKind.Site)
             {
@@ -358,7 +360,7 @@ namespace KScript.Compile
         }
 
         /// <summary>Gathers the files under <paramref name="folder"/>, leaving out secrets, tests, build output and the --out folder.</summary>
-        private static void Collect(string root, string folder, string outDir, ProgramPlan plan, List<string> skipped)
+        private static void Collect(string root, string folder, string outDir, ProgramPlan plan, List<string> skipped, List<string> tests)
         {
             foreach (string file in Directory.EnumerateFiles(folder).OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -368,7 +370,11 @@ namespace KScript.Compile
                     skipped.Add(Relative(root, file));
                     continue;
                 }
-                if (TestSettings.IsTestFileName(file)) continue;
+                if (TestSettings.IsTestFileName(file))
+                {
+                    tests.Add(file);
+                    continue;
+                }
                 plan.Files[Relative(root, file)] = File.ReadAllBytes(file);
             }
             foreach (string dir in Directory.EnumerateDirectories(folder))
@@ -376,9 +382,32 @@ namespace KScript.Compile
                 string name = Path.GetFileName(dir);
                 if (SkippedFolders.Contains(name, StringComparer.OrdinalIgnoreCase) || name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) continue;
                 if (outDir != null && IsInside(dir, outDir)) continue;
-                Collect(root, dir, outDir, plan, skipped);
+                Collect(root, dir, outDir, plan, skipped, tests);
             }
         }
+
+        /// <summary>
+        /// Tests are left out of a program, except one the program names: a page that shows
+        /// <c>@read_text('examples/greeting.test.kscript')</c> as an example needs the file where it runs.
+        /// </summary>
+        private static void KeepNamedTests(string root, ProgramPlan plan, List<string> tests)
+        {
+            if (tests.Count == 0) return;
+            var texts = new List<string>();
+            foreach (var entry in plan.Files)
+            {
+                if (ScriptFiles.IsScript(entry.Key) || NamingExtensions.Contains(Path.GetExtension(entry.Key), StringComparer.OrdinalIgnoreCase))
+                    texts.Add(Encoding.UTF8.GetString(entry.Value));
+            }
+            foreach (string test in tests)
+            {
+                string name = Path.GetFileName(test);
+                if (texts.Any(text => text.Contains(name, StringComparison.Ordinal))) plan.Files[Relative(root, test)] = File.ReadAllBytes(test);
+            }
+        }
+
+        // Files that can name another file to read: pages, and the data and text they are built from.
+        private static readonly string[] NamingExtensions = { ".html", ".md", ".json", ".txt", ".csv", ".yaml", ".yml" };
 
         #endregion
 
@@ -538,9 +567,9 @@ namespace KScript.Compile
             if (target.Runtime == env.HostRuntime && env.CurrentBinary != null) return env.CurrentBinary;
 
             string version = env.Version;
-            string cached = Path.Combine(env.RuntimeCache, version, target.Runtime, BinaryName(target));
+            string cached = CachedPath(target);
             if (File.Exists(cached)) return cached;
-            if (env.DevelopmentBuild || !SelfUpdater.TryParseVersion(version, out Version parsed) || parsed == new Version(0, 0, 0) || version.Contains("-dev", StringComparison.Ordinal))
+            if (IsDevelopment(env))
                 throw new CompileException($"This kscript is a development build ({version}), so there's no release to get the {target.Name} kscript from. Use a release kscript, or pass --runtime with a kscript built for {target.Name}.");
 
             string asset = SelfUpdater.RuntimeAssetName(target.Runtime);
@@ -583,6 +612,17 @@ namespace KScript.Compile
             File.Move(staged, cached, overwrite: true);
             return cached;
         }
+
+        /// <summary>
+        /// True when this kscript has no release to download runtimes from: it was built from the repository, or its
+        /// version is 0.0.0, a -dev build or not a version at all.
+        /// </summary>
+        public static bool IsDevelopment(CompileEnvironment env) =>
+            env.DevelopmentBuild || !SelfUpdater.TryParseVersion(env.Version, out Version parsed) || parsed == new Version(0, 0, 0)
+            || env.Version.Contains("-dev", StringComparison.Ordinal);
+
+        /// <summary>Where the runtime for <paramref name="target"/> is kept once downloaded: ~/.kscript/runtimes/&lt;version&gt;/&lt;rid&gt;/kscript.</summary>
+        public string CachedPath(CompileCommand.Target target) => Path.Combine(env.RuntimeCache, env.Version, target.Runtime, BinaryName(target));
 
         private static string BinaryName(CompileCommand.Target target) => target.Windows ? "kscript.exe" : "kscript";
 

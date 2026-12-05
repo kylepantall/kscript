@@ -36,7 +36,7 @@ A program is the release `kscript` for its platform, reduced to what the script 
 
 ### Your files
 
-Everything in the script's folder (or the project) goes in, except tests (`*.test.kscript`, `*.test.ks.xml`), `bin`, `obj`, `dist`, `node_modules`, `.git`, editor folders and earlier `.app` builds.
+Everything in the script's folder (or the project) goes in, except tests (`*.test.kscript`, `*.test.ks.xml`), `bin`, `obj`, `dist`, `node_modules`, `.git`, editor folders and earlier `.app` builds. A test that a page or script names, to show it as an example, is kept.
 
 ### No secrets
 
@@ -112,11 +112,11 @@ Make sure the program is executable after copying it (`chmod +x`). To add a desk
 
 ## Sites
 
-A folder (or project) with no `app.main` but with an `index.html`, `index.md`, `routes.kscript` or `api.kscript` compiles to a program that serves the site, as `kscript serve` does. The site comes before `main.kscript`, so a website with a helper script still compiles to the site; name the script (or set `app.main`) to build that instead. `index.kscript` is a script, not a page, so it never makes a folder a site. It takes `--port` and `--host`, and otherwise uses the `serve` settings in `kscript.json`:
+A folder (or project) with no `app.main` but with an `index.html`, `index.md`, `routes.kscript` or `api.kscript` compiles to a program that serves the site, as `kscript serve` does. The site comes before `main.kscript`, so a website with a helper script still compiles to the site; name the script (or set `app.main`) to build that instead. `index.kscript` is a script, not a page, so it never makes a folder a site. It takes `--port`, `--host` and `--env`, and otherwise uses the `serve` settings in `kscript.json`:
 
 ```sh
 kscript compile "Example Sites/team"
-./"Example Sites/team/dist/linux-x64/team" --port 8080
+./"Example Sites/team/dist/linux-x64/team" --env production --port 8080
 ```
 
 ## Other languages

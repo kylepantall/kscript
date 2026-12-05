@@ -36,6 +36,23 @@ namespace KScript.Runtime
         /// </summary>
         public Debugging.ScriptDebugger Debugger { get; set; }
 
+        /// <summary>
+        /// True for an interpreter that answers one request and is then dropped, as a server's are. Its loops stay in
+        /// the first compiled tier: turning a loop into a .NET method takes milliseconds, which a long script earns
+        /// back, but a request would pay it again every time and throw the method away with the interpreter.
+        /// </summary>
+        public bool ShortLived
+        {
+            get => shortLived;
+            set
+            {
+                shortLived = value;
+                if (value && Compile == Compilation.Full) Compile = Compilation.Regions;
+            }
+        }
+
+        private bool shortLived;
+
         /// <summary>How blocks run: compiled (the default), compiled with every variable in a scope, or interpreted. For tests that compare the three.</summary>
         internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? (FastBlocks.Trees ? Compilation.Full : Compilation.Regions) : Compilation.Scopes) : Compilation.Off;
     }
@@ -68,6 +85,7 @@ namespace KScript.Runtime
             Path = path == null ? null : System.IO.Path.GetFullPath(path);
             Source = source;
             Document = document;
+            Tables = interpreter?.Packages.Tables ?? new PackageTables();
         }
 
         public Interpreter Interpreter { get; }
@@ -158,9 +176,23 @@ namespace KScript.Runtime
 
         internal readonly List<KScriptPackage> packages = new List<KScriptPackage>();
         internal readonly HashSet<KScriptPackage> UnqualifiedCommandPackages = new HashSet<KScriptPackage>();
-        internal readonly Dictionary<string, ElementDefinition> Elements = new Dictionary<string, ElementDefinition>(StringComparer.Ordinal);
-        internal readonly Dictionary<string, CommandDefinition> Commands = new Dictionary<string, CommandDefinition>(StringComparer.Ordinal);
-        internal readonly Dictionary<string, MethodDefinition> Methods = new Dictionary<string, MethodDefinition>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The names the imported packages give the script. Shared with every module that imported the same packages
+        /// in the same order, so only read through the tables below; <see cref="OwnTables"/> comes before a change
+        /// that isn't an import.
+        /// </summary>
+        internal PackageTables Tables;
+
+        /// <summary>Makes <see cref="Tables"/> this module's own copy, so a name no package gave can be added to it.</summary>
+        internal void OwnTables()
+        {
+            if (Tables.Shared) Tables = Tables.Own();
+        }
+
+        internal Dictionary<string, ElementDefinition> Elements => Tables.Elements;
+        internal Dictionary<string, CommandDefinition> Commands => Tables.Commands;
+        internal Dictionary<string, MethodDefinition> Methods => Tables.Methods;
 
         /// <summary>Which method a plain value of a type finds for a name, as <see cref="Methods"/> stood when it was found (see Interpreter.TryFindMethod).</summary>
         internal readonly System.Collections.Concurrent.ConcurrentDictionary<(string Type, string Name), MethodDefinition> MethodLookup = new(MethodKeys.Instance);
@@ -175,17 +207,17 @@ namespace KScript.Runtime
         /// <summary>Which of a few core methods plain values find here, as MethodLookup stood (see Interpreter.CoreMethod).</summary>
         internal CoreMethodsFound CoreMethods;
         /// <summary>Fields the imported packages add to values, by "receiver:name".</summary>
-        internal readonly Dictionary<string, ValueFieldDefinition> Fields = new Dictionary<string, ValueFieldDefinition>(StringComparer.Ordinal);
+        internal Dictionary<string, ValueFieldDefinition> Fields => Tables.Fields;
         /// <summary>Methods this script's extend blocks add, and those of the scripts it imports, by "receiver:name".</summary>
         internal readonly Dictionary<string, ExtensionMethod> Extensions = new Dictionary<string, ExtensionMethod>(StringComparer.Ordinal);
 
         /// <summary>The methods the project's extension files add, shared by every script in the project (null outside one).</summary>
         internal ProjectExtensionSet ProjectExtensions;
-        internal readonly Dictionary<string, VariableDefinition> Variables = new Dictionary<string, VariableDefinition>(StringComparer.Ordinal);
+        internal Dictionary<string, VariableDefinition> Variables => Tables.Variables;
 
         /// <summary>The names of the variables the script's packages give it, such as <c>args</c> and <c>env</c>.</summary>
         public IEnumerable<string> PackageVariableNames => Variables.Keys;
-        internal readonly Dictionary<string, EchoFormatter> EchoFormats = new Dictionary<string, EchoFormatter>(StringComparer.OrdinalIgnoreCase);
+        internal Dictionary<string, EchoFormatter> EchoFormats => Tables.EchoFormats;
         internal readonly Dictionary<string, ImportNamespace> Aliases = new Dictionary<string, ImportNamespace>(StringComparer.Ordinal);
 
         /// <summary>Each element's definition, found when the script was checked.</summary>

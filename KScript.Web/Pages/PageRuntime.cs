@@ -42,6 +42,8 @@ namespace KScript.Pages
 
         private readonly Dictionary<string, Module> modules = new Dictionary<string, Module>(StringComparer.Ordinal);
         private readonly Dictionary<(Module, int, string), DecodedText> texts = new Dictionary<(Module, int, string), DecodedText>();
+        // The modules of files on disk, whose parsed expressions every request shares.
+        private readonly Dictionary<Module, PageParses> parses = new Dictionary<Module, PageParses>(ReferenceEqualityComparer.Instance);
 
         public PageRuntime(PageContext ctx)
         {
@@ -61,7 +63,7 @@ namespace KScript.Pages
             {
                 MaxSteps = ctx.MaxSteps, MaxCallDepth = 200, Cancellation = KScript.Runtime.RequestDeadline.TokenOr(LiveActionStream.Cancellation(ctx.Request)),
                 // Scripts are parsed once for the whole server, and again only when they change.
-                Scripts = KScript.Runtime.Dependencies.ScriptCache.Server,
+                Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, ShortLived = true,
             });
         }
 
@@ -105,6 +107,12 @@ namespace KScript.Pages
             {
                 module = Interpreter.CreateModule(fullPath, PageElementNames.DefaultPackages);
                 modules[file] = module;
+                if (module.Path != null)
+                {
+                    PageParses shared = PageParses.For(module.Path);
+                    shared.Share(module);
+                    parses[module] = shared;
+                }
             }
             return module;
         }
@@ -237,6 +245,7 @@ namespace KScript.Pages
         /// <summary>The same text object for the same source, so the interpreter's parse cache works.</summary>
         private DecodedText Text(Module module, int mode, string value)
         {
+            if (parses.TryGetValue(module, out PageParses shared)) return shared.Text(mode, value);
             if (!texts.TryGetValue((module, mode, value), out DecodedText text))
             {
                 text = DecodedText.Plain(value, 0);

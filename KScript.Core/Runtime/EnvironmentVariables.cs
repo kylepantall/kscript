@@ -39,6 +39,8 @@ namespace KScript.Runtime
         public const string NoRegions = "KSCRIPT_NO_REGIONS";
         public const string NoTrees = "KSCRIPT_NO_TREES";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
+        public const string Jit = "KSCRIPT_JIT";
+        public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
 
         /// <summary>The headings of the docs page, in order.</summary>
         public static readonly string[] Areas = { "Running scripts", "Serving and Docker", "Projects and data", "Language models", "Installing and updating", "Terminal output" };
@@ -69,6 +71,12 @@ namespace KScript.Runtime
             new Variable(NoLoops, "Running scripts", "a loop of plain number work gets a second, faster copy in its compiled method",
                 "Set to `1` to run every compiled loop the one general way, without the copy that takes its variables to be numbers and lists, to check whether that copy changes what a script does.",
                 "KSCRIPT_NO_LOOPS=1 kscript solve.kscript", "/guide/language"),
+            new Variable(Jit, "Running scripts", "`kscript serve` runs on the JIT runtime, scripts on the installed kscript",
+                "Set to `0` and `kscript serve` stays in the installed kscript instead of handing over to the JIT runtime, as `--no-jit` does. Set to `1` and scripts hand over too, as `--jit` does. It wins over `\"jit\"` in kscript.json; `--jit` and `--no-jit` win over it.",
+                "KSCRIPT_JIT=0 kscript serve", "/guide/install#the-jit-runtime"),
+            new Variable(JitHandover, "Running scripts", "not set",
+                "Set by kscript for the JIT runtime it hands a command to (see `KSCRIPT_JIT`), so the runtime runs the command itself. You don't set it.",
+                "kscript serve", "/guide/install#the-jit-runtime"),
 
             new Variable(Secret, "Serving and Docker", "a new random key each time kscript starts",
                 "The app's secret: `kscript serve` signs live pages and components with it, and `@signed_url()`, `@encrypt()` and `@decrypt()` use keys made from it. Set it to a long random value so pages already open, signed links and encrypted values keep working after a restart, and so every server behind a load balancer accepts them.",
