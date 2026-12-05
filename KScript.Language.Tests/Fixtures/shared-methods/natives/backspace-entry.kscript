@@ -1,0 +1,5 @@
+type BackspaceEntry with [string] {
+  pattern: /^\[bksp\]$/
+
+  fn apply_to(display: int): int => $display ~/ 10
+}
