@@ -2,7 +2,7 @@
 # The merge queue (update-prs.yml runs this in a full checkout of master). See that file for when it runs and why.
 #
 # A train: every waiting pull request that merges cleanly is merged into one branch, train/<master's sha>, and CI
-# runs once on it. If that passes, the pull requests are squash-merged in the same order, which gives master exactly
+# runs once on it, while the riders' own runs are stopped. If that passes, the pull requests are squash-merged in the same order, which gives master exactly
 # the tree CI tested. So seven waiting pull requests cost one CI run, not seven, and a merge no longer restarts the
 # runs of the others.
 #
@@ -108,7 +108,14 @@ single() {
         --jq '.workflow_runs[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end') ||
         { [ $? -eq 75 ] && busy "#$number"; ci=unknown; }
       case "$ci" in
-        failure|cancelled|timed_out|action_required) echo "#$number is up to date but its CI is $ci; skipping it"; continue ;;
+        cancelled)
+          # Most likely stopped when it boarded a train that then failed: run it again and let it decide.
+          run=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs[0].id')
+          if [ -n "$run" ] && api write -X POST "repos/$GH_REPO/actions/runs/$run/rerun" --silent; then
+            echo "#$number is up to date and its cancelled CI was started again"; return 0
+          fi
+          echo "#$number is up to date but its CI was cancelled and couldn't be started again; skipping it"; continue ;;
+        failure|timed_out|action_required) echo "#$number is up to date but its CI is $ci; skipping it"; continue ;;
         *) echo "#$number is up to date and its CI is $ci" ;;
       esac
       return 0
@@ -255,3 +262,14 @@ remote "HEAD:refs/heads/$train" || { echo "::error::Couldn't push $train"; exit 
 GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
   { echo "::error::Couldn't start CI on $train"; exit 1; }
 echo "$train left with $boarded pull requests; CI is running on it"
+
+# The train's run now decides for its riders, so their own runs stop: they would only hold the runners the train
+# and the pull requests not on it are waiting for. (A cancelled run doesn't keep a pull request off a later train.)
+while read -r sha; do
+  runs=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" \
+    --jq '.workflow_runs[] | select(.status != "completed") | .id') || continue
+  for run in $runs; do
+    api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent && echo "Stopped run $run of a rider"
+  done
+done < <(git log --merges --first-parent --format=%s "origin/master..HEAD" | sed -n 's/^Train: #[0-9]* \([0-9a-f]*\)$/\1/p')
+exit 0
