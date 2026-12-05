@@ -87,7 +87,7 @@ test('the manifest is consistent', () => {
       assert.match(ignore, new RegExp('^!' + path.dirname(icon).replace('./', '') + '/\\*\\*$', 'm'), `${icon} is packaged`);
     }
   }
-  const used = ['extension.js', 'src/commands.js', 'src/debug.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')).join('\n');
+  const used = ['extension.js', 'src/commands.js', 'src/debug.js', 'src/docs.js'].map((f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')).join('\n');
   for (const c of pkg.contributes.commands) {
     assert.ok(used.includes(`'${c.command}'`), `${c.command} is registered`);
   }

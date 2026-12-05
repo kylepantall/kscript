@@ -65,6 +65,10 @@ namespace KScript.Language.Features
             {
                 return statement;
             }
+            if (analysis.BuiltInErrorAt(offset) is (string errorName, TextSpan errorSpan))
+            {
+                return new HoverResult(ErrorTypeMarkdown(errorName) + DocsLink(errorName), errorSpan);
+            }
             Cursor cursor = Locate(analysis, offset);
             if (cursor.InAttributeValue && ShorthandHover(cursor) is HoverResult shorthand)
             {
@@ -354,6 +358,17 @@ namespace KScript.Language.Features
             // A built-in type's hover links to its docs; a type of the project's own says where it is declared.
             string docs = CoreTypes.ContainsKey(name) || NativeTypes.Get(name) != null ? DocsLink(name) : string.Empty;
             return typePosition && TypeMarkdown(analysis, name) is string markdown ? new HoverResult(markdown + docs, TextSpan.FromBounds(start, end)) : null;
+        }
+
+        /// <summary>A built-in error type: what it extends, its HTTP status and what it means.</summary>
+        internal static string ErrorTypeMarkdown(string name)
+        {
+            KScript.Runtime.ErrorType type = KScript.Runtime.ErrorTypes.BuiltIn[name];
+            string extends = type.Parent == null ? string.Empty : " extends " + type.Parent.Name;
+            string status = type.Status is int code ? $" Its HTTP status is {code}." : string.Empty;
+            // <type> reads as a tag that a hover drops: write it as code.
+            string description = System.Text.RegularExpressions.Regex.Replace(type.Description, @"<([a-z]+)>", "`$1`");
+            return $"```kscript-code\nerror {type.Name}{extends}\n```\nA built-in error type. {description}{status}";
         }
 
         /// <summary>The types every value starts as, for hover where a type is written (<c>name: string(min: 1)</c>).</summary>
@@ -649,6 +664,8 @@ namespace KScript.Language.Features
             if (!c.Planned)
             {
                 sb.Append(DocsLink(c.Name));
+                // The docs popup looks the name up, so it says which one: @now, or list->count rather than every count.
+                docsSearch = c.Kind == CallableKind.Method ? $"{c.ReceiverType}->{c.Name}" : "@" + c.Name;
             }
             return sb.ToString();
         }
@@ -659,6 +676,7 @@ namespace KScript.Language.Features
         /// </summary>
         internal string DocsLink(string search)
         {
+            docsSearch = search;
             if (DocsCommand == null || string.IsNullOrEmpty(search)) return string.Empty;
             // The command's arguments as a JSON list, written by hand so nothing is serialised by reflection.
             string args = new System.Text.Json.Nodes.JsonArray(System.Text.Json.Nodes.JsonValue.Create(search)).ToJsonString();

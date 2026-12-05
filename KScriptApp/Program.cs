@@ -616,7 +616,7 @@ namespace KScript
             if (args.Length > 0 && args[0] == "lsp")
             {
                 // stdout carries the protocol, so nothing else may write to it.
-                return KScript.LanguageServer.KScriptLanguageServer.RunStdioAsync(StandardInput(), StandardOutput()).GetAwaiter().GetResult();
+                return KScript.LanguageServer.KScriptLanguageServer.RunStdioAsync(StandardInput(), StandardOutput(), EditorDocs()).GetAwaiter().GetResult();
             }
 
             if (args.Length > 0 && args[0] == "debug")
@@ -995,6 +995,23 @@ namespace KScript
             {
                 Console.CancelKeyPress -= stop;
             }
+        }
+
+        /// <summary>The docs the editor shows on a Cmd-click, in the KScript Docs pane and on a docs tab: the same as kscript docs.</summary>
+        // Not inlined into RunCommand, so a compiled program never loads KScript.Docs.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static KScript.LanguageServer.EditorDocsSource EditorDocs()
+        {
+            var docs = new KScript.Docs.EditorDocs();
+            docs.WarmUpLater();
+            return new KScript.LanguageServer.EditorDocsSource
+            {
+                Entry = docs.Entry,
+                Search = docs.Search,
+                Run = docs.Run,
+                Convert = docs.Convert,
+                Assets = docs.Assets,
+            };
         }
 
         /// <summary>kscript mcp: the docs for AI coding assistants. Ctrl+C stops the HTTP server.</summary>
