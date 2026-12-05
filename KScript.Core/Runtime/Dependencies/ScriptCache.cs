@@ -75,6 +75,19 @@ namespace KScript.Runtime.Dependencies
             }
         }
 
+        /// <summary>How many parsed expressions and templates are kept for the script at <paramref name="path"/>: for tests.</summary>
+        internal int Kept(string path)
+        {
+            lock (gate)
+            {
+                if (!entries.TryGetValue(path, out Entry entry)) return 0;
+                lock (entry.ParseCache)
+                {
+                    return entry.ParseCache.Count + entry.TemplateCache.Count;
+                }
+            }
+        }
+
         /// <summary>Forgets every script.</summary>
         public void Clear()
         {
