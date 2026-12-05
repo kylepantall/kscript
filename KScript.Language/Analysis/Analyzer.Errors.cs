@@ -275,30 +275,39 @@ namespace KScript.Language.Analysis
             }
             foreach ((string name, TextSpan span) in ErrorTypeNames(attr.Value))
             {
-                if (ErrorTypes.BuiltIn.TryGetValue(name, out ErrorType b) && b.Name != name && scope.Lookup(name, span.Start) == null)
-                {
-                    // The runtime matches built-in names without case, but the editor asks for one spelling.
-                    Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownErrorType, $"Write the error type as {b.Name}.",
-                        new[] { new QuickFix($"Change to {b.Name}", new TextChange(span, b.Name)) });
-                    continue;
-                }
-                if (ReferenceErrorType(name, span, scope))
-                {
-                    continue;
-                }
-                if (ErrorTypes.Renamed.TryGetValue(name, out string now))
-                {
-                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownErrorType, ErrorTypes.RenamedMessage(name),
-                        new[] { new QuickFix($"Change to {now}", new TextChange(span, now)) });
-                    continue;
-                }
-                IEnumerable<string> known = KnownErrorNames(scope, span.Start);
-                string close = Spelling.Closest(name, known);
-                Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownErrorType,
-                    Wording.Of($"Unknown error type '{name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
-                    + Wording.Of($" Declare it with <error name=\"{name}\" />, or use a built-in one such as Validation, NotFound or IO."),
-                    SuggestFix(span, name, known, n => n));
+                CheckErrorTypeName(name, span, scope);
             }
+        }
+
+        /// <summary>
+        /// Checks one error type name, from a catch's or throw's type or a <c>throw Validation "..."</c> written as a
+        /// value: it must be an error type, spelt the way it was declared.
+        /// </summary>
+        private void CheckErrorTypeName(string name, TextSpan span, Scope scope)
+        {
+            if (ErrorTypes.BuiltIn.TryGetValue(name, out ErrorType b) && b.Name != name && scope.Lookup(name, span.Start) == null)
+            {
+                // The runtime matches built-in names without case, but the editor asks for one spelling.
+                Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownErrorType, $"Write the error type as {b.Name}.",
+                    new[] { new QuickFix($"Change to {b.Name}", new TextChange(span, b.Name)) });
+                return;
+            }
+            if (ReferenceErrorType(name, span, scope))
+            {
+                return;
+            }
+            if (ErrorTypes.Renamed.TryGetValue(name, out string now))
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownErrorType, ErrorTypes.RenamedMessage(name),
+                    new[] { new QuickFix($"Change to {now}", new TextChange(span, now)) });
+                return;
+            }
+            IEnumerable<string> known = KnownErrorNames(scope, span.Start);
+            string close = Spelling.Closest(name, known);
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownErrorType,
+                Wording.Of($"Unknown error type '{name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty)
+                + Wording.Of($" Declare it with <error name=\"{name}\" />, or use a built-in one such as Validation, NotFound or IO."),
+                SuggestFix(span, name, known, n => n));
         }
 
         /// <summary>True if <paramref name="name"/> is an error type here; a declared one also gets a reference.</summary>
