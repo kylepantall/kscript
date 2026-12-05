@@ -18,7 +18,7 @@ namespace KScript.Syntax.Grammar
         public static readonly Block Record = new Block("type", "its fields (x: int), its rules (pattern:, parse:, validate:), construct and fn methods");
 
         /// <summary>A type made from one other type: <c>type Percent with [int] { min: 0 }</c>.</summary>
-        public static readonly Block Refinement = new Block("type", "its rules (min:, max:, pattern:, one_of:, not:, validate:, normalize:) and fn methods");
+        public static readonly Block Refinement = new Block("type", "its rules (min:, max:, pattern:, one_of:, not:, validate:, normalize:, value:) and fn methods");
 
         public static readonly Block Model = new Block("model", "its fields (title: string), validate: rules and fn methods");
         public static readonly Block Job = new Block("job", "its fields and its fn handle(), failed() and middleware() functions");

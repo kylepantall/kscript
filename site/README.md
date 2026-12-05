@@ -44,3 +44,26 @@ The releases page lists every release with its notes and downloads, from
 GitHub's releases when the site is deployed (it isn't in git). Run that script
 first to see the page with releases on your computer. Downloads link to the
 server's own copy under `/v/` when it has one.
+
+## Made with KScript
+
+Every site KScript serves shows a "Made with KScript" badge in its footer.
+Its look is one file, `assets/badge/made-with-kscript.css`, and its art is the
+logo's own strokes in `assets/art/`, so a change here reaches every site:
+orimovo.co.uk, account.orimovo.co.uk and Outcoded load the stylesheet from
+`https://kscript.orimovo.co.uk/assets/badge/made-with-kscript.css`. Each of
+those sites keeps the same markup and only its own words:
+
+```html
+<link rel="stylesheet" href="https://kscript.orimovo.co.uk/assets/badge/made-with-kscript.css">
+
+<a class="ks-made" href="https://kscript.orimovo.co.uk/"><span class="ks-mark" aria-hidden="true"><i
+  class="ks-bs"></i><i class="ks-gt"></i><i class="ks-chev"></i><i class="ks-p"><i
+  class="ks-sel"></i><i class="ks-sq"></i><i class="ks-cur"></i></i></span>Made with KScript</a>
+```
+
+Their content security policy allows `https://kscript.orimovo.co.uk` in
+`style-src` and `img-src`. Keep the class names and the markup stable: a site
+only picks up a change that fits the markup it already has. A site with a light mode adds the class `ks-made-adapts` to the link, and
+the badge turns to light glass when the device asks for light; this site does.
+Here, the badge is `_components/made-with-kscript.kscript`.

@@ -1,0 +1,9 @@
+// A microwave button like 'x11': it reads as the number 11 wherever it is used.
+type MultiplierEntry with [string] {
+  normalize: $value->trim()->lower()
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+
+  fn doubled(): int => $value * 2
+  fn label(): string => "times {.group(1)}"
+}
