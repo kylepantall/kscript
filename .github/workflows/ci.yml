@@ -43,8 +43,8 @@ jobs:
   #
   # - train: a merge train's branch (train/..., which the merge queue makes: .github/scripts/merge-queue.sh). A pull
   #   request's own run is a quick gate, the Linux build and the docs translations, and reports as "PR check". Every
-  #   other job runs only on the train that carries the pull request, once for all its riders, and that run is the
-  #   one that reports "CI result". The queue then marks each rider's "CI result" as passed and merges it. So a pull
+  #   other job runs only on the train that carries the pull request, once for all its riders, and reports as
+  #   "Train result". The queue then marks each rider's "CI result" as passed and merges it. So a pull
   #   request can merge only after a train has tested it, and a broken build never boards one.
   changes:
     name: Changes
@@ -621,7 +621,9 @@ jobs:
   # The one check the "main" ruleset requires: every job above passed or was skipped as having nothing to test. A
   # skipped matrix job reports under its unexpanded name, so the ruleset can't require the jobs themselves.
   result:
-    name: ${{ needs.changes.outputs.train == 'true' && 'CI result' || 'PR check' }}
+    # Never "CI result", the check the ruleset requires: the merge queue alone gives that to a pull request, once the
+    # train carrying it has passed. A train's own pull request never gets it, so the ruleset refuses to merge a train.
+    name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
     needs: [ changes, build-linux, test-linux, templates, docs-translations, test, databases, native-aot, vscode ]
     timeout-minutes: 5
