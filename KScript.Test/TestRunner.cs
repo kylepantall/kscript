@@ -303,7 +303,17 @@ namespace KScript.Testing
                     });
                     continue;
                 }
-                Report(RunTest(test, interpreter, session, settings, test.Timeout ?? defaultTimeout, full));
+                KScript.Runtime.Timing.TimingFrame timing = KScript.Runtime.Timing.Timings.Enter(KScript.Runtime.Timing.TimingKind.Test, test.FullName, where: $"{test.Module.DisplayName}:{test.Line}");
+                TestResult ran;
+                try
+                {
+                    ran = RunTest(test, interpreter, session, settings, test.Timeout ?? defaultTimeout, full);
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
+                Report(ran);
             }
 
             void Report(TestResult r)

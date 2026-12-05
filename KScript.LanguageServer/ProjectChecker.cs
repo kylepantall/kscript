@@ -79,10 +79,27 @@ namespace KScript.LanguageServer
         public List<Diagnostic> Problems(string file, string text, ProjectConfig config, bool named = false)
         {
             CheckCache cache = CacheFor(config, out string settings);
-            List<Diagnostic> found = cache != null
-                ? cache.Check(file, text, settings, fs => Analyze(text, file, config, fs, catalog, null).Diagnostics)
-                : Analyze(text, file, config, files, catalog, null).Diagnostics;
-            return LintRules.Apply(found, config, named ? null : file);
+            List<Diagnostic> found;
+            KScript.Runtime.Timing.TimingFrame timing = KScript.Runtime.Timing.Timings.Phase("analyse", file);
+            try
+            {
+                found = cache != null
+                    ? cache.Check(file, text, settings, fs => Analyze(text, file, config, fs, catalog, null).Diagnostics)
+                    : Analyze(text, file, config, files, catalog, null).Diagnostics;
+            }
+            finally
+            {
+                timing?.Leave();
+            }
+            timing = KScript.Runtime.Timing.Timings.Phase("lint", file);
+            try
+            {
+                return LintRules.Apply(found, config, named ? null : file);
+            }
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         /// <summary>Starts another check of the same files: what each file read is looked at afresh.</summary>

@@ -53,7 +53,15 @@ namespace KScript.Runtime
 
         static NativeTypeRegistry()
         {
-            foreach (NativeType type in BuiltIn) Register(type);
+            Timing.TimingFrame timing = Timing.Timings.Phase("native types");
+            try
+            {
+                foreach (NativeType type in BuiltIn) Register(type);
+            }
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         /// <summary>Adds a native type: its name, what the editor knows and its operators. Its members register with its package.</summary>
