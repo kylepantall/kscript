@@ -1,0 +1,5 @@
+{
+  "name": "renamed-entry",
+  // start runs by itself here, in place of main.
+  "app": { "main_function": "start" }
+}
