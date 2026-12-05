@@ -1,0 +1,4 @@
+/// A reply of three letters or fewer, such as ok.
+type ShortReply with [Reply] {
+  max: 3
+}

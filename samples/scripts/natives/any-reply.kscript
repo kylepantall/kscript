@@ -1,0 +1,4 @@
+/// Any reply with text in it.
+type AnyReply with [Reply] {
+  min: 1
+}

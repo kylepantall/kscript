@@ -1,0 +1,7 @@
+/// A button on the microwave's keypad, read from its label.
+type MicrowaveButton with [string] {
+  variants: [NumberEntry, MultiplierEntry, BackspaceEntry]
+
+  /// The total after pressing this button.
+  fn apply(total: int): int => $total
+}

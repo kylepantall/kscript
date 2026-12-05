@@ -665,7 +665,7 @@ namespace KScript.Syntax.Markup
                 WriteGeneric(e, indent, chained);
             }
 
-            private static readonly string[] RuleAttributes = { "min", "max", "pattern", "one_of", "not", "parse" };
+            private static readonly string[] RuleAttributes = { "min", "max", "pattern", "one_of", "not", KScript.Metadata.TypeVariants.Rule, "parse" };
 
             /// <summary>
             /// A model's lists of fields as they go in its brackets, names as they are:
@@ -716,6 +716,12 @@ namespace KScript.Syntax.Markup
                     {
                         continue;
                     }
+                    if (name == KScript.Metadata.TypeVariants.Rule)
+                    {
+                        // One name per line or all on one: the converter writes them on one line, in order.
+                        lines.Add(name + ": [" + string.Join(", ", KScript.Metadata.NameList.Split(value).Select(n => n.Name)) + "]");
+                        continue;
+                    }
                     if (value.Contains('\n'))
                     {
                         return null;
@@ -724,7 +730,7 @@ namespace KScript.Syntax.Markup
                     {
                         "pattern" => value.StartsWith('/') ? value : Quote(value),
                         "min" or "max" => NumberText.IsNumber(value) ? value : Quote(value),
-                        "one_of" or "not" => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
+                        "one_of" or "not" or KScript.Metadata.TypeVariants.Rule => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
                         _ => value,
                     };
                     lines.Add(name + ": " + written);

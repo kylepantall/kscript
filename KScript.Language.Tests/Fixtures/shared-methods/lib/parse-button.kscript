@@ -1,0 +1,8 @@
+/// Validate a button with the native type for its label.
+fn parse_button(label: string) {
+  return match $label {
+    '[bksp]' => BackspaceEntry($label)
+    _ when $label->starts_with('[*') => MultiplierEntry($label)
+    _ => NumberEntry($label)
+  }
+}
