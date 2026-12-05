@@ -56,6 +56,19 @@ busy() {
   exit 0
 }
 
+# say SHA STATE TEXT [TRAIN]: the "Merge train" line in a pull request's checks, so the train shows where the pull
+# request is read. STATE is pending, success or failure; with TRAIN the line links to that train's CI runs.
+say() {
+  local url="https://github.com/$GH_REPO/actions/workflows/update-prs.yml"
+  [ -n "${4:-}" ] && url="https://github.com/$GH_REPO/actions/workflows/ci.yml?query=branch%3A${4//\//%2F}"
+  api read -X POST "repos/$GH_REPO/statuses/$1" -f context="Merge train" -f state="$2" \
+    -f description="${3:0:140}" -f target_url="$url" --silent 2>/dev/null || true
+}
+# The riders of a train, as "number sha" lines in boarding order.
+riders_of() {
+  git log --reverse --merges --first-parent --format=%s "origin/master..$1" | sed -n 's/^Train: #\([0-9]*\) \([0-9a-f]*\)$/\1 \2/p'
+}
+
 # A stacked pull request targets the branch of the pull request below it. Once that one has merged, point
 # the stacked one at master. (GitHub does this itself only when it deletes the merged branch.)
 if [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -180,17 +193,21 @@ if git rev-parse --verify --quiet "origin/$train" > /dev/null; then
         [ -z "$number" ] && continue
         if api write -X PUT "repos/$GH_REPO/pulls/$number/merge" -f merge_method=squash -f sha="$sha" --silent; then
           echo "#$number merged from the train"; landed=$((landed + 1))
+          say "$sha" success "Merged from the train" "$train"
         else
           [ $? -eq 75 ] && busy "merging #$number"
           echo "::warning::#$number couldn't be merged from the train (a new push, or it was closed); it and the ones after it wait for the next train"
           break
         fi
-      done < <(git log --reverse --merges --first-parent --format=%s "origin/master..origin/$train" | sed -n 's/^Train: #\([0-9]*\) \([0-9a-f]*\)$/\1 \2/p')
+      done < <(riders_of "origin/$train")
       remote --delete "$train" 2>/dev/null
       echo "The train landed $landed pull requests"
       exit 0 ;;
     *)
       echo "::warning::$train failed CI ($ci), so the queue goes one pull request at a time until master moves"
+      while read -r number sha; do
+        say "$sha" failure "The train's CI failed, so pull requests go one at a time until one merges" "$train"
+      done < <(riders_of "origin/$train")
       [ -z "$queue" ] && exit 0
       single "$queue"
       exit 0 ;;
@@ -262,11 +279,12 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git checkout --quiet -B "$train" origin/master
 boarded=0
+aboard=""
 first=""
 while read -r number sha; do
   [ -z "$first" ] && first="$number $sha"
   if git merge --quiet --no-ff -m "Train: #$number $sha" "$sha" > /dev/null 2>&1; then
-    echo "#$number boards"; boarded=$((boarded + 1))
+    echo "#$number boards"; boarded=$((boarded + 1)); aboard+="$number $sha"$'\n'
   else
     git merge --abort 2>/dev/null || git reset --quiet --hard
     echo "::warning::#$number doesn't merge cleanly with master and the pull requests ahead of it, so it waits for the next train"
@@ -282,9 +300,25 @@ fi
 remote "HEAD:refs/heads/$train" || { echo "::error::Couldn't push $train"; exit 1; }
 # Started with the queue token: a run the workflow's own token starts sends no "completed" event when it ends, and that
 # event is what brings the queue back to land the train.
-GH_TOKEN=$WRITE_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
+GH_TOKEN=$WRITE_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" \
+    -f train="$(printf '%s' "$aboard" | sed 's/^\([0-9]*\) .*/#\1/' | paste -sd' ' -)" ||
   { echo "::error::Couldn't start CI on $train"; exit 1; }
 echo "$train left with $boarded pull requests; CI is running on it"
+
+# Each pull request says where it stands, and the run's summary lists the train.
+names=$(printf '%s' "$aboard" | sed 's/^\([0-9]*\) .*/#\1/' | paste -sd' ' -)
+while read -r number sha; do
+  [ -z "$number" ] && continue
+  if printf '%s' "$aboard" | grep -q "^$number "; then
+    say "$sha" pending "On a train with $names: one CI run tests them together, then they merge" "$train"
+  else
+    say "$sha" pending "Waiting for the next train (this one carries $names)" "$train"
+  fi
+done <<< "$queue"
+{
+  echo "### Merge train left with $names"
+  echo "CI: https://github.com/$GH_REPO/actions/workflows/ci.yml?query=branch%3A${train//\//%2F}"
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 stop_own_runs
 exit 0
