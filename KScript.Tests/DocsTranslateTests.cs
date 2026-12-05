@@ -120,6 +120,29 @@ public sealed class DocsTranslateTests : IDisposable
     }
 
     [Fact]
+    public void The_version_picker_keeps_the_language_and_the_not_found_page_cannot_loop()
+    {
+        Export();
+        Write("docs/404.html", "<html><head><title>Page not found</title></head><body><header></header><p>Next steps</p></body></html>");
+        Assert.Equal(0, Run().Code);
+
+        // A language's copy is a folder deeper, so its picker starts from two folders up and stays in the language.
+        string german = File.ReadAllText(Path.Combine(Docs, "de", "guide", "start.html"));
+        Assert.Contains("p.id!=='version-picker'", german);
+        Assert.Contains("new URL(\"../../\",location.href),lang=\"de/\"", german);
+        Assert.Contains("new URL(\"../\",location.href),lang=\"\"", File.ReadAllText(Path.Combine(Docs, "guide", "start.html")));
+        Assert.Contains("new URL(\"./\",location.href),lang=\"\"", File.ReadAllText(Path.Combine(Docs, "index.html")));
+
+        // A server shows 404.html at the missing page's address, where "de/404.html" is missing too: it only
+        // moves to the reader's language at its own address, and a language's copy never moves.
+        string missing = File.ReadAllText(Path.Combine(Docs, "404.html"));
+        Assert.Contains("if(!/\\/404(\\.html)?$/.test(location.pathname))return;", missing);
+        Assert.Contains("location.replace(''+l+'/404.html'", missing);
+        Assert.DoesNotContain("location.replace", File.ReadAllText(Path.Combine(Docs, "de", "404.html")));
+        Assert.DoesNotContain("test(location.pathname)", File.ReadAllText(Path.Combine(Docs, "guide", "start.html")));
+    }
+
+    [Fact]
     public void A_translation_that_loses_a_placeholder_is_refused()
     {
         Export();
