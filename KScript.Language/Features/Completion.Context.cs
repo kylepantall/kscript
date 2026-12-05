@@ -55,7 +55,7 @@ namespace KScript.Language.Features
                 string typed = cursor.Attribute.Value.Value.Substring(0, Math.Max(0, cursor.Attribute.Value.FromSource(offset)));
                 return ImportNameCompletions(analysis, cursor.TagElement.GetAttributeValue("path"), TextSpan.FromBounds(WordStart(text, offset), offset), typed.Split(','));
             }
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
             int lineEnd = text.IndexOf('\n', offset) is int nl && nl >= 0 ? nl : text.Length;
             if (code && ImportNamesBefore.Match(text.Substring(lineStart, offset - lineStart)) is { Success: true } names
                 && ImportFromAfter.Match(text.Substring(offset, lineEnd - offset)) is { Success: true } from)
