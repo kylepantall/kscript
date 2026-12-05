@@ -816,6 +816,35 @@ namespace KScript.Language.Analysis
             return masks;
         }
 
+        /// <summary>
+        /// What a type's <c>value:</c> rule gives, worked out before the walk so every use of the type, wherever it is
+        /// written, knows what its values read as. <c>$value</c> (or a <c>fn(text) =></c> callback's parameter) is the
+        /// checked value, <paramref name="text"/>, and <c>.group(1)</c> or <c>$this</c> is the value as its type,
+        /// <paramref name="self"/>. A chain of method calls on those is followed; anything else is inferred as usual.
+        /// </summary>
+        internal TypeShape ComputedResult(ExprNode node, TypeShape text, TypeShape self, ExpressionRegion region, string parameter = null)
+        {
+            switch (node)
+            {
+                case VariableNode { Name: "value" } when parameter == null:
+                    return text;
+                case VariableNode v when v.Name == parameter:
+                    return text;
+                case VariableNode { Name: "this" or ExpressionParser.ItemParameter }:
+                    return self;
+                case LambdaNode { DotName: not null } dot:
+                    return ComputedResult(ExpressionParser.DotMethodCalls(dot.Body), text, self, region, parameter);
+                case LambdaNode { Parameters.Count: 1 } callback when parameter == null && callback.Body is not FunctionBlockNode:
+                    return ComputedResult(callback.Body, text, self, region, callback.Parameters[0].Name);
+                case MethodCallNode m:
+                    return InferMethod(m.Name, ComputedResult(m.Target, text, self, region, parameter), m.Arguments, region);
+                case PipeNode { Right: CallNode { Callee: IdentifierNode id } call } pipe when FunctionNamed(id.Name, region.Source.ToSource(id.Span.Start)) == null:
+                    return InferMethod(id.Name, ComputedResult(pipe.Left, text, self, region, parameter), call.Arguments, region);
+                default:
+                    return Infer(node, region);
+            }
+        }
+
         private TypeShape InferMethod(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
         {
             if (result.DeclaredMethod(receiver, name) is Symbol own)

@@ -468,6 +468,7 @@
 "XcMNEkPSECLvcekiLRSnsW":"Zieht von der HSL-Helligkeit ab. Zum Beispiel ergibt @darken('red', '10%') dasselbe CSS wie…",
 "Xdki0z1e9YdMZju3MWjdk8":"Methode von date",
 "Xec3CRQ8Ko8X8gLTiOvS1X":"Die Liste ohne Duplikate, mit strikter Gleichheit (===), oder mit dem ersten Eintrag je by: fn(item …",
+"XkHXvsRxNRuWRaFMkF3wRX":"Wofür ein Wert eines &lt;type&gt;, der aus genau einem anderen Typ gebildet wird, überall dort steht, wo er verwendet wird, ermittelt, sobald seine Regeln erfüllt sind…",
 "XtuTgQO-btJumagXSzvbS9":"Schreibt den Wert in einem Format: eine Abkürzung für ->convert(to: type). headers: wählt CSV-Spalten aus und ordnet sie, und …",
 "XwU1PYeti45GyZAiKzqcBc":"Eine Weiterleitung zur Seite, von der die Anfrage kam (ihr Referer), die übliche Antwort auf ein Formular, das nicht validiert wurde…",
 "XwzSzoBehdKfhjdTIORBzt":"Eine Queue, um sie anzusehen oder zu leeren: @queue('mail')-&gt;size(). Standardmäßig die Default-Queue der Default…",

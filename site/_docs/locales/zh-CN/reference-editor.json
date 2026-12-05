@@ -1,6 +1,7 @@
 {
 "06FjXrXTnfSXz3RhNdo04f":"重启语言服务器,例如在更改设置后使用。当 <code>kscript</code> 更新时它会自动重启。",
 "5as-8-clNmOAWZ5ynbnjAy":"在项目文件夹中运行<code>kscript run</code>：其主脚本（<code>app.main</code>、<code>main.kscript</code>或<code>index.kscript</code>）。未打开脚本时，<strong>Run Script</strong>也会执行此操作。",
+"7pbV2RM_k4bxXcszfYgSZs":"打开活动栏中的 <strong>KScript Docs</strong> 窗格，输入时即可搜索这些文档。点击结果会在标签页中打开对应页面，其中每个示例都可以运行。在 <code>Shape</code>、<code>echo</code> 或 <code>-&gt;count</code> 等内置项上 <strong>Cmd+点击</strong>（<strong>Ctrl+点击</strong>），则会在该词旁边的弹窗中显示其文档，并可通过 <strong>Open full page</strong> 打开同一个标签页。",
 "9kcDiiCj229knaGMcKpOX3":"保存打开的脚本并在调试器中运行，在其断点处停止。<strong>F5</strong>执行相同操作，脚本第一行上方的<strong>Debug</strong>也是如此。参见<a href=\"../guide/debugging.html\">调试</a>。",
 "9m0rUY58-uUPLcj4AVCAmk":"<strong>KScript: 重启语言服务器</strong>",
 "AjxOLqr8avpdI9kjjDYw6v":"保存打开的脚本，对其运行<code>kscript check</code>，并将发现的问题列在Problems中。对项目之外的文件同样适用。",
@@ -29,6 +30,7 @@
 "_8lyMN_iNdF0dAxMD6PP_E":"<strong>KScript: Check This File</strong>",
 "_hV5lQH2fy6zdoInA2Fui0":"打开安装指南。在未安装 KScript 的空窗口中也可使用。",
 "bx0mfY5eteKCCA9lX9IW7n":"<strong>KScript: Run Project (main.kscript)</strong>",
+"cfXstiq3pznnCUhReVWglf":"<strong>KScript: Search Docs</strong>",
 "dDj8kVB-nM3B-kBtqB-OgR":"VS Code 命令和设置",
 "fCe2i8npDf7PYf1_mt8bj_":"<a href=\"../reference/editor.html\" aria-current=\"page\">VS Code</a>",
 "fRIkRIG-E1c9w7mbkIddXl":"对整个项目运行<code>kscript check</code>，并将发现的问题列在Problems中。",

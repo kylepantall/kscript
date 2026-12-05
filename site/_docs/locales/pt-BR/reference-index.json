@@ -386,6 +386,7 @@
 "RSGmquja0k50FStxCGo0yd":"Cria a tabela e os índices deste modelo no primeiro uso, se a tabela estiver ausente.",
 "RSfFSKL3DfIM2Ptbo_ExTc":"O maior número de bytes de arquivos que uma requisição pode enviar ($request.files e uploads ao vivo): um número de bytes, ou texto…",
 "RYVjEGkLp9wk5HTcbS-jvM":"Adiciona um usuário e o retorna (sem conectá-lo). O e-mail e a senha são verificados pelo email e…",
+"RbRGVkmKOjFkF7wcOiTBKt":"O que um valor de um &lt;type&gt; feito a partir de um único outro tipo representa onde quer que seja usado, calculado depois que suas regras passam…",
 "Rd3cZhHQmTILXTbj_n7CK0":"Envia arquivos soltos sobre este elemento pelo input de upload ao vivo indicado dentro dele: @drop-files('upload').",
 "RdMZGwVDLfMKBBPwTWg8ae":"LaTeX, a partir do seu texto, de um valor latex ou de um arquivo .tex, lido como um documento lê uma parte: seções, parágrafos…",
 "Rm8R_Q1rTPPDEl8cstV7rC":"Jobs despachados em conjunto, cujo progresso a fila acompanha: @batch($rows->map(fn(r) => ImportRow(id…",

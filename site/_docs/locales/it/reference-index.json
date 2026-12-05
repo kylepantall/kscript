@@ -394,6 +394,7 @@
 "SXMwElGMWgB-0QlxC3FGuL":"Revoca una delle passkey dell'utente di sessione tramite il suo id. Vero quando è stata rimossa.",
 "ScmuyIbEaK-iz1QpN51skZ":"Vero quando l'hash memorizzato è stato creato con impostazioni più deboli o con un altro algoritmo rispetto a quello che -&gt;hash() usa ora, quindi…",
 "Sfzv23BSvUUqpGaHaI1wIY":"Un documento LaTeX, da un blocco di testo con tag latex . Vedi Documenti .",
+"ShltGO4KEppYdz64jUcDeA":"Cosa rappresenta, ovunque venga usato, un valore di un &lt;type&gt; creato da un unico altro tipo, calcolato una volta superate le sue regole…",
 "SoCX3_BacjOHsRK7mFnn9W":"Il valore conservato sotto una chiave, oppure default (null) quando non c'è o è esaurito.",
 "SrtfDJaoVFxOLahPOrSP84":"Quanti secondi può durare una richiesta prima che kscript serve la interrompa e risponda 503, così le richieste lente non possono…",
 "SutqokbHrRImlzqmWdLHXE":"La lista divisa in liste a ogni elemento separatore, che viene eliminato: ['tea', 'milk', '', 'juice']->split('') è…",

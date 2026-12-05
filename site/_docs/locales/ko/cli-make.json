@@ -83,6 +83,7 @@
 "OPpZIf-nliFKtX_yKTG2yN":"routes.kscript 대신 api.kscript에 추가하면 /api 아래에서 JSON 오류와 함께 제공됩니다",
 "PHFi-3eFVPTpfqTXuAuzeD":"kscript db diff로 해당 테이블을 만드는 마이그레이션도 작성합니다",
 "QCf197kUFeg5N261bkTfvr":"검사하기 전에 값을 정리하는 식입니다. $value로 표기합니다(예: \"$value->trim()->upper()\").",
+"QneFsLd0dFuIxeIzUPm5f4":"값이 쓰이는 모든 곳에서 나타내는 것으로, 모든 규칙을 통과한 뒤에 구합니다. 예: &quot;.group(1)-&gt;to_int()&quot;",
 "QwoTt6NvMIvbP9RVmywnKr":"<a class=\"anchor\" href=\"#make-window\">#</a>kscript make window",
 "R4j5qaSRad8QxFe939gJ4F":"database/seeders에 시더도 만들어, 레코드 일부를 생성하도록 합니다",
 "RhbMtClcI98traSARUBG-G":"값을 저장하는 JSON 파일(기본값 data/&lt;name&gt;.json)",

@@ -29,7 +29,7 @@ public class SemanticTypeEdgeTests
     [InlineData("type T with [string] { pattern: /^(a+)+$/ }\n$t: T = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!'", "must match /^(a+)+$/")]
     [InlineData("type S {\n  pattern: /^(a+)+$/\n  a: string\n}\n$s = S('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!')", "needs text matching")]
     [InlineData("type S {\n  pattern: '['\n  a: string\n}", "pattern on type S isn't a regular expression")]
-    [InlineData("type S with [int] {\n  a: string\n}", "so it can only hold validate and normalize")]
+    [InlineData("type S with [int] {\n  a: string\n}", "so it can only hold validate, normalize and value")]
     [InlineData("type S {\n  parse: 3\n  a: string\n}\n$s = S('x')", "parse on S must make a map of its fields, but made a number (3)")]
     [InlineData("type S {\n  parse: { a: $value }\n  a: string\n}\necho S('x').a", "x")]
     [InlineData("type A { n: int(min: 1) }\ntype B { n: int(max: 5) }\ntype C with [A, B] {}\necho \"{ C->check({ n: 9 })[0].message } { C->check({ n: 0 })->count() } { C->check({ n: 3 })->count() }\"", "must be at most 5. 1 0")]

@@ -435,6 +435,7 @@
 "WpBv9mMcnzQPXF7MTHergo":"Charge maintenant les relations de l'enregistrement (à nouveau, si elles étaient déjà chargées) : $post->load(author, tags). Renvoie le…",
 "WpMHhou8XrZOVDpiKQFiSz":"Retire à l'utilisateur connecté l'accès d'une application : les jetons de l'application cessent immédiatement de fonctionner, et elle demande à nouveau…",
 "WyITQ2-EfZxq0qlmCpTYRM":"Un magasin de cache : memory (par défaut, comme $cache), file, qui conserve les valeurs dans des fichiers du dossier de cache de l&#39;application…",
+"X-6WtihmCDyvdDnAjEADqM":"Ce que représente, partout où elle est utilisée, une valeur d'un &lt;type&gt; construit à partir d'un seul autre type, calculé une fois ses règles respectées…",
 "X8z5SO8HF9M6LKcLlkfCy-":"méthode de hex",
 "X9echvR76KpAYG8dFYkkwe":"Les utilisateurs de l'application, stockés dans son dossier de données : -&gt;find(id), -&gt;find_email(email), -&gt;all(), -&gt;count(), -&gt;verify(email…",
 "XKx7lyj1FFQPekH_PyJjZm":"Définit updated_at sur maintenant et enregistre, pour un modèle qui étend Timestamps : un parent dont la liste a changé le montre…",

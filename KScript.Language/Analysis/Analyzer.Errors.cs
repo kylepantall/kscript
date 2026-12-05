@@ -288,7 +288,10 @@ namespace KScript.Language.Analysis
                 result.References.Add(new SymbolReference(symbol, span, false, false));
                 return true;
             }
-            return IsBuiltInError(name) || importedErrors.ContainsKey(name);
+            if (importedErrors.ContainsKey(name)) return true;
+            if (!IsBuiltInError(name)) return false;
+            if (ErrorTypes.BuiltIn[name].Name == name) result.BuiltInErrors.Add((name, span));
+            return true;
         }
 
         /// <summary>The error types visible at <paramref name="offset"/>: declared, imported and built-in.</summary>
@@ -360,6 +363,10 @@ namespace KScript.Language.Analysis
             {
                 result.References.Add(new SymbolReference(symbol, span, false, false));
             }
+            else if (!importedErrors.ContainsKey(id.Name) && ErrorTypes.BuiltIn[id.Name].Name == id.Name)
+            {
+                result.BuiltInErrors.Add((id.Name, span));
+            }
             TextSpan callSpan = region.Source.ToSource(call.Span);
             if (call.Arguments.Count(a => a.Name == null) > 1)
             {
@@ -412,7 +419,10 @@ namespace KScript.Language.Analysis
                 result.References.Add(new SymbolReference(symbol, span, false, false));
                 return true;
             }
-            return ErrorTypes.BuiltIn.TryGetValue(node.Name, out ErrorType b) && b.Name == node.Name || importedErrors.ContainsKey(node.Name);
+            if (importedErrors.ContainsKey(node.Name)) return true;
+            if (!(ErrorTypes.BuiltIn.TryGetValue(node.Name, out ErrorType b) && b.Name == node.Name)) return false;
+            result.BuiltInErrors.Add((node.Name, span));
+            return true;
         }
     }
 }

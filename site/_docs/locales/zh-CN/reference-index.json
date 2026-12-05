@@ -375,6 +375,7 @@
 "RaxrcUD06fVQ6divtfQEj_":"query 的方法",
 "RgRAIgDLx4swolQ2YJm0Yt":"列出本站当前已登录会话用户的通行密钥：每个通行密钥的 id、created_at、last_used_at（在……前为 null）。",
 "RkOHYl9OmzfsZ64ms9TbnE":"回应授权步骤：allow 表示允许应用从此刻起查看其请求的内容；否则应用会收到……",
+"RmtZlTcoYFzqCt_mN6WPMh":"由单个其他类型构成的&lt;type&gt;的值在使用处表示什么，在其规则通过后求出…",
 "RpC6-nIsodOJWZMThk46_Z":"color 的方法",
 "RpfHnpYNF2HyYoXmjXJUle":"安装脚本、kscript update、kscript version、kscript compile 和 kscript ide 所使用的 GitHub 仓库……",
 "RvN_ofBJt_6764TFa9lhKr":"检查一个值，若检查不成立则测试失败。提供该值和一个检查条件，例如 equals=\"5\"。",

@@ -28,6 +28,7 @@ namespace KScript.Docs
             ["kscript.formatProject"] = "Runs `kscript fmt` on the whole project.",
             ["kscript.newScript"] = "Opens a short script that runs as it is, as a place to start. Also in **File > New File…**.",
             ["kscript.newProject"] = "Asks for a name and a folder, runs `kscript make project` and offers to open it.",
+            ["kscript.docs.search"] = "Opens the **KScript Docs** pane in the activity bar, which searches these docs as you type. Click a result to open its page as a tab, with every example runnable. **Cmd+click** (**Ctrl+click**) on a built-in such as `Shape`, `echo` or `->count` shows its docs in a popup at the word instead, with **Open full page** for the same tab.",
             ["kscript.openDocs"] = "Runs `kscript docs`, which opens these docs in your browser. The **Open docs** link in a hover opens them on what the hover is about.",
             ["kscript.restartServer"] = "Restarts the language server, such as after changing a setting. It restarts by itself when `kscript` is updated.",
             ["kscript.showOutput"] = "Shows the language server's log. Clicking **KScript** in the status bar does the same.",

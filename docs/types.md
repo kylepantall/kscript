@@ -653,9 +653,10 @@ Write each rule on its own line, or separate rules on one line with a semicolon.
 | `not` | The value must not be one of these. |
 | `validate: test, 'message'` | Any expression, with the value as `$value`. Several can be given; each one that fails adds its message. |
 | `normalize: expression` | Evaluates an expression with the base value in `$value`. If the expression supplies a function, KScript passes the base value to that function. The rules check the returned value. |
+| `value: expression` | What a value reads as wherever it is used, worked out last, once every rule has passed. `$value` is the checked value, and the result can be of another type. See [What a value reads as](#what-a-value-reads-as). |
 | `variants: [A, B]` | The types made from this one to try, in order, when a value of it is made. See [Variants](#variants-one-type-several-kinds). |
 
-A value is converted to the base type first, then normalized, then checked against the rules. One that fails reports every rule it broke. Rules on a field work the same way: `title: string(min: 1)`.
+A value is converted to the base type first, then normalized, then checked against the rules, and last its `value` rule, if it has one, works out what it reads as. One that fails reports every rule it broke. Rules on a field work the same way: `title: string(min: 1)`.
 
 Calling a type makes a value of it, checked the same way: `Age(42)`, `Slug(' Hello-World ')`. Every declared type works like this (`Repo($data)`, `Size('small')`), and its name is always written bare, without `$`.
 
@@ -708,13 +709,97 @@ echo $shelf->unit()       // cm, read from the normalized text
 echo $shelf->unit_as_written()  // CM, read from the text as it was given
 ```
 
-`.group()` is there on every type that has a `pattern` and methods, and on its values from outside too (`$shelf->group(1)`). A type made from another one reads its own pattern when it has one, else the nearest one it is made from, so each [variant](#variants-one-type-several-kinds) reads the groups of its own pattern. Asking for a group the pattern hasn't got is a `Value` error that lists the groups it has, and the editor reports it where you write it:
+`.group()` is there on every type that has a `pattern` and methods or a [`value` rule](#what-a-value-reads-as), in its `validate` and `value` rules, and on its values from outside too (`$shelf->group(1)`). A type made from another one reads its own pattern when it has one, else the nearest one it is made from, so each [variant](#variants-one-type-several-kinds) reads the groups of its own pattern. Asking for a group the pattern hasn't got is a `Value` error that lists the groups it has, and the editor reports it where you write it:
 
 ```text
 .group(3) is past the last group. Measure's pattern /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/ has 2 groups: .group(0) is the whole match, .group(1) to .group(2) the groups, and .group('amount'), .group('unit') by name.
 ```
 
 In the editor, `.group(` offers the numbers and names the pattern has, and a misspelt name has a quick fix to the closest one.
+
+### What a value reads as
+
+Sometimes the text a type checks isn't the value you want to work with. A microwave button written `x11` means "times 11": the type should check the text, then let the rest of the script use the number. A `value` rule says what a value of the type reads as wherever it is used:
+
+```kscript
+type MultiplierEntry with [string] {
+  normalize: $value->trim()->lower()
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+$button = MultiplierEntry(' X11 ')
+echo $button      // 11, because value: reads group 1 of 'x11' as a number
+echo $button + 1  // 12, because $button is the number 11 wherever it is used
+```
+
+The steps always run in the same order, and each one has its own job:
+
+1. The value is converted to the base type: here, text.
+2. `normalize` cleans it up, and the result is still the base type: `' X11 '` becomes `'x11'`.
+3. The rules (`pattern`, `min`, `max`, `one_of`, `not` and `validate`) check that cleaned-up text.
+4. `value` works out what the value reads as: `11`. It runs only once every rule has passed, so it can rely on them.
+
+Inside the `value` rule, `$value` is the checked text, and `.group()` reads what the pattern captured. The result can be any type. A function works too, given the checked text:
+
+```kscript
+type Shouted with [string] {
+  min: 1
+  value: fn(text) => "{$text->upper()}!"
+}
+
+echo Shouted('hello')  // HELLO!, because the fn is given the checked text 'hello'
+```
+
+The type's methods see the value as it reads: in a method, `$value` is the result of the `value` rule. `.group()` still reads the checked text, so a method can use both:
+
+```kscript
+type MultiplierEntry with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+
+  fn apply_to(display: int): int => $display * $value
+  fn label(): string => "times {.group(1)}"
+}
+
+$button = MultiplierEntry('x3')
+echo $button->apply_to(20)  // 60, because $value is the number 3
+echo $button->label()       // times 3, read from the checked text 'x3'
+echo $button->is_odd()      // true: $button reads as 3, so it has a number's methods
+```
+
+A value keeps its type, so passing it to a parameter of the type doesn't check the number as if it were text. A parameter also takes the text itself, and works it out the same way:
+
+```kscript
+type MultiplierEntry with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+fn add_ten(entry: MultiplierEntry): int => $entry + 10
+
+echo @add_ten(MultiplierEntry('x5'))  // 15, because the value already has the type
+echo @add_ten('x6')                    // 16, because 'x6' is checked, then read as 6
+```
+
+A type made from one with a `value` rule reads as the same result, unless it has a `value` rule of its own. Its rules still check the text, so they can use `.group()` too:
+
+```kscript
+type MultiplierEntry with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+type BigMultiplier with [MultiplierEntry] {
+  validate: .group(1)->to_int() > 10, 'must be over 10'
+}
+
+echo BigMultiplier('x12') * 2  // 24, because BigMultiplier reads as MultiplierEntry's number
+```
+
+A type has at most one `value` rule, and only a type made from one other type has one: a type with fields already reads as its record. A database column of such a type stores the checked text and works the result out again when the row is read.
+
+In the editor, `->` on a value of the type offers the result's methods (a number's, here) along with the type's own, and a text method on it is reported, as it would fail when run.
 
 ### Checked conversions with `as`
 
@@ -775,6 +860,7 @@ kscript make native Sku --pattern '/^[A-Z]{3}-\d{4}$/' --normalize '$value->trim
 kscript make native Percent --base int --min 0 --max 100   # a whole number from 0 to 100
 kscript make native Username --base handle --max 16 --not @admin,@root   # a handle, with names that aren't allowed
 kscript make native CompanySite --base url --validate '$value.host->ends_with("example.com"), "Use a company site"'   # a URL with a rule of its own
+kscript make native Multiplier --pattern '/^x(\d+)$/' --value '.group(1)->to_int()'   # text such as x11 that reads as the number 11
 ```
 
 The first one writes `natives/sku.kscript`:
@@ -784,7 +870,7 @@ The first one writes `natives/sku.kscript`:
 type Sku with [string] {
   normalize: $value->trim()->upper()
   pattern: /^[A-Z]{3}-\d{4}$/
-  // Rules: normalize, pattern, min, max, one_of, not and validate. Add methods with fn.
+  // Rules: normalize, pattern, min, max, one_of, not, validate and value. Add methods with fn.
 }
 ```
 
@@ -795,7 +881,7 @@ $sku: Sku = abc-1234   // ABC-1234
 fn price(of: Sku) => 10
 ```
 
-`--base` selects the base type, which defaults to `string`. It accepts native types such as `url`, `domain` and `country`, or another refinement. The rules are `--pattern`, `--min`, `--max`, `--one-of a,b`, `--not a,b`, `--normalize` and `--validate "test, 'message'"`. Declare methods with `fn` in the type body and call them with `->`.
+`--base` selects the base type, which defaults to `string`. It accepts native types such as `url`, `domain` and `country`, or another refinement. The rules are `--pattern`, `--min`, `--max`, `--one-of a,b`, `--not a,b`, `--normalize`, `--validate "test, 'message'"` and `--value`, which says what a value reads as (see [What a value reads as](#what-a-value-reads-as)). Declare methods with `fn` in the type body and call them with `->`.
 
 The block holds only the rules and the `fn` methods, never statements. Code such as `echo` or `if` goes inside a method, and the editor reports it as an error anywhere else in the block, saying what the block holds:
 
@@ -1141,7 +1227,7 @@ In XML, the same types are attributes and elements of `<type>`:
 </type>
 ```
 
-A `<construct>` holds the fields a caller may pass, then the statements to run. A private member has `private="yes"` on its `<field>` or `<fn>`. `kscript convert` turns either form into the other.
+The rules that are code are elements: `<validate test="..." message="..." />`, `<normalize value="..." />` and `<value value=".group(1)->to_int()" />`. A `<construct>` holds the fields a caller may pass, then the statements to run. A private member has `private="yes"` on its `<field>` or `<fn>`. `kscript convert` turns either form into the other.
 
 ## Ideas for later
 

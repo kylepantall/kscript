@@ -51,6 +51,7 @@
 "D2M7vz2y9KuTAE6E8t8Mlu":"<a class=\"anchor\" href=\"#make-request\">#</a>kscript make request",
 "DKZkEU4uZQ8GtYxMUzJVO2":"Una biblioteca de funciones en lib/ que scripts, páginas, controladores y pruebas importan",
 "DWOrf60yr-2id3aTMB3yyy":"<a href=\"#make-markdown\">markdown</a>",
+"DrLL2bogWFRFKwNDCCLYAu":"Lo que representa un valor allí donde se usa, calculado cuando se han cumplido todas las reglas, como &quot;.group(1)-&gt;to_int()&quot;",
 "Dr_eSViYmyQk6FWr3Kw0wH":"<a class=\"anchor\" href=\"#make-event\">#</a>kscript make event",
 "EBI2_KWBDleSCcgSN2rNIA":"Un tipo nativo en natives/: un valor propio, como email o handle, que su validador comprueba allí donde se usa y que puede escribirse sin comillas. Cualquier script del proyecto puede usarlo sin importarlo",
 "EC4zWIKdTBQuz4GBctnQg7":"El archivo JSON en el que guarda los registros (por defecto data/&lt;name&gt;.json)",

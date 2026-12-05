@@ -20,7 +20,8 @@
     "label": "Footer",
     "tagline": "One readable language for scripts, sites and desktop apps.",
     "getting_started": "Getting started",
-    "orimovo": "Part of Orimovo"
+    "orimovo": "Part of Orimovo",
+    "made_with": "Made with KScript"
   },
   "copy": {
     "label": "Copy",

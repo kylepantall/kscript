@@ -20,7 +20,8 @@
     "label": "フッター",
     "tagline": "スクリプトもサイトもデスクトップアプリも、読みやすいひとつの言語で。",
     "getting_started": "はじめに",
-    "orimovo": "Orimovo のプロジェクト"
+    "orimovo": "Orimovo のプロジェクト",
+    "made_with": "KScriptで作られています"
   },
   "copy": {
     "label": "コピー",

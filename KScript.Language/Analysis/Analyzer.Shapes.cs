@@ -69,6 +69,12 @@ namespace KScript.Language.Analysis
             {
                 FillType(type.Key, type.Value, filled);
             }
+            // What value: makes each value read as, once every type's methods (and .group) are known.
+            var computed = new HashSet<MarkupElement>();
+            foreach (KeyValuePair<MarkupElement, TypeShape> type in result.DeclaredTypes.ToList())
+            {
+                ApplyComputedValue(type.Key, type.Value, computed);
+            }
             DeclareFieldSymbols();
             foreach (KeyValuePair<MarkupElement, TypeShape> type in result.DeclaredTypes)
             {
@@ -210,6 +216,51 @@ namespace KScript.Language.Analysis
             if (refined) AddPatternGroups(e, shape);
         }
 
+        /// <summary>A validate:, normalize: or value: rule of a type made from one other type.</summary>
+        private static bool RefinementRule(MarkupNode node, bool refined) =>
+            refined && node is MarkupElement { Name: "validate" or "normalize" or KScript.Metadata.ComputedValues.Rule };
+
+        /// <summary>A value's shape as it reads, for hovers of <c>$value</c> in a method: the type's shape without its name.</summary>
+        private static TypeShape ReadShape(TypeShape instance) =>
+            new TypeShape(instance.Type) { Spelling = instance.Spelling, Declared = instance.Declared, Element = instance.Element };
+
+        /// <summary>A type's <c>value:</c> rule, or null when it has none of its own.</summary>
+        private static MarkupElement ComputedRule(MarkupElement e) =>
+            e.ChildElements.FirstOrDefault(c => c.Name == KScript.Metadata.ComputedValues.Rule);
+
+        /// <summary>
+        /// A type made from one other type reads as what its <c>value:</c> rule gives (<c>value: .group(1)->to_int()</c>
+        /// makes it a number), or as what the nearest type it is made from reads as, as at run time. Its rules go on
+        /// checking the base type's value.
+        /// </summary>
+        private void ApplyComputedValue(MarkupElement e, TypeShape shape, HashSet<MarkupElement> done)
+        {
+            if (!done.Add(e) || shape.RefinementBase == null) return;
+            TypeShape text = shape.RefinementBase;
+            if (ComputedRule(e) is MarkupElement rule)
+            {
+                if (rule.GetAttribute("value")?.Value is not DecodedText source) return;
+                ExprNode root = ExpressionParser.ParseExpression(source.Value).Root;
+                var region = new ExpressionRegion { Kind = RegionKind.Expression, Source = source, Element = rule, Attribute = rule.GetAttribute("value") };
+                shape.ReadAs(root == null ? null : (types ??= new TypeInference(catalog, result)).ComputedResult(root, text, shape, region), text);
+                return;
+            }
+            foreach (string baseName in WithNames(e))
+            {
+                string bare = TypeInference.WithoutTypeArguments(baseName);
+                TypeShape baseShape;
+                if (TypeElementNamed(bare) is MarkupElement baseElement && result.DeclaredTypes.TryGetValue(baseElement, out baseShape))
+                    ApplyComputedValue(baseElement, baseShape, done);
+                else
+                    baseShape = result.RootScope.Lookup(bare, e.Span.Start)?.Shape.Instance;
+                if (baseShape?.CheckedShape != null)
+                {
+                    shape.ReadAs(baseShape, text);
+                    return;
+                }
+            }
+        }
+
         /// <summary>The pattern each type's <c>.group()</c> reads, by the method's symbol, for checking the groups asked for.</summary>
         private readonly Dictionary<Symbol, KScript.Runtime.RegexValue> patternGroupMethods = new Dictionary<Symbol, KScript.Runtime.RegexValue>();
 
@@ -265,7 +316,8 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void AddPatternGroups(MarkupElement e, TypeShape shape)
         {
-            if (shape.Methods.Count == 0) return;
+            // Values keep their type when it has methods or a value: rule (its own or a base's, so a with [...] chain is followed).
+            if (shape.Methods.Count == 0 && !ComputesValue(e)) return;
             if (shape.Methods.TryGetValue(KScript.Runtime.PatternGroups.Method, out Symbol existing) && !patternGroupMethods.ContainsKey(existing)) return;
             if (e.GetAttribute("pattern") is not { Value: not null } attr || RulesOf(e)?.Pattern is not KScript.Runtime.RegexValue pattern) return;
             var method = new Symbol
@@ -282,6 +334,11 @@ namespace KScript.Language.Analysis
             patternGroupMethods[method] = pattern;
             shape.Methods[method.Name] = method;
         }
+
+        /// <summary>True when the type, or a type it is made from in this file, has a <c>value:</c> rule.</summary>
+        private bool ComputesValue(MarkupElement e, int depth = 0) =>
+            depth < 32 && (ComputedRule(e) != null || WithNames(e).Any(n => TypeElementNamed(TypeInference.WithoutTypeArguments(n)) is MarkupElement b && b != e && ComputesValue(b, depth + 1)
+                || result.RootScope.Lookup(TypeInference.WithoutTypeArguments(n), e.Span.Start)?.Shape.Instance?.CheckedShape != null));
 
         /// <summary>A scope a model takes from a base or mixin: the same fn, returning a query of the model that inherits it.</summary>
         private Symbol InheritedScope(Symbol scope, TypeShape shape)
@@ -581,10 +638,20 @@ namespace KScript.Language.Analysis
             }
             bool refined = instance?.RefinementBase != null;
             bool constructed = false;
+            bool computedRule = false;
             foreach (MarkupElement child in e.ChildElements.SelectMany(c => c.Name == CodeParser.ConstructWord ? c.ChildElements.Where(f => f.Name == "field").Prepend(c) : new[] { c }))
             {
                 if (IsKScriptElementName(child, "validate") || IsKScriptElementName(child, "normalize") || IsKScriptElementName(child, "fn") || IsKScriptElementName(child, "catch"))
                 {
+                    continue;
+                }
+                if (child.Name == KScript.Metadata.ComputedValues.Rule && child.Parent == e)
+                {
+                    if (!refined)
+                        Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, KScript.Metadata.ComputedValues.OnlyOnRefinement);
+                    else if (computedRule)
+                        Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, KScript.Metadata.ComputedValues.OnlyOne);
+                    computedRule = true;
                     continue;
                 }
                 if (child.Name == CodeParser.ConstructWord && IsKScriptElementName(e, "type") && !refined)
@@ -603,7 +670,7 @@ namespace KScript.Language.Analysis
                 }
                 if (!IsKScriptElementName(child, "field"))
                 {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<type> can only hold <field>, <construct>, <validate>, <normalize>, <fn> and <catch> elements, not <{child.Name}>.");
+                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<type> can only hold <field>, <construct>, <validate>, <normalize>, <value>, <fn> and <catch> elements, not <{child.Name}>.");
                     continue;
                 }
                 if (child.Parent != e && child.GetAttribute("value") != null)
@@ -659,7 +726,12 @@ namespace KScript.Language.Analysis
             Scope typeScope = new Scope(inner, e.Span);
             if (instance != null)
             {
-                if (refined)
+                if (refined && instance.CheckedShape != null)
+                {
+                    // A method sees the value as it reads, what value: gave; the rules (below) see the value they check.
+                    DeclareImplicit(typeScope, "value", ReadShape(instance), KScript.Metadata.ComputedValues.ReadValue(ReadShape(instance).Display()), e);
+                }
+                else if (refined)
                 {
                     DeclareImplicit(typeScope, "value", instance.RefinementBase, $"The underlying {instance.RefinementBase.Display()} value.", e);
                 }
@@ -688,7 +760,19 @@ namespace KScript.Language.Analysis
                 if (move != null) result.Actions.Add(new CodeAction(TrimmedSpan(nested.GetAttribute("name").Value), move));
             }
             WalkChildren(e.Children.Where(c => c is MarkupElement m && ComponentScript.IsNestedDeclaration(m)).ToList(), inner, markupMode);
-            WalkChildren(e.Children.Where(c => !(c is MarkupElement m && ComponentScript.IsNestedDeclaration(m))).ToList(), typeScope, markupMode);
+            WalkChildren(e.Children.Where(c => !(c is MarkupElement m && (ComponentScript.IsNestedDeclaration(m) || RefinementRule(m, refined)))).ToList(), typeScope, markupMode);
+            // validate:, normalize: and value: check the base type's value, $value; validate: and value: also see the value
+            // as the type ($this, so .group(1) and the type's methods work), as they run.
+            foreach (MarkupElement rule in e.ChildElements.Where(c => RefinementRule(c, refined)))
+            {
+                Scope ruleScope = new Scope(typeScope, rule.Span);
+                TypeShape checkedShape = instance.CheckedShape ?? instance.RefinementBase;
+                DeclareImplicit(ruleScope, "value", checkedShape, rule.Name == KScript.Metadata.ComputedValues.Rule || instance.CheckedShape != null
+                    ? KScript.Metadata.ComputedValues.CheckedValue(checkedShape.Display()) : $"The underlying {checkedShape.Display()} value.", e);
+                // normalize: runs before the pattern has matched, so it has no value of the type yet.
+                if (rule.Name != "normalize") DeclareImplicit(ruleScope, "this", instance, $"The {instance.Name} being checked.", e);
+                WalkChildren(new List<MarkupNode> { rule }, ruleScope, markupMode);
+            }
             if (e.ChildElements.Any(c => c.Name == "catch"))
             {
                 // A type handler can supply the result of any call to one of these methods.

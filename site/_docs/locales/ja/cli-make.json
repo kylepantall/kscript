@@ -130,6 +130,7 @@
 "_9wIbzBrDpprH1doaC46-P":"<a class=\"anchor\" href=\"#make-model\">#</a>kscript make model",
 "_jDozgqceJ3lxr4r9vNYDY":"<a class=\"anchor\" href=\"#make-schedule\">#</a>kscript make schedule",
 "_oWlr9kdXcmSh2CFsf18Wi":"<a href=\"../cli/make.html\" aria-current=\"page\">Make コマンド</a>",
+"aQ7F2XDi0jVv6ehjHpkiKr":"値が使われる場所で表すもの。すべてのルールを通過した後に求められます。例: &quot;.group(1)-&gt;to_int()&quot;",
 "ac1yQCGe0kAZu2ENR4JKPe":"コントローラーが渡す値（カンマ区切り）。各値はビューに表示されます",
 "aeqKfvOwbSlIX8GQKS7qbX":"ヒントが送信時に付ける件名（既定は名前から）",
 "ag71PFvA-azEc5r6B7JfBn":"HTML ページ。そのパスが URL になります（people/[id] は /people/42 に一致）",
