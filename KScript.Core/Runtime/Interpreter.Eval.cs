@@ -629,6 +629,7 @@ namespace KScript.Runtime
                         throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
                     }
                     GuardPrivate(target, member.Name, method: false, scope, member, ctx);
+                    if (target is RefinedValue placed && Neighbours.IsName(member.Name)) GuardNeighbour(placed, member, scope, ctx);
                     // Size.huge: an enum has only its words, as the check says.
                     if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
                         throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
@@ -1254,8 +1255,33 @@ namespace KScript.Runtime
             target == null ? throw new KScriptException($"Can't read .{name} of null.", ErrorTypes.Null)
                 : GetMember(target, name, null, new EvalContext(module, null));
 
+        /// <summary><c>.ahead</c> outside the methods of the value's own types stops the run, as the check says.</summary>
+        internal void GuardNeighbour(RefinedValue value, MemberNode member, Scope scope, EvalContext ctx)
+        {
+            try
+            {
+                Neighbours.Guard(value, member.Name, scope);
+            }
+            catch (KScriptException ex)
+            {
+                throw Fail(member, ctx, ex.Words, ex.Type);
+            }
+        }
+
         internal object GetMember(object target, string name, ExprNode node, EvalContext ctx)
         {
+            // .ahead and .behind in a type's method: the values beside this one in the typed list it was read into.
+            if (target is RefinedValue refined && Neighbours.IsName(name))
+            {
+                try
+                {
+                    return Neighbours.Read(refined, name);
+                }
+                catch (KScriptException ex) when (node != null)
+                {
+                    throw Fail(node, ctx, ex.Words, ex.Type);
+                }
+            }
             target = Values.Unwrap(target);
             switch (target)
             {

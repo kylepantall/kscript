@@ -97,6 +97,8 @@ namespace KScript.Runtime
                 TypeRef item = type.Item;
                 var result = new List<object>(list.Count);
                 for (int i = 0; i < list.Count; i++) result.Add(Convert(list[i], true, item, $"{path}[{i}]", field, depth + 1));
+                // Values whose type reads .ahead or .behind learn where they sit; any other list is left alone.
+                Neighbours.Link(result);
                 if (result.Count == 0) ListFilters.RememberEmptyType(result, item.RuntimeName(scope));
                 return result;
             }
@@ -208,6 +210,8 @@ namespace KScript.Runtime
         private object MapRefined(object value, RefinedType type, string path, string field, int depth, bool replaceRates = true, bool baseChecked = false, string raw = null)
         {
             bool normalizeValue = normalize;
+            // A value read into a typed list keeps its place there when it is passed on as its own type or a parent.
+            RefinedValue placed = value is RefinedValue { Row: not null } inList && inList.Type.IsA(type) ? inList : null;
             if (value is RefinedValue typed)
             {
                 // The text as first given goes with the value, so .group(1, raw) reads it wherever the value has been.
@@ -256,11 +260,15 @@ namespace KScript.Runtime
             if (result is NativeText { TypeName: "money" } money && type.Rules.Options.TryGetValue("rates", out object rates)
                 && (replaceRates || !MoneyType.HasRates(money)))
                 result = MoneyType.WithRates(money, rates);
-            if (type.Factory != null && type != BaseOfChild) return MapFactory(result, type, path, field);
-            if (type.KeepsType) return new RefinedValue(type, result, raw);
+            if (type.Factory != null && type != BaseOfChild) return Placed(MapFactory(result, type, path, field), placed);
+            if (type.KeepsType) return Placed(new RefinedValue(type, result, raw), placed);
             // A field may reference a type declared later in the same module.
-            return mapped is RefinedValue inherited ? new RefinedValue(inherited.Type, result, raw) : result;
+            return mapped is RefinedValue inherited ? Placed(new RefinedValue(inherited.Type, result, raw), placed) : result;
         }
+
+        /// <summary>The value made again from <paramref name="placed"/>, in its place in the typed list it was read into.</summary>
+        private static object Placed(object made, RefinedValue placed) =>
+            placed != null && made is RefinedValue again && again.Type == placed.Type ? again.InRow(placed.Row, placed.Index) : made;
 
         /// <summary>
         /// A value that has passed <paramref name="type"/>'s own rules, as its factory makes it: the factory runs with the

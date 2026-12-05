@@ -134,6 +134,7 @@ namespace KScript.Language.Analysis
                     shape.RefinementBase.Element = element;
                 }
                 if (baseShape == null) continue;
+                if (refined) CopyNeighbours(baseShape, shape);
                 if (!refined)
                 {
                     foreach (KeyValuePair<string, FieldInfo> f in baseShape.Fields)
@@ -205,6 +206,7 @@ namespace KScript.Language.Analysis
                 shape.Methods[fnName] = method;
             }
             if (refined) AddPatternGroups(e, shape);
+            if (refined) AddNeighbours(e, shape);
         }
 
         /// <summary>The pattern each type's <c>.group()</c> reads, by the method's symbol, for checking the groups asked for.</summary>

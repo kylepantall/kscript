@@ -606,6 +606,15 @@ namespace KScript.Runtime
         /// <summary>The terminal string declaration when every rule in the chain is independent of script state.</summary>
         internal RefinedType StaticStringRoot { get; }
 
+        private bool? readsNeighbours;
+
+        /// <summary>
+        /// True when one of this type's methods, or one it takes from the type it is made from, reads <c>.ahead</c> or
+        /// <c>.behind</c>: a typed list of its values then tells each one where it sits (see <see cref="Neighbours"/>).
+        /// </summary>
+        internal bool ReadsNeighbours => readsNeighbours ??=
+            methods?.Values.Any(Neighbours.Mentions) == true || BaseRefinement?.ReadsNeighbours == true;
+
         public string TypeName => "type";
 
         public string ToText() => Name;

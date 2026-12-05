@@ -978,6 +978,84 @@ Each type may live in its own file. Put the parent and the types made from it in
 
 In the editor, the `factory` line is offered in a type made from one other type, the `|>` and each comma after it offer the types made from the parent that the factory doesn't try yet, and each name goes to its type. The `variants: [...]` list that came before `factory` is an error that says what to write instead.
 
+### Neighbours: the values beside it in a list
+
+A value read from a sequence sometimes needs to know what came before or after it. A backspace takes back the button pressed just before it; a closing bracket belongs to the opening one ahead of it. Inside a type's own methods, `.behind` is the value before this one in its list and `.ahead` is the value after it:
+
+```kscript
+type Key with [string] {
+  variants: [Digit, Backspace]
+
+  /// What the key shows on its label.
+  fn label(): string => $value
+}
+
+type Digit with [Key] {
+  pattern: /^[0-9]$/
+
+  /// True when the next key is a backspace, which takes this digit back.
+  fn undone(): bool => .ahead != null and .ahead->is_a(Backspace)
+}
+
+type Backspace with [Key] {
+  one_of: ['<']
+
+  /// The key this backspace takes back: the one pressed just before it.
+  fn undoes(): Key? => .behind
+}
+
+$keys = '4 2 <'->split(' ') as Key[]
+$back = $keys[2] as Backspace
+echo $back->undoes()                  // 2, because .behind is the key pressed before the backspace
+echo ($keys[1] as Digit)->undone()    // true, because the key after the 2 is a backspace
+echo ($keys[0] as Digit)->undone()    // false, because the key after the 4 is a 2
+```
+
+A value learns its place when its list is typed: `as Key[]` as above, a `Key[]` variable, parameter, field or return type. Each value keeps the place it had in that list then, so a value you filter out of the list, or pass on as a `Backspace`, still knows the keys that were beside it:
+
+```kscript
+type Key with [string] {
+  variants: [Digit, Backspace]
+  fn label(): string => $value
+}
+
+type Digit with [Key] {
+  pattern: /^[0-9]$/
+}
+
+type Backspace with [Key] {
+  one_of: ['<']
+  fn undoes(): Key? => .behind
+}
+
+fn parse_keys(input: string): Key[] =>
+  $input->split(' ')->map(fn(label) => Key($label))
+
+$keys = @parse_keys('7 3 <')
+$backspaces = $keys->filter(fn(key) => $key->is_a(Backspace))
+echo ($backspaces[0] as Backspace)->undoes()  // 3, its neighbour in the list parse_keys returned
+```
+
+The rules:
+
+- **Typed as the top type, or null.** `.ahead` and `.behind` are typed as the type at the top of the `with` chain with `?` (here `Key?`), because the first value has nothing behind it and the last has nothing ahead. Each neighbour keeps its own variant, so `->is_a(Digit)` tells you which kind it is. Calling a method on one without `?.` or a `!= null` check is a warning in the editor, as for any value that may be null.
+- **Neighbours know their neighbours.** `.behind?.behind` is two values back.
+- **Only inside the type's own methods.** That is where a value always knows its list. `$keys[1].ahead` outside the type, `.ahead` in a `for` loop, or `$key.ahead` in another type's method is an error, in the editor and in the run:
+
+```text
+.ahead is read inside Key's own methods, such as fn next(): Key? => .ahead, where a value knows the list it was read into.
+```
+
+- **A value made on its own has no neighbours.** `Backspace('<')->undoes()` has no list, so reading `.behind` in it is a `Value` error. The editor reports it on the call when it can see the value was made on its own:
+
+```text
+->undoes() reads .behind, but this Backspace was made on its own, not read into a typed list, so it has no neighbours. A value knows its neighbours when its list is typed, such as $labels as Key[], or a Key[] parameter, field or variable.
+```
+
+- **You only pay for what you read.** A list keeps its values' places only when one of their types' methods reads `.ahead` or `.behind`. A type that never reads them is as fast as before and carries nothing extra.
+
+In the editor, `.` inside a method offers `ahead` and `behind` (and again after `.behind?.`), with the type they read as, and hovering them says what they are. They are never offered where they would be an error.
+
 ### Native types from packages
 
 A package adds a native type with `p.NativeType(new IsbnType())`, where `IsbnType` is a subclass of `NativeType` (KScript.Core). The base class makes a type say everything the language does with its values, so none can be left out: its name, description and example, how text becomes a value (`Parse`), how it is written without quotes, what `==` means (`Equality`), whether `<` and sorting work (`Ordering`), whether a `for` loop can walk it (`Iteration`), its operators (`DeclareOperators`), its fields and methods (`DeclareMembers`), the filters and methods of a list of it (`DeclareListMembers`), the string methods it keeps and the values the editor offers. "None" is a fine answer to any of them, written as an empty body or `Ordering.None`. `DurationType` is the one to copy. Once the package is imported, the type works like a built-in one: values without quotes, checks in the editor, `->type()` and OpenAPI schemas. Native type names are lowercase, and a name that is taken can't be reused.
