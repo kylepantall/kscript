@@ -13,11 +13,11 @@ namespace KScript.Updates
     /// <c>kscript version</c>: which version of KScript runs here and why, and the versions kept on this computer.
     /// <c>use</c> picks this computer's default, <c>pin</c> writes a project's version into its kscript.json,
     /// <c>install</c> and <c>remove</c> add and delete kept versions, and <c>list</c> shows them (with
-    /// <c>--available</c>, every release there is).
+    /// <c>--available</c>, every release there is). <c>jit</c> gets this version's JIT runtime ahead of time.
     /// </summary>
     public static class VersionCommand
     {
-        private static readonly string[] Actions = { "list", "install", "use", "pin", "unpin", "remove" };
+        private static readonly string[] Actions = { "list", "install", "use", "pin", "unpin", "remove", "jit" };
 
         public static int Run(string[] args, TextWriter output, TextWriter error) => Run(args, output, error, null);
 
@@ -43,7 +43,7 @@ namespace KScript.Updates
                     if (!Actions.Contains(arg))
                     {
                         string hint = KScriptVersions.Normalize(arg) != null ? $" To switch to it, run: kscript version use {arg}" : "";
-                        new CliOutput(error).Error($"kscript version has no '{arg}'. Use list, install, use, pin, unpin or remove.{hint}");
+                        new CliOutput(error).Error($"kscript version has no '{arg}'. Use list, install, use, pin, unpin, remove or jit.{hint}");
                         return ExitCodes.Usage;
                     }
                     action = arg;
@@ -93,6 +93,7 @@ namespace KScript.Updates
                     "use" => context.UseAsync(wanted).GetAwaiter().GetResult(),
                     "pin" => context.PinAsync(wanted).GetAwaiter().GetResult(),
                     "unpin" => context.Unpin(),
+                    "jit" => JitHandover.Fetch(output, error, env.Jit),
                     _ => context.Remove(wanted),
                 };
             }
@@ -137,6 +138,7 @@ namespace KScript.Updates
                 {
                     output.Line($"KScript {Current}");
                     output.Comment("  This kscript runs from a .NET build, so it can't switch versions. Install a release to use kscript version.");
+                    output.TwoColumn("JIT compiler", JitHandover.Describe(env.Jit));
                     return 0;
                 }
 
@@ -148,6 +150,7 @@ namespace KScript.Updates
                 else output.TwoColumn("Runs from", running == Current ? env.TargetPath : store.Binary(running));
                 if (wanted.Source != VersionSource.Default && store.Default is string chosen) output.TwoColumn("This computer's default", chosen);
                 output.TwoColumn("Installed kscript", $"{Current} ({env.TargetPath})");
+                output.TwoColumn("JIT compiler", JitHandover.Describe(env.Jit));
                 return 0;
             }
 

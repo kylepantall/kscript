@@ -18,8 +18,10 @@
 "7oF0i4Nl7KoXb4FcSoCrzB":"프로젝트와 데이터",
 "7ud9yQQ4EciEvwAeNAp6Pl":"설치 및 업데이트",
 "8Aa5b0tl7eg-v5inmXu1RF":"설정하지 않으면: 프로젝트 폴더의 <code>data/app.sqlite</code>예요.",
+"9Rv8aIU3TBNdAYZnwRb09h":"<a href=\"#env-kscript-jit-handover\">KSCRIPT_JIT_HANDOVER</a>",
 "9V60ITg3iBSe29PBj4Exnf":"<a href=\"#env-ci\">CI</a>",
 "9ipjtc8oon7kzw7s9hYwfg":"API 키 대신 KScript.AI가 보내는 OAuth 토큰이에요. <code>ANTHROPIC_API_KEY</code>이 설정되지 않았을 때 사용해요. 둘 다 없으면 <code>ant auth login</code>에 저장된 프로필을 사용해요. 자세한 내용은 <a href=\"../guide/language.html\">언어</a>를 참고하세요.",
+"A92TVYL_h5bBywpRiTp0id":"설정하지 않으면 <code>kscript serve</code>는 JIT 런타임에서, 스크립트는 설치된 kscript에서 실행됩니다.",
 "BNZWf_368VobfTXlDoF2zX":"<a href=\"#env-kscript-no-loops\">KSCRIPT_NO_LOOPS</a>",
 "BlnkQwNO_MylbEELr4xtD4":"<code>1</code>로 설정하면 설치 스크립트가 kscript를 셸 프로필이나 Windows PATH에 추가하지 않아요. 자세한 내용은 <a href=\"../guide/install.html\">설치 및 에디터</a>를 참고하세요.",
 "CZvw3Gclc59Izh_Z4_-Q5S":"<a href=\"#env-kscript-version\">KSCRIPT_VERSION</a>",
@@ -109,8 +111,11 @@
 "wCpnZ7fUmAxECDvUmesCvA":"설정하지 않으면: 이 컴퓨터에서 각 앱이 평소 사용하는 폴더예요.",
 "wPmSKsPERC99NUG22u2pp3":"<a href=\"#env-anthropic-base-url\">ANTHROPIC_BASE_URL</a>",
 "wlV2wtBStr5GOMmKZjCYVD":"KScript.AI가 Claude로 보내는 API 키예요. 스크립트는 키를 직접 보관하지 않아요. 자세한 내용은 <a href=\"../guide/language.html\">언어</a>를 참고하세요.",
+"wn_df5zRumA8DgsjLESzaO":"<code>0</code>로 설정하면 <code>kscript serve</code>는 JIT 런타임에 넘기지 않고 설치된 kscript에 남습니다. <code>--no-jit</code>가 하는 것과 같습니다. <code>1</code>로 설정하면 스크립트도 넘겨지며, <code>--jit</code>가 하는 것과 같습니다. 이 설정은 kscript.json의 <code>&quot;jit&quot;</code>보다 우선하고, <code>--jit</code> 및 <code>--no-jit</code>이 이 설정보다 우선합니다. 자세한 내용은 <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>을 참고하세요.",
+"y4CkBrGok2T2Y5RBl8TrQH":"<a href=\"#env-kscript-jit\">KSCRIPT_JIT</a>",
 "yQRTt6QEefpR54Mcq6omJs":"설정되지 않았을 때: 마이그레이션은 <code>kscript db migrate</code>에 맡깁니다.",
 "yb5lDOHnVc3uxDfXsh0knA":"설정되지 않았을 때: kscript가 시작할 때마다 새로운 무작위 키.",
 "ygfHRH9O4N8p9ipGkvq54s":"설정하지 않으면: 토큰 없이 요청해요.",
+"z-r5-DV8nxRv9bD5GgwQrz":"kscript가 명령을 넘기는 JIT 런타임을 위해 kscript가 설정합니다(<code>KSCRIPT_JIT</code> 참고). 그래서 런타임이 명령을 직접 실행합니다. 직접 설정할 필요는 없습니다. 자세한 내용은 <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>을 참고하세요.",
 "z0E3ACxjx1NRwb8NfqMBpz":"kscript가 읽는 모든 환경 변수: KSCRIPT_ENV, KSCRIPT_SECRET, KSCRIPT_STORAGE_ROOT 등과 기본값 및 예시입니다."
 }

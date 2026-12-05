@@ -51,6 +51,7 @@
 "OBVk09jshV7Nlir8QgCmwB":"パスキー用の公開 HTTPS オリジン、または任意の開発用ポートを付けた http://localhost を指定します。これを設定するとパスキーが有効になります。",
 "OXrLjE1hYWtxqdCsqLZ4ty":"<span class=\"type\">memory、file、または database</span>",
 "PS-nW_yoHJOXghkVo3iT1U":"このプロジェクトの lint ルールと整形設定の基準となる標準(複数可)です。kscript.json 自身の lint 設定と整形設定は、これより優先されます。組み込みには kscript:recommended(デフォルト)と kscript:strict があります。それ以外は kscript.json からの相対パスで、標準ファイルまたは kscript-standard.json を含むフォルダーを指定します。[] を指定すると標準を使用せず、スタイルルールは無効になります。",
+"PXxIB38KSnHydN4qhfMGqX":"インストール済みの kscript がリリースビルド（JIT コンパイラーなし）の場合に、プロジェクトをどこで実行するかを指定します。true にすると、スクリプトも JIT ランタイムで実行されます。長いループや数値計算は数倍速くなりますが、起動に約0.3秒余分にかかります。false にすると、kscript serve はインストール済みの kscript のままになります。省略すると、kscript serve は JIT ランタイムを使い、スクリプトは使いません。--jit、--no-jit、KSCRIPT_JIT がこれより優先されます。",
 "PqH5VwEmjXagPnY2RWZBWx":"<span class=\"type\">number または string</span>",
 "Q3OxztVnKFrWsASZpAYFQ_":"ファイルを含まないリクエスト(フォーム送信、JSON、プレーンテキスト)の本文の最大サイズです。バイト数、または \"4MB\" のような文字列で指定します。これより大きいリクエストには 413 が返されます。",
 "QqNj83Fx_ska0ugvDEFvYq":"リクエストに応答するコードが @api と @download で呼び出せるアドレス。サーバーのネットワーク内のアドレス（localhost、10.x、172.16-31.x、192.168.x、およびクラウドがメタデータを置く 169.254.x）は拒否されます。そのため、訪問者が指定したアドレスを取得するルートが、サーバー自身のサービスに届くことはありません。",

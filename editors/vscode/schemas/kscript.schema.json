@@ -28,6 +28,7 @@
     "$schema": { "type": "string", "description": "The JSON schema that editors check this file against and suggest keys from." },
     "name": { "type": "string", "description": "The project's name." },
     "kscript": { "type": "string", "pattern": "^v?\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?$", "examples": ["0.51.0", "0.51"], "description": "The KScript release the project is written for: 0.51.0, or 0.51 for the newest 0.51.x. Every kscript command in the project runs this release (downloading it the first time), and so do editors that fetch KScript for you. kscript version pin writes it; leave it out to run the computer's version." },
+    "jit": { "type": "boolean", "description": "Where the project runs when the installed kscript is the release build, which has no JIT compiler: true runs scripts on the JIT runtime too, which makes long loops and number work several times faster but adds about a third of a second to start; false keeps kscript serve in the installed kscript. Left out, kscript serve uses the JIT runtime and scripts don't. --jit, --no-jit and KSCRIPT_JIT win over it." },
     "timezone": { "type": "string", "default": "Europe/London", "description": "The time zone the project's stored dates are in, by its IANA name: Europe/London (the default), America/New_York, UTC. A database column holds a date as a clock time with no zone; this says which zone that clock is in, so a row means the same moment on every computer." },
     "libraries": {
       "type": "object",

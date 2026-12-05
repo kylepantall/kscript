@@ -3,6 +3,7 @@
 "00yCA1Rna1zDcVaYFY1Yyl":"Quand elle n'est pas définie : KScript.AI utilise le profil <code>ant auth login</code>, s'il existe.",
 "0jZNqbTdJYP4ylWtrW6X8V":"Quand elle n'est pas définie : non définie.",
 "0maDN6OTxZ5NHdc7-7Xygd":"Installation et mise à jour",
+"16BEj0-OPdRLo6PEt4IxVl":"Réglée sur <code>0</code>, <code>kscript serve</code> reste dans le kscript installé au lieu de passer la main au runtime JIT, comme le fait <code>--no-jit</code>. Réglée sur <code>1</code>, les scripts passent aussi la main, comme le fait <code>--jit</code>. Cette option l'emporte sur <code>&quot;jit&quot;</code> dans kscript.json ; <code>--jit</code> et <code>--no-jit</code> l'emportent sur elle. Plus de détails dans <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>.",
 "2Aj892J2OopHpERD9M8Gqp":"Quand elle n'est pas définie : le script d'installation ajoute kscript à votre PATH.",
 "2g72428MmsyE1iBgMx_rHg":"Lorsqu'elle n'est pas définie : une boucle de simples calculs numériques reçoit une seconde copie, plus rapide, dans sa méthode compilée.",
 "3I9_0xXIsleMyKg4ECQUam":"Toutes les variables d'environnement lues par kscript : KSCRIPT_ENV, KSCRIPT_SECRET, KSCRIPT_STORAGE_ROOT et les autres, avec leurs valeurs par défaut et des exemples.",
@@ -27,6 +28,7 @@
 "EDPiCKdPDT2BGGaNS5i5Jc":"Mettre à <code>1</code> pour conserver chaque variable d'un corps compilé dans des portées retrouvées par leur nom, comme le fait l'interpréteur, afin de vérifier si les emplacements modifient le comportement d'un script. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
 "EHha88KkfAmjhE_P9EHgdJ":"La version publiée que le script d'installation installe, par exemple <code>v0.34.0</code>. Les Dockerfiles que <code>kscript make project</code> génère la prennent comme argument de build pour figer une version. Pour exécuter une autre version sur un ordinateur qui a déjà kscript, utilisez <code>kscript version use</code> ou <code>KSCRIPT_USE</code>. Pour en savoir plus, voir <a href=\"../guide/install.html\">Installation et éditeurs</a>.",
 "ELVTD3qbvWaiaSfs9QpdEv":"Le modèle que <code>llm</code> et <code>@llm()</code> utilisent lorsqu'un script n'en nomme pas avec <code>model:</code>. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
+"E_OFdz9wsCb-tnPE8atz7Y":"<a href=\"#env-kscript-jit-handover\">KSCRIPT_JIT_HANDOVER</a>",
 "EoZ-8Y5DWcv3jXHoZJQXrG":"Quand elle n'est pas définie : les couleurs sont utilisées dans un terminal.",
 "F-AwpMohKyCu_zQJlryl50":"Définie par kscript pour la version de KScript qu'il exécute à votre place (voir <code>KSCRIPT_USE</code>), afin que cette version exécute elle-même la commande. Vous ne la définissez pas. Pour en savoir plus, voir <a href=\"../guide/install.html#switching-versions\">/guide/install#switching-versions</a>.",
 "FC4m9hmTlIvx2E06aJCXqT":"<a href=\"#env-kscript-no-loops\">KSCRIPT_NO_LOOPS</a>",
@@ -61,6 +63,7 @@
 "UpPLZpNZqkmqCKt7QfoRnD":"<a href=\"#env-ci\">CI</a>",
 "UwAoYe8R5e0O6_Qm3lXh4R":"<a href=\"#env-kscript-stack-trace\">KSCRIPT_STACK_TRACE</a>",
 "XE621fenknJh6-uBKPMXQP":"Mettre à <code>1</code> pour exécuter chaque instruction par l'interpréteur au lieu de compiler les corps de boucles et de fonctions, afin de vérifier si le compilateur modifie le comportement d'un script. Les scripts s'exécutent plusieurs fois plus lentement. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
+"Y649aKT_OAl8mQPt86i29R":"Lorsqu'elle n'est pas définie : <code>kscript serve</code> s'exécute sur le runtime JIT, les scripts sur le kscript installé.",
 "YDXDm4nK-Z0dSARhZbl_ZZ":"<a href=\"#projects-and-data\">Projets et données</a>",
 "YllDslzVZFxs8LksBT102T":"Lorsqu'elle n'est pas définie : le corps d'une fonction ou d'une boucle conserve les variables qu'il déclare dans des emplacements numérotés.",
 "ZDp01C06nywLJEJo9bvIxR":"Le dossier dans lequel se trouvent les chemins relatifs de l'authentification et de SQLite définis dans kscript.json, à la place du dossier du projet, par exemple lorsque le dossier du projet est en lecture seule. Il faut un chemin absolu, et un chemin qui en sort provoque une erreur. Pour en savoir plus, voir <a href=\"../guide/storage.html\">Dossiers des applications : KScript.Storage</a>.",
@@ -102,6 +105,7 @@
 "szeoEMnFxleWyYUyf3G90-":"<a href=\"#env-kscript-source\">KSCRIPT_SOURCE</a>",
 "tCiUdxcYRMBsrRfX8u5x32":"Quand elle n'est pas définie : définie par votre terminal.",
 "tjcFwMZ_JtCJRNcb_1Q1ip":"<a href=\"#env-kscript-no-modify-path\">KSCRIPT_NO_MODIFY_PATH</a>",
+"uG5ggp3w2ixPwyXWXofBp2":"<a href=\"#env-kscript-jit\">KSCRIPT_JIT</a>",
 "v7HWosrC5X46vFrqi0cPnj":"Lorsqu'elle n'est pas définie : la langue de l'ordinateur.",
 "vN71VL1hElHYJFI7UZIXe0":"Définissez une variable pour une seule commande en la plaçant devant, ou exportez-la dans votre shell, les paramètres de votre CI ou votre Dockerfile. Les valeurs des fichiers <code>.env</code> d'un projet deviennent aussi des variables d'environnement, sauf si une valeur est déjà définie.",
 "vPn2FR0IGy7k8UMlapSm-W":"<a href=\"#env-kscript-version\">KSCRIPT_VERSION</a>",
@@ -112,5 +116,6 @@
 "xvL7qL8wWv5qEXZAmJsF9s":"Lorsqu'elle vaut <code>dumb</code>, kscript affiche sans couleurs.",
 "xxVHJKhIdM7ZGy4CqdewXZ":"<a href=\"#env-kscript-locale\">KSCRIPT_LOCALE</a>",
 "z26o9Oq_Cpamo5Yfz5NwqD":"Le dossier dans lequel le script d'installation place kscript. Le binaire va dans son dossier <code>bin</code>. Pour en savoir plus, voir <a href=\"../guide/install.html\">Installation et éditeurs</a>.",
-"zbCljQmDDxcPSMjegY8jzT":"Quand elle n'est pas définie : les dossiers habituels de chaque application sur cet ordinateur."
+"zbCljQmDDxcPSMjegY8jzT":"Quand elle n'est pas définie : les dossiers habituels de chaque application sur cet ordinateur.",
+"zx6Dcfv3Emj-D3MnltwJKh":"Définie par kscript pour le runtime JIT auquel il confie une commande (voir <code>KSCRIPT_JIT</code>), afin que le runtime exécute lui-même la commande. Vous ne la définissez pas. Plus de détails dans <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>."
 }

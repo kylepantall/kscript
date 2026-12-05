@@ -270,6 +270,7 @@
 "IizWONBpt6mnx-xq9qQ9TI":"O texto da senha. Use apenas para repassar a senha, como para o login de outro serviço.",
 "Ij7LXIZLiZVW8CB2H47SP-":"Para testes: a partir de agora, nesta execução, o e-mail é retido em vez de enviado, enfileirado ou não…",
 "IlTlfGFgcpJwCFTkIYnmgO":"A data de hoje, à meia-noite.",
+"InB_FQsLSkhXD69nz85W7v":"Defina como 0 e o kscript serve fica no kscript instalado em vez de repassar ao runtime JIT, como…",
 "Ip0HI8PhU2UuJs82zSvzqJ":"Guarda um valor na sessão, para esta requisição e as seguintes. Inicia uma sessão (e envia o seu…",
 "Iq7n016QqBe_BhEUSl3EVt":"Os itens unidos em texto (', ' por padrão).",
 "Irin58jdGlCVv5HbDpMIq0":"Dá a cada elemento repetido uma chave que se mantém entre atualizações, para que uma linha movida mantenha o foco e…",
@@ -347,6 +348,7 @@
 "O2SF6RrLgN_wfhK797UwY1":"comando em KScript.Queue",
 "O4h7MdpY9kVsD2NT_VXQrs":"Uma consulta em uma tabela sem modelo (@db('users')-&gt;where(active: 1)-&gt;get() retorna mapas), ou sem tabela o…",
 "O7qIkHNaCEJNTf3NmXwgen":"Uma rota para requisições OPTIONS a um caminho. É respondida por um controlador (to), uma view, um redirecionamento ou pelo…",
+"OCQ-7-dmEyOgln4Csza1Dn":"Definido pelo kscript para o runtime JIT para o qual ele repassa um comando (veja KSCRIPT_JIT ), para que o próprio runtime execute o comando…",
 "OF7LZktX9redzh9VGxIPLb":"As configurações do projeto: a seção &quot;config&quot; de kscript.json, com kscript.&lt;env&gt;.json e config.kscript aplicados…",
 "OFcLSlOlUhE1NB0kmkqJkO":"Variáveis de ambiente: $env.HOME, $env['PATH'].",
 "OIdRd2wYt2xkojM8kT3IDE":"Bloqueia as linhas lidas até o fim da transação, para que ninguém as altere antes. Use dentro de uma…",
@@ -837,6 +839,7 @@
 "zAHaCA4VQ92N3caxYifK6q":"O ambiente em que os testes rodam (KSCRIPT_ENV), para que kscript.test.json possa dar aos testes seu próprio banco de dados…",
 "zAIc8c7tUwrF72gT0CAR9e":"Um documento. Seu conteúdo (Section, Paragraph, List, Table, Figure, Math...) é diagramado pelo modelo e…",
 "zQ3-Sw5lqqjsTUNq85O5OK":"método de domain",
+"zUvYSKWCU6acWRm3hLNZJ6":"Onde o projeto roda quando o kscript instalado é a versão release, que não tem compilador JIT: true roda…",
 "zWT82P-1A09sjFqgcn6APW":"Onde fica um arquivo ou pasta: ./data/input.txt a partir da pasta do script, ../shared/rates.json a partir da pasta…",
 "zaxOuDHJx2QSCJz9yqUxJA":"Mantém as linhas que correspondem: uma lambda compilada para SQL, fn(u) =&gt; $u.age &gt;= 18 and $u.name-&gt;starts_with(&#39;J&#39;), ou…"
 }

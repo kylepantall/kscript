@@ -60,15 +60,16 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] [--debug [--break line]...] [script-or-folder] [script arguments]",
+            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]",
                 "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript.",
                 new[]
                 {
                     O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
+                    O("--jit | --no-jit", "Run the script on the JIT runtime, which makes long loops and number work several times faster but starts about a third of a second slower. The release kscript downloads it the first time. \"jit\": true in kscript.json or KSCRIPT_JIT=1 does the same for every script; --no-jit turns it off."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops.")), "language") { Group = "run" },
             new CliCommand("check", "kscript check [file-or-folder]... [--fix] [--all] [--warnings-as-errors] [--output text|json]",
                 "Check scripts and pages without running them (no path: the current project).",
                 new[]
@@ -113,7 +114,7 @@ namespace KScript
                     O("--junit file", "Also write a JUnit XML report, for CI."),
                 },
                 Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
-            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler]",
+            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler] [--no-jit]",
                 "Serve pages, and routes.kscript / api.kscript routes.",
                 new[]
                 {
@@ -127,6 +128,7 @@ namespace KScript
                     O("--docs-port N", "The port for the docs (default 4180, or a free one if that is in use)."),
                     O("--with-worker", "Also run a queue worker in the server's process, for working on a site: it runs the jobs routes dispatch, including on the memory connection."),
                     O("--with-scheduler", "Also run the schedule file's tasks at their times, as kscript schedule work does, while the server runs."),
+                    O("--no-jit | --jit", "Serve from the installed kscript instead of the JIT runtime. The release kscript hands the server to the JIT runtime (downloaded the first time), whose compiler makes busy routes several times faster; \"jit\": false in kscript.json or KSCRIPT_JIT=0 does the same as --no-jit."),
                 },
                 Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work."), ("kscript serve --with-worker --with-scheduler", "Also runs the scheduled tasks, and a worker for the jobs they dispatch.")), "web") { Group = "web" },
             new CliCommand("worker", "kscript worker [--connection name] [--queue a,b] [--concurrency n] [--once] [--stop-when-empty] [--max-jobs n] [--max-time 1h] [--sleep 1s]",
@@ -335,16 +337,18 @@ namespace KScript
                     O("--no-ide", "Leave the KScript extension in your editors as it is."),
                 },
                 Ex(("kscript update", "Updates kscript and its editor extension to the latest release."), ("kscript update --check", "Says whether there is a newer release, without installing it.")), "install") { Group = "tools", Details = "The KScript extension is updated to the same release in every editor that has it (VS Code, Cursor, VSCodium, Windsurf). A default chosen with kscript version use is cleared, so the computer runs the new release; a project's own version in its kscript.json stays. To run an older release, use kscript version." },
-            new CliCommand("version", "kscript version [list [--available]]\nkscript version install|use|pin|remove <version>\nkscript version unpin",
+            new CliCommand("version", "kscript version [list [--available]]\nkscript version install|use|pin|remove <version>\nkscript version unpin\nkscript version jit",
                 "Show the version of KScript that runs here, and switch between versions.",
                 new[]
                 {
                     O("--available", "With list: every release on GitHub, newest first, not only the ones on this computer."),
+                    O("jit", "Download this version's JIT runtime now, the one kscript serve and --jit run on, so they don't download it the first time they run (for Docker images and CI)."),
                 },
                 Ex(("kscript version", "Shows the version that runs here, and what chose it: the project's kscript.json, KSCRIPT_USE or this computer's default."),
                    ("kscript version use 0.50.0", "Runs KScript 0.50.0 everywhere on this computer, downloading it if it isn't here yet."),
                    ("kscript version pin 0.50", "Writes \"kscript\": \"0.50\" into the project's kscript.json, so the project runs the newest 0.50.x for everyone."),
                    ("kscript version list --available", "Lists every release, marking the ones on this computer."),
+                   ("kscript version jit", "Downloads the JIT runtime that kscript serve runs on, ahead of time."),
                    ("kscript --version", "Prints just the version number that runs here.")), "install")
             {
                 Group = "tools",

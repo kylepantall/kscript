@@ -83,6 +83,10 @@ namespace KScript.Runtime
         private static readonly FieldInfo OuterValueValue = typeof(OuterValue).GetField(nameof(OuterValue.Value));
         private static readonly FieldInfo OuterValueOwn = typeof(OuterValue).GetField(nameof(OuterValue.Own));
         private static readonly FieldInfo EnvScopeField = typeof(Env).GetField(nameof(Env.Scope));
+        private static readonly ConstructorInfo EnvConstructor = typeof(Env).GetConstructor(new[] { typeof(Scope), typeof(Cell[]) });
+        private static readonly MethodInfo OwnScopeMethod = typeof(FastBlocks).GetMethod(nameof(OwnScope), Any);
+        private static readonly MethodInfo ReadAroundMethod = typeof(FastBlocks).GetMethod(nameof(ReadAround), Any);
+        private static readonly MethodInfo CallAroundMethod = typeof(FastBlocks).GetMethod(nameof(CallAround), Any);
         private static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
         private static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
         private static readonly FieldInfo CellD = typeof(Cell).GetField(nameof(Cell.D));
@@ -112,6 +116,41 @@ namespace KScript.Runtime
                 this.nodes = nodes;
                 this.build = build;
                 runs = loops ? TreeAfter : 0;
+            }
+
+            /// <summary>A function's body, whose method can also run a call that has no scope yet (see RunCall).</summary>
+            public TieredBlock(RegionBlock first, int slots, IReadOnlyList<MarkupNode> nodes, bool loops, string[] parameters,
+                Func<IReadOnlyList<MarkupNode>, string[], FunctionMethod> build)
+                : this(first, slots, nodes, loops, null)
+            {
+                this.parameters = parameters;
+                this.build = list =>
+                {
+                    FunctionMethod method = build(list, parameters);
+                    if (method == null) return null;
+                    call = method;
+                    return env => method(null, env.Scope, null, env.Slots);
+                };
+            }
+
+            // For a function's body: its parameters' names, and the method once it is made.
+            private readonly string[] parameters;
+            private FunctionMethod call;
+
+            public override ControlSignal RunCall(Scope closure, string[] names, object[] values, out object returned)
+            {
+                FunctionMethod method = call;
+                if (method == null || !ReferenceEquals(names, parameters) && !names.AsSpan().SequenceEqual(parameters))
+                    return base.RunCall(closure, names, values, out returned);
+                ControlSignal signal = method(closure, null, values, Frame(slots));
+                if (signal != Returning)
+                {
+                    returned = null;
+                    return signal;
+                }
+                returned = ReturnedValue;
+                ReturnedValue = null;
+                return null;
             }
 
             public override ControlSignal Run(Scope scope)
@@ -161,6 +200,12 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// A function body's method: run with the scope of the call (<c>own</c>), or for a call that gave every
+        /// parameter, with the closure and the values, the scope then made only if something could see it.
+        /// </summary>
+        internal delegate ControlSignal FunctionMethod(Scope closure, Scope own, object[] values, Cell[] slots);
+
         /// <summary>What a compiled method's return gives back, beside <see cref="Returning"/>, until its block takes it.</summary>
         [ThreadStatic]
         private static object ReturnedValue;
@@ -186,7 +231,7 @@ namespace KScript.Runtime
         /// <summary>What a tree being built needs at hand: the env, its cells, labels and locals.</summary>
         private sealed class Tree
         {
-            public readonly ParameterExpression Env = Expression.Parameter(typeof(Env), "env");
+            public ParameterExpression Env;
             public readonly ParameterExpression Slots = Expression.Variable(typeof(Cell[]), "slots");
             // The env's scope. Calls out of the method are given the env in its parts, scope and slots: an env passed
             // whole is copied for each call, and each copy takes a place in the method's frame that is cleared on entry.
@@ -252,6 +297,27 @@ namespace KScript.Runtime
             // Steps counted in the method and not yet added to the interpreter's count, and how many more it can
             // count before a check is due: a count kept in the interpreter would be read and written through memory
             // by every statement, each waiting on the one before.
+            // In a function's body (see FunctionMethod): its parameters' names, the closure and the call's values. The
+            // scope is null until something that could see it is called, and is made then (see Scope).
+            public string[] Parameters;
+            public ParameterExpression Closure, Values;
+
+            /// <summary>Where a parameter is among the values, or -1 for any other name (and outside a function's body).</summary>
+            public int Parameter(string name) => Parameters == null ? -1 : Array.IndexOf(Parameters, name);
+
+            /// <summary>
+            /// The scope the region started in, for a call out that is given it. In a function's body that has none yet,
+            /// it is made here, as the call would have made it: a child of the closure with the parameters declared.
+            /// </summary>
+            public Expression Scope() => Parameters == null ? InScope
+                : Expression.Coalesce(InScope, Expression.Assign(InScope, Expression.Call(OwnScopeMethod, Closure, Expression.Constant(Parameters), Values)));
+
+            /// <summary>The scope to ask whether a name other than a parameter is there: the closure while there is no scope.</summary>
+            public Expression Around() => Parameters == null ? InScope : Expression.Coalesce(InScope, Closure);
+
+            /// <summary>The env, for a call out that is given it whole.</summary>
+            public Expression EnvNow() => Parameters == null ? Env : Expression.New(EnvConstructor, Scope(), Slots);
+
             public readonly ParameterExpression Counted = Expression.Variable(typeof(long), "counted");
             public readonly ParameterExpression Budget = Expression.Variable(typeof(long), "budget");
             public Expression Interpreter;
@@ -294,10 +360,20 @@ namespace KScript.Runtime
         /// <summary>The region compiled to one method, or null when it can't be.</summary>
         private Func<Env, ControlSignal> BuildTree(IReadOnlyList<MarkupNode> nodes)
         {
+            var env = Expression.Parameter(typeof(Env), "env");
+            Expression method = RegionMethod(nodes, t => t.Env = env,
+                t => new Expression[] { Expression.Assign(t.Slots, Expression.Field(t.Env, SlotsField)), Expression.Assign(t.InScope, Expression.Field(t.Env, EnvScopeField)) });
+            return method == null ? null : Expression.Lambda<Func<Env, ControlSignal>>(method, env).Compile();
+        }
+
+        /// <summary>The body of the method a region is compiled to; null when it can't be. <paramref name="entry"/> sets the slots and the scope.</summary>
+        private Expression RegionMethod(IReadOnlyList<MarkupNode> nodes, Action<Tree> setUp, Func<Tree, Expression[]> entry)
+        {
             var region = new Region();
             var root = new Lex(region, null);
             if (!Declare(nodes, root)) return null;
             var t = new Tree { O = new ParameterExpression[region.Count], D = new ParameterExpression[region.Count], Interpreter = Expression.Constant(it) };
+            setUp(t);
             for (int i = 0; i < region.Count; i++)
             {
                 t.O[i] = t.Local(typeof(object), "o" + i);
@@ -307,10 +383,8 @@ namespace KScript.Runtime
             Expression body = TreeStatements(nodes.OfType<MarkupElement>(), root, t);
             if (region.Refused) return null;
             ParameterExpression error = Expression.Variable(typeof(Exception), "error");
-            var all = new List<Expression>
+            var all = new List<Expression>(entry(t))
             {
-                Expression.Assign(t.Slots, Expression.Field(t.Env, SlotsField)),
-                Expression.Assign(t.InScope, Expression.Field(t.Env, EnvScopeField)),
                 Expression.Assign(t.Calls, Expression.Constant(0)),
                 Expression.Assign(t.Counted, Expression.Constant(0L)),
                 t.Back(),
@@ -321,8 +395,33 @@ namespace KScript.Runtime
                 Expression.Catch(error, Expression.Throw(Expression.Call(Expression.Constant(this), StatementErrorMethod, error,
                     Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))))));
             all.Add(Expression.Label(t.Exit, Expression.Constant(null, typeof(ControlSignal))));
-            Expression method = Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.InScope, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
-            return Expression.Lambda<Func<Env, ControlSignal>>(method, t.Env).Compile();
+            return Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.InScope, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
+        }
+
+        /// <summary>
+        /// A function's body compiled to one method (see <see cref="FunctionMethod"/>), or null when it can't be. As
+        /// <see cref="BuildTree"/>, except that until a call out needs the scope it isn't made: the parameters are read
+        /// from the call's values, and a name is looked for in the closure, which is where the scope would send it.
+        /// </summary>
+        private FunctionMethod BuildFunction(IReadOnlyList<MarkupNode> nodes, string[] parameters)
+        {
+            ParameterExpression closure = Expression.Parameter(typeof(Scope), "closure"), own = Expression.Parameter(typeof(Scope), "own");
+            ParameterExpression values = Expression.Parameter(typeof(object[]), "values"), slots = Expression.Parameter(typeof(Cell[]), "cells");
+            Expression method = RegionMethod(nodes, t =>
+            {
+                t.Parameters = parameters;
+                t.Closure = closure;
+                t.Values = values;
+            }, t => new Expression[] { Expression.Assign(t.Slots, slots), Expression.Assign(t.InScope, own) });
+            return method == null ? null : Expression.Lambda<FunctionMethod>(method, closure, own, values, slots).Compile();
+        }
+
+        /// <summary>A scope made for a function's call when it is needed, as it would have been made when the call started.</summary>
+        private static Scope OwnScope(Scope closure, string[] names, object[] values)
+        {
+            Scope scope = closure.Child();
+            scope.DeclareFresh(names, values);
+            return scope;
         }
 
         /// <summary>What a statement's error becomes, as <see cref="Guarded"/> places it: at the statement, unless it has a place.</summary>
@@ -366,6 +465,8 @@ namespace KScript.Runtime
             public bool Local;
             public CallSite Call;
             public CallCache Cache;
+            // For a function's body with no scope yet: where the call's script function was found from the closure.
+            public CallCache Around;
         }
 
         private static Expression SiteOf(Site site) => Expression.Constant(site, typeof(object));
@@ -724,7 +825,7 @@ namespace KScript.Runtime
             return Expression.Block(typeof(void),
                 Mark(e, t),
                 t.Leaving(),
-                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(compiled, typeof(object)), t.InScope, t.Slots, chain)),
+                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(compiled, typeof(object)), t.Scope(), t.Slots, chain)),
                 Reload(lex, t),
                 t.Called(),
                 TakePending(t));
@@ -821,7 +922,7 @@ namespace KScript.Runtime
                     {
                         set.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
                             Expression.Block(typeof(void),
-                                Expression.IfThen(Expression.Call(ScopeHasMethod, t.InScope, Expression.Constant(name)),
+                                Expression.IfThen(Expression.Call(ScopeHasMethod, t.Parameter(name) >= 0 ? t.Scope() : t.Around(), Expression.Constant(name)),
                                     Expression.Block(typeof(void), Unset_(t, c), Expression.Goto(outside))),
                                 Expression.Assign(seen, t.Calls))));
                     }
@@ -842,14 +943,16 @@ namespace KScript.Runtime
                 {
                     var declared = new List<Expression> { Store(t, own, value) };
                     if (t.Kept.TryGetValue(own, out ParameterExpression seen)) declared.Add(Expression.Assign(seen, t.Calls));
-                    code.Add(Expression.IfThenElse(
-                        Expression.Call(self, AssignOutsideOrDeclareAtMethod, t.InScope, t.Slots, boxed, site),
-                        Expression.Block(typeof(void), declared),
-                        t.Called()));
+                    Expression declares = Expression.Call(self, AssignOutsideOrDeclareAtMethod, t.Scope(), t.Slots, boxed, site);
+                    // Before a function's scope is made, a name other than a parameter is the closure's if anything's.
+                    if (t.Parameters != null && t.Parameter(name) < 0)
+                        declares = Expression.OrElse(Expression.AndAlso(Expression.ReferenceEqual(t.InScope, Expression.Constant(null, typeof(Scope))),
+                            Expression.Not(Expression.Call(ScopeHasMethod, t.Closure, Expression.Constant(name)))), declares);
+                    code.Add(Expression.IfThenElse(declares, Expression.Block(typeof(void), declared), t.Called()));
                 }
                 else
                 {
-                    code.Add(Expression.Call(self, AssignOutsideAtMethod, t.InScope, t.Slots, boxed, site));
+                    code.Add(Expression.Call(self, AssignOutsideAtMethod, t.Scope(), t.Slots, boxed, site));
                     code.Add(t.Called());
                 }
                 code.Add(Expression.Label(done));
@@ -878,12 +981,16 @@ namespace KScript.Runtime
                 {
                     LabelTarget done = Expression.Label("set");
                     ParameterExpression constant = t.Temp(typeof(bool));
-                    code.Add(Expression.Assign(constant, Expression.Call(IsConstMethod, t.InScope, Expression.Constant(string.Intern(node.Name)))));
+                    string written = string.Intern(node.Name);
+                    // A function's parameter, before the scope that would hold it is made, isn't a const.
+                    code.Add(Expression.Assign(constant, t.Parameter(written) >= 0
+                        ? Expression.AndAlso(Expression.NotEqual(t.InScope, Expression.Constant(null, typeof(Scope))), Expression.Call(IsConstMethod, t.InScope, Expression.Constant(written)))
+                        : Expression.Call(IsConstMethod, t.Around(), Expression.Constant(written))));
                     var slowly = new List<Expression>();
                     Expr through0 = Compile(Interpreter.AssignedThrough(outside.Target), ctx, lex);
                     Expr key0 = Compile(outside.Index, ctx, lex);
                     slowly.Add(t.Leaving());
-                    slowly.Add(Expression.Call(self, AssignThroughAtMethod, t.InScope, t.Slots, ColdBoxed(value), SiteOf(new Site
+                    slowly.Add(Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(new Site
                     {
                         Node = node, Target = target, Through = through0, Key = key0, Local = false, Text = typedItems, Ctx = ctx, Lex = lex,
                     })));
@@ -900,7 +1007,7 @@ namespace KScript.Runtime
                 Expr through = Compile(Interpreter.AssignedThrough(target is IndexNode ix ? ix.Target : ((MemberNode)target).Target), ctx, lex);
                 Expr keyOf = target is IndexNode keyed ? Compile(keyed.Index, ctx, lex) : null;
                 code.Add(t.Leaving());
-                code.Add(Expression.Call(self, AssignThroughAtMethod, t.InScope, t.Slots, ColdBoxed(value), SiteOf(new Site
+                code.Add(Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(new Site
                 {
                     Node = node, Target = target, Through = through, Key = keyOf, Local = local, Text = typedItems, Ctx = ctx, Lex = lex,
                 })));
@@ -911,7 +1018,7 @@ namespace KScript.Runtime
             // Anything else, as the first tier does it.
             Action<Env> assign = Assignment(node, ctx, lex, declare, declareNew);
             code.Add(t.Leaving());
-            code.Add(Expression.Call(RunAssignMethod, Expression.Constant(assign, typeof(object)), t.InScope, t.Slots));
+            code.Add(Expression.Call(RunAssignMethod, Expression.Constant(assign, typeof(object)), t.Scope(), t.Slots));
             code.Add(Reload(lex, t));
             code.Add(t.Called());
         }
@@ -960,7 +1067,7 @@ namespace KScript.Runtime
             }
             code.Add(Expression.Label(slow));
             code.Add(t.Leaving());
-            code.Add(Expression.Call(Expression.Constant(this), SetItemAtMethod, t.InScope, t.Slots, boxed, ColdBoxed(container), ColdBoxed(key),
+            code.Add(Expression.Call(Expression.Constant(this), SetItemAtMethod, t.Scope(), t.Slots, boxed, ColdBoxed(container), ColdBoxed(key),
                 SiteOf(new Site { Node = node, Target = index, Ctx = ctx, Text = typedItems })));
             code.Add(t.Called());
             code.Add(Expression.Label(done));
@@ -1138,7 +1245,7 @@ namespace KScript.Runtime
         {
             Statement misplaced = Interpreted(e, lex);
             return Expression.Block(typeof(void), t.Leaving(),
-                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(misplaced, typeof(object)), t.InScope, t.Slots, chain)),
+                Expression.Assign(chain, Expression.Call(RunStatementMethod, Expression.Constant(misplaced, typeof(object)), t.Scope(), t.Slots, chain)),
                 t.Back(), TakePending(t));
         }
 
@@ -1261,7 +1368,7 @@ namespace KScript.Runtime
             Expression walked(Expression source) => Expression.Block(typeof(void),
                 t.Leaving(),
                 Expression.Assign(items, Expression.Call(self, LoopItemsMethod, Expression.Constant(e), Expression.Constant(def),
-                    Expression.Constant(lex), t.Env, Expression.Call(ChainOfMethod, chain), source, keys)),
+                    Expression.Constant(lex), t.EnvNow(), Expression.Call(ChainOfMethod, chain), source, keys)),
                 t.Called(),
                 Expression.Assign(range, Expression.TypeAs(items, typeof(NumberRange))),
                 Expression.IfThenElse(Expression.NotEqual(range, Expression.Constant(null, typeof(NumberRange))),
@@ -1305,7 +1412,7 @@ namespace KScript.Runtime
                 Expr sourceOf = LoopSource(e, lex);
                 ParameterExpression walk = t.Temp(typeof(object), "walk");
                 code.Add(t.Leaving());
-                code.Add(Expression.Assign(walk, Expression.Call(RunExprMethod, Expression.Constant(sourceOf, typeof(object)), t.InScope, t.Slots)));
+                code.Add(Expression.Assign(walk, Expression.Call(RunExprMethod, Expression.Constant(sourceOf, typeof(object)), t.Scope(), t.Slots)));
                 if (!Pure(it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root)) code.Add(Reload(lex, t));
                 // A list is copied here: the loop walks it as it was, whatever the body then does to it.
                 ParameterExpression copy = t.Temp(typeof(object[]), "copy");
@@ -1412,7 +1519,7 @@ namespace KScript.Runtime
             Expr first = Compile(node, ctx, lex);
             ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
             code.Add(t.Leaving());
-            code.Add(Expression.Assign(o, Expression.Call(RunExprMethod, Expression.Constant(first, typeof(object)), t.InScope, t.Slots)));
+            code.Add(Expression.Assign(o, Expression.Call(RunExprMethod, Expression.Constant(first, typeof(object)), t.Scope(), t.Slots)));
             if (!Pure(node)) code.Add(Reload(lex, t));
             code.Add(t.Called());
             code.Add(Unboxed(o, d));
@@ -1609,7 +1716,7 @@ namespace KScript.Runtime
                     code.Add(Expression.Label(slow));
                     code.Add(t.Leaving());
                     code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), ReadIndexAtMethod, ColdBoxed(target), ColdBoxed(key),
-                        SiteOf(new Site { Node = index, Ctx = ctx }), t.InScope, t.Slots)));
+                        SiteOf(new Site { Node = index, Ctx = ctx }), t.Scope(), t.Slots)));
                     code.Add(t.Called());
                     code.Add(Unboxed(o, d));
                     code.Add(Expression.Label(done));
@@ -1632,7 +1739,7 @@ namespace KScript.Runtime
                     code.Add(Expression.Label(slow));
                     code.Add(t.Leaving());
                     code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), MemberAtMethod, ColdBoxed(target),
-                        SiteOf(new Site { Node = member, Ctx = ctx }), t.InScope, t.Slots)));
+                        SiteOf(new Site { Node = member, Ctx = ctx }), t.Scope(), t.Slots)));
                     code.Add(t.Called());
                     code.Add(Unboxed(o, d));
                     code.Add(Expression.Label(done));
@@ -1723,11 +1830,22 @@ namespace KScript.Runtime
                 code.Add(Expression.Assign(Expression.ArrayAccess(args, Expression.Constant(i)), Boxed(value)));
             }
             ParameterExpression o = t.Temp(typeof(object)), d = t.Temp(typeof(double));
-            code.Add(t.Leaving());
-            code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), CallCommandMethod, t.InScope, args, SiteOf(new Site
+            bool dotted = command.Name.Contains('.');
+            Expression site = SiteOf(new Site
             {
-                Node = command, Ctx = ctx, Call = new CallSite(command, command.Arguments, ctx), Cache = command.Name.Contains('.') ? null : new CallCache(),
-            }))));
+                Node = command, Ctx = ctx, Call = new CallSite(command, command.Arguments, ctx), Cache = dotted ? null : new CallCache(),
+                Around = dotted || t.Parameter(command.Name) >= 0 ? null : new CallCache(),
+            });
+            code.Add(t.Leaving());
+            Expression call = Expression.Call(Expression.Constant(this), CallCommandMethod, t.Scope(), args, site);
+            if (t.Parameters != null)
+            {
+                // A function's body with no scope yet calls a script function without making one (see CallAround).
+                code.Add(Expression.Assign(o, Expression.Condition(Expression.ReferenceEqual(t.InScope, Expression.Constant(null, typeof(Scope))),
+                    Expression.Call(Expression.Constant(this), CallAroundMethod, t.Closure, args, site), NotCalledTag)));
+                code.Add(Expression.IfThen(Expression.ReferenceEqual(o, NotCalledTag), Expression.Assign(o, call)));
+            }
+            else code.Add(Expression.Assign(o, call));
             // The callee may run a closure that changes the region's variables, as Fallback allows for.
             code.Add(Reload(lex, t));
             code.Add(t.Called());
@@ -1751,7 +1869,7 @@ namespace KScript.Runtime
             code.Add(Expression.IfThen(Expression.ReferenceEqual(o, Expression.Constant(Interpreter.NotCore)),
                 Expression.Block(typeof(void),
                     t.Leaving(),
-                    Expression.Assign(o, Expression.Call(Expression.Constant(this), MethodSlowMethod, t.InScope, target, arg, SiteOf(new Site { Node = method, Ctx = ctx }))),
+                    Expression.Assign(o, Expression.Call(Expression.Constant(this), MethodSlowMethod, t.Scope(), target, arg, SiteOf(new Site { Node = method, Ctx = ctx }))),
                     Reload(lex, t),
                     t.Called())));
             code.Add(Unboxed(o, d));
@@ -1813,6 +1931,53 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>What <see cref="CallAround"/> gives when it can't make the call without the function's scope.</summary>
+        private static readonly object NotCalled = new object();
+
+        private static readonly Expression NotCalledTag = Expression.Constant(NotCalled, typeof(object));
+
+        /// <summary>
+        /// A call CallCommand would make from a function's scope that isn't made yet, when the name finds a script
+        /// function given only values in their places: that scope holds only the parameters, which the name isn't one
+        /// of, so the name finds what it finds from the closure, and the call is given no scope. Anything else, or a
+        /// debugger, is <see cref="NotCalled"/>, having done nothing, and is called from the scope.
+        /// </summary>
+        private object CallAround(Scope closure, object[] args, object at)
+        {
+            var site = (Site)at;
+            CallCache cache = site.Around;
+            if (cache == null) return NotCalled;
+            var command = (CommandCallNode)site.Node;
+            string name = command.Name;
+            UserFunction target = cache.Seen is { } seen ? closure.SeenFunction(name, seen) : null;
+            if (target == null)
+            {
+                if (closure.SeeFunction(name) is not { } found) return NotCalled;
+                cache.Seen = found;
+                target = found.Function;
+            }
+            if (it.Options.Debugger != null || !target.TakesPlain(args)) return NotCalled;
+            try
+            {
+                return it.CallPlain(target, args);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, command, site.Ctx);
+            }
+        }
+
+        /// <summary>
+        /// A variable that isn't a parameter, read before a function's scope is made: from the closure, as the scope
+        /// would find it, when that is the plain value ReadOuter would give. Own is 0 when it has to be read from the scope.
+        /// </summary>
+        private static OuterValue ReadAround(Scope closure, object site)
+        {
+            var read = (OuterRead)site;
+            if (closure.TryGet(read.Name, out object value) && (value is double || value is not IDeclaredType)) return new OuterValue { Value = value, Own = 2 };
+            return default;
+        }
+
         // -x for anything but a plain number other than 0, as the first tier works it out.
         private object NegateSlow(object value, UnaryNode unary, EvalContext ctx)
         {
@@ -1848,13 +2013,41 @@ namespace KScript.Runtime
             // The read itself is out of the method, which keeps a method with many reads small.
             var site = new OuterRead { Name = name, Read = OuterVariable(v, ctx, lex) };
             ParameterExpression read = t.Temp(typeof(OuterValue));
+            Expression readOuter = Expression.Block(typeof(void),
+                t.Leaving(),
+                Expression.Assign(read, Expression.Call(ReadOuterMethod, t.Scope(), t.Slots, Expression.Constant(site, typeof(object)), outer.Own)),
+                t.Back(),
+                Expression.Assign(outer.O, Expression.Field(read, OuterValueValue)),
+                Expression.Assign(outer.Own, Expression.Field(read, OuterValueOwn)));
+            Expression noScope = Expression.ReferenceEqual(t.InScope, Expression.Constant(null, typeof(Scope)));
+            int parameter = t.Parameter(name);
+            if (parameter >= 0)
+            {
+                // Before a function's scope is made, its parameter is the call's value, which the scope would hold as
+                // its own: read as ReadOwn reads it, with no call out.
+                readOuter = Expression.IfThenElse(
+                    Expression.AndAlso(noScope, Expression.Block(typeof(bool),
+                        Expression.Assign(outer.O, Expression.ArrayIndex(t.Values, Expression.Constant(parameter))),
+                        Expression.OrElse(Expression.TypeIs(outer.O, typeof(double)), Expression.Not(Expression.TypeIs(outer.O, typeof(IDeclaredType)))))),
+                    Expression.Assign(outer.Own, Expression.Constant(1)),
+                    readOuter);
+            }
+            else if (t.Parameters != null)
+            {
+                // Any other name, before the scope is made, is the closure's: the scope would hold only the parameters.
+                readOuter = Expression.Block(typeof(void),
+                    Expression.IfThenElse(noScope,
+                        Expression.Assign(read, Expression.Call(ReadAroundMethod, t.Closure, Expression.Constant(site, typeof(object)))),
+                        Expression.Assign(read, Expression.Default(typeof(OuterValue)))),
+                    Expression.IfThenElse(Expression.Equal(Expression.Field(read, OuterValueOwn), Expression.Constant(0)),
+                        readOuter,
+                        Expression.Block(typeof(void),
+                            Expression.Assign(outer.O, Expression.Field(read, OuterValueValue)),
+                            Expression.Assign(outer.Own, Expression.Field(read, OuterValueOwn)))));
+            }
             Expression outside = Expression.IfThen(Expression.NotEqual(outer.Seen, t.Calls),
                 Expression.Block(typeof(void),
-                    t.Leaving(),
-                    Expression.Assign(read, Expression.Call(ReadOuterMethod, t.InScope, t.Slots, Expression.Constant(site, typeof(object)), outer.Own)),
-                    t.Back(),
-                    Expression.Assign(outer.O, Expression.Field(read, OuterValueValue)),
-                    Expression.Assign(outer.Own, Expression.Field(read, OuterValueOwn)),
+                    readOuter,
                     Unboxed(outer.O, outer.D),
                     Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(1)), Expression.Assign(outer.Seen, t.Calls))));
 

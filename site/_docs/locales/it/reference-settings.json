@@ -23,6 +23,7 @@
 "C1bnYOlMx8kwUEMp6HRuQe":"<a href=\"#setting-agents-section\">agenti</a>",
 "CR4KEn71Qh8d7bYnjaq5Dl":"<a href=\"#setting-project\">Progetto</a>",
 "CTLjAsnxiN6EHxfJtdNo4v":"Un attributo per riga per i tag di apertura lunghi e per i tag già scritti in quel modo. Disattivato: i tag non vanno mai a capo né vengono uniti.",
+"DHJObOtDXwVd2Jn5yUwH0v":"Dove gira il progetto quando il kscript installato è la build di release, che non ha il compilatore JIT: true fa girare gli script anche sul runtime JIT, che rende più veloci di diverse volte i cicli lunghi e i calcoli sui numeri ma aggiunge circa un terzo di secondo all'avvio; false lascia kscript serve nel kscript installato. Se omesso, kscript serve usa il runtime JIT e gli script no. --jit, --no-jit e KSCRIPT_JIT hanno la precedenza su di esso.",
 "EY9XKst7G6UBRZUvLcdGpB":"<span class=\"type\">auto o lf o crlf</span>",
 "EbchmC8deFEAVAd37PUwSi":"Intestazioni di risposta inviate con tutto ciò che il server risponde (pagine, file, rotte e accesso) a meno che una risposta non imposti l'intestazione da sola, come {\"X-Frame-Options\": \"DENY\"}. {client_origins} in un valore indica le origini delle app del provider di accesso.",
 "Ec_PwWoXVlVIInwm1ZGJ4m":"Il nome dell'app nel Dock, nel menu Start o nel launcher. Per impostazione predefinita è il nome del progetto.",

@@ -984,8 +984,11 @@ namespace KScript.Runtime
         /// <summary>
         /// A function's body: <see cref="ExecuteNodesSignalled"/> with a scratch scope, except that a return from a
         /// compiled body may come back as its value in <paramref name="returned"/>, with null for the signal.
+        /// <paramref name="parameters"/> are the function's parameters' names when a call can declare them together (see
+        /// <see cref="FastBlocks.GetFunction"/>).
         /// </summary>
-        internal ControlSignal ExecuteBody(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, ref FastBlocks.Compiled compiled, out object returned)
+        internal ControlSignal ExecuteBody(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, ref FastBlocks.Compiled compiled, out object returned,
+            string[] parameters = null)
         {
             // When there are imports, ExecuteNodesSignalled compiles only a body that starts with an element other than an import.
             Compilation mode = Options.Compile;
@@ -995,7 +998,8 @@ namespace KScript.Runtime
                 FastBlocks fast = module.Fast ??= new FastBlocks(this, module);
                 // What Get gives for the nodes never changes for one FastBlocks and mode, so the body keeps it.
                 FastBlocks.Compiled known = compiled;
-                if (known is null || !ReferenceEquals(known.Fast, fast) || known.Mode != mode) compiled = known = new FastBlocks.Compiled(fast, mode, fast.Get(nodes, scratch: true));
+                if (known is null || !ReferenceEquals(known.Fast, fast) || known.Mode != mode)
+                    compiled = known = new FastBlocks.Compiled(fast, mode, fast.GetFunction(nodes, parameters));
                 if (known.Block != null) return known.Block.RunFunction(scope, out returned);
             }
             returned = null;

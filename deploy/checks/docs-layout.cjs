@@ -20,15 +20,34 @@ const problems = [];
 // A wide window and a laptop's: the page's column is narrowest at the second.
 // Several tabs at once: one tab a page at a time took minutes for every page twice.
 const jobs = [1600, 1100].flatMap(width => pages.map(path => ({ width, path })));
-const check = async width => {
-  const page = await browser.newPage({ viewport: { width, height: 1000 } });
+// The site allows a visitor 20 requests a second (deploy/server/nginx.conf) and answers 429 past that, to a page or
+// to its stylesheet, which would look like a broken layout. So the tabs share one cache, page loads start 200ms
+// apart, and a page that met a 429 anywhere is loaded again after a wait.
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+let nextStart = 0;
+const turn = async () => {
+  const wait = Math.max(0, nextStart - Date.now());
+  nextStart = Date.now() + wait + 200;
+  await sleep(wait);
+};
+const check = async (context, width) => {
+  const page = await context.newPage();
+  let limited = false;
+  page.on('response', response => { if (response.status() === 429) limited = true; });
   for (let job; (job = jobs.find(j => j.width === width && !j.taken));) {
     job.taken = true;
     const path = job.path;
     const url = new URL(path, root).href;
-    const response = await page.goto(url, { waitUntil: 'load' });
-    if (!response || response.status() !== 200) {
-      problems.push(`${path}: answered ${response?.status()}`);
+    let response;
+    for (let attempt = 1; ; attempt++) {
+      await turn();
+      limited = false;
+      response = await page.goto(url, { waitUntil: 'load' });
+      if (!limited || attempt === 8) break;
+      nextStart = Date.now() + 3000 * attempt;
+    }
+    if (!response || response.status() !== 200 || limited) {
+      problems.push(`${path}: answered ${limited ? 429 : response?.status()}`);
       continue;
     }
     const found = await page.evaluate(() => {
@@ -69,7 +88,10 @@ const check = async width => {
   }
   await page.close();
 };
-await Promise.all([1600, 1100].flatMap(width => Array.from({ length: 4 }, () => check(width))));
+await Promise.all([1600, 1100].map(async width => {
+  const context = await browser.newContext({ viewport: { width, height: 1000 } });
+  await Promise.all(Array.from({ length: 4 }, () => check(context, width)));
+}));
 problems.sort();
 await browser.close();
 
