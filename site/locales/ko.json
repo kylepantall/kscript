@@ -20,7 +20,8 @@
     "label": "바닥글",
     "tagline": "스크립트, 웹사이트, 데스크톱 앱을 위한 하나의 읽기 쉬운 언어.",
     "getting_started": "시작하기",
-    "orimovo": "Orimovo의 프로젝트"
+    "orimovo": "Orimovo의 프로젝트",
+    "made_with": "KScript로 만들었습니다"
   },
   "copy": {
     "label": "복사",

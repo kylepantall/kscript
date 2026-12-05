@@ -20,7 +20,8 @@
     "label": "页脚",
     "tagline": "一门好读的语言，写脚本、网站和桌面应用。",
     "getting_started": "快速入门",
-    "orimovo": "Orimovo 旗下项目"
+    "orimovo": "Orimovo 旗下项目",
+    "made_with": "使用 KScript 制作"
   },
   "copy": {
     "label": "复制",
