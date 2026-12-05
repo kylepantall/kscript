@@ -96,6 +96,19 @@ namespace KScript.Language.Tests.Editor
             yield return new EditorScenario("variants-child-method-used", "../variants/natives/number-entry.kscript", null, null, ReportsNothing());
             yield return new EditorScenario("variants-parent-method-used", Parent, null, null, ReportsNothing());
             yield return new EditorScenario("variants-main-clean", Main, null, null, ReportsNothing());
+
+            // Types that share a method without a parent (the shared-methods fixture): a function giving back one of
+            // several of them, and an item of an untyped list, both have the method, as they do when the script runs.
+            const string Microwave = "../shared-methods/lib/microwave.kscript";
+            yield return new EditorScenario("shared-methods-union-clean", Microwave, null, null, ReportsNothing());
+            yield return new EditorScenario("shared-methods-parse-clean", "../shared-methods/lib/parse-button.kscript", null, null, ReportsNothing());
+            foreach (string entry in new[] { "number-entry", "multiplier-entry", "backspace-entry" })
+                yield return new EditorScenario($"shared-methods-{entry}-used", $"../shared-methods/natives/{entry}.kscript", null, null, ReportsNothing());
+            yield return new EditorScenario("shared-methods-main-clean", "../shared-methods/main.kscript", null, null, ReportsNothing());
+            yield return new EditorScenario("shared-methods-union-typo", Microwave, "@parse_button($button)\n  ->apply_to(", "@parse_button($button)\n  ->apply_t‸oo(",
+                Expect.All(Reports("KS5003", DiagnosticSeverity.Error, "Unknown method ->apply_too(). Did you mean ->apply_to()?"), ReportsCount(1)));
+            yield return new EditorScenario("shared-methods-list-item-typo", Microwave, "$button->apply_to(", "$button->apply_t‸oo(",
+                Expect.All(Reports("KS5003", DiagnosticSeverity.Error, "Unknown method ->apply_too()."), ReportsCount(1)));
         }
     }
 }
