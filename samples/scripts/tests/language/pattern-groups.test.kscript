@@ -1,0 +1,68 @@
+// A type with a pattern reads what its groups captured with .group(),
+// rather than slicing its own text.
+
+type Measure with [string] {
+  pattern: /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/i
+  normalize: $value->trim()->lower()
+
+  fn amount(): int => .group('amount')->to_int()
+  fn unit(): string => .group(2)
+  fn whole(): string => .group(0)
+  fn unit_as_written(): string => .group('unit', raw)
+  fn as_written(): string? => .group(0, raw)
+}
+
+describe(name: 'Pattern groups inside a type') {
+  test(name: 'a group is read by its number, 1 for the first group to open') {
+    expect(Measure('12 cm')->unit(), same: 'cm')
+  }
+
+  test(name: 'a named group is read by its name, and counts in the numbering too') {
+    expect(Measure('12 cm')->amount(), same: 12)
+    expect(Measure('12 cm')->group(1), same: '12')
+  }
+
+  test(name: 'group 0 is the whole match') {
+    expect(Measure('12cm')->whole(), same: '12cm')
+  }
+
+  test(name: 'groups read the value after normalize, and raw reads the text as it was given') {
+    $measure = Measure('12 CM')
+    expect($measure->unit(), same: 'cm')
+    expect($measure->unit_as_written(), same: 'CM')
+    expect($measure->as_written(), same: '12 CM')
+  }
+
+  test(name: 'raw reads null when the text as given does not match the pattern') {
+    // normalize trims the spaces, so the text as given has spaces the pattern
+    // doesn't allow.
+    expect(Measure(' 12 cm ')->as_written(), same: null)
+    expect(Measure(' 12 cm ')->whole(), same: '12 cm')
+  }
+
+  test(name: 'a group the pattern does not have is an error that lists the groups it has') {
+    // Read from variables, as kscript check reports these when they are written
+    // in place.
+    $measure = Measure('12 cm')
+    $past = 3
+    $missing = 'size'
+    $misspelt = 'amout'
+    expect($measure->group($past), throws: Value)
+    expect($measure->group($missing), throws: Value)
+    try {
+      $none = $measure->group($misspelt)
+      expect($none, same: null)
+    } catch Value as err {
+      expect(
+        $err.message,
+        same: "There is no group named 'amout'. Did you mean 'amount'? Measure's pattern /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/i has 2 groups: .group(0) is the whole match, .group(1) to .group(2) the groups, and .group('amount'), .group('unit') by name."
+      )
+    }
+  }
+
+  test(name: 'each variant reads the groups of its own pattern') {
+    expect(MicrowaveButton('[/4]')->apply(9), same: 2)
+    expect(MicrowaveButton('[*3]')->apply(5), same: 15)
+    expect(MicrowaveButton('[5>8]')->apply(1525), same: 1828)
+  }
+}
