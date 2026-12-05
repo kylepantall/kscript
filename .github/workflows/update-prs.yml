@@ -70,4 +70,7 @@ jobs:
           persist-credentials: false
 
       - name: Move the queue along
-        run: .github/scripts/merge-queue.sh
+        run: |
+          # A pull request's auto-merge event runs its own copy of this file against master's checkout.
+          [ -x .github/scripts/merge-queue.sh ] || { echo "::notice::master has no merge-queue.sh yet"; exit 0; }
+          .github/scripts/merge-queue.sh
