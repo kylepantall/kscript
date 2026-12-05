@@ -1,4 +1,6 @@
 name: CI
+# A merge train's run is named for its riders, so it stands out in the list of runs.
+run-name: "${{ inputs.train && format('Merge train: {0}', inputs.train) || github.event.pull_request.title || 'CI' }}"
 
 on:
   # Pull requests only: the "main" ruleset makes a pull request be up to date with master before it merges, so its
@@ -8,6 +10,8 @@ on:
     # closed is here only to stop work: see the concurrency note below.
     types: [ opened, synchronize, reopened, closed ]
   workflow_dispatch:
+    inputs:
+      train: { type: string, required: false, description: 'Set by the merge queue: the pull requests on the train' }
 
 # One run at a time per pull request; a newer run cancels the older one, whether it is running or still queued.
 # That covers two cases:
