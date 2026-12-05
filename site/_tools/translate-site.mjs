@@ -1,34 +1,38 @@
 #!/usr/bin/env node
-// Translates a folder of static HTML pages into other languages with Claude.
+// Writes a folder of static HTML pages in other languages, from translations kept in a file.
 //
 //   node translate-site.mjs --in docs-out/0.57.0 --langs fr,de --cache translations.json
 //
 // Every language gets a full copy of the folder in <in>/<lang>/ (or <out>/<lang>/), with the
 // words translated and everything else (code, links, ids, scripts) left as it was. Text is
 // translated a block at a time (a paragraph, a heading, a table cell), and each block is kept in
-// the cache by its English text, so a new version of the site only pays for what changed. A
-// block that comes back with its markup changed is tried once more on its own, then left in
-// English, so a translation can never break a page.
+// the cache by its English text, so a new version of the site only needs what changed.
+//
+// Nothing here calls a model. Whoever changes the English (an agent writing the pull request, as
+// a rule) translates the new pieces and commits them with the change; CI runs --check, which
+// fails while any piece has no translation:
+//
+//   --missing <file>   write the pieces with no translation yet, by language, to <file>, and stop
+//   (fill in each piece's "t" with its translation)
+//   --import <file>    check those translations and add them to the cache, and stop
+//   --check            exit 1 if any piece has no translation, and say how to add them
+//
+// A translation is only taken if it keeps every placeholder (<1>…</1>, <2/>, <c3/>) of its piece
+// exactly once, so links, ids and code can't change.
 //
 // Options:
 //   --in <dir>            the English site
 //   --out <dir>           where the <lang>/ copies go (default: --in)
 //   --langs <a,b>         language codes, as the site writes them in its addresses (pt-BR, zh-CN)
-//   --cache <file>        translations already made; read if it exists, written back with new ones
-//                         (one entry a line, sorted, so a change to it is a small diff)
-//   --cache-only          send nothing: use only the translations already in the cache
-//   --product <name>      the product, for the translator's instructions (KScript, Isolink)
+//   --cache <file>        the translations (one entry a line, sorted, so a change to it is a small diff)
+//   --cache-only          accepted for older callers; the cache is the only source anyway
+//   --prune               with --import: drop translations the site no longer uses
+//   --product <name>      the product, for the translator's notes in --missing (KScript, Isolink)
 //   --keep <a,b>          words never to translate, besides the product name
 //   --json-script <spec>  a script holding `window.X = [...]`, and the keys to translate in each
 //                         entry: assets/search.js:t,s,d
 //   --skip <a,b>          paths (from --in) to copy without translating
 //   --lang-menu           put a language menu in each page's header (see LANG_MENU below)
-//   --parallel <n>        requests at a time, across all languages (default 12)
-//   --dry-run             count what would be sent; send nothing
-//   --model <id>          default claude-haiku-5-5
-//
-// Needs ANTHROPIC_API_KEY unless --dry-run or --cache-only. Without a key it prints a notice and exits 0, so a
-// site build without the secret still publishes its English pages.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -57,32 +61,14 @@ const CACHE = args.cache;
 const PRODUCT = args.product ?? 'the product';
 const KEEP = [PRODUCT, 'Orimovo', ...list(args.keep)];
 const SKIP = new Set(list(args.skip));
-const MODEL = args.model ?? 'claude-haiku-5-5';
 
-// What the run cost, printed at the end. Per million tokens: input, output.
-const PRICES = { 'claude-haiku-5-5': [0.1, 0.5] };
-const usage = { in: 0, out: 0 };
-function spent(u) {
-  usage.in += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-  usage.out += u.output_tokens ?? 0;
-}
-process.on('exit', () => {
-  if (!usage.in) return;
-  const [i, o] = PRICES[MODEL] ?? [NaN, NaN];
-  const cost = (usage.in * i + usage.out * o) / 1e6;
-  console.log(`::notice::Claude (${MODEL}): ${usage.in} tokens in, ${usage.out} out${Number.isNaN(cost) ? '' : `, about $${cost.toFixed(2)}`}`);
-});
-const DRY = Boolean(args['dry-run']);
-const CACHE_ONLY = Boolean(args['cache-only']);
+const MISSING = typeof args.missing === 'string' ? args.missing : null;
+const IMPORT = typeof args.import === 'string' ? args.import : null;
+const CHECK = Boolean(args.check);
 if (!IN || LANGS.length === 0) {
   console.error('usage: translate-site.mjs --in <dir> --langs <a,b> [--cache <file>] [--out <dir>]');
   process.exit(2);
 }
-if (!DRY && !CACHE_ONLY && !process.env.ANTHROPIC_API_KEY && !process.env.TRANSLATE_FAKE) {
-  console.log('::notice::No ANTHROPIC_API_KEY, so the pages are published in English only.');
-  process.exit(0);
-}
-
 // How each language is named to the translator, and how it addresses the reader.
 const LANGUAGE = {
   es: 'Spanish (Spain), addressing the reader as tú',
@@ -222,105 +208,18 @@ const saveCache = (entries) => {
   const lines = Object.keys(entries).sort().map((k) => `${JSON.stringify(k)}:${JSON.stringify(entries[k])}`);
   fs.writeFileSync(CACHE, `{\n${lines.join(',\n')}\n}\n`);
 };
-const used = {};
 
-// ---- Asking Claude -----------------------------------------------------------------------------
+// ---- For the translator ----------------------------------------------------------------------
 
-const system = (lang) => `You translate the website and documentation of ${PRODUCT}, a software product by Orimovo, from British English into ${LANGUAGE[lang]}.
+const notes = (lang) => `Translate KScript's docs (${PRODUCT}, by Orimovo) from British English into ${LANGUAGE[lang]}. Fill in "t" for every piece.
+- "html" pieces: keep every placeholder (<1>…</1>, <2/>, <c3/>) exactly once; move one only where the grammar needs the words in another order. Translate only the words.
+- Never translate code, file names, paths, URLs, command line flags, settings names or keyboard keys. Keep these names in English: ${KEEP.join(', ')}.
+- "text" pieces are plain text: answer in plain text.
+- Write as a native technical writer would: short, plain sentences, the same tone as the English, the words a developer in that language actually uses. Don't add or leave out anything.
+- A piece with nothing to translate (a name, a number, code) stays as it is.`;
 
-You get a JSON array of pieces of one site. Return {"t": [...]} with exactly one translation per piece, in the same order.
-
-- Pieces marked "html" are HTML. Keep every tag and every attribute exactly as it is, with the same values, except the words in title, alt and aria-label attributes, which you translate; otherwise translate only the words between tags. Move a tag only where the grammar of the target language needs the words in another order.
-- Never translate or change what is inside <code>, <kbd>, <samp> or <var>, nor file names, paths, URLs, command line flags, settings names, keyboard keys or anything that looks like code.
-- Keep these names in English: ${KEEP.join(', ')}.
-- Pieces marked "text" are plain text: return plain text.
-- Write as a native technical writer would: short, plain sentences, the same tone as the English, the words a developer in that language actually uses. Don't add or leave out information.
-- If a piece has nothing to translate (a name, a number, code), return it unchanged.`;
-
-// The cache is written as it grows, at most every 30 seconds, so a run that is stopped part way
-// (a job time limit, say) keeps what it paid for and the next run starts from there.
-let lastSave = Date.now();
-const saveSoon = () => {
-  if (!CACHE || DRY || Date.now() - lastSave < 30000) return;
-  lastSave = Date.now();
-  saveCache(cache);
-};
-
-// At most PARALLEL requests at a time, across every language.
-const PARALLEL = Number(args.parallel ?? 12);
-let running = 0;
-const waiting = [];
-const slot = async () => { if (running >= PARALLEL) await new Promise((r) => waiting.push(r)); running++; };
-const free = () => { running--; waiting.shift()?.(); };
-
-let client;
-async function ask(lang, pieces) {
-  await slot();
-  try { return await request(lang, pieces); } finally { free(); }
-}
-async function request(lang, pieces) {
-  // TRANSLATE_FAKE=1: no requests; each piece comes back marked with the language, to test a site.
-  if (process.env.TRANSLATE_FAKE) return pieces.map((p) => `[${lang}] ` + (p.kind === 'html' ? mask(p.source).masked : p.source));
-  if (!client) {
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    client = new Anthropic();
-  }
-  // On a policy decline the API runs the same request on a fallback model, chosen by the decline.
-  const response = await client.beta.messages.create({
-    model: MODEL,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    max_tokens: 16000,
-    // No thinking: translation doesn't need it, and it was most of the output tokens.
-    thinking: { type: 'disabled' },
-    output_config: {
-      effort: 'low',
-      format: {
-        type: 'json_schema',
-        schema: { type: 'object', properties: { t: { type: 'array', items: { type: 'string' } } }, required: ['t'], additionalProperties: false },
-      },
-    },
-    system: [{ type: 'text', text: system(lang), cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: JSON.stringify(pieces.map((p) => ({ [p.kind]: p.kind === 'html' ? mask(p.source).masked : p.source }))) }],
-  });
-  spent(response.usage);
-  if (response.stop_reason !== 'end_turn') throw new Error(`stopped: ${response.stop_reason}`);
-  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  const out = JSON.parse(text).t;
-  if (!Array.isArray(out) || out.length !== pieces.length) throw new Error(`asked for ${pieces.length}, got ${out?.length}`);
-  return out;
-}
-
-async function translateAll(lang, pieces) {
-  const missing = pieces.filter((p) => !(key(lang, p.kind, p.source) in cache));
-  const sent = (p) => (p.kind === 'html' ? mask(p.source).masked : p.source).length;
-  const batches = [];
-  let batch = [];
-  let size = 0;
-  for (const p of missing) {
-    if (batch.length && (size + sent(p) > 8000 || batch.length >= 60)) { batches.push(batch); batch = []; size = 0; }
-    batch.push(p); size += sent(p);
-  }
-  if (batch.length) batches.push(batch);
-  const chars = missing.reduce((n, p) => n + sent(p), 0);
-  console.log(`${lang}: ${pieces.length} pieces, ${pieces.length - missing.length} from the cache, ${missing.length} to translate (${chars} characters, ${batches.length} requests)`);
-  if (DRY || CACHE_ONLY) return;
-
-  let failed = 0;
-  const keep = (p, t) => { cache[key(lang, p.kind, p.source)] = t; saveSoon(); };
-  // A batch's failures are asked again one at a time, and a single piece up to 3 times.
-  const one = async (b, tries = 1) => {
-    let out;
-    try { out = await ask(lang, b); } catch (e) { out = null; if (b.length === 1 && tries === 3) console.log(`::warning::${lang}: ${e.message}`); }
-    const retry = [];
-    b.forEach((p, i) => { const t = out ? accept(p, out[i]) : null; if (t === null) retry.push(p); else keep(p, t); });
-    if (b.length === 1) { if (retry.length && tries < 3) return one(b, tries + 1); if (retry.length) failed++; return; }
-    for (const p of retry) await one([p]);
-  };
-  const queue = batches;
-  await Promise.all(queue.map(one));
-  if (failed) console.log(`::warning::${lang}: ${failed} pieces stay in English (their markup didn't survive translation)`);
-}
+const missingFor = (lang, all) => all.filter((p) => !(key(lang, p.kind, p.source) in cache));
+const shown = (p) => (p.kind === 'html' ? mask(p.source).masked : p.source);
 
 // ---- The pages ---------------------------------------------------------------------------------
 
@@ -403,10 +302,61 @@ if (jsonFile) {
     if (typeof v === 'string' && hasWords(v)) pieces.set(`text\0${v}`, { kind: 'text', source: v });
   }
 }
-await Promise.all(LANGS.map((lang) => translateAll(lang, [...pieces.values()])));
-if (CACHE && !DRY && !CACHE_ONLY) saveCache(cache);
+const all = [...pieces.values()];
+const gaps = Object.fromEntries(LANGS.map((lang) => [lang, missingFor(lang, all)]));
+const total = Object.values(gaps).reduce((n, g) => n + g.length, 0);
 
-if (!DRY) for (const lang of LANGS) {
+if (MISSING) {
+  const out = {};
+  for (const lang of LANGS) if (gaps[lang].length) {
+    out[lang] = { notes: notes(lang), pieces: gaps[lang].map((p) => ({ id: key(lang, p.kind, p.source), [p.kind]: shown(p), t: '' })) };
+  }
+  fs.writeFileSync(MISSING, JSON.stringify(out, null, 1) + '\n');
+  for (const lang of LANGS) console.log(`${lang}: ${gaps[lang].length} of ${all.length} pieces to translate`);
+  console.log(total ? `Wrote ${total} pieces to ${MISSING}: fill in each "t", then run --import ${MISSING}.` : 'Every piece is translated.');
+  process.exit(0);
+}
+
+if (IMPORT) {
+  if (!CACHE) { console.error('--import needs --cache'); process.exit(2); }
+  const byId = new Map();
+  for (const lang of LANGS) for (const p of all) byId.set(key(lang, p.kind, p.source), p);
+  const given = JSON.parse(fs.readFileSync(IMPORT, 'utf8'));
+  let added = 0;
+  const rejected = [];
+  for (const [lang, { pieces: list = [] } = {}] of Object.entries(given)) for (const entry of list) {
+    if (!entry?.t) continue;
+    const p = byId.get(entry.id);
+    if (!p) { rejected.push(`${lang} ${entry.id}: no such piece in these docs (were they exported again since --missing?)`); continue; }
+    const t = accept(p, entry.t);
+    if (t === null) { rejected.push(`${lang} ${entry.id}: the placeholders don't match the English: ${shown(p).slice(0, 80)}`); continue; }
+    cache[entry.id] = t;
+    added++;
+  }
+  let kept = cache;
+  if (args.prune) {
+    const live = new Set(LANGS.flatMap((lang) => all.map((p) => key(lang, p.kind, p.source))));
+    kept = Object.fromEntries(Object.entries(cache).filter(([k]) => live.has(k)));
+  }
+  saveCache(kept);
+  for (const r of rejected) console.log(`::warning::${r}`);
+  const left = LANGS.reduce((n, lang) => n + missingFor(lang, all).length, 0);
+  console.log(`Added ${added} translations to ${CACHE}; ${rejected.length} rejected; ${left} pieces still to translate.`);
+  process.exit(rejected.length ? 1 : 0);
+}
+
+if (CHECK) {
+  for (const lang of LANGS) console.log(`${lang}: ${gaps[lang].length ? `${gaps[lang].length} of ${all.length} pieces have no translation` : 'every piece is translated'}`);
+  if (!total) process.exit(0);
+  const sample = LANGS.flatMap((lang) => gaps[lang].slice(0, 3).map((p) => `${lang}: ${shown(p).slice(0, 100)}`)).slice(0, 15);
+  for (const line of sample) console.log(`  ${line}`);
+  console.log(`::error::${total} pieces of the docs have no translation. Translate them in this pull request (site/_docs/README.md, "Translating the docs"): site/_tools/docs-translations.sh missing, fill in each "t", then site/_tools/docs-translations.sh import.`);
+  process.exit(1);
+}
+
+for (const lang of LANGS) if (gaps[lang].length) console.log(`::warning::${lang}: ${gaps[lang].length} pieces have no translation, so they stay in English`);
+
+for (const lang of LANGS) {
   const base = path.join(OUT, lang);
   for (const f of files) {
     const to = path.join(base, f);
@@ -417,7 +367,7 @@ if (!DRY) for (const lang of LANGS) {
     const root = read(f);
     for (const u of units(root)) {
       const k = key(lang, u.kind, u.source);
-      if (k in cache) { used[k] = cache[k]; u.set(cache[k]); }
+      if (k in cache) u.set(cache[k]);
     }
     root.querySelector('html')?.setAttribute('lang', lang);
     addMenu(root, f, lang);
@@ -428,18 +378,15 @@ if (!DRY) for (const lang of LANGS) {
     for (const entry of json.data) for (const k of jsonKeys.split(',')) {
       const v = entry[k];
       const c = typeof v === 'string' ? cache[key(lang, 'text', v)] : undefined;
-      if (c !== undefined) { used[key(lang, 'text', v)] = c; entry[k] = c; }
+      if (c !== undefined) entry[k] = c;
     }
     fs.writeFileSync(path.join(base, jsonFile), json.head + JSON.stringify(json.data) + json.tail);
   }
 }
 
 // The English pages get the menu too.
-if (!DRY && args['lang-menu']) for (const f of pages) {
+if (args['lang-menu']) for (const f of pages) {
   const root = read(f);
   addMenu(root, f, 'en');
   fs.writeFileSync(path.join(IN, f), root.toString());
 }
-
-// Only what this site still uses is kept, so the cache doesn't grow forever.
-if (!DRY && !CACHE_ONLY && CACHE) saveCache(used);
