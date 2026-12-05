@@ -10,6 +10,7 @@
 "8OjNm6_SdbmQsD1aJGQfr4":"<strong>KScript: Serve Site</strong>",
 "AO7MJxqQ8uFvPi4Wu-1F2M":"<code>.html</code> と <code>.md</code> のページ（<code>kscript serve</code> で実行するサイト）で KScript をチェックします。<code>auto</code> のいずれか（kscript serve サイトのように見えるフォルダー（_components/、_layout.html、_layouts/、kscript.json のいずれか）内の .html と .md ファイルをチェック）、<code>always</code>（常にすべての .html と .md ファイルをチェック）、<code>never</code>（KScript スクリプトのみチェック）を指定します。",
 "BYhWWtxudibzwx34bgT8j8":"これらはコマンドパレット（<code>Ctrl+Shift+P</code>、macOS では <code>Cmd+Shift+P</code>）から実行します。複数フォルダーのワークスペースでは、プロジェクトのコマンドは開いているファイルのフォルダーを使い、変更されたファイルを先に保存します。",
+"D2QFmBSDa3hVBKOYoZH9eH":"<strong>KScript: Search Docs</strong>",
 "F0ZFZk6pxuGm2VVc-jBSGA":"<strong>KScript: Run Tests in This File</strong>",
 "Fbs6q5yv5JF_o90RLa9yJT":"<code>.ks.xml</code> スクリプトで開始タグの入力を終えると、終了タグを追加します。<code>&lt;echo&gt;</code> は <code>&lt;echo&gt;&lt;/echo&gt;</code> になります。",
 "IJLxmCVnELysDZRwQOswKe":"開いているテストファイル（<code>*.test.kscript</code> または <code>*.test.ks.xml</code>）内のテストを実行します。各テストは Testing ビューにもあり、単独で実行できます。",
@@ -42,6 +43,7 @@
 "piUiL10wVEMEBuAEOpxsy2":"これらの設定は VS Code の設定（<code>Ctrl+,</code>）で変更するか、プロジェクトごとに <code>.vscode/settings.json</code> で変更してください。プロジェクトで使う lint とフォーマットのルールは <a href=\"../reference/settings.html\">kscript.json</a> に記述します。こうすることで、プロジェクトの全員が同じルールを使えます。",
 "pjw9vESinVKM_xLXEahJje":"<strong>KScript: Check Project</strong>",
 "rR6em0d9wrpRsjIRp1TThx":"スクリプトの上に <strong>Run</strong>、各テストの上に <strong>Run test</strong> を表示し、各関数が使われている回数も表示します。",
+"xqaedFiPC1akeoPcyjHSdz":"アクティビティバーの <strong>KScript Docs</strong> ペインを開きます。入力しながらこのドキュメントを検索できます。結果をクリックすると、そのページがタブで開き、すべての例を実行できます。<code>Shape</code>、<code>echo</code>、<code>-&gt;count</code> のような組み込みの要素を <strong>Cmd+クリック</strong>（<strong>Ctrl+クリック</strong>）すると、代わりにその単語の位置にポップアップでドキュメントが表示され、<strong>Open full page</strong> から同じタブを開けます。",
 "yLgXIu2MuGJMDFsp6TitwV":"プロジェクト全体に対して <code>kscript fmt</code> を実行します。",
 "zSGbeltqlkrvubjUdJ35xd":"プロジェクトのフォルダーで <code>kscript run</code> を実行します。メインスクリプト（<code>app.main</code>、<code>main.kscript</code>、<code>index.kscript</code>）が対象です。スクリプトが開かれていない場合は <strong>Run Script</strong> でも同じことができます。"
 }

@@ -32,6 +32,7 @@
 "8Sz4ybWpQvdSq4jNRWyjx6":"<a href=\"#make-extension\">extension</a>",
 "8a5M_SeRUO26bqsZEdk_hw":"La coda su cui viene inserito (predefinito: default)",
 "8hLvVw0VJw-RxbeavKIjOr":"I valori che il controller passa, separati da virgola; ciascuno viene mostrato nella vista",
+"933lXDQfIMia5buxHExw1g":"Cosa rappresenta un valore ovunque venga usato, calcolato una volta superate tutte le regole, come &quot;.group(1)-&gt;to_int()&quot;",
 "9K209hRoKw779ZVgTksT0A":"La funzione del controller che risponde, ad esempio people.list. Di default il percorso la sceglie: users dà users.index, users/{id} dà users.show e --method post dà users.store",
 "A9plh_WlRoLVYWKjZFLMBr":"Ogni file generato da kscript make (route, controller, richieste, viste, fogli di stile, tipi e altro) con le sue opzioni e un esempio.",
 "AHJZtMHlqwY5jrjGRe-2qH":"<a href=\"#make-type\">type</a>",

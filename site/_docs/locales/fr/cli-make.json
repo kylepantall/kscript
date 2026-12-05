@@ -37,6 +37,7 @@
 "9Yr11MWRiGvCigOBCKtsid":"Le titre de la fenêtre (par défaut à partir du nom)",
 "AV9xQOyLr3PZK1rD2TzG8D":"Une fenêtre de bureau (Window, depuis KScript.UI) : une application native sur macOS, Windows et Linux",
 "BLHq5_DVuaZUjqzpgt5KIy":"Des constantes dans lib/ : des valeurs qui ne changent jamais, partagées par tous les scripts qui importent le fichier",
+"BjI5wQJnTGDpAfBK2FHXka":"Ce que représente une valeur partout où elle est utilisée, calculé une fois toutes les règles respectées, comme &quot;.group(1)-&gt;to_int()&quot;",
 "BmgmsldtJ7cd4mR3EG_y0V":"<a href=\"#make-env\">env</a>",
 "Bn0PjjMpR2IjtadIvFXPSr":"Un corps de requête typé dans requests/ : un paramètre de contrôleur typé avec lui ne reçoit que des données de cette forme",
 "BqhEk_3z9IQsoatU3YehcT":"Une tâche en file d'attente dans jobs/ : envoyez-la avec Nom(...)->dispatch(), et kscript worker l'exécute en la relançant en cas d'échec",

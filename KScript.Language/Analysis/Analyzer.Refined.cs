@@ -634,6 +634,11 @@ namespace KScript.Language.Analysis
                     return null;
                 }
             }
+            else if (root == "string" && literal is double)
+            {
+                // A number given to a type made from text is checked as its text ('11'), as the run converts it.
+                value = Values.ToStr(literal);
+            }
             else if (root == "string" && !(literal is string))
             {
                 return null;

@@ -140,6 +140,7 @@
 "cq1It0Wm9VAEu8lq0J7q1F":"Eine Migration in database/migrations, die du von Hand schreibst: Schritte, die die Tabellen verändern und mit kscript db migrate ausgeführt werden. kscript db diff schreibt stattdessen eine aus den Modellen",
 "d291ifhCQIKzLZTpBn7-H2":"Speichert, nachdem die Eingabe pausiert (standardmäßig 500 ms). Gib eine Dauer an, z. B. --autosave 750ms",
 "d56KiA9ZG_FpC9fj0ZnW-l":"Methoden, die einem Typ wie date oder list in extensions/ hinzugefügt werden: jedes Skript im Projekt erhält sie",
+"dTV6hjZlZFJZmNs4mT5gNA":"Wofür ein Wert überall dort steht, wo er verwendet wird, ermittelt, sobald jede Regel erfüllt ist, etwa &quot;.group(1)-&gt;to_int()&quot;",
 "ddiigDFsJvDiO1R5EO3h0I":"<a href=\"#make-mail\">Mail</a>",
 "eBjfzvdSDymjZav3ryFttZ":"Eine .env-Datei mit NAME=value-Geheimnissen: .env oder .env.&lt;env&gt; für eine einzelne Umgebung; wird niemals ausgeliefert",
 "eZWcbg_DKgEwiwWFHYkukF":"Zusätzliche Eingaben, durch Kommas getrennt",

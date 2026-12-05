@@ -12,6 +12,7 @@
 "8J4T5x12tpuQXOClc7Hio6":"Controlla KScript nelle pagine <code>.html</code> e <code>.md</code> (siti eseguiti con <code>kscript serve</code>). Una tra <code>auto</code> (controlla i file .html e .md nelle cartelle che sembrano un sito kscript serve (_components/, _layout.html, _layouts/ o kscript.json)), <code>always</code> (controlla sempre i file .html e .md), <code>never</code> (controlla solo gli script KScript).",
 "8d3r0G-ldGNZTdmrLDWPl9":"<strong>KScript: Mostra output del language server</strong>",
 "B6HA9ToYWdBNTdfaycRZfs":"Eseguili dalla Command Palette (<code>Ctrl+Shift+P</code>, o <code>Cmd+Shift+P</code> su macOS). In un workspace con più cartelle, i comandi di progetto usano la cartella del file aperto e salvano prima i suoi file modificati.",
+"C669hQNv_DIKSOoQqwAWvF":"<strong>KScript: Search Docs</strong>",
 "Ckzu7y7bUYWFZn_uB5sHFl":"Esegue i test nel file di test aperto (<code>*.test.kscript</code> o <code>*.test.ks.xml</code>). Ogni test è anche nella vista Testing, dove può essere eseguito da solo.",
 "CxhNZPQ3YfIPdOSbmaLZlr":"Elenca i problemi di ogni file KScript del progetto, come li segnala <code>kscript check</code>, non solo per i file aperti.",
 "DepvWXkhNU-35yRGH1eom2":"<strong>KScript: Apri guida all'installazione</strong>",
@@ -43,5 +44,6 @@
 "pm1o_IAhOh0awnzLGTmQ8s":"Ogni comando e impostazione dell'estensione KScript per VS Code, con le relative chiavi e i valori predefiniti.",
 "sO3Yi9Kf-nv9QGTXZnRM_L":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Previous</span>Direttive e handler di pagina</a><a class=\"next\" href=\"../reference/environment.html\"><span>Next</span>Variabili d'ambiente</a>",
 "sU0za5j_HCehji7Xl_1p4S":"<strong>KScript: Riavvia language server</strong>",
-"uOPrybscALGl2elrifFtXd":"<strong>KScript: Run Project (main.kscript)</strong>"
+"uOPrybscALGl2elrifFtXd":"<strong>KScript: Run Project (main.kscript)</strong>",
+"xq-LHmJaenBz0GlkKUmx0O":"Apre il pannello <strong>KScript Docs</strong> nella barra delle attività, che cerca in questa documentazione mentre scrivi. Fai clic su un risultato per aprirne la pagina in una scheda, con ogni esempio eseguibile. <strong>Cmd+clic</strong> (<strong>Ctrl+clic</strong>) su un elemento integrato come <code>Shape</code>, <code>echo</code> o <code>-&gt;count</code> mostra invece la sua documentazione in un popup accanto alla parola, con <strong>Open full page</strong> per la stessa scheda."
 }

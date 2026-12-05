@@ -219,7 +219,8 @@ namespace KScript.Language.Analysis
                     AnalyzeLambda(lambda, region, scope, new[] { input });
                     if (lambda.Parameters.Count != 1)
                     {
-                        Report(region.Source.ToSource(lambda.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount, CodeArguments.NormalizerArity);
+                        Report(region.Source.ToSource(lambda.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                            region.Element.Name == KScript.Metadata.ComputedValues.Rule ? KScript.Metadata.ComputedValues.Arity : CodeArguments.NormalizerArity);
                     }
                     return;
 
@@ -714,10 +715,14 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>
+        /// The value a <c>normalize: fn(text) => ...</c> or <c>value: fn(text) => ...</c> callback is given: the base type's
+        /// value (the checked value, for a type whose values read as what value: gives).
+        /// </summary>
         private TypeShape NormalizerInput(ExprNode node, ExpressionRegion region) =>
             node == region.Parse?.Root && region.Attribute?.Name == "value"
-            && region.Element?.Parent is { } parent && IsKScriptElementName(region.Element, "normalize")
-            && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined) ? refined.RefinementBase : null;
+            && region.Element?.Parent is { } parent && (IsKScriptElementName(region.Element, "normalize") || region.Element.Name == KScript.Metadata.ComputedValues.Rule)
+            && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined) ? refined.CheckedShape ?? refined.RefinementBase : null;
 
         private void AnalyzeCommand(CommandCallNode c, ExpressionRegion region, Scope scope, int piped, ExprNode pipedValue = null)
         {

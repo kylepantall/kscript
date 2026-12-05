@@ -44,6 +44,12 @@ namespace KScript.Runtime
         /// </summary>
         private RefinedType BaseOfVariant { get; init; }
 
+        /// <summary>
+        /// The type a child type is made from, while this mapper checks a value against it on the child's way: its rules
+        /// run, but its value: rule doesn't, as the child's own (or the one it inherits) works out what the value reads as.
+        /// </summary>
+        private RefinedType BaseOfChild { get; init; }
+
         public void ThrowIfAny(string what, TypeRef type)
         {
             if (Problems.Count == 0) return;
@@ -208,6 +214,8 @@ namespace KScript.Runtime
         private object MapRefined(object value, RefinedType type, string path, string field, int depth, bool replaceRates = true, bool baseChecked = false, string raw = null)
         {
             bool normalizeValue = normalize;
+            // A value that already has the type keeps what its value: rule worked out, rather than working it out again.
+            RefinedValue kept = null;
             if (value is RefinedValue typed)
             {
                 // The text as first given goes with the value, so .group(1, raw) reads it wherever the value has been.
@@ -216,9 +224,11 @@ namespace KScript.Runtime
                 {
                     // The existing value is canonical. Recheck its rules and retain its method overrides.
                     type = typed.Type;
-                    value = typed.Value;
+                    value = typed.Checked;
                     normalizeValue = false;
+                    kept = typed;
                 }
+                // Given to a type it has nothing to do with, a value is what it reads as.
                 else if (!type.IsA(typed.Type)) value = typed.Value;
             }
             // A variant's base is its parent: the parent's rules run, but the parent doesn't try its variants again.
@@ -226,13 +236,14 @@ namespace KScript.Runtime
             {
                 FromRequest = FromRequest,
                 BaseOfVariant = type.IsVariant ? type.BaseRefinement : null,
+                BaseOfChild = type.BaseRefinement,
             };
             // A variant its parent tries is given the value the parent has already checked.
             object mapped = baseChecked ? value : inner.Convert(value, true, type.Base, path, field, depth + 1);
-            raw ??= mapped is RefinedValue made ? made.Raw : TypeRules.TextOf(Values.Unwrap(mapped));
+            raw ??= mapped is RefinedValue made ? made.Raw : TypeRules.TextOf(CheckedOf(mapped));
             if (normalizeValue && inner.Problems.Count == 0 && type.Rules.Normalize != null)
             {
-                object input = Values.Unwrap(mapped);
+                object input = CheckedOf(mapped);
                 var s = new Scope(type.Closure) { Normalizing = type.HasMethods ? (type, input) : null };
                 s.Declare("value", input);
                 object normalized = interpreter.EvaluateText(type.Rules.Normalize, s, type.Module);
@@ -246,9 +257,11 @@ namespace KScript.Runtime
                 Problems.AddRange(inner.Problems);
                 return null;
             }
-            object result = Values.Unwrap(mapped);
+            // A type made from one with a value: rule checks the text its base checked, not what the base reads as.
+            object result = CheckedOf(mapped);
             int before = Problems.Count;
-            foreach (string problem in type.Rules.Check(interpreter, result, type.Closure, type.Module, item => BaseItem(item, type, path, field, depth)))
+            // A validate rule sees the value as the type, so .group(1) and the type's methods read the checked value.
+            foreach (string problem in type.Rules.Check(interpreter, result, type.Closure, type.Module, item => BaseItem(item, type, path, field, depth), new RefinedValue(type, result, raw)))
                 Problem(path, field, problem + ".");
             if (result is PasswordValue password && type.Rules.Options.TryGetValue("algorithm", out object algorithm)) result = password.WithAlgorithm(Values.ToStr(algorithm));
             if (Problems.Count != before) return null;
@@ -256,9 +269,31 @@ namespace KScript.Runtime
                 && (replaceRates || !MoneyType.HasRates(money)))
                 result = MoneyType.WithRates(money, rates);
             if (type.VariantNames.Count > 0 && type != BaseOfVariant) return MapVariant(result, type, path, field, depth, raw);
+            // The type a value is being made as works out what it reads as, once; a base checked on its way doesn't.
+            if (type.Computing != null && type != BaseOfChild && type != BaseOfVariant)
+                return kept != null && kept.Type == type ? kept : new RefinedValue(type, result, raw, Compute(type, result, raw), isComputed: true);
             if (type.KeepsType) return new RefinedValue(type, result, raw);
             // A field may reference a type declared later in the same module.
             return mapped is RefinedValue inherited ? new RefinedValue(inherited.Type, result, raw) : result;
+        }
+
+        /// <summary>The value a type's rules check: a <see cref="RefinedValue"/>'s checked value, else the value itself.</summary>
+        private static object CheckedOf(object value) => value is RefinedValue refined ? refined.Checked : value;
+
+        /// <summary>
+        /// What a value of <paramref name="type"/> reads as: its <c>value:</c> rule (or the nearest base's) run on the checked
+        /// value, with <c>$value</c> the checked value and its methods and <c>.group()</c> on hand, as in a method.
+        /// </summary>
+        private object Compute(RefinedType type, object checkedValue, string raw)
+        {
+            RefinedType owner = type.Computing;
+            var self = new RefinedValue(type, checkedValue, raw);
+            Scope scope = CatchClauses.BindReceiver(owner.Closure, self, recordFields: false);
+            object computed = interpreter.EvaluateText(owner.Rules.Computed, scope, owner.Module);
+            // value: fn(text) => ... (or @read_it) is called with the checked value, as normalize: fn(text) => ... is.
+            if (!ReferenceEquals(computed, checkedValue) && Values.Unwrap(computed) is ICallable callback)
+                computed = interpreter.Call(callback, new[] { checkedValue }, scope: scope, module: owner.Module);
+            return computed is RefinedValue same && ReferenceEquals(same, self) ? checkedValue : computed;
         }
 
         /// <summary>

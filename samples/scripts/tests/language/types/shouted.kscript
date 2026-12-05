@@ -1,0 +1,5 @@
+// value: can be a fn too, given the checked text.
+type Shouted with [string] {
+  min: 1
+  value: fn(text) => "{$text->upper()}!"
+}

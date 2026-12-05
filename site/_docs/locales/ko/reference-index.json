@@ -619,6 +619,7 @@
 "jwFbcQu5dgXOQ6L2AGi-7Z":"KScript.Terminal의 명령어",
 "kH-DcQg8ELZWXJuxHUwhlX":"VS Code와 언어 서버 사이에 오가는 메시지를 기록합니다.",
 "kRSvJbS2xMprZ3HFJPFrCY":"추가된 순서대로 항목들을 하나의 값으로 합칩니다. fn(total, item)은 이전 total과 다음 항목으로 새 total을 만듭니다.",
+"kVRNv8a6SSwK6zOcJa20-u":"다른 타입 하나로 만든 &lt;type&gt;의 값이 쓰이는 모든 곳에서 나타내는 것으로, 규칙을 통과한 뒤에 구합니다…",
 "kekjUfpMlqqNBOkZz_4psT":"sessions 설정 포함: database이면 false일 때 프로젝트의 마이그레이션에 kscript_sessions 테이블을 만듭니다(kscript…",
 "kgGegiOzLf92UYF3zbMdzj":"key의 값입니다. 값이 없으면 compute를 호출하여 그 결과를 저장하고 반환합니다.",
 "kifui8eXNdMe83UnucTfu0":"값을 보내는 시점입니다. input(입력 중마다, 텍스트의 기본값), change(값 변경 시), blur(포커스를 벗어날 때) 또는 action…",

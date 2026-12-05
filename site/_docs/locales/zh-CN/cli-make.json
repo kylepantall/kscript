@@ -61,6 +61,7 @@
 "JuCDDpMPN3gCK08YVcY9ht":"要显示或编辑的模型字段，以逗号分隔。默认为已知 ModelUpdate 路由的字段",
 "KAGL5TQrnY_-rRqBLURbiy":"<a class=\"anchor\" href=\"#make-controller\">#</a>kscript make controller",
 "KBjivIPIIWPPI9SMDxcybT":"<a href=\"#make-config\">配置</a>",
+"KBxYPlFzyep583waWy0WA9":"值在使用处表示什么，在所有规则通过后求出，例如 &quot;.group(1)-&gt;to_int()&quot;",
 "KCoRLrc1h13iCfaDZWQlK0":"字段，以逗号分隔，格式为 name: type，? 表示可选，= 表示默认值，from 表示取自另一个键。默认：name: string",
 "LEz6rNyuaEAJWilTL_pPxE":"每种类型都源自一个模板。<code>kscript make templates</code> 会将它们复制到项目的 <code>_templates</code> 文件夹中，您可以在那里更改其生成的内容，或添加自己的类型。在任何命令后添加 <code>--dry-run</code> 可查看它将生成的内容，添加 <code>--force</code> 可替换已有文件。在新项目中，<code>make route name=users</code> 会运行 <code>kscript make route users</code>（参见 <a href=\"../guide/projects.html\">项目</a>）。",
 "LXYrs2gne1H6eAWLanbywI":"<a href=\"#make-css\">CSS</a>",

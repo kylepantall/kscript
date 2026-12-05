@@ -108,6 +108,7 @@
 "VBouEbCbvsW8WCuOt87U6J":"<a href=\"#make-request\">request</a>",
 "Vr68USeSIes69XVnfL3qEe":"<a href=\"#make-markdown\">markdown</a>",
 "VyOQXrAsQQqZemtDJnw85W":"Скрипт KScript в scripts/, запускается командой kscript &lt;file&gt;",
+"WTaW1-LXSugBrLoyeUPfX2":"Что означает значение везде, где оно используется; вычисляется после того, как пройдены все правила, например &quot;.group(1)-&gt;to_int()&quot;",
 "WVA2f2w4F6E4HGj_egJf7D":"<a class=\"anchor\" href=\"#make-const\">#</a>kscript make const",
 "WwFIKLSYRuLVrehVXzQvin":"Макет, который используется (по умолчанию _layout.html, создаётся, если его нет)",
 "XBFc153MfSg-OSaJqo43G-":"Типизированное тело запроса в requests/: параметр контроллера, типизированный им, принимает только данные такой формы",

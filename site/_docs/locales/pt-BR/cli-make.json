@@ -83,6 +83,7 @@
 "NS4i0JrmRkaUmat-iGR2we":"Um cache de arquivo em lib/: guarda por alguns minutos um resultado lento (uma chamada de API, um arquivo grande)",
 "OEcgSIdEMna2xkHaQ-8pZr":"<a class=\"anchor\" href=\"#make-css\">#</a>kscript make css",
 "OczrXAdyxRl3xEgI5NcQen":"<a class=\"anchor\" href=\"#make-type\">#</a>kscript make type",
+"OgIlWZzs5YLP0npObZa_IP":"O que um valor representa onde quer que seja usado, calculado depois que todas as regras passam, como &quot;.group(1)-&gt;to_int()&quot;",
 "Om5qedxSDaJrG5CobD1lx3":"<a href=\"#make-native\">nativo</a>",
 "OmGO49zPhnlHQhEgkX4jXm":"Também cria a sua policy em policies/, que @can e @authorize usam",
 "PMkE6YsP7ax_fE5NZyl00g":"<a href=\"#make-route\">rota</a>",
