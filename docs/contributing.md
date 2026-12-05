@@ -80,8 +80,11 @@ For fields with a declared or inferred type, check that incompatible values stay
 
 Every push to `master` and every pull request runs [the CI workflow](../.github/workflows/ci.yml), which restores, builds and tests the solution in Release mode, runs `samples/scripts/oldest.kscript`, checks the sample scripts with `kscript check`, checks their formatting with `kscript fmt --check` and runs their KScript tests with `kscript test`, on three platforms:
 
-- **Linux** runs on GitHub-hosted `ubuntu-latest` runners. The solution is built once, in the `Build and test (linux)` job, and the other Linux jobs (the project templates, the VS Code extension and the database servers) download that build instead of compiling their own.
-- **Windows** and **macOS** run on GitHub-hosted `windows-latest` and `macos-latest` runners.
+- **Linux** runs on GitHub-hosted `ubuntu-latest` runners. The solution is built once, in the `Build (linux)` job, and the other Linux jobs (the tests, the docs translations, the project templates, the VS Code extension and the database servers) download that build instead of compiling their own, as soon as it is uploaded. When `Docs translations` fails it stops the rest of the run, about 2 minutes in.
+- **Windows** runs the tests as three jobs at once: `KScript.Language.Tests` with the sample checks, and `KScript.Tests` split in two by class (the test job's matrix in `ci.yml` lists the filters).
+- **Windows** and **macOS** run on GitHub-hosted `windows-latest` and `macos-latest` runners; macOS is one job, as the account has only five macOS runners.
+
+A pull request that changes only docs or site text (`docs/`, `site/`, `README.md`, `.github/release-notes/`) runs the Linux build, the Linux tests and `Docs translations`, and skips Windows, macOS, Native AOT, the databases, the project templates and the VS Code extension. The Linux tests still run because they check the docs and the docs are built into kscript. Any other file in the change, this workflow included, runs everything.
 
 ### Docs translations
 
