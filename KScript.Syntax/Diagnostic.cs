@@ -105,6 +105,12 @@ namespace KScript.Syntax
         public string Message { get; }
         public IReadOnlyList<QuickFix> Fixes { get; }
 
+        /// <summary>
+        /// True for a type error in a strict file: the script doesn't run with it, so no lint setting turns it off or
+        /// makes it a warning.
+        /// </summary>
+        public bool Strict { get; init; }
+
         public override string ToString() => $"{Severity} {Code} {Span}: {Message}";
     }
 
@@ -197,6 +203,9 @@ namespace KScript.Syntax
 
         /// <summary>A script's top-level code calls its entry function (<c>@main()</c>), which runs by itself afterwards: it would run twice.</summary>
         public const string EntryFunctionCalled = "KS5019";
+
+        /// <summary>In a strict file: a value whose type the checker can't prove.</summary>
+        public const string UnprovenType = "KS5020";
 
         /// <summary>An else or elif in a script, where an early return, continue or break reads better.</summary>
         public const string PreferEarlyExit = "KS6001";
