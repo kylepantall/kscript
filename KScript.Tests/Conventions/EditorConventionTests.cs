@@ -179,6 +179,14 @@ public sealed class EditorConventionTests
     }
 
     [Fact]
+    public void The_grammar_colours_strict_and_never_reads_it_as_an_element()
+    {
+        Assert.Contains(Patterns("keywords"), p => Match(p) is string m && Regex.IsMatch("strict", m) && Regex.IsMatch("  strict // types", m) && !Regex.IsMatch("$strict = 1", m));
+        foreach (JsonElement element in Patterns("element"))
+            Assert.Contains("strict", Words(Match(element), "if"));
+    }
+
+    [Fact]
     public void The_grammar_colours_every_type_declaration_of_the_lexicon()
     {
         var declared = Patterns("typeDeclaration").SelectMany(p => Regex.Match(Match(p), @"^\\b\(((?:[a-z_]+\|)*[a-z_]+)\)").Groups[1].Value.Split('|'))

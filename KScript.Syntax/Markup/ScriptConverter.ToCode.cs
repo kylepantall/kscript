@@ -559,6 +559,7 @@ namespace KScript.Syntax.Markup
                     case "exit" when Only("code") && !e.Children.Any():
                         Line(indent, Attr("code") is string code ? "exit " + code.Trim() : "exit");
                         return;
+                    case "strict" when e.Attributes.Count == 0 && !e.Children.Any():
                     case "break" when e.Attributes.Count == 0 && !e.Children.Any():
                     case "continue" when e.Attributes.Count == 0 && !e.Children.Any():
                         Line(indent, e.Name);

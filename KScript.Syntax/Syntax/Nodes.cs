@@ -302,6 +302,12 @@ namespace KScript.Syntax
     public sealed class ParameterNode : ExprNode
     {
         public string Name { get; internal set; }
+
+        /// <summary>The type written after the name, <c>fn(n: int) =&gt; ...</c>, as written; null when there is none.</summary>
+        public string Type { get; internal set; }
+
+        /// <summary>Where <see cref="Type"/> is written.</summary>
+        public TextSpan TypeSpan { get; internal set; }
     }
 
     /// <summary><c>fn(a, b) =&gt; body</c>.</summary>
