@@ -708,7 +708,7 @@ echo $shelf->unit()       // cm, read from the normalized text
 echo $shelf->unit_as_written()  // CM, read from the text as it was given
 ```
 
-`.group()` is there on every type that has a `pattern` and methods, and on its values from outside too (`$shelf->group(1)`). A type made from another one reads its own pattern when it has one, else the nearest one it is made from, so each [variant](#variants-one-type-several-kinds) reads the groups of its own pattern. Asking for a group the pattern hasn't got is a `Value` error that lists the groups it has, and the editor reports it where you write it:
+`.group()` is there on every type that has a `pattern` and methods, and on its values from outside too (`$shelf->group(1)`). A type made from another one reads its own pattern when it has one, else the nearest one it is made from, so each type a [factory](#factories-one-type-several-kinds) makes reads the groups of its own pattern. Asking for a group the pattern hasn't got is a `Value` error that lists the groups it has, and the editor reports it where you write it:
 
 ```text
 .group(3) is past the last group. Measure's pattern /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/ has 2 groups: .group(0) is the whole match, .group(1) to .group(2) the groups, and .group('amount'), .group('unit') by name.
@@ -984,7 +984,7 @@ A value read from a sequence sometimes needs to know what came before or after i
 
 ```kscript
 type Key with [string] {
-  variants: [Digit, Backspace]
+  factory(label) => try each $label |> Digit, Backspace
 
   /// What the key shows on its label.
   fn label(): string => $value
@@ -1015,7 +1015,7 @@ A value learns its place when its list is typed: `as Key[]` as above, a `Key[]` 
 
 ```kscript
 type Key with [string] {
-  variants: [Digit, Backspace]
+  factory(label) => try each $label |> Digit, Backspace
   fn label(): string => $value
 }
 
@@ -1038,7 +1038,7 @@ echo ($backspaces[0] as Backspace)->undoes()  // 3, its neighbour in the list pa
 
 The rules:
 
-- **Typed as the top type, or null.** `.ahead` and `.behind` are typed as the type at the top of the `with` chain with `?` (here `Key?`), because the first value has nothing behind it and the last has nothing ahead. Each neighbour keeps its own variant, so `->is_a(Digit)` tells you which kind it is. Calling a method on one without `?.` or a `!= null` check is a warning in the editor, as for any value that may be null.
+- **Typed as the top type, or null.** `.ahead` and `.behind` are typed as the type at the top of the `with` chain with `?` (here `Key?`), because the first value has nothing behind it and the last has nothing ahead. Each neighbour keeps its own type, so `->is_a(Digit)` tells you which kind it is. Calling a method on one without `?.` or a `!= null` check is a warning in the editor, as for any value that may be null.
 - **Neighbours know their neighbours.** `.behind?.behind` is two values back.
 - **Only inside the type's own methods.** That is where a value always knows its list. `$keys[1].ahead` outside the type, `.ahead` in a `for` loop, or `$key.ahead` in another type's method is an error, in the editor and in the run:
 

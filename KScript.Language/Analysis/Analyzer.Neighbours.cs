@@ -8,7 +8,7 @@ namespace KScript.Language.Analysis
 {
     /// <summary>
     /// <c>.ahead</c> and <c>.behind</c> (see <see cref="Neighbours"/>): on a type whose values keep their type (it has
-    /// methods or variants), the values after and before this one in the typed list it was read into. They are typed as
+    /// methods or a factory), the values after and before this one in the typed list it was read into. They are typed as
     /// the type at the top of the with chain, with ? because the ends have none, so <c>.behind.apply(1)</c> is a
     /// maybe-null warning and <c>.behind is NumberEntry</c> narrows. They are read inside the family's own methods only:
     /// anywhere else they are an error, in the run's words, as the run only keeps them for types whose methods read them.

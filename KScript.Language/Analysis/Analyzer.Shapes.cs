@@ -241,7 +241,7 @@ namespace KScript.Language.Analysis
             if (which?.Value == null) return;
             TextSpan span = region.Source.ToSource(which.Value.Span);
             result.ExpectedTypes.Add(new ExpectedType(span, "group", choices));
-            if (method.DeclaringElement?.GetAttribute(TypeVariants.Rule) != null) return;
+            if (method.DeclaringElement?.GetAttribute(KScript.Metadata.TypeFactory.Rule) != null) return;
             object value = which.Value switch
             {
                 LiteralNode { Kind: LiteralKind.Number } n when double.TryParse(n.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) => d,

@@ -11,7 +11,7 @@ fn parse_buttons(input: string): MicrowaveButton[] =>
   $input->split(' ')->map(fn(label) => MicrowaveButton($label))
 
 describe(name: 'Neighbours of a value in a typed list') {
-  test(name: '.behind is the value before this one, with its own variant') {
+  test(name: '.behind is the value before this one, with its own type') {
     $buttons = '7 [*2] <'->split(' ') as MicrowaveButton[]
     $undone = ($buttons[2] as BackspaceEntry)->undoes()
     expect($undone, same: '[*2]')

@@ -21,7 +21,7 @@ namespace KScript.Language.Tests.Editor
 
         /// <summary>A Key family whose Back type's show() is <paramref name="body"/>, then <paramref name="after"/> at the end of the script.</summary>
         private static string Keys(string body, string after = "") =>
-            "type Key with [string] {\n  variants: [Digit, Back]\n\n  fn show(): string => $value\n}\n"
+            "type Key with [string] {\n  factory(label) => try each $label |> Digit, Back\n\n  fn show(): string => $value\n}\n"
             + "type Digit with [Key] {\n  pattern: /^[0-9]$/\n}\n"
             + "type Back with [Key] {\n  one_of: ['<']\n\n  fn show(): string => " + body + "\n}\n"
             + "$keys = '1 <'->split(' ') as Key[]\necho $keys[1]->show()\n" + after;
