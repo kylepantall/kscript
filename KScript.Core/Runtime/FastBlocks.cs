@@ -1047,6 +1047,16 @@ namespace KScript.Runtime
         {
             if (e.GetAttribute("each") == null || e.GetAttribute("in") == null) return null;
             Expr source = LoopSource(e, lex);
+            // The names, checked once when they pass: the checks depend on nothing but the element.
+            CorePackage.LoopNaming naming;
+            try
+            {
+                naming = CorePackage.ForNames(new ElementRun(it, module, e, def, null, null));
+            }
+            catch (KScriptException)
+            {
+                naming = null;
+            }
             if (lex == null)
             {
                 Func<Scope, ControlSignal> body = ScopeBody(e);
@@ -1054,7 +1064,9 @@ namespace KScript.Runtime
                 return (env, chain) =>
                 {
                     var run = new ElementRun(it, module, e, def, env.Scope, chain);
-                    return CorePackage.ForLoop(run, () => source(env), body, declareLoop);
+                    return naming != null
+                        ? CorePackage.ForLoop(run, naming, () => source(env), body, declareLoop)
+                        : CorePackage.ForLoop(run, () => source(env), body, declareLoop);
                 };
             }
 
@@ -1072,9 +1084,21 @@ namespace KScript.Runtime
             Interpreter interpreter = it;
             return (env, chain) =>
             {
-                // The names, what to loop over and its items, with the interpreter's errors.
-                var run = new ElementRun(interpreter, module, e, def, Materialize(env, lex), chain);
-                (IReadOnlyList<object> items, object[] keys, int count) = CorePackage.ForItems(run, () => source(env));
+                IReadOnlyList<object> items;
+                object[] keys = null;
+                int count = names.Length;
+                object walked = naming != null ? source(env) : null;
+                if (walked?.GetType() == typeof(List<object>))
+                {
+                    // A list is copied here: the loop walks it as it was, whatever the body then does to it.
+                    items = ((List<object>)walked).ToArray();
+                }
+                else
+                {
+                    // The names, what to loop over and its items, with the interpreter's errors.
+                    var run = new ElementRun(interpreter, module, e, def, Materialize(env, lex), chain);
+                    (items, keys, count) = CorePackage.ForItems(run, naming != null ? () => walked : () => source(env));
+                }
                 Cell[] slots = env.Slots;
                 for (int i = 0; i < items.Count; i++)
                 {
