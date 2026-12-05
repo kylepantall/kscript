@@ -207,6 +207,80 @@ namespace KScript.Language.Analysis
                 }
                 shape.Methods[fnName] = method;
             }
+            if (refined) AddPatternGroups(e, shape);
+        }
+
+        /// <summary>The pattern each type's <c>.group()</c> reads, by the method's symbol, for checking the groups asked for.</summary>
+        private readonly Dictionary<Symbol, KScript.Runtime.RegexValue> patternGroupMethods = new Dictionary<Symbol, KScript.Runtime.RegexValue>();
+
+        /// <summary>
+        /// <c>.group(‸)</c>: the groups the type's pattern has are offered (0, 1 up, then names quoted), with or without
+        /// spaces inside the brackets. <c>.group(3)</c> or <c>.group('amount')</c> written as a literal is an error at the
+        /// argument when the pattern has no such group, in the runtime's words. The range isn't checked on a type with
+        /// variants, as each variant's own pattern is the one its values read.
+        /// </summary>
+        private void CheckPatternGroup(Symbol method, IReadOnlyList<ArgumentNode> args, ExpressionRegion region, TextSpan nameSpan)
+        {
+            if (!patternGroupMethods.TryGetValue(method, out KScript.Runtime.RegexValue pattern)) return;
+            IReadOnlyList<string> keys = KScript.Runtime.PatternGroups.Keys(pattern);
+            List<string> choices = Enumerable.Range(0, keys.Count + 1).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Concat(keys.Where(k => !k.All(char.IsAsciiDigit)).Select(k => "'" + k + "'")).ToList();
+            ArgumentNode which = args.FirstOrDefault(a => a.Name == "which") ?? args.FirstOrDefault(a => a.Name == null);
+            string text = result.Source.Text;
+            int open = nameSpan.End;
+            while (open < text.Length && text[open] is ' ' or '\t') open++;
+            if (which == null && open < text.Length && text[open] == '(')
+            {
+                // Each place in the gap, so .group( ‸ ) offers them as .group(‸) does.
+                for (int at = open + 1; at <= text.Length; at++)
+                {
+                    result.ExpectedTypes.Add(new ExpectedType(new TextSpan(at, 0), "group", choices));
+                    if (at == text.Length || text[at] is not (' ' or '\t')) break;
+                }
+                return;
+            }
+            if (which?.Value == null) return;
+            TextSpan span = region.Source.ToSource(which.Value.Span);
+            result.ExpectedTypes.Add(new ExpectedType(span, "group", choices));
+            if (method.DeclaringElement?.GetAttribute(TypeVariants.Rule) != null) return;
+            object value = which.Value switch
+            {
+                LiteralNode { Kind: LiteralKind.Number } n when double.TryParse(n.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) => d,
+                UnaryNode { Operator: "-", Operand: LiteralNode { Kind: LiteralKind.Number } n } when double.TryParse(n.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) => -d,
+                LiteralNode { Kind: LiteralKind.String, Template: null } s => s.Value,
+                _ => null,
+            };
+            if (value == null) return;
+            string type = method.DeclaringElement.GetAttributeValue("name")?.Trim();
+            if (KScript.Runtime.PatternGroups.Problem(pattern, type, value) is not string problem) return;
+            string close = value is string name ? KScript.Runtime.PatternGroups.Closest(pattern, name) : null;
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidArgumentValue, problem,
+                close == null ? null : new[] { new QuickFix($"Change to '{close}'", new TextChange(span, "'" + close + "'")) });
+        }
+
+        /// <summary>
+        /// <c>.group(1)</c> on a type with a pattern and methods, whose values keep their type (see
+        /// <see cref="KScript.Runtime.PatternGroups"/>). Its own pattern wins over the one it is made from; a method the
+        /// type declares by that name wins over both.
+        /// </summary>
+        private void AddPatternGroups(MarkupElement e, TypeShape shape)
+        {
+            if (shape.Methods.Count == 0) return;
+            if (shape.Methods.TryGetValue(KScript.Runtime.PatternGroups.Method, out Symbol existing) && !patternGroupMethods.ContainsKey(existing)) return;
+            if (e.GetAttribute("pattern") is not { Value: not null } attr || RulesOf(e)?.Pattern is not KScript.Runtime.RegexValue pattern) return;
+            var method = new Symbol
+            {
+                Name = KScript.Runtime.PatternGroups.Method,
+                Kind = SymbolKind.Function,
+                DeclarationSpan = TrimmedSpan(attr.Value),
+                DeclaringElement = e,
+                Description = KScript.Runtime.PatternGroups.Description,
+                ReturnShape = new TypeShape(KType.String) { Declared = true },
+            };
+            method.Parameters.Add(new FunctionParameter { Name = "which", Type = "int|string" });
+            method.Parameters.Add(new FunctionParameter { Name = "raw", Type = "bool", Default = "false" });
+            patternGroupMethods[method] = pattern;
+            shape.Methods[method.Name] = method;
         }
 
         /// <summary>A scope a model takes from a base or mixin: the same fn, returning a query of the model that inherits it.</summary>
