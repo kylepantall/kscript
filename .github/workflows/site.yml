@@ -71,7 +71,12 @@ jobs:
         run: |
           docker network create kscript
           docker run -d --name kscript-web --network kscript -e KSCRIPT_ENV=production kscript-web:check
-          docker run -d --name kscript-site --network kscript -p 8080:8080 kscript-site:check
+          # Two versions of stand-in docs, one of them with a French copy, for the checks of /docs/ below.
+          for page in 1.0.0/index.html 1.0.0/404.html 1.0.0/guide/web.html 1.0.0/fr/index.html 1.0.0/fr/404.html 1.0.0/fr/guide/web.html 0.9.0/index.html 0.9.0/404.html; do
+            mkdir -p "docs-check/$(dirname "$page")" && echo "<!doctype html><title>$page</title>" > "docs-check/$page"
+          done
+          ln -s 1.0.0 docs-check/latest
+          docker run -d --name kscript-site --network kscript -p 8080:8080 -v "$PWD/docs-check:/usr/share/nginx/html/docs:ro" kscript-site:check
           for path in / /download /releases /assets/site.css /assets/docs-theme.css /healthz; do
             curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080$path"
             echo "ok $path"
@@ -81,6 +86,25 @@ jobs:
           for path in /docs/ /docs/latest/nope /v/nope; do
             curl -s -o /dev/null -D - "http://localhost:8080$path" | grep -qi '^X-Content-Type-Options: nosniff' || { echo "no nosniff on $path"; exit 1; }
           done
+          # A missing docs page ends at the not-found page of its version and language, with a 404,
+          # and so does an address that an old version picker or a looping not-found page made.
+          lands() {
+            got=$(curl -s -o /dev/null -L --max-redirs 3 -w '%{http_code} %{url_effective}' "http://localhost:8080$1")
+            test "$got" = "$2 http://localhost:8080$3" || { echo "$1 gave $got, not $2 $3"; exit 1; }
+            echo "ok $1 -> $2 $3"
+          }
+          lands /docs/fr/guide/web 200 /docs/fr/guide/web
+          lands /docs/1.0.0/guide/nope/deeper 404 /docs/1.0.0/404.html
+          lands /docs/1.0.0/fr/guide/nope/deeper 404 /docs/1.0.0/fr/404.html
+          lands /docs/fr/nope 404 /docs/latest/fr/404.html
+          lands /docs/0.9.0/fr/guide/web 404 /docs/0.9.0/404.html
+          lands /docs/0.9.0/fr/404.html 404 /docs/0.9.0/fr/404.html
+          lands /docs/7.7.7/guide/web 404 /docs/latest/404.html
+          lands /docs/7.7.7/404.html 404 /docs/7.7.7/404.html
+          lands /docs/0.9.0/fr/1.0.0/guide/web 200 /docs/1.0.0/fr/guide/web
+          lands /docs/fr/1.0.0/guide/web 200 /docs/1.0.0/fr/guide/web
+          lands /docs/1.0.0/fr/0.9.0/fr/fr/fr/fr/404.html 404 /docs/0.9.0/404.html
+          lands /docs/fr/1.0.0/fr/fr/fr/404.html 404 /docs/1.0.0/fr/404.html
           # ... and is rate limited per visitor.
           codes=$(for i in $(seq 1 150); do curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 203.0.113.9' http://localhost:8080/v/nope; done)
           echo "$codes" | grep -q '^429$' || { echo "no 429 after 150 quick requests"; exit 1; }

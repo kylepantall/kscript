@@ -23,6 +23,13 @@ Every release's docs are published in the site's other languages too (one per fi
 French copy, and each page gets a language menu. The English pages send a reader who picked another
 language on an Orimovo site (the `orimovo_lang` cookie, or `?lang=`) to their language.
 
+The version picker keeps the reader's language: from `/docs/0.60.0/fr/guide/web` it goes to
+`/docs/0.59.0/fr/guide/web`, or to that version's French home, or its English page, when the
+version has no such page. `kscript docs --translate` adds the script for that to every page, since
+a release's own `docs.js` only knows the English layout. A missing page is sent to its version's
+not-found page by address (`/docs/0.60.0/fr/404.html`, in `deploy/server/nginx.conf`), because that
+page's links are relative; the not-found page itself never redirects, so it can't loop.
+
 Text is sent a paragraph, heading or table cell at a time, with its markup and code swapped for
 numbered placeholders, so links, ids and code can't change; a paragraph whose placeholders don't
 come back intact stays in English.
