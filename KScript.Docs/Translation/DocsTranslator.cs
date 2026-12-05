@@ -384,7 +384,7 @@ namespace KScript.Docs.Translation
                 total += gaps.Count;
                 if (gaps.Count == 0) continue;
                 var list = new JsonArray();
-                foreach (Piece p in gaps) list.Add(new JsonObject { ["id"] = Key(lang, p.Kind, p.Source), [p.Kind] = Shown(p), ["t"] = string.Empty });
+                foreach (Piece p in gaps) list.Add((JsonNode)new JsonObject { ["id"] = Key(lang, p.Kind, p.Source), [p.Kind] = Shown(p), ["t"] = string.Empty });
                 output[lang] = new JsonObject { ["notes"] = Notes(lang), ["pieces"] = list };
             }
             File.WriteAllText(todo, JsJson.Write(Reparse(output), 1) + "\n");
