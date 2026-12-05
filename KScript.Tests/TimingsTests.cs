@@ -271,8 +271,10 @@ public sealed class TimingsTests : IDisposable
         TimingTotal o = recorder.Totals().Single(t => t.Name == "outer");
         TimingTotal i = recorder.Totals().Single(t => t.Name == "list->sort");
         Assert.Equal(1, o.Count);
-        Assert.True(o.Total >= o.Self + i.Total - TimeSpan.FromMilliseconds(1));
-        Assert.True(o.Self < TimeSpan.FromMilliseconds(20), o.Self.ToString());
+        // A sleep can run long on a busy machine, so own time is checked against the measured times, not the clock:
+        // it is the whole time less the call made.
+        Assert.True((o.Total - i.Total - o.Self).Duration() < TimeSpan.FromMilliseconds(1), o.Self.ToString());
+        Assert.True(o.Self < o.Total, o.Self.ToString());
         Assert.True(i.Self >= TimeSpan.FromMilliseconds(15), i.Self.ToString());
         Assert.Equal(i.Total, i.Max);
         Assert.Equal(i.Total, i.Average);
