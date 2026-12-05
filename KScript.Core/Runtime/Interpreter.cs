@@ -949,6 +949,20 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// The block <see cref="ExecuteBody"/> would run for a body whose <paramref name="compiled"/> it already made,
+        /// with nothing to make now; null when it would do anything else.
+        /// </summary>
+        internal FastBlocks.Block CompiledBody(IReadOnlyList<MarkupNode> nodes, Module module, FastBlocks.Compiled compiled)
+        {
+            Compilation mode = Options.Compile;
+            if (compiled is null || compiled.Block == null || compiled.Mode != mode || mode == Compilation.Off || Options.Debugger != null
+                || !ReferenceEquals(module.Interpreter, this) || module.Fast is not FastBlocks fast || !ReferenceEquals(compiled.Fast, fast)
+                || module.ScriptImports.Count != 0 && !(nodes.Count > 0 && nodes[0] is MarkupElement { Name: not "import" }))
+                return null;
+            return compiled.Block;
+        }
+
+        /// <summary>
         /// <see cref="ExecuteNodes"/>, but a return, break or continue among the nodes stops them and is given back
         /// rather than thrown: the caller takes it (a loop, a function) or passes it on.
         /// </summary>

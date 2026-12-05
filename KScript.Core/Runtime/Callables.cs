@@ -271,7 +271,39 @@ namespace KScript.Runtime
         }
 
         /// <summary>A call <see cref="TakesPlain"/> allowed: as <see cref="Call(CallContext)"/> with no context made.</summary>
-        internal object CallPlain(Interpreter interpreter, object[] args) => Call(interpreter, null, args);
+        internal object CallPlain(Interpreter interpreter, object[] args)
+        {
+            // Once a call has read the function's return type and compiled its body, a function with nothing but its
+            // parameters and that body skips the layers between.
+            if (catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null && returnsRead && returns == null
+                && parameterPlan is { Names: string[] names } plan && args.Length == names.Length && plan.TypesVersion == KScript.Metadata.NativeTypes.Version
+                && interpreter.CompiledBody(body, Module, compiledBody) is FastBlocks.Block block)
+                return CallCompiled(interpreter, args, plan, block);
+            return Call(interpreter, null, args);
+        }
+
+        /// <summary>
+        /// <see cref="Call(Interpreter, CallContext, object[])"/> for a plain call of every parameter (vetted by
+        /// <see cref="TakesPlain"/> against <paramref name="plan"/>) to a function with no catches, no return type and
+        /// no value expression, whose body <paramref name="block"/> is: the same steps, in the same order.
+        /// </summary>
+        private object CallCompiled(Interpreter interpreter, object[] values, ParameterPlan plan, FastBlocks.Block block)
+        {
+            Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            Scope scope = Closure.Child();
+            try
+            {
+                CheckPlain(interpreter, values, plan);
+                scope.DeclareFresh(plan.Names, values);
+                ControlSignal signal = block.RunFunction(scope, out object returned);
+                if (signal == null) return returned;
+                if (signal is ReturnSignal result) return result.Value;
+                throw signal;
+            }
+            catch (ReturnSignal r) { return r.Value; }
+            // A break or continue acts on a loop in this function, never on the caller's.
+            catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+        }
 
         private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {
@@ -382,12 +414,21 @@ namespace KScript.Runtime
         /// </summary>
         private object RunPlain(Scope scope, Interpreter interpreter, object[] values, ParameterPlan plan)
         {
+            CheckPlain(interpreter, values, plan);
+            scope.DeclareFresh(plan.Names, values);
+            return RunBody(scope, interpreter);
+        }
+
+        /// <summary>The values of a plain call that gave every parameter, checked and converted in place (see <see cref="RunPlain"/>).</summary>
+        private void CheckPlain(Interpreter interpreter, object[] values, ParameterPlan plan)
+        {
+            bool noDefaults = TypeDefaults.NoneEver(Module);
             // The values are the call's own, and become the scope's.
             for (int i = 0; i < values.Length; i++)
             {
                 object value = values[i];
                 // Already of its built-in type, with no project defaults for it: every check below would pass it as it is.
-                if (plan.BuiltIn[i] is string simple && plan.Kinds[i].Holds(value) && TypeDefaults.For(Module, simple) == null) continue;
+                if (plan.BuiltIn[i] is string simple && plan.Kinds[i].Holds(value) && (noDefaults || TypeDefaults.For(Module, simple) == null)) continue;
                 Parameter p = Parameters[i];
                 if (p.Type != null)
                 {
@@ -411,8 +452,6 @@ namespace KScript.Runtime
                 }
                 values[i] = value;
             }
-            scope.DeclareFresh(plan.Names, values);
-            return RunBody(scope, interpreter);
         }
 
         private sealed record ParameterPlan(Dictionary<string, EnumType> Enums, Dictionary<string, EnumType> EnumLists, Dictionary<string, string> RawItems, bool HasGroups)

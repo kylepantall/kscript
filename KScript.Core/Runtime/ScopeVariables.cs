@@ -33,6 +33,13 @@ namespace KScript.Runtime
 
         private Table table = Table.Empty;
 
+        /// <summary>
+        /// Moves on before a script function held here is set to something else, and when the set is cleared or filled:
+        /// a call that remembers finding a function here can tell the name still holds it without looking it up again
+        /// (see <see cref="Scope.SeenFunction"/>). Adding a name or setting one that held anything else can't change it.
+        /// </summary>
+        internal long Version;
+
         public int Count
         {
             get
@@ -62,6 +69,38 @@ namespace KScript.Runtime
 
         public bool ContainsKey(string name) => TryGetValue(name, out _);
 
+        /// <summary>
+        /// <see cref="TryGetValue"/> for a name kept by reference (interned), asking first at <paramref name="hint"/>,
+        /// which is set to where it was found: the names are distinct, so the one found there is the one.
+        /// </summary>
+        public bool TryGetValueAt(string name, ref int hint, out object value)
+        {
+            Table t = Volatile.Read(ref table);
+            if (t.Map == null)
+            {
+                int at = hint;
+                if ((uint)at < (uint)t.Count && ReferenceEquals(t.Names[at], name))
+                {
+                    value = t.Values[at];
+                    return true;
+                }
+                string[] names = t.Names;
+                for (int i = 0; i < t.Count; i++)
+                {
+                    string n = names[i];
+                    if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal))
+                    {
+                        hint = i;
+                        value = t.Values[i];
+                        return true;
+                    }
+                }
+                value = null;
+                return false;
+            }
+            return t.Map.TryGetValue(name, out value);
+        }
+
         /// <summary>Sets a variable. The caller holds the scope's lock.</summary>
         public object this[string name]
         {
@@ -70,8 +109,9 @@ namespace KScript.Runtime
                 Table t = table;
                 if (t.Map != null)
                 {
-                    if (t.Map.ContainsKey(name))
+                    if (t.Map.TryGetValue(name, out object old))
                     {
+                        if (old is UserFunction) Version++;
                         t.Map[name] = value;
                         return;
                     }
@@ -83,6 +123,7 @@ namespace KScript.Runtime
                 {
                     if (string.Equals(t.Names[i], name, StringComparison.Ordinal))
                     {
+                        if (t.Values[i] is UserFunction) Version++;
                         t.Values[i] = value;
                         return;
                     }
@@ -116,7 +157,11 @@ namespace KScript.Runtime
             }
         }
 
-        public void Clear() => Volatile.Write(ref table, Table.Empty);
+        public void Clear()
+        {
+            Version++;
+            Volatile.Write(ref table, Table.Empty);
+        }
 
         /// <summary>
         /// Fills an empty set with distinct names and their values in one go. The names array is shared and never
@@ -125,6 +170,7 @@ namespace KScript.Runtime
         public bool TryFill(string[] names, object[] values)
         {
             if (table.Count != 0 || table.Map != null || names.Length > Small || names.Length == 0) return false;
+            Version++;
             Volatile.Write(ref table, new Table(names, values, names.Length, null));
             return true;
         }

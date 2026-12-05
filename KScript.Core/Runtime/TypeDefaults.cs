@@ -32,6 +32,12 @@ namespace KScript.Runtime
             return entry.Types.Count > 0 && entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
         }
 
+        /// <summary>
+        /// True when <see cref="For"/> gives null for every type in this module, now and from now on: it has found no
+        /// kscript.json, and an entry with no file is never looked up again.
+        /// </summary>
+        public static bool NoneEver(Module module) => module?.TypeDefaults is Entry { File: null };
+
         // One look at the file: a file that is gone reads as 1601, which is never the time it was loaded at.
         private static bool Fresh(Entry entry) => entry.File == null || File.GetLastWriteTimeUtc(entry.File) == entry.Modified;
 
