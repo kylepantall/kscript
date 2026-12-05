@@ -1008,6 +1008,7 @@
 "gIp4nKeBFG873uxkKvkqyf":"Само число.",
 "gLZwwVSz3_vPXhOMd6CqC6":"<a href=\"reference/mail.html\">KScript.Mail</a>",
 "gOUcEUrUzp51zqAmYrpuP5":"Меняет код состояния и возвращает ответ.",
+"gPrYrVPQv-3qi7JQeF-Keb":"Преобразует Markdown: $doc.html, $doc.title, $doc.meta (front matter) и $doc.text.",
 "gPuxa2xw1GaSd1v-f7Gnvp":"Переименовывает столбец, сохраняя его строки.",
 "gS5y96SbfmUCDy-SVu9lzG":"Среднее число (или среднее арифметическое двух средних чисел).",
 "gVOvE3BxFmNRy8z0uVkLbA":"Запрашивает путь к файлу или папке и спрашивает снова, пока он не появится.",
