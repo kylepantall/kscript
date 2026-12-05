@@ -193,10 +193,14 @@ namespace KScript.Runtime
         internal MarkupElement BlockBody =>
             Node.Body is FunctionBlockNode block && Context.ToSource(block.Span.Start) is int at ? Context.Module?.Document?.FunctionBlockAt(at) : null;
 
-        private object RunBlock(Interpreter interpreter, FunctionBlockNode block, Scope scope)
+        private object RunBlock(Interpreter interpreter, FunctionBlockNode block, Scope scope) => RunStatements(interpreter, BlockBody, scope, Context.Module);
+
+        /// <summary>
+        /// Runs a block's statements (a block function's, or a match arm's: <c>_ =&gt; { ... }</c>) in a scope of its own
+        /// under <paramref name="scope"/>. Its result is what <c>return</c> gives, or null when it ends without one.
+        /// </summary>
+        internal static object RunStatements(Interpreter interpreter, MarkupElement body, Scope scope, Module module)
         {
-            Module module = Context.Module;
-            MarkupElement body = BlockBody;
             if (body == null)
             {
                 throw new KScriptException(BlockFunctions.OnlyInCode, ErrorTypes.Syntax);

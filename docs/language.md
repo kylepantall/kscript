@@ -195,7 +195,7 @@ match $choice {
 }
 ```
 
-Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `$label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
+Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `$label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. There, an arm's `{ }` block gives the value its `return` gives, and an arm can [throw](#throw-where-a-value-goes) instead of giving one. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
 
 ### One-line if
 
@@ -1910,6 +1910,60 @@ An error nothing catches is printed as a KScript error, with where it happened a
 ```
 
 kscript shows every failure this way, in scripts, `kscript serve` error pages and all the other commands, never as a .NET exception. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on), and one kscript didn't expect is an `Internal` error, which is a bug worth [reporting](https://github.com/kylepantall/kscript/issues). To see the .NET exception and stack trace behind an error, run with `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or set `KSCRIPT_STACK_TRACE=1`, which also works for `kscript serve` and compiled programs.
+
+### Throw where a value goes
+
+`throw` is a value as well as a statement, so a `match` arm, the right of `??` or one side of `? :` can stop with an error instead of giving a value. It is written as the statement is: a type and a message in double quotes, a message alone, an error made from a type, or a caught error. It never gives a value, so it fits wherever any type is expected, and the checker reads the type of the rest: a function that says it returns an `int` can end its `match` with a `throw` arm.
+
+```kscript try
+fn press(display: int, button: string): int {
+  return match $button {
+    '[oct]' => $display * 8
+    '[two]' => $display * 2
+    // Every other button stops here, with the button in the message.
+    _ => throw Validation "No press for { $button } yet"
+  }
+}
+
+// 32 because [oct] has an arm
+echo @press(4, '[oct]') catch => $err.message
+// 'No press for [mem] yet' because no arm fits [mem]
+echo @press(4, '[mem]') catch => $err.message
+```
+
+After `??` a throw runs only when the value on the left is missing, so a lookup that must find something says so in one line:
+
+```kscript try
+$prices = { tea: 3, coffee: 4 }
+
+fn price_of(item: string, prices: map): int {
+  return $prices[$item] ?? throw NotFound "There is no price for { $item }"
+}
+
+echo @price_of('tea', $prices) catch NotFound => 0      // 3 because tea has a price, so the throw never ran
+echo @price_of('cake', $prices) catch NotFound => 0     // 0 because cake has no price, so the throw ran
+```
+
+The same goes for `? :`, where only the side that is chosen runs: `$count > 0 ? $count : throw Validation "A basket holds at least one item"`. A bare `throw` in a catch's fallback gives the caught error again, unchanged: `@load() catch => throw`.
+
+An arm that needs more than one value can hold a `{ }` block of statements, as an arm of a `match` statement does. Its `return` gives the arm's value, and the block sees `$it` and the variables around the match:
+
+```kscript
+$limit = 2
+$label = match 3 {
+  1 => 'one'
+  _ => {
+    if $it > $limit {
+      // 'more than 2' because 3 is over the limit
+      return "more than { $limit }"
+    }
+    return 'a few'
+  }
+}
+echo $label                            // 'more than 2'
+```
+
+A `{` after an arm's `=>` opens a map when a key and a colon come first (`_ => { name: 'Ada' }`), and a block of statements otherwise, an empty `{ }` included. The editor checks both the same way: it completes error types after `throw ` and statements inside an arm's block, colours `throw` and its type, and warns when an error thrown this way can escape the script ([KS5016](errors.md#ks5016)).
 
 ### Handlers on functions and types
 

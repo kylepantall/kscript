@@ -178,6 +178,18 @@ namespace KScript.Language.Analysis
                     AnalyzePipeTarget(pipe, region, scope);
                     return;
 
+                case ThrowNode thrown:
+                    // _ => throw Validation "...": the type is checked as the throw statement's is.
+                    if (thrown.ErrorType != null) CheckErrorTypeName(thrown.ErrorType, region.Source.ToSource(thrown.ErrorTypeSpan), scope);
+                    if (thrown.Message != null)
+                    {
+                        // A throw's message is in double quotes whether or not it fills anything in, as the statement's is.
+                        plainQuoteReports.Add(region.Source.ToSource(thrown.Message.Span).Start);
+                        AnalyzeExpr(thrown.Message, region, scope, ExprContext.Value);
+                    }
+                    if (thrown.Value != null) AnalyzeExpr(thrown.Value, region, scope, ExprContext.Value);
+                    return;
+
                 case CatchExpressionNode attempt:
                 {
                     AnalyzeExpr(attempt.Protected, region, scope, ExprContext.Value);
@@ -308,6 +320,11 @@ namespace KScript.Language.Analysis
                     CheckMatchArmChoices(match, region);
                     return;
                 }
+
+                case FunctionBlockNode armBlock:
+                    // _ => { statements }: a match arm's block sees $it and the variables around the match.
+                    AnalyzeFunctionBlock(armBlock, region, scope);
+                    return;
 
                 default:
                     foreach (ExprNode child in node.Children)
@@ -1098,6 +1115,7 @@ namespace KScript.Language.Analysis
             {
                 // A method the record's <type> declares with <fn>, or a model's scope (which uses the fn it was made from).
                 result.References.Add(new SymbolReference(scopeDeclarations.GetValueOrDefault(own) ?? own, nameSpan, false, false));
+                if (args != null && region != null) CheckPatternGroup(own, args, region, nameSpan);
                 if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(own, result.RootScope), region, nameSpan))
                 {
                     return;

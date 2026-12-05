@@ -862,6 +862,8 @@ namespace KScript.Syntax
                             return new LiteralNode { Kind = LiteralKind.Null, Value = "null", Span = t.Span };
                         case "fn" when Peek(1).Is("("):
                             return ParseLambda();
+                        case "throw" when !Peek(1).Is(":") && !Peek(1).Is("=") && !Peek(1).Is("."):
+                            return ParseThrow();
                         case "match" when Peek(1).Kind != TokenKind.Punctuation || Peek(1).Is("(") || Peek(1).Is("[")
                             || (Peek(1).Is(".") && Peek(2).Kind == TokenKind.Identifier && Peek(2).Span.Start == Peek(1).Span.End):
                             return ParseMatch();
@@ -1207,7 +1209,9 @@ namespace KScript.Syntax
                     arm.Guard = ParseNullish();
                 }
                 Expect("=>", "in a match arm");
-                arm.Result = ParseExpr();
+                // _ => { statements }: a block, read as statements by the .kscript parser, as fn(n) { } is. Its return
+                // gives the arm's value. A map (_ => { name: 'Ada' }) starts with a key and a colon.
+                arm.Result = Peek().Is("{") && Markup.BlockFunctions.OpensArmBody(lexer.Text, Peek().Span.Start) ? SkipFunctionBlock() : ParseExpr();
                 arm.Span = TextSpan.FromBounds(first.Span.Start, Math.Max(first.Span.End, arm.Result.Span.End));
                 match.Arms.Add(arm);
                 if (Peek().Is(","))
@@ -1235,6 +1239,75 @@ namespace KScript.Syntax
             match.Span = TextSpan.FromBounds(keyword.Span.Start, Math.Max(close.Span.End, lastEnd));
             return match;
         }
+
+        /// <summary>
+        /// <c>throw</c> as a value: <c>throw Validation "Unknown { $button }"</c>, <c>throw "Too short"</c>,
+        /// <c>throw NotFound(id: 42)</c>, <c>throw $err</c>, or a bare <c>throw</c> that rethrows. The forms are the
+        /// throw statement's, so a match arm or a <c>??</c> can stop with an error where a value was expected.
+        /// </summary>
+        private ExprNode ParseThrow()
+        {
+            Token keyword = Advance();
+            ThrowNode node = new ThrowNode { Span = keyword.Span };
+            Token next = Peek();
+            if (EndsThrow(next))
+            {
+                return node;
+            }
+            int end;
+            if (next.Kind == TokenKind.Identifier && !Lexer.Keywords.Contains(next.Text) && next.Text != "throw"
+                && (Peek(1).Kind == TokenKind.String && !StartsLineAfter(next, Peek(1)) || EndsThrowAfter(next, Peek(1))))
+            {
+                // throw Validation "message", or throw Validation alone: a type, as the statement writes it.
+                Advance();
+                node.ErrorType = next.Text;
+                node.ErrorTypeSpan = next.Span;
+                end = next.Span.End;
+                if (Peek().Kind == TokenKind.String)
+                {
+                    node.Message = ParseThrowMessage();
+                    end = node.Message.Span.End;
+                }
+            }
+            else if (next.Kind == TokenKind.String)
+            {
+                node.Message = ParseThrowMessage();
+                end = node.Message.Span.End;
+            }
+            else
+            {
+                node.Value = ParseNullish();
+                end = node.Value.Span.End;
+            }
+            node.Span = TextSpan.FromBounds(keyword.Span.Start, Math.Max(end, keyword.Span.End));
+            return node;
+        }
+
+        /// <summary>A throw's message: in double quotes (or a ``` block), as the throw statement writes it, so it can fill in values.</summary>
+        private ExprNode ParseThrowMessage()
+        {
+            Token message = Peek();
+            if (message.Span.Start < lexer.Text.Length && lexer.Text[message.Span.Start] == '\'')
+            {
+                Error(message.Span, ThrowMessageQuotes);
+            }
+            return ParsePrimary();
+        }
+
+        /// <summary>The one wording for a throw's message in single quotes, as a statement and as a value.</summary>
+        public const string ThrowMessageQuotes = "Write the message in double quotes: throw Validation \"Age must be positive\".";
+
+        /// <summary>True when nothing of a throw follows: the bare <c>throw</c> that rethrows.</summary>
+        private bool EndsThrow(Token next) =>
+            next.Kind == TokenKind.EndOfInput || next.Is("}") || next.Is(")") || next.Is("]") || next.Is(",") || next.Is(";") || StartsLine(next);
+
+        /// <summary>True when <paramref name="after"/> can't carry on the value <paramref name="word"/> starts: the type of <c>throw Validation</c>.</summary>
+        private bool EndsThrowAfter(Token word, Token after) =>
+            after.Kind == TokenKind.EndOfInput || after.Is("}") || after.Is(")") || after.Is("]") || after.Is(",") || after.Is(";") || StartsLineAfter(word, after);
+
+        /// <summary>True when a new line comes between <paramref name="before"/> and <paramref name="t"/>.</summary>
+        private bool StartsLineAfter(Token before, Token t) =>
+            t.Span.Start <= lexer.Text.Length && before.Span.End <= t.Span.Start && lexer.Text.IndexOf('\n', before.Span.End, t.Span.Start - before.Span.End) >= 0;
 
         /// <summary>True when a new line comes between the token before and this one.</summary>
         private bool StartsLine(Token t) =>

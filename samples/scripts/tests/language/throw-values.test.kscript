@@ -1,0 +1,95 @@
+error ButtonUnknown extends Validation {
+  button: string
+}
+
+fn press(display: int, button: string): int {
+  return match $button {
+    '[oct]' => 8
+    '[two]' => {
+      $doubled = $display * 2
+      return $doubled
+    }
+    '[off]' => throw ButtonUnknown(button: $button)
+    _ => throw Validation "Implement press for { $display } and { $button }"
+  }
+}
+
+fn first_word(text: string): string {
+  return $text->split(' ')->first() ?? throw NotFound "There are no words"
+}
+
+fn size(count: int): string {
+  return $count > 0 ? 'some' : throw Validation "A count is never below one"
+}
+
+describe(name: 'throw as a value') {
+  test(name: 'a match arm can throw instead of giving a value') {
+    expect(@press(4, '[oct]'), equals: 8)
+    expect(@press(4, '[mem]'), throws: Validation)
+  }
+
+  test(name: 'the message fills in the values around it') {
+    $message = @press(4, '[mem]') catch => $err.message
+    expect($message, equals: 'Implement press for 4 and [mem]')
+  }
+
+  test(name: 'an error made from a type is thrown with its fields') {
+    $button = @press(4, '[off]') catch ButtonUnknown as e => $e.button
+    expect($button, equals: '[off]')
+  }
+
+  test(name: 'a match arm block runs its statements and returns the arm value') {
+    expect(@press(4, '[two]'), equals: 8)
+  }
+
+  test(name: 'a match arm block sees $it and the variables around the match') {
+    $limit = 2
+    $label = match 3 {
+      1 => 'one'
+      _ => {
+        if $it > $limit {
+          return 'big'
+        }
+        return 'small'
+      }
+    }
+    expect($label, equals: 'big')
+  }
+
+  test(name: 'a match arm block can throw') {
+    $outcome = match 'stop' {
+      'go' => 'going'
+      _ => {
+        throw Validation "Unknown signal"
+        return null
+      }
+    } catch => 'stopped'
+    expect($outcome, equals: 'stopped')
+  }
+
+  test(name: 'a map after the arrow is still a map') {
+    $person = match 1 {
+      1 => { name: 'Ada' }
+      _ => { name: 'Grace' }
+    }
+    expect($person.name, equals: 'Ada')
+  }
+
+  test(name: 'throw after ?? runs only when the value is missing') {
+    expect(@first_word('hello world'), equals: 'hello')
+    $missing = null
+    $name = $missing ?? throw NotFound "No name"
+      catch NotFound => 'nobody'
+    expect($name, equals: 'nobody')
+  }
+
+  test(name: 'throw in a conditional runs only on its own side') {
+    expect(@size(2), equals: 'some')
+    expect(@size(0), throws: Validation)
+  }
+
+  test(name: 'throw alone in a catch gives the caught error again') {
+    $again = (@press(4, '[mem]') catch => throw) catch Validation => 'rethrown'
+    expect($again, equals: 'rethrown')
+  }
+}

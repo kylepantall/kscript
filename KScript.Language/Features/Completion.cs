@@ -28,6 +28,7 @@ namespace KScript.Language.Features
             ("null", "No value."),
             ("fn", "A lambda: `fn(x) => $x * 2`."),
             ("match", "Match expression: `match $x { 1 => 'one', _ => 'other' }`."),
+            ("throw", "Stops with an error where a value goes: `_ => throw Validation 'Unknown button'`, `$user ?? throw NotFound(id: $id)`."),
         };
 
         /// <summary>The ',', '(' or ':' just before the spaces that end at <paramref name="offset"/> on its line, or null.</summary>
@@ -76,7 +77,7 @@ namespace KScript.Language.Features
             while (start > 0 && char.IsLetter(text[start - 1])) start--;
             if (start > 0 && Lexer.IsIdentChar(text[start - 1])) return false;
             string word = text.Substring(start, at - start);
-            return word is "extends" or "as" or "catch";
+            return word is "extends" or "as" or "catch" or "throw";
         }
 
         /// <summary>The comparison words, which are the XML spellings: a .kscript file writes the symbols.</summary>
@@ -1262,6 +1263,11 @@ namespace KScript.Language.Features
                 // $x catch ‸ => ...: only an error type can go here.
                 return ErrorTypeCompletions(analysis, offset, replace);
             }
+            if (AfterWord(text, wordStart, "throw"))
+            {
+                // _ => throw ‸: the error types. A caught error ($err) to throw again comes up when $ is typed.
+                return ErrorTypeCompletions(analysis, offset, replace);
+            }
 
             List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel, out bool takesValue);
             if (!takesValue || parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
@@ -1289,7 +1295,8 @@ namespace KScript.Language.Features
             while (end > 0 && text[end - 1] is ' ' or '\t') end--;
             if (end == wordStart || end < word.Length || string.CompareOrdinal(text, end - word.Length, word, 0, word.Length) != 0) return false;
             int before = end - word.Length;
-            return before == 0 || !Lexer.IsIdentChar(text[before - 1]) && text[before - 1] != '$' && text[before - 1] != '>';
+            // Not $catch or ->catch; _ =>throw is the word.
+            return before == 0 || !Lexer.IsIdentChar(text[before - 1]) && text[before - 1] != '$' && !(text[before - 1] == '>' && before >= 2 && text[before - 2] == '-');
         }
 
         /// <summary>True when the argument at the index is in a record type's constructor call: <c>Link(‸)</c>.</summary>
