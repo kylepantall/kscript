@@ -105,6 +105,12 @@ namespace KScript.Syntax
         public string Message { get; }
         public IReadOnlyList<QuickFix> Fixes { get; }
 
+        /// <summary>
+        /// True for a type error in a strict file: the script doesn't run with it, so no lint setting turns it off or
+        /// makes it a warning.
+        /// </summary>
+        public bool Strict { get; init; }
+
         public override string ToString() => $"{Severity} {Code} {Span}: {Message}";
     }
 
@@ -194,6 +200,9 @@ namespace KScript.Syntax
 
         /// <summary>A field read or a method called on a value that may be null (<c>: Repo?</c>), with nothing checking it first.</summary>
         public const string MaybeNull = "KS5018";
+
+        /// <summary>In a strict file: a value whose type the checker can't prove.</summary>
+        public const string UnprovenType = "KS5019";
 
         /// <summary>An else or elif in a script, where an early return, continue or break reads better.</summary>
         public const string PreferEarlyExit = "KS6001";

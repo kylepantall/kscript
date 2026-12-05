@@ -262,7 +262,7 @@ namespace KScript.Language.Formatting
             char c = text[p];
             // 1, 2 => { ... } in a match statement: the arm's block.
             if (c == '>' && p > 0 && s.ArmArrow[p - 1]) return true;
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, brace - 1)) + 1;
+            int lineStart = brace == 0 ? 0 : text.LastIndexOf('\n', brace - 1) + 1;
             // A head can end with a call, an index or text in either kind of quotes: if $name == 'a' { ... }.
             // x = match $list->count() { ... } is still a value, as below.
             if (c == ')' || c == ']' || c == '"' || c == '\'') return !HasTopLevelAssignment(text, lineStart, brace);
@@ -281,7 +281,7 @@ namespace KScript.Language.Formatting
         /// <summary>The block's head is <c>match value</c>: a match statement, whose block holds arms (<c>1 =&gt; ...</c>).</summary>
         private static bool OpensMatch(string text, int brace)
         {
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, brace - 1)) + 1;
+            int lineStart = brace == 0 ? 0 : text.LastIndexOf('\n', brace - 1) + 1;
             string head = text.Substring(lineStart, brace - lineStart);
             int at = head.LastIndexOf("match", StringComparison.Ordinal);
             while (at >= 0)

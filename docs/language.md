@@ -291,6 +291,14 @@ spawn(fn: @background_job)
 
 Functions can be called before they are declared, recurse, and be passed around: `@square` is the function itself. Lambdas are values too, and declare their parameters the same bare way: `$by_age = fn(a, b) => $a.age - $b.age`.
 
+A lambda's parameter can have a type, written as a function's is. The argument is converted to it, or the script stops, as it would for a function:
+
+```kscript
+$area = fn(width: number, height: number) => $width * $height
+echo $area('3', 4)                          // 12: '3' reads as a number
+echo ['a', 'b']->map(fn(s: string) => $s->upper())
+```
+
 A short function reads a field or calls a method on each item. It starts with `.` or `->`, which stands for the item, and works anywhere a function goes:
 
 ```kscript
@@ -708,6 +716,32 @@ echo ($post.summary ?? 'no summary')->upper()   // fine: ?? gives a default
 ```
 
 Any of these counts as a check: an `if`, `elif` or `while` around the use (`if $post != null`, `if $post`, `if $post is Post`), an `else` after `if $post == null`, an `if $post == null { return }` (or `throw`, `break`, `continue`, `exit`) above it, and inside one expression `$post and $post.title`, `$post == null or $post.title == ''` and `$post ? $post.title : ''`. A record made just above with the field given, `$p = Post(title: 'x', summary: 'y')`, has it. An optional list, set or map is empty rather than null, and a model's fields are left to the run, since they come from the database.
+
+### Strict types
+
+A file that starts with `strict` is held to its types. Every value must have a type that the checker can prove, and a type mistake is an error that stops the script before any of it runs:
+
+```kscript
+strict
+
+fn area(width: number, height: number) => $width * $height
+
+$total = 0                      // a number: the value proves it
+$names: string[] = []           // an empty list says what it will hold
+for size in [2, 3] {
+  $total += @area($size, 2)
+}
+echo $total
+```
+
+In a strict file:
+
+- **Type mistakes are errors.** A value of the wrong type (KS5005), a field or method the value doesn't have (KS5010, KS5003), a value that doesn't fit its type (KS5012) and a value that may be null used without a check (KS5018) are errors, not warnings. `kscript check` reports them, and `kscript run`, `serve` and `test` won't start the script. No `lint.rules` setting turns them off.
+- **Parameters say their type** (KS6007), or take it from a default: `fn greet(who = 'world')`. A lambda's parameter takes its type from where it is used, as in `[1, 2]->map(fn(n) => $n * 2)`, or says it: `fn(n: number) => $n * 2`.
+- **Everything else needs a type the checker can prove** ([KS5019](errors.md#ks5019)). A variable takes its type from its value (`$n = 0`, `$repo = Repo(name: 'x')`) or says it (`$n: int = $args[0]`). The checker asks you to write the type of an empty list (`$names: string[] = []`), a list of mixed items, `null` (`$found: Repo? = null`), a variable given values of different types, a value read from untyped data such as JSON, a function result it can't work out (`fn first(items: list): string`) and a field with no type or default.
+- `any` is a type you can write when a value really can be anything: `$data: any = $text->convert(from: json)`. A value read from it needs a type again: `$count: int = $data.count`.
+
+`strict` goes at the top of the file, before anything but imports. In XML it is `<strict />` as the first element of `<kscript>`. To make every script in a project strict, set `"strict": true` in [kscript.json](projects.md#project-settings-kscriptjson). An imported strict file is checked when it is loaded, so a script that imports it doesn't start either.
 
 ### Where data meets a type
 

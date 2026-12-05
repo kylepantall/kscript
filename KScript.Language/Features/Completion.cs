@@ -241,7 +241,9 @@ namespace KScript.Language.Features
         {
             Cursor cursor = Locate(analysis, offset);
             string text = analysis.Source.Text;
-            if (analysis.Markup.Syntax == SourceSyntax.Code && ReturnTypeBeforeCaret.Match(text, text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1, offset - (text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1)) is { Success: true } returns)
+            // The caret's line starts after the line break before it; at the very start of the file there is none.
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
+            if (analysis.Markup.Syntax == SourceSyntax.Code && ReturnTypeBeforeCaret.Match(text, lineStart, offset - lineStart) is { Success: true } returns)
             {
                 // fn total(): ‸: the type it returns.
                 int end = offset;
@@ -1738,7 +1740,7 @@ namespace KScript.Language.Features
                 return null;
             }
             string text = analysis.Source.Text;
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, valueStart - 1)) + 1;
+            int lineStart = valueStart == 0 ? 0 : text.LastIndexOf('\n', valueStart - 1) + 1;
             if (valueStart < lineStart)
             {
                 return null;

@@ -111,6 +111,11 @@
       "additionalProperties": { "$ref": "#/definitions/typeRules" },
       "examples": [{ "password": { "min": 10 }, "uuid": { "v": 4 } }]
     },
+    "strict": {
+      "type": "boolean",
+      "description": "Checks every script in the project as if it began with strict: every value needs a type the checker can prove, and a type mistake is an error that stops the script before it runs. Default: false.",
+      "default": false
+    },
     "extensions": {
       "type": "array",
       "description": "Where the project's extension files are: folders (everything inside, subfolders too) or globs, relative to kscript.json. Their extend blocks (extend date { fn json() => ... }) apply to every script in the project. Default: [\"extensions\"].",

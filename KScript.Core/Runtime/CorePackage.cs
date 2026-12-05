@@ -459,6 +459,11 @@ namespace KScript.Runtime
                 return null;
             });
 
+            p.Element(new ElementInfo(StrictTypes.Element, "Turns on strict types for the script: every value needs a type the checker can prove, and a type mistake is an error that stops the script before it runs. Goes at the top of the script, before anything but imports. `\"strict\": true` in kscript.json does the same for every script in a project.", ContentKind.Empty)
+            {
+                Example = "<strict />\n<fn name=\"area\" params=\"width: number, height: number\" returns=\"number\" value=\"$width * $height\" />\n<echo value=\"@area(3, 4)\" />",
+            }, run => null);
+
             p.Element(new ElementInfo("exit", "Ends the script, with an exit code for the shell (0 means success).", ContentKind.Empty,
                 new A("code", K.Expression, "The exit code. Defaults to 0."))
             {
