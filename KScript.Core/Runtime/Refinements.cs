@@ -307,7 +307,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>The text pattern matches: a handle with its @, a password's own text.</summary>
-        private static string TextOf(object value) => value switch
+        internal static string TextOf(object value) => value switch
         {
             PasswordValue p => p.Secret,
             ISemanticText t => t.Text,

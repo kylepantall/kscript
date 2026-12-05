@@ -205,11 +205,13 @@ namespace KScript.Runtime
         /// Converts to the base type (which checks the base's own rules), then normalises, then checks this type's
         /// rules. A value that doesn't fit the base isn't checked any further, so it gets one problem, not several.
         /// </summary>
-        private object MapRefined(object value, RefinedType type, string path, string field, int depth, bool replaceRates = true, bool baseChecked = false)
+        private object MapRefined(object value, RefinedType type, string path, string field, int depth, bool replaceRates = true, bool baseChecked = false, string raw = null)
         {
             bool normalizeValue = normalize;
             if (value is RefinedValue typed)
             {
+                // The text as first given goes with the value, so .group(1, raw) reads it wherever the value has been.
+                raw ??= typed.Raw;
                 if (typed.Type.IsA(type))
                 {
                     // The existing value is canonical. Recheck its rules and retain its method overrides.
@@ -228,6 +230,7 @@ namespace KScript.Runtime
             // A child its parent's factory makes is given the value the parent has already checked, so the parent's rules run once.
             baseChecked = baseChecked || interpreter.FactoryChecked(type.BaseRefinement, value);
             object mapped = baseChecked ? value : inner.Convert(value, true, type.Base, path, field, depth + 1);
+            raw ??= mapped is RefinedValue made ? made.Raw : TypeRules.TextOf(Values.Unwrap(mapped));
             if (normalizeValue && inner.Problems.Count == 0 && type.Rules.Normalize != null)
             {
                 object input = Values.Unwrap(mapped);
@@ -254,9 +257,9 @@ namespace KScript.Runtime
                 && (replaceRates || !MoneyType.HasRates(money)))
                 result = MoneyType.WithRates(money, rates);
             if (type.Factory != null && type != BaseOfChild) return MapFactory(result, type, path, field);
-            if (type.KeepsType) return new RefinedValue(type, result);
+            if (type.KeepsType) return new RefinedValue(type, result, raw);
             // A field may reference a type declared later in the same module.
-            return mapped is RefinedValue inherited ? new RefinedValue(inherited.Type, result) : result;
+            return mapped is RefinedValue inherited ? new RefinedValue(inherited.Type, result, raw) : result;
         }
 
         /// <summary>
