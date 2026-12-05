@@ -6,3 +6,8 @@ const $puzzle_input = ```text
 
 /// The order the lights go round in.
 const $route_pattern = 'roygbv'
+
+/// One entry of the puzzle: a type kept next to the input, not in types/.
+type puzzle_entry {
+  value: string
+}
