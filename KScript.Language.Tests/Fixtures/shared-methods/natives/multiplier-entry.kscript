@@ -1,0 +1,5 @@
+type MultiplierEntry with [string] {
+  pattern: /^\[\*[0-9]+\]$/
+
+  fn apply_to(display: int): int => $display * $this->slice(2, -1)->to_int()
+}

@@ -1,0 +1,5 @@
+type NumberEntry with [string] {
+  pattern: /^[0-9]+$/
+
+  fn apply_to(display: int): int => $display * 10 + $this->to_int()
+}
