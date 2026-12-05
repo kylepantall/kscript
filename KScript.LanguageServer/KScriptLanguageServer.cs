@@ -210,31 +210,50 @@ namespace KScript.LanguageServer
             return 0;
         }
 
-        /// <summary>Requests about what is on screen: once the document changes, their answer is for text that is gone.</summary>
-        private static readonly HashSet<string> ReadsTheDocument = new HashSet<string>(StringComparer.Ordinal)
+        /// <summary>
+        /// Requests about the caret: once the document changes the caret has moved, and the editor asks again from where
+        /// it is now, so an answer for the old text is dropped (ContentModified) without the work.
+        /// </summary>
+        private static readonly HashSet<string> AboutTheCaret = new HashSet<string>(StringComparer.Ordinal)
         {
             "textDocument/completion", "textDocument/hover", "textDocument/signatureHelp", "textDocument/documentHighlight",
-            "textDocument/semanticTokens/full", "textDocument/inlayHint", "textDocument/codeLens", "textDocument/codeAction",
-            "textDocument/foldingRange", "textDocument/documentSymbol", "textDocument/documentLink",
+            "textDocument/codeAction",
         };
 
         /// <summary>
+        /// Requests whose answer stays on screen until the next one replaces it: lenses, inlay hints, folds, the outline,
+        /// links and colours. The editor moves the old answer along with each edit, but takes ContentModified as an empty
+        /// answer and wipes what is shown (VS Code's client does, for all but the requests it says it asks again), so the
+        /// lines under a lens jump up and back while typing. These are only dropped for a client that says it retries them.
+        /// </summary>
+        internal static readonly HashSet<string> StaysOnScreen = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "textDocument/semanticTokens/full", "textDocument/inlayHint", "textDocument/codeLens", "textDocument/foldingRange",
+            "textDocument/documentSymbol", "textDocument/documentLink",
+        };
+
+        /// <summary>The requests the editor asks again after a ContentModified answer (general.staleRequestSupport.retryOnContentModified).</summary>
+        private HashSet<string> retriedWhenModified = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
         /// Why a request needn't be worked out, from the messages already received after it: a $/cancelRequest for it,
-        /// or an edit to its document (a request that only reads the document). Null when it should be answered.
+        /// or an edit to its document (a request that only reads the document, whose stale answer the editor drops).
+        /// Null when it should be answered.
         /// </summary>
         private (int Code, string Message)? StaleReason(string method, JsonNode id, JsonNode p) =>
-            StaleReason(method, id, p, received.Select(r => r.Message));
+            StaleReason(method, id, p, received.Select(r => r.Message), retriedWhenModified);
 
-        internal static (int Code, string Message)? StaleReason(string method, JsonNode id, JsonNode p, IEnumerable<JsonObject> later)
+        internal static (int Code, string Message)? StaleReason(string method, JsonNode id, JsonNode p, IEnumerable<JsonObject> later, ISet<string> retried)
         {
             string key = id.ToJsonString();
             string uri = p?["textDocument"]?["uri"]?.GetValue<string>();
+            bool droppable = AboutTheCaret.Contains(method) || (StaysOnScreen.Contains(method) && retried.Contains(method));
             foreach (JsonObject message in later)
             {
                 string laterMethod = message?["method"]?.GetValue<string>();
                 if (laterMethod == "$/cancelRequest" && message["params"]?["id"]?.ToJsonString() == key)
                     return (ErrorCodes.RequestCancelled, "Cancelled.");
-                if (laterMethod == "textDocument/didChange" && uri != null && ReadsTheDocument.Contains(method)
+                if (laterMethod == "textDocument/didChange" && uri != null && droppable
                     && message["params"]?["textDocument"]?["uri"]?.GetValue<string>() == uri)
                     return (ErrorCodes.ContentModified, "The document has changed since this was asked.");
             }
