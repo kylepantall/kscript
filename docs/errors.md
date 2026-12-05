@@ -383,6 +383,20 @@ echo @find('kscript').name    // warning: @find() returns Repo?
 
 Check it first, or give a default: `$repo = @find('kscript')` then `if $repo != null { echo $repo.name }`, or `echo @find('kscript')?.name ?? 'none'`. See [Values that may be null](language.md#values-that-may-be-null) for every check the editor understands.
 
+## KS5019
+
+**A script calls its own main function.** `main` runs by itself once the script's top-level code has run (see [The main function](language.md#the-main-function)), so a call to it in the top-level code runs it a second time. Remove the call; the quick fix does that.
+
+```kscript wrong KS5019
+fn main() {
+  echo 'Hello'
+}
+
+@main()    // warning: main runs by itself after this, so Hello is printed twice
+```
+
+A call inside another function, or in a `fn() => @main()` kept for later, isn't reported: it runs only when something calls that.
+
 ## Style
 
 The KS6xxx codes come in two kinds.

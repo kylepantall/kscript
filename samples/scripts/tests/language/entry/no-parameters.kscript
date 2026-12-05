@@ -1,0 +1,4 @@
+// A main with no parameters runs the same way: it just doesn't get $args.
+fn main() {
+  echo 'main ran'
+}

@@ -100,12 +100,33 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void TheEntryFunctionNamedInKscriptJsonIsNeverUnused()
+        {
+            // app.main_function names start, so start runs by itself and main is an ordinary function nothing calls.
+            var files = new MemoryFiles().Add(At("kscript.json"), "{ \"app\": { \"main_function\": \"start\" } }");
+            DocumentAnalysis a = Check("fn start() {\n  echo 'go'\n}\nfn main() {\n  echo 'hi'\n}\n", "tool.kscript", files);
+            Assert.Equal(new[] { "KS6002:main" }, Unused(a));
+
+            // Without the setting, main is the entry function.
+            DocumentAnalysis b = Check("fn start() {\n  echo 'go'\n}\nfn main() {\n  echo 'hi'\n}\n", "tool.kscript");
+            Assert.Equal(new[] { "KS6002:start" }, Unused(b));
+        }
+
+        [Fact]
+        public void ATestFileHasNoEntryFunction()
+        {
+            // kscript test runs a test file's tests, never a main in it.
+            DocumentAnalysis a = Check("fn main() {\n  echo 'hi'\n}\n", "tests/tool.test.kscript");
+            Assert.Equal(new[] { "KS6002:main" }, Unused(a));
+        }
+
+        [Fact]
         public void RemovingAFunctionTakesItsDocComment()
         {
-            const string code = "/// Says hi.\n/// @param who Someone.\nfn hello(who) {\n  echo \"Hi $who\"\n}\nfn main() => 1\necho @main()";
+            const string code = "/// Says hi.\n/// @param who Someone.\nfn hello(who) {\n  echo \"Hi $who\"\n}\nfn answer() => 1\necho @answer()";
             DocumentAnalysis a = Check(code, "test.kscript");
             Assert.Equal(new[] { "KS6002:hello" }, Unused(a));
-            Assert.Equal("fn main() => 1\necho @main()", Fix(a, Find(a, DiagnosticCodes.UnusedFunction, "hello"), "Remove"));
+            Assert.Equal("fn answer() => 1\necho @answer()", Fix(a, Find(a, DiagnosticCodes.UnusedFunction, "hello"), "Remove"));
 
             const string xml = "<kscript>\n  <!--- Doubles a number. -->\n  <fn name=\"double\" params=\"x\" value=\"$x * 2\" />\n  <echo>hi</echo>\n</kscript>";
             DocumentAnalysis b = Check(xml);

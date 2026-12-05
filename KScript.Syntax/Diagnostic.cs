@@ -195,6 +195,9 @@ namespace KScript.Syntax
         /// <summary>A field read or a method called on a value that may be null (<c>: Repo?</c>), with nothing checking it first.</summary>
         public const string MaybeNull = "KS5018";
 
+        /// <summary>A script's top-level code calls its entry function (<c>@main()</c>), which runs by itself afterwards: it would run twice.</summary>
+        public const string EntryFunctionCalled = "KS5019";
+
         /// <summary>An else or elif in a script, where an early return, continue or break reads better.</summary>
         public const string PreferEarlyExit = "KS6001";
 
