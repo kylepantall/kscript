@@ -659,6 +659,63 @@ A value is converted to the base type first, then normalized, then checked again
 
 Calling a type makes a value of it, checked the same way: `Age(42)`, `Slug(' Hello-World ')`. Every declared type works like this (`Repo($data)`, `Size('small')`), and its name is always written bare, without `$`.
 
+### Reading what the pattern captured
+
+A type with a `pattern` often needs a part of its own text: the number in `[/3]`, the unit in `12 cm`. Rather than slicing the text, put the part in brackets in the pattern and read it with `.group()` inside the type's methods. Group `1` is the first group to open, `2` the next, and `0` is the whole match:
+
+```kscript
+type DivisionEntry with [string] {
+  pattern: /^\[\/0*([1-9][0-9]*)\]$/
+
+  /// The display after pressing this button: divided by its number, rounded down.
+  fn apply_to(display: int): int => ($display / .group(1)->to_int())->floor()
+}
+
+$button = DivisionEntry('[/05]')
+echo $button->apply_to(100)  // 20, because group 1 is '5': the 0 before it is outside the brackets
+```
+
+A named group, written `(?<name>...)`, is read by its name. It still counts in the numbering, so `.group('amount')` and `.group(1)` below read the same part:
+
+```kscript
+type Measure with [string] {
+  pattern: /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/
+
+  fn amount(): int => .group('amount')->to_int()
+  fn unit(): string => .group('unit')
+}
+
+$shelf = Measure('120 cm')
+echo $shelf->amount() + 30  // 150, because .group('amount') is the text '120', read as a number
+echo $shelf->unit()          // cm
+echo $shelf->group(1)        // 120: the same group as 'amount', by its number
+```
+
+`.group()` reads the value after `normalize` has run, as that is the text the pattern was checked against. Add `raw` to read the text as it was given instead. A group that took no part in the match, or `raw` text that the pattern doesn't match, gives `null`:
+
+```kscript
+type Measure with [string] {
+  pattern: /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/
+  normalize: $value->lower()
+
+  fn unit(): string => .group('unit')
+  fn unit_as_written(): string => .group('unit', raw)
+}
+
+$shelf = Measure('120 CM')
+echo $shelf               // 120 cm, because normalize lowered it
+echo $shelf->unit()       // cm, read from the normalized text
+echo $shelf->unit_as_written()  // CM, read from the text as it was given
+```
+
+`.group()` is there on every type that has a `pattern` and methods, and on its values from outside too (`$shelf->group(1)`). A type made from another one reads its own pattern when it has one, else the nearest one it is made from, so each [variant](#variants-one-type-several-kinds) reads the groups of its own pattern. Asking for a group the pattern hasn't got is a `Value` error that lists the groups it has, and the editor reports it where you write it:
+
+```text
+.group(3) is past the last group. Measure's pattern /^(?<amount>[0-9]+) *(?<unit>cm|mm|m)$/ has 2 groups: .group(0) is the whole match, .group(1) to .group(2) the groups, and .group('amount'), .group('unit') by name.
+```
+
+In the editor, `.group(` offers the numbers and names the pattern has, and a misspelt name has a quick fix to the closest one.
+
 ### Checked conversions with `as`
 
 Use `expression as Type` when you need a typed value inside an expression. KScript evaluates the expression once, then applies the same conversion, normalization and validation as a typed assignment. A failed check raises an error at the cast.
@@ -782,8 +839,8 @@ type NumberEntry with [MicrowaveButton] {
 }
 
 type MultiplierEntry with [MicrowaveButton] {
-  pattern: /^\[\*[0-9]+\]$/
-  fn apply(total: int): int => $total * $value->trim('[*]')->to_int()
+  pattern: /^\[\*([0-9]+)\]$/
+  fn apply(total: int): int => $total * .group(1)->to_int()
 }
 
 type BackspaceEntry with [MicrowaveButton] {
@@ -837,8 +894,8 @@ type NumberEntry with [MicrowaveButton] {
 }
 
 type MultiplierEntry with [MicrowaveButton] {
-  pattern: /^\[\*[0-9]+\]$/
-  fn apply(total: int): int => $total * $value->trim('[*]')->to_int()
+  pattern: /^\[\*([0-9]+)\]$/
+  fn apply(total: int): int => $total * .group(1)->to_int()
 }
 
 type BackspaceEntry with [MicrowaveButton] {
