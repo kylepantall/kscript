@@ -26,6 +26,7 @@
 "BOWgFz3ZBJLiV2Uq2b1aMn":"Um alvo é o tipo de computador em que um programa roda. kscript compile gera o build para estes:",
 "CFbpczJbexbQCxIXJzdWEP":"Runtimes",
 "DOwV2GwhmwqRP9HAp430_q":"Um programa chamado Counter, em build/.",
+"Du0HVG9PqAkfQuEEf5x8Rp":"Uma pasta (ou projeto) sem <code>app.main</code>, mas com um <code>index.html</code>, <code>index.md</code>, <code>routes.kscript</code> ou <code>api.kscript</code>, compila para um programa que serve o site, como faz o <code>kscript serve</code>. O site tem prioridade sobre <code>main.kscript</code>, então um site com um script auxiliar ainda compila como site; nomeie o script (ou defina <code>app.main</code>) para compilar esse script. <code>index.kscript</code> é um script, não uma página, então nunca transforma uma pasta em site. Ele aceita <code>--port</code>, <code>--host</code> e <code>--env</code> e, fora isso, usa as configurações <code>serve</code> em <code>kscript.json</code>:",
 "EYNlfhtci2C8ziLtjt62fF":"<code>--to</code> escolhe o que o <code>kscript compile</code> gera. <code>exe</code>, um programa, é o padrão e a única opção até agora. Compilar o KScript para TypeScript e outras linguagens está previsto sob o mesmo comando (<code>kscript compile lib/pricing.kscript --to ts</code>); veja o <a href=\"../../guide/roadmap.html\">roteiro</a>.",
 "FMNeQChDfJ5wuYD9KJ6pRc":"<code>hello</code>, ou <code>Name.app</code> para um app de desktop",
 "G-y0EO3GL2mxPZ-QCVBoO5":"<a href=\"../guide/compile/names-icons-and-versions.html\">Nomes, ícones e versões</a>",
@@ -115,5 +116,6 @@
 "ujtfSuIFGaJx0jHYjI-6P7":"<a href=\"../../guide/compile/other-languages.html\" aria-current=\"page\">Outras linguagens</a>",
 "y34jM63ppShIGYI-0c_AcE":"<a href=\"#linux\">Linux</a>",
 "yu_LooFp9ZVRiaZdcvYGee":"Programas: kscript compile · Documentação do KScript",
-"zheTzPA1vTzuU0H7uTr7g3":"Dist/linux-x64/hello no Linux, dist/mac-arm64/hello em um Mac com Apple Silicon."
+"zheTzPA1vTzuU0H7uTr7g3":"Dist/linux-x64/hello no Linux, dist/mac-arm64/hello em um Mac com Apple Silicon.",
+"zt78WBtz1849JuQzJxc1GY":"Tudo na pasta do script (ou do projeto) entra, exceto testes (<code>*.test.kscript</code>, <code>*.test.ks.xml</code>), <code>bin</code>, <code>obj</code>, <code>dist</code>, <code>node_modules</code>, <code>.git</code>, pastas do editor e builds anteriores de <code>.app</code>. Um teste que uma página ou um script cita, para mostrá-lo como exemplo, é mantido."
 }

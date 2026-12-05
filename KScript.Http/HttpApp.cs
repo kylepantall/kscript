@@ -247,7 +247,7 @@ namespace KScript.Http
             host.Items[AuthRequest.HostKey] = ctx.Auth;
             StartupConfig?.CopyTo(host);
             // Each request has its own interpreter, but scripts are parsed once for the whole server, and again only when they change.
-            return new Interpreter(host, options: new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 200, Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, Cancellation = RequestDeadline.TokenOr(default) });
+            return new Interpreter(host, options: new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 200, Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, ShortLived = true, Cancellation = RequestDeadline.TokenOr(default) });
         }
 
         private static void RunRouteFiles(RequestContext ctx, Interpreter interpreter)
