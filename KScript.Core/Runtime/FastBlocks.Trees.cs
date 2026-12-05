@@ -1307,7 +1307,16 @@ namespace KScript.Runtime
                 code.Add(t.Leaving());
                 code.Add(Expression.Assign(walk, Expression.Call(RunExprMethod, Expression.Constant(sourceOf, typeof(object)), t.InScope, t.Slots)));
                 if (!Pure(it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root)) code.Add(Reload(lex, t));
-                code.Add(walked(walk));
+                // A list is copied here: the loop walks it as it was, whatever the body then does to it.
+                ParameterExpression copy = t.Temp(typeof(object[]), "copy");
+                code.Add(Expression.IfThenElse(Expression.TypeEqual(walk, typeof(List<object>)),
+                    Expression.Block(typeof(void),
+                        Expression.Assign(copy, Expression.Call(Expression.Convert(walk, typeof(List<object>)), ListToArray)),
+                        Expression.Assign(items, copy),
+                        Expression.Assign(keys, Expression.Constant(null, typeof(object[]))),
+                        Expression.Assign(count, Expression.ArrayLength(copy)),
+                        t.Called()),
+                    walked(walk)));
             }
 
             LabelTarget brk = Expression.Label("break"), cont = Expression.Label("continue");
