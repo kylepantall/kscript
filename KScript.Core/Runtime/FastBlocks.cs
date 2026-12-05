@@ -42,14 +42,37 @@ namespace KScript.Runtime
         /// <summary>Where a compiled statement runs: its scope, and in a region the region's slots.</summary>
         internal readonly struct Env
         {
-            public Env(Scope scope, object[] slots)
+            public Env(Scope scope, Cell[] slots)
             {
                 Scope = scope;
                 Slots = slots;
             }
 
             public readonly Scope Scope;
-            public readonly object[] Slots;
+            public readonly Cell[] Slots;
+        }
+
+        /// <summary>
+        /// One variable of a region. A plain number is kept as the number itself, in <see cref="D"/>, with
+        /// <see cref="O"/> set to <see cref="Number"/>, so a loop that only counts and adds makes no objects.
+        /// </summary>
+        internal struct Cell
+        {
+            public object O;
+            public double D;
+
+            /// <summary>The variable's value, or <see cref="Unset"/>.</summary>
+            public readonly object Value => O == Number ? Boxes.Of(D) : O;
+        }
+
+        /// <summary>In a <see cref="Cell"/>: the value is the number beside it.</summary>
+        internal static readonly object Number = new object();
+
+        private static Cell[] Frame(int slots)
+        {
+            var frame = new Cell[slots];
+            for (int i = 0; i < frame.Length; i++) frame[i].O = Unset;
+            return frame;
         }
 
         internal delegate bool? Statement(Env env, bool? chain);
@@ -122,9 +145,7 @@ namespace KScript.Runtime
 
             public override ControlSignal Run(Scope scope)
             {
-                object[] frame = new object[slots];
-                for (int i = 0; i < frame.Length; i++) frame[i] = Unset;
-                return RunStatements(statements, new Env(scope, frame));
+                return RunStatements(statements, new Env(scope, Frame(slots)));
             }
         }
 
@@ -456,16 +477,16 @@ namespace KScript.Runtime
             {
                 foreach (KeyValuePair<string, int> slot in chain[i].Slots)
                 {
-                    object value = env.Slots[slot.Value];
+                    object value = env.Slots[slot.Value].Value;
                     if (value != Unset) scope.Declare(slot.Key, value);
                 }
             }
             return scope;
         }
 
-        private static void Reset(object[] slots, int[] own)
+        private static void Reset(Cell[] slots, int[] own)
         {
-            for (int i = 0; i < own.Length; i++) slots[own[i]] = Unset;
+            for (int i = 0; i < own.Length; i++) slots[own[i]].O = Unset;
         }
 
         #endregion
@@ -747,18 +768,18 @@ namespace KScript.Runtime
 
             if (declare)
             {
-                return env => env.Slots[own] = value(env);
+                return env => env.Slots[own].O = value(env);
             }
 
             return env =>
             {
                 object v = value(env);
-                object[] slots = env.Slots;
+                Cell[] slots = env.Slots;
                 foreach (int c in candidates)
                 {
-                    object current = slots[c];
+                    object current = slots[c].Value;
                     if (current == Unset) continue;
-                    slots[c] = op == "=" ? v : Combined(current, v, binary, node, ctx);
+                    slots[c].O = op == "=" ? v : Combined(current, v, binary, node, ctx);
                     return;
                 }
                 AssignOutside(env, v, node, ctx, lex, mayDeclare, own, binary);
@@ -777,7 +798,7 @@ namespace KScript.Runtime
             Scope scope = env.Scope;
             if (mayDeclare && own >= 0 && !scope.Has(name))
             {
-                env.Slots[own] = v;
+                env.Slots[own].O = v;
                 return;
             }
             if (node.Operator == "=")
@@ -791,6 +812,17 @@ namespace KScript.Runtime
                 if (scope.TryAssignPlain(name, combined)) return;
             }
             it.AssignValue(node, v, Materialize(env, lex), ctx, false);
+        }
+
+        /// <summary>
+        /// x = v when no block of the region holds x. True when x is new and belongs to this block, which the caller
+        /// then sets; otherwise the scope's variable is set here.
+        /// </summary>
+        private bool AssignOutsideOrDeclare(Env env, object v, AssignmentNode node, EvalContext ctx, Lex lex, bool mayDeclare, string binary)
+        {
+            if (mayDeclare && !env.Scope.Has(node.Name)) return true;
+            AssignOutside(env, v, node, ctx, lex, false, -1, binary);
+            return false;
         }
 
         private static ExprNode Root(ExprNode node)
@@ -875,20 +907,20 @@ namespace KScript.Runtime
                 object v = value(env);
                 if (declare && own >= 0)
                 {
-                    env.Slots[own] = v;
+                    env.Slots[own].O = v;
                     return null;
                 }
                 // In a region, a variable of one of its blocks.
                 foreach (int c in candidates)
                 {
-                    object held = env.Slots[c];
+                    object held = env.Slots[c].Value;
                     if (held == Unset) continue;
                     if (update)
                     {
                         v = binary != null && held is double hx && v is double hy && Interpreter.PlainNumbers(binary, hx, hy) is object p
                             ? p : interpreter.Combine(held, op, v);
                     }
-                    env.Slots[c] = v;
+                    env.Slots[c].O = v;
                     return null;
                 }
                 Scope scope = env.Scope;
@@ -1028,29 +1060,29 @@ namespace KScript.Runtime
                 // The names, what to loop over and its items, with the interpreter's errors.
                 var run = new ElementRun(interpreter, module, e, def, Materialize(env, lex), chain);
                 (IReadOnlyList<object> items, object[] keys, int count) = CorePackage.ForItems(run, () => source(env));
-                object[] slots = env.Slots;
+                Cell[] slots = env.Slots;
                 for (int i = 0; i < items.Count; i++)
                 {
                     Reset(slots, own);
                     if (count == 2)
                     {
-                        slots[first] = keys != null ? keys[i] : Boxes.Of((double)i);
-                        slots[second] = items[i];
+                        slots[first].O = keys != null ? keys[i] : Boxes.Of((double)i);
+                        slots[second].O = items[i];
                     }
                     else
                     {
-                        slots[first] = items[i];
+                        slots[first].O = items[i];
                     }
-                    if (atSlot >= 0) slots[atSlot] = Boxes.Of((double)i);
+                    if (atSlot >= 0) slots[atSlot].O = Boxes.Of((double)i);
                     if (itemSlot >= 0)
                     {
-                        object outer = outerItems.Select(c => slots[c]).FirstOrDefault(o => o != Unset);
+                        object outer = outerItems.Select(c => slots[c].Value).FirstOrDefault(o => o != Unset);
                         if (outer == null) env.Scope.TryGet(DotMembers.LoopItemVariable, out outer);
-                        slots[itemSlot] = new DotMembers.LoopItem(items[i], outer as DotMembers.LoopItem);
+                        slots[itemSlot].O = new DotMembers.LoopItem(items[i], outer as DotMembers.LoopItem);
                     }
                     if (loopSlot >= 0)
                     {
-                        slots[loopSlot] = new Dictionary<string, object>
+                        slots[loopSlot].O = new Dictionary<string, object>
                         {
                             ["index"] = (double)i,
                             ["first"] = i == 0,
@@ -1151,6 +1183,14 @@ namespace KScript.Runtime
             return wrapped;
         }
 
+        /// <summary>A variable no block of the region holds: the scope's, else the interpreter's answer (a type's name, an error).</summary>
+        private Expr OuterVariable(VariableNode v, EvalContext ctx, Lex lex)
+        {
+            Interpreter interpreter = it;
+            string name = v.Name;
+            return env => env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
+        }
+
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -1158,7 +1198,7 @@ namespace KScript.Runtime
             if (lex == null)
                 return env => env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : interpreter.Evaluate(v, env.Scope, ctx);
             int[] candidates = lex.Candidates(name);
-            Expr outer = env => env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
+            Expr outer = OuterVariable(v, ctx, lex);
             switch (candidates.Length)
             {
                 case 0:
@@ -1166,14 +1206,14 @@ namespace KScript.Runtime
                 case 1:
                 {
                     int c = candidates[0];
-                    return env => env.Slots[c] is var value && value != Unset ? value : outer(env);
+                    return env => env.Slots[c].Value is var value && value != Unset ? value : outer(env);
                 }
                 default:
                     return env =>
                     {
                         foreach (int c in candidates)
                         {
-                            object value = env.Slots[c];
+                            object value = env.Slots[c].Value;
                             if (value != Unset) return value;
                         }
                         return outer(env);

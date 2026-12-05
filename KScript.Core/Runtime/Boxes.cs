@@ -9,8 +9,8 @@ namespace KScript.Runtime
         public static readonly object True = true;
         public static readonly object False = false;
 
-        private const int Low = -256, High = 4096;
-        private static readonly object[] Numbers = MakeNumbers();
+        internal const int Low = -256, High = 4096;
+        internal static readonly object[] Numbers = MakeNumbers();
 
         private static object[] MakeNumbers()
         {
