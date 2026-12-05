@@ -1,8 +1,8 @@
 /// [/3] divides the display, rounding down. Its rule divides by the number too,
 /// so [/0] is a broken button, not another kind.
 type DivisionEntry with [MicrowaveButton] {
-  pattern: /^\[\/[0-9]+\]$/
+  pattern: /^\[\/([0-9]+)\]$/
   validate: 60 ~/ $value->trim('[/]')->to_int() >= 0, 'needs a divisor'
 
-  fn apply(total: int): int => $total ~/ $value->trim('[/]')->to_int()
+  fn apply(total: int): int => $total ~/ .group(1)->to_int()
 }
