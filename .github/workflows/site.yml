@@ -74,6 +74,11 @@ jobs:
           docker run -d --name kscript-web --network kscript --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges:true --memory 256m -e KSCRIPT_ENV=production -e HOME=/tmp -e KSCRIPT_JIT=0 \
             -e KSCRIPT_STORAGE_ROOT=/tmp/storage -e KSCRIPT_PROJECT_DATA_ROOT=/tmp/project kscript-web:check
+          # Two versions of stand-in docs, one of them with a French copy, for the checks of /docs/ below.
+          for page in 1.0.0/index.html 1.0.0/404.html 1.0.0/guide/web.html 1.0.0/fr/index.html 1.0.0/fr/404.html 1.0.0/fr/guide/web.html 0.9.0/index.html 0.9.0/404.html; do
+            mkdir -p "docs-check/$(dirname "$page")" && echo "<!doctype html><title>$page</title>" > "docs-check/$page"
+          done
+          ln -s 1.0.0 docs-check/latest
           docker run -d --name kscript-site --network kscript -p 8080:8080 -v "$PWD/docs-check:/usr/share/nginx/html/docs:ro" kscript-site:check
           for path in / /download /releases /assets/site.css /assets/docs-theme.css /healthz; do
             curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080$path"
