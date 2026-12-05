@@ -55,7 +55,11 @@ case "${1:-}" in
     v=/opt/$APP/$([ "$1" = docs ] && echo docs || echo v)
     sync_files
     on "rm -rf $v/.incoming-$version && install -d -m 755 $v/.incoming-$version" < /dev/null
-    scp -q -r "${opts[@]}" "$dist"/. "$user@$DROPLET_HOST:$v/.incoming-$version/"
+    # One tar stream over one connection: scp -r pays a round trip per file, and
+    # the docs in every language are thousands of files (47 minutes for 0.59.0).
+    # Text compresses well; a release's files are already compressed.
+    z=$([ "$1" = docs ] && echo z || true)
+    tar -C "$dist" -c${z}f - . | on "tar -x${z}f - --no-same-owner -C $v/.incoming-$version"
     on "set -e; cd $v; find .incoming-$version -type d -exec chmod 755 {} +; find .incoming-$version -type f -exec chmod 644 {} +
       rm -rf $version; mv .incoming-$version $version
       /opt/$APP/deploy.sh index" < /dev/null
