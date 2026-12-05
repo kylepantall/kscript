@@ -565,12 +565,37 @@ namespace KScript.Docs.Translation
 
         // On an English page: a visitor who chose another language on an Orimovo site (the orimovo_lang cookie, or
         // ?lang= in the address) is taken to this page in that language. Picking English from the menu remembers
-        // English, so they can stay.
+        // English, so they can stay. A web server shows 404.html at the address of whatever page is missing, where
+        // "fr/404.html" would be one more missing page (and so on, a folder deeper each time), so the not-found
+        // page only moves when it is read at its own address.
         private string LanguageScript(string file)
         {
             int depth = file.Split('/').Length - 1;
             string codes = "{" + string.Join(",", Languages.Select(l => $"{JsJson.Quote(l.Split('-')[0].ToLowerInvariant())}:{JsJson.Quote(l)}")) + "}";
-            return $"<script>(function(){{var c={codes},q=new URLSearchParams(location.search).get('lang'),m=document.cookie.match(/(?:^|; )orimovo_lang=([^;]*)/),w=(q||(m&&decodeURIComponent(m[1]))||'').split('-')[0].toLowerCase(),l=c[w];if(l)location.replace('{Repeat("../", depth)}'+l+'/{file}'+location.hash);}})();</script>";
+            string here = file == NotFoundFile ? "if(!/\\/404(\\.html)?$/.test(location.pathname))return;" : string.Empty;
+            return $"<script>(function(){{{here}var c={codes},q=new URLSearchParams(location.search).get('lang'),m=document.cookie.match(/(?:^|; )orimovo_lang=([^;]*)/),w=(q||(m&&decodeURIComponent(m[1]))||'').split('-')[0].toLowerCase(),l=c[w];if(l)location.replace('{Repeat("../", depth)}'+l+'/{file}'+location.hash);}})();</script>";
+        }
+
+        private const string NotFoundFile = "404.html";
+
+        // The version picker (docs.js) reads the page's place in the docs from data-root, which in a language's
+        // copy is that language's folder: from /docs/0.60.0/fr/guide/web it would go to /docs/0.60.0/fr/0.59.0/guide/web.
+        // The copies are written with whichever docs.js their release had, so this script takes the picker over on
+        // every page instead: the same page in the chosen version and this language, or else that version's home in
+        // this language, the page in English, or the version's home. It asks the server which of them exists first.
+        private static string VersionScript(string file, string lang)
+        {
+            int depth = file.Split('/').Length - 1;
+            string top = Repeat("../", depth + (lang == "en" ? 0 : 1));
+            string folder = lang == "en" ? string.Empty : lang + "/";
+            return "<script>document.addEventListener('change',function(e){var p=e.target;if(!p||p.id!=='version-picker')return;e.stopImmediatePropagation();"
+                + $"var top=new URL({JsJson.Quote(top == string.Empty ? "./" : top)},location.href),lang={JsJson.Quote(folder)},"
+                + "name=top.pathname.split('/').slice(-2)[0],all=/^(latest|[0-9][0-9A-Za-z.-]*)$/.test(name)?new URL('../',top):top,"
+                + "at=location.href.split(/[?#]/)[0],here=top.href+lang,page=at.indexOf(here)===0?at.slice(here.length):'',"
+                + "to=new URL(encodeURIComponent(p.value)+'/',all).href,tries=[to+lang+page,to+lang,to+page,to].filter(function(u,i,a){return a.indexOf(u)===i;});"
+                + "(function next(i){if(i>=tries.length-1||!window.fetch){location.href=tries[Math.min(i,tries.length-1)];return;}"
+                + "fetch(tries[i],{method:'HEAD'}).then(function(r){if(r.ok)location.href=tries[i]+(i?'':location.hash);else next(i+1);},function(){location.href=tries[i];});})(0);"
+                + "},true);</script>";
         }
 
         private const string Remember = "<script>document.addEventListener('click',function(e){var m=document.querySelector('.lang-menu');if(m&&m.open&&!m.contains(e.target))m.open=false;var a=e.target.closest&&e.target.closest('.lang-menu a[data-lang]');if(!a)return;var s=/(^|\\.)orimovo\\.co\\.uk$/.test(location.hostname)?'; domain=orimovo.co.uk':'';document.cookie='orimovo_lang='+a.dataset.lang.split('-')[0].toLowerCase()+'; path=/; max-age=31536000; SameSite=Lax'+s+(location.protocol==='https:'?'; Secure':'');});</script>";
@@ -580,7 +605,7 @@ namespace KScript.Docs.Translation
             if (root.Find(".lang-menu") != null) return;
             root.Find("header")?.Insert(false, LanguageMenu(file, lang));
             if (lang == "en") root.Find("head")?.Insert(true, LanguageScript(file));
-            root.Find("body")?.Insert(false, Remember);
+            root.Find("body")?.Insert(false, Remember + VersionScript(file, lang));
         }
     }
 }
