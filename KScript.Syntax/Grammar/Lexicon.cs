@@ -333,8 +333,11 @@ namespace KScript.Syntax.Grammar
         /// <summary>Rules every type can have, as attributes of a type or field and as type arguments: <c>string(min: 3)</c>.</summary>
         public static IReadOnlyList<string> TypeRuleAttributes { get; } = new[] { "min", "max", "pattern", "one_of", "not" };
 
-        /// <summary>Rules a type body gives as code: <c>validate: ...</c>, <c>normalize: ...</c>, <c>parse: ...</c>.</summary>
-        public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "parse" };
+        /// <summary>
+        /// Rules a type body gives as code: <c>validate: ...</c>, <c>normalize: ...</c>, <c>parse: ...</c>, and
+        /// <c>value: ...</c>, what a value of a type made from one other type reads as once its rules have passed.
+        /// </summary>
+        public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "value", "parse" };
 
         /// <summary>
         /// Rules only a type's own declaration has, never a type argument: <c>variants: [NumberEntry, MultiplierEntry]</c>

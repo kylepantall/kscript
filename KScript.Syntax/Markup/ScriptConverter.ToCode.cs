@@ -515,10 +515,10 @@ namespace KScript.Syntax.Markup
                                     string message = check.GetAttributeValue("message");
                                     Line(indent + 1, "validate: " + Reindent(check.GetAttributeValue("test").Trim(), Pad(indent + 1)) + (message != null ? ", " + Quote(message) : string.Empty));
                                 }
-                                else if (node is MarkupElement normalize && normalize.Name == "normalize")
+                                else if (node is MarkupElement normalize && normalize.Name is "normalize" or "value")
                                 {
                                     WriteDoc(normalize, indent + 1);
-                                    Line(indent + 1, "normalize: " + Reindent(normalize.GetAttributeValue("value").Trim(), Pad(indent + 1)));
+                                    Line(indent + 1, normalize.Name + ": " + Reindent(normalize.GetAttributeValue("value").Trim(), Pad(indent + 1)));
                                 }
                                 else if (node is MarkupElement { Name: "fn" } method)
                                 {
@@ -738,7 +738,7 @@ namespace KScript.Syntax.Markup
                 return lines;
             }
 
-            /// <summary>What the body of a .kscript type can hold: fields, validate and normalize rules, fn methods, comments.</summary>
+            /// <summary>What the body of a .kscript type can hold: fields, validate, normalize and value rules, fn methods, comments.</summary>
             private static bool IsTypeLine(MarkupNode node)
             {
                 if (node is MarkupElement { Name: "catch" } || IsFieldLine(node))
@@ -763,7 +763,7 @@ namespace KScript.Syntax.Markup
                 {
                     "validate" => e.Attributes.All(a => a.Name is "test" or "message") && e.GetAttribute("test")?.Value != null
                         && (e.GetAttributeValue("message") is not string m || !m.Contains('\n')),
-                    "normalize" => e.Attributes.All(a => a.Name == "value") && e.GetAttribute("value")?.Value != null,
+                    "normalize" or "value" => e.Attributes.All(a => a.Name == "value") && e.GetAttribute("value")?.Value != null,
                     "fn" => true,
                     _ => false,
                 };

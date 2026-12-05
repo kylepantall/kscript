@@ -1,0 +1,61 @@
+// value: gives what a value of a type reads as wherever it is used, worked out
+// once normalize: and the rules have passed.
+
+import "types/multiplier-entry.kscript"
+import "types/big-multiplier.kscript"
+import "types/shouted.kscript"
+
+fn add_hundred(entry: MultiplierEntry): int => $entry + 100
+
+describe(name: 'Computed values on types') {
+  test(name: 'a value reads as what value: gives, after normalize: and the pattern') {
+    $entry = MultiplierEntry(' X11 ')
+    expect($entry, same: 11)
+    expect($entry + 1, same: 12)
+    expect("{$entry}", same: '11')
+  }
+
+  test(name: 'methods see the result as $value, and .group() still reads the checked text') {
+    $entry = MultiplierEntry('x11')
+    expect($entry->doubled(), same: 22)
+    expect($entry->label(), same: 'times 11')
+    expect($entry->group(0), same: 'x11')
+  }
+
+  test(name: 'the result has the methods of its own type') {
+    expect(MultiplierEntry('x4')->is_even(), same: true)
+    expect(MultiplierEntry('x4')->increment(), same: 5)
+  }
+
+  test(name: 'a typed parameter takes the text, or a value that already has the type') {
+    expect(@add_hundred('x5'), same: 105)
+    expect(@add_hundred(MultiplierEntry('x6')), same: 106)
+  }
+
+  test(name: 'typed variables and as work it out too') {
+    $typed: MultiplierEntry = 'x3'
+    expect($typed * 2, same: 6)
+    expect(('x4' as MultiplierEntry) + 1, same: 5)
+  }
+
+  test(name: 'a type made from one with value: reads as its result, and its rules check the text') {
+    expect(BigMultiplier('x12') + 0, same: 12)
+    expect(BigMultiplier('x12')->is_a(MultiplierEntry), same: true)
+  }
+
+  test(name: 'the rules still check the text, so a result never stands in for it') {
+    $small = 'x2'
+    $wrong = 'y2'
+    expect(BigMultiplier($small), throws: Shape)
+    expect(MultiplierEntry($wrong), throws: Shape)
+  }
+
+  test(name: 'value: fn(text) => ... is given the checked text') {
+    expect(Shouted('hey'), same: 'HEY!')
+  }
+
+  test(name: 'lists of values read as their results') {
+    $entries = ['x1', 'x2', 'x3']->map(fn(text) => MultiplierEntry($text))
+    expect($entries->sum(), same: 6)
+  }
+}

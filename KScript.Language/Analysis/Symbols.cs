@@ -43,7 +43,7 @@ namespace KScript.Language.Analysis
 
         public bool IsFrozen => Fields.IsReadOnly;
 
-        public string Type { get; }
+        public string Type { get; private set; }
 
         /// <summary>For records made by a &lt;type&gt;, and for the type itself: the type's name, shown instead of its fields.</summary>
         public string Name { get; init; }
@@ -55,7 +55,9 @@ namespace KScript.Language.Analysis
         /// The type as the source writes it when that says more than <see cref="Type"/>: <c>int</c> or <c>float</c> for
         /// a number, an enum's name (<c>Status</c>) for its text. Shown by <see cref="Display"/> in place of the type.
         /// </summary>
-        public string Spelling { get; init; }
+        public string Spelling { get => spelling; init => spelling = value; }
+
+        private string spelling;
 
         /// <summary>The enum this text is a member of (<c>status: Status</c>), or null.</summary>
         public Symbol Enum { get; init; }
@@ -64,7 +66,9 @@ namespace KScript.Language.Analysis
         /// True when the type was written (<c>person: int</c>, <c>type="string"</c>), so the value is held to it: a
         /// declared number has no string methods, though a number that merely came from somewhere may be text.
         /// </summary>
-        public bool Declared { get; init; }
+        public bool Declared { get => declared; init => declared = value; }
+
+        private bool declared;
 
         /// <summary>Text known not to hold a number (<c>'abc'</c>), so it has no number methods, as at run time.</summary>
         public bool NotNumber { get; init; }
@@ -104,6 +108,27 @@ namespace KScript.Language.Analysis
 
         /// <summary>The raw value exposed as $value when a refinement method runs.</summary>
         internal TypeShape RefinementBase { get; init; }
+
+        /// <summary>
+        /// For a value of a type made from one other type with a <c>value:</c> rule (its own or a base's): what its rules
+        /// check, the base type's value (text, say), while the shape itself is what the value reads as (a number). Null
+        /// for values that read as themselves.
+        /// </summary>
+        internal TypeShape CheckedShape { get; private set; }
+
+        /// <summary>
+        /// Makes this refined value's shape read as <paramref name="computed"/>, what its type's <c>value:</c> rule gives:
+        /// its type, items and spelling become the result's, and its rules go on checking <see cref="CheckedShape"/>.
+        /// </summary>
+        internal void ReadAs(TypeShape computed, TypeShape checkedShape)
+        {
+            if (IsFrozen) throw new InvalidOperationException("TypeShape.Unknown is shared and can't be changed.");
+            CheckedShape = checkedShape;
+            Type = computed?.Type ?? KType.Any;
+            spelling = computed?.Spelling;
+            declared = computed?.Type is not (null or KType.Any);
+            element = computed?.Element;
+        }
 
         /// <summary>The type's directly declared pattern when a bare word can denote an instance.</summary>
         internal KScript.Runtime.RegexValue LiteralPattern { get; init; }
