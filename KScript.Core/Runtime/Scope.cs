@@ -70,11 +70,57 @@ namespace KScript.Runtime
 
         public bool Has(string name) => TryGet(name, out _);
 
+        /// <summary>Where <see cref="SeeFunction"/> found a script function: how many scopes up, in which set, as it was then.</summary>
+        internal sealed record FunctionSeen(int Depth, ScopeVariables Vars, long Version, UserFunction Function);
+
+        /// <summary>
+        /// The script function <c>TryGet(name, out value, includeMethods: true)</c> finds from here, when that is still
+        /// the one <paramref name="seen"/> found: no scope on the way has the name or a normalizer, and the one it was
+        /// found in hasn't set the name since. Null when that can't be told this way.
+        /// </summary>
+        internal UserFunction SeenFunction(string name, FunctionSeen seen)
+        {
+            Scope s = this;
+            for (int i = 0; i < seen.Depth; i++)
+            {
+                if (s.Normalizing.HasValue || s.vars.ContainsKey(name)) return null;
+                s = s.Parent;
+                if (s == null) return null;
+            }
+            // A set belongs to one scope, whose normalizer never changes; it had none when it was seen.
+            return ReferenceEquals(s.vars, seen.Vars) && s.vars.Version == seen.Version ? seen.Function : null;
+        }
+
+        /// <summary>
+        /// Where <c>TryGet(name, out value, includeMethods: true)</c> finds the name, when it finds a script function
+        /// with no normalizer on the way; else null.
+        /// </summary>
+        internal FunctionSeen SeeFunction(string name)
+        {
+            int depth = 0;
+            for (Scope s = this; s != null; s = s.Parent, depth++)
+            {
+                if (s.Normalizing.HasValue) return null;
+                // Read before the value, so a change made in between is one SeenFunction notices.
+                long version = s.vars.Version;
+                if (s.vars.TryGetValue(name, out object value)) return value is UserFunction fn ? new FunctionSeen(depth, s.vars, version, fn) : null;
+            }
+            return null;
+        }
+
         /// <summary>True if the variable is declared in this scope itself (not a parent).</summary>
         public bool HasOwn(string name)
         {
             return vars.ContainsKey(name);
         }
+
+        /// <summary>
+        /// The variable, when this scope itself holds it as a plain value (not a record's field): what
+        /// <see cref="TryGet(string, out object)"/> would give. <paramref name="hint"/> is where to look first (see
+        /// <see cref="ScopeVariables.TryGetValueAt"/>).
+        /// </summary>
+        internal bool TryGetOwnPlain(string name, ref int hint, out object value) =>
+            vars.TryGetValueAt(name, ref hint, out value) && value is not FieldBinding;
 
         /// <summary>True if this scope itself holds the variable as a plain value, not as a record's field.</summary>
         internal bool HasOwnPlain(string name) => vars.TryGetValue(name, out object value) && value is not FieldBinding;

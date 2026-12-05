@@ -60,6 +60,7 @@ namespace KScript.Runtime
         private static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
         private static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
         private static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
+        private static readonly MethodInfo ReadOwnMethod = typeof(FastBlocks).GetMethod(nameof(ReadOwn), Any);
         private static readonly MethodInfo OuterOwnMethod = typeof(FastBlocks).GetMethod(nameof(OuterOwn), Any);
         private static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
         private static readonly MethodInfo ItemMethod = typeof(IReadOnlyList<object>).GetProperty("Item").GetMethod;
@@ -465,6 +466,20 @@ namespace KScript.Runtime
         }
 
         private static bool OuterHas(Env env, string name) => env.Scope.Has(name);
+
+        /// <summary>Where a variable of the scope outside was found among that scope's own, last time.</summary>
+        private sealed class ReadHint
+        {
+            public int At;
+        }
+
+        /// <summary>
+        /// A variable of the scope the region started in, when that scope holds it itself as a plain value that
+        /// OuterVariable's read would give as it is (a function's parameters): the scope's own variable is the one
+        /// TryGet finds first. False when the read has to be made.
+        /// </summary>
+        private static bool ReadOwn(Env env, string name, ReadHint hint, out object value) =>
+            env.Scope.TryGetOwnPlain(name, ref hint.At, out value) && (value is double || value is not IDeclaredType);
 
         private static bool OuterOwn(Env env, string name) => env.Scope.HasOwnPlain(name);
 
@@ -1536,7 +1551,7 @@ namespace KScript.Runtime
             code.Add(t.Leaving());
             code.Add(Expression.Assign(o, Expression.Call(Expression.Constant(this), CallCommandMethod, t.Env, args,
                 Expression.Constant(command), Expression.Constant(ctx), Expression.Constant(new CallSite(command, command.Arguments, ctx)),
-                Expression.Constant(command.Name.Contains('.')))));
+                Expression.Constant(command.Name.Contains('.') ? null : new CallCache(), typeof(CallCache)))));
             // The callee may run a closure that changes the region's variables, as Fallback allows for.
             code.Add(Reload(lex, t));
             code.Add(t.Called());
@@ -1586,12 +1601,27 @@ namespace KScript.Runtime
         // Made here rather than with Expression.NewArrayBounds, which native AOT refuses.
         private static object[] NewArgs(int n) => new object[n];
 
-        private object CallCommand(Env env, object[] args, CommandCallNode command, EvalContext ctx, CallSite site, bool dotted)
+        /// <summary>Where an undotted call's script function was last found (see <see cref="Scope.SeenFunction"/>).</summary>
+        private sealed class CallCache
+        {
+            public Scope.FunctionSeen Seen;
+        }
+
+        /// <summary>A call TreeCommand made; <paramref name="cache"/> is null for a dotted name.</summary>
+        private object CallCommand(Env env, object[] args, CommandCallNode command, EvalContext ctx, CallSite site, CallCache cache)
         {
             try
             {
                 string name = command.Name;
-                object target = dotted ? it.ResolveCallable(name, env.Scope, ctx, command) : it.ResolveUndotted(name, env.Scope, ctx, command);
+                object target;
+                if (cache == null) target = it.ResolveCallable(name, env.Scope, ctx, command);
+                // The same function ResolveUndotted would find first, without looking it up by name again.
+                else if (cache.Seen is { } seen && env.Scope.SeenFunction(name, seen) is UserFunction known) target = known;
+                else
+                {
+                    target = it.ResolveUndotted(name, env.Scope, ctx, command);
+                    if (target is UserFunction && env.Scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
+                }
                 return it.CallResolvedPlain(target, name, args, env.Scope, ctx, command, site);
             }
             catch (Exception ex) when (NeedsPlace(ex))
@@ -1635,9 +1665,13 @@ namespace KScript.Runtime
             Expr read = OuterVariable(v, ctx, lex);
             Expression outside = Expression.IfThen(Expression.NotEqual(outer.Seen, t.Calls),
                 Expression.Block(typeof(void),
-                    t.Leaving(),
-                    Expression.Assign(outer.O, Expression.Invoke(Expression.Constant(read), t.Env)),
-                    t.Back(),
+                    // Found among the scope's own plain variables, it is what the read gives, with no step counted.
+                    Expression.IfThenElse(Expression.Call(ReadOwnMethod, t.Env, Expression.Constant(name), Expression.Constant(new ReadHint()), outer.O),
+                        Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(0)), Expression.Assign(outer.Own, Expression.Constant(1))),
+                        Expression.Block(typeof(void),
+                            t.Leaving(),
+                            Expression.Assign(outer.O, Expression.Invoke(Expression.Constant(read), t.Env)),
+                            t.Back())),
                     Unboxed(outer.O, outer.D),
                     Expression.IfThen(Expression.Equal(outer.Own, Expression.Constant(0)),
                         Expression.Assign(outer.Own, Expression.Condition(Expression.Call(OuterOwnMethod, t.Env, Expression.Constant(name)),

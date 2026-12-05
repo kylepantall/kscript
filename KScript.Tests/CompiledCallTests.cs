@@ -11,13 +11,13 @@ namespace KScript.Tests;
 /// </summary>
 public class CompiledCallTests
 {
-    private static (string Output, string Error) Run(string code, Compilation compile, long? maxSteps)
+    private static (string Output, string Error) Run(string code, Compilation compile, long? maxSteps, string dir = null)
     {
         var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
         var options = new InterpreterOptions { Timeout = TimeSpan.FromSeconds(20), Compile = compile, MaxSteps = maxSteps };
         try
         {
-            new Interpreter(KScriptHost.ForText(output, ""), options: options).RunText(code, Path.Combine(Path.GetTempPath(), "calls.kscript"));
+            new Interpreter(KScriptHost.ForText(output, ""), options: options).RunText(code, Path.Combine(dir ?? Path.GetTempPath(), "calls.kscript"));
             return (output.ToString(), null);
         }
         catch (KScriptException e)
@@ -27,11 +27,18 @@ public class CompiledCallTests
     }
 
     private static void Expect(string code, string output, string error = null, long? maxSteps = null,
-        (string Output, string Error)? interpreted = null)
+        (string Output, string Error)? interpreted = null, string dir = null)
     {
-        Assert.Equal(interpreted ?? (output, error), Run(code, Compilation.Off, maxSteps));
+        Assert.Equal(interpreted ?? (output, error), Run(code, Compilation.Off, maxSteps, dir));
         foreach (var mode in new[] { Compilation.Scopes, Compilation.Regions, Compilation.Full })
-            Assert.Equal((output, error), Run(code, mode, maxSteps));
+            Assert.Equal((output, error), Run(code, mode, maxSteps, dir));
+    }
+
+    /// <summary>As <see cref="Expect"/>, with whatever the interpreter gives as the expected result.</summary>
+    private static void SameAsInterpreted(string code, long? maxSteps = null, string dir = null)
+    {
+        var interpreted = Run(code, Compilation.Off, maxSteps, dir);
+        Expect(code, interpreted.Output, interpreted.Error, maxSteps, dir: dir);
     }
 
     [Fact]
@@ -443,5 +450,226 @@ public class CompiledCallTests
                 }
             }
             """, "2\n5\nthree\n");
+    }
+
+    // A function called often enough from compiled code runs its compiled body straight from the call: the
+    // values are still checked and converted as the parameters' types say, and a wrong one is still refused.
+    [Fact]
+    public void CompiledCalleesCalledOftenCheckTheirArguments()
+    {
+        SameAsInterpreted("""
+            fn add(a: number, b: int, c: string) { return $a + $b + $c->count() }
+            fn run(bad) {
+                $t = 0
+                for i in 0..300 {
+                    $t += @add($i, 2.7, 'xy')
+                    if $i == 250 { $t += @add($i, 1, $bad) }
+                }
+                return $t
+            }
+            echo @run('z')
+            echo @run(5)
+            """);
+    }
+
+    // Parameters are read from the call's scope as before: set in the body, read after a call, read many times.
+    [Fact]
+    public void ParametersReadAndSetInCompiledCallees()
+    {
+        Expect("""
+            fn id(v) { return $v }
+            fn f(a: number, b: number, c, d: list, e: map, g: number, h: number) {
+                $a = $a + 1
+                $x = @id($b) + $a + $b + $a
+                if $c != null { $x += $c->count() }
+                $d[0] = $d[0] + $g
+                return $x + $e.k + $h + $d[0]
+            }
+            fn run() {
+                $t = 0
+                $l = [0]
+                for i in 0..200 { $t += @f($i, 2, $i % 2 == 0 ? 'abc' : null, $l, { k: $i }, 1, -1) }
+                return "{$t} {$l[0]}"
+            }
+            echo @run()
+            """, "81100 200\n");
+    }
+
+    // A deep recursion of a compiled function hits the same limit at the same place.
+    [Fact]
+    public void RecursionLimitInCompiledCallees()
+    {
+        Expect("""
+            fn down(n: number, acc: number) {
+                if $n == 0 { return $acc }
+                return @down($n - 1, $acc + 1)
+            }
+            echo @down(500, 0)
+            echo @down(2000, 0)
+            """, "500\n", "Limit: Too much recursion: more than 1000 function calls inside each other. @3:12");
+    }
+
+    // A call remembers where it found its function only while nothing could have changed what the name means.
+    [Fact]
+    public void FunctionsFoundAgainWhenTheNameChanges()
+    {
+        Expect("""
+            fn f(x) { return $x + 1 }
+            fn g(x) { return $x * 2 }
+            fn use(n) {
+                $t = 0
+                for i in 0..$n { $t += @f($i) }
+                return $t
+            }
+            echo @use(100)
+            $f = @g
+            echo @use(100)
+            $f = fn(x) => 0
+            echo @use(100)
+            fn shadow(f) {
+                $t = 0
+                for i in 0..100 { $t += @f($i) }
+                return $t
+            }
+            echo @shadow(@g)
+            fn local() {
+                fn f(x) { return 3 }
+                $t = 0
+                for i in 0..100 { $t += @f($i) }
+                return $t
+            }
+            echo @local()
+            echo @use(100)
+            $f = 5
+            echo @use(100)
+            """, "5050\n9900\n0\n9900\n300\n0\n", "Name: Unknown command @f(). Did you mean @t? @5:28");
+    }
+
+    // A function made anew by each call of its maker keeps its own closure, however often it is called.
+    [Fact]
+    public void FunctionsDeclaredInsideCalledOften()
+    {
+        Expect("""
+            fn maker(k) {
+                fn inner(x: number) { return $x + $k }
+                $t = 0
+                for i in 0..100 { $t += @inner($i) }
+                return $t
+            }
+            $out = []
+            for k in 0..3 { $out = $out->push(@maker($k * 1000)) }
+            echo $out
+            """, "4950, 104950, 204950\n");
+    }
+
+    // What the straight path doesn't take: return types, catches, value bodies, defaults, names and leftover
+    // arguments go the usual way however often they are called.
+    [Fact]
+    public void FunctionsTheStraightPathLeavesAlone()
+    {
+        SameAsInterpreted("""
+            fn typed(x: number): string { return $x > 150 ? $x : 'n' }
+            fn caught(l) {
+                return $l[5] * 2
+            } catch err {
+                return 1
+            }
+            fn value(x) => $x * 2
+            fn some(a, b = 3) { return $a + $b }
+            fn run() {
+                $t = 0
+                for i in 0..200 {
+                    $t += @caught([1]) + @value($i) + @some($i) + @some(b: 1, a: $i) + @some($i, 2)
+                    $s = @typed($i)
+                }
+                return $t
+            }
+            echo @run()
+            """);
+        SameAsInterpreted("""
+            fn two(a, b) { return $a }
+            fn run() {
+                $t = 0
+                for i in 0..200 { $t += @two($i, 1) }
+                for i in 0..200 { $t += @two($i) }
+                return $t
+            }
+            echo @run()
+            """);
+    }
+
+    // Breaks, continues and returns inside a compiled callee behave as before.
+    [Fact]
+    public void SignalsFromCompiledCallees()
+    {
+        SameAsInterpreted("""
+            fn first(l: list, want: number) {
+                for x in $l {
+                    if $x == $want { return $x * 10 }
+                    if $x < 0 { continue }
+                }
+                return null
+            }
+            fn stray(n: number) {
+                if $n > 150 { break }
+                return $n
+            }
+            fn run() {
+                $t = 0
+                for i in 0..200 {
+                    $t += @first([1, -2, 3], 3)
+                    $t += @stray($i)
+                }
+                return $t
+            }
+            echo @run()
+            """);
+    }
+
+    // The step limit stops a run of compiled calls at the same step.
+    [Fact]
+    public void StepLimitAcrossManyCompiledCalls()
+    {
+        Expect("""
+            fn step(n: number) {
+                $m = $n + 1
+                return $m
+            }
+            fn run() {
+                $t = 0
+                for k in 0..100000 {
+                    $t = @step($t)
+                    if $t % 1000 == 0 { echo $t }
+                }
+                return $t
+            }
+            echo @run()
+            """, "1000\n2000\n3000\n4000\n", "Limit: The script took more than 20,000 steps. Is there an endless loop? @7:5",
+            maxSteps: 20_000, interpreted: ("1000\n", "Limit: The script took more than 20,000 steps. Is there an endless loop? @9:12"));
+    }
+
+    // A project's defaults for a built-in type still apply to every call (see TypeDefaults).
+    [Fact]
+    public void ProjectTypeDefaultsStillApply()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "kscript-calls-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "kscript.json"), """{"types":{"string":{"min":3}}}""");
+            SameAsInterpreted("""
+                fn name(s: string, n: number) { return $s->count() + $n }
+                fn run() {
+                    $t = 0
+                    for i in 0..200 { $t += @name($i < 150 ? 'abcd' : 'ab', $i) }
+                    return $t
+                }
+                echo @run()
+                """, dir: dir);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }
