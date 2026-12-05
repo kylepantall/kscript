@@ -541,10 +541,12 @@ jobs:
           (cd samples/http-app && "$K" serve --port 8092 > ../../serve.log 2>&1 &)
           "$K" docs --no-open --port 8098 > docs.log 2>&1 &
           for i in $(seq 1 30); do curl -sf --max-time 10 http://localhost:8092/people > people.html && curl -sf --max-time 10 http://localhost:8098/ > docs.html && break; sleep 1; done
-          curl -sf --max-time 10 http://localhost:8092/_openapi.json | grep -q '"openapi"'
-          curl -sf --max-time 10 http://localhost:8098/assets/search.json | grep -q '"t":'
+          # grep reads to the end (no -q): with -q it stops at the first match, and curl, still writing a long
+          # answer into the closed pipe, fails the step with exit code 23.
+          curl -sf --max-time 10 http://localhost:8092/_openapi.json | grep '"openapi"' > /dev/null
+          curl -sf --max-time 10 http://localhost:8098/assets/search.json | grep '"t":' > /dev/null
           curl -sf --max-time 10 -X POST http://localhost:8098/api/run -H "X-KScript-Docs: 1" -H "Content-Type: application/json" \
-            -d '{"code":"<echo>docs ok</echo>"}' | grep -q "docs ok"
+            -d '{"code":"<echo>docs ok</echo>"}' | grep "docs ok" > /dev/null
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$K" mcp | tee mcp.out
           grep -q "search_docs" mcp.out
