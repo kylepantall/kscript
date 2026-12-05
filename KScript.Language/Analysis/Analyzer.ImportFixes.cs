@@ -83,14 +83,14 @@ namespace KScript.Language.Analysis
             return ProjectConstants.Find(files, projectDir, System.IO.Path.GetFullPath(result.Path), name).Select(c => c.Path).Distinct(StringComparer.Ordinal).ToList();
         }
 
-        /// <summary>The project files (types/, models/, errors/) that declare <paramref name="name"/>, other than this one.</summary>
+        /// <summary>The project files (types/, models/, errors/, then other scripts) that declare <paramref name="name"/>, other than this one.</summary>
         private List<string> DeclaringFiles(string name)
         {
-            if (result.Path == null || !IsCode || string.IsNullOrEmpty(name) || !char.IsUpper(name[0])) return new List<string>();
+            if (result.Path == null || !IsCode || string.IsNullOrEmpty(name) || !(char.IsLetter(name[0]) || name[0] == '_')) return new List<string>();
             KScript.Projects.ProjectConfig config = ProjectFor(out string projectDir);
             if (projectDir == null) return new List<string>();
             string self = System.IO.Path.GetFullPath(result.Path);
-            return ProjectDeclarations.Find(files, projectDir, config, name).Select(d => d.Path).Where(p => p != self).ToList();
+            return ProjectDeclarations.Find(files, projectDir, config, name).Select(d => System.IO.Path.GetFullPath(d.Path)).Where(p => p != self).Distinct(StringComparer.Ordinal).ToList();
         }
     }
 }
