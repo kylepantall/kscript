@@ -29,7 +29,8 @@ namespace KScript.Cli
 
         internal static int Run(string[] args, TextWriter output, TextWriter error, string workingDirectory, HttpMessageHandler handler)
         {
-            using var client = new HttpClient(handler) { MaxResponseContentBufferSize = SizeLimit };
+            // The handler itself follows no redirects; GitHubRedirects follows the ones a renamed repository answers with.
+            using var client = new HttpClient(new GitHubRedirects(handler)) { MaxResponseContentBufferSize = SizeLimit };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("kscript-lib/1");
             if (args is ["add" or "restore", "--help" or "-h"])
             {

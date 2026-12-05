@@ -87,7 +87,7 @@ namespace KScript.Updates
         /// <summary>
         /// Runs the command on the JIT runtime when it should, and returns its exit code. Null means this kscript runs
         /// the command itself: it can compile code already, it was started by a hand-over, nothing asks for one, or the
-        /// runtime can't be had (then a one-line note says why). <paramref name="args"/> are the whole command line.
+        /// runtime can't be had or started (then a one-line note says why). <paramref name="args"/> are the whole command line.
         /// </summary>
         public static int? Run(JitWork work, bool? flag, string folder, IReadOnlyList<string> args, TextWriter error) =>
             Run(work, flag, folder, args, error, new JitEnvironment());
@@ -109,7 +109,17 @@ namespace KScript.Updates
                 // The version is settled: the runtime is this version, so it doesn't look for another one.
                 [VersionSwitch.SwitchedVariable] = env.Runtimes.Version,
             };
-            return env.Launch(runtime, args, marks);
+            try
+            {
+                return env.Launch(runtime, args, marks);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // The runtime is there but the system won't run it, such as from a folder mounted noexec (a container's
+                // tmpfs). Nothing has started, so this kscript carries on as if there were no runtime.
+                new CliOutput(error).Info($"Running without the JIT runtime: {runtime} couldn't be started ({ex.Message}).");
+                return null;
+            }
         }
 
         /// <summary>

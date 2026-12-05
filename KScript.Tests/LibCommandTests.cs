@@ -24,10 +24,17 @@ public sealed class LibCommandTests : IDisposable
         internal List<string> Requests { get; } = new();
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         internal Dictionary<string, HttpStatusCode> RefErrors { get; } = new();
+        internal Dictionary<string, string> Redirects { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri.AbsoluteUri);
+            if (Redirects.TryGetValue(request.RequestUri.AbsoluteUri, out string location))
+            {
+                var moved = new HttpResponseMessage(HttpStatusCode.MovedPermanently);
+                moved.Headers.Location = new Uri(location);
+                return Task.FromResult(moved);
+            }
             HttpStatusCode status = Status;
             HttpContent body;
             if (request.RequestUri.Host == "codeload.github.com")
@@ -80,6 +87,33 @@ public sealed class LibCommandTests : IDisposable
         var error = new StringWriter();
         int code = LibCommand.Run(new[] { "add", source }, output, error, directory ?? root, github);
         return (code, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public void FollowsARepositoryThatMovedToAnotherOwner()
+    {
+        const string moved = "https://api.github.com/repositories/42/commits/HEAD";
+        github.Redirects["https://api.github.com/repos/org/library/commits/HEAD"] = moved;
+        github.Archive = Archive(("index.kscript", "fn hello() => 'hi'", 0));
+        var result = Add("Org/Library");
+        Assert.True(result.Code == 0, result.Error);
+        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", moved, $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
+        Assert.True(File.Exists(Path.Combine(root, "lib", "library", "index.kscript")));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/repos/org/library/commits/HEAD")]
+    [InlineData("http://api.github.com/repos/other/library/commits/HEAD")]
+    [InlineData("https://api.github.com/repos/org/library/commits/HEAD")]
+    public void DoesNotFollowARedirectOffGitHubOrInALoop(string location)
+    {
+        github.Redirects["https://api.github.com/repos/org/library/commits/HEAD"] = location;
+        github.Archive = Archive(("index.kscript", "fn hello() => 'hi'", 0));
+        var result = Add("Org/Library");
+        Assert.NotEqual(0, result.Code);
+        Assert.DoesNotContain(github.Requests, r => !r.StartsWith("https://api.github.com/", StringComparison.Ordinal));
+        Assert.True(github.Requests.Count <= 4);
+        Assert.False(Directory.Exists(Path.Combine(root, "lib", "library")));
     }
 
     [Theory]
