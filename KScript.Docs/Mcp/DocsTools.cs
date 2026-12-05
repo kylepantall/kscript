@@ -26,6 +26,9 @@ namespace KScript.Docs.Mcp
     {
         private readonly DocsMarkdown docs;
 
+        /// <summary>The docs the tools read.</summary>
+        internal DocsMarkdown Docs => docs;
+
         public DocsTools(DocsMarkdown docs, string format, string workingDirectory)
         {
             this.docs = docs;
@@ -161,7 +164,30 @@ namespace KScript.Docs.Mcp
             if (string.IsNullOrWhiteSpace(query)) return new ToolResult("Give a query, e.g. { \"query\": \"read a json file\" }.", true);
             int limit = args?["limit"] is JsonValue l && l.TryGetValue(out int n) ? Math.Clamp(n, 1, 50) : 10;
 
-            string[] words = Word.Matches(query.ToLowerInvariant()).Select(m => m.Value.Trim('.', '-', '<', '>')).Where(w => w.Length > 0).Distinct().ToArray();
+            List<SearchHit> hits = Search(query, limit);
+            if (hits.Count == 0) return new ToolResult($"Nothing in the docs matches '{query}'. Try other words, or read_doc with no page to see every page.");
+
+            var sb = new StringBuilder();
+            foreach (SearchHit h in hits)
+            {
+                sb.Append($"- {h.Title} ({h.Kind}, {h.Section}): {DocsMarkdown.UriOf(h.Path)}");
+                if (h.Name != null) sb.Append($" [lookup: {h.Name}]");
+                if (h.Summary.Length > 0) sb.Append("\n  ").Append(h.Summary);
+                sb.Append('\n');
+            }
+            return new ToolResult(sb.ToString());
+        }
+
+        /// <summary>
+        /// One search result: its title, what kind of thing it is (page, heading, element, command, method, type,
+        /// error...), the section it is in, its site path, a sentence about it, and the name lookup takes for a name.
+        /// </summary>
+        public sealed record SearchHit(string Title, string Kind, string Section, string Path, string Summary, string Name);
+
+        /// <summary>The best matches for <paramref name="query"/>, best first: what search_docs and the editor's docs pane list.</summary>
+        public List<SearchHit> Search(string query, int limit = 10)
+        {
+            string[] words = Word.Matches((query ?? string.Empty).ToLowerInvariant()).Select(m => m.Value.Trim('.', '-', '<', '>')).Where(w => w.Length > 0).Distinct().ToArray();
             var hits = new List<(Entry Entry, int Matched, int Score)>();
             foreach (Entry e in Index)
             {
@@ -187,20 +213,14 @@ namespace KScript.Docs.Mcp
                 if (name.Contains('_') && name.Split('_').All(part => words.Contains(part))) score += 10;
                 hits.Add((e, matched, score));
             }
-            if (hits.Count == 0) return new ToolResult($"Nothing in the docs matches '{query}'. Try other words, or read_doc with no page to see every page.");
 
-            var sb = new StringBuilder();
-            foreach (var h in hits.OrderByDescending(h => h.Matched).ThenByDescending(h => h.Score).ThenBy(h => h.Entry.Title, StringComparer.Ordinal).Take(limit))
+            return hits.OrderByDescending(h => h.Matched).ThenByDescending(h => h.Score).ThenBy(h => h.Entry.Title, StringComparer.Ordinal).Take(limit).Select(h =>
             {
                 Entry e = h.Entry;
                 string summary = DocsSite.Shorten(Regex.Replace(e.Text, @"```.*?```", " ", RegexOptions.Singleline), 160);
-                bool name = e.Kind is "element" or "command" or "method" or "variable";
-                sb.Append($"- {e.Title} ({e.Kind}, {e.Section}): {DocsMarkdown.UriOf(e.Path)}");
-                if (name) sb.Append($" [lookup: {e.Title.Replace("()", string.Empty)}]");
-                if (summary.Length > 0) sb.Append("\n  ").Append(summary);
-                sb.Append('\n');
-            }
-            return new ToolResult(sb.ToString());
+                bool named = e.Kind is "element" or "command" or "method" or "variable";
+                return new SearchHit(e.Title, e.Kind, e.Section, e.Path, summary, named ? e.Title.Replace("()", string.Empty) : e.Kind == "error" ? e.Title : null);
+            }).ToList();
         }
 
         #endregion
@@ -263,11 +283,14 @@ namespace KScript.Docs.Mcp
             {
                 string bare = name.TrimEnd('(', ')');
                 if (catalog.FindPackage(bare) is string package) found.Add(docs.Package(package, format));
-                AddCommand(bare);
+                if (docs.BuiltInType(bare, format) is string builtInType) found.Add(builtInType);
+                // A bare word asks for what it is now: a command that was retired under that name is only news when nothing else has it.
+                AddCommand(bare, retired: false);
                 AddElement(bare);
                 AddMethods(bare, type);
                 AddVariable(bare);
                 AddPackageModel(bare);
+                AddErrorType(bare);
             }
 
             if (found.Count > 0) return new ToolResult(string.Join("\n---\n\n", found));
@@ -281,10 +304,18 @@ namespace KScript.Docs.Mcp
                 else if (catalog.GetRetiredElement(element) is RetiredInfo r) found.Add(DocsMarkdown.Retired($"<{element}>", r));
             }
 
-            void AddCommand(string command)
+            void AddCommand(string command, bool retired = true)
             {
                 if (catalog.GetCommand(command) is CallableInfo c) found.Add(docs.Callable(c, format));
-                else if (catalog.GetRetiredCommand(command) is RetiredInfo r) found.Add(DocsMarkdown.Retired($"@{command}", r));
+                else if (catalog.GetRetiredCommand(command) is RetiredInfo r && (retired || !TheRestHave())) found.Add(DocsMarkdown.Retired($"@{command}", r));
+            }
+
+            // Whether the bare word is anything else KScript has, so a retired command of the same name isn't news.
+            bool TheRestHave()
+            {
+                string bare = name.TrimEnd('(', ')');
+                return found.Count > 0 || catalog.GetElement(bare) != null || catalog.GetMethods(bare, KType.Any).Any()
+                    || catalog.BuiltInVariables.ContainsKey(bare) || KScript.Runtime.ErrorTypes.BuiltIn.TryGetValue(bare, out var e) && e.Name == bare;
             }
 
             void AddMethods(string method, string receiver)
@@ -308,6 +339,12 @@ namespace KScript.Docs.Mcp
                         + (mixin ? $"`model Note extends {model} {{ ... }}`" : $"`{model}->where(...)`")
                         + $". Every built-in model and mixin: {DocsMarkdown.UriOf("/guide/data/built-in-models-and-mixins")}\n\n```kscript\n{source.Text.TrimEnd()}\n```\n");
                 }
+            }
+
+            // A built-in error type, written as code writes it: Shape, not shape.
+            void AddErrorType(string error)
+            {
+                if (KScript.Runtime.ErrorTypes.BuiltIn.TryGetValue(error, out KScript.Runtime.ErrorType e) && e.Name == error) found.Add(docs.ErrorType(e, format));
             }
 
             void AddVariable(string variable)
