@@ -421,7 +421,7 @@ namespace KScript.Runtime
         /// <summary>The values of a plain call that gave every parameter, checked and converted in place (see <see cref="RunPlain"/>).</summary>
         private void CheckPlain(Interpreter interpreter, object[] values, ParameterPlan plan)
         {
-            bool noDefaults = TypeDefaults.NoneEver(Module);
+            bool noDefaults = TypeDefaults.NoneNow(Module);
             // The values are the call's own, and become the scope's.
             for (int i = 0; i < values.Length; i++)
             {

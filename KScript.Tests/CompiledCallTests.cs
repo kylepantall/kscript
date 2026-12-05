@@ -736,6 +736,33 @@ public class CompiledCallTests
         }
     }
 
+    // A project whose kscript.json sets no type defaults: typed calls check their values as ever, without looking at
+    // the file for each one.
+    [Fact]
+    public void AProjectWithNoTypeDefaultsChecksTypedCalls()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "kscript-calls-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "kscript.json"), """{"name":"calls"}""");
+            SameAsInterpreted("""
+                fn name(s: string, n: number) { return $s->count() + $n }
+                fn run() {
+                    $t = 0
+                    for i in 0..400 { $t += @name($i < 350 ? 'abcd' : 'ab', $i) }
+                    return $t
+                }
+                echo @run()
+                try { echo @name(5, 'x') } catch err { echo $err.message }
+                """, dir: dir);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     // A compiled function given every parameter makes its call's scope only when something could see it. Called
     // often, each of these runs with no scope until the call at 150 and after does something that looks.
     [Fact]
