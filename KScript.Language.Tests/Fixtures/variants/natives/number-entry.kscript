@@ -1,0 +1,5 @@
+type NumberEntry with [MicrowaveButton] {
+  pattern: /^[0-9]+$/
+
+  fn apply(total: int): int => $total * 10 + $value->to_int()
+}

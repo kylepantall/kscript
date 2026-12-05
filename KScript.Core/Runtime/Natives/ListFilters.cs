@@ -59,6 +59,9 @@ namespace KScript.Runtime
         /// <summary>True when <paramref name="value"/> is a <paramref name="type"/>: its type's name, or a number for int when whole.</summary>
         public static bool IsOfType(object value, string type)
         {
+            // A value that keeps its declared type (a variant, or a type with methods) is that type and each it is made from.
+            for (RefinedType declared = (value as RefinedValue)?.Type; declared != null; declared = declared.BaseRefinement)
+                if (declared.Name == type) return true;
             value = Values.Unwrap(value);
             string name = Shapes.TypeName(value);
             if (string.Equals(name, type, StringComparison.OrdinalIgnoreCase)) return true;

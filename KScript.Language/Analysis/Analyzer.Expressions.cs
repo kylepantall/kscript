@@ -1026,6 +1026,12 @@ namespace KScript.Language.Analysis
             return i < text.Length && text[i] == ')';
         }
 
+        /// <summary>The methods called <paramref name="name"/> that the types this file can see declare.</summary>
+        private List<Symbol> TypeMethodsNamed(string name) =>
+            result.Symbols.Where(s => s.Shape?.Type == KType.Type && s.Shape.Instance != null)
+                .Select(s => s.Shape.Instance.Methods.TryGetValue(name, out Symbol method) ? method : null)
+                .Where(m => m != null).Distinct().ToList();
+
         private void AnalyzeLambda(LambdaNode lambda, ExpressionRegion region, Scope scope, TypeShape[] parameterShapes = null)
         {
             TextSpan span = region.Source.ToSource(lambda.Span);
@@ -1125,6 +1131,16 @@ namespace KScript.Language.Analysis
             if (candidates.Count == 0 && (receiver.Type is KType.Record or KType.Query && receiver.Instance == null && receiver.Name == null
                 || receiver.Type == KType.Any && !receiver.Declared && importedPackages.Contains("KScript.Data")))
             {
+                return;
+            }
+            // A value of no known type (an item of an untyped list) may be a value of a declared type: its method runs
+            // when the value has it, so a method some declared type has is not unknown: $button->apply_to() in fn(button).
+            if (candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && TypeMethodsNamed(name) is { Count: > 0 } declaredBy)
+            {
+                foreach (Symbol method in declaredBy)
+                {
+                    result.References.Add(new SymbolReference(method, nameSpan, false, false));
+                }
                 return;
             }
             if (candidates.Count == 0)

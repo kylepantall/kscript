@@ -1,0 +1,12 @@
+/// A button on the microwave's keypad, read from its label: 7, [*2], [/3],
+/// [5>8] or <.
+type MicrowaveButton with [string] {
+  validate: not $value->contains(' '), 'a label has no spaces'
+  variants: [
+    NumberEntry, MultiplierEntry, DivisionEntry,
+    ReplacementEntry, BackspaceEntry
+  ]
+
+  /// The time on the display after pressing this button.
+  fn apply(total: int): int => $total
+}

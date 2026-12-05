@@ -1,0 +1,6 @@
+/// [*2] multiplies the display.
+type MultiplierEntry with [MicrowaveButton] {
+  pattern: /^\[\*[0-9]+\]$/
+
+  fn apply(total: int): int => $total * $value->trim('[*]')->to_int()
+}

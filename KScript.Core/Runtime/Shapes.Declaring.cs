@@ -252,11 +252,21 @@ namespace KScript.Runtime
                 if (!rules.TryAddChild(e, run, allowNormalize: true))
                     throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it can only hold <validate> and <normalize> rules or <fn> methods, not <{e.Name}>.", null, ErrorTypes.Syntax);
             }
-            var type = new RefinedType(name, baseType, rules, run.Raw("description"), run.Scope, run.Module, methods) { DeclarationOffset = run.Element.NameSpan.Start };
+            IReadOnlyList<string> variants = Array.Empty<string>();
+            if (run.Raw(TypeVariants.Rule) is string variantText)
+            {
+                if (TypeVariants.Problem(name, variantText) is string problem) throw run.Error(problem, TypeVariants.Rule, ErrorTypes.Syntax);
+                variants = TypeVariants.Read(variantText);
+            }
+            var type = new RefinedType(name, baseType, rules, run.Raw("description"), run.Scope, run.Module, methods)
+            {
+                DeclarationOffset = run.Element.NameSpan.Start,
+                VariantNames = variants,
+            };
             type.Catches = TypeCatch.Collect(run, type.BaseRefinement?.Catches ?? Array.Empty<TypeCatch>(), recordFields: false);
             // The same check the editor makes: each rule against the type's base, such as one_of values an int can't be.
-            if (TypeRules.DeclarationProblems(run.Raw, type.Root(), name).FirstOrDefault() is { Message: not null } problem)
-                throw run.Error(problem.Message, run.Has(problem.Rule) ? problem.Rule : null, ErrorTypes.Syntax);
+            if (TypeRules.DeclarationProblems(run.Raw, type.Root(), name).FirstOrDefault() is { Message: not null } ruleProblem)
+                throw run.Error(ruleProblem.Message, run.Has(ruleProblem.Rule) ? ruleProblem.Rule : null, ErrorTypes.Syntax);
             return type;
         }
 
