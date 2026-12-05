@@ -1,24 +1,21 @@
 name: Update pull requests
 
 # The merge queue, as a train (.github/scripts/merge-queue.sh does the work and says how). CI doesn't run on master
-# (see ci.yml), and the "main" ruleset only lets a pull request merge once it is up to date with master, so every
-# merge used to put every other open pull request behind and restart its CI.
+# (see ci.yml), and the "main" ruleset only lets a pull request merge once "CI result" has passed on it.
 #
-# Now the open pull requests with auto-merge on that merge cleanly together go onto one branch, train/<master's sha>,
-# least overlap first, and CI runs once on it. When it passes they are all squash-merged in that order. With one
-# pull request waiting, or after a train fails, it works one at a time as before: the oldest is brought up to date,
-# its own CI runs and it merges itself once green. Pull requests without auto-merge on are left alone.
+# A pull request's own CI is a quick gate ("PR check"). The open pull requests with auto-merge on that passed it and
+# merge cleanly together go onto one branch, train/<master's sha>, least overlap first, opened as a draft pull
+# request "Merge train: #a #b", and the full CI runs once on that. When it passes, each rider's "CI result" is marked
+# passed, they are squash-merged in that order and the train closes. Pull requests without auto-merge on are left
+# alone, and so are forks' (a maintainer merges those).
 #
-# It runs when master changes, when auto-merge is turned on, when a train's CI finishes and when any CI run fails (so
-# a red pull request doesn't hold up the ones behind it). Pull requests stacked on the one that merged move onto
-# master first.
+# It runs when master changes, when auto-merge is turned on and when any CI run finishes (a gate that passed lets
+# its pull request board; a train that finished lands or is taken apart). Pull requests stacked on the one that
+# merged move onto master first.
 #
-# It updates branches, pushes the train and merges its pull requests with the QUEUE_TOKEN secret, a fine-grained token
-# for this repository (Contents and Pull requests: read and write) whose owner may merge past the ruleset: the train's
-# CI run is the check. It starts the train's CI with GITHUB_TOKEN. An update made with GITHUB_TOKEN starts the pull request's CI as github-actions[bot], which waits
-# for a person to approve it, and that waiting run keeps the required checks from counting even when a run started
-# another way passes. With the token the update is an ordinary push and CI runs as usual. Without it, nothing is
-# updated.
+# It pushes the train, opens its pull request and merges the riders with the QUEUE_TOKEN secret, a fine-grained token
+# for this repository (Contents, Pull requests and Actions: read and write) whose owner may merge past the ruleset:
+# the train's CI run is the check. What GITHUB_TOKEN pushes or opens starts no CI. Without the secret, nothing happens.
 #
 # QUEUE_TOKEN is a personal token, so it shares its owner's hourly API limit with everything else they run. Only the
 # writes (the update and the retarget) use it; every read uses GITHUB_TOKEN, which has a limit of its own. A busy API
@@ -48,12 +45,8 @@ permissions:
 jobs:
   update:
     name: Move the queue along
-    # A fork's pull request gets a read-only token; and a pull request's CI run that passed changes nothing here
-    # (auto-merge acts), but a train's does.
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' ||
-       startsWith(github.event.workflow_run.head_branch, 'train/'))
+    # A fork's pull request gets a read-only token.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

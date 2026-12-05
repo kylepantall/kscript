@@ -40,6 +40,12 @@ jobs:
   # - vscode: the VS Code extension, or anything full covers (the extension runs the language server).
   #
   # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
+  #
+  # - train: a merge train's branch (train/..., which the merge queue makes: .github/scripts/merge-queue.sh). A pull
+  #   request's own run is a quick gate, the Linux build and the docs translations, and reports as "PR check". Every
+  #   other job runs only on the train that carries the pull request, once for all its riders, and that run is the
+  #   one that reports "CI result". The queue then marks each rider's "CI result" as passed and merges it. So a pull
+  #   request can merge only after a train has tested it, and a broken build never boards one.
   changes:
     name: Changes
     if: github.event.action != 'closed'
@@ -51,12 +57,14 @@ jobs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
       full: ${{ steps.filter.outputs.full }}
       vscode: ${{ steps.filter.outputs.vscode }}
+      train: ${{ steps.filter.outputs.train }}
     steps:
       - id: filter
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE: ${{ github.base_ref || 'master' }}
+          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || inputs.train != '' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -89,7 +97,8 @@ jobs:
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "vscode=$vscode" >> "$GITHUB_OUTPUT"
-          echo "dotnet: $dotnet, full: $full, vscode: $vscode"
+          echo "train=$TRAIN" >> "$GITHUB_OUTPUT"
+          echo "dotnet: $dotnet, full: $full, vscode: $vscode, train: $TRAIN"
 
   # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
   # GitHub-hosted runner, free for this public repository and with no queue: on home-ci (runner-warden) it waited
@@ -148,7 +157,7 @@ jobs:
   test-linux:
     name: Test (linux)
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.dotnet == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -182,7 +191,7 @@ jobs:
   templates:
     name: Project templates
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -248,7 +257,7 @@ jobs:
   test:
     name: Build and test (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 20
     runs-on: ${{ matrix.os }}
     # Windows sets the length of a run: KScript.Tests alone took 12.3 minutes there, one test at a time (its tests
@@ -304,7 +313,7 @@ jobs:
   databases:
     name: Databases (${{ matrix.name }})
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
@@ -361,7 +370,7 @@ jobs:
   native-aot:
     name: Native AOT and kscript compile (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 30
     # kscript releases are Native AOT builds. This publishes one per OS, fails on any new trim or AOT warning, and runs
     # the commands that matter with it: scripts, check/fmt/test, openapi, serve, docs, MCP, KScript.AI (against a
@@ -532,10 +541,12 @@ jobs:
           (cd samples/http-app && "$K" serve --port 8092 > ../../serve.log 2>&1 &)
           "$K" docs --no-open --port 8098 > docs.log 2>&1 &
           for i in $(seq 1 30); do curl -sf --max-time 10 http://localhost:8092/people > people.html && curl -sf --max-time 10 http://localhost:8098/ > docs.html && break; sleep 1; done
-          curl -sf --max-time 10 http://localhost:8092/_openapi.json | grep -q '"openapi"'
-          curl -sf --max-time 10 http://localhost:8098/assets/search.json | grep -q '"t":'
+          # grep reads to the end (no -q): with -q it stops at the first match, and curl, still writing a long
+          # answer into the closed pipe, fails the step with exit code 23.
+          curl -sf --max-time 10 http://localhost:8092/_openapi.json | grep '"openapi"' > /dev/null
+          curl -sf --max-time 10 http://localhost:8098/assets/search.json | grep '"t":' > /dev/null
           curl -sf --max-time 10 -X POST http://localhost:8098/api/run -H "X-KScript-Docs: 1" -H "Content-Type: application/json" \
-            -d '{"code":"<echo>docs ok</echo>"}' | grep -q "docs ok"
+            -d '{"code":"<echo>docs ok</echo>"}' | grep "docs ok" > /dev/null
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$K" mcp | tee mcp.out
           grep -q "search_docs" mcp.out
@@ -557,7 +568,7 @@ jobs:
   vscode:
     name: VS Code extension
     needs: [ changes, build-linux ]
-    if: needs.changes.outputs.vscode == 'true'
+    if: needs.changes.outputs.vscode == 'true' && needs.changes.outputs.train == 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     defaults:
@@ -610,7 +621,7 @@ jobs:
   # The one check the "main" ruleset requires: every job above passed or was skipped as having nothing to test. A
   # skipped matrix job reports under its unexpanded name, so the ruleset can't require the jobs themselves.
   result:
-    name: CI result
+    name: ${{ needs.changes.outputs.train == 'true' && 'CI result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
     needs: [ changes, build-linux, test-linux, templates, docs-translations, test, databases, native-aot, vscode ]
     timeout-minutes: 5
