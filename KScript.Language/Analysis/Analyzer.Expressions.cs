@@ -1107,6 +1107,7 @@ namespace KScript.Language.Analysis
             {
                 // A method the record's <type> declares with <fn>, or a model's scope (which uses the fn it was made from).
                 result.References.Add(new SymbolReference(scopeDeclarations.GetValueOrDefault(own) ?? own, nameSpan, false, false));
+                if (args != null && region != null) CheckPatternGroup(own, args, region, nameSpan);
                 if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(own, result.RootScope), region, nameSpan))
                 {
                     return;
