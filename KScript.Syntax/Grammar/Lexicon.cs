@@ -331,8 +331,14 @@ namespace KScript.Syntax.Grammar
         /// <summary>Rules a type body gives as code: <c>validate: ...</c>, <c>normalize: ...</c>, <c>parse: ...</c>.</summary>
         public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "parse" };
 
+        /// <summary>
+        /// Rules only a type's own declaration has, never a type argument: <c>variants: [NumberEntry, MultiplierEntry]</c>
+        /// (see <see cref="KScript.Metadata.TypeVariants"/>).
+        /// </summary>
+        public static IReadOnlyList<string> TypeDeclarationRules { get; } = new[] { KScript.Metadata.TypeVariants.Rule };
+
         /// <summary>Every word a rule line in a type body starts with.</summary>
-        public static IReadOnlyList<string> TypeRuleWords { get; } = TypeRuleAttributes.Concat(TypeRuleMethods).ToArray();
+        public static IReadOnlyList<string> TypeRuleWords { get; } = TypeRuleAttributes.Concat(TypeDeclarationRules).Concat(TypeRuleMethods).ToArray();
 
         /// <summary>Well-known languages of a fenced block (<c>```sql</c>), suggested at the fence header.</summary>
         public static IReadOnlyList<string> FenceLanguages { get; } = new[]

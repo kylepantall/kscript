@@ -74,8 +74,11 @@ namespace KScript.Language.Analysis
             {
                 Symbol symbol = result.Symbols.First(s => s.DeclaringElement == type.Key && s.Shape.Instance == type.Value);
                 string description = type.Key.GetAttributeValue("description");
+                // A type with variants shows them in order, as the editor's own list of what calling it can give back.
+                string variants = type.Key.GetAttributeValue(KScript.Metadata.TypeVariants.Rule) is string listed
+                    ? "  " + KScript.Metadata.TypeVariants.Describe(KScript.Metadata.TypeVariants.Read(listed)) + "\n" : string.Empty;
                 symbol.Description = Symbol.DeclarationDescription(description,
-                    (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
+                    (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + variants + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
             }
         }
 
@@ -566,6 +569,7 @@ namespace KScript.Language.Analysis
             }
             CheckWithNames(e);
             CheckTypeOptionKinds(e, instance);
+            CheckVariants(e, instance);
             CheckInheritedMembers(e);
             if (IsModelElement(e)) CheckModelHooks(e);
             CheckMaskLayout(e);

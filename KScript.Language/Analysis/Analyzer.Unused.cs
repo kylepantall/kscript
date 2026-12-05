@@ -117,6 +117,23 @@ namespace KScript.Language.Analysis
 
         #region Functions
 
+        /// <summary>
+        /// True for a method of a type made from another (<c>type MultiplierEntry with [MicrowaveButton]</c>) that replaces
+        /// a method of a type below it which something calls, or which another file declares (and may call).
+        /// </summary>
+        private bool ReplacesCalledMethod(Symbol fn)
+        {
+            if (fn.DeclaringElement?.Parent is not MarkupElement owner || !IsKScriptElementName(owner, "type")) return false;
+            foreach (MarkupElement below in RefinementChain(owner).Skip(1))
+            {
+                MarkupElement replaced = below.ChildElements.FirstOrDefault(c => IsKScriptElementName(c, "fn") && c.GetAttributeValue("name")?.Trim() == fn.Name);
+                if (replaced == null) continue;
+                Symbol declared = result.Symbols.FirstOrDefault(s => s.Kind == SymbolKind.Function && s.DeclaringElement == replaced);
+                return declared == null || IsRead(declared) || ReplacesCalledMethod(declared);
+            }
+            return false;
+        }
+
         private HashSet<Symbol> CheckUnusedFunctions(Func<ProjectUses> project)
         {
             HashSet<Symbol> unused = new HashSet<Symbol>();
@@ -135,6 +152,9 @@ namespace KScript.Language.Analysis
             {
                 return unused;
             }
+
+            // A variant's method that replaces its parent's is called wherever the parent's is: on a value of the variant.
+            candidates.RemoveAll(ReplacesCalledMethod);
 
             // Middleware named in kscript.json (http.middleware) is called by the server.
             HashSet<string> mentioned = ConfigMentions();
