@@ -185,6 +185,12 @@ namespace KScript.Syntax.Markup
         public bool IsFunctionBlock { get; internal set; }
 
         /// <summary>
+        /// True for a match arm's block (<c>_ =&gt; { statements }</c>): a <see cref="IsFunctionBlock"/> that runs as soon as
+        /// its arm is chosen, rather than when something calls it.
+        /// </summary>
+        public bool IsArmBlock { get; internal set; }
+
+        /// <summary>
         /// True for an if, elif or else written on one line with <c>=&gt;</c> (<c>if $done =&gt; return</c>): its one
         /// child is the statement after the arrow.
         /// </summary>

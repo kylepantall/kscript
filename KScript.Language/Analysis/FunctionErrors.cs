@@ -11,6 +11,13 @@ internal sealed class FunctionErrors
     private readonly ILookup<MarkupElement, (Symbol Callee, TextSpan Span, IReadOnlyList<string> Handlers)> calls;
     private readonly Dictionary<string, string> parents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<MarkupElement, ExprNode> thrown = new();
+    private readonly ILookup<MarkupElement, ValueThrow> valueThrows;
+
+    /// <summary>
+    /// A throw written as a value, the catch expressions around it (<see cref="Handlers"/>), and, in a catch expression's
+    /// fallback, that catch: a bare <c>throw</c> or <c>throw $err</c> there gives again what its protected part raised.
+    /// </summary>
+    private sealed record ValueThrow(ThrowNode Node, IReadOnlyList<string> Handlers, CatchExpressionNode Within, ExpressionRegion Region);
     private readonly HandlerRecovery recovery;
     private readonly Dictionary<MarkupElement, MarkupElement[]> typeHandlers = new();
     private readonly Dictionary<Symbol, string[]> documented = new();
@@ -28,6 +35,7 @@ internal sealed class FunctionErrors
         var functionsByEnd = analysis.References.Where(r => !r.IsDeclaration && r.Symbol.Kind == SymbolKind.Function)
             .ToLookup(r => r.Span.End);
         var resolved = new List<(MarkupElement Element, Symbol Callee, TextSpan Span, IReadOnlyList<string> Handlers)>();
+        var throwing = new List<(MarkupElement Element, ValueThrow Throw)>();
         foreach (var region in analysis.Regions)
         {
             if (region.Element == null) continue;
@@ -35,12 +43,16 @@ internal sealed class FunctionErrors
             IEnumerable<ExprNode> expressions = region.Parse != null ? region.Parse.Nodes
                 : region.Template?.Expressions.Select(segment => segment.Node) ?? Array.Empty<ExprNode>();
             foreach (var root in expressions)
+            {
                 foreach (var call in InvocationNames(root, region, Array.Empty<string>()))
                 {
                     var span = region.Source.ToSource(call.Name);
                     foreach (var reference in functionsByEnd[span.End])
                         resolved.Add((region.Element, reference.Symbol, reference.Span, call.Handlers));
                 }
+                foreach (var thrownValue in ThrowsIn(root, region, Array.Empty<string>(), null))
+                    throwing.Add((region.Element, thrownValue));
+            }
         }
         foreach (var element in analysis.Markup.DescendantElements().Where(e => e.Name == "call"))
         {
@@ -50,6 +62,45 @@ internal sealed class FunctionErrors
                 resolved.Add((element, reference.Symbol, reference.Span, Array.Empty<string>()));
         }
         calls = resolved.ToLookup(call => call.Element, call => (call.Callee, call.Span, call.Handlers));
+        valueThrows = throwing.ToLookup(t => t.Element, t => t.Throw);
+    }
+
+    // throw written as a value (_ => throw Validation "..."), with the catch expressions around it.
+    private IEnumerable<ValueThrow> ThrowsIn(ExprNode node, ExpressionRegion region, IReadOnlyList<string> handlers, CatchExpressionNode within)
+    {
+        if (node == null || node is LambdaNode) yield break;
+        if (node is CatchExpressionNode attempt)
+        {
+            var protectedHandlers = recovery.MayDecline(attempt, region)
+                ? handlers : handlers.Append(attempt.ErrorType ?? ErrorTypes.Root).ToArray();
+            foreach (var t in ThrowsIn(attempt.Protected, region, protectedHandlers, within)) yield return t;
+            foreach (var t in ThrowsIn(attempt.Fallback, region, handlers, attempt)) yield return t;
+            yield break;
+        }
+        if (node is ThrowNode thrownValue) yield return new ValueThrow(thrownValue, handlers, within, region);
+        foreach (var child in node.Children)
+            foreach (var t in ThrowsIn(child, region, handlers, within)) yield return t;
+    }
+
+    /// <summary>The error types a throw written as a value can raise, as the throw statement's are worked out.</summary>
+    private IEnumerable<string> ThrownTypes(MarkupElement element, ValueThrow value, IReadOnlyCollection<string> caught, string binding)
+    {
+        ThrowNode node = value.Node;
+        if (node.ErrorType != null) return new[] { node.ErrorType };
+        if (node.Value is CallNode { Callee: IdentifierNode id } && (parents.ContainsKey(id.Name) || ErrorTypes.BuiltIn.ContainsKey(id.Name)))
+            return new[] { id.Name };
+        bool rethrow = node.Value == null && node.Message == null;
+        if (value.Within is CatchExpressionNode attempt && (rethrow || node.Value is VariableNode own && own.Name == attempt.Binding))
+        {
+            // @load() catch => throw: what the calls before the catch raise, of the kinds it catches.
+            TextSpan protectedSpan = value.Region.Source.ToSource(attempt.Protected.Span);
+            return calls[element].Where(call => protectedSpan.Contains(call.Span.Start))
+                .SelectMany(call => call.Callee.EscapingErrors)
+                .Where(error => attempt.ErrorType == null || Matches(error, attempt.ErrorType)).ToArray();
+        }
+        if (caught.Count > 0 && (node.Value is VariableNode variable && variable.Name == binding || rethrow))
+            return caught;
+        return new[] { ErrorTypes.Root };
     }
 
     // Runtime type handlers try the receiver's own clauses first, then its bases left to right.
@@ -85,7 +136,7 @@ internal sealed class FunctionErrors
     {
         var functions = analysis.Symbols.Where(s => s.Kind == SymbolKind.Function && s.SourcePath == null
             && s.DeclaringElement?.Name == "fn").ToArray();
-        if (!analysis.Markup.DescendantElements().Any(e => e.Name == "throw") &&
+        if (!analysis.Markup.DescendantElements().Any(e => e.Name == "throw") && !analysis.Regions.Any(ThrowsValue) &&
             !functions.Any(fn => fn.Description?.Contains("@throws", StringComparison.Ordinal) == true) &&
             !analysis.References.Any(r => r.Symbol.EscapingErrors.Count > 0)) return;
         var inference = new FunctionErrors(analysis, importedParents);
@@ -115,6 +166,10 @@ internal sealed class FunctionErrors
                 inference.CheckBoundary(analysis, statement);
     }
 
+    private static bool ThrowsValue(ExpressionRegion region) =>
+        (region.Parse != null ? region.Parse.Nodes : region.Template?.Expressions.Select(segment => segment.Node) ?? Array.Empty<ExprNode>())
+            .Any(root => root != null && root.DescendantsAndSelf().Any(node => node is ThrowNode));
+
     // These bodies are invoked later by the test runner, HTTP server or runtime, outside script entry.
     private static bool Deferred(MarkupElement element) => element.Name is "fn" or "type" or "model" or "enum" or "error" or "extend" or "job" or "event"
         or "test" or "describe" or "before_each" or "after_each" or "Routes" or "KScript.Routes" or "Migration" or "on";
@@ -138,6 +193,8 @@ internal sealed class FunctionErrors
     {
         var errors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var call in calls[element]) errors.UnionWith(Unhandled(call.Callee, call.Handlers));
+        foreach (var value in valueThrows[element])
+            errors.UnionWith(ThrownTypes(element, value, caught, binding).Where(error => !value.Handlers.Any(handler => Matches(error, handler))));
         if (element.Name == "expect_error" || element.Name == "expect" && element.GetAttribute("throws") != null)
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (element.Name == "throw")
@@ -154,6 +211,9 @@ internal sealed class FunctionErrors
                 errors.UnionWith(caught);
             else errors.Add(ErrorTypes.Root);
         }
+        // _ => { throw ... }: a match arm's block runs where it is written, so what it throws leaves from here.
+        foreach (var block in element.FunctionBlocks.Where(b => b.IsArmBlock))
+            errors.UnionWith(Visit(block, caught, binding));
         foreach (var child in element.ChildElements)
         {
             if (Deferred(child) || child.Name is "catch" or "finally") continue;
