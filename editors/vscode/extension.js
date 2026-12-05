@@ -14,6 +14,7 @@ const { registerTestExplorer } = require('./src/testing');
 const { registerDebugger } = require('./src/debug');
 const { registerManifestCompletion } = require('./src/manifest');
 const { registerDocsMcp } = require('./src/mcp');
+const { registerDocs, POPUP_COMMAND, OPEN_COMMAND } = require('./src/docs');
 const { fenceScheme, embeddedFormatting } = require('./src/embedded-formatting');
 
 const INSTALL_URL = 'https://github.com/kylepantall/kscript#install-no-net-needed';
@@ -25,6 +26,7 @@ let warnedOlder;
 let status;
 let output;
 let formatEmbeddedDocument;
+let docsUi;
 
 function config() {
   return vscode.workspace.getConfiguration('kscript');
@@ -103,6 +105,8 @@ async function startClient(context) {
       handleDiagnostics(uri, diagnostics, next) {
         if (uri.scheme !== fenceScheme) next(uri, diagnostics);
       },
+      // A Cmd-click on a built-in shows its docs as a popup at the word, in place of the usual hover.
+      provideHover: (document, position, token, next) => docsUi.provideHover(document, position, token, next),
     },
     // The server only offers the Run and Run test lenses to an editor that says it can run them.
     // docsCommand lets a hover end with an "Open docs" link, which only this command may run.
@@ -110,8 +114,10 @@ async function startClient(context) {
       codeLens: config().get('codeLens.enabled', true),
       workspaceDiagnostics: config().get('problems.workspace', true),
       docsCommand: 'kscript.openDocs',
+      // Built-ins get links that run this command, which shows their docs in a popup instead of going nowhere.
+      docsPopupCommand: POPUP_COMMAND,
     },
-    markdown: { isTrusted: { enabledCommands: ['kscript.openDocs'] } },
+    markdown: { isTrusted: { enabledCommands: ['kscript.openDocs', OPEN_COMMAND] } },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{xml,ks,kscript,html,md,json}') },
   });
   client.onDidChangeState((e) => {
@@ -211,6 +217,7 @@ async function activate(context) {
   registerTestExplorer(vscode, context, kscript, () => client);
   registerManifestCompletion(vscode, context, () => client?.state === State.Running ? client : null);
   registerDocsMcp(vscode, context);
+  docsUi = registerDocs(vscode, context, () => (client?.state === State.Running ? client : undefined));
   formatEmbeddedDocument = embeddedFormatting(vscode, context, () => client);
 
   await startClient(context);

@@ -11,6 +11,7 @@ Language support for [KScript](https://github.com/kylepantall/kscript): scripts 
 - Tests in the Testing view and a **▶ Run test** line above each one
 - A step debugger: press `F5` or click **Debug** above a script to stop at breakpoints, step into, over and out of functions, and see every variable in the Variables view. Conditional breakpoints, hit counts and log points work too, and the script pauses where an error is thrown
 - Suggestions with the everyday statements and methods first, parameter names shown beside plain values, and hovers with an example and an **Open docs** link
+- Docs for the built-ins that have no source to go to: **Cmd+click** (**Ctrl+click** on Windows and Linux) on `Shape`, `Validation`, `echo`, `@now` or `->count` shows what the docs say about it in a popup right there, with its signature and an example. **Open full page** opens it as a tab where every example runs, and the **KScript Docs** pane in the activity bar searches all of the docs
 - How many times each function is used, shown above it, and **Go to Symbol in Workspace** (`Ctrl+T`) across every script
 - Format Document and format on save, using the same formatter as `kscript fmt` (scripts in both forms, and pages)
 
@@ -77,6 +78,7 @@ The `format` section of `kscript.json` sets the formatting style (`"indent": 4`,
 - **KScript: Format Project**: runs `kscript fmt` on the whole project.
 - **KScript: New Project…**: asks for a name and a folder, runs `kscript make project`, and offers to open it.
 - **KScript: Open Docs**: runs `kscript docs`, which opens the docs in your browser.
+- **KScript: Search Docs**: opens the **KScript Docs** pane, which searches the docs as you type. Click a result to open its page as a tab next to your code, with a **Run** button on every example. The docs come from the `kscript` the extension runs, so they match it and work offline.
 
 In a multi-root workspace, **Run Tests**, **Check Project**, **Format Project** and **Serve Site** use the folder containing the active file. If no open editor identifies a folder, pick one from the list. These commands save dirty files in the chosen folder first. A standalone script or test file runs from its own directory.
 

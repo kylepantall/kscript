@@ -27,6 +27,27 @@ grammar for `{ expressions }` in pages. In that folder: `npm test` runs the unit
 `npm run test:vscode -- <KScript.dll>` runs the extension inside a downloaded VS Code. `kscript ide install --vsix
 kscript-vscode.vsix` installs a local build.
 
+### Docs for built-ins
+
+Built-ins have no source to go to, so a client that passes `"docsPopupCommand"` in `initializationOptions` gets a
+document link on each one (`Shape`, `Validation`, `echo`, `@read_json`, `->count`, `string`) whose target runs that
+command with `[name, uri, line, character]`. `LanguageService.GetDocsTargets` finds them: the words whose hover links to
+the docs, minus anything the script declares itself, which keeps its usual go to definition. The server answers the
+editor's docs requests from the same docs as `kscript docs` and `kscript mcp`, built in the background a few seconds
+after it starts (`EditorDocs` in KScript.Docs, handed to the server by `kscript lsp`, so compiled programs never load it):
+
+| Request | Answer |
+| --- | --- |
+| `kscript/docsAt` `{ textDocument, position }` | The built-in there, `{ name, range }`, or null. |
+| `kscript/docs` `{ name, format? }` | `{ name, title, kind, signature, markdown, html, path }` for a name (`Shape`, `@now`, `list->count`) or a docs path (`/guide/language/errors#error-types`), or null. The Markdown is for a popup; the HTML is the full page, with every example runnable. |
+| `kscript/searchDocs` `{ query, limit? }` | `[{ name, title, kind, section, summary }]`, where `name` opens the result through `kscript/docs`. |
+| `kscript/runExample` `{ code, format?, input? }` | Runs an example in the docs sandbox: `{ output, error, exit_code, ms, truncated }`. |
+| `kscript/convertExample` `{ code, to }` | The example in the other format: `{ code }` or `{ error }`. |
+| `kscript/docsAssets` | The docs site's `docs.css` and `docs.js`, for a page that looks and runs like the site. |
+
+The VS Code extension (`src/docs.js`) shows the popup as the hover at the clicked word, opens the full page in a webview
+tab whose `fetch('/api/run')` goes to `kscript/runExample`, and adds the **KScript Docs** search pane.
+
 ## How it is built
 
 | Project | Contents |

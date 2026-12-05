@@ -55,7 +55,7 @@ async function snippetsFromOtherExtensions(folder) {
 // The Run lens uses the terminal. Check still reports editor diagnostics.
 async function runsScripts(folder) {
   const commands = await vscode.commands.getCommands(true);
-  for (const id of ['kscript.run', 'kscript.debug', 'kscript.runTest', 'kscript.runTestsInFile', 'kscript.serve', 'kscript.check', 'kscript.formatProject', 'kscript.newProject', 'kscript.newScript', 'kscript.openDocs', 'kscript.showReferences']) {
+  for (const id of ['kscript.run', 'kscript.debug', 'kscript.runTest', 'kscript.runTestsInFile', 'kscript.serve', 'kscript.check', 'kscript.formatProject', 'kscript.newProject', 'kscript.newScript', 'kscript.openDocs', 'kscript.showReferences', 'kscript.docs.search', 'kscript.docs.open', 'kscript.docs.popup']) {
     assert.ok(commands.includes(id), `${id} is registered`);
   }
 
@@ -534,8 +534,61 @@ async function run() {
   await interpolatedLinks(folder);
   await manifestCompletions(folder);
   await debugsScripts(folder);
+  await showsBuiltInDocs(folder);
 
   console.log('VS Code integration test passed');
+}
+
+// Cmd-click on a built-in with no source: the link VS Code underlines, the popup it shows at the word (in place of the
+// usual hover), the full page it opens as a tab, and the KScript Docs pane in the activity bar.
+async function showsBuiltInDocs(folder) {
+  const doc = await vscode.workspace.openTextDocument(path.join(folder, 'docs.kscript'));
+  const editor = await vscode.window.showTextDocument(doc);
+  const lineOf = (text) => doc.getText().split('\n').findIndex((l) => l.includes(text));
+  const shapeLine = lineOf('catch Shape');
+  const shape = new vscode.Position(shapeLine, doc.lineAt(shapeLine).text.indexOf('Shape') + 2);
+
+  // What VS Code underlines while Cmd is held: Shape, Validation (in the throw and the catch) and echo, but not
+  // rename, which is the script's own function and goes to its definition instead.
+  const links = await waitFor(async () => {
+    const found = await vscode.commands.executeCommand('vscode.executeLinkProvider', doc.uri);
+    return found && found.some((l) => l.range.contains(shape)) ? found : null;
+  }, 'a docs link on Shape');
+  const linked = links.filter((l) => String(l.target).startsWith('command:kscript.docs.popup')).map((l) => doc.getText(l.range));
+  for (const word of ['Shape', 'Validation', 'echo']) assert.ok(linked.includes(word), `${word} is a docs link: ${JSON.stringify(linked)}`);
+  assert.ok(!linked.includes('rename'), 'the script\'s own function is not a docs link');
+  assert.strictEqual(linked.filter((w) => w === 'Validation').length, 2, 'Validation is a link in the throw and the catch');
+
+  // The click runs the link's command, which shows the popup where the word is: the hover there is now the docs.
+  const link = links.find((l) => l.range.contains(shape));
+  const args = JSON.parse(decodeURIComponent(String(link.target).split('?')[1]));
+  assert.deepStrictEqual([args[0], args[2]], ['Shape', shapeLine], 'the link carries the name and where it is');
+  await vscode.commands.executeCommand('kscript.docs.popup', ...args);
+  assert.ok(editor.selection.active.isEqual(new vscode.Position(shapeLine, doc.lineAt(shapeLine).text.indexOf('Shape'))), 'the caret moved to the word');
+  const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, shape);
+  const text = hovers.flatMap((h) => h.contents.map((c) => c.value || String(c))).join('\n');
+  assert.match(text, /\*\*Shape\*\* · error type/, 'the popup names Shape and what it is: ' + text);
+  assert.match(text, /```kscript-code\nerror Shape extends Type\n```/, 'the signature is coloured as KScript');
+  assert.match(text, /command:kscript\.docs\.open\?/, 'the popup links to the full page');
+
+  // Moving away closes it: the next hover there is the usual one again.
+  editor.selection = new vscode.Selection(0, 0, 0, 0);
+  await waitFor(async () => {
+    const again = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, shape);
+    const plain = again.flatMap((h) => h.contents.map((c) => c.value || String(c))).join('\n');
+    return plain && !plain.includes('Open full page') ? plain : null;
+  }, 'the usual hover once the caret leaves the word');
+
+  // "Open full page" opens the page as a tab next to the code; a second page reuses the same tab.
+  await vscode.commands.executeCommand('kscript.docs.open', 'Shape');
+  const tabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => / · KScript Docs$/.test(t.label));
+  await waitFor(() => tabs().some((t) => t.label === 'Shape · KScript Docs'), 'the Shape docs tab');
+  await vscode.commands.executeCommand('kscript.docs.open', '/guide/language/errors');
+  await waitFor(() => tabs().length === 1 && tabs()[0].label !== 'Shape · KScript Docs', 'the guide page in the same tab');
+
+  // The pane opens from Search Docs.
+  await vscode.commands.executeCommand('kscript.docs.search');
+  await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 }
 
 // The step debugger, driven as a person would: a breakpoint set in the editor, F5's command, then Step Into (F11),
