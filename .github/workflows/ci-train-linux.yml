@@ -1,0 +1,184 @@
+name: CI (train, Linux build)
+
+# Part of CI (ci.yml calls this, on a merge train only). The jobs that use the Linux build ci.yml uploads, so they
+# start once it is there: the Linux tests, the project templates, the databases and the VS Code extension.
+on:
+  workflow_call:
+    inputs:
+      dotnet: { type: boolean, required: true }
+      full: { type: boolean, required: true }
+      vscode: { type: boolean, required: true }
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  # The Linux tests, from the build above. They were steps of that job, so every job that needs the build waited
+  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded.
+  test-linux:
+    name: Test (linux)
+    if: inputs.dotnet
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      # Both test assemblies at once, each in its own process (MaxCpuCount=0), as dotnet test on the solution does.
+      - name: Test
+        run: >-
+          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=normal"
+          -- RunConfiguration.MaxCpuCount=0
+
+      - name: Check the samples and new projects
+        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+
+  # Every kscript make project template, with the option mixes in .github/scripts/check-templates.sh, made and
+  # checked, formatted, tested and served. It skips the unit tests, so it fails within minutes when a change to the
+  # language, the formatter or a package breaks a template.
+  templates:
+    name: Project templates
+    if: inputs.full
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Make, check, test and serve every template
+        run: .github/scripts/check-templates.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+
+  # KScript.Data's and the database queue's tests, run again on each database server KScript.Data supports. The
+  # servers are service containers, so this runs on GitHub-hosted Linux, which has Docker.
+  databases:
+    name: Databases (${{ matrix.name }})
+    if: inputs.full
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: postgres, image: 'postgres:17-alpine', port: 5432, url: 'postgres://kscript:secret@127.0.0.1:5432/kscript',
+              health: 'pg_isready -U kscript' }
+          - { name: mysql, image: 'mysql:8.4', port: 3306, url: 'mysql://kscript:secret@127.0.0.1:3306/kscript',
+              health: 'mysqladmin ping -h 127.0.0.1 -ukscript -psecret' }
+          - { name: mariadb, image: 'mariadb:11', port: 3306, url: 'mariadb://kscript:secret@127.0.0.1:3306/kscript',
+              health: 'healthcheck.sh --connect --innodb_initialized' }
+    services:
+      db:
+        image: ${{ matrix.image }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        env:
+          POSTGRES_USER: kscript
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: kscript
+          MYSQL_USER: kscript
+          MYSQL_PASSWORD: secret
+          MYSQL_DATABASE: kscript
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MARIADB_USER: kscript
+          MARIADB_PASSWORD: secret
+          MARIADB_DATABASE: kscript
+          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+        options: >-
+          --health-cmd "${{ matrix.health }}" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Test on ${{ matrix.name }}
+        env:
+          KSCRIPT_TEST_DATABASE_URL: ${{ matrix.url }}
+        run: >-
+          dotnet test KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=normal"
+          --filter "FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.DatabaseServer|FullyQualifiedName~KScript.Tests.QueueTests"
+
+  vscode:
+    name: VS Code extension
+    if: inputs.vscode
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        working-directory: .
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Install
+        run: npm ci
+
+      - name: Check and unit test
+        run: |
+          npm run check
+          npm test
+
+      - name: Package
+        run: npm run package
+
+      - name: Language server smoke test
+        run: npm run smoke -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+
+      - name: Run in VS Code
+        run: xvfb-run -a npm run test:vscode -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: kscript-vscode
+          path: editors/vscode/kscript-vscode.vsix
