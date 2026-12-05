@@ -20,7 +20,8 @@
     "label": "Подвал",
     "tagline": "Один понятный язык для скриптов, сайтов и настольных приложений.",
     "getting_started": "Начало работы",
-    "orimovo": "Часть Orimovo"
+    "orimovo": "Часть Orimovo",
+    "made_with": "Сделано на KScript"
   },
   "copy": {
     "label": "Копировать",
