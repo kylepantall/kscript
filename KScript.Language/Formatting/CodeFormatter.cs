@@ -142,7 +142,7 @@ namespace KScript.Language.Formatting
                 if (inside.Contains("//", StringComparison.Ordinal) || inside.Contains("/*", StringComparison.Ordinal)) continue;
                 if (KScript.Metadata.EnumValues.Problem("x", values.ValueText) != null) continue;
                 List<string> words = KScript.Metadata.EnumValues.Read(values.ValueText);
-                int lineStart = text.LastIndexOf('\n', Math.Max(0, e.Span.Start - 1)) + 1;
+                int lineStart = e.Span.Start == 0 ? 0 : text.LastIndexOf('\n', e.Span.Start - 1) + 1;
                 string indent = text.Substring(lineStart, e.Span.Start - lineStart);
                 if (indent.Any(c => !char.IsWhiteSpace(c))) continue;
                 string oneLine = "{ " + string.Join(", ", words) + " }";

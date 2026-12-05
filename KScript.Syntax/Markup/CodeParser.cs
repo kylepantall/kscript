@@ -24,7 +24,7 @@ namespace KScript.Syntax.Markup
         {
             "import", "const", "let", "set", "var", "echo", "if", "guard", "while", "for", "match", "fn", "function", "def", "func",
             "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "try", "return", "exit", "wait", "throw",
-            "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default",
+            "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default", "strict",
         };
 
         static CodeParser()
@@ -399,6 +399,7 @@ namespace KScript.Syntax.Markup
                 case "exit": ParseOptionalValue(parent, start, "exit", "code"); return;
                 case "wait" when StartsPositionalValue(4): ParsePositionalValue(parent, start, "wait", "duration"); return;
                 case "throw": ParseThrow(parent, start); return;
+                case "strict":
                 case "break":
                 case "continue":
                 {

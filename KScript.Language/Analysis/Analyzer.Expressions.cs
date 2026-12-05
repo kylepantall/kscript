@@ -618,7 +618,7 @@ namespace KScript.Language.Analysis
             if (datePattern && KScript.Metadata.NativeTypes.Get("date_format") != null)
             {
                 string text = result.Source.Text;
-                int lineStart = text.LastIndexOf('\n', Math.Max(0, span.Start - 1)) + 1;
+                int lineStart = span.Start == 0 ? 0 : text.LastIndexOf('\n', span.Start - 1) + 1;
                 System.Text.RegularExpressions.Match assign = System.Text.RegularExpressions.Regex.Match(text.Substring(lineStart, span.Start - lineStart), @"^[ \t]*\$?([A-Za-z_]\w*)[ \t]*=[ \t]*$");
                 if (IsCode && assign.Success)
                 {
@@ -1052,7 +1052,15 @@ namespace KScript.Language.Analysis
                     pSpan = TextSpan.FromBounds(pSpan.Start + 1, pSpan.End);
                 }
                 TypeShape shape = parameterShapes != null && i < parameterShapes.Length ? parameterShapes[i] : TypeShape.Unknown;
+                if (p.Type != null)
+                {
+                    // fn(n: int) => ...: the written type wins over what the call would give it.
+                    TextSpan typeSpan = region.Source.ToSource(p.TypeSpan);
+                    CheckTypeText(p.Type, typeSpan, typeSpan.Start, scope);
+                    shape = ParameterShape(new FunctionParameter { Name = p.Name, Type = p.Type }, typeSpan.Start);
+                }
                 Symbol symbol = NewVariable(p.Name, pSpan, region.Element, SymbolKind.Parameter, shape);
+                symbol.ParameterType = p.Type;
                 inner.Declare(symbol, span.Start);
                 declared.Add(symbol);
             }

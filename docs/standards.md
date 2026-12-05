@@ -29,7 +29,7 @@ It writes the formatter's layout out in full: `print_width` 80, `max_blank_lines
 
 ### kscript:strict
 
-`kscript:strict` extends `kscript:recommended`. Its style rules are errors, and `lint.warnings_as_errors` is on, so `kscript check` fails on any warning:
+`kscript:strict` extends `kscript:recommended`. Its style rules are errors, and `lint.warnings_as_errors` is on, so `kscript check` fails on any warning. It changes lint severities only; [strict types](language.md#strict-types), which hold every value to a proven type, are turned on with `strict` in a file or `"strict": true` in kscript.json:
 
 ```jsonc
 // kscript.json
