@@ -6,7 +6,7 @@
 @font-face { font-family: 'Nunito Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 1000; src: url(/assets/fonts/nunito-sans-latin-wght-normal.woff2) format('woff2-variations'); }
 @font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations'); }
 
-/* Always the dark glass, whatever the reader's system asks for. */
+/* The dark glass; the light block at the end takes over when the device is light. */
 :root:root:root {
   --bg: {$palette.night};
   --bg-soft: rgba(140, 120, 255, 0.08);
@@ -108,3 +108,58 @@ code, kbd, pre, textarea.code-input { font-variant-ligatures: none; }
 .lang-head { margin: 2px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: {$palette.ink['ink-3']}; }
 .lang-note { margin: 8px 12px 2px; font-size: 13px; color: {$palette.ink['ink-3']}; max-width: 220px; }
 @media (max-width: 720px) { .lang-code { display: none; } .lang-panel { right: -8px; } }
+
+/* Light mode: when the device is light the docs are too, with frosted white glass and
+   the light code colours from KScript's own docs. It switches live with the device. */
+@media (prefers-color-scheme: light) {
+  :root:root:root {
+    --bg: #F1F3FC;
+    --bg-soft: rgba(110, 90, 230, 0.06);
+    --bg-code: rgba(255, 255, 255, 0.75);
+    --fg: #10143A;
+    --fg-soft: #3E4672;
+    --fg-faint: #5F6896;
+    --border: rgba(40, 40, 110, 0.12);
+    --accent: #6A35E8;
+    --accent-soft: rgba(110, 80, 230, 0.12);
+    --accent-fg: #fff;
+    --ok: #0C8F73;
+    --err: #C62828;
+    --err-bg: #FFF1F0;
+    --shadow: 0 24px 50px -24px rgba(40, 30, 120, 0.35);
+    --hl-tag: #2557B8;
+    --hl-attr: #8250DF;
+    --hl-str: #0F7B4F;
+    --hl-var: #B35900;
+    --hl-cmd: #C2185B;
+    --hl-num: #0A6C8F;
+    --hl-kw: #8250DF;
+    --hl-com: #6E7591;
+    --hl-type: #0B7A75;
+    --hl-re: #A3460C;
+    color-scheme: light;
+  }
+  body {
+    background:
+      radial-gradient(60vw 50vh at 85% -10%, rgba(138, 80, 255, 0.14), transparent 70%),
+      radial-gradient(50vw 40vh at -10% 20%, rgba(36, 92, 250, 0.1), transparent 70%),
+      linear-gradient(180deg, #E9E8FB, #F1F3FC 60%) fixed;
+  }
+  .top { background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62)); border-bottom-color: rgba(60, 50, 150, 0.12); }
+  .version { border-color: rgba(110, 80, 230, 0.3); color: #3E4672; }
+  .version-pick select option { background: #fff; }
+  .results, .lang-panel { background: #fff; border-color: rgba(60, 50, 150, 0.14); box-shadow: inset 0 0 0 1px rgba(60, 50, 150, 0.14), 0 24px 48px -16px rgba(40, 30, 120, 0.3); }
+  .fmt-switch button[aria-pressed="true"], .fmt-switch button[aria-selected="true"],
+  .toc li a.active, .lang-menu summary:hover, .lang-menu[open] summary, .lang-panel a:hover, .lang-panel a:focus-visible, .lang-panel a[aria-current='true'] { color: #10143A; }
+  .sidebar { border-right-color: rgba(60, 50, 150, 0.1); }
+  .nav-section a[aria-current="page"] { color: #10143A; background: linear-gradient(90deg, rgba(138, 80, 255, 0.16), rgba(138, 80, 255, 0.03)); box-shadow: inset 0 0 0 1px rgba(110, 80, 230, 0.18); }
+  .toc li a.active { border-left-color: #6A35E8; }
+  .doc a:not(.card):not(.button) { text-decoration-color: rgba(106, 53, 232, 0.4); }
+  .doc :not(pre) > code { background: rgba(110, 90, 230, 0.09); color: #4B1FB8; }
+  .code, .try { background: linear-gradient(165deg, rgba(255, 255, 255, 0.92), rgba(244, 242, 255, 0.8)); border-color: rgba(60, 50, 150, 0.14); }
+  .card { background: rgba(255, 255, 255, 0.7); border-color: rgba(60, 50, 150, 0.12); }
+  .card:hover { background: #fff; border-color: rgba(110, 80, 230, 0.36); }
+  .lang-menu summary, .lang-panel a { color: #3E4672; }
+  .lang-head, .lang-note { color: #5F6896; }
+  .lang-menu summary:hover, .lang-menu[open] summary, .lang-panel a:hover, .lang-panel a:focus-visible, .lang-panel a[aria-current='true'] { background: rgba(110, 80, 230, 0.1); }
+}
