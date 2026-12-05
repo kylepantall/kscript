@@ -1,0 +1,7 @@
+import "multiplier-entry.kscript"
+
+// Made from MultiplierEntry, so it reads as the same number; its own rule
+// checks the text with .group() too.
+type BigMultiplier with [MultiplierEntry] {
+  validate: .group(1)->to_int() > 10, 'must be over 10'
+}
