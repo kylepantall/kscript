@@ -70,15 +70,10 @@ jobs:
       - name: Serve the site behind nginx
         run: |
           docker network create kscript
-          # The website as deploy/server/compose.yml runs it: read-only, with a /tmp nothing can run from.
+          # The website as deploy/server/compose.yml runs it: read-only, 256 MB, with a /tmp nothing can run from.
           docker run -d --name kscript-web --network kscript --read-only --tmpfs /tmp --cap-drop ALL \
-            --security-opt no-new-privileges:true --memory 512m -e KSCRIPT_ENV=production \
+            --security-opt no-new-privileges:true --memory 256m -e KSCRIPT_ENV=production -e HOME=/tmp -e KSCRIPT_JIT=0 \
             -e KSCRIPT_STORAGE_ROOT=/tmp/storage -e KSCRIPT_PROJECT_DATA_ROOT=/tmp/project kscript-web:check
-          # Two versions of stand-in docs, one of them with a French copy, for the checks of /docs/ below.
-          for page in 1.0.0/index.html 1.0.0/404.html 1.0.0/guide/web.html 1.0.0/fr/index.html 1.0.0/fr/404.html 1.0.0/fr/guide/web.html 0.9.0/index.html 0.9.0/404.html; do
-            mkdir -p "docs-check/$(dirname "$page")" && echo "<!doctype html><title>$page</title>" > "docs-check/$page"
-          done
-          ln -s 1.0.0 docs-check/latest
           docker run -d --name kscript-site --network kscript -p 8080:8080 -v "$PWD/docs-check:/usr/share/nginx/html/docs:ro" kscript-site:check
           for path in / /download /releases /assets/site.css /assets/docs-theme.css /healthz; do
             curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080$path"
@@ -113,14 +108,10 @@ jobs:
           echo "$codes" | grep -q '^429$' || { echo "no 429 after 150 quick requests"; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.10' http://localhost:8080/v/nope)" = 404
 
-      # kscript serve hands over to the JIT runtime the image carries (site/Dockerfile).
-      # Then 600 homepages: a server that keeps its requests in memory is killed, or
-      # answers 500, long before that inside 512 MB.
-      - name: Check the website runs on the JIT runtime and its memory stays level
+      # 600 homepages: a server that keeps its requests in memory answers 500, or is
+      # killed, long before that inside 256 MB (0.61.1 did after about 380).
+      - name: Check the website's memory stays level
         run: |
-          exe=$(docker exec kscript-web readlink /proc/1/exe)
-          echo "kscript serve is $exe"
-          case "$exe" in */.kscript/runtimes/*) ;; *) echo "::error::kscript serve is not on the JIT runtime ($exe)."; exit 1 ;; esac
           for i in $(seq 1 600); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)
             [ "$code" = 200 ] || { echo "::error::Homepage request $i gave $code."; exit 1; }

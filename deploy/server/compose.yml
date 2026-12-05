@@ -26,8 +26,7 @@ services:
     container_name: kscript-web
     restart: unless-stopped
     networks: [kscript]
-    # The JIT runtime settles near 270 to 300 MB here; the installed kscript took 150 to 175.
-    mem_limit: 512m
+    mem_limit: 256m
     read_only: true
     tmpfs: [/tmp]
     env_file: [.secret]
@@ -35,8 +34,10 @@ services:
       KSCRIPT_ENV: production
       KSCRIPT_STORAGE_ROOT: /tmp/storage
       KSCRIPT_PROJECT_DATA_ROOT: /tmp/project
-      # HOME is the image's own (site/Dockerfile), where the JIT runtime that kscript serve runs on is kept:
-      # /tmp is the only folder that can be written, and nothing runs from it (tmpfs is noexec).
+      HOME: /tmp
+      # /tmp is the only folder that can be written, and nothing runs from it (tmpfs is noexec), so the JIT
+      # runtime can't be kept here: serve from the installed kscript.
+      KSCRIPT_JIT: "0"
     # The download page lists the releases from v/index.json.
     volumes:
       - ./v:/app/_releases:ro
