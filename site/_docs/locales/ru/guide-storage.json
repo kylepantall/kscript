@@ -68,7 +68,6 @@
 "fuZqzeoiPxQQmJwa5YOpJz":"История, недавние файлы, положения окон",
 "g0G4IDVj-3XSP1PBJ-mOQw":"<code>-&gt;read_json()</code> читает файл как JSON. <code>-&gt;exists()</code> сообщает, есть ли файл или папка, а без имени — существует ли сама папка:",
 "gkdW4O4vznFNrlFjdVbS21":"<a href=\"../../guide/storage/where-storage-works.html\" aria-current=\"page\">Где работает хранилище</a>",
-"gyU86THDBW0p5cJxc9vwXE":"Вид",
 "hIchpttgiv_LlUI0v-trnj":"<a href=\"../reference/environment.html#env-kscript-storage-root\"><code>KSCRIPT_STORAGE_ROOT</code></a> перемещает папки всех приложений в <code>&lt;root&gt;/&lt;app&gt;/&lt;kind&gt;</code>, например, в <code>&lt;root&gt;/notes/data</code>.",
 "i8H8J7Bryn4nIszGj2Rv2q":"<a href=\"#listing-deleting-and-clearing\">Список, удаление и очистка</a>",
 "iJKdwRiGqH4LTlYilWBtu5":"Папки приложения: KScript.Storage · Документация KScript",

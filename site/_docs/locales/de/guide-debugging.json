@@ -132,6 +132,7 @@
 "me7IJI06sljKRJi0fiJ-mt":"<a href=\"#pausing-on-errors\">Anhalten bei Fehlern</a>",
 "mhwo5Tof6CzNCHOpNlLs_R":"Ein Haltepunkt auf einer leeren Zeile oder einem Kommentar wird, wie im Editor, auf die nächste Anweisung verschoben. Ein Fehler hält das Skript an der Stelle an, an der er ausgelöst wird, zusammen mit seiner Meldung, damit du die Variablen ausgeben kannst, die dazu geführt haben. Die eigene Ausgabe des Skripts erscheint zwischen den Stopps im Terminal. Da die Eingabe des Terminals für die Befehle des Debuggers gedacht ist, liest das Skript nichts davon: <code>@ask()</code> bekommt keine Antwort zurück.",
 "mo3PCTIkQ5mZPnfCMzwANB":"Um stattdessen anzuhalten, gib <code>--break</code> mit einer Zeilennummer an. Das Skript läuft, bis es diese Zeile erreicht. Gib <code>--break</code> einmal pro Zeile an, und schreibe <code>file:line</code> für eine Zeile in einem anderen Skript, etwa einem, das du importierst:",
+"n3lLS9-vvW5awjFIL1ISYi":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Zurück</span>Andere Editoren</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Weiter</span>Zeitmessung</a>",
 "nPJAtNfZRLoBfb9krrSCnq":"Trefferzähler",
 "neAGIi09jAFhhQElamuJZk":"Was der Debugger noch nicht kann · KScript-Dokumentation",
 "o3ielCcBoscs7PTOcTamdV":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Zurück</span>Andere Editoren</a><a class=\"next\" href=\"../../guide/projects.html\"><span>Weiter</span>Projekte und Generatoren</a>",

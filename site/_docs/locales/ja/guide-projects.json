@@ -280,6 +280,7 @@
 "yzk86RxLQm1-v1hvvRH87e":"<code>kscript serve</code>が使用するポート。",
 "z9160RgRNcG0JovEH6K53w":"Kscript.staging.json。ステージング環境の設定です。",
 "zAiEDMKMXJvtaLy7p4wRJU":"<a href=\"#installing-source-libraries\">ソースライブラリのインストール</a>",
+"zKbswnIb7k_iK3ioBsm2e9":"<a class=\"prev\" href=\"../guide/timings/things-to-know.html\"><span>前へ</span>知っておきたいこと</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>次へ</span>はじめに</a>",
 "zLfzCC9C-MLNv6eG_7kCY6":"関数と、それを使うコマンドラインスクリプト。",
 "zfbuz5Os5-kmC62CmAesYV":"<code>kscript make project shop --template api</code>は、設定することが他にない、JSON APIを作成します。ルート、コントローラー、アプリ独自のミドルウェア、データベース内のモデル、APIトークンによるサインアップ、キャッシュ、テストが含まれます。",
 "zridSWgJWLZpPz6UA7NH_s":"コマンドは実行されましたが問題が見つかりました。<code>kscript check</code> がエラー(<code>--warnings-as-errors</code> 指定時は警告も)を検出した、テストが失敗した、または <code>--check</code>(<code>fmt</code>、<code>agents</code>、<code>watch</code>)が古くなっているものを検出した場合です。",

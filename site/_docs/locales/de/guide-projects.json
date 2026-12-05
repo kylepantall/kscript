@@ -249,6 +249,7 @@
 "sR6MQ5pKZCFirSPbp0WwCR":"<code>kscript</code> nennt die KScript-Version, für die das Projekt geschrieben ist: eine genaue Version wie <code>&quot;0.51.0&quot;</code> oder <code>&quot;0.51&quot;</code> für die neueste 0.51.x. Jeder <code>kscript</code>-Befehl im Projekt läuft mit dieser Version, die beim ersten Mal heruntergeladen wird; ebenso Editoren, die KScript für dich beziehen, etwa FlowIDE. <code>kscript version pin 0.51</code> schreibt sie, und <code>kscript version unpin</code> entfernt sie (siehe <a href=\"../guide/install.html#switching-versions\">Versionen wechseln</a>). Ohne sie nutzt das Projekt die Version des Rechners.",
 "sXLNX83JMnQAmu7OH9D6JM":"<a href=\"../../guide/projects/introduction.html\">Einführung</a>",
 "si5KK5trmcjOpIspiOYY55":"Jeder <code>kscript</code>-Befehl endet mit einem dieser Codes, damit ein CI-Job unterscheiden kann zwischen „die Prüfungen sind fehlgeschlagen“ und „der Befehl war falsch“:",
+"spxWej-TQxAxnXOXjZkTvI":"<a class=\"prev\" href=\"../guide/timings/things-to-know.html\"><span>Zurück</span>Gut zu wissen</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>Weiter</span>Einführung</a>",
 "sqg8NFNu-y-ZAiyCejnd5H":"Settings.kscript, ein Desktop-Fenster.",
 "staDNxuW439wrBwUwk_pEf":"<a href=\"../../guide/projects/starting-a-project-kscript-make-project.html\">Ein Projekt starten: kscript make project</a>",
 "svGpdQAHfyW1Uyfu6juXxF":"<code>kscript make project</code> richtet eine neue Web-App ein, mit derselben App als Desktop-Fenster, und verbindet alles miteinander:",

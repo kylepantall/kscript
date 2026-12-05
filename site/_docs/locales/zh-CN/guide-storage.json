@@ -56,7 +56,6 @@
 "YU-chzdXD1FcymiPoA6Hkc":"脚本的文件名（不含扩展名），因此 <code>notes.kscript</code> 即 <code>notes</code>。",
 "YcvKf0VYKKcK8qoPQrR7Vc":"<code>$config</code> 保存项目的设置，来自 <code>kscript.json</code> 中的 <code>config</code> 部分（参见 <a href=\"../../guide/language.html#settings-config\">设置</a>）。在 <code>app</code> 部分中配合 <code>&quot;user_config&quot;: true</code> 使用时，它还会在项目自身的设置之后，读取应用配置文件夹中的 <code>config.json</code>：",
 "Z9RftAgUb3NsTOj0_9oc_C":"<a href=\"#the-folders\">文件夹</a>",
-"ZPRbrh-8V0nOBt9r-ou-my":"类型",
 "ZdC2h9e54tZD5x9Imh_B8s":"<a href=\"../../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> 是 <code>kscript.json</code> 中相对认证和 SQLite 路径所使用的文件夹，而不是项目文件夹。路径超出该文件夹即为错误。",
 "ZlVvjFoYH695JGQHQJWH3F":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> 是一个小型笔记应用，它就是以这种方式保存笔记、计数器和用户自己的设置的。",
 "ZyBCy2XYUiimZ5nelIYvPz":"用户自己的设置",

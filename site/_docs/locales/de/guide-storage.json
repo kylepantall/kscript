@@ -82,7 +82,6 @@
 "r5CRhVyezkN4EPuuPEcqni":"Die eigenen Einstellungen der Person",
 "rTycI2uL1jwtGhjDj8Ud9D":"Die meisten Apps legen einige eigene Dateien an: Einstellungen, gespeicherte Daten, einen Cache, zuletzt geöffnete Dateien und Protokolle. Jedes Betriebssystem hat dafür einen eigenen Ort, und die Orte unterscheiden sich zwischen macOS, Windows und Linux…",
 "s5BoXP_fIa5I-NaE_Dqr10":"Zum Einstieg importierst du das Paket und fragst mit <code>@storage()</code> nach einem Ordner:",
-"slYBXHvY0O-jBfn0LbAohY":"Art",
 "uY6U6QS5lWjRxmVL6l-3rx":"Die meisten Apps legen einige eigene Dateien an: Einstellungen, gespeicherte Daten, einen Cache, zuletzt geöffnete Dateien und Protokolle. Jedes Betriebssystem hat dafür einen eigenen Ort, und die Orte unterscheiden sich zwischen macOS, Windows und Linux. KScript.Storage findet den richtigen für dich. Du nennst die Art des Ordners, und dein Skript liest und schreibt Dateien darin, ohne Pfade selbst zu bauen.",
 "ucvYzdjcxowtTw35Cd2nIr":"Zu welcher App die Ordner gehören",
 "uio9GI9JK1Nv2KznsXaU9r":"Der Dateiname des Skripts ohne Erweiterung, also ist <code>notes.kscript</code> <code>notes</code>.",

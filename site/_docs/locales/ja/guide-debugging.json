@@ -29,6 +29,7 @@
 "AYWU2jMLAaMtodyeoxMuUo":"<a href=\"../../guide/debugging/stepping-through-a-script.html\" aria-current=\"page\">スクリプトのステップ実行</a>",
 "B7l2npEhwLlWaASW57bPZy":"この行から参照できる変数を一覧表示します。まずローカル変数、次にグローバル変数の順に表示されます。",
 "BFbRqCgUZT6ZpdkXPu_eez":"ヒット回数",
+"BJAE30QV1CF9Onkjmh0J8D":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>前へ</span>他のエディター</a><a class=\"next\" href=\"../../guide/timings.html\"><span>次へ</span>実行時間の計測</a>",
 "BJE-vlKIyzEMW1v1sgctTu":"<a href=\"../guide/debugging/what-the-debugger-doesnt-do-yet.html\">デバッガーがまだ対応していない機能</a>",
 "BWP7hAP7YBj38alDjzs11j":"<strong>F5</strong>を<code>launch.json</code>なしで押すと、開いているスクリプトをデバッグします。スクリプトに引数を渡す場合、または同じスクリプトを常にデバッグする場合は、<code>launch.json</code>を追加してください。<strong>実行とデバッグ</strong>ビューを開き、<strong>launch.jsonファイルを作成</strong>をクリックして、<strong>KScript</strong>を選択します。構成はいくつでも追加できます:",
 "B_a5MyP8AM2Em9oQvXrFDv":"VS Code では、デバッガーを3通りの方法で開始できます。いずれの方法でも、先にスクリプトが保存されるため、ブレークポイントは表示どおりの行に留まります。",

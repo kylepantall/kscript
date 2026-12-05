@@ -139,6 +139,7 @@
 "nyTQjqBNCd-q60tU4R_DLm":"<code>b 12</code> aggiunge un breakpoint alla riga 12 (oppure <code>b lib/prices.kscript:4</code>). Da solo, le elenca.",
 "ostqFihpa3JJVOpxyniQdD":"In VS Code puoi avviare il debugger in tre modi. Ogni modo salva prima lo script, così i breakpoint restano sulle righe che vedi:",
 "otvCpTuB3te02hQKjzcpoa":"<a href=\"../../guide/debugging/breakpoints.html\" aria-current=\"page\">Breakpoint</a>",
+"pzIpimR3SdjMGhVzkEy5bt":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Precedente</span>Altri editor</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Successivo</span>Tempi</a>",
 "qwSZ2juAirNnZVeudPHNcS":"<a href=\"../guide/debugging/pausing-on-errors.html\">Mettere in pausa sugli errori</a>",
 "rKG7Y6RlEolUF5-PzqFrQf":"<strong>Step Into</strong> si ferma alla riga 2, dentro <code>greeting()</code>, dove <strong>Locali</strong> mostra <code>$name = 'Ada'</code>. <strong>Step Over</strong> esegue la riga 2 e si ferma sulla riga 3, dove è comparso <code>$message = 'Hello, Ada!'</code>. <strong>Step Out</strong> esegue <code>return</code> e si ferma sulla riga 7, di nuovo al livello superiore, dove <strong>Globali</strong> mostra <code>$text = 'Hello, Ada!'</code>.",
 "s3Zy5EPBxlU3R_2NGV25vE":"Elenca le variabili che la riga vede: prima Locals, poi Globals.",
