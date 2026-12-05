@@ -559,6 +559,26 @@ namespace KScript.Language.Analysis
             return null;
         }
 
+        /// <summary>
+        /// The variable <c>$name</c> visible at the offset, past any function or import of the same name: a function
+        /// size() and a variable $size are two different things.
+        /// </summary>
+        public Symbol LookupVariable(string name, int offset)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                for (int i = s.Symbols.Count - 1; i >= 0; i--)
+                {
+                    (Symbol sym, int from) = s.Symbols[i];
+                    if (sym.Name == name && from <= offset && sym.Kind != SymbolKind.Function && sym.Kind != SymbolKind.Import)
+                    {
+                        return sym;
+                    }
+                }
+            }
+            return null;
+        }
+
         /// <summary>On the root scope: the types made from other types (see <see cref="DerivedTypeSymbols"/>).</summary>
         internal DerivedTypeSymbols Derived { get; set; }
 

@@ -907,20 +907,31 @@ namespace KScript.Runtime
             {
                 if (run.Has("type") || run.Has("message") || run.HasContent)
                     throw run.Error($"<throw value> throws the error it is given. Put its type and message there: value=\"Validation('Too short')\".", "value", ErrorTypes.Syntax);
-                throw ThrownValue(run, run.Eval("value"));
+                throw ThrownValue(run.Interpreter, run.Eval("value"), (message, type) => run.Error(message, "value", type), ex => Located(run, ex));
             }
-            string message = run.Has("message") ? run.Template("message") : run.Text();
-            string typeName = run.Raw("type")?.Trim();
+            string text = run.Has("message") ? run.Template("message") : run.Text();
             object cause = run.Has("cause") ? run.Eval("cause") : null;
-            if (typeName == null && string.IsNullOrWhiteSpace(message) && cause == null && ErrorTypes.Handling is KScriptException handling) throw handling;
-            ErrorType type = ErrorTypes.Find(typeName ?? ErrorTypes.Root, run.Scope);
+            throw NewError(run.Interpreter, run.Scope, run.Raw("type")?.Trim(), text, cause,
+                (message, type, at) => run.Error(message, at, type), ex => Located(run, ex));
+        }
+
+        /// <summary>
+        /// What <c>throw Validation "message"</c> throws, as a statement and as a value (<c>_ =&gt; throw ...</c>): an error
+        /// of the named type (Error when none is named) with the message, or a bare <c>throw</c>'s rethrow of the error a
+        /// catch is handling. <paramref name="fail"/> makes an error that points at the throw; <paramref name="locate"/>
+        /// points one made elsewhere there too.
+        /// </summary>
+        internal static KScriptException NewError(Interpreter interpreter, Scope scope, string typeName, string message, object cause,
+            Func<Wording, string, string, KScriptException> fail, Func<KScriptException, KScriptException> locate)
+        {
+            if (typeName == null && string.IsNullOrWhiteSpace(message) && cause == null && ErrorTypes.Handling is KScriptException handling) return handling;
+            ErrorType type = ErrorTypes.Find(typeName ?? ErrorTypes.Root, scope);
             if (type == null)
             {
-                if (ErrorTypes.RenamedMessage(typeName) is string renamed) throw run.Error(renamed, "type", ErrorTypes.Retired);
+                if (ErrorTypes.RenamedMessage(typeName) is string renamed) return fail(renamed, ErrorTypes.Retired, "type");
                 // An error type nobody declared still works, as a kind of Error (the editor warns about it).
-                KScriptException adhoc = run.Error(string.IsNullOrWhiteSpace(message) ? typeName : message, null, typeName);
-                if (cause != null) adhoc = WithCause(adhoc, cause, run);
-                throw adhoc;
+                KScriptException adhoc = fail(string.IsNullOrWhiteSpace(message) ? typeName : message, typeName, null);
+                return cause != null ? WithCause(adhoc, cause, fail) : adhoc;
             }
             var named = new Dictionary<string, object>();
             if (!string.IsNullOrWhiteSpace(message)) named["message"] = message;
@@ -928,38 +939,39 @@ namespace KScript.Runtime
             if (named.Count == 0 && !type.IsBuiltIn && type.Fields.Fields.Any(f => !f.Optional))
             {
                 // throw PersonNotFound names the type alone, as a value does: say how to give its fields.
-                throw run.Error($"{type.Name} has fields, so throw it with them: {type.Name}({string.Join(", ", type.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "type", ErrorTypes.Argument);
+                return fail($"{type.Name} has fields, so throw it with them: {type.Name}({string.Join(", ", type.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", ErrorTypes.Argument, "type");
             }
             try
             {
-                throw type.Create(run.Interpreter, Array.Empty<object>(), named);
+                return locate(type.Create(interpreter, Array.Empty<object>(), named));
             }
             catch (KScriptException ex) when (ex.Declared == null)
             {
-                throw run.Error(ex.Words, "type", ex.Type);
+                return fail(ex.Words, ex.Type, "type");
             }
         }
 
-        private static KScriptException WithCause(KScriptException ex, object cause, ElementRun run)
+        private static KScriptException WithCause(KScriptException ex, object cause, Func<Wording, string, string, KScriptException> fail)
         {
             cause = Values.Unwrap(cause);
-            KScriptException inner = cause is ErrorValue e ? e.Exception : cause is Dictionary<string, object> map ? ErrorTypes.FromMap(map)
-                : throw run.Error($"cause is the error that led to this one, such as $err in a catch, not {Values.Describe(cause)}.", "cause", ErrorTypes.Argument);
+            if (!(cause is ErrorValue or Dictionary<string, object>))
+                return fail($"cause is the error that led to this one, such as $err in a catch, not {Values.Describe(cause)}.", ErrorTypes.Argument, "cause");
+            KScriptException inner = cause is ErrorValue e ? e.Exception : ErrorTypes.FromMap((Dictionary<string, object>)cause);
             var wrapped = new KScriptException(ex.Words, ex.Type, inner) { Offset = ex.Offset, OffsetModule = ex.OffsetModule };
             foreach (var kv in ex.Fields) wrapped.Fields[kv.Key] = kv.Value;
             return wrapped;
         }
 
         /// <summary>What <c>throw $value</c> throws: a caught error again, an error made with NotFound(...), or a map or text.</summary>
-        private static KScriptException ThrownValue(ElementRun run, object value) => Values.Unwrap(value) switch
+        internal static KScriptException ThrownValue(Interpreter interpreter, object value, Func<Wording, string, KScriptException> fail, Func<KScriptException, KScriptException> locate) => Values.Unwrap(value) switch
         {
             ErrorValue e => e.Exception,
-            ErrorType t => t.IsBuiltIn || t.Fields.Fields.All(f => f.Optional) ? Located(run, t.Create(run.Interpreter, Array.Empty<object>(), new Dictionary<string, object>()))
-                : throw run.Error($"{t.Name} has fields, so throw it with them: {t.Name}({string.Join(", ", t.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", "value", ErrorTypes.Argument),
-            Dictionary<string, object> map when map.ContainsKey("message") => Located(run, ErrorTypes.FromMap(map)),
-            string text => run.Error(text),
-            _ => throw run.Error(new Wording($"<throw value> needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}.",
-                    $"throw needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}."), "value", ErrorTypes.Type),
+            ErrorType t => t.IsBuiltIn || t.Fields.Fields.All(f => f.Optional) ? locate(t.Create(interpreter, Array.Empty<object>(), new Dictionary<string, object>()))
+                : fail($"{t.Name} has fields, so throw it with them: {t.Name}({string.Join(", ", t.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", ErrorTypes.Argument),
+            Dictionary<string, object> map when map.ContainsKey("message") => locate(ErrorTypes.FromMap(map)),
+            string text => fail(text, ErrorTypes.Root),
+            _ => fail(new Wording($"<throw value> needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}.",
+                    $"throw needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}."), ErrorTypes.Type),
         };
 
         private static KScriptException Located(ElementRun run, KScriptException ex)

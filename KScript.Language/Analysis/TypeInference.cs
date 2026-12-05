@@ -101,7 +101,12 @@ namespace KScript.Language.Analysis
         /// </summary>
         public TypeShape LambdaResult(LambdaNode lambda, ExpressionRegion region)
         {
-            if (lambda.Body is not FunctionBlockNode block) return Infer(lambda.Body, region);
+            return lambda.Body is FunctionBlockNode block ? BlockResult(block, region) : Infer(lambda.Body, region);
+        }
+
+        /// <summary>What a block of statements gives (<c>fn(n) { ... }</c>, <c>_ =&gt; { ... }</c>): the type of the first of its own <c>return</c> values the editor can tell.</summary>
+        private TypeShape BlockResult(FunctionBlockNode block, ExpressionRegion region)
+        {
             MarkupElement body = result.Markup.FunctionBlockAt(region.Source.ToSource(block.Span.Start));
             if (body == null) return TypeShape.Unknown;
             foreach (ExpressionRegion returned in result.Regions.Where(r => r.Element is { Name: "return" } e && r.Attribute?.Name == "value"
@@ -368,10 +373,16 @@ namespace KScript.Language.Analysis
 
                 case ConditionalNode cond:
                 {
+                    // A side that throws never gives a value: $ok ? $value : throw "..." is $value's type.
+                    if (cond.WhenFalse is ThrowNode) return Infer(cond.WhenTrue, region);
+                    if (cond.WhenTrue is ThrowNode) return Infer(cond.WhenFalse, region);
                     TypeShape a = Infer(cond.WhenTrue, region);
                     TypeShape b = Infer(cond.WhenFalse, region);
                     return a.Type == b.Type ? a : TypeShape.Unknown;
                 }
+
+                case FunctionBlockNode armBlock:
+                    return BlockResult(armBlock, region);
 
                 case CatchExpressionNode attempt:
                     return Analyzer.Unify(new[] { Infer(attempt.Protected, region), Infer(attempt.Fallback, region) });
