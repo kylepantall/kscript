@@ -37,8 +37,9 @@ namespace KScript.LanguageServer
         // The last problem reported for each kscript.json that can't be used, so it is logged once.
         private readonly Dictionary<string, string> configErrors = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        public KScriptLanguageServer(Stream input, Stream output, IFileSystem disk = null)
+        public KScriptLanguageServer(Stream input, Stream output, IFileSystem disk = null, EditorDocsSource docs = null)
         {
+            this.docs = docs;
             connection = new JsonRpcConnection(input, output);
             workspace = new Workspace(disk);
             service = new LanguageService(LanguageCatalog.Default, workspace);
@@ -46,8 +47,8 @@ namespace KScript.LanguageServer
         }
 
         /// <summary>Runs on stdin/stdout until the client sends exit. Returns the process exit code.</summary>
-        public static Task<int> RunStdioAsync(Stream input = null, Stream output = null) =>
-            new KScriptLanguageServer(input ?? Console.OpenStandardInput(), output ?? Console.OpenStandardOutput()).RunAsync();
+        public static Task<int> RunStdioAsync(Stream input = null, Stream output = null, EditorDocsSource docs = null) =>
+            new KScriptLanguageServer(input ?? Console.OpenStandardInput(), output ?? Console.OpenStandardOutput(), docs: docs).RunAsync();
 
         /// <summary>A message as read: invalid when it wasn't JSON. A null message is the end of the input.</summary>
         private sealed record Incoming(JsonObject Message, bool Invalid);
@@ -283,6 +284,7 @@ namespace KScript.LanguageServer
                 case "initialize":
                     initialized = true;
                     service.DocsCommand = p?["initializationOptions"]?["docsCommand"]?.GetValue<string>();
+                    docsPopupCommand = p?["initializationOptions"]?["docsPopupCommand"]?.GetValue<string>();
                     RememberFolders(p);
                     RememberClientCapabilities(p);
                     workspaceProblems = p?["initializationOptions"]?["workspaceDiagnostics"]?.GetValue<bool>() != false;
@@ -368,6 +370,12 @@ namespace KScript.LanguageServer
                 case "textDocument/codeAction": return CodeActions(p);
                 case "workspace/willRenameFiles": return WillRenameFiles(p);
                 case "textDocument/documentLink": return DocumentLinks(p);
+                case "kscript/docsAt": return DocsAt(p);
+                case "kscript/docs": return DocsEntry(p);
+                case "kscript/searchDocs": return SearchDocs(p);
+                case "kscript/runExample": return RunExample(p);
+                case "kscript/convertExample": return ConvertExample(p);
+                case "kscript/docsAssets": return DocsAssets(p);
                 case "textDocument/formatting": return Formatting(p);
             }
 
@@ -1093,6 +1101,11 @@ namespace KScript.LanguageServer
             foreach (DocumentLink link in a.Links)
             {
                 links.Add((JsonNode)new JsonObject { ["range"] = Range(a.Source, link.Span), ["target"] = Workspace.PathToUri(link.TargetPath), ["tooltip"] = "Open " + link.Kind });
+            }
+            // Built-ins have no source to go to, so a Cmd-click on one shows its docs in a popup instead.
+            foreach (JsonNode link in DocsLinks(a, p["textDocument"]["uri"].GetValue<string>()))
+            {
+                links.Add(link);
             }
             return links;
         }

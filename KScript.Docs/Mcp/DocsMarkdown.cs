@@ -334,6 +334,53 @@ namespace KScript.Docs.Mcp
             }
         }
 
+        /// <summary>
+        /// A built-in type (<c>string</c>, <c>email</c>): what it holds, a value of it for a native type, the rules it
+        /// takes, and where its methods are. Null for a name that isn't one.
+        /// </summary>
+        public string BuiltInType(string name, string format, int level = 1)
+        {
+            NativeTypeInfo native = NativeTypes.Get(name);
+            BasicTypeInfo basic = native == null ? BasicTypes.Get(name) : null;
+            if (native == null && basic == null) return null;
+            var sb = new StringBuilder($"{new string('#', level)} {name}\n\n");
+            sb.Append(native != null ? "A native type: text that is checked and tidied where it is made" : "A built-in type").Append(native?.Package != null ? $", from {native.Package}" : string.Empty).Append(".\n\n");
+            sb.Append(native?.Description ?? basic.Description).Append('\n');
+            if (native != null)
+            {
+                string variable = "$" + Regex.Replace(name, "[^a-z]", "_") + "_value";
+                sb.Append("\nA value of it, written where the type is declared:\n\n```")
+                    .Append(Code($"{variable}: {name} = {native.Example}\necho {variable}\n", "kscript", format, out _)).Append("```\n");
+                if (native.Options.Count > 0) sb.Append($"\nRules it takes besides `min`, `max`, `pattern`, `one_of` and `not`: {string.Join(", ", native.Options.Select(o => $"`{o}`"))}.\n");
+            }
+            if (Catalog.MemberTypes.Contains(name)) sb.Append($"\nIts methods and fields: [{name} methods]({UriOf(DocsSite.TypeSlug(name))}).\n");
+            sb.Append($"\nMore: [every built-in type]({UriOf("/reference/types")}) and [Types and validation]({UriOf("/guide/types")}).\n");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// A built-in error type: what it extends and its HTTP status, what raises it, the types that extend it, the
+        /// fields every error has, and an example of meeting it and catching it when there is one (<see cref="ErrorExamples"/>).
+        /// </summary>
+        public string ErrorType(KScript.Runtime.ErrorType e, string format, int level = 1)
+        {
+            var sb = new StringBuilder($"{new string('#', level)} {e.Name}\n\nA built-in error type");
+            if (e.Parent != null) sb.Append($" that extends `{e.Parent.Name}`");
+            if (e.Status is int status) sb.Append($", with HTTP status {status}");
+            // <type> in a description is the element's name: write it as code, not a tag.
+            sb.Append(".\n\n").Append(Regex.Replace(e.Description, @"<([a-z]+)>", "`$1`")).Append("\n\n");
+            sb.Append($"`catch {e.Name}` catches it");
+            var children = DocsSite.ErrorTreeOrder().Where(c => c.Parent == e).Select(c => $"`{c.Name}`").ToList();
+            sb.Append(children.Count > 0 ? $" and the types that extend it: {string.Join(", ", children)}." : ".");
+            if (e.Status != null) sb.Append($" When a KScript.Http route doesn't catch it, the route answers {e.Status}.");
+            sb.Append("\n\nEvery error has `type`, `message`, `line`, `column`, `file`, `status` and `cause`");
+            sb.Append(e.IsA(KScript.Runtime.ErrorTypes.Shape) ? ", and a Shape error has `problems`: one `{ path, field, message }` for each problem.\n" : ".\n");
+            if (ErrorExamples.All.TryGetValue(e.Name, out string example))
+                sb.Append("\nExample:\n\n```").Append(Code(example, "kscript", format, out _)).Append("```\n");
+            sb.Append($"\nMore: [Error types]({UriOf("/guide/language/errors")}) in the language guide, and [every built-in error type]({UriOf("/reference/errors")}).\n");
+            return sb.ToString();
+        }
+
         /// <summary>A catalog example (XML, or an XML expression shown echoed) in the reader's format.</summary>
         internal static string Example(string example, string format)
         {

@@ -25,7 +25,8 @@
     "workspaceContains:**/kscript.json",
     "onDebugResolve:kscript",
     "onDebugInitialConfigurations",
-    "onDebugDynamicConfigurations:kscript"
+    "onDebugDynamicConfigurations:kscript",
+    "onView:kscript.docsPane"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [
@@ -309,8 +310,34 @@
         "command": "kscript.showReferences",
         "title": "Show Uses",
         "category": "KScript"
+      },
+      {
+        "command": "kscript.docs.search",
+        "title": "Search Docs",
+        "category": "KScript",
+        "icon": "$(search)"
+      },
+      {
+        "command": "kscript.docs.open",
+        "title": "Open Docs Page",
+        "category": "KScript"
+      },
+      {
+        "command": "kscript.docs.popup",
+        "title": "Show Docs Popup",
+        "category": "KScript"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "kscript", "title": "KScript", "icon": "icons/activity.svg" }
+      ]
+    },
+    "views": {
+      "kscript": [
+        { "type": "webview", "id": "kscript.docsPane", "name": "Docs", "contextualTitle": "KScript Docs" }
+      ]
+    },
     "breakpoints": [
       { "language": "kscript" },
       { "language": "kscript-code" }
@@ -452,6 +479,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "kscript.docs.open",
+          "when": "false"
+        },
+        {
+          "command": "kscript.docs.popup",
+          "when": "false"
+        },
         {
           "command": "kscript.checkFile",
           "when": "resourceScheme == file && (editorLangId == kscript || editorLangId == kscript-code)"
@@ -897,7 +932,7 @@
     ]
   },
   "scripts": {
-    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js",
+    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js && node --check src/docs.js",
     "test": "node --test test/unit/*.test.js",
     "smoke": "node test/smoke.js",
     "package": "vsce package --no-dependencies --skip-license -o kscript-vscode.vsix",
