@@ -1155,7 +1155,7 @@ namespace KScript.Runtime
                 if (i.Host.ConfigEnvironment != null)
                     foreach (var entry in i.Host.ConfigEnvironment) map[entry.Key] = entry.Value;
                 if (!i.Host.HideEnvironment)
-                    foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) map[(string)e.Key] = (string)e.Value;
+                    foreach (KeyValuePair<string, string> e in i.ProcessEnvironment()) map[e.Key] = e.Value;
                 if (i.Host.EnvironmentOverrides != null)
                     foreach (var entry in i.Host.EnvironmentOverrides)
                     {

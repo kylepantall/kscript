@@ -52,6 +52,7 @@ namespace KScript.Language.Rules
             // Use an empty module populated only with allowed methods. Loading a regular module would discover
             // project extensions and settings, which are outside the rule's expression context.
             var module = new Module(interpreter, null, new SourceText(string.Empty), null);
+            module.OwnTables();
             foreach (MethodDefinition method in PureMethods) module.Methods.Add(method.Receiver + ":" + method.Name, method);
             return interpreter.Evaluate(lambda.Body, scope, new EvalContext(module, null));
         }
