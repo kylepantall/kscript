@@ -735,4 +735,324 @@ public class CompiledCallTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    // A project whose kscript.json sets no type defaults: typed calls check their values as ever, without looking at
+    // the file for each one.
+    [Fact]
+    public void AProjectWithNoTypeDefaultsChecksTypedCalls()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "kscript-calls-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "kscript.json"), """{"name":"calls"}""");
+            SameAsInterpreted("""
+                fn name(s: string, n: number) { return $s->count() + $n }
+                fn run() {
+                    $t = 0
+                    for i in 0..400 { $t += @name($i < 350 ? 'abcd' : 'ab', $i) }
+                    return $t
+                }
+                echo @run()
+                try { echo @name(5, 'x') } catch err { echo $err.message }
+                """, dir: dir);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // A compiled function given every parameter makes its call's scope only when something could see it. Called
+    // often, each of these runs with no scope until the call at 150 and after does something that looks.
+    [Fact]
+    public void CallsWithNoScopeGiveTheSameResults()
+    {
+        Expect("""
+            fn fib(n: number) {
+                if $n < 2 { return $n }
+                return @fib($n - 1) + @fib($n - 2)
+            }
+            echo @fib(20)
+            fn update(t: map, node: number, lo: number, hi: number, l: number, r: number, d: number) {
+                if $r <= $lo or $hi <= $l { return null }
+                if $l <= $lo and $hi <= $r {
+                    $t.cover[$node] = $t.cover[$node] + $d
+                } else {
+                    $mid = ($lo + $hi) ~/ 2
+                    @update($t, $node * 2, $lo, $mid, $l, $r, $d)
+                    @update($t, $node * 2 + 1, $mid, $hi, $l, $r, $d)
+                }
+                if $t.cover[$node] > 0 {
+                    $t.len[$node] = $t.ys[$hi] - $t.ys[$lo]
+                } elif $hi - $lo == 1 {
+                    $t.len[$node] = 0
+                } else {
+                    $t.len[$node] = $t.len[$node * 2] + $t.len[$node * 2 + 1]
+                }
+                return null
+            }
+            $t = { ys: [], cover: [], len: [] }
+            for i in 0..33 { $t.ys[$i] = $i * 3 }
+            for i in 0..128 {
+                $t.cover[$i] = 0
+                $t.len[$i] = 0
+            }
+            for k in 0..60 {
+                @update($t, 1, 0, 32, $k % 29, $k % 29 + 3, 1)
+                if $k % 7 == 0 { @update($t, 1, 0, 32, $k % 23, $k % 23 + 5, 1) }
+            }
+            echo $t.len[1]
+            """, "6765\n93\n");
+    }
+
+    // What a function's body hands its scope to sees the parameters as they are: an interpolated string, a lambda
+    // kept and called later, a lambda given to a method, a command that reads a variable of its caller by name
+    // (@up reads $breakpoints) and one whose message works out the parameter again (@assert).
+    [Fact]
+    public void WhatSeesTheScopeSeesTheParameters()
+    {
+        SameAsInterpreted("""
+            import KScript.Style
+            import KScript.Test
+            $k = 10
+            fn seen(a: number, b, breakpoints) {
+                $t = $a + $k
+                if $a > 150 {
+                    $keep = fn(x) => $x + $a + $t
+                    $l = [1, 2]->map(fn(v) => $v * $a)
+                    return "{$a}/{$b}/{$t} {$keep(1)} {@up('md')} {$l}"
+                }
+                return $t
+            }
+            fn check(n: number) {
+                @assert($n < 190)
+                return $n
+            }
+            fn run() {
+                $total = 0
+                for i in 0..200 {
+                    $r = @seen($i, 'b', { md: 500 + $i })
+                    if $i > 196 { echo $r }
+                    elif $i <= 150 { $total += $r }
+                    try {
+                        $total += @check($i)
+                    } catch e {
+                        if $i < 192 { echo $e.message }
+                    }
+                }
+                return $total
+            }
+            echo @run()
+            """);
+    }
+
+    // An <echo>, which the region leaves to the interpreter, sees the parameters and the body's own variables.
+    [Fact]
+    public void EchoInsideAFunctionSeesItsParameters()
+    {
+        SameAsInterpreted("""
+            fn say(a: number, b) {
+                $c = $a * 2
+                if $a % 50 == 0 {
+                    echo "{$a} {$b} {$c}"
+                }
+                return $c
+            }
+            $t = 0
+            for i in 0..201 { $t += @say($i, 'x') }
+            echo $t
+            """);
+    }
+
+    // An error that suggests a name looks among the parameters: a variable misspelt, a command misspelt next to
+    // a parameter that holds a function (which a call by its own name finds).
+    [Fact]
+    public void ErrorsThatSuggestNamesSeeTheParameters()
+    {
+        foreach (string bad in new[] { "$countt + 1", "@fxx(1)", "@fx(1)", "$count.nope.deeper", "@count(1)" })
+        {
+            SameAsInterpreted($$"""
+                fn f(count: number, fx) {
+                    if $count == 150 { return {{bad}} }
+                    return $count
+                }
+                fn run() {
+                    $t = 0
+                    for i in 0..200 { $t += @f($i, fn(x) => $x) }
+                    return $t
+                }
+                echo @run()
+                """);
+        }
+    }
+
+    // A parameter set by the body, in its own block or an inner one, by = or +=, or shadowed by a let, reads as the
+    // interpreter reads it, and so does a lambda made after.
+    [Fact]
+    public void ParametersSetAndShadowedWithNoScope()
+    {
+        SameAsInterpreted("""
+            fn f(a: number, b: number) {
+                $x = $a + $b
+                if $a > 100 { $a = $a * 2 }
+                if $a > 300 {
+                    let b = 1000
+                    $x += $b
+                }
+                $b += 1
+                $g = fn() => $a + $b
+                return $x + $a + $b + $g()
+            }
+            fn run() {
+                $t = 0
+                for i in 0..200 { $t += @f($i, 3) }
+                return $t
+            }
+            echo @run()
+            """);
+    }
+
+    // Variables from outside the function, read and set before its scope is made: changed between calls, set
+    // through, a const refusing, a type read as a value, and one that isn't there until later.
+    [Fact]
+    public void OutsideVariablesWithNoScope()
+    {
+        SameAsInterpreted("""
+            $k = 1
+            $list = [0, 0]
+            const $fixed = [1]
+            type Pair { a: number, b: number }
+            fn f(n: number) {
+                $list[0] = $list[0] + $n
+                if $n == 120 { $k = 5 }
+                if $n == 160 { return Pair(a: $n, b: $k).a }
+                if $n == 170 { $fixed[0] = 2 }
+                return $n + $k
+            }
+            fn g(n: number) {
+                if $n == 190 { return $late }
+                return $n
+            }
+            fn run() {
+                $t = 0
+                for i in 0..200 {
+                    try {
+                        $t += @f($i) + @g($i)
+                    } catch e {
+                        echo $e.message
+                    }
+                }
+                return "{$t} {$list[0]} {$k}"
+            }
+            echo @run()
+            $late = 1
+            echo @run()
+            """);
+    }
+
+    // Calls from a body with no scope: to a parameter that holds a function, to a command, by name with named
+    // arguments, and to a function that is redefined between runs.
+    [Fact]
+    public void CallsOutOfABodyWithNoScope()
+    {
+        SameAsInterpreted("""
+            import KScript.Math
+            fn two(a, b) { return $a - $b }
+            fn g(x) { return $x + 1 }
+            fn f(h, n: number) {
+                return @h($n) + @max($n, 100) + @two(b: 1, a: $n) + @g($n)
+            }
+            fn run() {
+                $t = 0
+                for i in 0..200 { $t += @f(fn(x) => $x * 2, $i) }
+                return $t
+            }
+            echo @run()
+            $g = fn(x) => 0
+            echo @run()
+            """);
+    }
+
+    // Loops in a body with no scope: over a list parameter, over a range it bounds, nested number loops, and a
+    // loop's own variable named as one outside.
+    [Fact]
+    public void LoopsInABodyWithNoScope()
+    {
+        SameAsInterpreted("""
+            $x = 100
+            fn f(l: list, n: number) {
+                $s = 0
+                for v in $l { $s += $v }
+                for i in 0..$n { $s += $i }
+                for i in 0..3 {
+                    for j in 0..$n { $s += $i * $j }
+                }
+                for i in 0..2 {
+                    $x = $i
+                    $s += $x
+                }
+                return $s
+            }
+            fn run() {
+                $t = 0
+                for i in 0..200 { $t += @f([1, 2, $i], $i % 7) }
+                return "{$t} {$x}"
+            }
+            echo @run()
+            """);
+    }
+
+    // A function spawned on its own thread calls a function with no scope as often as the main thread does.
+    [Fact]
+    public void ThreadsCallFunctionsWithNoScope()
+    {
+        SameAsInterpreted("""
+            fn add(a: number, b: number) { return $a + $b }
+            fn sum(n: number) {
+                $t = 0
+                for i in 0..$n { $t = @add($t, $i) }
+                return $t
+            }
+            fn background() { echo "background {@sum(500)}" }
+            spawn(fn: @background)
+            $here = @sum(300)
+            """);
+    }
+
+    // The step limit stops a body with no scope at the same step, inside a call that is compiled. Each tier stops
+    // where it always did: the method counts a run of steps and looks at the count when one is due.
+    [Theory]
+    [InlineData(1_000, "3:5", "8:29", "2:5")]
+    [InlineData(3_333, "2:5", "8:29", "4:5")]
+    [InlineData(9_999, "3:8", "8:5", "8:24")]
+    public void StepLimitInsideACallWithNoScope(long limit, string interpreted, string compiled, string methods)
+    {
+        string code = """
+            fn f(a: number, b: number) {
+                $c = $a + $b
+                if $c > 10 { $c = $c - 1 }
+                return $c
+            }
+            fn run() {
+                $t = 0
+                for i in 0..5000 { $t = @f($t, 1) % 1000 }
+                return $t
+            }
+            echo @run()
+            """;
+        string stopped = $"Limit: The script took more than {limit:N0} steps. Is there an endless loop? @";
+        Assert.Equal((string.Empty, stopped + interpreted), Run(code, Compilation.Off, limit));
+        Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Scopes, limit));
+        Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Regions, limit));
+        Assert.Equal((string.Empty, stopped + methods), Run(code, Compilation.Full, limit));
+        // The whole run takes as many steps as it always did: 99,969 interpreted, 24,995 compiled.
+        Assert.Equal(("10\n", (string)null), Run(code, Compilation.Off, 99_969));
+        Assert.NotNull(Run(code, Compilation.Off, 99_968).Error);
+        foreach (var mode in new[] { Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            Assert.Equal(("10\n", (string)null), Run(code, mode, 24_995));
+            Assert.NotNull(Run(code, mode, 24_994).Error);
+        }
+    }
 }

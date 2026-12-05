@@ -85,6 +85,21 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void A_kscript_with_a_JIT_compiler_runs_a_jit_script_or_server_itself()
+    {
+        // The tests run under the JIT, as a dotnet build of kscript does: --jit and --no-jit change nothing.
+        string script = Write("hello.kscript", "echo \"hi {$args[0]}\"\n");
+        var (code, output, error) = Kscript("--jit", script, "there");
+        Assert.True(code == 0, error);
+        Assert.Equal("hi there\n", output);
+        Assert.Equal("", error);
+        Assert.Equal("hi --jit\n", Kscript("--no-jit", script, "--jit").Out);
+        var check = Kscript("check", script, "--jit");
+        Assert.Equal(ExitCodes.Usage, check.Code);
+        Assert.Contains("--jit goes with kscript serve or a script, not kscript check.", check.Err);
+    }
+
+    [Fact]
     public void Help_lists_every_command()
     {
         string help = Kscript("--help").Out;
@@ -97,7 +112,7 @@ public sealed class CommandLineTests : IDisposable
             foreach (string usage in command.Usage.Split('\n')) Assert.Contains("  " + usage, one.Out);
             foreach (CliOption option in command.Options) Assert.Contains(option.Name, one.Out);
         }
-        Assert.Contains("kscript [run] [--env name] [--debug [--break line]...] [script-or-folder]", Kscript("help", "run").Out);
+        Assert.Contains("kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder]", Kscript("help", "run").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "--help").Out);
         Assert.Contains("kscript serve [site folder]", Kscript("serve", "-h").Out);
         Assert.Contains("kscript make project", Kscript("help", "make").Out);
