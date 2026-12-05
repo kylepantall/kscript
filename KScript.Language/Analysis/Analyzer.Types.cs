@@ -74,13 +74,15 @@ namespace KScript.Language.Analysis
             {
                 Dictionary<int, TypeShape> returns = analyzer.CollectReturnShapes();
                 Dictionary<(int, string), TypeShape> parameters = analyzer.CollectParameterShapes();
-                if ((returns.Count == 0 || SameReturns(returns, analyzer.knownReturns)) && SameParameters(parameters, analyzer.knownParameters))
+                if ((returns.Count == 0 || SameReturns(returns, analyzer.knownReturns)) && SameParameters(parameters, analyzer.knownParameters)
+                    && SameErrorFields(analyzer.builtInErrorFields, analyzer.knownBuiltInErrorFields))
                 {
                     break;
                 }
                 Analyzer next = create();
                 next.knownReturns = returns;
                 next.knownParameters = parameters;
+                next.knownBuiltInErrorFields = analyzer.builtInErrorFields;
                 next.importCache = analyzer.importCache;
                 next.Run();
                 analyzer = next;

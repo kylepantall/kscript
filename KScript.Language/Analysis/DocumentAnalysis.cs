@@ -152,14 +152,11 @@ namespace KScript.Language.Analysis
         /// <summary>The instance shape made by each declared type and model.</summary>
         internal Dictionary<MarkupElement, TypeShape> DeclaredTypes { get; } = new();
 
-        /// <summary>The variants each type of this file lists (<c>variants: [NumberEntry, MultiplierEntry]</c>), in order, by type name.</summary>
-        internal Dictionary<string, List<string>> TypeVariantNames { get; } = new(StringComparer.Ordinal);
-
         /// <summary>
         /// The types made directly from a type (<c>type X with [Parent]</c>) in this file, its imports and the project's
-        /// native type files: what <c>variants: [‸]</c> offers.
+        /// native type files: what a factory's <c>try each $value |&gt; ‸</c> offers.
         /// </summary>
-        internal Func<string, IEnumerable<string>> VariantCandidates { get; set; } = _ => Enumerable.Empty<string>();
+        internal Func<string, IEnumerable<string>> FactoryCandidates { get; set; } = _ => Enumerable.Empty<string>();
 
         /// <summary>The fields an option can name, with explicitly declared fields first.</summary>
         internal IEnumerable<FieldInfo> ModelOptionFields(MarkupElement model, string option)

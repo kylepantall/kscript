@@ -27,6 +27,14 @@
           "include": "#typeRule"
         },
         {
+          "match": "^\\s*(factory)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "keyword.other.rule.kscript"
+            }
+          }
+        },
+        {
           "include": "#import"
         },
         {
@@ -318,7 +326,7 @@
         },
         {
           "name": "keyword.control.kscript",
-          "match": "(?<![\\w$@.-])(try|catch)(?![\\w-])"
+          "match": "(?<![\\w$@.-])(try(?:\\s+each)?|catch)(?![\\w-])"
         },
         {
           "include": "#typeAnnotation"
@@ -579,7 +587,7 @@
       }
     },
     "typeRule": {
-      "match": "^\\s*(min|max|pattern|one_of|not|variants|validate|normalize|value|parse)\\s*(:)(?!\\s*(?:[A-Za-z_][\\w.\\[\\]?]*)\\s*(?:=|$|from\\b|//))",
+      "match": "^\\s*(min|max|pattern|one_of|not|factory|validate|normalize|value|parse)\\s*(:)(?!\\s*(?:[A-Za-z_][\\w.\\[\\]?]*)\\s*(?:=|$|from\\b|//))",
       "captures": {
         "1": {
           "name": "keyword.other.rule.kscript"

@@ -1,0 +1,63 @@
+// A value read into a typed list knows the values beside it: .ahead and
+// .behind, read inside its type's own methods. BackspaceEntry and NumberEntry
+// (natives/) read them.
+
+import "types/timer-step.kscript"
+
+fn undone_count(buttons: MicrowaveButton[]): int =>
+  $buttons->filter(fn(button) =>
+    $button->is_a(NumberEntry) and ($button as NumberEntry)->undone())
+      ->count()
+
+fn parse_buttons(input: string): MicrowaveButton[] =>
+  $input->split(' ')->map(fn(label) => MicrowaveButton($label))
+
+describe(name: 'Neighbours of a value in a typed list') {
+  test(name: '.behind is the value before this one, with its own type') {
+    $buttons = '7 [*2] <'->split(' ') as MicrowaveButton[]
+    $undone = ($buttons[2] as BackspaceEntry)->undoes()
+    expect($undone, same: '[*2]')
+    expect($undone->is_a(MultiplierEntry), same: true)
+  }
+
+  test(name: '.ahead is the value after this one') {
+    $buttons = '7 < 8'->split(' ') as MicrowaveButton[]
+    expect(($buttons[0] as NumberEntry)->undone(), same: true)
+    expect(($buttons[2] as NumberEntry)->undone(), same: false)
+  }
+
+  test(name: 'past either end they are null') {
+    $buttons = '< 7'->split(' ') as MicrowaveButton[]
+    expect(($buttons[0] as BackspaceEntry)->undoes(), same: null)
+    expect(($buttons[1] as NumberEntry)->undone(), same: false)
+  }
+
+  test(name: 'a neighbour knows its own neighbours too') {
+    $buttons = '7 < <'->split(' ') as MicrowaveButton[]
+    // The last backspace undoes the first, which undoes the 7.
+    expect(
+      (($buttons[2] as BackspaceEntry)->undoes() as BackspaceEntry)->undoes(),
+      same: '7'
+    )
+  }
+
+  test(name: 'a typed variable, parameter or return type gives the values their places') {
+    $typed: MicrowaveButton[] = ['4', '<']
+    expect(($typed[1] as BackspaceEntry)->undoes(), same: '4')
+    expect(@undone_count(['1', '<', '2', '3', '<']), same: 2)
+    expect((@parse_buttons('9 <')[1] as BackspaceEntry)->undoes(), same: '9')
+  }
+
+  test(name: 'values keep the places they had when the list was typed') {
+    $buttons = '7 [*2] <'->split(' ') as MicrowaveButton[]
+    $backspaces = $buttons->filter(fn(button) => $button->is_a(BackspaceEntry))
+    expect(($backspaces[0] as BackspaceEntry)->undoes(), same: '[*2]')
+  }
+
+  test(name: 'a type with value: reads its neighbours as what they read as') {
+    $steps = ['s90', 's30', 's45'] as TimerStep[]
+    expect($steps[0]->longer_than_next(), same: true)
+    expect($steps[1]->longer_than_next(), same: false)
+    expect($steps[2]->longer_than_next(), same: false)
+  }
+}

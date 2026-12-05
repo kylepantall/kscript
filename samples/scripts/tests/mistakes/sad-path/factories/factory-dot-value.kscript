@@ -1,0 +1,10 @@
+// expect check: error KS2001 at 5:21: .value needs a type here: nothing around it says what value belongs to. Write it on a value, such as $row.value, or inside a for loop or a type's method.
+// expect run: Shape at 10:6: The value doesn't fit Coin: the string 'value' fits none of Heads.
+
+type Coin with [string] {
+  factory: try each .value |> Heads
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+echo Coin('heads')
