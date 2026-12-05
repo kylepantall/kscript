@@ -100,6 +100,50 @@ public class RequestSetupTests
     }
 
     [Fact]
+    public void A_script_components_expressions_are_kept_once_however_many_requests_draw_it()
+    {
+        // The interpreter shares a script's parses between requests. The page side used to make new text objects for
+        // each request, so every request added its own copies to them and the server's memory grew until it ran out.
+        using var site = new TempSite(
+            ("index.html", "<tag-list />"),
+            ("_components/tag-list.kscript", "import KScript.Web\n\ntype TagList extends Component {\n  fn render() {\n    $tags = ['a', 'b']\n    return ```html\n    <ul class=\"tags-{ $tags->count() }\">\n      <for each=\"tag\" in=\"$tags\" at=\"n\"><li>{$n}: {$tag}</li></for>\n    </ul>\n    ```\n  }\n}\n"));
+        string path = Path.GetFullPath(Path.Combine(site.Root, "_components", "tag-list.kscript"));
+        Assert.Contains("<li>1: b</li>", site.Render("index.html").Body);
+        Assert.Contains("class=\"tags-2\"", site.Render("index.html").Body);
+        int kept = KScript.Runtime.Dependencies.ScriptCache.Server.Kept(path);
+        Assert.True(kept > 0);
+        for (int i = 0; i < 5; i++) Assert.Contains("<li>0: a</li>", site.Render("index.html").Body);
+        Assert.Equal(kept, KScript.Runtime.Dependencies.ScriptCache.Server.Kept(path));
+    }
+
+    [Fact]
+    public void A_request_is_let_go_once_it_is_answered()
+    {
+        // A script's parse is shared by every request, and a request's compiled blocks hold its interpreter. Kept by
+        // the shared statements they were compiled from, they held every request's interpreter, modules and values
+        // for as long as the server ran.
+        using var site = new TempSite(
+            ("index.html", "<count-up />"),
+            ("_components/count-up.kscript", "import KScript.Web\n\ntype CountUp extends Component {\n  fn total(upto: int) {\n    $sum = 0\n    for n in 1..$upto {\n      if $n % 2 == 0 {\n        $sum += $n\n      }\n    }\n    return $sum\n  }\n\n  fn render() {\n    $all = .total(10)\n    return ```html\n    <p>{$all}</p>\n    ```\n  }\n}\n"));
+        var requests = new List<WeakReference>();
+        for (int i = 0; i < 4; i++) requests.Add(RenderOnce(site));
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        Assert.DoesNotContain(requests, r => r.IsAlive);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference RenderOnce(TempSite site)
+    {
+        var ctx = new PageContext(site.Root, null);
+        Assert.Contains("<p>20</p>", PageRenderer.RenderFile(ctx, "index.html", null).Body);
+        return new WeakReference(ctx);
+    }
+
+    [Fact]
     public void Kept_parses_start_again_past_their_limits()
     {
         PageParses.Clear();

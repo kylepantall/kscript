@@ -245,7 +245,15 @@ namespace KScript.Pages
         /// <summary>The same text object for the same source, so the interpreter's parse cache works.</summary>
         private DecodedText Text(Module module, int mode, string value)
         {
-            if (parses.TryGetValue(module, out PageParses shared)) return shared.Text(mode, value);
+            // A script the interpreter loaded (a component written as a .kscript file) isn't one of ModuleFor's, but
+            // its parses are shared between requests all the same (ScriptCache). A text object made for this request
+            // alone would add to them on every request and never be found again, so it takes the file's shared one.
+            if (!parses.TryGetValue(module, out PageParses shared) && module.Path != null)
+            {
+                shared = PageParses.For(module.Path);
+                parses[module] = shared;
+            }
+            if (shared != null) return shared.Text(mode, value);
             if (!texts.TryGetValue((module, mode, value), out DecodedText text))
             {
                 text = DecodedText.Plain(value, 0);
