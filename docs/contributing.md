@@ -88,7 +88,7 @@ A pull request that changes only docs or site text (`docs/`, `site/`, `README.md
 
 ### The merge train
 
-A pull request with auto-merge on waits for the train ([`update-prs.yml`](../.github/workflows/update-prs.yml)). The waiting pull requests that merge cleanly together go onto one branch, `train/<master's commit>`, the ones that clash with the fewest others first, and CI runs once on it. When it passes they all merge, in that order. One that clashes with a pull request on the train waits for the next one, and one that no longer merges cleanly with master needs master merged into its branch. So turn auto-merge on and leave the branch alone: updating it by hand only restarts its own CI.
+A pull request's own CI is a quick gate, the Linux build and the docs translations, shown as `PR check`. The full CI runs on a merge train ([`update-prs.yml`](../.github/workflows/update-prs.yml)): the pull requests with auto-merge on that passed their gate and merge cleanly together go onto one branch, opened as a draft pull request named `Merge train: #a #b`, the ones that clash with the fewest others first. When the train's checks pass, each rider's required `CI result` is marked passed, they merge in that order and the train closes. Each pull request shows where it stands in a `Merge train` line in its checks: waiting, running on a train, merged, or failed alone (after a train of several fails, each rides alone to find which one broke it). One that clashes with a pull request on the train waits for the next, and one that no longer merges cleanly with master needs master merged into its branch. So turn auto-merge on and leave the branch alone, and don't merge by hand while a train runs: that scraps the train.
 
 ### Docs translations
 
