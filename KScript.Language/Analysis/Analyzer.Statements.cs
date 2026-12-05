@@ -79,7 +79,7 @@ namespace KScript.Language.Analysis
                     bool plain = assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode);
                     // In a .kscript file, x = 3 in a <do> declares x when it isn't in scope yet.
                     bool declareNew = !declare && plain && e.Name == "do" && attr == null && result.Markup.Syntax == SourceSyntax.Code
-                        && scope.Lookup(assign.Name, nameSpan.Start) == null;
+                        && scope.LookupVariable(assign.Name, nameSpan.Start) == null;
                     if (declare && plain || declareNew)
                     {
                         Symbol symbol = NewVariable(assign.Name, nameSpan, e, SymbolKind.Variable, shape);

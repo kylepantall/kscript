@@ -83,6 +83,10 @@ Every push to `master` and every pull request runs [the CI workflow](../.github/
 - **Linux** runs on GitHub-hosted `ubuntu-latest` runners. The solution is built once, in the `Build and test (linux)` job, and the other Linux jobs (the project templates, the VS Code extension and the database servers) download that build instead of compiling their own.
 - **Windows** and **macOS** run on GitHub-hosted `windows-latest` and `macos-latest` runners.
 
+### Docs translations
+
+The website publishes every release's docs in each language in `site/locales/`, from the translations in `site/_docs/translations.json`. The `Docs translations` job writes the docs with the pull request's build and fails while any piece of their text has no translation, so a change to the docs' English brings its translations with it. See [Translating the docs](../site/_docs/README.md#translating-the-docs).
+
 ### Native AOT
 
 A CI job also publishes kscript with Native AOT on each platform (`-p:PublishAot=true`) and runs scripts, `kscript serve`, `kscript docs`, `kscript mcp` and the language server with it. The same job publishes the single-file runtime that `kscript compile` makes programs from, and compiles a script, Life Lab and a site with it. Releases still ship the single-file build; the job keeps the AOT build working so it stays an option. On pull requests the macOS leg runs those commands with the single-file runtime instead of an AOT build, because the macOS AOT publish is slow and macOS runners are scarce; Linux and Windows still publish with AOT, and every release builds and checks the macOS AOT binaries. The job fails on any new trim or AOT warning, so:
