@@ -86,6 +86,7 @@
 "iUWFNf2QiSe9crXznDsPzm":"Dateien und Ordner, die nie geprüft werden, weder von kscript check noch vom Editor. Ein Name ohne / (etwa _templates) passt überall; drafts/** passt auf einen Ordner.",
 "j-iRA-Sc-G0cFNpSd6J1Sg":"Hosts innerhalb des Netzes des Servers, die die App trotzdem aufrufen darf, etwa &quot;localhost&quot; oder &quot;search.internal&quot;.",
 "j7lSsVbOEje0rtDWyhZotj":"Installierte Quellbibliotheken nach Ordnername. kscript lib add hält die genaue Revision fest; kscript lib restore installiert sie erneut.",
+"jJHABkAE3FYICpeADib022":"Wo das Projekt läuft, wenn das installierte kscript das Release-Build ist, das keinen JIT-Compiler hat: true lässt Skripte ebenfalls auf der JIT-Laufzeit laufen, was lange Schleifen und Zahlenrechnungen mehrfach schneller macht, aber etwa eine Drittelsekunde zum Start hinzufügt; false lässt kscript serve im installierten kscript. Ohne Angabe nutzt kscript serve die JIT-Laufzeit, Skripte nicht. --jit, --no-jit und KSCRIPT_JIT haben Vorrang vor dieser Einstellung.",
 "jUeqBVEOCUdD07F-Lc4KnM":"Die Syntax, in der kscript make Skripte, Tests, Routen und Desktop-Apps schreibt: kscript (.kscript-Dateien) oder xml (.ks.xml). --syntax in der Kommandozeile hat Vorrang.",
 "k54krdil4gDfAt6JLoNZxC":"Verschiebt die Zeilen eines Gastes aus Ownable-Modellen auf sein Konto, wenn er sich anmeldet.",
 "kBOhYKA8BlMlkLHpU0NV6m":"Die https-Adresse des Anbieters (nur http für localhost).",

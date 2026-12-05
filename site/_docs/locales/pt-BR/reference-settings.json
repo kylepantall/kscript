@@ -94,6 +94,7 @@
 "k0HJsJbb07t4XM_sHsVQZ3":"<a href=\"#setting-paths-section\">paths</a>",
 "k0RzpelLY_yuVftbQeNzcL":"Pacotes que todo arquivo de teste importa, além dos pacotes do projeto. KScript.Test é sempre importado nos arquivos de teste.",
 "kMCfKTM_N9Dx-5w-EmiDHp":"configurações do kscript.json",
+"ko18wBdzuIHRh8nUuFq8It":"Onde o projeto roda quando o kscript instalado é a versão release, que não tem compilador JIT: true roda os scripts no runtime JIT também, o que deixa loops longos e cálculos com números várias vezes mais rápidos, mas adiciona cerca de um terço de segundo para iniciar; false mantém o kscript serve no kscript instalado. Se omitido, o kscript serve usa o runtime JIT e os scripts não. --jit, --no-jit e KSCRIPT_JIT têm prioridade sobre ele.",
 "mLmxThFYaRWboa2yDtXrgX":"O tamanho máximo de uma linha (80 por padrão). Linhas mais longas são quebradas: uma tag de abertura recebe um atributo por linha, e em arquivos .kscript uma chamada, cadeia, função de uma linha, string ou comentário longos são divididos em mais linhas.",
 "mStv9HERp5M-mluBkV5PN0":"<span class=\"type\">number ou string</span>",
 "nG8HOF8PWQdTFf-23olMlJ":"Quais endereços o código que responde a uma requisição pode chamar com @api e @download. Endereços dentro da rede do servidor (localhost, 10.x, 172.16-31.x, 192.168.x, 169.254.x, onde as nuvens guardam seus metadados) são recusados, então uma rota que busca um endereço dado por um visitante não consegue alcançar os serviços próprios do servidor.",

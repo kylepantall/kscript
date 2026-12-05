@@ -856,7 +856,7 @@ namespace KScript.Runtime
                 if (!v.Kept || !t.Kept.TryGetValue(v.Slot, out ParameterExpression seen)) continue;
                 code.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
                     Expression.Block(typeof(void),
-                        Expression.IfThen(Expression.Call(OuterHasMethod, t.Env, Expression.Constant(v.Name)), failed),
+                        Expression.IfThen(Expression.Call(OuterHasMethod, t.EnvNow(), Expression.Constant(v.Name)), failed),
                         Expression.Assign(seen, t.Calls))));
             }
             // As many steps as may be counted before the next check is due, less the most one path through the
@@ -886,7 +886,7 @@ namespace KScript.Runtime
                 code.Add(Expression.Assign(StateAt(nest.FirstState, at + 3), l.First.By));
                 if (l.Each) code.Add(Expression.Assign(Expression.ArrayAccess(nest.FirstLists, Expression.Constant(l.Index)), Expression.Convert(l.First.Items, typeof(object[]))));
             }
-            code.Add(Expression.Assign(nest.FirstCode, Expression.Call(Expression.Constant(nest.Method), FastLoop.RunMethod, t.Env, nest.FirstState, nest.FirstLists, Expression.Constant(loop.Index))));
+            code.Add(Expression.Assign(nest.FirstCode, Expression.Call(Expression.Constant(nest.Method), FastLoop.RunMethod, t.EnvNow(), nest.FirstState, nest.FirstLists, Expression.Constant(loop.Index))));
             code.Add(Expression.IfThen(Expression.GreaterThanOrEqual(nest.FirstCode, Expression.Constant(0)), Expression.Goto(nest.Dispatch)));
             // A variable it took to be whole wasn't: written again without that, and tried from the next turn.
             code.Add(Expression.IfThen(Expression.LessThanOrEqual(nest.FirstCode, Expression.Constant(-2)),

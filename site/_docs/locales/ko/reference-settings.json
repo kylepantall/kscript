@@ -6,6 +6,7 @@
 "1fTUfhn4kTiaEoL4mqz1wX":"kscript fmt와 편집기의 Format Document가 사용합니다. 여기서 설정한 값은 편집기의 탭 설정보다 우선합니다.",
 "1qZZTPntXxmj3EkkWc9IlO":"앱의 버전입니다(예: 1.0.0).",
 "1wrdabKz3AJNkiyeD88_FC":"각 문장과 블록 수준 요소를 자신의 줄에 둡니다. 끄면 줄바꿈은 이미 공백이 있던 위치에서만 바뀝니다.",
+"2Lprcbt8V5u-2pSCy3v5v6":"설치된 kscript가 JIT 컴파일러가 없는 릴리스 빌드일 때 프로젝트가 어디에서 실행될지를 정합니다. true이면 스크립트도 JIT 런타임에서 실행되며, 긴 반복문과 숫자 계산이 여러 배 빨라지는 대신 시작에 약 3분의 1초가 더 걸립니다. false이면 kscript serve는 설치된 kscript에 남습니다. 생략하면 kscript serve는 JIT 런타임을 쓰고 스크립트는 쓰지 않습니다. --jit, --no-jit, KSCRIPT_JIT이 이 설정보다 우선합니다.",
 "4n5_FK5V4iJ-422mOChsEE":"<span class=\"type\">rules</span>",
 "6Pd7DX62PM3wPcGlz2tPrm":"앱 자체의 설정으로, $config로 읽어요: &quot;config&quot;: { &quot;app&quot;: { &quot;name&quot;: &quot;Shop&quot; } }이면 $config.app.name을 얻어요. kscript.&lt;env&gt;.json의 config 섹션은 해당 환경(kscript --env 또는 KSCRIPT_ENV)에 대해 이 설정 위에 겹쳐지며, 그다음 @env()나 다른 코드가 필요한 설정을 위해 config.kscript의 configure(environment)가 적용돼요.",
 "7Mx8ip0Yx0lhsnotbbidoq":"kscript.json 설정 · KScript 문서",

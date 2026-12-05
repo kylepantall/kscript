@@ -89,6 +89,7 @@
 "m6bh8xOwVaGMU7UdF_Cs3O":"Папка относительно kscript.json, файлы которой отдаются с корня сайта как есть: /brand/logo.png — это public/brand/logo.png. Файл в папке сайта имеет приоритет, а ничто в этой папке не запускается как страница.",
 "m9pjH0v7zgQzgSsKZKFTVb":"Для сеансов: database. Значение false оставляет создание таблицы kscript_sessions миграциям проекта (kscript publish sessions задаёт его).",
 "nyG89jS-YFtrYE9M2fULJY":"Файлы, которые проверяет kscript check, как глобы относительно kscript.json. Файлы .xml, начинающиеся с &lt;kscript&gt;, всегда включаются.",
+"o0b6SrBGmVYwfjuluSOK71":"Где работает проект, когда установленная kscript — релизная сборка без компилятора JIT: true запускает скрипты в среде выполнения JIT тоже, что ускоряет длинные циклы и вычисления с числами в несколько раз, но добавляет около трети секунды на запуск; false оставляет kscript serve в установленной kscript. Если не задано, kscript serve использует среду выполнения JIT, а скрипты — нет. --jit, --no-jit и KSCRIPT_JIT важнее него.",
 "oPSWYbCpXPi96TeDVAuWZR":"Используется kscript compile, который собирает скрипт, десктопное приложение или сайт в программу для macOS, Windows и Linux.",
 "p0jtw92J62sf_7ux1vDcx1":"true накладывает пользовательские настройки человека поверх $config: config.json из папки конфигурации приложения, например ~/.config/&lt;app&gt; в Linux (см. KScript.Storage).",
 "pU9EU15K-DmNDZYU3pKebT":"<a href=\"#setting-serve-section\">serve</a>",

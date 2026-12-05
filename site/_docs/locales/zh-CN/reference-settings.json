@@ -29,6 +29,7 @@
 "DS62VM6qFtKz074wSxtLC4":"使用其他网站的账户为用户登录（OpenID Connect，带 PKCE 的 code 流程）：@openid_start、@openid_finish、@openid_logout_url 和 @openid_notice。",
 "DipFhOJJex2yGAjAQGf3OJ":"项目中存储日期所使用的时区，采用 IANA 名称：Europe/London（默认）、America/New_York、UTC。数据库列以不带时区的时钟时间保存日期；此设置说明该时钟所在的时区，使一行数据在每台计算机上表示同一时刻。",
 "EpmpEEXVYy1KQFKQRBoWQt":"每条语句及块级元素单独占一行。关闭时：仅在原本已有空白处改变换行。",
+"EwQ0pN5akLKNrJJ2FLOY5k":"当已安装的 kscript 为没有 JIT 编译器的发布版时，项目的运行位置：true 表示脚本也在 JIT 运行时上运行，这会让长循环和数值计算快上几倍，但会增加约三分之一秒的启动时间；false 则让 kscript serve 保留在已安装的 kscript 中。若省略，kscript serve 使用 JIT 运行时，脚本则不使用。--jit、--no-jit 和 KSCRIPT_JIT 的优先级高于它。",
 "F6EYxQ2FDVW-y8Nvpub0-G":"<a href=\"#setting-types-section\">types</a>",
 "GCkDvgFiohX1vn-xc3WhRD":"长的起始标签及已如此书写的标签，每个属性单独占一行。关闭时：标签从不换行或合并。",
 "GbtbryPLQ8A7sg9kc7LyfP":"通行密钥使用的公共 HTTPS 源，或带可选开发端口的 http://localhost。设置此项即启用通行密钥。",
