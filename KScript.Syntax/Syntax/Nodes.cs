@@ -268,6 +268,19 @@ namespace KScript.Syntax
         public override IEnumerable<ExprNode> Children => new[] { Protected, Fallback };
     }
 
+    /// <summary>
+    /// <c>try each $label |&gt; NumberEntry, MultiplierEntry, _ =&gt; fallback</c>: calls each item with the value, in order,
+    /// and gives back the first result. An item the value doesn't fit (a Shape or Validation error) passes it on to the
+    /// next; any other error goes on up. <see cref="Fallback"/>, the <c>_ =&gt;</c> line, is the value when none fits.
+    /// </summary>
+    public sealed class TryEachNode : ExprNode
+    {
+        public ExprNode Subject { get; internal set; }
+        public List<ExprNode> Items { get; } = new List<ExprNode>();
+        public ExprNode Fallback { get; internal set; }
+        public override IEnumerable<ExprNode> Children => new[] { Subject }.Concat(Items).Concat(Fallback != null ? new[] { Fallback } : Array.Empty<ExprNode>());
+    }
+
     public sealed class ConditionalNode : ExprNode
     {
         public ExprNode Condition { get; internal set; }

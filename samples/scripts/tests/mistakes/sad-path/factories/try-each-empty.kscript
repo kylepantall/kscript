@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:6: try each needs the types or functions to try after |>, in order: try each $value |> NumberEntry, MultiplierEntry.
+// expect run: Syntax at 5:6: try each needs the types or functions to try after |>, in order: try each $value |> NumberEntry, MultiplierEntry.
+
+$side = 'heads'
+echo try each $side |>

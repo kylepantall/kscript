@@ -207,8 +207,15 @@ namespace KScript.Language.Analysis
                     AnalyzeLambda(lambda, region, scope, new[] { input });
                     if (lambda.Parameters.Count != 1)
                     {
-                        Report(region.Source.ToSource(lambda.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount, CodeArguments.NormalizerArity);
+                        Report(region.Source.ToSource(lambda.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                            region.Attribute?.Name == KScript.Metadata.TypeFactory.Rule ? KScript.Metadata.TypeFactory.Arity : CodeArguments.NormalizerArity);
                     }
+                    return;
+
+                case TryEachNode tryEach:
+                    AnalyzeExpr(tryEach.Subject, region, scope, ExprContext.Value);
+                    foreach (ExprNode item in tryEach.Items) AnalyzeExpr(item, region, scope, ExprContext.Value);
+                    if (tryEach.Fallback != null) AnalyzeExpr(tryEach.Fallback, region, scope, ExprContext.Value);
                     return;
 
                 case LambdaNode lambda:
@@ -697,10 +704,19 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private TypeShape NormalizerInput(ExprNode node, ExpressionRegion region) =>
-            node == region.Parse?.Root && region.Attribute?.Name == "value"
-            && region.Element?.Parent is { } parent && IsKScriptElementName(region.Element, "normalize")
-            && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined) ? refined.RefinementBase : null;
+        /// <summary>
+        /// The value a function written as a type's normalize or factory gets (<c>normalize: fn(text) =&gt; ...</c>,
+        /// <c>factory(label) =&gt; ...</c>): the type's base value. Null for any other node.
+        /// </summary>
+        private TypeShape NormalizerInput(ExprNode node, ExpressionRegion region)
+        {
+            if (node != region.Parse?.Root) return null;
+            if (region.Attribute?.Name == "value" && region.Element?.Parent is { } parent && IsKScriptElementName(region.Element, "normalize")
+                && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined))
+                return refined.RefinementBase;
+            return region.Attribute?.Name == KScript.Metadata.TypeFactory.Rule && region.Element != null
+                && result.DeclaredTypes.TryGetValue(region.Element, out TypeShape made) ? made.RefinementBase : null;
+        }
 
         private void AnalyzeCommand(CommandCallNode c, ExpressionRegion region, Scope scope, int piped, ExprNode pipedValue = null)
         {

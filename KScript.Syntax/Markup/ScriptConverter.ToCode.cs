@@ -664,7 +664,7 @@ namespace KScript.Syntax.Markup
                 WriteGeneric(e, indent, chained);
             }
 
-            private static readonly string[] RuleAttributes = { "min", "max", "pattern", "one_of", "not", KScript.Metadata.TypeVariants.Rule, "parse" };
+            private static readonly string[] RuleAttributes = { "min", "max", "pattern", "one_of", "not", KScript.Metadata.TypeFactory.Rule, "parse" };
 
             /// <summary>
             /// A model's lists of fields as they go in its brackets, names as they are:
@@ -715,10 +715,10 @@ namespace KScript.Syntax.Markup
                     {
                         continue;
                     }
-                    if (name == KScript.Metadata.TypeVariants.Rule)
+                    if (name == KScript.Metadata.TypeFactory.Rule)
                     {
-                        // One name per line or all on one: the converter writes them on one line, in order.
-                        lines.Add(name + ": [" + string.Join(", ", KScript.Metadata.NameList.Split(value).Select(n => n.Name)) + "]");
+                        // factory="fn(label) => ..." is written as it is in a .kscript file: factory(label) => ...
+                        lines.Add(value.StartsWith("fn(", StringComparison.Ordinal) ? name + value.Substring(2) : name + ": " + value);
                         continue;
                     }
                     if (value.Contains('\n'))
@@ -729,7 +729,7 @@ namespace KScript.Syntax.Markup
                     {
                         "pattern" => value.StartsWith('/') ? value : Quote(value),
                         "min" or "max" => NumberText.IsNumber(value) ? value : Quote(value),
-                        "one_of" or "not" or KScript.Metadata.TypeVariants.Rule => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
+                        "one_of" or "not" => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
                         _ => value,
                     };
                     lines.Add(name + ": " + written);

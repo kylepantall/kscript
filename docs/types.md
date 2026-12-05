@@ -653,7 +653,7 @@ Write each rule on its own line, or separate rules on one line with a semicolon.
 | `not` | The value must not be one of these. |
 | `validate: test, 'message'` | Any expression, with the value as `$value`. Several can be given; each one that fails adds its message. |
 | `normalize: expression` | Evaluates an expression with the base value in `$value`. If the expression supplies a function, KScript passes the base value to that function. The rules check the returned value. |
-| `variants: [A, B]` | The types made from this one to try, in order, when a value of it is made. See [Variants](#variants-one-type-several-kinds). |
+| `factory(value) => ...` | What a value of this type is made into: a value of a type made from it. `factory: ...` reads the value as `$value`. See [Factories](#factories-one-type-several-kinds). |
 
 A value is converted to the base type first, then normalized, then checked against the rules. One that fails reports every rule it broke. Rules on a field work the same way: `title: string(min: 1)`.
 
@@ -762,16 +762,16 @@ The types and enums in every file under `natives/` (subfolders too) are the proj
 
 A type a script declares itself wins over a project type of the same name.
 
-### Variants: one type, several kinds
+### Factories: one type, several kinds
 
 Sometimes one kind of value comes in several shapes, and each shape needs its own rule and its own behaviour. A microwave's keypad has digit buttons (`7`), multiplier buttons (`[*2]`) and a backspace (`<`). They are all buttons, but each one is read differently and does something different when pressed.
 
-You may list those shapes on the parent type with `variants`. Each variant is a type made from the parent with `with [Parent]`, and it keeps its own rule:
+Give the parent type a `factory`. It says what a value of the type is made into, and it gives back a value of a type made from the parent with `with [Parent]`. Each of those types keeps its own rule. The usual factory is a `try each`, which tries each type in turn:
 
 ```kscript
 type MicrowaveButton with [string] {
   validate: not $value->contains(' '), 'a label has no spaces'
-  variants: [NumberEntry, MultiplierEntry, BackspaceEntry]
+  factory(label) => try each $label |> NumberEntry, MultiplierEntry, BackspaceEntry
 
   fn apply(total: int): int => $total
 }
@@ -792,23 +792,42 @@ type BackspaceEntry with [MicrowaveButton] {
 }
 ```
 
-Calling the parent reads a label and gives back a value of the variant it fits. Each value keeps its variant, and its text is still the label:
+Calling the parent reads a label and gives back what the factory made of it. Each value keeps its own type, and its text is still the label:
 
 ```kscript
 $button = MicrowaveButton('[*11]')
 echo $button                           // [*11]
 echo $button->is_a(MultiplierEntry)    // true, because [*11] matches MultiplierEntry's pattern
-echo $button->is_a(MicrowaveButton)    // true, because a variant is still a MicrowaveButton
+echo $button->is_a(MicrowaveButton)    // true, because a MultiplierEntry is still a MicrowaveButton
 echo MicrowaveButton('7')->is_a(NumberEntry)  // true
 ```
 
-#### Using the parent as a factory
+`factory(label) => ...` names the value. `factory: ...` is the same factory with the value as `$value`, as `validate:` and `normalize:` read it:
 
-Because each value keeps its variant, the parent works as a factory. Code that takes a `MicrowaveButton` never needs to ask which kind it has: calling a method runs the variant's own version, or the parent's when the variant doesn't declare one.
+```kscript
+type Reply with [string] {
+  factory: try each $value |> ShortReply, AnyReply
+}
+
+type ShortReply with [Reply] {
+  max: 3
+}
+
+type AnyReply with [Reply] {
+  min: 1
+}
+
+echo Reply('ok')->is_a(ShortReply)     // true, because ShortReply is tried first
+echo Reply('hello')->is_a(AnyReply)    // true, because hello is too long for ShortReply
+```
+
+#### Why a factory
+
+Because each value keeps its own type, code that takes a `MicrowaveButton` never needs to ask which kind it has: calling a method runs the type's own version, or the parent's when the type doesn't declare one.
 
 ```kscript
 type MicrowaveButton with [string] {
-  variants: [NumberEntry, MultiplierEntry, BackspaceEntry]
+  factory(label) => try each $label |> NumberEntry, MultiplierEntry, BackspaceEntry
   fn apply(total: int): int => $total
 }
 
@@ -839,65 +858,68 @@ echo MicrowaveButton('[*3]')->apply(12)  // 36, because MultiplierEntry's apply 
 echo MicrowaveButton('<')->apply(36)     // 3, because BackspaceEntry's apply drops the last digit
 ```
 
-The typed list `MicrowaveButton[]` and the `button` in `reduce` keep each item's variant, so `[*3]` is still a `MultiplierEntry` inside `calculate`, and its own `apply` is the one that runs.
+The typed list `MicrowaveButton[]` and the `button` in `reduce` keep each item's type, so `[*3]` is still a `MultiplierEntry` inside `calculate`, and its own `apply` is the one that runs.
 
-#### How a variant is chosen
+#### How a value is made
 
-The parent owns the order. When you call `MicrowaveButton($label)`, KScript:
+When you call `MicrowaveButton($label)`, KScript:
 
 1. checks the parent's own rules once (here, no spaces),
-2. tries each variant in the order the list gives, and
-3. gives back a value of the first variant whose rules the label passes.
+2. runs the factory with the label, and
+3. gives back what the factory made, which must be a value of `MicrowaveButton` or of a type made from it.
 
-When two variants overlap, put the more specific one first. A reply of `ok` fits both of these, and `ShortReply` wins because it is listed first:
-
-```kscript
-type Reply with [string] {
-  variants: [ShortReply, AnyReply]
-}
-
-type ShortReply with [Reply] {
-  max: 3
-}
-
-type AnyReply with [Reply] {
-  min: 1
-}
-
-echo Reply('ok')->is_a(ShortReply)     // true, because ShortReply is tried first
-echo Reply('hello')->is_a(AnyReply)    // true, because hello is too long for ShortReply
-```
-
-File names and the order of imports make no difference: only the list does. A variant's `validate` rules run once its plain rules (`pattern`, `min`, `max`, `one_of`, `not`) pass, so a rule may rely on the pattern having matched.
+With `try each`, the order written is the order tried, so put the more specific type first: a reply of `ok` fits both `ShortReply` and `AnyReply`, and `ShortReply` wins because it comes first. The types the factory makes don't check the parent's rules a second time. A type's `validate` rules run once its plain rules (`pattern`, `min`, `max`, `one_of`, `not`) pass, so a rule may rely on the pattern having matched.
 
 #### When nothing fits
 
-A label that fails the parent's own rules gets that error, and no variant is tried. A label that passes them but fits no variant gets one `Shape` error naming the parent, the label and every variant tried:
+A label that fails the parent's own rules gets that error, and the factory doesn't run. A label no type in the `try each` fits gets one `Shape` error naming the parent, the label and every type tried:
 
 ```kscript
 try {
   $button = MicrowaveButton('[x]')
 } catch Shape as err {
   echo $err.message
-  // The value doesn't fit MicrowaveButton: the string '[x]' matches none of its variants (tried NumberEntry, MultiplierEntry, BackspaceEntry).
+  // The value doesn't fit MicrowaveButton: the string '[x]' fits none of NumberEntry, MultiplierEntry, BackspaceEntry.
 }
 ```
 
-A rule that fails only means "not this variant", so the next one is tried. An error a rule throws, such as a division by zero inside `validate`, is not a mismatch: it goes on up to the caller.
+To say it in your own words, end the `try each` with a `_ =>` line that throws:
 
-#### Making a variant directly
+```kscript
+type Coin with [string] {
+  factory(side) => try each $side |>
+    Heads,
+    Tails,
+    _ => throw Validation "A coin lands on heads or tails, not {$side}"
+}
 
-You may also call a variant itself. `MultiplierEntry('[*3]')` checks the parent's rules and then `MultiplierEntry`'s, and nothing else. It never tries the other variants, so `MultiplierEntry('12')` is a `Shape` error even though `12` is a fine `NumberEntry`.
+type Heads with [Coin] {
+  one_of: [heads]
+}
 
-#### Variants in separate files
+type Tails with [Coin] {
+  one_of: [tails]
+}
 
-Each variant may live in its own file. Put the parent and its variants in the project's `natives/` folder: every script sees them without an import, and KScript finds a variant named in the list once every native type file has loaded, so the parent may come before or after its variants. The project's `kscript check` and the editor check the list the same way:
+echo Coin('heads')->is_a(Heads)  // true
+```
 
-- each name must be a type made directly from the parent (`with [MicrowaveButton]`),
-- each name is listed once, and
-- the list goes on a type made from one other type, not on a type with fields.
+A rule that fails only means "not this type", so the next one is tried. An error a rule throws, such as a division by zero inside `validate`, is not a mismatch: it goes on up to the caller.
 
-In the editor, `variants: [` offers the types made from the parent that the list doesn't name yet, hovering the parent shows its variants in order, and each name in the list goes to its type.
+#### Making a type directly
+
+You may also call a type the factory makes. `MultiplierEntry('[*3]')` checks the parent's rules and then `MultiplierEntry`'s, and nothing else: the factory doesn't run, so `MultiplierEntry('12')` is a `Shape` error even though `12` is a fine `NumberEntry`.
+
+#### Types in separate files
+
+Each type may live in its own file. Put the parent and the types made from it in the project's `natives/` folder: every script sees them without an import, so the parent may come before or after them. The project's `kscript check` and the editor check the factory the same way:
+
+- each type the `try each` names must be made from the parent (`with [MicrowaveButton]`),
+- the factory never calls the parent itself, which would run the factory again, forever,
+- `factory(label) => ...` takes the one value, and
+- the factory goes on a type made from one other type, not on a type with fields.
+
+In the editor, the `factory` line is offered in a type made from one other type, the `|>` and each comma after it offer the types made from the parent that the factory doesn't try yet, and each name goes to its type. The `variants: [...]` list that came before `factory` is an error that says what to write instead.
 
 ### Native types from packages
 

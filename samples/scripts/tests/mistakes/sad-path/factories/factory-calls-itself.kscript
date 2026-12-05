@@ -1,0 +1,10 @@
+// expect check: error KS3006 at 5:31: Coin's factory calls Coin, which runs the factory again, forever. Call the types made from Coin instead.
+// expect run: Type at 5:12: Coin's factory calls Coin, which runs the factory again, forever. Call the types made from Coin instead.
+
+type Coin with [string] {
+  factory: try each $value |> Coin, Heads
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+echo Coin('heads')

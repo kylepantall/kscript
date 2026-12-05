@@ -7,11 +7,11 @@ namespace KScript.Language.Analysis
 {
     public sealed partial class Analyzer
     {
-        private void AnalyzeAttributes(MarkupElement e, ElementInfo info, Scope scope, string skip = null, string skipToo = null)
+        private void AnalyzeAttributes(MarkupElement e, ElementInfo info, Scope scope, string skip = null, string skipToo = null, string skipAlso = null)
         {
             foreach (MarkupAttribute attr in e.Attributes)
             {
-                if (attr.Value == null || attr.Name == skip || attr.Name == skipToo)
+                if (attr.Value == null || attr.Name == skip || attr.Name == skipToo || attr.Name == skipAlso)
                 {
                     continue;
                 }

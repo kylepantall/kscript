@@ -859,6 +859,8 @@ namespace KScript.Syntax
                             return new LiteralNode { Kind = LiteralKind.Null, Value = "null", Span = t.Span };
                         case "fn" when Peek(1).Is("("):
                             return ParseLambda();
+                        case "try" when Peek(1).IsWord("each"):
+                            return ParseTryEach();
                         case "match" when Peek(1).Kind != TokenKind.Punctuation || Peek(1).Is("(") || Peek(1).Is("[")
                             || (Peek(1).Is(".") && Peek(2).Kind == TokenKind.Identifier && Peek(2).Span.Start == Peek(1).Span.End):
                             return ParseMatch();
@@ -1200,6 +1202,63 @@ namespace KScript.Syntax
             Token close = Expect("}", "to close the match");
             match.Span = TextSpan.FromBounds(keyword.Span.Start, Math.Max(close.Span.End, lastEnd));
             return match;
+        }
+
+        /// <summary>The one wording for a try each with nothing after its |&gt;.</summary>
+        public const string EmptyTryEach = "try each needs the types or functions to try after |>, in order: try each $value |> NumberEntry, MultiplierEntry.";
+
+        /// <summary>
+        /// <c>try each subject |&gt; item, item, _ =&gt; fallback</c>. Items are separated by commas, and may each go on a
+        /// line of their own after the comma. The last may be <c>_ =&gt; value</c>, as in a match, for when none fits.
+        /// </summary>
+        private ExprNode ParseTryEach()
+        {
+            Token keyword = Advance();
+            Advance(); // each
+            var node = new TryEachNode { Subject = ParseRange() };
+            if (Peek().Is("|>"))
+            {
+                Advance();
+            }
+            else
+            {
+                Error(Peek().Span, $"Write |> after the value to try: try each {lexer.Text.Substring(node.Subject.Span.Start, Math.Max(0, Math.Min(node.Subject.Span.End, lexer.Text.Length) - node.Subject.Span.Start))} |> NumberEntry, MultiplierEntry.");
+            }
+            while (Peek().Kind != TokenKind.EndOfInput)
+            {
+                Token first = Peek();
+                if (first.IsWord("_") && Peek(1).Is("=>"))
+                {
+                    Advance();
+                    Advance();
+                    node.Fallback = ParseExpr();
+                    if (Peek().Is(",") && Peek(1).Kind != TokenKind.EndOfInput && !Peek(1).Is(")") && !Peek(1).Is("]") && !Peek(1).Is("}"))
+                    {
+                        Error(Peek().Span, "The _ => line comes last in a try each: nothing after it is ever tried.");
+                    }
+                    break;
+                }
+                if (first.Is(","))
+                {
+                    CommaError(first.Span, Commas.Empty);
+                    Advance();
+                    continue;
+                }
+                ExprNode item = ParseRange();
+                if (item is ErrorNode) break;
+                node.Items.Add(item);
+                if (!Peek().Is(","))
+                {
+                    break;
+                }
+                Advance();
+            }
+            if (node.Items.Count == 0 && node.Fallback == null)
+            {
+                Error(TextSpan.FromBounds(keyword.Span.Start, Math.Max(keyword.Span.End, lastEnd)), EmptyTryEach);
+            }
+            node.Span = TextSpan.FromBounds(keyword.Span.Start, Math.Max(keyword.Span.End, lastEnd));
+            return node;
         }
 
         /// <summary>True when a new line comes between the token before and this one.</summary>

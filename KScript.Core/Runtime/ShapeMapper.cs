@@ -42,7 +42,7 @@ namespace KScript.Runtime
         /// The parent whose variants are not tried while this mapper checks a value against it: the parent is the base of
         /// a variant being checked, so its rules run but it doesn't search its variants again.
         /// </summary>
-        private RefinedType BaseOfVariant { get; init; }
+        private RefinedType BaseOfChild { get; init; }
 
         public void ThrowIfAny(string what, TypeRef type)
         {
@@ -219,13 +219,14 @@ namespace KScript.Runtime
                 }
                 else if (!type.IsA(typed.Type)) value = typed.Value;
             }
-            // A variant's base is its parent: the parent's rules run, but the parent doesn't try its variants again.
+            // A child's base is its parent: the parent's rules run, but not the parent's factory, which would make another child.
             var inner = new ShapeMapper(interpreter, type.Closure, type.Module, normalizeValue)
             {
                 FromRequest = FromRequest,
-                BaseOfVariant = type.IsVariant ? type.BaseRefinement : null,
+                BaseOfChild = type.BaseRefinement,
             };
-            // A variant its parent tries is given the value the parent has already checked.
+            // A child its parent's factory makes is given the value the parent has already checked, so the parent's rules run once.
+            baseChecked = baseChecked || interpreter.FactoryChecked(type.BaseRefinement, value);
             object mapped = baseChecked ? value : inner.Convert(value, true, type.Base, path, field, depth + 1);
             if (normalizeValue && inner.Problems.Count == 0 && type.Rules.Normalize != null)
             {
@@ -252,34 +253,38 @@ namespace KScript.Runtime
             if (result is NativeText { TypeName: "money" } money && type.Rules.Options.TryGetValue("rates", out object rates)
                 && (replaceRates || !MoneyType.HasRates(money)))
                 result = MoneyType.WithRates(money, rates);
-            if (type.VariantNames.Count > 0 && type != BaseOfVariant) return MapVariant(result, type, path, field, depth);
+            if (type.Factory != null && type != BaseOfChild) return MapFactory(result, type, path, field);
             if (type.KeepsType) return new RefinedValue(type, result);
             // A field may reference a type declared later in the same module.
             return mapped is RefinedValue inherited ? new RefinedValue(inherited.Type, result) : result;
         }
 
         /// <summary>
-        /// A value that has passed <paramref name="parent"/>'s own rules, as the first of its variants it fits, tried in the
-        /// order written. A variant that rejects the value only records problems, so the next one is tried; an error a
-        /// rule throws goes on up. When none fits, the value gets one problem that names every variant tried.
+        /// A value that has passed <paramref name="type"/>'s own rules, as its factory makes it: the factory runs with the
+        /// value, and must give back a value of the type or of a type made from it. A value the factory finds no type for
+        /// (a Shape or Validation error) gets that error's words as its problem; any other error goes on up.
         /// </summary>
-        private object MapVariant(object value, RefinedType parent, string path, string field, int depth)
+        private object MapFactory(object value, RefinedType type, string path, string field)
         {
-            IReadOnlyList<RefinedType> variants = parent.Variants(interpreter);
-            foreach (RefinedType variant in variants)
+            object made;
+            try
             {
-                var trial = new ShapeMapper(interpreter, variant.Closure, variant.Module, normalize) { FromRequest = FromRequest, BaseOfVariant = parent };
-                object mapped = trial.MapRefined(value, variant, path, field, depth + 1, baseChecked: true);
-                if (trial.Problems.Count == 0) return mapped;
+                made = interpreter.RunFactory(type, value);
             }
-            Problem(path, field, KScript.Metadata.TypeVariants.NoneMatched(Values.Describe(value), variants.Select(v => v.Name)));
-            return null;
+            catch (KScriptException error) when (ErrorTypes.Matches(error, ErrorTypes.Shape) || ErrorTypes.Matches(error, ErrorTypes.Validation))
+            {
+                Problem(path, field, error.Message.TrimEnd('.') + ".");
+                return null;
+            }
+            if (made is RefinedValue typed && typed.Type.IsA(type)) return typed;
+            throw new KScriptException(KScript.Metadata.TypeFactory.NotItsType(type.Name, Values.Describe(made)), ErrorTypes.Type);
         }
 
         /// <summary>An item of one_of or not, converted to the base type so it compares like the value.</summary>
         private object BaseItem(object item, RefinedType type, string path, string field, int depth)
         {
-            var mapper = new ShapeMapper(interpreter, type.Closure, type.Module);
+            // As for the value itself, the base's rules apply to the item but not its factory, which would try this type again.
+            var mapper = new ShapeMapper(interpreter, type.Closure, type.Module) { BaseOfChild = type.BaseRefinement };
             object converted = mapper.Convert(item, true, type.Base, path, field, depth + 1);
             return mapper.Problems.Count == 0 ? converted : item;
         }

@@ -366,6 +366,11 @@ namespace KScript.Language.Analysis
                 case MatchNode match:
                     return Analyzer.Unify(match.Arms.Select(a => Infer(a.Result, region)));
 
+                case TryEachNode tryEach:
+                    // What the first item that fits gives back: a value of a type it names (a function's result isn't known here).
+                    return Analyzer.Unify(tryEach.Items.Select(item => Infer(item, region) is { Type: KType.Type, Instance: not null } made ? made.Instance : TypeShape.Unknown)
+                        .Concat(tryEach.Fallback != null ? new[] { Infer(tryEach.Fallback, region) } : Array.Empty<TypeShape>()));
+
                 case ConditionalNode cond:
                 {
                     TypeShape a = Infer(cond.WhenTrue, region);

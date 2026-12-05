@@ -1,0 +1,8 @@
+// expect check: error KS3007 at 6:12: factory goes on a type made from one other type, such as type MicrowaveButton with [string] { factory(label) => try each $label |> NumberEntry, MultiplierEntry }. Toss has fields, so it has no single value for a factory to read.
+// expect run: Syntax at 6:12: factory goes on a type made from one other type, such as type MicrowaveButton with [string] { factory(label) => try each $label |> NumberEntry, MultiplierEntry }. Toss has fields, so it has no single value for a factory to read.
+
+type Toss {
+  side: string
+  factory: $value
+}
+echo Toss(side: 'heads')

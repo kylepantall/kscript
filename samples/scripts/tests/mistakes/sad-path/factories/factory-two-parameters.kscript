@@ -1,0 +1,10 @@
+// expect check: error KS5004 at 5:10: A factory takes one parameter, the value being made: factory(label) => try each $label |> NumberEntry, MultiplierEntry.
+// expect run: Syntax at 10:6: A factory takes one parameter, the value being made: factory(label) => try each $label |> NumberEntry, MultiplierEntry.
+
+type Coin with [string] {
+  factory(side, weight) => try each $side |> Heads
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+echo Coin('heads')

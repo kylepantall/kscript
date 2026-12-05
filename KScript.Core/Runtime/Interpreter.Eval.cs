@@ -753,6 +753,9 @@ namespace KScript.Runtime
                 case RangeNode range:
                     return EvaluateRange(range, scope, ctx);
 
+                case TryEachNode tryEach:
+                    return EvaluateTryEach(tryEach, scope, ctx);
+
                 case MatchNode match:
                 {
                     object subject = Evaluate(match.Subject, scope, ctx);
@@ -1718,6 +1721,34 @@ namespace KScript.Runtime
         private static readonly object NotPiped = new object();
 
         /// <summary>Calling a declared type: a record of a type or model, a checked value of a refined type or an enum.</summary>
+        /// <summary>
+        /// <c>try each $label |&gt; NumberEntry, MultiplierEntry, _ =&gt; fallback</c>: the first item's result for the value.
+        /// An item the value doesn't fit throws a Shape or Validation error, which passes the value on to the next; any
+        /// other error goes on up. With no item left and no fallback, one Shape error names every item tried.
+        /// </summary>
+        private object EvaluateTryEach(TryEachNode node, Scope scope, EvalContext ctx)
+        {
+            object subject = Evaluate(node.Subject, scope, ctx);
+            var tried = new List<string>();
+            foreach (ExprNode item in node.Items)
+            {
+                object callee = Values.Unwrap(Evaluate(item, scope, ctx));
+                tried.Add(callee switch { RefinedType t => t.Name, RecordType t => t.Name, EnumType t => t.Name, _ => SourceOf(item, ctx) });
+                try
+                {
+                    return callee is ICallable fn
+                        ? Call(fn, new[] { subject }, scope: scope, module: ctx.Module)
+                        : Construct(callee, new List<object> { subject }, new Dictionary<string, object>(StringComparer.Ordinal), scope, ctx);
+                }
+                catch (KScriptException error) when (ErrorTypes.Matches(error, ErrorTypes.Shape) || ErrorTypes.Matches(error, ErrorTypes.Validation))
+                {
+                    // The value isn't one of these: the next item gets it.
+                }
+            }
+            if (node.Fallback != null) return Evaluate(node.Fallback, scope, ctx);
+            throw Fail(node, ctx, KScript.Metadata.TypeFactory.NoneFits(Values.Describe(subject), tried), ErrorTypes.Shape);
+        }
+
         private object Construct(object type, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {
             named ??= new Dictionary<string, object>();

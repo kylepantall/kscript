@@ -226,6 +226,14 @@ namespace KScript.Syntax.Markup
                 {
                     ParseFn(parent, pos, TakeDoc(), isOverride: true);
                 }
+                else if (fields && FactoryFunctionAhead())
+                {
+                    ParseFactoryFunction(parent);
+                }
+                else if (fields && RetiredVariantsAhead())
+                {
+                    ParseRetiredVariants();
+                }
                 else if (fields && RuleLineAhead() is string rule)
                 {
                     ParseRule(parent, rule);
