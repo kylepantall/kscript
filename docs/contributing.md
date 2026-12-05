@@ -86,6 +86,10 @@ Every push to `master` and every pull request runs [the CI workflow](../.github/
 
 A pull request that changes only docs or site text (`docs/`, `site/`, `README.md`, `.github/release-notes/`) runs the Linux build, the Linux tests and `Docs translations`, and skips Windows, macOS, Native AOT, the databases, the project templates and the VS Code extension. The Linux tests still run because they check the docs and the docs are built into kscript. Any other file in the change, this workflow included, runs everything.
 
+### The merge train
+
+A pull request with auto-merge on waits for the train ([`update-prs.yml`](../.github/workflows/update-prs.yml)). The waiting pull requests that merge cleanly together go onto one branch, `train/<master's commit>`, the ones that clash with the fewest others first, and CI runs once on it. When it passes they all merge, in that order. One that clashes with a pull request on the train waits for the next one, and one that no longer merges cleanly with master needs master merged into its branch. So turn auto-merge on and leave the branch alone: updating it by hand only restarts its own CI.
+
 ### Docs translations
 
 The website publishes every release's docs in each language in `site/locales/`, from the translations in `site/_docs/translations.json`. The `Docs translations` job writes the docs with the pull request's build and fails while any piece of their text has no translation, so a change to the docs' English brings its translations with it. See [Translating the docs](../site/_docs/README.md#translating-the-docs).
