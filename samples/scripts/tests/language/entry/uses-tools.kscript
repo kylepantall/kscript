@@ -1,0 +1,3 @@
+import "tools.kscript" as tools
+
+echo @tools.label('saw')

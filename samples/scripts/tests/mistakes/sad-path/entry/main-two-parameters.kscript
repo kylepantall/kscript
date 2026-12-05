@@ -1,0 +1,6 @@
+// expect check: error KS5004 at 4:4: main runs by itself when the script runs, so it can take one parameter at most: the script's arguments, as in fn main(args: list).
+// expect run: Argument at 4:4: main runs by itself when the script runs, so it can take one parameter at most: the script's arguments, as in fn main(args: list).
+
+fn main(first: string, second: string) {
+  echo "{ $first } { $second }"
+}

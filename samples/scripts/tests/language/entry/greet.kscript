@@ -1,0 +1,10 @@
+// The top-level code runs first, then main runs by itself.
+echo 'top-level code runs first'
+
+/// Greets the people named on the command line, or everyone.
+fn main(args: list): int {
+  $who = $args->count() > 0 ? $args->join(' and ') : 'everyone'
+  echo "Hello, { $who }!"
+  // The whole number main returns is the script's exit code.
+  return $args->count()
+}

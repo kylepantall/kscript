@@ -100,6 +100,7 @@ namespace KScript.Language.Analysis
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
 
+            CheckEntryFunction();
             HashSet<Symbol> unusedFunctions = projectWide ? CheckUnusedFunctions(Project) : new HashSet<Symbol>();
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
@@ -146,6 +147,8 @@ namespace KScript.Language.Analysis
                 .Where(s => s.Kind == SymbolKind.Function && s.SourcePath == null && s.DeclaringElement?.Name == "fn" && s.DeclaringElement.Parent?.Name != "extend"
                     // A component's render and style are called by whatever draws it.
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
+                    // The entry function (fn main) runs by itself when the script runs.
+                    && !IsEntryFunction(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
                 .ToList();
             if (candidates.Count == 0)

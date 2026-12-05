@@ -1,0 +1,9 @@
+fn start() {
+  echo 'start ran'
+}
+
+/// An ordinary function here: kscript.json names start as the entry function.
+/// @public
+fn main() {
+  echo 'main ran'
+}

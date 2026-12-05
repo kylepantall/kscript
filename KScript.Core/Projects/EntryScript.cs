@@ -63,6 +63,39 @@ public static class EntryScript
         return null;
     }
 
+    /// <summary>The entry function's name when kscript.json doesn't set <c>app.main_function</c>.</summary>
+    public const string DefaultFunction = "main";
+
+    /// <summary>
+    /// The function a script runs once its top-level code has run, when it is the script being run (not one imported):
+    /// <c>app.main_function</c> in <paramref name="project"/>'s kscript.json, otherwise <c>main</c>. Every place that runs
+    /// or checks a script asks here, so <c>kscript run</c>, compiled programs, the debugger and the editor agree.
+    /// </summary>
+    public static string FunctionName(ProjectConfig project) => project?.App.MainFunction ?? DefaultFunction;
+
+    /// <summary>
+    /// <see cref="FunctionName(ProjectConfig)"/> for a script in <paramref name="folder"/>: the nearest kscript.json's
+    /// setting. A broken kscript.json is reported where it is loaded, so here it means the default.
+    /// </summary>
+    public static string FunctionName(string folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return DefaultFunction;
+        try { return FunctionName(ProjectConfig.FindAndLoad(folder)); }
+        catch (Exception ex) when (ex is ProjectConfigException or IOException or UnauthorizedAccessException) { return DefaultFunction; }
+    }
+
+    /// <summary>True for a name a function can have: a letter or _, then letters, digits and _.</summary>
+    public static bool IsFunctionName(string name) =>
+        !string.IsNullOrEmpty(name) && (char.IsLetter(name[0]) || name[0] == '_') && name.All(c => char.IsLetterOrDigit(c) || c == '_');
+
+    /// <summary>The error for an entry function that needs more than the script's arguments.</summary>
+    public static string TooManyParameters(string name) =>
+        $"{name} runs by itself when the script runs, so it can take one parameter at most: the script's arguments, as in fn {name}(args: list).";
+
+    /// <summary>The warning for a script that calls its own entry function at the top level.</summary>
+    public static string CalledAtTopLevel(string name) =>
+        $"{name} runs by itself once the script's top-level code has run, so calling it here runs it twice. Remove this call.";
+
     /// <summary>What to say when a folder has no entry script: what was looked for, and the ways to name one.</summary>
     public static string Missing(string folder, string command = "run") =>
         $"There is no script to {command} in {folder}. kscript looked for app.main in kscript.json, then {NamesText}."

@@ -54,7 +54,7 @@ namespace KScript.Language.Analysis
                         TypeVariants.NotAChild(owner, variant.Name, bases.Count == 0 ? null : string.Join(", ", bases)));
                 }
                 names.Add(variant.Name);
-                ReferenceTypeName(variant.Name, span);
+                ReferenceVariantName(variant.Name, span);
             }
             result.TypeVariantNames[owner] = names;
         }
@@ -79,7 +79,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>A type's name written in a list (a variant): go to definition, references and rename reach the type.</summary>
-        private void ReferenceTypeName(string name, TextSpan span)
+        private void ReferenceVariantName(string name, TextSpan span)
         {
             Symbol local = result.Symbols.FirstOrDefault(s => s.Shape?.Type == KType.Type && s.Name == name && s.SourcePath == null);
             if (local != null)
