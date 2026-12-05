@@ -123,6 +123,12 @@ namespace KScript.Language.Analysis
             .OrderBy(e => e.Span.Length).FirstOrDefault();
 
         internal NamedColumn NamedColumnAt(int offset) => NamedColumns.FirstOrDefault(c => c.Span.Start <= offset && offset <= c.Span.End);
+
+        /// <summary>Each built-in error type named in the code (<c>catch Shape</c>, <c>throw Validation(...)</c>), for hover and the docs popup.</summary>
+        internal List<(string Name, TextSpan Span)> BuiltInErrors { get; } = new List<(string, TextSpan)>();
+
+        internal (string Name, TextSpan Span)? BuiltInErrorAt(int offset) =>
+            BuiltInErrors.FirstOrDefault(e => e.Span.Start <= offset && offset <= e.Span.End) is { Name: not null } found ? found : null;
         public Dictionary<Symbol, ExternalLocation> ExternalDeclarations { get; } = new Dictionary<Symbol, ExternalLocation>();
 
         // Model options are checked before relation foreign keys and count fields are added.
