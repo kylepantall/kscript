@@ -238,8 +238,9 @@ namespace KScript.Runtime
                 set.Modules.Add(modulesByPath.TryGetValue(path, out Module loaded) ? loaded : Load(path));
             }
 
-            // Native types first, so extensions (and later natives) can use them.
-            foreach (Module m in set.Natives.ToList())
+            // Native types first, so extensions (and later natives) can use them. A file that declares a type another
+            // builds on (type BackspaceEntry with [MicrowaveButton]) runs before it, whatever the files are called.
+            foreach (Module m in BasesFirst(set.Natives))
             {
                 RunModule(m);
                 foreach (KeyValuePair<string, object> export in m.Exports)
@@ -252,6 +253,30 @@ namespace KScript.Runtime
                 RunModule(m);
             }
             return set;
+        }
+
+        /// <summary>
+        /// The native type files in their stable order, except that a file declaring a type comes before the files whose
+        /// types are made from it (<c>with [MicrowaveButton]</c>). Files that build on each other keep their own order.
+        /// </summary>
+        private static List<Module> BasesFirst(List<Module> natives)
+        {
+            var declaredIn = new Dictionary<string, Module>(StringComparer.Ordinal);
+            foreach (Module m in natives)
+                foreach (MarkupElement e in m.Root?.ChildElements ?? Enumerable.Empty<MarkupElement>())
+                    if (e.Name is "type" or "enum" && e.GetAttributeValue("name")?.Trim() is string name && name.Length > 0) declaredIn.TryAdd(name, m);
+            var ordered = new List<Module>();
+            var visiting = new HashSet<Module>();
+            void Visit(Module m)
+            {
+                if (ordered.Contains(m) || !visiting.Add(m)) return;
+                foreach (MarkupElement e in m.Root?.ChildElements.Where(x => x.Name == "type") ?? Enumerable.Empty<MarkupElement>())
+                    foreach (string b in Shapes.TypeNames(e.GetAttributeValue("with")))
+                        if (declaredIn.TryGetValue(TypeRef.Parse(b)?.Name ?? b, out Module other) && other != m) Visit(other);
+                ordered.Add(m);
+            }
+            foreach (Module m in natives) Visit(m);
+            return ordered;
         }
     }
 }

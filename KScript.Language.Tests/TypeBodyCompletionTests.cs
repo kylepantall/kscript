@@ -224,8 +224,9 @@ namespace KScript.Language.Tests
         {
             Assert.Equal(new[] { "pattern", "parse", "validate", "fn", "construct" }, Labels("type Note {\n  p‸\n  title: string\n}\n"));
             List<CompletionItem> refined = Complete("type Age with [int] {\n  min: 0\n  ‸\n}\n");
-            Assert.Equal(new[] { "max", "pattern", "one_of", "not", "validate", "normalize", "fn" }, refined.Select(i => i.Label));
+            Assert.Equal(new[] { "max", "pattern", "one_of", "not", "variants", "validate", "normalize", "fn" }, refined.Select(i => i.Label));
             Assert.Equal("one_of: [$1]", refined.Single(i => i.Label == "one_of").InsertText);
+            Assert.Equal("variants: [$1]", refined.Single(i => i.Label == "variants").InsertText);
             Assert.Equal("pattern: /${1:^[a-z]+\\$}/", refined.Single(i => i.Label == "pattern").InsertText);
             Assert.StartsWith("normalize: ", refined.Single(i => i.Label == "normalize").InsertText);
             Assert.StartsWith("validate: ", refined.Single(i => i.Label == "validate").InsertText);

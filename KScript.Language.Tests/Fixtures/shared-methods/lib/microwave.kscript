@@ -1,0 +1,11 @@
+import "parse-button.kscript"
+
+/// The display after pressing one button.
+fn press(display: int, button: string): int => @parse_button($button)
+  ->apply_to($display)
+
+/// Every display reached by pressing one button from each display.
+fn next_displays(current: list, buttons: list): set {
+  return $current->flat_map(fn(display) =>
+    $buttons->map(fn(button) => $button->apply_to($display))) as set
+}
