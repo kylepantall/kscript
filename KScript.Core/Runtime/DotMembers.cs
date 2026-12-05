@@ -42,9 +42,8 @@ namespace KScript.Runtime
             return found is LoopItem;
         }
 
-        /// <summary>The loop item a new turn of a <c>for</c> loop sees, linked to the loop around it.</summary>
-        internal static LoopItem NextLoopItem(Scope scope, object item) =>
-            new LoopItem(item, scope.TryGet(LoopItemVariable, out object outer) ? outer as LoopItem : null);
+        /// <summary>The item of the loop that a new loop in <paramref name="scope"/> is inside, or null.</summary>
+        internal static LoopItem OuterLoopItem(Scope scope) => scope.TryGet(LoopItemVariable, out object outer) ? outer as LoopItem : null;
 
         /// <summary>
         /// Whose member <c>.name</c> is when no slot says: the innermost loop item that has it, else the record a method
