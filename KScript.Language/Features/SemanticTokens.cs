@@ -140,6 +140,8 @@ namespace KScript.Language.Features
                 string text = region.Source.Value;
                 List<ExprNode> nodes = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).ToList();
                 List<CastNode> casts = nodes.OfType<CastNode>().ToList();
+                // _ => throw Validation "...": throw is a keyword there, and the name after it an error type.
+                List<ThrowNode> throws = nodes.OfType<ThrowNode>().ToList();
                 // The lexer returns one token for a quoted string or slash path. The parser has already
                 // distinguished its executable parts from literal text (including SQL and escaped braces).
                 HashSet<int> interpolated = new HashSet<int>();
@@ -224,6 +226,14 @@ namespace KScript.Language.Features
                                 if (references.TryGetValue(span.Start, out SymbolReference literal) && literal.IsPatternLiteral)
                                 {
                                     tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.Native));
+                                }
+                                else if (t.Text == "throw" && throws.Any(n => n.Span.Start == t.Span.Start))
+                                {
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Keyword, SemanticTokenModifiers.None));
+                                }
+                                else if (throws.Any(n => n.ErrorType != null && n.ErrorTypeSpan.Start == t.Span.Start))
+                                {
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Type, SemanticTokenModifiers.None));
                                 }
                                 else if (prev.Text == "as" && casts.Any(c => c.TypeSpan.Start == t.Span.Start))
                                 {
