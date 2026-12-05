@@ -36,6 +36,23 @@ namespace KScript.Runtime
         /// </summary>
         public Debugging.ScriptDebugger Debugger { get; set; }
 
+        /// <summary>
+        /// True for an interpreter that answers one request and is then dropped, as a server's are. Its loops stay in
+        /// the first compiled tier: turning a loop into a .NET method takes milliseconds, which a long script earns
+        /// back, but a request would pay it again every time and throw the method away with the interpreter.
+        /// </summary>
+        public bool ShortLived
+        {
+            get => shortLived;
+            set
+            {
+                shortLived = value;
+                if (value && Compile == Compilation.Full) Compile = Compilation.Regions;
+            }
+        }
+
+        private bool shortLived;
+
         /// <summary>How blocks run: compiled (the default), compiled with every variable in a scope, or interpreted. For tests that compare the three.</summary>
         internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? (FastBlocks.Trees ? Compilation.Full : Compilation.Regions) : Compilation.Scopes) : Compilation.Off;
     }

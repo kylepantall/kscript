@@ -58,3 +58,17 @@ describe(name: 'other languages') {
     }
   }
 }
+
+describe(name: 'the same code twice') {
+  test(name: 'gives the same HTML, whatever the case of the language') {
+    $first = '$total = $price * 2'->highlight(lang: 'kscript')
+    expect('$total = $price * 2'->highlight(lang: 'KScript'), equals: $first)
+    expect('$total = $price * 2'->highlight(), equals: $first)
+  }
+
+  test(name: 'in another language is read again') {
+    $css = 'a { color: red }'->highlight(lang: 'css')
+    $kscript = 'a { color: red }'->highlight(lang: 'kscript')
+    expect($css == $kscript, equals: false)
+  }
+}

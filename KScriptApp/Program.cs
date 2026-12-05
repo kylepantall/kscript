@@ -906,10 +906,36 @@ namespace KScript
             CompiledApp.Manifest app = CompiledApp.Read(manifest);
             return app.Kind switch
             {
-                "site" => Serve(new[] { app.Main }.Concat(args).ToArray(), allowDocs: false, watch: false),
+                "site" => ServeCompiled(app.Main, args),
                 "window" => RunWindow(app.Main, args),
                 _ => RunScript(app.Main, args),
             };
+        }
+
+        /// <summary>
+        /// Serves a compiled site. It takes kscript serve's options and --env name (or --env=name), which kscript
+        /// itself reads before the command: site --env production --port 80.
+        /// </summary>
+        int ServeCompiled(string main, string[] args)
+        {
+            var rest = new List<string> { main };
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (a != "--env" && !a.StartsWith("--env=", StringComparison.Ordinal))
+                {
+                    rest.Add(a);
+                    continue;
+                }
+                string value = a == "--env" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(6);
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    Error.WriteLine("--env needs a name, e.g. --env production");
+                    return ExitCodes.Usage;
+                }
+                EnvironmentName = value;
+            }
+            return Serve(rest.ToArray(), allowDocs: false, watch: false);
         }
 
         /// <summary>Runs a compiled desktop app. Opened from Finder or the Start menu there is no terminal, so a script that

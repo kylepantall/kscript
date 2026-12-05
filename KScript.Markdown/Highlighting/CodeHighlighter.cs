@@ -96,6 +96,30 @@ namespace KScript.Markdown.Highlighting
             code = (code ?? string.Empty).Replace("\r\n", "\n");
             language = (language ?? "kscript").Trim();
             if (language.Equals("text", StringComparison.OrdinalIgnoreCase) || language.Length == 0) return WebUtility.HtmlEncode(code);
+            // The same code in the same language always gives the same HTML, and a page highlights the same examples
+            // on every request: the answer is kept, so only the first request reads it with the grammar.
+            var key = (language.ToLowerInvariant(), code);
+            if (Highlighted.TryGetValue(key, out string kept)) return kept;
+            string made = Highlight(code, language);
+            if (Highlighted.TryAdd(key, made) && Interlocked.Add(ref highlightedSize, code.Length + made.Length) > KeptLimit)
+            {
+                Highlighted.Clear();
+                Interlocked.Exchange(ref highlightedSize, 0);
+            }
+            return made;
+        }
+
+        /// <summary>The most text (code and its HTML, in characters) <see cref="ToHtml"/> keeps; past it the kept answers start again.</summary>
+        public static long KeptLimit { get; set; } = 16 * 1024 * 1024;
+
+        private static readonly ConcurrentDictionary<(string Language, string Code), string> Highlighted = new();
+        private static long highlightedSize;
+
+        /// <summary>How many answers <see cref="ToHtml"/> is keeping.</summary>
+        public static int Kept => Highlighted.Count;
+
+        private static string Highlight(string code, string language)
+        {
             IGrammar grammar = GrammarFor(language)
                 ?? throw new KScript.Runtime.KScriptException($"There is no highlighting for '{language}'. Use kscript, ks.xml, html, ks.css, text, or a language VS Code knows, such as css, js, json, sql or sh.");
 

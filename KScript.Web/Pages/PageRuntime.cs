@@ -61,7 +61,7 @@ namespace KScript.Pages
             {
                 MaxSteps = ctx.MaxSteps, MaxCallDepth = 200, Cancellation = KScript.Runtime.RequestDeadline.TokenOr(LiveActionStream.Cancellation(ctx.Request)),
                 // Scripts are parsed once for the whole server, and again only when they change.
-                Scripts = KScript.Runtime.Dependencies.ScriptCache.Server,
+                Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, ShortLived = true,
             });
         }
 

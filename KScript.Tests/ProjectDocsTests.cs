@@ -300,6 +300,33 @@ public sealed class ProjectDocsTests : IDisposable
     }
 
     [Fact]
+    public void A_compiled_site_takes_its_environment_on_the_command_line()
+    {
+        string manifest = Write("compiled/kscript-app/kscript-app.json", "{ \"name\": \"Shop\", \"kind\": \"site\", \"main\": \"app\" }");
+        Write("compiled/kscript-app/app/index.html", "<h1>Hi</h1>");
+        string env = Environment.GetEnvironmentVariable("KSCRIPT_ENV");
+        try
+        {
+            foreach (string[] args in new[] { new[] { "--env", "production" }, new[] { "--env=production" } })
+            {
+                using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+                var error = new StringWriter();
+                var cli = new CommandLine { Out = new StringWriter(), Error = error, Cancellation = stop.Token };
+                int code = cli.RunCompiled(manifest, args.Concat(new[] { "--port", TestServer.FreePort().ToString() }).ToArray());
+                Assert.True(code == 0, error.ToString());
+            }
+
+            var missing = new StringWriter();
+            Assert.Equal(2, new CommandLine { Out = new StringWriter(), Error = missing }.RunCompiled(manifest, new[] { "--env" }));
+            Assert.Contains("--env needs a name", missing.ToString());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("KSCRIPT_ENV", env);
+        }
+    }
+
+    [Fact]
     public void Docs_options_on_the_command_line()
     {
         var error = new StringWriter();
