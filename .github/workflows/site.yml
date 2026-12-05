@@ -28,6 +28,8 @@ on:
     paths:
       - 'deploy/server/**'
       - 'site/**'
+      # Used only when a release's docs are published; every release has them all (CI checks).
+      - '!site/_docs/translations.json'
       - '.github/workflows/site.yml'
       - '.github/scripts/site-releases.sh'
   pull_request:
@@ -112,16 +114,6 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 2 }
-
-      # New translations merged (translate-docs.yml): publish the latest release's docs again with them.
-      - name: Republish the docs for new translations
-        if: github.event_name == 'push' && env.VERSION == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git diff --quiet HEAD^ HEAD -- site/_docs/translations.json && exit 0
-          echo "VERSION=$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName)" >> "$GITHUB_ENV"
 
       # The releases page (/releases) is built from GitHub's releases now, with
       # their notes and files, so visitors never need GitHub for them. A
@@ -190,8 +182,8 @@ jobs:
           echo "DOCS=docs-out/$version" >> "$GITHUB_ENV"
 
       # Every page in each of the site's other languages (site/locales), at /docs/<version>/<lang>/,
-      # from the translations in site/_docs/translations.json only: nothing is sent to Claude
-      # here. translate-docs.yml translates what's new and merges it, which publishes again.
+      # from the translations in site/_docs/translations.json only: nothing is sent to a model.
+      # Pull requests add the translations for what they change (CI's "Docs translations" check).
       - uses: actions/setup-node@v5
         if: env.DOCS != ''
         with: { node-version: 22 }
@@ -201,7 +193,7 @@ jobs:
           (cd site/_tools && npm ci --silent)
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
           node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache site/_docs/translations.json \
-            --product KScript --json-script assets/search.js:t,s,d --lang-menu --cache-only
+            --product KScript --json-script assets/search.js:t,s,d --lang-menu
           [ -f site/_docs/translations.json ] && cp site/_docs/translations.json "$DOCS/translations.json" || true
 
       - name: Publish the docs
