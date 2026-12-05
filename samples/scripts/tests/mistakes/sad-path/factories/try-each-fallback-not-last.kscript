@@ -1,0 +1,6 @@
+// expect check: error KS2001 at 6:45: The _ => line comes last in a try each: nothing after it is ever tried.
+// expect run: Syntax at 6:45: The _ => line comes last in a try each: nothing after it is ever tried.
+
+fn heads(side: string): string => $side
+fn tails(side: string): string => $side
+echo try each 'heads' |> @heads, _ => 'edge', @tails

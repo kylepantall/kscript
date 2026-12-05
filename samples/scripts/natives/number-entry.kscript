@@ -3,4 +3,7 @@ type NumberEntry with [MicrowaveButton] {
   pattern: /^[0-9]+$/
 
   fn apply(total: int): int => $total * 10 ** $value->count() + $value->to_int()
+
+  /// True when the next button is a backspace, which takes these digits back.
+  fn undone(): bool => .ahead != null and .ahead->is_a(BackspaceEntry)
 }

@@ -1,5 +1,6 @@
 {
 "--6YAhfZpTUixvJ81GeJcD":"Ce que signifie l'erreur, affiché au survol.",
+"--uVgQdWfY8t8fSg6O7ZP9":"Ce en quoi une valeur de ce type est transformée, une fois qu'elle respecte les règles propres du type : <code>factory(label) =&gt; try each $label |<wbr>&gt; NumberEntry, MultiplierEntry</code>, ou <code>factory: ...</code> avec la valeur en tant que <code>$value</code>. Elle renvoie une valeur du type ou d'un type qui en dérive, qui garde ce type partout où elle va. <code>MicrowaveButton('[*11]')</code> l'exécute ; <code>MultiplierEntry('[*11]')</code> non.",
 "-98SIg2KbSiwccW782Fbx4":"Colore les entrées de la console selon leur niveau (par défaut : lorsqu'on est dans un terminal).",
 "-P5i4yUP54A9rZWmdGLGGt":"<a href=\"#cmd-plural\">@plural</a>",
 "-eUxMcCH_uksdkKVLSxi8T":"<a href=\"#cmd-set-exchange-rate\">@set_exchange_rate</a>",
@@ -282,6 +283,7 @@
 "drczYlR4XNkMAic4N7vo4N":"Une condition.",
 "e6zXQH-QYVegiACoVFavvq":"nouveaux noms de variables",
 "e9PPAxm_2wz7G9rxjLlnI6":"Sur les valeurs <a href=\"../reference/methods/formatted_file.html\">formatted_file</a> : <a href=\"../reference/methods/formatted_file.html#m-find\"><code>-&gt;find()</code></a>, <a href=\"../reference/methods/formatted_file.html#m-replace\"><code>-&gt;replace()</code></a>, <a href=\"../reference/methods/formatted_file.html#m-insert\"><code>-&gt;insert()</code></a>, <a href=\"../reference/methods/formatted_file.html#m-save\"><code>-&gt;save()</code></a>",
+"eERzAg1siLbwaHeu-XK7ST":"une expression de <code>$value</code> : <code>try each $value |<wbr>&gt; NumberEntry, MultiplierEntry</code>",
 "eEsqY8ELeL2_q0k9WL1fnq":"Sa valeur. Peut être écrite comme texte de l'élément à la place.",
 "eTyPtI820s_DYJjdT3_Gr0":"<a href=\"#el-locale\"><span class=\"f-xml\">&lt;locale&gt;</span><span class=\"f-ks\">locale</span></a>",
 "eXjQslCmx92vMYfJTSd4ia":"l'un de ces mots : <code>and|or</code>",

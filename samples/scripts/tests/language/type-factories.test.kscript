@@ -1,0 +1,161 @@
+// MicrowaveButton, Reply and the types made from them are the project's native
+// types (natives/), so no import is needed.
+
+fn parse_buttons(input: string): MicrowaveButton[] =>
+  $input->split(' ')->map(fn(label) => MicrowaveButton($label))
+
+fn calculate(buttons: MicrowaveButton[]): int =>
+  $buttons->reduce(fn(total, button) => $button->apply($total), 0)
+
+fn kind(button: MicrowaveButton): string {
+  if $button->is_a(NumberEntry) => return 'number'
+  if $button->is_a(MultiplierEntry) => return 'multiplier'
+  return 'other'
+}
+
+/// The number in text that is only digits.
+fn digits(text: string): int {
+  if not $text->matches(/^[0-9]+$/) => throw Validation "'{$text}' isn't digits"
+  return $text->to_int()
+}
+
+/// The number in a word: one, two or three.
+fn word(text: string): int {
+  $numbers = { one: 1, two: 2, three: 3 }
+  if not $numbers->has($text) => throw Validation "not a number word"
+  return $numbers[$text]
+}
+
+/// Sixty divided by the number in the text.
+fn sixty_over(text: string): int => 60 ~/ $text->to_int()
+
+describe(name: 'A native type with a factory') {
+  test(name: 'calling the type gives back the first type in its try each that fits') {
+    expect(MicrowaveButton('[*11]')->is_a(MultiplierEntry), same: true)
+    expect(MicrowaveButton('42')->is_a(NumberEntry), same: true)
+    expect(MicrowaveButton('<')->is_a(BackspaceEntry), same: true)
+    expect(MicrowaveButton('[*11]')->is_a(NumberEntry), same: false)
+  }
+
+  test(name: 'factory: reads the value as $value, as factory(label) reads it by name') {
+    // Reply is written factory: try each $value |> ShortReply, AnyReply.
+    expect(Reply('ok')->is_a(ShortReply), same: true)
+    expect(Reply('hello')->is_a(AnyReply), same: true)
+  }
+
+  test(name: 'when two types fit, the one written first wins') {
+    // ok fits ShortReply and AnyReply; Reply tries ShortReply first.
+    expect(Reply('ok')->is_a(AnyReply), same: false)
+  }
+
+  test(name: 'what the factory makes is still a value of the type, and of the string it is made from') {
+    $button = MicrowaveButton('[*11]')
+    expect($button->is_a(MicrowaveButton), same: true)
+    expect($button, same: '[*11]')
+    expect($button->count(), same: 5)
+  }
+
+  test(name: 'each value keeps its own type when passed as the parent') {
+    expect(@kind(MicrowaveButton('7')), same: 'number')
+    expect(@kind(MicrowaveButton('[*2]')), same: 'multiplier')
+    expect(@kind(MicrowaveButton('<')), same: 'other')
+  }
+
+  test(name: 'a typed list of the parent keeps the type of each item, so each runs its own method') {
+    $buttons = @parse_buttons('1 2 [*3] <')
+    expect(
+      $buttons->map(fn(button) => @kind($button)),
+      same: ['number', 'number', 'multiplier', 'other']
+    )
+    // 1, then 12, then 36, then 3: the backspace drops the 6.
+    expect(@calculate($buttons), same: 3)
+    expect(@calculate(@parse_buttons('5 [5>8] [/4]')), same: 2)
+  }
+
+  test(name: 'the type rules run before the factory, so a value they reject never reaches it') {
+    try {
+      $none = MicrowaveButton('1 2')
+      expect($none, same: null)
+    } catch Shape as err {
+      expect(
+        $err.message,
+        same: "The value doesn't fit MicrowaveButton: a label has no spaces."
+      )
+    }
+  }
+
+  test(name: 'a label no type fits is one Shape error naming the type, the label and every type tried') {
+    try {
+      $none = MicrowaveButton('[x]')
+      expect($none, same: null)
+    } catch Shape as err {
+      expect(
+        $err.message,
+        same: "The value doesn't fit MicrowaveButton: the string '[x]' fits none of NumberEntry, MultiplierEntry, DivisionEntry, ReplacementEntry, BackspaceEntry."
+      )
+    }
+  }
+
+  test(name: 'making a type made from it directly checks the parent and that type only') {
+    expect(MultiplierEntry('[*3]')->is_a(MultiplierEntry), same: true)
+    // 12 is a NumberEntry, but MultiplierEntry doesn't run the factory.
+    expect(MultiplierEntry('12'), throws: Shape)
+    // The parent's rules still run first.
+    expect(NumberEntry('1 2'), throws: Shape)
+  }
+
+  test(name: 'an error a rule throws goes on up rather than trying the next type') {
+    expect(MicrowaveButton('[/0]'), throws: Math)
+    expect(MicrowaveButton('[/2]')->apply(9), same: 4)
+  }
+
+  test(name: 'a field of the type is made by the factory too') {
+    $buttons = ['3', '[*2]']
+      ->map(fn(label) => { label: MicrowaveButton($label) })
+    expect($buttons[1].label->is_a(MultiplierEntry), same: true)
+  }
+}
+
+describe(name: 'try each') {
+  test(name: 'gives back what the first function that accepts the value gives') {
+    expect((try each '12' |> @digits, @word), same: 12)
+    expect((try each 'two' |> @digits, @word), same: 2)
+  }
+
+  test(name: 'the _ => line is the value when nothing accepts it') {
+    expect((try each 'many' |> @digits, @word, _ => 0), same: 0)
+  }
+
+  test(name: 'in a call, the try each goes in brackets, since its items are separated by commas too') {
+    expect((try each 'one' |> @digits, @word), same: 1)
+  }
+
+  test(name: 'items may go one per line') {
+    $made = try each 'three' |>
+      @digits,
+      @word,
+      _ => 0
+    expect($made, same: 3)
+  }
+
+  test(name: 'without a _ => line, nothing accepting the value is one Shape error naming each item tried') {
+    try {
+      $none = try each 'many' |> @digits, @word
+      expect($none, same: null)
+    } catch Shape as err {
+      expect(
+        $err.message,
+        same: "the string 'many' fits none of @digits, @word."
+      )
+    }
+  }
+
+  test(name: 'an error other than Shape or Validation goes on up') {
+    expect((try each '0' |> @sixty_over, @digits), throws: Math)
+  }
+
+  test(name: 'types and functions mix') {
+    expect((try each 'two' |> NumberEntry, @word), same: 2)
+    expect((try each '7' |> NumberEntry, @word)->is_a(NumberEntry), same: true)
+  }
+}

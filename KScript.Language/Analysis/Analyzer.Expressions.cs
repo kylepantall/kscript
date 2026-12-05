@@ -119,6 +119,7 @@ namespace KScript.Language.Analysis
                     methodReceiver = receiver;
                     CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
                     if (!TakesNull(m.Name)) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
+                    CheckMadeAlone(m, receiver, region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
                     CheckMaskForRegex(m, receiver, region);
@@ -161,7 +162,7 @@ namespace KScript.Language.Analysis
                     {
                         AnalyzeExpr(member.Target, region, scope, ExprContext.Value);
                         CheckThisMember(member, region, scope);
-                        CheckField(member, region);
+                        if (!CheckNeighbour(Infer(member.Target, region), member, region, scope)) CheckField(member, region);
                         if (!member.NullSafe && member.Name.Length > 0) CheckMaybeNull(member.Target, "." + member.Name, region);
                         CheckPrivate(Infer(member.Target, region), member.Name, method: false, region.Source.ToSource(member.NameSpan), region);
                     }
@@ -220,8 +221,15 @@ namespace KScript.Language.Analysis
                     if (lambda.Parameters.Count != 1)
                     {
                         Report(region.Source.ToSource(lambda.Span), DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                            region.Element.Name == KScript.Metadata.ComputedValues.Rule ? KScript.Metadata.ComputedValues.Arity : CodeArguments.NormalizerArity);
+                            region.Attribute?.Name == KScript.Metadata.TypeFactory.Rule ? KScript.Metadata.TypeFactory.Arity
+                            : region.Element?.Name == KScript.Metadata.ComputedValues.Rule ? KScript.Metadata.ComputedValues.Arity : CodeArguments.NormalizerArity);
                     }
+                    return;
+
+                case TryEachNode tryEach:
+                    AnalyzeExpr(tryEach.Subject, region, scope, ExprContext.Value);
+                    foreach (ExprNode item in tryEach.Items) AnalyzeExpr(item, region, scope, ExprContext.Value);
+                    if (tryEach.Fallback != null) AnalyzeExpr(tryEach.Fallback, region, scope, ExprContext.Value);
                     return;
 
                 case LambdaNode lambda:
@@ -716,13 +724,20 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
-        /// The value a <c>normalize: fn(text) => ...</c> or <c>value: fn(text) => ...</c> callback is given: the base type's
-        /// value (the checked value, for a type whose values read as what value: gives).
+        /// The value a function written as a type's normalize, value or factory gets (<c>normalize: fn(text) =&gt; ...</c>,
+        /// <c>value: fn(text) =&gt; ...</c>, <c>factory(label) =&gt; ...</c>): the type's base value (the checked value, for a
+        /// type whose values read as what value: gives). Null for any other node.
         /// </summary>
-        private TypeShape NormalizerInput(ExprNode node, ExpressionRegion region) =>
-            node == region.Parse?.Root && region.Attribute?.Name == "value"
-            && region.Element?.Parent is { } parent && (IsKScriptElementName(region.Element, "normalize") || region.Element.Name == KScript.Metadata.ComputedValues.Rule)
-            && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined) ? refined.CheckedShape ?? refined.RefinementBase : null;
+        private TypeShape NormalizerInput(ExprNode node, ExpressionRegion region)
+        {
+            if (node != region.Parse?.Root) return null;
+            if (region.Attribute?.Name == "value" && region.Element?.Parent is { } parent
+                && (IsKScriptElementName(region.Element, "normalize") || region.Element.Name == KScript.Metadata.ComputedValues.Rule)
+                && result.DeclaredTypes.TryGetValue(parent, out TypeShape refined))
+                return refined.CheckedShape ?? refined.RefinementBase;
+            return region.Attribute?.Name == KScript.Metadata.TypeFactory.Rule && region.Element != null
+                && result.DeclaredTypes.TryGetValue(region.Element, out TypeShape made) ? made.CheckedShape ?? made.RefinementBase : null;
+        }
 
         private void AnalyzeCommand(CommandCallNode c, ExpressionRegion region, Scope scope, int piped, ExprNode pipedValue = null)
         {

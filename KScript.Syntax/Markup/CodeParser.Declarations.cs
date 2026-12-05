@@ -703,6 +703,81 @@ namespace KScript.Syntax.Markup
         }
 
         /// <summary>
+        /// True at <c>factory(label) =&gt;</c> in a type's body: the factory written as a function of the value. A
+        /// <c>factory: ...</c> rule line is read by <see cref="ParseRule"/>.
+        /// </summary>
+        private bool FactoryFunctionAhead()
+        {
+            string word = KScript.Metadata.TypeFactory.Rule;
+            if (!Lookahead(word)) return false;
+            int p = pos + word.Length;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            return p < text.Length && text[p] == '(';
+        }
+
+        /// <summary>
+        /// <c>factory(label) =&gt; try each $label |&gt; ...</c>: kept as the attribute <c>factory="fn(label) =&gt; ..."</c>,
+        /// as XML writes it, so the runtime calls it with the value as <c>normalize: fn(x) =&gt; ...</c> is called.
+        /// </summary>
+        private void ParseFactoryFunction(MarkupElement type)
+        {
+            string word = KScript.Metadata.TypeFactory.Rule;
+            TextSpan nameSpan = new TextSpan(pos, word.Length);
+            pos += word.Length;
+            SkipSpaces();
+            int open = pos;
+            int depth = 0;
+            while (pos < text.Length)
+            {
+                if (text[pos] == '(') depth++;
+                else if (text[pos] == ')' && --depth == 0) { pos++; break; }
+                else if (text[pos] == '\n') break;
+                pos++;
+            }
+            SkipSpaces();
+            if (!Lookahead("=>"))
+            {
+                Error(new TextSpan(open, Math.Max(1, pos - open)), DiagnosticCodes.MarkupSyntax, $"Write => after factory's parameter: {word}(label) => try each $label |> NumberEntry, MultiplierEntry.");
+                return;
+            }
+            pos += 2;
+            (int _, int end) = ReadExpression(Stop.Line);
+            if (type.GetAttribute(word) != null)
+            {
+                Error(nameSpan, DiagnosticCodes.MarkupSyntax, $"This type already has a {word}.");
+                return;
+            }
+            // "fn" is written nowhere: both its letters map to the (, so every position in the rest is the source's own.
+            string written = text.Substring(open, end - open);
+            int[] map = new int[written.Length + 3];
+            map[0] = open;
+            map[1] = open;
+            for (int i = 0; i <= written.Length; i++) map[i + 2] = open + i;
+            AddAttribute(type, word, new DecodedText("fn" + written, map), TextSpan.FromBounds(open, end), nameSpan, '\0');
+        }
+
+        /// <summary>True at <c>variants: [...]</c> in a type's body, which the factory replaced.</summary>
+        private bool RetiredVariantsAhead()
+        {
+            string word = KScript.Metadata.TypeFactory.RetiredRule;
+            if (!Lookahead(word) || pos + word.Length >= text.Length || Lexer.IsIdentChar(text[pos + word.Length])) return false;
+            int p = pos + word.Length;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            return p < text.Length && text[p] == ':' && text.IndexOf('[', p) is int bracket && bracket > 0 && text.Substring(p + 1, bracket - p - 1).Trim().Length == 0;
+        }
+
+        /// <summary><c>variants: [A, B]</c>: reported as replaced by factory, and skipped.</summary>
+        private void ParseRetiredVariants()
+        {
+            TextSpan nameSpan = new TextSpan(pos, KScript.Metadata.TypeFactory.RetiredRule.Length);
+            pos = nameSpan.End;
+            SkipSpaces();
+            pos++; // ':'
+            (int s, int end) = ReadExpression(Stop.Line);
+            Error(nameSpan, DiagnosticCodes.InvalidAttributeValue, KScript.Metadata.TypeFactory.VariantsRetired(text.Substring(s, end - s)));
+        }
+
+        /// <summary>
         /// A rule line of a type. <c>min</c>, <c>max</c>, <c>pattern</c>, <c>one_of</c>, <c>not</c> and <c>parse</c> become
         /// attributes of the &lt;type&gt;; <c>validate: test, 'message'</c>, <c>normalize: value</c> and <c>value: result</c> become
         /// child elements.
@@ -781,7 +856,7 @@ namespace KScript.Syntax.Markup
             else
             {
                 bool plainList = rule is "one_of" or "not" && Peek(0) != '[';
-                (int s, int end) = ReadExpression(Lexicon.ModelSettingNames.Contains(rule) ? Stop.Line : Stop.Rule, plainList);
+                (int s, int end) = ReadExpression(Lexicon.ModelSettingNames.Contains(rule) || rule == KScript.Metadata.TypeFactory.Rule ? Stop.Line : Stop.Rule, plainList);
                 value = TextSpan.FromBounds(s, end);
             }
             if (value.Length == 0)

@@ -596,13 +596,14 @@ namespace KScript.Runtime
         internal IReadOnlyList<TypeCatch> Catches { get; set; } = Array.Empty<TypeCatch>();
 
         /// <summary>
-        /// The names of the types to try, in order, when a value of this type is made: <c>variants: [NumberEntry, MultiplierEntry]</c>.
-        /// Empty for a type without variants. Each is made directly from this type (see <see cref="KScript.Metadata.TypeVariants"/>).
+        /// What makes a value of this type from a value that has passed its rules: <c>factory(label) =&gt; try each $label |&gt; ...</c>
+        /// (kept as <c>fn(label) =&gt; ...</c>) or <c>factory: ...</c> with the value as <c>$value</c>. Null for a type
+        /// without one (see <see cref="KScript.Metadata.TypeFactory"/>).
         /// </summary>
-        internal IReadOnlyList<string> VariantNames { get; init; } = Array.Empty<string>();
+        internal DecodedText Factory { get; init; }
 
-        /// <summary>True for a type its base lists as a variant: its values keep it as their type wherever they go.</summary>
-        internal bool IsVariant => BaseRefinement != null && BaseRefinement.VariantNames.Contains(Name);
+        /// <summary>True for a type made from a type with a factory: its values keep it as their type wherever they go.</summary>
+        internal bool IsMadeByFactory => BaseRefinement?.Factory != null;
 
         /// <summary>
         /// The type whose <c>value:</c> rule gives what a value of this type reads as: this one's own, else the nearest type
@@ -611,24 +612,10 @@ namespace KScript.Runtime
         internal RefinedType Computing { get; }
 
         /// <summary>
-        /// True when a value of this type is kept as a <see cref="RefinedValue"/>: it has methods, is a variant, or reads
-        /// as something its value: rule works out, so it can be passed on without being checked as that result.
+        /// True when a value of this type is kept as a <see cref="RefinedValue"/>: it has methods, a factory may give it
+        /// back, or it reads as something its value: rule works out, so it can be passed on without being checked as that result.
         /// </summary>
-        internal bool KeepsType => HasMethods || IsVariant || Computing != null;
-
-        private RefinedType[] variants;
-
-        /// <summary>
-        /// The variant types, in the order written. They are found the first time a value is made rather than when this
-        /// type is declared, so a variant can be declared after its parent, in the same file or another project file.
-        /// </summary>
-        internal IReadOnlyList<RefinedType> Variants(Interpreter interpreter)
-        {
-            if (variants != null) return variants;
-            var found = new RefinedType[VariantNames.Count];
-            for (int i = 0; i < found.Length; i++) found[i] = interpreter.FindVariant(this, VariantNames[i]);
-            return variants = found;
-        }
+        internal bool KeepsType => HasMethods || IsMadeByFactory || Computing != null;
 
         internal bool IsA(RefinedType other)
         {
@@ -649,6 +636,15 @@ namespace KScript.Runtime
         }
         /// <summary>The terminal string declaration when every rule in the chain is independent of script state.</summary>
         internal RefinedType StaticStringRoot { get; }
+
+        private bool? readsNeighbours;
+
+        /// <summary>
+        /// True when one of this type's methods, or one it takes from the type it is made from, reads <c>.ahead</c> or
+        /// <c>.behind</c>: a typed list of its values then tells each one where it sits (see <see cref="Neighbours"/>).
+        /// </summary>
+        internal bool ReadsNeighbours => readsNeighbours ??=
+            methods?.Values.Any(Neighbours.Mentions) == true || BaseRefinement?.ReadsNeighbours == true;
 
         public string TypeName => "type";
 

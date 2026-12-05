@@ -177,6 +177,7 @@
 "DI5qtbspWLN579q2bLbHZl":"El ancho del terminal en caracteres (80 si no es un terminal).",
 "DOe_iCTWgogy2BhsQKrY5f":"método de money",
 "DVQN4Jryct5Litf7pcuGtv":"Campos que no pueden repetirse entre registros: [email], o [email, [team_id, slug]] para un par que es único en conjunto…",
+"DYeIEVUVs3MJgf97zsbl3C":"En qué se convierte un valor de este tipo, una vez que cumple las reglas propias del tipo: factory(label) =&gt; try each $label…",
 "DZM1uv3YZsS3PH-KAYkcxC":"Verdadero cuando es la otra ruta o está bajo ella: /docs/guides/start está dentro de /docs. Los nombres se comparan exactamente…",
 "DZXEzdEfqblTQypisJHFNC":"modelo en KScript.Auth",
 "DdpRrfK7vJiTu7YCu53F_A":"Otros tipos de los que está formado este. Los tipos con campos se combinan: with=&quot;User, Auditable&quot; tiene todos sus campos…",

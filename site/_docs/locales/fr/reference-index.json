@@ -763,6 +763,7 @@
 "t_X_mbARolAiciMCfVr2Wr":"S'exécute lorsqu'un glissement de cet élément se termine. Après @drag , $event.x et $event.y indiquent où il s'est posé.",
 "tg9Z8rJM24Liw1RpLwUjfU":"La valeur conservée sous une clé, qui est ensuite supprimée ; default (null) si elle n'existe pas.",
 "tspo8vMv1F52jb-vWulLsW":"Le dossier personnel de l'utilisateur.",
+"tvJl2VEgoOqkn2y_gSLmmY":"Ce en quoi une valeur de ce type est transformée, une fois qu'elle respecte les règles propres du type : factory(label) =&gt; try each $label…",
 "tzNuwJbAXDULVZC3avCCjh":"Paramètres de type qu'un appel renseigne, utilisés dans les types des paramètres et du résultat : T pour fn first&lt;T&gt;(items: T[]): T .",
 "tzcIicRGD4BEZRXQk6pzYk":"Envoie un événement aux blocs en direct de la page : emit: 'notes-changed' correspond à @emit_event('notes-changed').",
 "u8ewPqOrXMzGYP3JykuSZw":"<a class=\"prev\" href=\"../reference/settings.html\"><span>Précédent</span>paramètres de kscript.json</a><a class=\"next\" href=\"../reference/methods/string.html\"><span>Suivant</span>méthodes des chaînes</a>",

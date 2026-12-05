@@ -699,6 +699,7 @@
 "pcSxJidf90TH9fq4pynCuQ":"文。_ =&gt; … と書きます。",
 "pvnlEH8Rd5GZVUbW9nPjRw":"ブロック内の文をトランザクションとして実行します。ブロックが終わると保存内容は残りますが、途中でエラーが起きた場合はすべて取り消されます。",
 "py4ErhrQut0GAyYrqlV_tH":"変数に紐づいた入力ボックス。on:、trim:、as: は入力値をいつ、どのように保存するかを指定します。",
+"pzcHLXuRkqV1WXdBPxc1mL":"この型の値が型自身のルールを通過した後に何に変換されるか: factory(label) =&gt; try each $label…",
 "qBsrurhSpeNlO6N7yd-kSo":"ISO 3166 の国コードです。2文字・3文字の code と英語の国名を読み取ります。内部では2文字の大文字として保持されます…",
 "qFyvip8ylLg8eap5oLN3wY":"キーに保存された値。その後キーは削除されます（コードなどの一度限りの値）。存在しない場合は default（null）。",
 "qGNKTOyS99y9VnIkkosubl":"パッケージ",

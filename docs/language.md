@@ -2024,7 +2024,7 @@ try {
   }
 } catch Error as err {
   echo "{ $err.type }: { $err.message }"
-  echo "Rejected value: { $err['value'] }"
+  echo "Rejected value: { $err.value }"
   echo "Caused by: { $err.cause.message }"
 }
 ```
@@ -2035,7 +2035,7 @@ Rejected value: -1
 Caused by: Age must be positive, got -1
 ```
 
-Omit `cause:` when raising the first error. Use bracket lookup, such as `$err['value']`, for fields added directly to a built-in error. For fields callers should be able to discover and type-check, [declare an error type](#error-types) and catch that type. Its declared fields can be read with dot syntax, such as `$err.value`.
+Omit `cause:` when raising the first error. A field added to a built-in error, like `value:` here, is read with dot syntax (`$err.value`) in any catch of that type, or of a type it extends, in the same file, and the editor completes it. When the error is thrown in another file, read it with bracket lookup, `$err['value']`. For fields every caller can discover and type-check, [declare an error type](#error-types) and catch that type.
 
 If you already have a map with `type`, `message`, and other fields, throw the map directly with `throw $payload`. Passing the map as the first argument to `Error($payload)` converts it to message text. The error constructor offers named arguments in editor completion.
 
@@ -2056,6 +2056,45 @@ echo $rates.eur
 ```
 
 `backoff` waits between calls. `when` is given the error and says whether to try again, so a mistake that will never succeed fails at once: `@retry(5, @charge, when: fn(err) => $err.type == 'Timeout')`.
+
+### Trying each in turn
+
+Some values could be one of several things, and the way to find out is to try each reading until one works. `try each $value |> first, second` calls each item with the value, in order, and gives back the first result. An item may be a type (calling `NumberEntry($label)` checks the label) or a function:
+
+```kscript
+/// The number in text that is only digits.
+fn digits(text: string): int {
+  if not $text->matches(/^[0-9]+$/) => throw Validation "'{$text}' isn't digits"
+  return $text->to_int()
+}
+
+/// The number in a word: one, two or three.
+fn word(text: string): int {
+  $numbers = { one: 1, two: 2, three: 3 }
+  if not $numbers->has($text) => throw Validation "'{$text}' isn't a number word"
+  return $numbers[$text]
+}
+
+echo try each '12' |> @digits, @word          // 12, because @digits reads it
+echo try each 'two' |> @digits, @word         // 2, because @digits throws and @word reads it
+echo try each 'many' |> @digits, @word, _ => 0 // 0, because neither reads it
+
+// A longer list goes one item per line, each after a comma.
+fn reading(text: string): int => try each $text |>
+  @digits,
+  @word,
+  _ => 0
+
+echo @reading('three')  // 3, because @word reads it
+```
+
+An item that throws `Shape` (a value that doesn't fit a type) or `Validation` passes the value on to the next item. Any other error is a real failure, so it goes on up to the caller: a division by zero inside an item is never mistaken for "not this one".
+
+The last line may be `_ => value`, as in a `match`, for when no item accepts the value. Without one, nothing accepting it is one `Shape` error that names the value and every item tried: `the string 'many' fits none of @digits, @word.`
+
+Inside a call's brackets the items' commas would read as the call's own, so put the `try each` in brackets of its own: `expect((try each 'one' |> @digits, @word), same: 1)`.
+
+A type's [factory](types.md#factories-one-type-several-kinds) is usually a `try each` over the types made from it.
 
 ### Error types
 

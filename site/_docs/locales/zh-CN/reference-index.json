@@ -587,6 +587,7 @@
 "fkiYI4RmHCEmZ4x12-yLi7":"一个可输入的文本框，关联到一个变量。on:、trim: 和 as: 用于指定何时以及如何存储输入的值，就像…",
 "flxvz8O4juQqKTyWZfkN2E":"这是它所属的错误类型，例如 Validation 或其他 &lt;error&gt;。捕获该类型的 catch 也会捕获这个错误……",
 "frQp5di7gbL3TNqmfKb4Km":"用在不适用的地方的值。",
+"fsgvnK8weinALKgl1PP1xO":"此类型的值在通过类型自身的规则后会被转换成什么：factory(label) =&gt; try each $label…",
 "fynXCbkZM3EezhqIB1H1yt":"语句，写作 const $name = value",
 "fyqn0wqLkEb_jJreBfW1XM":"完成通过其他网站账户的登录，在 redirect_uri 路由上进行：检查 state、交换 code…",
 "fznFNv3JMrln9DuiIIrvDZ":"把金额平均分成这么多份，各份之和恰好等于原金额：GBP 10.00 分成 3 份得到 GBP 3.34、GBP 3.33 和 GBP……",
