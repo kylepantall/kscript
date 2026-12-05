@@ -659,7 +659,11 @@ namespace KScript.Runtime
                         return found is CommandDefinition cmd ? new NativeFunction(cmd.Name, call => InvokeCommand(cmd, call)) : found;
                     }
                     (List<object> args, Dictionary<string, object> named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
-                    return CallCommand(command.Name, args, named, scope, ctx, command, new CallSite(command, command.Arguments, ctx));
+                    object target = ResolveCallable(command.Name, scope, ctx, command);
+                    // A function given only values in their places skips the context the call would make (see CallPlain).
+                    if (named is not { Count: > 0 } && target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args))
+                        return CallPlain(fn, args.ToArray());
+                    return CallResolved(target, command.Name, args, named, scope, ctx, command, new CallSite(command, command.Arguments, ctx));
                 }
 
                 case CallNode call:
@@ -1571,8 +1575,14 @@ namespace KScript.Runtime
                 }
                 throw Fail(node, ctx, $"{ns.Display} has no command '{member}'." + Suggest(member, ns.Names), ErrorTypes.Name);
             }
+            return ResolveUndotted(name, scope, ctx, node);
+        }
 
-            if (scope.TryGet(name, out object stored, includeMethods: true) && Values.Unwrap(stored) is ICallable) return stored;
+        /// <summary><see cref="ResolveCallable"/> for a name with no dot in it, which a call site can tell once.</summary>
+        internal object ResolveUndotted(string name, Scope scope, EvalContext ctx, ExprNode node)
+        {
+            Module module = ctx.Module;
+            if (scope.TryGet(name, out object stored, includeMethods: true) && (stored is UserFunction || Values.Unwrap(stored) is ICallable)) return stored;
             if (module != null && module.Commands.TryGetValue(name, out CommandDefinition command)) return command;
 
             if (Retired.Commands.TryGetValue(name, out var retired))
@@ -1794,23 +1804,32 @@ namespace KScript.Runtime
         {
             method = null;
             if (module == null) return false;
-            ReceiverFacts facts = ReceiverFactsOf(target);
+            // The facts of ReceiverFactsOf, kept apart until a lookup needs them all.
+            bool isError = target is ErrorValue;
+            string recordKind = target is Record record ? record.Type.RecordKind : null;
+            string listItem = target is List<object> items ? ListFilters.ElementTypeOf(items)?.Name : null;
+            bool mayBeNumber = target is string s && Values.TryNumber(s, out _);
             string type = Values.TypeOf(target);
             // A plain value (a number, a map, a list of plain items) finds the same method every time, so it asks once.
-            bool plain = !facts.IsError && facts.RecordKind == null && facts.ListItem == null && !facts.MayBeNumber;
+            bool plain = !isError && recordKind == null && listItem == null && !mayBeNumber;
             if (plain)
             {
-                lock (module.MethodLookup)
+                // Read without a lock; only starting the lookup again takes one.
+                if (Volatile.Read(ref module.MethodLookupBasis) != module.Methods.Count)
                 {
-                    if (module.MethodLookupBasis != module.Methods.Count)
+                    lock (module.MethodLookup)
                     {
-                        module.MethodLookup.Clear();
-                        module.MethodLookupBasis = module.Methods.Count;
+                        if (module.MethodLookupBasis != module.Methods.Count)
+                        {
+                            module.MethodLookup.Clear();
+                            Volatile.Write(ref module.MethodLookupBasis, module.Methods.Count);
+                        }
                     }
-                    if (module.MethodLookup.TryGetValue((type, name), out method)) return method != null;
                 }
+                if (module.MethodLookup.TryGetValue((type, name), out method)) return method != null;
             }
             MethodDefinition found = null;
+            var facts = new ReceiverFacts { IsError = isError, RecordKind = recordKind, ListItem = listItem, MayBeNumber = mayBeNumber };
             foreach (string receiver in MethodReceivers.CandidatesFor(type, name, facts))
                 if (module.Methods.TryGetValue(receiver + ":" + name, out found)) break;
             if (plain)
@@ -1819,6 +1838,64 @@ namespace KScript.Runtime
             }
             method = found;
             return found != null;
+        }
+
+        /// <summary>What <see cref="CoreMethod"/> gives when it leaves the call to <see cref="InvokeMethod"/>.</summary>
+        internal static readonly object NotCore = new object();
+
+        /// <summary>The methods <see cref="CoreMethod"/> knows, by a number a call site works out once.</summary>
+        internal static int CoreMethodCode(string name, int count) => (name, count) switch
+        {
+            ("count", 0) => 1,
+            ("has", 1) => 2,
+            ("to_string", 0) => 3,
+            _ => 0,
+        };
+
+        /// <summary>
+        /// value->count(), ->has(key) or ->to_string() as InvokeMethod would answer it, for a plain list, map or number
+        /// in a module with no extension methods whose lookup finds the core's own method for that type. Anything else
+        /// is <see cref="NotCore"/>, for InvokeMethod. Runs no script code and never fails.
+        /// </summary>
+        internal object CoreMethod(object target, int code, object arg, Module module)
+        {
+            if (code == 0 || target == null || module == null || module.Extensions.Count != 0
+                || module.ProjectExtensions != null && module.ProjectExtensions.Modules.Count != 0) return NotCore;
+            CoreMethodsFound found = module.CoreMethods;
+            if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Methods.Count)
+                found = FindCoreMethods(module);
+            Type type = target.GetType();
+            if (type == typeof(List<object>))
+            {
+                var list = (List<object>)target;
+                // A list whose items are all one native type looks its methods up under that type first.
+                return code == 1 && found.ListCount && ListFilters.ElementTypeOf(list) == null ? (double)list.Count : NotCore;
+            }
+            if (type == typeof(Dictionary<string, object>))
+            {
+                var map = (Dictionary<string, object>)target;
+                if (code == 1 && found.MapCount) return (double)map.Count;
+                if (code == 2 && found.MapHas && arg is string key) return map.ContainsKey(key);
+                return NotCore;
+            }
+            return code == 3 && type == typeof(double) && found.NumberToString ? Values.ToStr(target) : NotCore;
+        }
+
+        private CoreMethodsFound FindCoreMethods(Module module)
+        {
+            // Looked up as InvokeMethod looks them up, so both answer from the same entries of the module's lookup.
+            bool Core(object sample, string name, MethodHandler handler) =>
+                TryFindMethod(sample, name, module, out MethodDefinition method) && ReferenceEquals(method.Handler, handler);
+            var found = new CoreMethodsFound
+            {
+                ListCount = Core(new List<object> { 0d }, "count", CorePackage.ListCount),
+                MapCount = Core(new Dictionary<string, object>(), "count", CorePackage.MapCount),
+                MapHas = Core(new Dictionary<string, object>(), "has", CorePackage.MapHas),
+                NumberToString = Core(0d, "to_string", CorePackage.AnyToString),
+            };
+            found.Basis = Volatile.Read(ref module.MethodLookupBasis);
+            module.CoreMethods = found;
+            return found;
         }
 
         /// <summary>What decides where a value's methods are looked up besides its type: see <see cref="MethodReceivers"/>.</summary>

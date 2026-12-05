@@ -70,6 +70,7 @@ namespace KScript.Runtime
 
         private static Cell[] Frame(int slots)
         {
+            if (slots == 0) return Array.Empty<Cell>();
             var frame = new Cell[slots];
             for (int i = 0; i < frame.Length; i++) frame[i].O = Unset;
             return frame;
@@ -94,10 +95,23 @@ namespace KScript.Runtime
 
         #region Blocks
 
+        /// <summary>What <see cref="Get"/> gave for a function's body, kept by the function.</summary>
+        internal sealed record Compiled(FastBlocks Fast, Compilation Mode, Block Block);
+
         /// <summary>A block of statements, compiled.</summary>
         internal abstract class Block
         {
             public abstract ControlSignal Run(Scope scope);
+
+            /// <summary>
+            /// For a function's body: as <see cref="Run"/>, but a return may come back as its value with no signal
+            /// (null then, and <paramref name="returned"/> set), saving the signal a call would make and drop.
+            /// </summary>
+            public virtual ControlSignal RunFunction(Scope scope, out object returned)
+            {
+                returned = null;
+                return Run(scope);
+            }
         }
 
         private sealed class NotCompiled : Block
@@ -264,7 +278,8 @@ namespace KScript.Runtime
             if (node == null) return;
             foreach (LambdaNode lambda in node.DescendantsAndSelf().OfType<LambdaNode>())
             {
-                if (lambda.DescendantsAndSelf().Any(n => n is AssignmentNode)) continue;
+                // A body of statements can set any variable, and what it reads isn't in the expression to be seen.
+                if (lambda.DescendantsAndSelf().Any(n => n is AssignmentNode or FunctionBlockNode)) continue;
                 string[] reads = lambda.DescendantsAndSelf()
                     .Select(n => n switch { VariableNode v => v.Name, IdentifierNode i => i.Name, _ => null })
                     .Where(n => n != null && lambda.Parameters.All(p => p.Name != n)).Distinct().ToArray();
@@ -1187,8 +1202,10 @@ namespace KScript.Runtime
         private Expr OuterVariable(VariableNode v, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
-            string name = v.Name;
-            return env => env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
+            // Interned, as a function's parameters are, so the scope finds it by reference.
+            string name = string.Intern(v.Name);
+            // A number is never a declared type, and is the usual value: asked first, as the interface test is slow for it.
+            return env => env.Scope.TryGet(name, out object value) && (value is double || value is not IDeclaredType) ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
         }
 
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
@@ -1284,32 +1301,12 @@ namespace KScript.Runtime
                 {
                     Expr target = Compile(member.Target, ctx, lex);
                     string name = member.Name;
-                    bool nullSafe = member.NullSafe;
-                    object Slow(object t, Env env)
-                    {
-                        try
-                        {
-                            if (t == null)
-                            {
-                                if (nullSafe) return null;
-                                throw interpreter.Fail(member, ctx, Interpreter.NullFieldMessage(name, Interpreter.SourceOf(member.Target, ctx)), ErrorTypes.Null);
-                            }
-                            interpreter.GuardPrivate(t, name, method: false, env.Scope, member, ctx);
-                            if (t is EnumType words && !words.ContainsKey(name) && name.Length > 0)
-                                throw interpreter.Fail(member, ctx, EnumType.NoMember(words.Name, name, words.Keys.ToList()), ErrorTypes.Name);
-                            return interpreter.GetMember(t, name, member, ctx);
-                        }
-                        catch (Exception ex) when (NeedsPlace(ex))
-                        {
-                            throw Place(ex, member, ctx);
-                        }
-                    }
                     return env =>
                     {
                         object t = target(env);
                         if (t != null && t.GetType() == typeof(Dictionary<string, object>))
                             return ((Dictionary<string, object>)t).TryGetValue(name, out object found) ? found : null;
-                        return Slow(t, env);
+                        return MemberSlow(t, env, member, ctx);
                     };
                 }
 
@@ -1342,11 +1339,15 @@ namespace KScript.Runtime
                             }
                         };
                     }
+                    int core = Interpreter.CoreMethodCode(name, args.Length);
                     return env =>
                     {
                         object t = target(env);
                         var a = new List<object>(args.Length);
                         foreach (Expr arg in args) a.Add(arg(env));
+                        // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
+                        if (core != 0 && interpreter.CoreMethod(t, core, a.Count > 0 ? a[0] : null, ctx.Module) is var found && found != Interpreter.NotCore)
+                            return found;
                         try
                         {
                             return interpreter.InvokeMethod(t, name, a, null, env.Scope, ctx, method);
@@ -1387,7 +1388,7 @@ namespace KScript.Runtime
                         foreach (Expr arg in args) a.Add(arg(env));
                         try
                         {
-                            return interpreter.CallCommand(name, a, null, env.Scope, ctx, command, site);
+                            return interpreter.CallResolvedPlain(interpreter.ResolveCallable(name, env.Scope, ctx, command), name, a, env.Scope, ctx, command, site);
                         }
                         catch (Exception ex) when (NeedsPlace(ex))
                         {
@@ -1463,6 +1464,28 @@ namespace KScript.Runtime
         }
 
         /// <summary>$list[i], $map['key']: an item of a list by number here, anything else as the interpreter reads it.</summary>
+        /// <summary>$x.name for anything but a plain map.</summary>
+        private object MemberSlow(object t, Env env, MemberNode member, EvalContext ctx)
+        {
+            string name = member.Name;
+            try
+            {
+                if (t == null)
+                {
+                    if (member.NullSafe) return null;
+                    throw it.Fail(member, ctx, Interpreter.NullFieldMessage(name, Interpreter.SourceOf(member.Target, ctx)), ErrorTypes.Null);
+                }
+                it.GuardPrivate(t, name, method: false, env.Scope, member, ctx);
+                if (t is EnumType words && !words.ContainsKey(name) && name.Length > 0)
+                    throw it.Fail(member, ctx, EnumType.NoMember(words.Name, name, words.Keys.ToList()), ErrorTypes.Name);
+                return it.GetMember(t, name, member, ctx);
+            }
+            catch (Exception ex) when (NeedsPlace(ex))
+            {
+                throw Place(ex, member, ctx);
+            }
+        }
+
         private object ReadIndex(object t, object k, IndexNode index, EvalContext ctx, Env env)
         {
             if (t is List<object> list && k is double d)

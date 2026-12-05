@@ -89,11 +89,23 @@ namespace KScript.Runtime
             {
                 if (constants != null && constants.Contains(name))
                     throw new KScriptException($"${name} is const and can't be declared again.", ErrorTypes.Const);
-                SetValue(name, value);
+                // The const first: IsConst reads the names without the lock.
                 if (isConst) (constants ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
+                SetValue(name, value);
                 if (type != null) (types ??= new Dictionary<string, string>(StringComparer.Ordinal))[name] = type;
                 else types?.Remove(name);
             }
+        }
+
+        /// <summary>
+        /// Declares distinct names at once, as <see cref="Declare(string, object, bool)"/> would one by one, in a scope
+        /// just made that no other code has seen yet (so no lock is taken). <paramref name="names"/> is kept and must
+        /// not change; <paramref name="values"/> becomes the scope's.
+        /// </summary>
+        internal void DeclareFresh(string[] names, object[] values)
+        {
+            if (constants == null && types == null && visiblePatterns == null && vars.TryFill(names, values)) return;
+            for (int i = 0; i < names.Length; i++) Declare(names[i], values[i]);
         }
 
         /// <summary>
@@ -108,8 +120,9 @@ namespace KScript.Runtime
             lock (source.vars)
             {
                 vars.Clear();
-                foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
+                // The consts before the names, which IsConst reads without the lock.
                 constants = source.constants == null ? null : new HashSet<string>(source.constants, StringComparer.Ordinal);
+                foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
                 types = source.types == null ? null : new Dictionary<string, string>(source.types, StringComparer.Ordinal);
                 visiblePatterns = null;
             }
@@ -173,6 +186,10 @@ namespace KScript.Runtime
         {
             for (Scope s = this; s != null; s = s.Parent)
             {
+                // Reading the names takes no lock (see ScopeVariables); a scope with no consts needs none either, as
+                // Declare records a const before its name can be seen.
+                if (!s.vars.ContainsKey(name)) continue;
+                if (Volatile.Read(ref s.constants) == null) return false;
                 lock (s.vars)
                 {
                     if (s.vars.ContainsKey(name)) return s.constants != null && s.constants.Contains(name);

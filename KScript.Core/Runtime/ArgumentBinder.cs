@@ -118,8 +118,7 @@ namespace KScript.Runtime
         public static CallContext Bind(CallableInfo info, CallContext call)
         {
             if (info.Signatures.Count == 0) return Plain(call);
-            bool simple = call.Named.Count == 0 && !call.Args.Any(a => a is BareWord || a is LatePositional || a is BareList);
-            if (simple && !info.Signatures.Any(s => s.HasWordsOrGroups))
+            if (call.Named.Count == 0 && !AnyWords(call.Args) && !AnyWordsOrGroups(info.Signatures))
                 return ForNativeParameters(call, info.Signatures[0], info);
 
             if (info.Signatures.Count == 1 && OnlyValues(call) && !SlotsOf(info.Signatures[0]).Any(s => s.IsEnum || s.IsEnumList || s.NamedOnly) && QuickBind(info, call) is CallContext quick) return quick;
@@ -148,6 +147,21 @@ namespace KScript.Runtime
                 }
             }
             throw first;
+        }
+
+        // Loops rather than Any: these run on every method call.
+        private static bool AnyWords(IReadOnlyList<object> args)
+        {
+            for (int i = 0; i < args.Count; i++)
+                if (args[i] is BareWord or LatePositional or BareList) return true;
+            return false;
+        }
+
+        private static bool AnyWordsOrGroups(IReadOnlyList<Signature> signatures)
+        {
+            for (int i = 0; i < signatures.Count; i++)
+                if (signatures[i].HasWordsOrGroups) return true;
+            return false;
         }
 
         /// <summary>Every argument is a value (no bare words, no .name), in its place or by name: where each goes follows from the names alone.</summary>
@@ -322,7 +336,9 @@ namespace KScript.Runtime
         /// </summary>
         private static CallContext DotArguments(CallContext call, Signature signature)
         {
-            if (!call.Args.Any(a => a is DotMember)) return call;
+            bool any = false;
+            for (int i = 0; i < call.Args.Count && !any; i++) any = call.Args[i] is DotMember;
+            if (!any) return call;
             object[] args = call.Args.ToArray();
             for (int i = 0; i < args.Length; i++)
             {

@@ -29,7 +29,7 @@ namespace KScript.Runtime
                 entry = Cache.TryGetValue(dir, out Entry cached) && Fresh(cached) ? cached : Cache[dir] = Load(dir);
                 module.TypeDefaults = entry;
             }
-            return entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
+            return entry.Types.Count > 0 && entry.Types.TryGetValue(type, out TypeRules rules) ? rules : null;
         }
 
         // One look at the file: a file that is gone reads as 1601, which is never the time it was loaded at.
