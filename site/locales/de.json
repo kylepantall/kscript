@@ -20,7 +20,8 @@
     "label": "Fußzeile",
     "tagline": "Eine gut lesbare Sprache für Skripte, Websites und Desktop-Apps.",
     "getting_started": "Erste Schritte",
-    "orimovo": "Teil von Orimovo"
+    "orimovo": "Teil von Orimovo",
+    "made_with": "Gemacht mit KScript"
   },
   "copy": {
     "label": "Kopieren",
