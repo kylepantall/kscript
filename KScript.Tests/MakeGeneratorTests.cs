@@ -525,6 +525,7 @@ public sealed class MakeGeneratorTests : IDisposable
             new[] { "native", "Level", "--base", "int", "--one-of", "1,2,3" },
             new[] { "native", "Note" },
             new[] { "native", "CompanySite", "--base", "url", "--validate", "$value.host->ends_with('example.com'), 'Use a company site'" },
+            new[] { "native", "Multiplier", "--pattern", "/^x(\\d+)$/", "--value", ".group(1)->to_int()" },
         })
         {
             var (code, _, err) = Make(app, args);
@@ -537,7 +538,8 @@ public sealed class MakeGeneratorTests : IDisposable
               min: 0
               max: 100
               // TODO: Add the rules a value must follow: normalize, pattern, min, max,
-              // one_of, not and validate. Add methods with fn.
+              // one_of, not and validate, and value: for what it reads as. Add methods
+              // with fn.
             }
 
             """.Replace("\r\n", "\n"), Read(app, "natives/percent.kscript"));
@@ -545,6 +547,7 @@ public sealed class MakeGeneratorTests : IDisposable
         Assert.Contains("  one_of: ['gold', 'silver']\n", Read(app, "natives/tier.kscript"));
         Assert.Contains("  one_of: [1, 2, 3]\n", Read(app, "natives/level.kscript"));
         Assert.Contains("type Note with [string] {\n", Read(app, "natives/note.kscript"));
+        Assert.Contains("  value: .group(1)->to_int()\n", Read(app, "natives/multiplier.kscript"));
 
         File.WriteAllText(Path.Combine(app, "try.kscript"), """
             $sku: Sku = abc-1234
@@ -552,7 +555,7 @@ public sealed class MakeGeneratorTests : IDisposable
             $who: Username = @Joan
             $tier: Tier = gold
             fn off(p: Percent, l: Level) => $p * $l
-            echo "{ $sku } { $who } { $tier } { @off(15, 2) } { $site.path }"
+            echo "{ $sku } { $who } { $tier } { @off(15, 2) } { $site.path } { Multiplier('x4') + 1 }"
             try {
               $bad: Sku = zzz-0001
             } catch err {
@@ -567,7 +570,7 @@ public sealed class MakeGeneratorTests : IDisposable
             """);
         AssertNoErrors(app);
         string tryFile = Path.Combine(app, "try.kscript");
-        Assert.Equal("ABC-1234 @joan gold 30 /start\n$bad doesn't fit Sku: ZZZ is kept for tests.\n$other doesn't fit CompanySite: Use a company site.\n", ScriptRunner.Run(File.ReadAllText(tryFile), path: tryFile));
+        Assert.Equal("ABC-1234 @joan gold 30 /start 5\n$bad doesn't fit Sku: ZZZ is kept for tests.\n$other doesn't fit CompanySite: Use a company site.\n", ScriptRunner.Run(File.ReadAllText(tryFile), path: tryFile));
 
         File.AppendAllText(tryFile, "\n$late: Username = @root\necho $late\n");
         var check = new StringWriter();
