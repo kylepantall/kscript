@@ -33,8 +33,8 @@ namespace KScript.Runtime
         private static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
         private static readonly MethodInfo CeilingMethod = typeof(Math).GetMethod(nameof(Math.Ceiling), new[] { typeof(double) });
         private static readonly MethodInfo BitsMethod = typeof(BitConverter).GetMethod(nameof(BitConverter.DoubleToInt64Bits), new[] { typeof(double) });
-        private static readonly MethodInfo AsListMethod = typeof(Unsafe).GetMethods()
-            .First(m => m.Name == nameof(Unsafe.As) && m.GetGenericArguments().Length == 1).MakeGenericMethod(typeof(List<object>));
+        // Unsafe.As for each type it is used with, named so that nothing is made from a generic method while running.
+        private static readonly MethodInfo AsListMethod = ((Func<object, List<object>>)Unsafe.As<List<object>>).Method;
 
         // The runtime doesn't inline a call made from a compiled expression tree, not even a list's Count, and a call
         // of any kind in a loop costs the loop its registers. So the second copy reads a list's array and length
@@ -42,18 +42,21 @@ namespace KScript.Runtime
         private static readonly FieldInfo ListItems = typeof(List<object>).GetField("_items", BindingFlags.NonPublic | BindingFlags.Instance);
         private static readonly FieldInfo ListSize = typeof(List<object>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance);
         private static readonly FieldInfo ListVersion = typeof(List<object>).GetField("_version", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly MethodInfo AsNumberBox = typeof(Unsafe).GetMethods()
-            .First(m => m.Name == nameof(Unsafe.As) && m.GetGenericArguments().Length == 1).MakeGenericMethod(typeof(StrongBox<double>));
-        private static readonly MethodInfo AsFlagBox = typeof(Unsafe).GetMethods()
-            .First(m => m.Name == nameof(Unsafe.As) && m.GetGenericArguments().Length == 1).MakeGenericMethod(typeof(StrongBox<bool>));
+        private static readonly MethodInfo AsNumberBox = ((Func<object, StrongBox<double>>)Unsafe.As<StrongBox<double>>).Method;
+        private static readonly MethodInfo AsFlagBox = ((Func<object, StrongBox<bool>>)Unsafe.As<StrongBox<bool>>).Method;
+        private static readonly FieldInfo NumberBoxValue = typeof(StrongBox<double>).GetField(nameof(StrongBox<double>.Value));
+        private static readonly FieldInfo FlagBoxValue = typeof(StrongBox<bool>).GetField(nameof(StrongBox<bool>.Value));
+        private static readonly MethodInfo NewStateMethod = typeof(FastBlocks).GetMethod(nameof(NewState), Any);
+
+        private static double[] NewState(int size) => new double[size];
 
         /// <summary>Off with KSCRIPT_NO_LOOPS=1, which leaves every loop to the method's first copy. Declared after the fields it reads; a test sets it to compare the two.</summary>
         internal static bool Loops = Environment.GetEnvironmentVariable(EnvironmentVariables.NoLoops) != "1"
             && ListItems != null && ListSize != null && ListVersion != null;
 
-        private static Expression BoxedNumber(Expression o) => Expression.Field(Expression.Call(AsNumberBox, o), nameof(StrongBox<double>.Value));
+        private static Expression BoxedNumber(Expression o) => Expression.Field(Expression.Call(AsNumberBox, o), NumberBoxValue);
 
-        private static Expression BoxedFlag(Expression o) => Expression.Field(Expression.Call(AsFlagBox, o), nameof(StrongBox<bool>.Value));
+        private static Expression BoxedFlag(Expression o) => Expression.Field(Expression.Call(AsFlagBox, o), FlagBoxValue);
 
         private sealed class NotFast : Exception
         {
@@ -603,7 +606,7 @@ namespace KScript.Runtime
             code.Add(Expression.SubtractAssign(most, Expression.Constant((long)nest.Slack)));
             code.Add(Expression.IfThen(Expression.LessThanOrEqual(most, Expression.Constant(0L)), Expression.Goto(loop.First.Stay)));
             code.Add(Expression.IfThen(Expression.Equal(nest.FirstState, Expression.Constant(null, typeof(double[]))),
-                Expression.Assign(nest.FirstState, Expression.NewArrayBounds(typeof(double), Expression.Constant(nest.StateSize)))));
+                Expression.Assign(nest.FirstState, Expression.Call(NewStateMethod, Expression.Constant(nest.StateSize)))));
             code.Add(Expression.Assign(StateAt(nest.FirstState, 0), Expression.Convert(most, typeof(double))));
             for (FLoop l = loop; l != null; l = l.Parent)
             {

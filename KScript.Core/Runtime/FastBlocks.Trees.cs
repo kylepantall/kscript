@@ -28,6 +28,9 @@ namespace KScript.Runtime
         internal static readonly bool Trees = System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled
             && Environment.GetEnvironmentVariable(EnvironmentVariables.NoTrees) != "1";
 
+        private static readonly System.Reflection.PropertyInfo RangeStart = typeof(NumberRange).GetProperty(nameof(NumberRange.Start), Any);
+        private static readonly System.Reflection.PropertyInfo RangeStep = typeof(NumberRange).GetProperty(nameof(NumberRange.Step), Any);
+        private static readonly System.Reflection.PropertyInfo RangeCount = typeof(NumberRange).GetProperty(nameof(NumberRange.Count), Any);
         private static readonly System.Reflection.PropertyInfo ChainHasValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.HasValue));
         private static readonly System.Reflection.PropertyInfo ChainValue = typeof(bool?).GetProperty(nameof(Nullable<bool>.Value));
 
@@ -993,9 +996,9 @@ namespace KScript.Runtime
                 Expression.Assign(range, Expression.TypeAs(items, typeof(NumberRange))),
                 Expression.IfThenElse(Expression.NotEqual(range, Expression.Constant(null, typeof(NumberRange))),
                     Expression.Block(typeof(void),
-                        Expression.Assign(from, Expression.Property(range, nameof(NumberRange.Start))),
-                        Expression.Assign(by, Expression.Property(range, nameof(NumberRange.Step))),
-                        Expression.Assign(count, Expression.Property(range, nameof(NumberRange.Count))),
+                        Expression.Assign(from, Expression.Property(range, RangeStart)),
+                        Expression.Assign(by, Expression.Property(range, RangeStep)),
+                        Expression.Assign(count, Expression.Property(range, RangeCount)),
                         Expression.Assign(items, Expression.Constant(null, typeof(IReadOnlyList<object>)))),
                     Expression.Assign(count, Expression.Property(items, CountProperty))));
 
