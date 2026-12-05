@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes a folder of static HTML pages in other languages, from translations kept in a file.
 //
-//   node translate-site.mjs --in docs-out/0.57.0 --langs fr,de --cache translations.json
+//   node translate-site.mjs --in docs-out/0.57.0 --langs fr,de --cache locales
 //
 // Every language gets a full copy of the folder in <in>/<lang>/ (or <out>/<lang>/), with the
 // words translated and everything else (code, links, ids, scripts) left as it was. Text is
@@ -24,7 +24,14 @@
 //   --in <dir>            the English site
 //   --out <dir>           where the <lang>/ copies go (default: --in)
 //   --langs <a,b>         language codes, as the site writes them in its addresses (pt-BR, zh-CN)
-//   --cache <file>        the translations (one entry a line, sorted, so a change to it is a small diff)
+//   --cache <dir|file>    the translations. A folder is laid out as a KScript site's locales are:
+//                         <dir>/<lang>/<group>.json, where a group is the page's first two path parts
+//                         (guide/errors.html and guide/errors/*.html share guide-errors.json), text
+//                         on pages of more than one group is in shared.json and the search index's
+//                         own text in search.json. A file holds every language in one map. Either
+//                         way, one entry a line, sorted, so a change to it is a small diff.
+//   --cache-from <file>   with a folder --cache: read this single-file cache too (to move to a folder)
+//   --resave              write the cache back (into its groups) and stop
 //   --cache-only          accepted for older callers; the cache is the only source anyway
 //   --prune               with --import: drop translations the site no longer uses
 //   --product <name>      the product, for the translator's notes in --missing (KScript, Isolink)
@@ -202,11 +209,51 @@ const accept = (p, t) => {
 
 // ---- The cache ---------------------------------------------------------------------------------
 
+// Keys hold the language, so one map holds every language whichever way the cache is stored.
 const key = (lang, kind, source) => createHash('sha256').update(`${lang}\0${kind}\0${source}`).digest('base64url').slice(0, 22);
-const cache = CACHE && fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
-const saveCache = (entries) => {
+const FOLDER = Boolean(CACHE) && !CACHE.endsWith('.json');
+const cache = {};
+// Folder mode: the file each key was read from (<lang>/<group>), so text the docs no longer show
+// stays where it was.
+const from = new Map();
+const readMap = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+if (FOLDER) {
+  if (fs.existsSync(CACHE)) for (const lang of fs.readdirSync(CACHE).sort()) {
+    const dir = path.join(CACHE, lang);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    const walkJson = (rel) => fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
+      const r = path.posix.join(rel, e.name);
+      return e.isDirectory() ? walkJson(r) : e.name.endsWith('.json') ? [r] : [];
+    });
+    for (const rel of walkJson('').sort()) for (const [k, v] of Object.entries(readMap(path.join(dir, rel)))) {
+      cache[k] = v;
+      from.set(k, `${lang}/${rel.slice(0, -5)}`);
+    }
+  }
+  if (typeof args['cache-from'] === 'string') Object.assign(cache, readMap(args['cache-from']));
+} else if (CACHE && fs.existsSync(CACHE)) Object.assign(cache, readMap(CACHE));
+const writeMap = (file, entries) => {
   const lines = Object.keys(entries).sort().map((k) => `${JSON.stringify(k)}:${JSON.stringify(entries[k])}`);
-  fs.writeFileSync(CACHE, `{\n${lines.join(',\n')}\n}\n`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+};
+// owner: key -> <lang>/<group>, for the pieces these docs show (set once they're found below).
+const owner = new Map();
+const saveCache = (entries) => {
+  if (!FOLDER) { writeMap(CACHE, entries); return Object.keys(entries).length; }
+  const files = new Map();
+  const lost = [];
+  for (const [k, v] of Object.entries(entries)) {
+    const where = owner.get(k) ?? from.get(k);
+    if (!where) { lost.push(k); continue; }
+    if (!files.has(where)) files.set(where, {});
+    files.get(where)[k] = v;
+  }
+  if (lost.length) console.log(`::warning::${lost.length} translations aren't on any page of these docs and had no file yet, so they were left out`);
+  // Files that are left empty go, so a group a page no longer has doesn't linger.
+  for (const old of new Set(from.values())) if (!files.has(old)) fs.rmSync(path.join(CACHE, `${old}.json`), { force: true });
+  for (const [where, map] of files) writeMap(path.join(CACHE, `${where}.json`), map);
+  return Object.keys(entries).length - lost.length;
 };
 
 // ---- For the translator ----------------------------------------------------------------------
@@ -294,15 +341,31 @@ function addMenu(root, file, lang) {
 const read = (f) => parse(fs.readFileSync(path.join(IN, f), 'utf8'), { comment: true, blockTextElements: { script: true, style: true, pre: true, noscript: true, textarea: true } });
 
 // Every language has the same English pieces, so they're found once and translated together.
+// Each piece also notes the groups of pages it is on, for the folder cache's files.
 const pieces = new Map();
-for (const f of pages) for (const u of units(read(f))) pieces.set(`${u.kind}\0${u.source}`, { kind: u.kind, source: u.source });
+const group = (f) => f.replace(/\.html$/, '').split('/').slice(0, 2).join('-');
+const note = (kind, source, g) => {
+  const id = `${kind}\0${source}`;
+  const p = pieces.get(id) ?? { kind, source, groups: new Set() };
+  if (g) p.groups.add(g);
+  pieces.set(id, p);
+};
+for (const f of pages) for (const u of units(read(f))) note(u.kind, u.source, group(f));
 if (jsonFile) {
   for (const entry of readJsonScript().data) for (const k of jsonKeys.split(',')) {
     const v = entry[k];
-    if (typeof v === 'string' && hasWords(v)) pieces.set(`text\0${v}`, { kind: 'text', source: v });
+    if (typeof v === 'string' && hasWords(v)) note('text', v, null);
   }
 }
 const all = [...pieces.values()];
+const groupOf = (p) => (p.groups.size === 0 ? 'search' : p.groups.size > 1 ? 'shared' : [...p.groups][0]);
+for (const lang of LANGS) for (const p of all) owner.set(key(lang, p.kind, p.source), `${lang}/${groupOf(p)}`);
+
+if (args.resave) {
+  if (!CACHE) { console.error('--resave needs --cache'); process.exit(2); }
+  console.log(`Wrote ${saveCache(cache)} translations to ${CACHE}.`);
+  process.exit(0);
+}
 const gaps = Object.fromEntries(LANGS.map((lang) => [lang, missingFor(lang, all)]));
 const total = Object.values(gaps).reduce((n, g) => n + g.length, 0);
 

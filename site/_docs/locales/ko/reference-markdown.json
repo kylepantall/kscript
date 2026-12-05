@@ -1,0 +1,17 @@
+{
+"-yeTo64FqCeBP0s_Iaz3lP":"Markdown 파일을 읽어 $doc.html, $doc.title, $doc.meta(front matter), $doc.text를 반환합니다. 상대 경로는 스크립트 폴더를 기준으로 합니다.",
+"8htW9_iblylAEdudbYDxvF":"<a href=\"#commands\">명령 2개</a><a href=\"#methods\">메서드 2개</a>",
+"APWRaeLCzws3VRMfmH4EZm":"KScript.Markdown",
+"CZyRcJM_o4d_dgAKI6_jkk":"Markdown을 HTML로 변환하며, front matter를 지원합니다.",
+"Gef0nhY5b2qMAta0afBa1L":"<a class=\"prev\" href=\"../reference/net.html\"><span>이전</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>다음</span>KScript.Web</a>",
+"GiYFkOGl9yyJN-QcicMJiw":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"GqQFy7wV4UKTxb_kgLV2S-":"<a href=\"#cmd-markdown\">@markdown</a>",
+"LObBgHml_eF7OqCYN_BxIe":"<a href=\"../reference/methods/string.html\">string</a> 값 기준: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"MEiVEjVVWaIO3uoQ-vJDbd":"KScript.Markdown · KScript 문서",
+"N33bhJLjlPOmc-8AlGnumP":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"N_9J72E-5ttZjTi6iQgw4f":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"Tpj0Pf4D7sj5CKqkBRBh75":"인자에는 이름을 붙일 수 있어요: <code>@markdown(…, html: …)</code>.",
+"dNjGvyTbw0VsQ7wR82gvuH":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"i2QyJeeZjRkxvXLqltuZRg":"Markdown을 렌더링해요: $doc.html, $doc.title, $doc.meta(프런트 매터), $doc.text. 텍스트 안의 원시 HTML은 텍스트로 표시되며, javascript: 링크는 아무 곳으로도 가지 않으므로 방문자의 댓글이 스크립트를 추가할 수 없어요. html은 여러분이 직접 쓴 텍스트를 위해 원시 HTML을 유지해요.",
+"r7_0yloeN24Apeu7T8O-KP":"<a href=\"#cmd-read-markdown\">@read_markdown</a>"
+}

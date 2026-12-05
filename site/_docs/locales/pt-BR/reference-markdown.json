@@ -1,0 +1,17 @@
+{
+"0tLuivqKk3lDmW3lVEgh2y":"Sobre valores do tipo <a href=\"../reference/methods/string.html\">string</a>: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"3Sl3fhdxM9uFGx-QOhI_Ob":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"3Z_lk_0kBBs_s-8nyBc2rP":"<a href=\"#commands\">2 comandos</a><a href=\"#methods\">2 métodos</a>",
+"AXz5Sdo-0It9d8U944CEFS":"<a href=\"#cmd-markdown\">@markdown</a>",
+"Dy2K0cQ-0yLwBmL52ejNiy":"<a class=\"prev\" href=\"../reference/net.html\"><span>Anterior</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Próximo</span>KScript.Web</a>",
+"FTKknO4zTTfOkoT_NQqLwr":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"QAK8Mqv4LZcy3-Ljus4u2k":"Lê um arquivo Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. Caminhos relativos são a partir da pasta do script.",
+"VWKmBVla2bgDWmS7pkVvgl":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"WMxoxHM8MkcV0RK3rmOXah":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"au4FplQuX2PF1udhYT39sd":"Renderiza Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. HTML bruto no texto é exibido como texto, e links javascript: não levam a lugar nenhum, então o comentário de um visitante não consegue adicionar um script; html mantém o HTML bruto, para texto que você mesmo escreveu.",
+"ePuHMjQBYeLL9b_my74fCt":"KScript.Markdown · documentação do KScript",
+"icucxBTqE_ssRAxAMBkXRP":"Os argumentos podem ser nomeados: <code>@markdown(…, html: …)</code>.",
+"rXUajsl8jFKrexWyLFxrAE":"Markdown para HTML, com front matter.",
+"rt0fAs7drHdntPZ6OdBnDj":"KScript.Markdown",
+"t1KpMhXgrg_iOk7i6uozwL":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+}

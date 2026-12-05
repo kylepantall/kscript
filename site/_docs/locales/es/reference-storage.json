@@ -1,0 +1,22 @@
+{
+"-A_hNcpQcsqV34xApGmoz6":"Carpetas de la aplicación para configuración, datos, caché, estado y registros, en el lugar correcto de cada plataforma.",
+"6Y6Y1Ocq5MvfVdjBSMfLRv":"Una de las carpetas de la aplicación, en el lugar correcto para esta plataforma: config (ajustes), data (los archivos de la aplicación), cache (archivos que se pueden volver a generar), state (historial, archivos recientes) o logs. El valor por defecto es data. La aplicación es app.name en kscript.json; si no existe, el nombre del script.",
+"8e7VovsXb__AAf49KiomM_":"<code>app</code> <span class=\"opt\">opcional</span>",
+"Fwwb3IatPMKSIFbKdg4cs9":"<a href=\"#cmd-app-name\">@app_name</a>",
+"IIwjHNugCv35cM6ChE9IuK":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"LtwH0c-52rF4vTCY_TtVPq":"KScript.Storage",
+"UyThmVvtx7AMBZUuLT4LW9":"En los valores de <a href=\"../reference/methods/storage.html\">storage</a>: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"WqGu9IfQSs9YLzQEo7X5v7":"KScript.Storage escribe en las carpetas propias de tu aplicación, así que sus ejemplos no se pueden ejecutar dentro de la documentación. Copia uno en un archivo <code>.ks.xml</code> y ejecútalo con <code>kscript</code>.",
+"YHTLZ-KQdcVJAtSR5jCWUi":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"_w2ixdq3HRvhRDvlyQHdoS":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"dTVKxG3lll3ycWGUBn5QrW":"una de estas palabras: <code>config|data|cache|state|logs</code>",
+"f-k6RR_fr6k9NpgPFsU9SL":"<a href=\"#commands\">3 comandos</a><a href=\"#methods\">16 métodos</a>",
+"hYBDoacuWntUXA7_nhi0hB":"Trae consigo <a href=\"../reference/io.html\">KScript.IO</a>.",
+"jgAXXLXPqjFz-FWyzJ0VcJ":"<a href=\"#cmd-storage\">@storage</a>",
+"jh9NmcC1cez67-SJICGor7":"<a class=\"prev\" href=\"../reference/style.html\"><span>Anterior</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Siguiente</span>KScript.Document</a>",
+"lCc04QTXw6Kiv9Taz2TU5Y":"KScript.Storage · Documentación de KScript",
+"p9y_5c9_f_179N7aLBM_xc":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"qhO-1Fi5j10nOOidhbaG0B":"El nombre en el que se basan las carpetas de la aplicación: app.name en kscript.json; si no existe, name; si tampoco, el nombre del script.",
+"t1xbWNY_rBxqfRw9QUSiHy":"Los argumentos pueden tener nombre: <code>@storage(…, app: …)</code>.",
+"xK8ZtLwA6Epj11bS1KRW2a":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+}

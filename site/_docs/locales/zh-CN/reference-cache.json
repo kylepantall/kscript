@@ -1,0 +1,22 @@
+{
+"-828ZxMeeZkvwi17YXyxLl":"<code>store</code> <span class=\"opt\">可选</span>",
+"02idHQ59w0F8gohpmYddQT":"<a href=\"#cmd-cache\">@cache</a>",
+"466rySWaJBV0dqjV2Nn4Hl":"<a href=\"../reference/methods/cache.html\">cache</a> 值上的方法：<a href=\"../reference/methods/cache.html#m-get\"><code>-&gt;get()</code></a>、<a href=\"../reference/methods/cache.html#m-has\"><code>-&gt;has()</code></a>、<a href=\"../reference/methods/cache.html#m-set\"><code>-&gt;set()</code></a>、<a href=\"../reference/methods/cache.html#m-set-if-absent\"><code>-&gt;set_if_absent()</code></a>、<a href=\"../reference/methods/cache.html#m-group\"><code>-&gt;group()</code></a>、<a href=\"../reference/methods/cache.html#m-clear-group\"><code>-&gt;clear_group()</code></a>、<a href=\"../reference/methods/cache.html#m-remember\"><code>-&gt;remember()</code></a>、<a href=\"../reference/methods/cache.html#m-remove\"><code>-&gt;remove()</code></a>、<a href=\"../reference/methods/cache.html#m-pull\"><code>-&gt;pull()</code></a>、<a href=\"../reference/methods/cache.html#m-lock\"><code>-&gt;lock()</code></a>、<a href=\"../reference/methods/cache.html#m-increment\"><code>-&gt;increment()</code></a>、<a href=\"../reference/methods/cache.html#m-ttl\"><code>-&gt;ttl()</code></a>、<a href=\"../reference/methods/cache.html#m-keys\"><code>-&gt;keys()</code></a>、<a href=\"../reference/methods/cache.html#m-clear\"><code>-&gt;clear()</code></a>",
+"4CA6rIUt-tRHOveIWwCV9Q":"<a class=\"anchor\" href=\"#cmd-cache\">#</a><code>@<span class=\"name\">cache</span>(<span class=\"param\">store?: memory|file|database</span>, <span class=\"param\">name?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/cache.html\">cache</a></span>",
+"5iu_fQQ6hDAvN5cMVwfRfS":"<a href=\"#commands\">2 个命令</a><a href=\"#methods\">20 个方法</a><a href=\"#variables\">1 个变量</a>",
+"66Q4gOJj70gtR4iSFDnJnw":"KScript.Cache · KScript 文档",
+"BgQFGEUJo9jDkK1faqCp1A":"以下词之一：<code>memory|file|database</code>",
+"KNZm21rIMz2Rh96bAUGc5E":"<a href=\"../reference/cache.html\" aria-current=\"page\">KScript.Cache</a>",
+"L9OvsusM3tA7o3ns1Ow022":"<a href=\"../reference/methods/rate_limit.html\">rate_limit</a> 值上的方法：<a href=\"../reference/methods/rate_limit.html#m-attempt\"><code>-&gt;attempt()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-hit\"><code>-&gt;hit()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-is-limited\"><code>-&gt;is_limited()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-remaining\"><code>-&gt;remaining()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-available-in\"><code>-&gt;available_in()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-clear\"><code>-&gt;clear()</code></a>",
+"MfVWesLreR3VU2WOl-CI_e":"KScript.Cache 会在多次运行之间保留值，因此其示例无法直接在文档中运行。请将其复制到 <code>.ks.xml</code> 文件中，然后用 <code>kscript</code> 运行。",
+"QS3zMnmSMXpRop5RRkwy7n":"<a class=\"prev\" href=\"../reference/data.html\"><span>上一页</span>KScript.Data</a><a class=\"next\" href=\"../reference/queue.html\"><span>下一页</span>KScript.Queue</a>",
+"WJLHClBpiLHMcIy0_P1ZnX":"参数可以命名：<code>@cache(…, name: …)</code>。",
+"XqceFsEza2hWFs9LI0eHhL":"<a class=\"anchor\" href=\"#cmd-rate-limit\">#</a><code>@<span class=\"name\">rate_limit</span>(<span class=\"param\">key</span>, <span class=\"param\">limit: number</span>, <span class=\"param\">per: duration</span>, <span class=\"param\">store?: cache</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/rate_limit.html\">rate_limit</a></span>",
+"ZcdtTK8uVRhJEJJJirh8_9":"缓存存储：memory（默认，类似 $cache）、file（将值保存在应用缓存文件夹的文件中，使其在多次运行之间保留）或 database（将值保存在项目数据库的 kscript_cache 表中，使所有服务器共享）。名称可将一个存储的键与其他存储的键区分开。",
+"c-oD4U62Di9tD6ygvH2O5P":"<a href=\"#cmd-rate-limit\">@rate_limit</a>",
+"j1foDFr_IQek3h5DzJMNjp":"按键缓存值，并带有时间限制：可存于内存，或存于应用缓存文件夹中的文件。",
+"kYUkcQwdXrBJGiddYt2lM7":"参数可以命名：<code>@rate_limit(…, limit: …, per: …)</code>。",
+"m5ObOiuMj84EtnfHtanKUG":"按键缓存值，并带有时间限制：可存于内存，或存于应用缓存文件夹中的文件。",
+"mhNv6lVRiccgIo3CrUYhPu":"KScript.Cache",
+"mr3At9CPJ2IB3Jiz0Jt--_":"对任意对象（不仅是路由）的速率限制：在每个 per 时间窗口内，每个键最多允许 limit 次尝试，例如每个邮箱每小时最多 5 次密码重置。尝试次数计入缓存存储：默认为应用的内存缓存，或指定的存储（@cache(file)，或在多台服务器需要共同计数时使用共享存储）。"
+}

@@ -1,0 +1,22 @@
+{
+"-4cU6yD6xSchVc_qKnqNqW":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"10uH3XFiGIgBSHJtgLp_Fd":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"56GynNtltPyceVShCz-ND6":"<a href=\"#cmd-storage\">@storage</a>",
+"6jgXK9XBnvEerzg5r8AptM":"应用文件夹的名称来源：kscript.json 中的 app.name，否则为 name，再否则为脚本名称。",
+"C3yNmSbWX-qSnxv_wusI8E":"用于配置、数据、缓存、状态和日志的应用文件夹，按各平台的标准位置存放。",
+"F_YIJaeloS27Vi4OkHvvPm":"KScript.Storage · KScript 文档",
+"HLH5-jajZC35iK6XWrWQfQ":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"Ha0FHpkfAKhseJuLeCEveJ":"它附带 <a href=\"../reference/io.html\">KScript.IO</a>。",
+"I3qaDPl0YN5TwhChnhWIhm":"参数可以命名：<code>@storage(…, app: …)</code>。",
+"IiPuIxZ4DyMMF55-I1Vv3x":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"Kflp2ZGfKtRKhszVAF-kzr":"<a href=\"#commands\">3 个命令</a><a href=\"#methods\">16 个方法</a>",
+"Vp1AGu4XqlW9Ib-5x6cwBd":"<code>app</code> <span class=\"opt\">可选</span>",
+"ZzWydG11cjPEhEIA_Pv5eW":"关于 <a href=\"../reference/methods/storage.html\">storage</a> 的值：<a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>、<a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>、<a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>、<a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>、<a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>、<a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>、<a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>、<a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>、<a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>、<a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>、<a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>、<a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>、<a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>、<a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>、<a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>、<a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"hjSniBQEK223JD6sT394dL":"应用的某个文件夹，按当前平台存放在正确位置：config（设置）、data（应用文件）、cache（可重新生成的文件）、state（历史记录、最近文件）或 logs（日志）。默认为 data。应用名称取自 kscript.json 中的 app.name，否则为脚本名称。",
+"ju5dVzSA1942DcHU_SDL-9":"<a href=\"#cmd-app-name\">@app_name</a>",
+"kWVKbr5XmLMQ3QPXPNPYCn":"以下词之一：<code>config|data|cache|state|logs</code>",
+"ms3TV4gmrEz3I6WKlEAlR-":"<a class=\"prev\" href=\"../reference/style.html\"><span>上一页</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>下一页</span>KScript.Document</a>",
+"oY7BC6yUpd1FsYIF4a7nt-":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"qygjBgJf9v0XemNwxatgmC":"KScript.Storage",
+"y_HiDjasUB-bNZJEeUiKsz":"KScript.Storage 会写入应用自己的文件夹，因此其示例无法在文档中直接运行。请将其复制到 <code>.ks.xml</code> 文件中，然后用 <code>kscript</code> 运行。"
+}

@@ -1,0 +1,22 @@
+{
+"1kKHy8-Psq_Btsthq-DPQF":"Вместе с ним поставляется <a href=\"../reference/io.html\">KScript.IO</a>.",
+"GmmnrmEkSV54cfLbzfGDvn":"Одна из папок приложения, в правильном месте для этой платформы: config (настройки), data (файлы приложения), cache (файлы, которые можно создать заново), state (история, недавние файлы) или logs. По умолчанию используется data. Приложение задаётся через app.name в kscript.json, иначе через имя скрипта.",
+"H3j3A4PbJIMtv1a2IucTSd":"KScript.Storage · документация KScript",
+"K-3oTzJZYgU5XMVAzah_zi":"Папки приложения для конфигурации, данных, кэша, состояния и журналов, в нужном месте на каждой платформе.",
+"KdVz8J9vFN-AP896QU1NTz":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"RYImp9Xxxln26SoBDS8MAn":"<a href=\"#commands\">3 команды</a><a href=\"#methods\">16 методов</a>",
+"XmigqfmltHz9D0ttBQ_EwP":"Аргументы можно передавать по имени: <code>@storage(…, app: …)</code>.",
+"d-dbdWi0FaqqPVLzzIyq0W":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"dR1EQ-9cS-FUhYpJF9PXTB":"KScript.Storage",
+"e4RucgKOlKXSBCDd3bG5q0":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"gtrCk8bkqnXNWAoZohUGDf":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"ljSTT_yF1x6G5z5XsEUhtv":"<a class=\"prev\" href=\"../reference/style.html\"><span>Назад</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Далее</span>KScript.Document</a>",
+"psnKkwgGsxzdNZKHACXT24":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"qK_pY1HSEBnjFYWoegqHY1":"<a href=\"#cmd-storage\">@storage</a>",
+"rt5DlbVBe9sqFebeJBXd3k":"KScript.Storage записывает данные в собственные папки вашего приложения, поэтому его примеры не могут работать внутри документации. Скопируйте один из них в файл <code>.ks.xml</code> и запустите его командой <code>kscript</code>.",
+"tu_0j_yHuq9PYM2oLoRms8":"<a href=\"#cmd-app-name\">@app_name</a>",
+"vdpsDM3QHOO7WeZ2fm_sbb":"<code>app</code> <span class=\"opt\">необязательный</span>",
+"w3Jpeax7aVGnvld1jNT0XY":"Для значений <a href=\"../reference/methods/storage.html\">storage</a>: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"wNvpy2P4mkC01wMtH12Ct0":"Имя, по которому называются папки приложения: app.name в kscript.json, иначе name, иначе имя скрипта.",
+"yQNP2wrRObVVRQitpLXaay":"одно из этих слов: <code>config|data|cache|state|logs</code>"
+}

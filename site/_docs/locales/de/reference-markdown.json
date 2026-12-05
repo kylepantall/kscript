@@ -1,0 +1,17 @@
+{
+"4RbJNatdSiHrSdn6wG2Lns":"<a href=\"#commands\">2 Befehle</a><a href=\"#methods\">2 Methoden</a>",
+"AXjL977cKpJhYtxFt0g_W2":"Liest eine Markdown-Datei: $doc.html, $doc.title, $doc.meta (Front Matter) und $doc.text. Relative Pfade beziehen sich auf den Ordner des Skripts.",
+"AwdGY07E3ZO_9Hp-_fZbk0":"Rendert Markdown: $doc.html, $doc.title, $doc.meta (Front Matter) und $doc.text. Rohes HTML im Text wird als Text angezeigt, und javascript:-Links führen nirgendwohin, sodass der Kommentar eines Besuchers kein Skript einschleusen kann; html behält rohes HTML bei, für Text, den du selbst geschrieben hast.",
+"CqvTivBlqPNyRFtyWtFqS4":"Zu <a href=\"../reference/methods/string.html\">string</a>-Werten: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"GAJFWwdP-d-9PfbACYxIjq":"KScript.Markdown · KScript-Dokumentation",
+"OqDM_O6FOVfH2_7mulY0d3":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"QmlYONS5O-6jwgQl04dbOp":"Markdown zu HTML, mit Front Matter.",
+"dVEbC675R2Yf-hiyy7E6SW":"KScript.Markdown",
+"iNel6hDBAgRuYqXPGooJwg":"<a href=\"#cmd-markdown\">@markdown</a>",
+"repw-ee6tE3q6RprSdVaqK":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"sQMlKP-WLDFsP1INdaVtA-":"Argumente können benannt werden: <code>@markdown(…, html: …)</code>.",
+"sQggfp2-uUgDWrHfcAhs2R":"<a class=\"prev\" href=\"../reference/net.html\"><span>Zurück</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Weiter</span>KScript.Web</a>",
+"uVJwl3RyehSKGgTGCmpCHP":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"xTitzOZ0SbaBA5xtOW4-Jn":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"zTY1FNNKBpfOD4HxF2oyL1":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+}

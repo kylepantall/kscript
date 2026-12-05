@@ -92,7 +92,7 @@ A pull request with auto-merge on waits for the train ([`update-prs.yml`](../.gi
 
 ### Docs translations
 
-The website publishes every release's docs in each language in `site/locales/`, from the translations in `site/_docs/translations.json`. The `Docs translations` job writes the docs with the pull request's build and fails while any piece of their text has no translation, so a change to the docs' English brings its translations with it. See [Translating the docs](../site/_docs/README.md#translating-the-docs).
+The website publishes every release's docs in each language in `site/locales/`, from the translations in `site/_docs/locales/`. The `Docs translations` job writes the docs with the pull request's build and fails while any piece of their text has no translation, so a change to the docs' English brings its translations with it. See [Translating the docs](../site/_docs/README.md#translating-the-docs).
 
 ### Native AOT
 

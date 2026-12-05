@@ -29,7 +29,7 @@ on:
       - 'deploy/server/**'
       - 'site/**'
       # Used only when a release's docs are published; every release has them all (CI checks).
-      - '!site/_docs/translations.json'
+      - '!site/_docs/locales/**'
       - '.github/workflows/site.yml'
       - '.github/scripts/site-releases.sh'
   pull_request:
@@ -182,7 +182,7 @@ jobs:
           echo "DOCS=docs-out/$version" >> "$GITHUB_ENV"
 
       # Every page in each of the site's other languages (site/locales), at /docs/<version>/<lang>/,
-      # from the translations in site/_docs/translations.json only: nothing is sent to a model.
+      # from the translations in site/_docs/locales only: nothing is sent to a model.
       # Pull requests add the translations for what they change (CI's "Docs translations" check).
       - uses: actions/setup-node@v5
         if: env.DOCS != ''
@@ -192,9 +192,8 @@ jobs:
         run: |
           (cd site/_tools && npm ci --silent)
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-          node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache site/_docs/translations.json \
+          node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache site/_docs/locales \
             --product KScript --json-script assets/search.js:t,s,d --lang-menu
-          [ -f site/_docs/translations.json ] && cp site/_docs/translations.json "$DOCS/translations.json" || true
 
       - name: Publish the docs
         if: env.DOCS != ''

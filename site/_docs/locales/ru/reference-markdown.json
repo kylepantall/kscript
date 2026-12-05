@@ -1,0 +1,17 @@
+{
+"-euoAgGP_fYUsonb4VGk9b":"Аргументы можно называть: <code>@markdown(…, html: …)</code>.",
+"8ScC7WqeZJLwQ7HZNE0LAU":"KScript.Markdown · Документация KScript",
+"ErDJ3q38awEWAPiEYP1CmJ":"Преобразует Markdown: $doc.html, $doc.title, $doc.meta (front matter) и $doc.text. Необработанный HTML в тексте выводится как текст, а ссылки javascript: никуда не ведут, поэтому комментарий посетителя не может добавить скрипт; html сохраняет необработанный HTML для текста, который вы написали сами.",
+"Gcj0ur3M08F-5JQ45Jf5Z8":"<a class=\"prev\" href=\"../reference/net.html\"><span>Назад</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Далее</span>KScript.Web</a>",
+"Jhxgu6z9Uz_o1kIZYP3guc":"<a href=\"#cmd-markdown\">@markdown</a>",
+"LLnMzmp__bTye_d0pv19M8":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"QJCLCEn4i2QeVGeUsidsAP":"Читает файл Markdown: $doc.html, $doc.title, $doc.meta (front matter) и $doc.text. Относительные пути отсчитываются от папки скрипта.",
+"Z5cyX3XlTEgsb-ASvGegi3":"Для значений <a href=\"../reference/methods/string.html\">string</a>: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"boU0zn0FczSQquYreoVA28":"<a href=\"#commands\">2 команды</a><a href=\"#methods\">2 метода</a>",
+"cYj4H1HvBOq61Wg3J7tpRd":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"lJB92wM_Rrp3VwbZNOCMSi":"Преобразование Markdown в HTML, с front matter.",
+"qN-ladjNa9OGk863_mBbQN":"KScript.Markdown",
+"ufrTvF2umE3obuguHQC5FL":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"wTYyAQzRZYQqKiySWczCto":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"xV4GYM53t03_YKUc7agq8C":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+}

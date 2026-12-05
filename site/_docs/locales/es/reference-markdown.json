@@ -1,0 +1,17 @@
+{
+"BRJ0eB101WR8mnuU3IGm6N":"<a class=\"prev\" href=\"../reference/net.html\"><span>Anterior</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Siguiente</span>KScript.Web</a>",
+"F19NOM8MrlQhpa_N90h5JI":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"FZSZCRAMUKL4vV1QGuKS8K":"<a href=\"#cmd-markdown\">@markdown</a>",
+"INbh9d288yXwd3O6qT6_yU":"Lee un archivo Markdown: $doc.html, $doc.title, $doc.meta (front matter) y $doc.text. Las rutas relativas son desde la carpeta del script.",
+"ODkesewWN2YhwyHgwn3QlM":"En los valores <a href=\"../reference/methods/string.html\">string</a>: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"PAZE4YcqkigNGPZAaO5k_i":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"Xbioc2Mh78rmBDDM_P1C3h":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"c1piJ3BVQL-hFnKn6ipwtu":"KScript.Markdown",
+"dlAESf_pv_CZx67cz00969":"Los argumentos pueden tener nombre: <code>@markdown(…, html: …)</code>.",
+"eA1p3TGVOCtvlfgiZIP7D0":"KScript.Markdown · Documentación de KScript",
+"f4g6yM0OwHgRh26SQNKL8B":"Muestra Markdown: $doc.html, $doc.title, $doc.meta (front matter) y $doc.text. El HTML en bruto del texto se muestra como texto, y los enlaces javascript: no llevan a ninguna parte, así que el comentario de un visitante no puede añadir un script; html conserva el HTML en bruto, para el texto que escribiste tú.",
+"fGdPFE0WD_QurNKwBebEPu":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"gZRCxzMQ04t91onJqhGRiQ":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"nYe4PZeOwXTFfh2pTMdbev":"<a href=\"#commands\">2 comandos</a><a href=\"#methods\">2 métodos</a>",
+"yLiqwHKxdArxWvPfslftBV":"Markdown a HTML, con front matter."
+}

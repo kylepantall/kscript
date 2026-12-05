@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The docs' translations (site/_docs/translations.json), from the docs this checkout's kscript
+# The docs' translations (site/_docs/locales/<lang>/<group>.json), from the docs this checkout's kscript
 # writes. See site/_docs/README.md, "Translating the docs".
 #
 #   site/_tools/docs-translations.sh missing   writes what has no translation yet to
@@ -26,7 +26,7 @@ $KSCRIPT docs --export-to "$out" --config site/_docs/export.json > /dev/null
 
 [ -d site/_tools/node_modules ] || (cd site/_tools && npm ci --silent)
 langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-args=(--in "$out" --langs "$langs" --cache site/_docs/translations.json --product KScript --json-script assets/search.js:t,s,d)
+args=(--in "$out" --langs "$langs" --cache site/_docs/locales --product KScript --json-script assets/search.js:t,s,d)
 case "$command" in
   missing) node site/_tools/translate-site.mjs "${args[@]}" --missing "$todo" ;;
   import)  node site/_tools/translate-site.mjs "${args[@]}" --import "$todo" && rm -f "$todo" ;;

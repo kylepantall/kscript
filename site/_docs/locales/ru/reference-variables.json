@@ -1,0 +1,7 @@
+{
+"2_QHWvpygsiU6vo__-I1J0":"Переменные, которые существуют без объявления, например $args.",
+"P7T0nvpF9lO1A2B-dB-rN-":"<a href=\"../reference/variables.html\" aria-current=\"page\">Переменные</a>",
+"arpbfOi5Nx9UqGija0DwPT":"Переменные, которые есть у каждого скрипта или страницы без объявления. Некоторые поставляются с пакетом и становятся доступны после его импорта.",
+"dO3KraYnh9Ir3v8GZW4CMa":"Встроенные переменные · Документация KScript",
+"i2qX8b0Bxnv9njCLuWv0yg":"<a class=\"prev\" href=\"../reference/ai.html\"><span>Назад</span>KScript.AI</a><a class=\"next\" href=\"../reference/models.html\"><span>Далее</span>Модели: параметры и встроенные миксины</a>"
+}

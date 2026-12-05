@@ -1,0 +1,22 @@
+{
+"BXmkjXCc1ACpMGkGvGA9W8":"l'un de ces mots : <code>config|data|cache|state|logs</code>",
+"D958YS_1EiQpxELfliGShq":"KScript.Storage écrit dans les dossiers propres à votre application, donc ses exemples ne peuvent pas être exécutés dans la documentation. Copiez-en un dans un fichier <code>.ks.xml</code> et exécutez-le avec <code>kscript</code>.",
+"F8TqMMSstft_d80sKXbchR":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"HSEhD6xxCe4b-xzp1afEQN":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"HhFTm76DtTRC-wPvSxH_HX":"Pour les valeurs de <a href=\"../reference/methods/storage.html\">storage</a> : <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"K8ZGzMYMIArCO8qNWFSL6I":"Le nom dont sont nommés les dossiers de l'application : app.name dans kscript.json, sinon name, sinon le nom du script.",
+"LYKBxFJMxwi8VOn-d7_UkJ":"<code>app</code> <span class=\"opt\">facultatif</span>",
+"M0GHG4BrD9nMbDI8HwBDX_":"Il apporte <a href=\"../reference/io.html\">KScript.IO</a> avec lui.",
+"XiRkHkOui_SfpxS19WJEak":"KScript.Storage · Documentation KScript",
+"cUBo8MihU2-cxAeqJo5Z1k":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"cXDSv_-aD5ftz45K5KIoFQ":"<a href=\"#cmd-app-name\">@app_name</a>",
+"e7EtlJvxBjJjpuVtankaBd":"<a href=\"#cmd-storage\">@storage</a>",
+"jvsnokwvgxo9X1BKwm4EK6":"<a href=\"#commands\">3 commandes</a><a href=\"#methods\">16 méthodes</a>",
+"mTU5r9kfEM0t1a_YuFq87u":"Les arguments peuvent être nommés : <code>@storage(…, app: …)</code>.",
+"q4CIRB9QGKK3IrDDIyY6x9":"L'un des dossiers de l'application, au bon emplacement pour cette plateforme : config (paramètres), data (fichiers de l'application), cache (fichiers pouvant être régénérés), state (historique, fichiers récents) ou logs. La valeur par défaut est data. L'application est app.name dans kscript.json, sinon le nom du script.",
+"syCt4zTkWqlk-3ASoFx1K3":"<a class=\"prev\" href=\"../reference/style.html\"><span>Précédent</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Suivant</span>KScript.Document</a>",
+"u-PAd65mOdRQr3IGJxqlj-":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"vA3LN-OO0JRK7axiSN8TJp":"Dossiers d'application pour la configuration, les données, le cache, l'état et les journaux, au bon emplacement sur chaque plateforme.",
+"zOfvPIPGEc3rYq9WYzfou6":"KScript.Storage",
+"ztFz7fODcqGOqmVK-uqGeA":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>"
+}
