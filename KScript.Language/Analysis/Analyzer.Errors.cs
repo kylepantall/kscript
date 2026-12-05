@@ -16,6 +16,37 @@ namespace KScript.Language.Analysis
         /// <summary>The fields every caught error has.</summary>
         internal static readonly string[] BaseErrorFields = { "type", "message", "line", "column", "file", "status", "cause" };
 
+        /// <summary>
+        /// The fields this file passes to built-in errors beyond the ones every error has
+        /// (<c>throw Validation(message: '...', field: 'name')</c>), by error type, so a catch of that type reads
+        /// <c>$err.field</c> without a warning. Collected as the file is walked, and given to the next pass.
+        /// </summary>
+        private readonly Dictionary<string, Dictionary<string, TypeShape>> builtInErrorFields = new Dictionary<string, Dictionary<string, TypeShape>>(StringComparer.Ordinal);
+
+        /// <summary>The fields the last pass found passed to built-in errors (<see cref="builtInErrorFields"/>).</summary>
+        private IReadOnlyDictionary<string, Dictionary<string, TypeShape>> knownBuiltInErrorFields = new Dictionary<string, Dictionary<string, TypeShape>>(StringComparer.Ordinal);
+
+        /// <summary>Whether two passes found the same fields passed to built-in errors, with the same types.</summary>
+        private static bool SameErrorFields(IReadOnlyDictionary<string, Dictionary<string, TypeShape>> a, IReadOnlyDictionary<string, Dictionary<string, TypeShape>> b) =>
+            a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var other) && other.Count == kv.Value.Count
+                && kv.Value.All(f => other.TryGetValue(f.Key, out TypeShape o) && o.Display() == f.Value.Display()));
+
+        /// <summary>
+        /// The extra fields a catch of <paramref name="caught"/> may read: those passed to it or to any built-in error
+        /// it catches (<c>catch Validation</c> catches <c>BadRequest</c> too). Null catches every error.
+        /// </summary>
+        private IEnumerable<KeyValuePair<string, TypeShape>> BuiltInErrorFieldsCaughtBy(string caught) =>
+            knownBuiltInErrorFields.Where(kv => caught == null || Catches(caught, kv.Key)).SelectMany(kv => kv.Value);
+
+        private static bool Catches(string caught, string thrown)
+        {
+            for (ErrorType type = ErrorTypes.BuiltIn.TryGetValue(thrown, out ErrorType t) ? t : null; type != null; type = type.Parent)
+            {
+                if (type.Name == caught) return true;
+            }
+            return false;
+        }
+
         /// <summary>The error types this document declares, by name.</summary>
         private readonly Dictionary<string, DeclaredError> declaredErrors = new Dictionary<string, DeclaredError>(StringComparer.Ordinal);
 
@@ -322,6 +353,7 @@ namespace KScript.Language.Analysis
             MarkupAttribute type = e.GetAttribute("type");
             if (type?.Value == null)
             {
+                AddBuiltInErrorFields(shape, null);
                 return shape;
             }
             foreach ((string name, TextSpan span) in ErrorTypeNames(type.Value))
@@ -333,8 +365,20 @@ namespace KScript.Language.Analysis
                         shape.Fields.TryAdd(f.Key, f.Value);
                     }
                 }
+                else if (!importedErrors.ContainsKey(name) && ErrorTypes.BuiltIn.TryGetValue(name, out ErrorType builtIn) && builtIn.Name == name)
+                {
+                    AddBuiltInErrorFields(shape, name);
+                }
             }
             return shape;
+        }
+
+        private void AddBuiltInErrorFields(TypeShape shape, string caught)
+        {
+            foreach (KeyValuePair<string, TypeShape> f in BuiltInErrorFieldsCaughtBy(caught))
+            {
+                shape.Fields.TryAdd(f.Key, new FieldInfo(f.Key, f.Value, null, "A field this file passes to the error when it throws it."));
+            }
         }
 
         /// <summary>
@@ -371,6 +415,19 @@ namespace KScript.Language.Analysis
             }
             if (!declared)
             {
+                if (!importedErrors.ContainsKey(id.Name) && ErrorTypes.BuiltIn[id.Name].Name == id.Name)
+                {
+                    // A built-in error takes any other field by name; remember it, so the catch can read it.
+                    foreach (ArgumentNode arg in call.Arguments.Where(a => a.Name != null && !BaseErrorFields.Contains(a.Name)))
+                    {
+                        if (!builtInErrorFields.TryGetValue(id.Name, out Dictionary<string, TypeShape> passed))
+                        {
+                            builtInErrorFields[id.Name] = passed = new Dictionary<string, TypeShape>(StringComparer.Ordinal);
+                        }
+                        TypeShape shape = arg.Value == null ? TypeShape.Unknown : Infer(arg.Value, region);
+                        passed[arg.Name] = passed.TryGetValue(arg.Name, out TypeShape before) && before.Display() != shape.Display() ? TypeShape.Unknown : shape;
+                    }
+                }
                 return true;
             }
 
