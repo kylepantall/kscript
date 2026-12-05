@@ -90,7 +90,7 @@ code, kbd, pre, textarea.code-input { font-variant-ligatures: none; }
 .button.primary { color: #0A0626; border: 0; background: linear-gradient(135deg, #D9C8FF, {$palette.light['violet-2']} 40%, #7C8CFF); }
 
 /* The language menu the translation step adds to each page's header
-   (site/_tools/translate-site.mjs), drawn as the site's own. */
+   (kscript docs --translate), drawn as the site's own. */
 .lang-menu { position: relative; flex: none; }
 .lang-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 12px; cursor: pointer; color: {$palette.ink['ink-2']}; font-weight: 800; font-size: 14px; letter-spacing: 0.02em; user-select: none; }
 .lang-menu summary::-webkit-details-marker { display: none; }

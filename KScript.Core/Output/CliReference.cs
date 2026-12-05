@@ -204,7 +204,7 @@ namespace KScript
                     O("--out file", "Write to a file instead of the terminal."),
                 },
                 Ex(("kscript openapi", "Prints the OpenAPI document for the project's routes, as JSON."), ("kscript openapi --output yaml --out openapi.yaml", "Writes it to openapi.yaml as YAML.")), "http") { Group = "web" },
-            new CliCommand("docs", "kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] [--project] [--export-to folder [--published] [--hide list] [--config file] [--versions url] [--stylesheet url]]",
+            new CliCommand("docs", "kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] [--project] [--export-to folder [--published] [--hide list] [--config file] [--versions url] [--stylesheet url]] [--translate folder --locales folder [--langs list] [--missing file | --import file [--prune] | --check]]",
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
@@ -218,6 +218,13 @@ namespace KScript
                     O("--config file", "With --export-to: a JSON file that shapes the copy, with published, hide, pages (replace a page with your Markdown), before and after (add Markdown under a page's title or at its end), files (a folder of pictures and other files to copy in), versions, stylesheet and syntax."),
                     O("--versions url", "With --export-to: a JSON list of published versions, {\"latest\": \"0.55.0\", \"versions\": [...]}, that turns the version in the header into a picker. Each version's copy is a folder named after it, side by side."),
                     O("--stylesheet url", "With --export-to: a stylesheet to load after the docs' own, so they match the site they're put on."),
+                    O("--translate folder", "Write a copy of exported docs in each language of --locales, in <folder>/<lang>/, with a language menu on every page. Words are translated; code, links and ids stay as they are."),
+                    O("--locales folder", "With --translate: the translations, a folder per language with JSON files in it, as a site's locales are."),
+                    O("--langs list", "With --translate: the languages, separated by commas (default: every folder in --locales)."),
+                    O("--missing file", "With --translate: write the text that has no translation yet to a file, to be filled in, instead of the copies."),
+                    O("--import file", "With --translate: check the translations filled in to a --missing file and add them to --locales."),
+                    O("--prune", "With --import: drop translations the docs no longer use."),
+                    O("--check", "With --translate: fail if any text has no translation, instead of writing the copies."),
                 },
                 Ex(("kscript docs", "Opens these docs in your browser."), ("kscript docs replace", "Opens them at the search results for replace."), ("kscript docs --syntax xml", "Shows the examples in XML."), ("kscript docs --project", "Writes .kscript/docs/project.md about this project's own code, and keeps it up to date."), ("kscript docs --export-to kscript-docs", "Writes the docs into the kscript-docs folder, to read offline or put on any web server."), ("kscript docs --export-to public/docs --config docs.json", "Writes a copy shaped by docs.json: pages hidden, added to or replaced, for your website."))) { Group = "docs", Details = "Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one." },
             new CliCommand("mcp", "kscript mcp [--syntax kscript|xml] [--dir folder] [--http [--port 4181]]",

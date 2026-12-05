@@ -25,6 +25,56 @@ namespace KScript.Docs
         /// <summary>The header the docs pages send with every run, so no other web page can run code here.</summary>
         public const string RunHeader = "X-KScript-Docs";
 
+        /// <summary><c>kscript docs --translate</c>: see <see cref="Translation.DocsTranslator"/>.</summary>
+        private static int Translate(CliArgs options, TextWriter output, TextWriter error)
+        {
+            string here = KScript.Runtime.WorkingFolder.Current;
+            string Path_(string name)
+            {
+                string v = options.Value(name);
+                return string.IsNullOrWhiteSpace(v) || v == "true" ? null : Path.GetFullPath(v, here);
+            }
+            string folder = Path_("translate");
+            string locales = Path_("locales");
+            if (folder == null || locales == null)
+            {
+                error.WriteLine("--translate needs the exported docs and --locales the translations, e.g. kscript docs --translate kscript-docs --locales locales");
+                return ExitCodes.Usage;
+            }
+            int modes = new[] { "missing", "import", "check" }.Count(options.Has);
+            if (modes > 1 || (options.Has("prune") && !options.Has("import")))
+            {
+                error.WriteLine("Use one of --missing, --import and --check at a time, and --prune only with --import.");
+                return ExitCodes.Usage;
+            }
+            foreach (string mode in new[] { "missing", "import" })
+            {
+                if (options.Has(mode) && Path_(mode) == null)
+                {
+                    error.WriteLine($"--{mode} needs a file, e.g. --{mode} translations.todo.json");
+                    return ExitCodes.Usage;
+                }
+            }
+            var translator = new Translation.DocsTranslator { Folder = folder, Locales = locales, Output = output };
+            if (options.Has("langs")) translator.Languages = options.Value("langs").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            try
+            {
+                if (options.Has("missing")) return translator.WriteMissing(Path_("missing"));
+                if (options.Has("import")) return translator.Import(Path_("import"), options.Flag("prune") == true);
+                if (options.Flag("check") == true)
+                {
+                    string again = $"kscript docs --translate {options.Value("translate")} --locales {options.Value("locales")}";
+                    return translator.Check($"Translate them: {again} --missing todo.json, fill in each \"t\", then {again} --import todo.json.");
+                }
+                return translator.Publish();
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                error.WriteLine(ex.Message);
+                return ex is ArgumentException ? ExitCodes.Usage : 1;
+            }
+        }
+
         public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken stop = default, Action<string> open = null)
         {
             // A search for a method (->map) is a word, not an option.
@@ -59,6 +109,15 @@ namespace KScript.Docs
             {
                 error.WriteLine("--syntax needs kscript or xml, e.g. --syntax xml");
                 return ExitCodes.Usage;
+            }
+            if (options.Has("translate")) return Translate(options, output, error);
+            foreach (string translateOnly in new[] { "locales", "langs", "missing", "import", "prune", "check" })
+            {
+                if (options.Has(translateOnly))
+                {
+                    error.WriteLine($"--{translateOnly} goes with --translate, e.g. kscript docs --translate kscript-docs --locales locales --{translateOnly} ...");
+                    return ExitCodes.Usage;
+                }
             }
             foreach (string exportOnly in new[] { "versions", "stylesheet", "config", "hide", "published" })
             {

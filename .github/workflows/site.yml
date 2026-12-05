@@ -184,16 +184,18 @@ jobs:
       # Every page in each of the site's other languages (site/locales), at /docs/<version>/<lang>/,
       # from the translations in site/_docs/locales only: nothing is sent to a model.
       # Pull requests add the translations for what they change (CI's "Docs translations" check).
-      - uses: actions/setup-node@v5
+      # This checkout's kscript translates (kscript docs --translate), so a release from before it
+      # had --translate is translated too.
+      - uses: actions/setup-dotnet@v5
         if: env.DOCS != ''
-        with: { node-version: 22 }
+        with:
+          dotnet-version: 8.0.x
       - name: Translate the docs
         if: env.DOCS != ''
         run: |
-          (cd site/_tools && npm ci --silent)
+          dotnet build KScriptApp/KScriptApp.csproj --configuration Release --nologo -v quiet
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-          node site/_tools/translate-site.mjs --in "$DOCS" --langs "$langs" --cache site/_docs/locales \
-            --product KScript --json-script assets/search.js:t,s,d --lang-menu
+          dotnet KScriptApp/bin/Release/net8.0/KScript.dll docs --translate "$DOCS" --locales site/_docs/locales --langs "$langs"
 
       - name: Publish the docs
         if: env.DOCS != ''
