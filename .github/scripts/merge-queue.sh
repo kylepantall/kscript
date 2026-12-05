@@ -195,7 +195,8 @@ if [ "$count" -lt 2 ]; then
   exit 0
 fi
 
-# The route with the fewest conflicts. A trial merge of every pair (onto master, nothing written) says which pull
+# The route with the fewest conflicts. A trial merge of every pair (from where the two parted, nothing written; a base
+# of master would call every file master changed since the older branch a clash) says which pull
 # requests clash. Then, over and over, the one that clashes with the fewest of those still waiting boards and the
 # ones it clashes with are left for the next train, so one pull request that clashes with four doesn't keep the four
 # off. Ties go to the one sharing the fewest changed files with the others, then to the oldest.
@@ -215,7 +216,7 @@ left=$(printf '%s' "$left" | sed '/^$/d')
 while read -r a sha_a; do
   while read -r b sha_b; do
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] || continue
-    clean --merge-base=origin/master "$sha_a" "$sha_b" || { echo "$b" >> "$work/clash-$a"; echo "$a" >> "$work/clash-$b"; }
+    clean "$sha_a" "$sha_b" || { echo "$b" >> "$work/clash-$a"; echo "$a" >> "$work/clash-$b"; }
   done <<< "$left"
 done <<< "$left"
 order=""
