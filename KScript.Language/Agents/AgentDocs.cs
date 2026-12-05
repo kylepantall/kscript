@@ -350,8 +350,8 @@ namespace KScript.Language.Agents
             if (type.GetAttributeValue("extends") is string contract) head += " extends " + contract;
             foreach (var rule in type.Attributes.Where(a => TypeRules.Attributes.Contains(a.Name)))
                 fields.Add($"{rule.Name}: {rule.ValueText}");
-            foreach (var rule in type.ChildElements.Where(c => c.Name is "normalize" or "validate"))
-                fields.Add($"{rule.Name}: {rule.GetAttributeValue(rule.Name == "normalize" ? "value" : "test")}");
+            foreach (var rule in type.ChildElements.Where(c => c.Name is "normalize" or "validate" or KScript.Metadata.ComputedValues.Rule))
+                fields.Add($"{rule.Name}: {rule.GetAttributeValue(rule.Name == "validate" ? "test" : "value")}");
             if (s.Shape.Instance != null)
                 fields.AddRange(s.Shape.Instance.Methods.Values.Where(m => m.DeclaringElement?.Parent == type
                     && !m.Name.StartsWith('_') && m.Doc?.AgentHidden != true).Select(m => m.TypedSignature));

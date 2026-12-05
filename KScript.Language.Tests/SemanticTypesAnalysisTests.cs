@@ -109,6 +109,8 @@ namespace KScript.Language.Tests
         [InlineData("type Mail with [email] { max: 10 }\n$m: Mail = 'joan@example.com'", "it must be at most 10 characters.")]
         [InlineData("type Mail with [email] {}\n$m: Mail = 'joan@'", "'joan@' doesn't fit Mail: there's nothing after the @.")]
         [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\n$s: Slug = A1", "'A1' doesn't fit Slug: it must match /^[a-z]+$/.")]
+        // A number given to a type made from text is checked as its text, as the run converts it.
+        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\n$s: Slug = 3", "'3' doesn't fit Slug: it must match /^[a-z]+$/.")]
         [InlineData("type Name with [handle] { not: [@admin] }\ntype Staff with [Name] { max: 5 }\n$n: Staff = @admin", "'@admin' doesn't fit Staff: it is reserved ('@admin').")]
         [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\n$s: Size = big", "'big' doesn't fit Size: it must match /^(?<w>\\d+)x(?<h>\\d+)$/.")]
         [InlineData("type Age with [int] { min: 0 }\n$a: Age = 'x'\necho $a", "'x' isn't an int, so it doesn't fit Age, which is made from int.")]
@@ -135,7 +137,6 @@ namespace KScript.Language.Tests
         [InlineData("$h: handle = @Joan\necho $h.name")]
         [InlineData("type Size {\n  pattern: /^(?<w>\\d+)x(?<h>\\d+)$/\n  w: int\n  h: int\n}\n$s: Size = 3x4\necho $s.w")]
         [InlineData("type Slug with [string] { pattern: /^[a-z]+$/; normalize: $value->lower() }\n$s: Slug = A1\necho $s")]
-        [InlineData("type Slug with [string] { pattern: /^[a-z]+$/ }\n$s: Slug = 3\necho $s")]
         [InlineData("type Tags with [string[]] { max: 2 }\n$t: Tags = ['a']\necho $t")]
         [InlineData("type Mail with [email] {}\n$m: Mail = 4\necho $m")]
         [InlineData("type Age with [int] { min: 0 }\nfn f(a: Age = 5) => $a\necho @f()")]

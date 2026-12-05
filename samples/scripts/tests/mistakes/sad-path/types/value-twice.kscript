@@ -1,0 +1,9 @@
+// expect check: error KS4004 at 6:3: A type can only have one value: rule.
+// expect run: Syntax at 6:3: A type can only have one value: rule.
+
+type Shout with [string] {
+  value: $value->upper()
+  value: $value->lower()
+}
+
+echo Shout('a')

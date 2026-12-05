@@ -1,0 +1,8 @@
+// expect check: error KS5004 at 5:10: A value: callback takes exactly one parameter, the checked value.
+// expect run: Syntax at 5:10: A value: callback takes exactly one parameter, the checked value.
+
+type Pair with [string] {
+  value: fn(first, second) => $first
+}
+
+echo Pair('a')
