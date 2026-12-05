@@ -1641,12 +1641,14 @@ namespace KScript.Language.Features
         {
             // The fields in the order they are declared, the ones the database fills in (id, the timestamps) after them.
             int order = 0;
-            List<CompletionItem> items = shape.Fields.Values.Where(f => InsideType(analysis, f.PrivateTo, replace.Start))
+            // .ahead and .behind only inside the methods of the types that have them, where they can be read.
+            TypeShape self = analysis.ScopeAt(replace.Start)?.Lookup("this", replace.Start)?.Shape;
+            List<CompletionItem> items = shape.Fields.Values.Where(f => InsideType(analysis, f.PrivateTo, replace.Start) && Analyzer.OffersField(f, self))
                 .OrderBy(f => DataColumns.IsGenerated(f) ? 1 : 0).Select(f => new CompletionItem
             {
                 Label = f.Name,
                 Kind = CompletionKind.Field,
-                Detail = f.Shape.Display(),
+                Detail = Analyzer.IsNeighbour(f) ? f.DeclaredType : f.Shape.Display(),
                 Documentation = f.Description,
                 ReplaceSpan = replace,
                 SortText = "0" + (order++).ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
@@ -2016,8 +2018,10 @@ namespace KScript.Language.Features
         /// <summary>Fields after <c>.</c>: keys of a map literal, an import's functions, or a built-in value's fields.</summary>
         private List<CompletionItem> FieldCompletions(DocumentAnalysis analysis, ExpressionRegion region, int dotIndex, TextSpan replace)
         {
+            // $value?.‸ reads the same fields as $value.‸: the value ends before the ?.
+            int end = dotIndex > 0 && dotIndex <= region.Source.Value.Length && region.Source.Value[dotIndex - 1] == '?' ? dotIndex - 1 : dotIndex;
             ExprNode target = region.Nodes.SelectMany(n => n.DescendantsAndSelf())
-                .Where(n => n.Span.End == dotIndex && !(n is ArgumentNode))
+                .Where(n => n.Span.End == end && !(n is ArgumentNode))
                 .OrderByDescending(n => n.Span.Length)
                 .FirstOrDefault();
 

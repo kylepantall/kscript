@@ -80,11 +80,8 @@ namespace KScript.Language.Analysis
             {
                 Symbol symbol = result.Symbols.First(s => s.DeclaringElement == type.Key && s.Shape.Instance == type.Value);
                 string description = type.Key.GetAttributeValue("description");
-                // A type with variants shows them in order, as the editor's own list of what calling it can give back.
-                string variants = type.Key.GetAttributeValue(KScript.Metadata.TypeVariants.Rule) is string listed
-                    ? "  " + KScript.Metadata.TypeVariants.Describe(KScript.Metadata.TypeVariants.Read(listed)) + "\n" : string.Empty;
                 symbol.Description = Symbol.DeclarationDescription(description,
-                    (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + variants + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
+                    (IsModelElement(type.Key) ? "model " : "type ") + type.Value.Name + " {\n" + string.Concat(type.Value.Fields.Values.Select(f => "  " + f.Name + ": " + f.Shape.Display() + "\n")) + "}");
             }
         }
 
@@ -143,6 +140,7 @@ namespace KScript.Language.Analysis
                     shape.RefinementBase.Element = element;
                 }
                 if (baseShape == null) continue;
+                if (refined) CopyNeighbours(baseShape, shape);
                 if (!refined)
                 {
                     foreach (KeyValuePair<string, FieldInfo> f in baseShape.Fields)
@@ -214,6 +212,7 @@ namespace KScript.Language.Analysis
                 shape.Methods[fnName] = method;
             }
             if (refined) AddPatternGroups(e, shape);
+            if (refined) AddNeighbours(e, shape);
         }
 
         /// <summary>A validate:, normalize: or value: rule of a type made from one other type.</summary>
@@ -293,7 +292,7 @@ namespace KScript.Language.Analysis
             if (which?.Value == null) return;
             TextSpan span = region.Source.ToSource(which.Value.Span);
             result.ExpectedTypes.Add(new ExpectedType(span, "group", choices));
-            if (method.DeclaringElement?.GetAttribute(TypeVariants.Rule) != null) return;
+            if (method.DeclaringElement?.GetAttribute(KScript.Metadata.TypeFactory.Rule) != null) return;
             object value = which.Value switch
             {
                 LiteralNode { Kind: LiteralKind.Number } n when double.TryParse(n.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) => d,
@@ -615,7 +614,7 @@ namespace KScript.Language.Analysis
         private void AnalyzeType(MarkupElement e, ElementInfo info, Scope scope, Scope inner, bool markupMode)
         {
             // parse="..." sees the text being read, so it is analyzed below with $value and $match.
-            AnalyzeAttributes(e, info, scope, skip: "parse");
+            AnalyzeAttributes(e, info, scope, skip: "parse", skipToo: KScript.Metadata.TypeFactory.Rule, skipAlso: KScript.Metadata.TypeFactory.RetiredRule);
             CheckOptionsAreInBrackets(e);
             CheckRetiredModelOptions(e);
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -710,7 +709,6 @@ namespace KScript.Language.Analysis
             }
             CheckWithNames(e);
             CheckTypeOptionKinds(e, instance);
-            CheckVariants(e, instance);
             CheckInheritedMembers(e);
             if (IsModelElement(e)) CheckModelHooks(e);
             CheckMaskLayout(e);
@@ -744,6 +742,14 @@ namespace KScript.Language.Analysis
                     DeclareImplicit(typeScope, "this", instance, $"The {instance.Name} itself.", e);
                 }
             }
+            if (refined && e.GetAttribute(KScript.Metadata.TypeFactory.Rule) is { Value: not null } factory)
+            {
+                // factory: ... reads the value as $value; factory(label) => ... as its parameter (see NormalizerInput).
+                var factoryScope = new Scope(inner, TrimmedSpan(factory.Value));
+                DeclareImplicit(factoryScope, "value", instance.RefinementBase, $"The {instance.RefinementBase.Display()} value, which has passed {instance.Name}'s rules.", e);
+                AnalyzeExpressionRegion(factory.Value, RegionKind.Expression, factoryScope, e, factory);
+            }
+            CheckFactory(e, instance);
             if (e.GetAttribute("parse") is { Value: not null } parse)
             {
                 var parseScope = new Scope(inner, TrimmedSpan(parse.Value));

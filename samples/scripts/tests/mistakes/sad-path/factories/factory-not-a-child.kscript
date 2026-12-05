@@ -1,0 +1,13 @@
+// expect check: error KS3006 at 5:38: Edge is made from string, not Coin, so Coin's factory can't give it back. Declare it as type Edge with [Coin] { ... }.
+// expect run: Type at 13:6: Coin's factory gave back the string 'edge', but it must give a value of Coin or of a type made from it (type NumberEntry with [Coin]).
+
+type Coin with [string] {
+  factory: try each $value |> Heads, Edge
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+type Edge with [string] {
+  one_of: [edge]
+}
+echo Coin('edge')

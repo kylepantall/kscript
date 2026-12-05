@@ -1,0 +1,13 @@
+// expect check: error KS3006 at 5:3: variants was replaced by factory: write factory(value) => try each $value |> Heads, Tails.
+// expect run: Syntax at 5:3: variants was replaced by factory: write factory(value) => try each $value |> Heads, Tails.
+
+type Coin with [string] {
+  variants: [Heads, Tails]
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+type Tails with [Coin] {
+  one_of: [tails]
+}
+echo Coin('heads')
