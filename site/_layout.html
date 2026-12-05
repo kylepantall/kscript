@@ -29,7 +29,10 @@
       type="font/woff2"
       crossorigin>
     <link rel="stylesheet" href="/assets/site.css">
-    <meta name="theme-color" content="#070E24">
+    <link rel="stylesheet" href="/assets/badge/made-with-kscript.css">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#070E24" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#F1F3FC" media="(prefers-color-scheme: light)">
     <meta property="og:title" content="{$full_title}">
     <meta property="og:description" content="{$summary}">
     <meta property="og:url" content="{$canonical}">
@@ -116,7 +119,10 @@
           <a href="{@site_path('/releases')}">{@t('nav.releases')}</a>
           <a href="https://github.com/kylepantall/kscript">GitHub</a>
         </nav>
-        <a class="orimovo" href="https://orimovo.co.uk/open-source/"><orimovo-mark />{@t('footer.orimovo')}</a>
+        <div class="footer-badges">
+          <a class="orimovo" href="https://orimovo.co.uk/open-source/"><orimovo-mark />{@t('footer.orimovo')}</a>
+          <made-with-kscript href="https://github.com/kylepantall/kscript/tree/master/site" />
+        </div>
       </div>
     </footer>
     <script src="/assets/site.js" defer></script>

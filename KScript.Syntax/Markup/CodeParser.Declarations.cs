@@ -685,10 +685,10 @@ namespace KScript.Syntax.Markup
             int saved = pos;
             pos = end;
             SkipSpaces();
-            // fn(x) is also shaped like a parameterised type; the arrow makes it a normalize callback.
+            // fn(x) is also shaped like a parameterised type; the arrow makes it a normalize or value callback.
             int args = p + 2;
             while (args < text.Length && text[args] is ' ' or '\t') args++;
-            bool normalizer = word == "normalize" && text.AsSpan(p).StartsWith("fn") && args < text.Length
+            bool normalizer = word is "normalize" or "value" && text.AsSpan(p).StartsWith("fn") && args < text.Length
                 && text[args] == '(' && Lookahead("=>");
             bool field = !normalizer && (AtStatementEnd() || Peek(0) == '=' || TryWord("from"));
             pos = saved;
@@ -779,7 +779,8 @@ namespace KScript.Syntax.Markup
 
         /// <summary>
         /// A rule line of a type. <c>min</c>, <c>max</c>, <c>pattern</c>, <c>one_of</c>, <c>not</c> and <c>parse</c> become
-        /// attributes of the &lt;type&gt;; <c>validate: test, 'message'</c> and <c>normalize: value</c> become child elements.
+        /// attributes of the &lt;type&gt;; <c>validate: test, 'message'</c>, <c>normalize: value</c> and <c>value: result</c> become
+        /// child elements.
         /// </summary>
         private void ParseRule(MarkupElement type, string rule)
         {
@@ -820,8 +821,9 @@ namespace KScript.Syntax.Markup
                     return;
                 }
                 case "normalize":
+                case "value":
                 {
-                    MarkupElement e = Begin(type, "normalize", start, nameSpan);
+                    MarkupElement e = Begin(type, rule, start, nameSpan);
                     pos = nameSpan.End;
                     SkipSpaces();
                     pos++;

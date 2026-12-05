@@ -55,8 +55,11 @@ namespace KScript.Syntax
         private int bracketDepth;
         private Stack<int> pendingConditionalDepths;
 
+        private readonly string source;
+
         private ExpressionParser(string text, int start, bool textMode)
         {
+            source = text;
             lexer = new Lexer(text, start);
             this.textMode = textMode;
             lastEnd = start;
@@ -1074,7 +1077,9 @@ namespace KScript.Syntax
                 if (p.Kind == TokenKind.Variable || (p.Kind == TokenKind.Identifier && !Lexer.Keywords.Contains(p.Text)))
                 {
                     Advance();
-                    lambda.Parameters.Add(new ParameterNode { Name = p.Text, Span = p.Span });
+                    ParameterNode parameter = new ParameterNode { Name = p.Text, Span = p.Span };
+                    if (Peek().Is(":")) ReadParameterType(parameter, Advance());
+                    lambda.Parameters.Add(parameter);
                 }
                 else
                 {
@@ -1101,6 +1106,35 @@ namespace KScript.Syntax
             lambda.Body = ParseExpr();
             lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
             return lambda;
+        }
+
+        /// <summary>
+        /// <c>fn(n: int) =&gt; ...</c>: a lambda parameter's type, written as a function's would be (<c>int</c>,
+        /// <c>Repo?</c>, <c>string[]</c>, <c>map&lt;string, int&gt;</c>, <c>string(min: 1)</c>). It runs to the comma or
+        /// bracket that ends the parameter, and is kept as written.
+        /// </summary>
+        private void ReadParameterType(ParameterNode parameter, Token colon)
+        {
+            int depth = 0;
+            Token? first = null, last = null;
+            while (Peek().Kind != TokenKind.EndOfInput)
+            {
+                Token t = Peek();
+                if (depth == 0 && (t.Is(",") || t.Is(")") || t.Is("=>") || t.Is("{"))) break;
+                if (t.Is("(") || t.Is("[") || t.Is("<")) depth++;
+                else if (t.Is(")") || t.Is("]") || t.Is(">")) depth--;
+                Advance();
+                first ??= t;
+                last = t;
+            }
+            if (first == null)
+            {
+                Error(colon.Span, "Write a type after the colon, such as fn(n: int) => $n * 2.");
+                return;
+            }
+            int start = first.Value.Span.Start, end = last.Value.Span.End;
+            parameter.Type = source.Substring(start, end - start);
+            parameter.TypeSpan = TextSpan.FromBounds(start, end);
         }
 
         /// <summary>Moves past a block function's <c>{ ... }</c>, keeping its braces balanced, and returns it as one node.</summary>

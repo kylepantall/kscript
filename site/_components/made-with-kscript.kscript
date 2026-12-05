@@ -1,0 +1,16 @@
+import KScript.Web
+
+/// The "Made with KScript" badge. Its look is /assets/badge/made-with-kscript.css,
+/// which the other KScript sites load from this site, so it changes in one
+/// place. They use the same markup (site/README.md, "Made with KScript").
+type MadeWithKscript extends Component {
+  href: string = 'https://kscript.orimovo.co.uk/'
+
+  fn render() {
+    return ```html
+    <a class="ks-made ks-made-adapts" href="{$href}"><span class="ks-mark" aria-hidden="true"><i
+      class="ks-bs"></i><i class="ks-gt"></i><i class="ks-chev"></i><i class="ks-p"><i
+      class="ks-sel"></i><i class="ks-sq"></i><i class="ks-cur"></i></i></span>{@t('footer.made_with')}</a>
+    ```
+  }
+}

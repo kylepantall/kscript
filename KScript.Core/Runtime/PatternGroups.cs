@@ -115,7 +115,7 @@ namespace KScript.Runtime
             object which = Values.Unwrap(bound.Arg(0));
             if (Problem(pattern, value.Type.Name, which) is string problem) throw new KScriptException(problem, ErrorTypes.Value);
             bool raw = bound.Args.Count > 1 && Values.Truthy(bound.Arg(1));
-            return Read(pattern, raw ? value.Raw : TypeRules.TextOf(value.Value), which);
+            return Read(pattern, raw ? value.Raw : TypeRules.TextOf(value.Checked), which);
         }
 
         private static bool IsNumber(string key) => key.Length > 0 && key.All(char.IsAsciiDigit);

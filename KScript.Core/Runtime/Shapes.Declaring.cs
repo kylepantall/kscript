@@ -194,7 +194,7 @@ namespace KScript.Runtime
                 }
                 if (e.Name != "field")
                 {
-                    throw run.Error(rulesAndMethods ? Wording.Of($"<type> can only hold <field>, <construct>, <validate>, <normalize> and <fn> elements, not <{e.Name}>.") : Wording.Of($"<{run.Name}> can only hold <field> elements, not <{e.Name}>."), null, ErrorTypes.Syntax);
+                    throw run.Error(rulesAndMethods ? Wording.Of($"<type> can only hold <field>, <construct>, <validate>, <normalize>, <value> and <fn> elements, not <{e.Name}>.") : Wording.Of($"<{run.Name}> can only hold <field> elements, not <{e.Name}>."), null, ErrorTypes.Syntax);
                 }
                 FieldDefinition field = ParseFieldElement(e, run);
                 if (!seen.Add(field.Name))
@@ -250,7 +250,7 @@ namespace KScript.Runtime
                     continue;
                 }
                 if (!rules.TryAddChild(e, run, allowNormalize: true))
-                    throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it can only hold <validate> and <normalize> rules or <fn> methods, not <{e.Name}>.", null, ErrorTypes.Syntax);
+                    throw run.Error($"<type name=\"{name}\"> is made from {baseName}, so it can only hold <validate>, <normalize> and <value> rules or <fn> methods, not <{e.Name}>.", null, ErrorTypes.Syntax);
             }
             if (run.Raw(TypeFactory.RetiredRule) is string variantText)
                 throw run.Error(TypeFactory.VariantsRetired(variantText), TypeFactory.RetiredRule, ErrorTypes.Syntax);

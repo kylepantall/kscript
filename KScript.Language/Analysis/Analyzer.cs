@@ -76,6 +76,7 @@ namespace KScript.Language.Analysis
             analyzer.LinkDocMentions();
             analyzer.SpeakCode();
             analyzer.OneReportPerMistake();
+            analyzer.CheckStrict();
             return analyzer.result;
         }
 
@@ -457,7 +458,8 @@ namespace KScript.Language.Analysis
 
         /// <summary>
         /// The types and enums in the project's native type files (the natives folder, or kscript.json's "natives"), which
-        /// every script in the project can use without an import. A type this file declares itself wins.
+        /// every script in the project can use without an import. A type this file declares itself, or imports from another
+        /// script, wins.
         /// </summary>
         private void HoistProjectNatives(Scope root)
         {
@@ -467,7 +469,11 @@ namespace KScript.Language.Analysis
                 return;
             }
             string self = result.Path != null ? System.IO.Path.GetFullPath(result.Path) : null;
-            foreach (string full in ProjectNativeFiles())
+            List<string> nativeFiles = ProjectNativeFiles().ToList();
+            // A type this file imports from another script wins too, as it does at run time.
+            var imported = new HashSet<string>(result.Symbols.Where(s => s.SourcePath != null && !nativeFiles.Contains(s.SourcePath, StringComparer.Ordinal)
+                && root.Symbols.Any(r => r.Symbol == s)).Select(s => s.Name), StringComparer.Ordinal);
+            foreach (string full in nativeFiles)
             {
                 if (string.Equals(full, self, StringComparison.Ordinal))
                 {
@@ -484,7 +490,7 @@ namespace KScript.Language.Analysis
                 {
                     MarkupAttribute nameAttr = e.GetAttribute("name");
                     string name = nameAttr?.ValueText?.Trim().TrimStart('$');
-                    if (string.IsNullOrEmpty(name) || TypeElementIn(result.Markup, name) != null || result.Markup.DescendantElements().Any(x => IsKScriptElementName(x, "enum") && x.GetAttributeValue("name")?.Trim() == name)
+                    if (string.IsNullOrEmpty(name) || imported.Contains(name) || TypeElementIn(result.Markup, name) != null || result.Markup.DescendantElements().Any(x => IsKScriptElementName(x, "enum") && x.GetAttributeValue("name")?.Trim() == name)
                         || result.Symbols.Any(s => s.SourcePath == full && s.Name == name))
                     {
                         continue;

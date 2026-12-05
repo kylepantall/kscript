@@ -59,7 +59,7 @@ namespace KScript.Runtime
 
         public static readonly IReadOnlyDictionary<string, RetiredInfo> Attributes = Table(
             ("version", "There is only one KScript now; the version attribute isn't needed.", null),
-            ("strict", "Strict checking is always on in KScript 2.", null),
+            ("strict", "Strict types are turned on with <strict /> as the script's first element (strict as the first line of a .kscript file), or \"strict\": true in kscript.json.", null),
             ("dynamic_defs", "Strict checking is always on in KScript 2; declare variables with <let>.", null),
             ("checkfor", "Write the condition with not: test=\"not $x\".", null),
             ("condition", "Use test=\"...\" with a KScript 2 expression.", "test"),

@@ -80,6 +80,11 @@ namespace KScript.Syntax.Grammar
                 Snippet = "import $0",
                 Help = """Imports a package with `import KScript.IO`, or another script with `import "./helpers.kscript"`.""",
             },
+            new Statement("strict", Declaration)
+            {
+                Snippet = "strict",
+                Help = "Turns on strict types: every value needs a type the checker can prove, and a type mistake stops the script before it runs. Write `strict` at the top of the file, before anything but imports.",
+            },
             new Statement("const", Declaration)
             {
                 Snippet = "const \\$${1:name} = $0", CodeForm = "const $name = value",
@@ -328,8 +333,11 @@ namespace KScript.Syntax.Grammar
         /// <summary>Rules every type can have, as attributes of a type or field and as type arguments: <c>string(min: 3)</c>.</summary>
         public static IReadOnlyList<string> TypeRuleAttributes { get; } = new[] { "min", "max", "pattern", "one_of", "not" };
 
-        /// <summary>Rules a type body gives as code: <c>validate: ...</c>, <c>normalize: ...</c>, <c>parse: ...</c>.</summary>
-        public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "parse" };
+        /// <summary>
+        /// Rules a type body gives as code: <c>validate: ...</c>, <c>normalize: ...</c>, <c>parse: ...</c>, and
+        /// <c>value: ...</c>, what a value of a type made from one other type reads as once its rules have passed.
+        /// </summary>
+        public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "value", "parse" };
 
         /// <summary>
         /// Rules only a type's own declaration has, never a type argument: <c>factory: try each $value |&gt; NumberEntry, MultiplierEntry</c>

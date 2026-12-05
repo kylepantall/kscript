@@ -2,6 +2,8 @@
 // .behind, read inside its type's own methods. BackspaceEntry and NumberEntry
 // (natives/) read them.
 
+import "types/timer-step.kscript"
+
 fn undone_count(buttons: MicrowaveButton[]): int =>
   $buttons->filter(fn(button) =>
     $button->is_a(NumberEntry) and ($button as NumberEntry)->undone())
@@ -50,5 +52,12 @@ describe(name: 'Neighbours of a value in a typed list') {
     $buttons = '7 [*2] <'->split(' ') as MicrowaveButton[]
     $backspaces = $buttons->filter(fn(button) => $button->is_a(BackspaceEntry))
     expect(($backspaces[0] as BackspaceEntry)->undoes(), same: '[*2]')
+  }
+
+  test(name: 'a type with value: reads its neighbours as what they read as') {
+    $steps = ['s90', 's30', 's45'] as TimerStep[]
+    expect($steps[0]->longer_than_next(), same: true)
+    expect($steps[1]->longer_than_next(), same: false)
+    expect($steps[2]->longer_than_next(), same: false)
   }
 }

@@ -55,6 +55,12 @@ namespace KScript.Runtime
         internal Dictionary<string, object> Options { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
 
         internal DecodedText Normalize { get; set; }
+
+        /// <summary>
+        /// <c>value: .group(1)->to_int()</c>: what a value of the type reads as wherever it is used, worked out from the
+        /// checked value once every rule has passed. Null when the value reads as itself.
+        /// </summary>
+        internal DecodedText Computed { get; set; }
         internal List<Validator> Validators { get; } = new List<Validator>();
 
         internal RegexValue Pattern { get; private set; }
@@ -67,7 +73,7 @@ namespace KScript.Runtime
 
         private string Text(string key) => Options.TryGetValue(key, out object v) && v != null ? Values.ToStr(v).Trim() : null;
 
-        public bool IsEmpty => Options.Count == 0 && Normalize == null && Validators.Count == 0;
+        public bool IsEmpty => Options.Count == 0 && Normalize == null && Computed == null && Validators.Count == 0;
 
         /// <summary>
         /// Rules from plain values: type arguments (<c>uuid(v: 4)</c>) or a type's defaults in kscript.json. Returns
@@ -124,7 +130,7 @@ namespace KScript.Runtime
         internal TypeRules Over(TypeRules defaults)
         {
             if (defaults == null) return this;
-            var merged = new TypeRules { Normalize = Normalize ?? defaults.Normalize };
+            var merged = new TypeRules { Normalize = Normalize ?? defaults.Normalize, Computed = Computed ?? defaults.Computed };
             foreach (KeyValuePair<string, object> kv in defaults.Options) merged.Options[kv.Key] = kv.Value;
             foreach (KeyValuePair<string, object> kv in Options) merged.Options[kv.Key] = kv.Value;
             merged.Validators.AddRange(defaults.Validators);
@@ -133,7 +139,7 @@ namespace KScript.Runtime
             return merged;
         }
 
-        /// <summary>A <c>&lt;validate test message&gt;</c> or <c>&lt;normalize value&gt;</c> inside a type.</summary>
+        /// <summary>A <c>&lt;validate test message&gt;</c>, <c>&lt;normalize value&gt;</c> or <c>&lt;value value&gt;</c> inside a type.</summary>
         internal bool TryAddChild(MarkupElement e, ElementRun run, bool allowNormalize)
         {
             switch (e.Name)
@@ -146,20 +152,34 @@ namespace KScript.Runtime
                     if (!allowNormalize) throw run.Error($"<normalize> only goes in a type made with with=\"...\" from one other type, such as <type name=\"Slug\" with=\"string\">.", null, ErrorTypes.Syntax);
                     if (Normalize != null) throw run.Error($"A type can only have one <normalize>.", null, ErrorTypes.Syntax);
                     Normalize = e.GetAttribute("value")?.Value ?? throw run.Error($"<normalize> needs a value: value=\"$value->lower()\".", null, ErrorTypes.Syntax);
-                    if (run.Interpreter.GetParse(run.Module, Normalize, Interpreter.ParseMode.Expression).Root is LambdaNode lambda
-                        && lambda.Parameters.Count != 1)
-                        throw Interpreter.Located(new KScriptException(CodeArguments.NormalizerArity, ErrorTypes.Syntax), run.Module, Normalize.ToSource(lambda.Span.Start));
+                    CheckCallback(Normalize, run, CodeArguments.NormalizerArity);
+                    return true;
+                case "value":
+                    // Reported at the rule line itself, as the editor reports it.
+                    if (!allowNormalize) throw Interpreter.Located(new KScriptException(KScript.Metadata.ComputedValues.OnlyOnRefinement, ErrorTypes.Syntax), run.Module, e.Span.Start);
+                    if (Computed != null) throw Interpreter.Located(new KScriptException(KScript.Metadata.ComputedValues.OnlyOne, ErrorTypes.Syntax), run.Module, e.Span.Start);
+                    Computed = e.GetAttribute("value")?.Value ?? throw Interpreter.Located(new KScriptException(KScript.Metadata.ComputedValues.NeedsResult, ErrorTypes.Syntax), run.Module, e.Span.Start);
+                    CheckCallback(Computed, run, KScript.Metadata.ComputedValues.Arity);
                     return true;
                 default:
                     return false;
             }
         }
 
+        /// <summary>A <c>fn(x) => ...</c> given to normalize: or value: takes the one value it is given.</summary>
+        private static void CheckCallback(DecodedText rule, ElementRun run, string arity)
+        {
+            if (run.Interpreter.GetParse(run.Module, rule, Interpreter.ParseMode.Expression).Root is LambdaNode lambda
+                && lambda.DotName == null && lambda.Parameters.Count != 1)
+                throw Interpreter.Located(new KScriptException(arity, ErrorTypes.Syntax), run.Module, rule.ToSource(lambda.Span.Start));
+        }
+
         /// <summary>
         /// The problems with <paramref name="value"/> (already converted to the base type). <paramref name="convert"/>
-        /// converts the items of one_of and not to the base type, so they compare the same way.
+        /// converts the items of one_of and not to the base type, so they compare the same way. <paramref name="self"/> is
+        /// the value as its refinement type, so a validate rule can call the type's methods and <c>.group(1)</c>.
         /// </summary>
-        internal IEnumerable<string> Check(Interpreter interpreter, object value, Scope closure, Module module, Func<object, object> convert)
+        internal IEnumerable<string> Check(Interpreter interpreter, object value, Scope closure, Module module, Func<object, object> convert, object self = null)
         {
             // validate and the database rules can rely on the plain rules: [/0]'s divisor is only read once the
             // pattern has matched, so a value that fails the pattern gets that one problem rather than a rule's error.
@@ -180,6 +200,7 @@ namespace KScript.Runtime
             {
                 Scope s = closure.Child();
                 s.Declare("value", value);
+                if (self != null) s.Declare("this", self);
                 if (!Values.Truthy(interpreter.EvaluateText(v.Test, s, module))) yield return v.Failure;
             }
         }
@@ -552,7 +573,8 @@ namespace KScript.Runtime
                     BaseRefinement = parent as RefinedType;
             }
             HasMethods = methods?.Count > 0 || BaseRefinement?.HasMethods == true;
-            if (!HasMethods && rules.Normalize == null && rules.Validators.Count == 0 && baseType.Args == null && baseType.ListDepth == 0 && !baseType.Optional)
+            Computing = rules.Computed != null ? this : BaseRefinement?.Computing;
+            if (!HasMethods && Computing == null && rules.Normalize == null && rules.Validators.Count == 0 && baseType.Args == null && baseType.ListDepth == 0 && !baseType.Optional)
                 StaticStringRoot = baseType.IsBuiltIn && baseType.Name == "string" ? this : (baseType.Inline as RefinedType)?.StaticStringRoot;
         }
 
@@ -583,8 +605,17 @@ namespace KScript.Runtime
         /// <summary>True for a type made from a type with a factory: its values keep it as their type wherever they go.</summary>
         internal bool IsMadeByFactory => BaseRefinement?.Factory != null;
 
-        /// <summary>True when a value of this type is kept as a <see cref="RefinedValue"/>: it has methods, or a factory may give it back.</summary>
-        internal bool KeepsType => HasMethods || IsMadeByFactory;
+        /// <summary>
+        /// The type whose <c>value:</c> rule gives what a value of this type reads as: this one's own, else the nearest type
+        /// it is made from that has one. Null when its values read as themselves.
+        /// </summary>
+        internal RefinedType Computing { get; }
+
+        /// <summary>
+        /// True when a value of this type is kept as a <see cref="RefinedValue"/>: it has methods, a factory may give it
+        /// back, or it reads as something its value: rule works out, so it can be passed on without being checked as that result.
+        /// </summary>
+        internal bool KeepsType => HasMethods || IsMadeByFactory || Computing != null;
 
         internal bool IsA(RefinedType other)
         {

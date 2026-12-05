@@ -17,7 +17,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>Rule lines a type's block can start with, by whether the type is made from one other type (<c>with [int]</c>).</summary>
-        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", "validate", "normalize", TypeFactory.Rule };
+        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", "validate", "normalize", TypeFactory.Rule, ComputedValues.Rule };
         private static readonly string[] RecordRuleLines = { "pattern", "parse", "validate" };
 
         private static readonly Regex BodyWordLine = new Regex(@"^[ \t]*(\w*)$", RestrictOptions);
@@ -36,7 +36,7 @@ namespace KScript.Language.Features
         private static MarkupElement DeclarationBlockAt(DocumentAnalysis analysis, int offset)
         {
             MarkupElement e = analysis.Markup.FindElementAt(offset);
-            if (e?.Name is "field" or "validate" or "normalize")
+            if (e?.Name is "field" or "validate" or "normalize" or ComputedValues.Rule)
             {
                 e = e.Parent;
             }
@@ -62,7 +62,7 @@ namespace KScript.Language.Features
         private List<CompletionItem> TypeBodyCompletions(DocumentAnalysis analysis, int offset)
         {
             string text = analysis.Source.Text;
-            int lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
 
             if (TypeArgumentAt(analysis, offset) is (string typeName, TextSpan replace, HashSet<string> written))
             {
@@ -298,11 +298,12 @@ namespace KScript.Language.Features
 
         private CompletionItem BodyRuleItem(string rule, TextSpan replace, string sortGroup)
         {
-            string doc = rule is "validate" or "normalize" ? Catalog.GetElement(rule)?.Description : Catalog.GetElement("type")?.GetAttribute(rule)?.Description;
+            string doc = rule is "validate" or "normalize" or ComputedValues.Rule ? Catalog.GetElement(rule)?.Description : Catalog.GetElement("type")?.GetAttribute(rule)?.Description;
             string snippet = rule switch
             {
                 "validate" => "validate: ${1:\\$value > 0}, '${2:message}'",
                 "normalize" => "normalize: ${1:\\$value->trim()}",
+                ComputedValues.Rule => "value: ${1:\\$value}",
                 "pattern" => "pattern: /${1:^[a-z]+\\$}/",
                 "one_of" or "not" => rule + ": [$1]",
                 // factory(label) => try each $label |> ‸: Enter goes straight on to the types it can give back.
@@ -313,7 +314,7 @@ namespace KScript.Language.Features
             {
                 Label = rule,
                 Kind = CompletionKind.Keyword,
-                Detail = rule == TypeFactory.Rule ? "makes a value of a type made from this one" : "rule",
+                Detail = rule == TypeFactory.Rule ? "makes a value of a type made from this one" : rule == ComputedValues.Rule ? "what the value reads as" : "rule",
                 Documentation = doc,
                 InsertText = snippet,
                 IsSnippet = true,
