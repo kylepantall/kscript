@@ -122,7 +122,8 @@ fi
 list_queue() {
   api read "repos/$GH_REPO/pulls?state=open&base=master&sort=created&direction=asc&per_page=100" \
     --jq '.[] | select(.draft | not) | select(.auto_merge != null)
-              | select(.head.repo.full_name == "'"$GH_REPO"'") | "\(.number) \(.head.sha)"'
+              | select(.head.repo.full_name == "'"$GH_REPO"'") | select(.head.ref | startswith("train/") | not)
+              | "\(.number) \(.head.sha)"'
 }
 
 # ci_of SHA|BRANCH KIND: none, running, or the conclusion of the newest CI run for a commit or a branch.
@@ -310,7 +311,7 @@ remote "HEAD:refs/heads/$train" || { echo "::error::Couldn't push $train"; exit 
 names=$(printf '%s' "$aboard" | sed 's/^\([0-9]*\) .*/#\1/' | paste -sd' ' -)
 body="The merge queue made this to run the full CI on these pull requests together, in this order:"$'\n\n'
 body+=$(printf '%s' "$aboard" | sed 's/^\([0-9]*\) .*/- #\1/')$'\n\n'
-body+="When its checks pass, each of them is squash-merged and this closes by itself. Don't merge this one. A merge by hand into master while it runs scraps it and starts a new train."
+body+="**Do not merge this or mark it ready.** When its checks pass, each pull request above is squash-merged and this closes by itself. It can't pass the required check, and it goes back to draft if marked ready. A merge by hand into master while it runs scraps it and starts a new train."
 if api write -X POST "repos/$GH_REPO/pulls" -f title="Merge train: $names" -f head="$train" -f base=master \
     -f body="$body" -F draft=true --silent; then
   echo "Opened the train's pull request"

@@ -25,7 +25,8 @@ on:
   push:
     branches: [ master ]
   pull_request:
-    types: [ auto_merge_enabled ]
+    # ready_for_review: a draft with auto-merge on joins the queue, and a train's pull request goes back to draft.
+    types: [ auto_merge_enabled, ready_for_review ]
   workflow_run:
     workflows: [ CI ]
     types: [ completed ]
@@ -56,6 +57,14 @@ jobs:
       WRITE_TOKEN: ${{ secrets.QUEUE_TOKEN || github.token }}
       HAS_QUEUE_TOKEN: ${{ secrets.QUEUE_TOKEN != '' }}
     steps:
+      # A train's pull request stays a draft, so it can't be merged from the page: the queue lands its riders.
+      - name: Put a train marked ready back to draft
+        if: github.event.action == 'ready_for_review' && startsWith(github.event.pull_request.head.ref, 'train/')
+        env:
+          GH_TOKEN: ${{ secrets.QUEUE_TOKEN || github.token }}
+        continue-on-error: true
+        run: gh pr ready --undo ${{ github.event.pull_request.number }} --repo "$GH_REPO"
+
       # Master's own copy of the script, with every branch, so the train can be put together here.
       - uses: actions/checkout@v5
         with:
