@@ -24,11 +24,14 @@ out=${DOCS_OUT:-${TMPDIR:-/tmp}/kscript-docs-translations}
 rm -rf "$out"
 $KSCRIPT docs --export-to "$out" --config site/_docs/export.json > /dev/null
 
-[ -d site/_tools/node_modules ] || (cd site/_tools && npm ci --silent)
 langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-args=(--in "$out" --langs "$langs" --cache site/_docs/locales --product KScript --json-script assets/search.js:t,s,d)
+args=(docs --translate "$out" --locales site/_docs/locales --langs "$langs")
 case "$command" in
-  missing) node site/_tools/translate-site.mjs "${args[@]}" --missing "$todo" ;;
-  import)  node site/_tools/translate-site.mjs "${args[@]}" --import "$todo" && rm -f "$todo" ;;
-  check)   node site/_tools/translate-site.mjs "${args[@]}" --check ;;
+  missing) $KSCRIPT "${args[@]}" --missing "$todo" ;;
+  import)  $KSCRIPT "${args[@]}" --import "$todo" && rm -f "$todo" ;;
+  check)
+    $KSCRIPT "${args[@]}" --check || {
+      echo "::error::Some of the docs have no translation. Translate them in this pull request (site/_docs/README.md, \"Translating the docs\"): site/_tools/docs-translations.sh missing, fill in each \"t\", then site/_tools/docs-translations.sh import."
+      exit 1
+    } ;;
 esac

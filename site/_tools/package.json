@@ -1,9 +1,0 @@
-{
-  "name": "kscript-site-tools",
-  "private": true,
-  "type": "module",
-  "description": "Build steps for kscript.orimovo.co.uk that run on Node: the docs' translations.",
-  "dependencies": {
-    "node-html-parser": "7.1.0"
-  }
-}

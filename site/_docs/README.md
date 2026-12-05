@@ -19,7 +19,7 @@ before `--config` (0.55.0) are exported with the same look but without these.
 ## Translations
 
 Every release's docs are published in the site's other languages too (one per file in
-`site/locales/`), by `site/_tools/translate-site.mjs`: `/docs/0.57.0/fr/` is the
+`site/locales/`), by `kscript docs --translate`: `/docs/0.57.0/fr/` is the
 French copy, and each page gets a language menu. The English pages send a reader who picked another
 language on an Orimovo site (the `orimovo_lang` cookie, or `?lang=`) to their language.
 
