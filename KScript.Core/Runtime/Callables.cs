@@ -290,12 +290,11 @@ namespace KScript.Runtime
         private object CallCompiled(Interpreter interpreter, object[] values, ParameterPlan plan, FastBlocks.Block block)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
-            Scope scope = Closure.Child();
             try
             {
                 CheckPlain(interpreter, values, plan);
-                scope.DeclareFresh(plan.Names, values);
-                ControlSignal signal = block.RunFunction(scope, out object returned);
+                // The scope is the closure's child with the parameters declared, made when something could see it.
+                ControlSignal signal = block.RunCall(Closure, plan.Names, values, out object returned);
                 if (signal == null) return returned;
                 if (signal is ReturnSignal result) return result.Value;
                 throw signal;
@@ -633,7 +632,7 @@ namespace KScript.Runtime
                 return interpreter.Evaluate(ValueExpression, scope, ValueContext);
             }
 
-            ControlSignal signal = interpreter.ExecuteBody(body, scope, Module, ref compiledBody, out object returned);
+            ControlSignal signal = interpreter.ExecuteBody(body, scope, Module, ref compiledBody, out object returned, parameterPlan?.Names);
             if (signal == null) return returned;
             if (signal is ReturnSignal result) return result.Value;
             throw signal;
