@@ -162,7 +162,16 @@ namespace KScript.LanguageServer
                     }
                 }
                 // A file named on the command line is checked even if lint.exclude covers it.
-                List<Diagnostic> found = checker.Problems(file, fileText, config, named: isExplicit);
+                List<Diagnostic> found;
+                KScript.Runtime.Timing.TimingFrame timing = KScript.Runtime.Timing.Timings.Enter(KScript.Runtime.Timing.TimingKind.File, Path.GetRelativePath(Directory.GetCurrentDirectory(), file));
+                try
+                {
+                    found = checker.Problems(file, fileText, config, named: isExplicit);
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
                 var source = new SourceText(fileText);
                 foreach (Diagnostic d in found.OrderBy(d => d.Span.Start))
                 {
