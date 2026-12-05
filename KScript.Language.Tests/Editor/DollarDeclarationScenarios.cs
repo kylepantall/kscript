@@ -46,6 +46,12 @@ namespace KScript.Language.Tests.Editor
                 // A statement that starts with $ is setting a variable: the ones already declared are offered.
                 yield return Script($"{id}-suggested-at-a-statement", $"$apples{set}12\n$‸\n", ShowsAfterTyping("$", "apples"));
 
+                // A function of the same name is something else: $size = @size(...) declares $size.
+                string named = $"fn size(count: int): int => $count * 2\n$size{set}@size(2)\n$size{add}1\necho $size\n";
+                yield return Script($"{id}-named-like-a-function", named.Replace("$size" + set, "$si‸ze" + set), ReportsNothing());
+                yield return Script($"{id}-named-like-a-function-hover", named.Replace("echo $size", "echo $si‸ze"), Hovers("$size: int"));
+                yield return Script($"{id}-named-like-a-function-definition", named.Replace("echo $size", "echo $si‸ze"), Defines(File, 2));
+
                 // Typed and const declarations take the $ too.
                 yield return Script($"{id}-typed-clean", $"$cou‸nt: int{set}4\necho $count\n", Expect.All(ReportsNoErrors(), Hovers("int")));
                 yield return Script($"{id}-typed-definition", $"$count: int{set}4\necho $cou‸nt\n", Defines(File, 1));
