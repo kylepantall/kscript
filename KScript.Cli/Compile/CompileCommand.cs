@@ -294,7 +294,9 @@ namespace KScript.Compile
             }
 
             var skipped = new List<string>();
-            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped);
+            var tests = new List<string>();
+            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped, tests);
+            KeepNamedTests(sourceFolder, plan, tests);
             if (skipped.Count > 0) log.WriteLine($"Left out {string.Join(", ", skipped)}: secrets don't belong in a program. Set them as environment variables where it runs.");
             if (plan.Kind == ProgramKind.Site)
             {
@@ -358,7 +360,7 @@ namespace KScript.Compile
         }
 
         /// <summary>Gathers the files under <paramref name="folder"/>, leaving out secrets, tests, build output and the --out folder.</summary>
-        private static void Collect(string root, string folder, string outDir, ProgramPlan plan, List<string> skipped)
+        private static void Collect(string root, string folder, string outDir, ProgramPlan plan, List<string> skipped, List<string> tests)
         {
             foreach (string file in Directory.EnumerateFiles(folder).OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -368,7 +370,11 @@ namespace KScript.Compile
                     skipped.Add(Relative(root, file));
                     continue;
                 }
-                if (TestSettings.IsTestFileName(file)) continue;
+                if (TestSettings.IsTestFileName(file))
+                {
+                    tests.Add(file);
+                    continue;
+                }
                 plan.Files[Relative(root, file)] = File.ReadAllBytes(file);
             }
             foreach (string dir in Directory.EnumerateDirectories(folder))
@@ -376,9 +382,32 @@ namespace KScript.Compile
                 string name = Path.GetFileName(dir);
                 if (SkippedFolders.Contains(name, StringComparer.OrdinalIgnoreCase) || name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) continue;
                 if (outDir != null && IsInside(dir, outDir)) continue;
-                Collect(root, dir, outDir, plan, skipped);
+                Collect(root, dir, outDir, plan, skipped, tests);
             }
         }
+
+        /// <summary>
+        /// Tests are left out of a program, except one the program names: a page that shows
+        /// <c>@read_text('examples/greeting.test.kscript')</c> as an example needs the file where it runs.
+        /// </summary>
+        private static void KeepNamedTests(string root, ProgramPlan plan, List<string> tests)
+        {
+            if (tests.Count == 0) return;
+            var texts = new List<string>();
+            foreach (var entry in plan.Files)
+            {
+                if (ScriptFiles.IsScript(entry.Key) || NamingExtensions.Contains(Path.GetExtension(entry.Key), StringComparer.OrdinalIgnoreCase))
+                    texts.Add(Encoding.UTF8.GetString(entry.Value));
+            }
+            foreach (string test in tests)
+            {
+                string name = Path.GetFileName(test);
+                if (texts.Any(text => text.Contains(name, StringComparison.Ordinal))) plan.Files[Relative(root, test)] = File.ReadAllBytes(test);
+            }
+        }
+
+        // Files that can name another file to read: pages, and the data and text they are built from.
+        private static readonly string[] NamingExtensions = { ".html", ".md", ".json", ".txt", ".csv", ".yaml", ".yml" };
 
         #endregion
 

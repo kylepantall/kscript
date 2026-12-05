@@ -26,6 +26,20 @@ public class CompiledBlockTests
         }
     }
 
+    [Fact]
+    public void A_short_lived_interpreter_keeps_loops_in_the_first_tier()
+    {
+        // A server makes an interpreter for each request: a method compiled for a loop would be made again every time.
+        var options = new InterpreterOptions();
+        Compilation usual = options.Compile;
+        options.ShortLived = true;
+        Assert.True(options.ShortLived);
+        Assert.Equal(usual == Compilation.Full ? Compilation.Regions : usual, options.Compile);
+        options = new InterpreterOptions { Compile = Compilation.Off, ShortLived = true };
+        Assert.Equal(Compilation.Off, options.Compile);
+        Assert.Equal(("0\n1\n2\n", (string)null), Run("for n in [0, 1, 2] {\n  echo $n\n}", new InterpreterOptions { ShortLived = true }.Compile));
+    }
+
     private static (string Output, string Error) Same(string code)
     {
         var interpreted = Run(code, Compilation.Off);
