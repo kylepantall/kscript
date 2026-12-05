@@ -268,6 +268,21 @@ namespace KScript.Syntax
         public override IEnumerable<ExprNode> Children => new[] { Protected, Fallback };
     }
 
+    /// <summary>
+    /// <c>throw</c> where a value goes: <c>_ =&gt; throw Validation "Unknown button"</c>, <c>$user ?? throw NotFound(id: $id)</c>.
+    /// It never gives a value, so it fits any type. The forms are the throw statement's: a type and a message
+    /// (<see cref="ErrorType"/>, <see cref="Message"/>), a message alone, an error value (<c>NotFound(id: 1)</c>,
+    /// <c>$err</c>) in <see cref="Value"/>, or nothing at all to rethrow the error a catch is handling.
+    /// </summary>
+    public sealed class ThrowNode : ExprNode
+    {
+        public string ErrorType { get; internal set; }
+        public TextSpan ErrorTypeSpan { get; internal set; }
+        public ExprNode Message { get; internal set; }
+        public ExprNode Value { get; internal set; }
+        public override IEnumerable<ExprNode> Children => new[] { Message, Value };
+    }
+
     public sealed class ConditionalNode : ExprNode
     {
         public ExprNode Condition { get; internal set; }

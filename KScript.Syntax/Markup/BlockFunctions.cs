@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 
 namespace KScript.Syntax.Markup
@@ -33,6 +34,86 @@ namespace KScript.Syntax.Markup
         public static string NoValue(string parameter, MarkupElement body) =>
             (!body.Children.OfType<MarkupElement>().Any() ? "This fn block is empty" : "This fn block never returns a value")
             + $", so it gives null each time it is called, and '{parameter}' uses what it gives. Return a value: fn(item) {{ return ... }}, or write fn(item) => value.";
+
+        /// <summary>
+        /// True when the <c>{</c> at <paramref name="brace"/>, after a match arm's <c>=&gt;</c>, opens a block of statements
+        /// (<c>_ =&gt; { throw Validation "..." }</c>) rather than a map (<c>_ =&gt; { name: 'Ada' }</c>). A map starts with a key and
+        /// a colon; anything else, an empty <c>{ }</c> included, is statements, as in a match statement's arms. The caller
+        /// knows the brace is in a match's arms.
+        /// </summary>
+        public static bool OpensArmBody(string text, int brace)
+        {
+            int p = brace - 1;
+            while (p >= 0 && text[p] is ' ' or '\t') p--;
+            if (p < 1 || text[p] != '>' || text[p - 1] != '=') return false;
+            return !OpensMap(text, brace);
+        }
+
+        /// <summary>True when the <c>{</c> at <paramref name="brace"/> starts a map: a key (a name, quoted text or a number) and a colon come first.</summary>
+        private static bool OpensMap(string text, int brace)
+        {
+            int p = brace + 1;
+            while (true)
+            {
+                while (p < text.Length && char.IsWhiteSpace(text[p])) p++;
+                if (p + 1 < text.Length && text[p] == '/' && text[p + 1] == '/')
+                {
+                    while (p < text.Length && text[p] != '\n') p++;
+                    continue;
+                }
+                break;
+            }
+            if (p >= text.Length) return false;
+            char c = text[p];
+            if (c is '\'' or '"')
+            {
+                int close = text.IndexOf(c, p + 1);
+                if (close < 0) return false;
+                p = close + 1;
+            }
+            else if (Lexer.IsIdentStart(c) || char.IsDigit(c))
+            {
+                while (p < text.Length && Lexer.IsIdentChar(text[p])) p++;
+            }
+            else
+            {
+                return false;
+            }
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            return p < text.Length && text[p] == ':' && (p + 1 >= text.Length || text[p + 1] != ':');
+        }
+
+        /// <summary>
+        /// True when the <c>{</c> at <paramref name="brace"/> holds a match expression's arms: <c>match $button {</c>, with
+        /// the match written between <paramref name="from"/> and the brace (<c>return match $x {</c>, <c>= match .kind {</c>).
+        /// </summary>
+        public static bool OpensMatchArms(string text, int from, int brace)
+        {
+            // The last match keyword at the brace's own depth, forgotten at anything that ends its value first.
+            int depth = 0, found = -1;
+            for (int p = Math.Max(0, from); p < brace; p++)
+            {
+                char c = text[p];
+                if (c is '\'' or '"')
+                {
+                    int close = p + 1;
+                    while (close < brace && text[close] != c) close += text[close] == '\\' ? 2 : 1;
+                    p = close;
+                    continue;
+                }
+                if (c is '(' or '[' or '{') { depth++; found = -1; continue; }
+                if (c is ')' or ']' or '}') { depth--; found = -1; continue; }
+                if (depth != 0) continue;
+                if (c is ',' or ';' or '\n' || c == '=' && p + 1 < brace && text[p + 1] == '>') { found = -1; continue; }
+                if (c == 'm' && string.CompareOrdinal(text, p, "match", 0, 5) == 0 && (p + 5 >= text.Length || !Lexer.IsIdentChar(text[p + 5]))
+                    && (p == 0 || !(Lexer.IsIdentChar(text[p - 1]) || text[p - 1] is '$' or '.' or '@' or '>')))
+                {
+                    found = p;
+                    p += 4;
+                }
+            }
+            return found >= 0 && depth == 0;
+        }
 
         /// <summary>
         /// True when the <c>{</c> at <paramref name="brace"/> opens a block function's body: <c>fn(params)</c>, on the same
