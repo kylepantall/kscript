@@ -32,7 +32,7 @@ namespace KScript.Metadata
             ["max"] = TypeKinds.Refinements,
             ["one_of"] = TypeKinds.Refinements,
             ["not"] = TypeKinds.Refinements,
-            [TypeVariants.Rule] = TypeKinds.Refinements,
+            [TypeFactory.Rule] = TypeKinds.Refinements,
         };
 
         /// <summary>Which types the option goes on.</summary>
@@ -66,7 +66,7 @@ namespace KScript.Metadata
             }}. Give {type} rules instead (min, max, pattern, one_of, not, validate), or use extra on a record: type Repo(extra: error) {{ name: string }}.";
 
         /// <summary>A refinement-only rule on a record: <c>min only goes on a type made from one other type...</c>.</summary>
-        public static string NotOnRecord(string rule, string type) => rule == TypeVariants.Rule ? TypeVariants.OnRecord(type) :
+        public static string NotOnRecord(string rule, string type) => rule == TypeFactory.Rule ? TypeFactory.OnRecord(type) :
             $"{rule} is a rule for a type made from one built-in type, such as type Slug with [string] {{ {rule}: {Example(rule)} }}. "
             + $"{type} has fields, so put {rule} on a field instead: name: string({rule}: {Example(rule)}).";
 

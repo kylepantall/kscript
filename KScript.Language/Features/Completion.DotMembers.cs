@@ -55,12 +55,13 @@ namespace KScript.Language.Features
             while (after < text.Length && text[after] is ' ' or '\t') after++;
             bool existingArguments = after < text.Length && text[after] == '(';
             int rank = 0;
+            TypeShape self = analysis.ScopeAt(dot)?.Lookup("this", dot)?.Shape;
             foreach (TypeShape owner in owners)
             {
                 foreach (FieldInfo field in owner.Fields.Values)
                 {
-                    if (items.Any(i => i.Label == field.Name)) continue;
-                    items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), ReplaceSpan = replace, SortText = $"{rank}0{field.Name}" });
+                    if (items.Any(i => i.Label == field.Name) || !Analyzer.OffersField(field, self)) continue;
+                    items.Add(new CompletionItem { Label = field.Name, Kind = CompletionKind.Field, Detail = field.DeclaredType ?? field.Shape?.Display(), Documentation = Analyzer.IsNeighbour(field) ? field.Description : null, ReplaceSpan = replace, SortText = $"{rank}0{field.Name}" });
                 }
                 // Then its methods: .upper() calls the item's method as ->upper() does, so a loop over text, numbers or
                 // dates offers theirs, and a record's own methods come with the built-in ones.

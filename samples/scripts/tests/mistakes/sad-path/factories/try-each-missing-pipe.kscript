@@ -1,0 +1,5 @@
+// expect check: error KS2001 at 5:23: Write |> after the value to try: try each 'heads' |> NumberEntry, MultiplierEntry.
+// expect run: Syntax at 5:23: Write |> after the value to try: try each 'heads' |> NumberEntry, MultiplierEntry.
+
+fn heads(side: string): string => $side
+echo try each 'heads' @heads

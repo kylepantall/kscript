@@ -2,7 +2,7 @@
 # The merge queue (update-prs.yml runs this in a full checkout of master). See that file for when it runs and why.
 #
 # A train: every waiting pull request that merges cleanly is merged into one branch, train/<master's sha>, and CI
-# runs once on it. If that passes, the pull requests are squash-merged in the same order, which gives master exactly
+# runs once on it, while the riders' own runs are stopped. If that passes, the pull requests are squash-merged in the same order, which gives master exactly
 # the tree CI tested. So seven waiting pull requests cost one CI run, not seven, and a merge no longer restarts the
 # runs of the others.
 #
@@ -108,7 +108,14 @@ single() {
         --jq '.workflow_runs[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end') ||
         { [ $? -eq 75 ] && busy "#$number"; ci=unknown; }
       case "$ci" in
-        failure|cancelled|timed_out|action_required) echo "#$number is up to date but its CI is $ci; skipping it"; continue ;;
+        cancelled)
+          # Most likely stopped when it boarded a train that then failed: run it again and let it decide.
+          run=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs[0].id')
+          if [ -n "$run" ] && api write -X POST "repos/$GH_REPO/actions/runs/$run/rerun" --silent; then
+            echo "#$number is up to date and its cancelled CI was started again"; return 0
+          fi
+          echo "#$number is up to date but its CI was cancelled and couldn't be started again; skipping it"; continue ;;
+        failure|timed_out|action_required) echo "#$number is up to date but its CI is $ci; skipping it"; continue ;;
         *) echo "#$number is up to date and its CI is $ci" ;;
       esac
       return 0
@@ -136,8 +143,28 @@ remote() { git -c "http.https://github.com/.extraheader=" push --quiet "https://
 # Trains built on an older master tested a tree master no longer leads to.
 for stale in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin/train/); do
   [ "$stale" = "$train" ] && continue
-  remote --delete "$stale" 2>/dev/null && echo "Removed the stale $stale"
+  for run in $(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=$stale&per_page=20" \
+      --jq '.workflow_runs[] | select(.status != "completed") | .id'); do
+    api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent
+  done
+  remote --delete "$stale" 2>/dev/null && echo "Removed the stale $stale and stopped its CI"
 done
+
+# The train's run now decides, so the own runs of every pull request in the queue stop. A rider's run would only hold
+# the runners the train is waiting for. One left off the train boards the next: if its own run went green first it
+# would merge by itself, master would move and the train in flight would be scrapped. (A cancelled run doesn't keep a
+# pull request off a train; a failed one does, and after a failed train each gets its own run again.)
+stop_own_runs() {
+  local sha runs run
+  while read -r sha; do
+    [ -z "$sha" ] && continue
+    runs=$(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" \
+      --jq '.workflow_runs[] | select(.status != "completed") | .id') || continue
+    for run in $runs; do
+      api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent && echo "Stopped run $run"
+    done
+  done < <(printf '%s\n' "$queue" | cut -d' ' -f2)
+}
 
 if git rev-parse --verify --quiet "origin/$train" > /dev/null; then
   ci=$(ci_of "$train" branch) || { [ $? -eq 75 ] && busy "the train"; ci=unknown; }
@@ -145,7 +172,7 @@ if git rev-parse --verify --quiet "origin/$train" > /dev/null; then
     none)
       GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" && echo "Started CI on $train"
       exit 0 ;;
-    running|unknown) echo "$train is in CI; nothing to do until it finishes"; exit 0 ;;
+    running|unknown) echo "$train is in CI; nothing to do until it finishes"; stop_own_runs; exit 0 ;;
     success)
       # Land it: each pull request squash-merged in the train's order, at the commit the train carried.
       landed=0
@@ -188,7 +215,8 @@ if [ "$count" -lt 2 ]; then
   exit 0
 fi
 
-# The route with the fewest conflicts. A trial merge of every pair (onto master, nothing written) says which pull
+# The route with the fewest conflicts. A trial merge of every pair (from where the two parted, nothing written; a base
+# of master would call every file master changed since the older branch a clash) says which pull
 # requests clash. Then, over and over, the one that clashes with the fewest of those still waiting boards and the
 # ones it clashes with are left for the next train, so one pull request that clashes with four doesn't keep the four
 # off. Ties go to the one sharing the fewest changed files with the others, then to the oldest.
@@ -208,7 +236,7 @@ left=$(printf '%s' "$left" | sed '/^$/d')
 while read -r a sha_a; do
   while read -r b sha_b; do
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] || continue
-    clean --merge-base=origin/master "$sha_a" "$sha_b" || { echo "$b" >> "$work/clash-$a"; echo "$a" >> "$work/clash-$b"; }
+    clean "$sha_a" "$sha_b" || { echo "$b" >> "$work/clash-$a"; echo "$a" >> "$work/clash-$b"; }
   done <<< "$left"
 done <<< "$left"
 order=""
@@ -255,3 +283,6 @@ remote "HEAD:refs/heads/$train" || { echo "::error::Couldn't push $train"; exit 
 GH_TOKEN=$READ_TOKEN gh workflow run ci.yml --repo "$GH_REPO" --ref "$train" ||
   { echo "::error::Couldn't start CI on $train"; exit 1; }
 echo "$train left with $boarded pull requests; CI is running on it"
+
+stop_own_runs
+exit 0

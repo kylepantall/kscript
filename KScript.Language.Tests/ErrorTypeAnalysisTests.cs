@@ -53,6 +53,55 @@ namespace KScript.Language.Tests
 
         private static List<string> Labels(string code, string path = DocPath) => Complete(code, path).Select(i => i.Label).ToList();
 
+        [Theory]
+        // The field passed to the built-in error can be read where it is caught, by its own type or one it extends.
+        [InlineData("catch Validation as err", "$err.field", "")]
+        [InlineData("catch Error as err", "$err.field", "")]
+        [InlineData("catch err", "$err.field", "")]
+        [InlineData("catch Validation as err", "$err.attempts + 1", "")]
+        // A typo is still caught, with the passed field offered.
+        [InlineData("catch Validation as err", "$err.feild", "KS5010")]
+        // A catch of another type doesn't get the field: NotFound never carries it here (and the Validation escapes).
+        [InlineData("catch NotFound as err", "$err.field", "KS5010 KS5016")]
+        public void Fields_passed_to_a_built_in_error_can_be_read_where_it_is_caught(string catchClause, string read, string codes)
+        {
+            // The throw comes after the catch in the file, in a function declared below it.
+            var analysis = Open($$"""
+                try {
+                  echo @rename('al')
+                } {{catchClause}} {
+                  echo {{read}}
+                }
+
+                fn rename(name: string) {
+                  if $name->count() < 3 {
+                    throw Validation(message: 'Names need at least 3 letters', field: 'name', attempts: 2)
+                  }
+                  return $name
+                }
+                """);
+            Assert.Equal(codes, string.Join(" ", analysis.Diagnostics.Where(d => d.Severity != DiagnosticSeverity.Hint).Select(d => d.Code)));
+            if (codes == "KS5010" && read == "$err.feild")
+            {
+                Assert.Contains("Did you mean field?", analysis.Diagnostics.Single().Message);
+            }
+        }
+
+        [Fact]
+        public void A_field_passed_to_a_built_in_error_is_completed_where_it_is_caught()
+        {
+            List<string> labels = Labels("""
+                try {
+                  throw Timeout(message: 'The feed is slow', seconds: 30)
+                } catch Network as err {
+                  echo $err.‸
+                }
+                """);
+            // Network catches Timeout, which extends it, so the field Timeout was given is there.
+            Assert.Contains("seconds", labels);
+            Assert.Contains("message", labels);
+        }
+
         [Fact]
         public void RethrowingFromTheOutermostCatchWarnsAtTheBoundary()
         {

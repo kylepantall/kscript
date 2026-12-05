@@ -18,9 +18,13 @@ const pages = [...new Set(entries.map(entry => entry.u.split('#')[0].split('?')[
 const browser = await chromium.launch();
 const problems = [];
 // A wide window and a laptop's: the page's column is narrowest at the second.
-for (const width of [1600, 1100]) {
+// Several tabs at once: one tab a page at a time took minutes for every page twice.
+const jobs = [1600, 1100].flatMap(width => pages.map(path => ({ width, path })));
+const check = async width => {
   const page = await browser.newPage({ viewport: { width, height: 1000 } });
-  for (const path of pages) {
+  for (let job; (job = jobs.find(j => j.width === width && !j.taken));) {
+    job.taken = true;
+    const path = job.path;
     const url = new URL(path, root).href;
     const response = await page.goto(url, { waitUntil: 'load' });
     if (!response || response.status() !== 200) {
@@ -64,7 +68,9 @@ for (const width of [1600, 1100]) {
     for (const problem of found) problems.push(`${path} at ${width}px: ${problem}`);
   }
   await page.close();
-}
+};
+await Promise.all([1600, 1100].flatMap(width => Array.from({ length: 4 }, () => check(width))));
+problems.sort();
 await browser.close();
 
 if (problems.length) {

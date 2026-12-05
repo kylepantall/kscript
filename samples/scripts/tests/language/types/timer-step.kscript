@@ -1,0 +1,8 @@
+// A step of a microwave timer like 's30': it reads as its seconds, and knows
+// the steps beside it in the list it was read into.
+type TimerStep with [string] {
+  pattern: /^s(\d+)$/
+  value: .group(1)->to_int()
+
+  fn longer_than_next(): bool => .ahead != null and $value > .ahead
+}

@@ -3,4 +3,8 @@ type BackspaceEntry with [MicrowaveButton] {
   one_of: ['<']
 
   fn apply(total: int): int => $total ~/ 10
+
+  /// The button pressed just before this one, which it takes back. Null when
+  /// it is the first button.
+  fn undoes(): MicrowaveButton? => .behind
 }

@@ -1,0 +1,5 @@
+// expect check: error KS5005 at 5:15: ->undoes() reads .behind, but this BackspaceEntry was made on its own, not read into a typed list, so it has no neighbours. A value knows its neighbours when its list is typed, such as $labels as MicrowaveButton[], or a MicrowaveButton[] parameter, field or variable.
+// expect run: Value at 9:37: This BackspaceEntry has no .behind: it wasn't read into a typed list. ...
+
+$button = BackspaceEntry('<')
+echo $button->undoes()

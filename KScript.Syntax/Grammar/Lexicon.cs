@@ -340,10 +340,10 @@ namespace KScript.Syntax.Grammar
         public static IReadOnlyList<string> TypeRuleMethods { get; } = new[] { "validate", "normalize", "value", "parse" };
 
         /// <summary>
-        /// Rules only a type's own declaration has, never a type argument: <c>variants: [NumberEntry, MultiplierEntry]</c>
-        /// (see <see cref="KScript.Metadata.TypeVariants"/>).
+        /// Rules only a type's own declaration has, never a type argument: <c>factory: try each $value |&gt; NumberEntry, MultiplierEntry</c>
+        /// (see <see cref="KScript.Metadata.TypeFactory"/>).
         /// </summary>
-        public static IReadOnlyList<string> TypeDeclarationRules { get; } = new[] { KScript.Metadata.TypeVariants.Rule };
+        public static IReadOnlyList<string> TypeDeclarationRules { get; } = new[] { KScript.Metadata.TypeFactory.Rule };
 
         /// <summary>Every word a rule line in a type body starts with.</summary>
         public static IReadOnlyList<string> TypeRuleWords { get; } = TypeRuleAttributes.Concat(TypeDeclarationRules).Concat(TypeRuleMethods).ToArray();
