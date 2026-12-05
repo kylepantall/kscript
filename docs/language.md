@@ -341,7 +341,7 @@ fn main(args: list): int {
 
 - **Only the script being run.** `main` belongs to the script you run: `kscript run`, `kscript greet.kscript`, a compiled program, the debugger and the editor's Run command all call it. A script that is imported runs its top-level code but never its `main`, so a library can keep a `main` for trying it out on its own.
 - **Only at the top level.** A `fn main` inside another function, a type or a test file is an ordinary function.
-- **Never unused.** Nothing calls `main`, so `kscript check` and the editor never report it as unused (KS6002). They warn when the top-level code calls it too, because it would then run twice (KS5020); remove the call, as the quick fix does.
+- **Never unused.** Nothing calls `main`, so `kscript check` and the editor never report it as unused (KS6002). They warn when the top-level code calls it too, because it would then run twice (KS5019); remove the call, as the quick fix does.
 
 `app.main_function` in `kscript.json` gives it another name, for every script in the project:
 
