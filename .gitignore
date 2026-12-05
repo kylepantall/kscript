@@ -268,3 +268,6 @@ samples/auth-app/_data/
 
 # Written by .github/scripts/site-releases.sh when the site is deployed.
 site/assets/releases.json
+
+# The docs translations still to do (site/_tools/docs-translations.sh missing)
+docs-translations.todo.json
