@@ -259,7 +259,7 @@ echo "{ @grade(82) }"
 
 | Code | What it flags |
 | --- | --- |
-| KS6002 | A function nothing calls. Calls from the other files of the project count: a library function another script imports and calls, a controller a route file names (`to="people.show"`, or `<Resource to="people">` for its index, store, show, update and destroy), and middleware named in `kscript.json`. A function that only calls itself is still unused. |
+| KS6002 | A function nothing calls. A script's [main function](#the-main-function) is never reported, since it runs by itself. Calls from the other files of the project count: a library function another script imports and calls, a controller a route file names (`to="people.show"`, or `<Resource to="people">` for its index, store, show, update and destroy), and middleware named in `kscript.json`. A function that only calls itself is still unused. |
 | KS6003 | A variable, constant or loop variable whose value is never read, including one that is only ever set. A script's top-level constants are exported like its functions, so they count as used when an importing file uses them. In pages, only a function's own variables are checked, because a layout or component may read the rest. |
 | KS6004 | A function parameter the body never reads. For a lambda, only the parameters after the last one it reads, since the caller decides what it is passed: write `fn(_y) => ...` to keep the position. |
 | KS6005 | An import nothing uses: an `as` alias, a name in `names="..."`, a whole script, or a package none of whose elements, commands, methods or variables appear. |
@@ -300,6 +300,48 @@ $lines = $lines->map(->trim()->upper())
 ```
 
 `.priority` is `fn(order) => $order.priority`, and `->trim()` is `fn(line) => $line->trim()`. A short function is one chain of fields and method calls. For anything more, such as `$order.price > 10`, write `fn(order) => …`.
+
+### The main function
+
+A script can keep its work in a function called `main`. When the script is the one being run, `main` runs by itself once the top-level code has run, so the top-level code sets things up and `main` does the job:
+
+```kscript
+// greet.kscript, run with: kscript greet.kscript Ada Grace
+$greeting = 'Hello'            // the top-level code runs first
+
+fn main(args: list) {
+  // $args is ['Ada', 'Grace'], the words after the script's name
+  for name in $args {
+    echo "{ $greeting }, { $name }!"    // Hello, Ada! then Hello, Grace!
+  }
+}
+```
+
+- **Its parameter is optional.** `fn main()` runs the same way; `fn main(args: list)` gets the script's arguments, the same list as `$args`. A second parameter needs a default, since nothing else is passed: `fn main(first, second)` is an error (KS5004).
+- **What it returns is the exit code.** A whole number `main` returns ends the script with that code, as `exit` does, so a shell or CI job can tell how it went. Anything else, or nothing, is exit code 0:
+
+```kscript
+fn main(args: list): int {
+  if $args->count() == 0 {
+    echo 'Name a file to read.'
+    return 2                     // exit code 2: the script wasn't given what it needs
+  }
+  echo "Reading { $args[0] }"
+  return 0                       // exit code 0: all went well
+}
+```
+
+- **Only the script being run.** `main` belongs to the script you run: `kscript run`, `kscript greet.kscript`, a compiled program, the debugger and the editor's Run command all call it. A script that is imported runs its top-level code but never its `main`, so a library can keep a `main` for trying it out on its own.
+- **Only at the top level.** A `fn main` inside another function, a type or a test file is an ordinary function.
+- **Never unused.** Nothing calls `main`, so `kscript check` and the editor never report it as unused (KS6002). They warn when the top-level code calls it too, because it would then run twice (KS5019); remove the call, as the quick fix does.
+
+`app.main_function` in `kscript.json` gives it another name, for every script in the project:
+
+```jsonc
+{
+  "app": { "main_function": "start" }   // fn start runs by itself; a fn main is then an ordinary function
+}
+```
 
 ### Block functions
 

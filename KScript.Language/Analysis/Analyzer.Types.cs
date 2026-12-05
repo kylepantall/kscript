@@ -28,6 +28,36 @@ namespace KScript.Language.Analysis
         [ThreadStatic]
         private static Dictionary<string, Dictionary<string, ImportedName>> nestedImportCache;
 
+        /// <summary>
+        /// The exports of project native type files, by path, with the texts of all of the project's native files they
+        /// were worked out from: every file of the project hoists them, and the editor analyses many files for one.
+        /// </summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Fingerprint, LanguageCatalog Catalog, Dictionary<string, ImportedName> Exports)> NativeExports =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, (string, LanguageCatalog, Dictionary<string, ImportedName>)>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// For a project native type file: the paths and texts of every native file of its project, which is all its
+        /// exports depend on besides what it imports. Null for any other file.
+        /// </summary>
+        private string NativesFingerprint(string path)
+        {
+            List<string> natives = ProjectNativeFiles();
+            if (!natives.Contains(path, StringComparer.Ordinal) || ImportsAnything(path))
+            {
+                return null;
+            }
+            var key = new System.Text.StringBuilder();
+            foreach (string native in natives)
+            {
+                key.Append(native).Append('\0').Append(files.ReadText(native)).Append('\0');
+            }
+            return key.ToString();
+        }
+
+        /// <summary>True when the file at <paramref name="path"/> imports another script, whose changes its exports would follow.</summary>
+        private bool ImportsAnything(string path) =>
+            files.ReadText(path) is string text && System.Text.RegularExpressions.Regex.IsMatch(text, @"(^|\n)\s*(import\b|<import\b)");
+
         /// <summary>The exports of imported files, by path, shared by the passes of one analysis.</summary>
         private Dictionary<string, Dictionary<string, ImportedName>> importCache =
             new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
@@ -117,6 +147,13 @@ namespace KScript.Language.Analysis
             {
                 return null;
             }
+            // A project's native type files are seen by every file, so their exports are kept until one of them changes.
+            string natives = NativesFingerprint(path);
+            if (natives != null && NativeExports.TryGetValue(path, out var kept) && kept.Fingerprint == natives && kept.Catalog == catalog)
+            {
+                importCache[path] = kept.Exports;
+                return kept.Exports;
+            }
 
             analysingImports ??= new HashSet<string>(StringComparer.Ordinal);
             bool outermost = analysingImports.Count == 0;
@@ -157,6 +194,11 @@ namespace KScript.Language.Analysis
                     }
                 }
                 importCache[path] = exports;
+                if (natives != null && outermost)
+                {
+                    // Only a native file analysed first is whole: one reached through another may miss names a cycle cut.
+                    NativeExports[path] = (natives, catalog, exports);
+                }
                 if (nestedImportCache != null)
                 {
                     nestedImportCache[path] = exports;
@@ -252,7 +294,7 @@ namespace KScript.Language.Analysis
             }
             if (first.RefinementBase != null)
             {
-                return known.All(s => s.Name == first.Name) ? first : first.RefinementBase;
+                return known.All(s => s.Name == first.Name) ? first : CommonRefinement(known);
             }
             if (first.Type != KType.Map || known.Count == 1)
             {
@@ -267,6 +309,38 @@ namespace KScript.Language.Analysis
                 }
             }
             return merged;
+        }
+
+        /// <summary>
+        /// One shape for values of different refinement types (the arms of a match giving a NumberEntry or a
+        /// MultiplierEntry): the nearest type they are all made from, as a variant's value is its parent's too, with the
+        /// methods every one of them declares, since the call runs whichever the value's own type has.
+        /// </summary>
+        private static TypeShape CommonRefinement(List<TypeShape> known)
+        {
+            TypeShape common = known[0].RefinementBase;
+            while (common?.RefinementBase != null && !known.All(s => Ancestors(s).Any(a => a.Name == common.Name)))
+            {
+                common = common.RefinementBase;
+            }
+            List<string> shared = known.Select(s => (IEnumerable<string>)Ancestors(s).SelectMany(a => a.Methods.Keys).ToList())
+                .Aggregate((a, b) => a.Intersect(b, StringComparer.Ordinal).ToList()).Distinct(StringComparer.Ordinal).ToList();
+            if (common == null || shared.All(n => Ancestors(common).Any(a => a.Methods.ContainsKey(n))))
+            {
+                return common ?? TypeShape.Unknown;
+            }
+            var merged = new TypeShape(known[0].Type) { Declared = known[0].Declared, Element = known[0].Element, RefinementBase = common };
+            foreach (string name in shared)
+            {
+                merged.Methods[name] = Ancestors(known[0]).Select(a => a.Methods.TryGetValue(name, out Symbol m) ? m : null).First(m => m != null);
+            }
+            return merged;
+        }
+
+        /// <summary>A shape and every refinement it is made from, nearest first.</summary>
+        private static IEnumerable<TypeShape> Ancestors(TypeShape shape)
+        {
+            for (TypeShape s = shape; s != null; s = s.RefinementBase) yield return s;
         }
 
         /// <summary>

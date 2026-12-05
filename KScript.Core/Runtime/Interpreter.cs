@@ -740,8 +740,9 @@ namespace KScript.Runtime
             try
             {
                 RunModule(module);
+                int code = RunEntryFunction(module);
                 WaitForSpawned();
-                return 0;
+                return code;
             }
             catch (ExitSignal exit)
             {
@@ -756,6 +757,25 @@ namespace KScript.Runtime
                 if (debugging) debugStack.Value = null;
                 Host.FlushLogs();
             }
+        }
+
+        /// <summary>
+        /// Calls the script's entry function (<c>fn main</c>, or <c>app.main_function</c> in kscript.json) once its
+        /// top-level code has run. Only a function the script itself declares at its top level counts, and only for the
+        /// script being run: an imported script's main never runs by itself. A <c>main(args)</c> with a parameter gets
+        /// <c>$args</c>, and a whole number it returns is the exit code.
+        /// </summary>
+        private int RunEntryFunction(Module module)
+        {
+            string name = KScript.Projects.EntryScript.FunctionName(module.Directory);
+            if (module.Globals == null || !module.Globals.HasOwn(name) || !module.Globals.TryGet(name, out object value)
+                || value is not UserFunction fn || fn.Module != module || fn.Element.Parent != module.Root) return 0;
+            if (fn.Parameters.Count(p => !p.HasDefault) > 1)
+                throw Located(new KScriptException(KScript.Projects.EntryScript.TooManyParameters(name), ErrorTypes.Argument), module,
+                    fn.Element.GetAttribute("name")?.Value?.SourceSpan.Start ?? fn.Element.Span.Start);
+            object[] args = fn.Parameters.Count == 0 ? Array.Empty<object>() : new object[] { Host.Arguments.Cast<object>().ToList() };
+            object result = Call(fn, args, null, module.Globals, module);
+            return result is not bool && WholeNumbers.TryWhole(result, out System.Numerics.BigInteger code) && code >= int.MinValue && code <= int.MaxValue ? (int)code : 0;
         }
 
         /// <summary>The error for a break or continue that no loop took: a loop's body ends at the function it is in.</summary>

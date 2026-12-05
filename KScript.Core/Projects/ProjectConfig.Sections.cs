@@ -85,6 +85,14 @@ namespace KScript.Projects
                 switch (p.Name)
                 {
                     case "main": config.App.Main = String(p.Value, "app.main", config); break;
+                    case "main_function":
+                        config.App.MainFunction = String(p.Value, "app.main_function", config);
+                        if (config.App.MainFunction != null && !EntryScript.IsFunctionName(config.App.MainFunction))
+                        {
+                            config.Warnings.Add($"app.main_function should be a function's name, such as \"start\", not \"{config.App.MainFunction}\".");
+                            config.App.MainFunction = null;
+                        }
+                        break;
                     case "name": config.App.Name = String(p.Value, "app.name", config); break;
                     case "id": config.App.Id = String(p.Value, "app.id", config); break;
                     case "version": config.App.Version = String(p.Value, "app.version", config); break;

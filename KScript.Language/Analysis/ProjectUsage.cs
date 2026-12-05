@@ -64,7 +64,7 @@ namespace KScript.Language.Analysis
                     texts.Add((file, other));
                 }
             }
-            HashSet<string> reaching = Reaching(texts, stem, files);
+            HashSet<string> reaching = Reaching(texts, stem, files, DeclaredTypeNames(target, text));
 
             foreach ((string file, string other) in texts)
             {
@@ -104,12 +104,17 @@ namespace KScript.Language.Analysis
         /// returns a Zebra from types/zebra, so main's ->shown() is a use of zebra's method. Only files found this way are
         /// analysed, so the search stays a text scan for the rest.
         /// </summary>
-        private static HashSet<string> Reaching(List<(string File, string Text)> texts, string stem, IFileSystem files)
+        private static HashSet<string> Reaching(List<(string File, string Text)> texts, string stem, IFileSystem files, IEnumerable<string> typeNames)
         {
             var reaching = new HashSet<string>(StringComparer.Ordinal);
             var stems = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { stem };
             var pending = new Queue<string>();
             pending.Enqueue(stem);
+            // A project native type file is used without an import, by the names of the types it declares.
+            foreach (string name in typeNames)
+            {
+                if (stems.Add(name)) pending.Enqueue(name);
+            }
             while (pending.Count > 0)
             {
                 string name = pending.Dequeue();
@@ -134,6 +139,28 @@ namespace KScript.Language.Analysis
                 }
             }
             return reaching;
+        }
+
+        /// <summary>
+        /// The types and enums a project native type file declares, which other files use by name without importing it
+        /// (the natives folder, or kscript.json's "natives"). Empty for any other file.
+        /// </summary>
+        private static IEnumerable<string> DeclaredTypeNames(string target, string text)
+        {
+            string projectFile = KScript.Projects.ProjectConfig.Find(Path.GetDirectoryName(target));
+            if (projectFile == null || string.IsNullOrEmpty(text)) return Enumerable.Empty<string>();
+            try
+            {
+                KScript.Projects.ProjectConfig config = KScript.Projects.ProjectConfig.Load(projectFile);
+                if (!config.NativeFiles().Any(f => SamePath(f, target))) return Enumerable.Empty<string>();
+            }
+            catch (KScript.Projects.ProjectConfigException)
+            {
+                return Enumerable.Empty<string>();
+            }
+            MarkupElement root = MarkupParser.Parse(new KScript.Syntax.Text.SourceText(text), MarkupParser.KindFromPath(target), target).RootElements.FirstOrDefault();
+            return root?.ChildElements.Where(e => e.Name is "type" or "enum").Select(e => e.GetAttributeValue("name")?.Trim())
+                .Where(n => !string.IsNullOrEmpty(n)).ToList() ?? new List<string>();
         }
 
         /// <summary>Forgets every file's cached uses (for tests).</summary>

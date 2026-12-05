@@ -1,0 +1,3 @@
+type Unrelated with [string] {
+  min: 1
+}

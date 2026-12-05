@@ -17,7 +17,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>Rule lines a type's block can start with, by whether the type is made from one other type (<c>with [int]</c>).</summary>
-        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", "validate", "normalize" };
+        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", TypeVariants.Rule, "validate", "normalize" };
         private static readonly string[] RecordRuleLines = { "pattern", "parse", "validate" };
 
         private static readonly Regex BodyWordLine = new Regex(@"^[ \t]*(\w*)$", RestrictOptions);
@@ -78,6 +78,11 @@ namespace KScript.Language.Features
             {
                 // An enum's block holds the names of its values, which are new words: nothing to suggest, and no statements.
                 return new List<CompletionItem>();
+            }
+
+            if (owner.Name == "type" && VariantListAt(analysis, owner, offset) is (TextSpan variantSpan, HashSet<string> listed))
+            {
+                return VariantCompletions(analysis, owner, variantSpan, listed);
             }
 
             // On the line of the { (type X {‸), what counts is what follows it.
@@ -299,20 +304,64 @@ namespace KScript.Language.Features
                 "validate" => "validate: ${1:\\$value > 0}, '${2:message}'",
                 "normalize" => "normalize: ${1:\\$value->trim()}",
                 "pattern" => "pattern: /${1:^[a-z]+\\$}/",
-                "one_of" or "not" => rule + ": [$1]",
+                "one_of" or "not" or TypeVariants.Rule => rule + ": [$1]",
                 _ => rule + ": $1",
             };
             return new CompletionItem
             {
                 Label = rule,
                 Kind = CompletionKind.Keyword,
-                Detail = "rule",
+                Detail = rule == TypeVariants.Rule ? "the types to try, in order" : "rule",
                 Documentation = doc,
                 InsertText = snippet,
                 IsSnippet = true,
                 ReplaceSpan = replace,
                 SortText = sortGroup + rule,
+                // variants: [‸] goes straight on to the types it can list.
+                SuggestAgain = rule == TypeVariants.Rule,
             };
+        }
+
+        private static readonly Regex VariantLineBefore = new Regex(@"(?:^|\n)[ \t]*variants[ \t]*:[ \t]*\[([\w \t,\r\n]*)$", RestrictOptions);
+
+        /// <summary>
+        /// The word at the caret in a type's <c>variants: [NumberEntry, ‸]</c> list (one name per line too), and the names
+        /// already listed, or null when the caret isn't in one.
+        /// </summary>
+        private static (TextSpan Replace, HashSet<string> Listed)? VariantListAt(DocumentAnalysis analysis, MarkupElement owner, int offset)
+        {
+            string text = analysis.Source.Text;
+            int open = owner.ContentSpan.Start;
+            if (offset < open || offset > text.Length) return null;
+            Match match = VariantLineBefore.Match(text, open, offset - open);
+            if (!match.Success || match.Index + match.Length != offset) return null;
+            int start = offset;
+            while (start > 0 && Lexer.IsIdentChar(text[start - 1])) start--;
+            int end = offset;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            // Every name in the list counts as listed, before the caret and after it up to the ], except the one being replaced.
+            int close = text.IndexOf(']', offset);
+            int brace = text.IndexOf('}', offset);
+            string list = match.Groups[1].Value + (close >= 0 && (brace < 0 || close < brace) ? text.Substring(offset, close - offset) : string.Empty);
+            string current = text.Substring(start, end - start);
+            var listed = NameList.Split(list).Select(n => n.Name).Where(n => n != current).ToHashSet(StringComparer.Ordinal);
+            return (TextSpan.FromBounds(start, end), listed);
+        }
+
+        /// <summary>The types made from <paramref name="owner"/> that its variants list doesn't name yet, in the order found.</summary>
+        private static List<CompletionItem> VariantCompletions(DocumentAnalysis analysis, MarkupElement owner, TextSpan replace, HashSet<string> listed)
+        {
+            string parent = owner.GetAttributeValue("name")?.Trim();
+            if (string.IsNullOrEmpty(parent)) return new List<CompletionItem>();
+            return analysis.VariantCandidates(parent).Where(name => !listed.Contains(name)).Select((name, i) => new CompletionItem
+            {
+                Label = name,
+                Kind = CompletionKind.Constant,
+                Detail = $"made from {parent}",
+                Documentation = $"`type {name} with [{parent}]`: tried in the order the variants are listed.",
+                ReplaceSpan = replace,
+                SortText = i.ToString("D3"),
+            }).ToList();
         }
 
         private CompletionItem BodyFnItem(TextSpan replace) => new CompletionItem

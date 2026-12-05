@@ -1,0 +1,8 @@
+fn parse_buttons(input: string): MicrowaveButton[] =>
+  $input->split(' ')->map(fn(label) => MicrowaveButton($label))
+
+fn calculate(buttons: MicrowaveButton[]): int =>
+  $buttons->reduce(fn(total, button) => $button->apply($total), 0)
+
+echo @calculate(@parse_buttons('1 2 [*3] <'))
+echo Unrelated('x')

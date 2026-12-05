@@ -100,6 +100,7 @@ namespace KScript.Language.Analysis
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
 
+            CheckEntryFunction();
             HashSet<Symbol> unusedFunctions = projectWide ? CheckUnusedFunctions(Project) : new HashSet<Symbol>();
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
@@ -117,6 +118,23 @@ namespace KScript.Language.Analysis
 
         #region Functions
 
+        /// <summary>
+        /// True for a method of a type made from another (<c>type MultiplierEntry with [MicrowaveButton]</c>) that replaces
+        /// a method of a type below it which something calls, or which another file declares (and may call).
+        /// </summary>
+        private bool ReplacesCalledMethod(Symbol fn)
+        {
+            if (fn.DeclaringElement?.Parent is not MarkupElement owner || !IsKScriptElementName(owner, "type")) return false;
+            foreach (MarkupElement below in RefinementChain(owner).Skip(1))
+            {
+                MarkupElement replaced = below.ChildElements.FirstOrDefault(c => IsKScriptElementName(c, "fn") && c.GetAttributeValue("name")?.Trim() == fn.Name);
+                if (replaced == null) continue;
+                Symbol declared = result.Symbols.FirstOrDefault(s => s.Kind == SymbolKind.Function && s.DeclaringElement == replaced);
+                return declared == null || IsRead(declared) || ReplacesCalledMethod(declared);
+            }
+            return false;
+        }
+
         private HashSet<Symbol> CheckUnusedFunctions(Func<ProjectUses> project)
         {
             HashSet<Symbol> unused = new HashSet<Symbol>();
@@ -129,12 +147,17 @@ namespace KScript.Language.Analysis
                 .Where(s => s.Kind == SymbolKind.Function && s.SourcePath == null && s.DeclaringElement?.Name == "fn" && s.DeclaringElement.Parent?.Name != "extend"
                     // A component's render and style are called by whatever draws it.
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
+                    // The entry function (fn main) runs by itself when the script runs.
+                    && !IsEntryFunction(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
                 .ToList();
             if (candidates.Count == 0)
             {
                 return unused;
             }
+
+            // A variant's method that replaces its parent's is called wherever the parent's is: on a value of the variant.
+            candidates.RemoveAll(ReplacesCalledMethod);
 
             // Middleware named in kscript.json (http.middleware) is called by the server.
             HashSet<string> mentioned = ConfigMentions();

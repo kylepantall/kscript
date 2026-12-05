@@ -31,6 +31,7 @@ namespace KScript.Language.Analysis
             this.files = PackageSourceFiles.Over(files ?? DiskFileSystem.Instance, this.catalog);
             directory = path != null ? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) : null;
             result = new DocumentAnalysis(source, path, kind, MarkupParser.Parse(source, kind, path));
+            result.VariantCandidates = parent => VariantCandidates(parent).ToList();
             result.ReadsDisk = this.files is not EmptyFileSystem && path != null;
             CodeArguments.Normalise(result.Markup, this.catalog.GetElement);
         }
@@ -496,7 +497,9 @@ namespace KScript.Language.Analysis
                     }
                     importedTypes.Add((full, name));
                     Symbol symbol = ImportedConstant(name, owner.NameSpan, owner, full, where,
-                        (new ExternalLocation(full, other.GetPosition(span.Start), other.GetPosition(span.End)), e.Documentation ?? $"A native type of this project, from {where}"));
+                        (new ExternalLocation(full, other.GetPosition(span.Start), other.GetPosition(span.End)), (e.Documentation ?? $"A native type of this project, from {where}")
+                            + (e.GetAttributeValue(KScript.Metadata.TypeVariants.Rule) is string variants
+                                ? "\n\n`" + KScript.Metadata.TypeVariants.Describe(KScript.Metadata.TypeVariants.Read(variants)) + "`" : string.Empty)));
                     root.Declare(symbol, 0);
                 }
             }

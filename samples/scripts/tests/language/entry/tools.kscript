@@ -1,0 +1,7 @@
+/// Names a tool.
+fn label(name: string) => "tool: { $name }"
+
+// Runs only when tools.kscript itself is run, never when a script imports it.
+fn main() {
+  echo 'tools main ran'
+}

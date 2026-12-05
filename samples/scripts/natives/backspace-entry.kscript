@@ -1,0 +1,6 @@
+/// < removes the display's last digit.
+type BackspaceEntry with [MicrowaveButton] {
+  one_of: ['<']
+
+  fn apply(total: int): int => $total ~/ 10
+}

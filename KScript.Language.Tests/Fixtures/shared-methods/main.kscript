@@ -1,0 +1,5 @@
+import "lib/microwave.kscript"
+import "lib/parse-button.kscript"
+
+echo @press(4, '[*3]')
+echo @next_displays([1, 2], buttons: ['5', '[bksp]']->map(fn(label) => @parse_button($label)))
