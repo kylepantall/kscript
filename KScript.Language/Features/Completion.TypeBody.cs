@@ -17,7 +17,7 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         /// <summary>Rule lines a type's block can start with, by whether the type is made from one other type (<c>with [int]</c>).</summary>
-        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", TypeVariants.Rule, "validate", "normalize" };
+        private static readonly string[] RefinementRuleLines = { "min", "max", "pattern", "one_of", "not", TypeVariants.Rule, "validate", "normalize", ComputedValues.Rule };
         private static readonly string[] RecordRuleLines = { "pattern", "parse", "validate" };
 
         private static readonly Regex BodyWordLine = new Regex(@"^[ \t]*(\w*)$", RestrictOptions);
@@ -36,7 +36,7 @@ namespace KScript.Language.Features
         private static MarkupElement DeclarationBlockAt(DocumentAnalysis analysis, int offset)
         {
             MarkupElement e = analysis.Markup.FindElementAt(offset);
-            if (e?.Name is "field" or "validate" or "normalize")
+            if (e?.Name is "field" or "validate" or "normalize" or ComputedValues.Rule)
             {
                 e = e.Parent;
             }
@@ -298,11 +298,12 @@ namespace KScript.Language.Features
 
         private CompletionItem BodyRuleItem(string rule, TextSpan replace, string sortGroup)
         {
-            string doc = rule is "validate" or "normalize" ? Catalog.GetElement(rule)?.Description : Catalog.GetElement("type")?.GetAttribute(rule)?.Description;
+            string doc = rule is "validate" or "normalize" or ComputedValues.Rule ? Catalog.GetElement(rule)?.Description : Catalog.GetElement("type")?.GetAttribute(rule)?.Description;
             string snippet = rule switch
             {
                 "validate" => "validate: ${1:\\$value > 0}, '${2:message}'",
                 "normalize" => "normalize: ${1:\\$value->trim()}",
+                ComputedValues.Rule => "value: ${1:\\$value}",
                 "pattern" => "pattern: /${1:^[a-z]+\\$}/",
                 "one_of" or "not" or TypeVariants.Rule => rule + ": [$1]",
                 _ => rule + ": $1",
@@ -311,7 +312,7 @@ namespace KScript.Language.Features
             {
                 Label = rule,
                 Kind = CompletionKind.Keyword,
-                Detail = rule == TypeVariants.Rule ? "the types to try, in order" : "rule",
+                Detail = rule == TypeVariants.Rule ? "the types to try, in order" : rule == ComputedValues.Rule ? "what the value reads as" : "rule",
                 Documentation = doc,
                 InsertText = snippet,
                 IsSnippet = true,

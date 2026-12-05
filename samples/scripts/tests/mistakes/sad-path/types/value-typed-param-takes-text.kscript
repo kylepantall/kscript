@@ -1,0 +1,11 @@
+// expect check: error KS5012 at 11:13: '11' doesn't fit Multiplier: it must match /^x(\d+)$/.
+// expect run: Shape at 11:13: The 'entry' argument of @twice() doesn't fit Multiplier: must match /^x(\d+)$/.
+
+type Multiplier with [string] {
+  pattern: /^x(\d+)$/
+  value: .group(1)->to_int()
+}
+
+fn twice(entry: Multiplier): int => $entry * 2
+
+echo @twice(11)

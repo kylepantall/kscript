@@ -570,7 +570,7 @@
       }
     },
     "typeRule": {
-      "match": "^\\s*(min|max|pattern|one_of|not|variants|validate|normalize|parse)\\s*(:)(?!\\s*(?:[A-Za-z_][\\w.\\[\\]?]*)\\s*(?:=|$|from\\b|//))",
+      "match": "^\\s*(min|max|pattern|one_of|not|variants|validate|normalize|value|parse)\\s*(:)(?!\\s*(?:[A-Za-z_][\\w.\\[\\]?]*)\\s*(?:=|$|from\\b|//))",
       "captures": {
         "1": {
           "name": "keyword.other.rule.kscript"

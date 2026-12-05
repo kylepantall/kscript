@@ -105,7 +105,7 @@ namespace KScript.Runtime
                 new A("path", K.Path, "A JSON file holding a sample of the data. Its keys become fields; <field> elements and `fields` replace the ones they name.") { For = TypeOptions.For("path") },
                 new A("extra", K.Enum, "Keys in the data that the type doesn't list: drop them (the default), keep them, or make them an error. Written in brackets after the type's name: `type Repo(extra: error) { name: string }`.") { Type = "drop|keep|error", For = TypeOptions.For("extra") },
                 new A("extends", K.Text, "A type whose required method signatures this type implements.") { For = TypeOptions.For("extends") },
-                new A("with", K.TypeNames, "Other types this one is made from. Types with fields are joined: `with=\"User, Auditable\"` has all their fields and rules, and fits wherever they do. One built-in type, such as `with=\"int\"` or `with=\"handle\"`, makes a type with rules instead of fields: min, max, pattern, one_of, not, <validate> and <normalize>.", false, Values.DeclarableTypes.ToArray()),
+                new A("with", K.TypeNames, "Other types this one is made from. Types with fields are joined: `with=\"User, Auditable\"` has all their fields and rules, and fits wherever they do. One built-in type, such as `with=\"int\"` or `with=\"handle\"`, makes a type with rules instead of fields: min, max, pattern, one_of, not, <validate>, <normalize> and <value>.", false, Values.DeclarableTypes.ToArray()),
                 new A("min", K.Text, "The smallest value allowed, read by the base type: a number for int and float, a date for date, a length for text (a handle's name without its @), and a count for lists. `type Age with [int] { min: 0 }`.") { For = TypeOptions.For("min"), ValueHint = "a number, a date, a length or a count" },
                 new A("max", K.Text, "The largest value allowed, read by the base type: a number for int and float, a date for date, a length for text, and a count for lists. `type Age with [int] { max: 150 }`.") { For = TypeOptions.For("max"), ValueHint = "a number, a date, a length or a count" },
                 new A("pattern", K.Text, "A regular expression the value's text must match: `/^[a-z0-9-]+$/`. On a type made from a number, the text is its digits, so a pattern of letters is an error. On a type with fields, its named groups fill the fields of the same name, so the type can be made from text.") { For = TypeOptions.For("pattern"), ValueHint = "a regular expression: `/^[a-z]+$/`" },
@@ -187,6 +187,13 @@ namespace KScript.Runtime
                 MustBeInside = new[] { "type" },
                 Example = "<type name=\"Slug\" with=\"string\" pattern=\"^[a-z0-9-]+$\">\n  <normalize value=\"$value->trim()->lower()\" />\n</type>\n<echo>{ Slug(' Hello-World ') }</echo>",
             }, run => throw run.Error($"<normalize> must be directly inside <type>.", null, ErrorTypes.Syntax));
+
+            p.Element(new ElementInfo(KScript.Metadata.ComputedValues.Rule, "What a value of a <type> made from one other type reads as wherever it is used, worked out once its rules have passed. `$value` is the checked value (after normalize), and `.group(1)` reads what the pattern captured. The result can be of another type: `value: .group(1)->to_int()` makes the value read as a number.", ContentKind.Empty,
+                new A("value", K.Expression, "What the value reads as: `.group(1)->to_int()`, `$value->split(',')`.", true))
+            {
+                MustBeInside = new[] { "type" },
+                Example = "<type name=\"Multiplier\" with=\"string\" pattern=\"^x(\\d+)$\">\n  <value value=\".group(1)->to_int()\" />\n</type>\n<echo>{ Multiplier('x11') + 1 }</echo>",
+            }, run => throw run.Error($"<value> must be directly inside <type>.", null, ErrorTypes.Syntax));
 
             p.Element(new ElementInfo("set", "Changes an existing variable. Fails if the variable was never declared (a typo guard) or is const. Without `name`, the text is assignment statements.",
                 ContentKind.Expression,
