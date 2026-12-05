@@ -8,7 +8,7 @@ namespace KScript.Language.Features
 {
     public sealed partial class LanguageService
     {
-        private static readonly Regex EnumBody = new(@"\benum\s+(?<name>[A-Z]\w*)\s*\{(?<body>[^}]*)\}", RegexOptions.CultureInvariant);
+        private static readonly Regex EnumBody = new(@"\benum\s+(?<name>[A-Za-z_]\w*)\s*\{(?<body>[^}]*)\}", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// <c>NoteColor.‸</c> where this file can't see NoteColor but the project declares it as an enum in a file of its
