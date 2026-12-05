@@ -143,7 +143,11 @@ remote() { git -c "http.https://github.com/.extraheader=" push --quiet "https://
 # Trains built on an older master tested a tree master no longer leads to.
 for stale in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin/train/); do
   [ "$stale" = "$train" ] && continue
-  remote --delete "$stale" 2>/dev/null && echo "Removed the stale $stale"
+  for run in $(api read "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=$stale&per_page=20" \
+      --jq '.workflow_runs[] | select(.status != "completed") | .id'); do
+    api write -X POST "repos/$GH_REPO/actions/runs/$run/cancel" --silent
+  done
+  remote --delete "$stale" 2>/dev/null && echo "Removed the stale $stale and stopped its CI"
 done
 
 # The train's run now decides, so the own runs of every pull request in the queue stop. A rider's run would only hold
