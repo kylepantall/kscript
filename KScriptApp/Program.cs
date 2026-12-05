@@ -353,10 +353,12 @@ namespace KScript
 
         /// <summary>The options every command takes, read from the command line in one pass.</summary>
         /// <param name="Breaks">--break values, for kscript --debug: lines of the script, or file:line.</param>
-        internal sealed record GlobalOptions(string[] Rest, bool StackTrace, bool? Ansi, string Environment, bool Debug = false, IReadOnlyList<string> Breaks = null);
+        /// <param name="Timings">--timings: time the command and show where the time went.</param>
+        /// <param name="TimingsFile">--timings file.json: also save the timings to this file.</param>
+        internal sealed record GlobalOptions(string[] Rest, bool StackTrace, bool? Ansi, string Environment, bool Debug = false, IReadOnlyList<string> Breaks = null, bool Timings = false, string TimingsFile = null);
 
         /// <summary>
-        /// Takes --env name, --ansi, --no-ansi, --stack-trace, --debug and --break line out of the arguments. After one
+        /// Takes --env name, --ansi, --no-ansi, --stack-trace, --timings [file.json], --debug and --break line out of the arguments. After one
         /// of kscript's own commands they are read anywhere; for a script (kscript app.kscript, or kscript run
         /// app.kscript) only before the script, because what follows it is the script's own arguments. --debug and
         /// --break run a script in the debugger, so they go with a script only.
@@ -365,7 +367,8 @@ namespace KScript
         {
             var rest = new List<string>(args.Length);
             var breaks = new List<string>();
-            bool stackTrace = false, debug = false;
+            bool stackTrace = false, debug = false, timings = false;
+            string timingsFile = null;
             bool? ansi = null;
             string environment = null;
             string ownCommand = null;
@@ -377,6 +380,16 @@ namespace KScript
                 {
                     if (a == "--stack-trace") { stackTrace = true; continue; }
                     if (a == "--debug") { debug = true; continue; }
+                    if (a == "--timings" || a.StartsWith("--timings=", StringComparison.Ordinal))
+                    {
+                        // The file is optional: the next word is it only when it is a .json file (a script never is).
+                        string value = a != "--timings" ? a.Substring(10)
+                            : i + 1 < args.Length && args[i + 1].EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? args[++i] : null;
+                        if (value != null && KScript.Runtime.Timing.TimingReport.FormatOf(value, out string problem) == null) throw new ArgumentException(problem);
+                        timings = true;
+                        timingsFile = value;
+                        continue;
+                    }
                     if (a == "--break" || a.StartsWith("--break=", StringComparison.Ordinal))
                     {
                         string value = a == "--break" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(8);
@@ -413,7 +426,7 @@ namespace KScript
                 throw new ArgumentException($"--debug runs a script in the debugger, so it goes with kscript run or a script, not kscript {ownCommand}. "
                     + "For the .NET stack trace behind an error, --debug was renamed to --stack-trace.");
             }
-            return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks);
+            return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks, timings, timingsFile);
         }
 
         /// <summary>kscript openapi [folder] [--output json|yaml] [--out file]: the OpenAPI document made from a site's routes.</summary>
@@ -561,6 +574,7 @@ namespace KScript
                 return ExitCodes.Usage;
             }
             if (options.StackTrace) ErrorReport.StackTrace = true;
+            KScript.Runtime.Timing.TimingRecorder timings = options.Timings ? StartTimings() : null;
             try
             {
                 return RunCommand(options);
@@ -571,6 +585,53 @@ namespace KScript
                 ErrorReport.Write(Error, ex);
                 return ErrorReport.ToKScript(ex).Type == ErrorReport.InternalType ? ExitCodes.Internal : ExitCodes.Failed;
             }
+            finally
+            {
+                if (timings != null) FinishTimings(timings, options.TimingsFile, args);
+            }
+        }
+
+        /// <summary>
+        /// kscript --timings: turns the recorder on for this command. Time is counted from when the process started, so
+        /// the time .NET took to start kscript shows as the first phase.
+        /// </summary>
+        static KScript.Runtime.Timing.TimingRecorder StartTimings()
+        {
+            DateTime? started = null;
+            try
+            {
+                started = System.Diagnostics.Process.GetCurrentProcess().StartTime;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+            {
+                // Some systems don't say when a process started: the timings then start now.
+            }
+            var recorder = new KScript.Runtime.Timing.TimingRecorder(started);
+            KScript.Runtime.Timing.TimingReport.KScriptVersion = KScript.Updates.SelfUpdater.CurrentVersion;
+            KScript.Runtime.Timing.Timings.Recorder = recorder;
+            return recorder;
+        }
+
+        /// <summary>Turns the recorder off, saves the timings file (when one was named) and prints the summary on stderr.</summary>
+        void FinishTimings(KScript.Runtime.Timing.TimingRecorder recorder, string file, string[] args)
+        {
+            KScript.Runtime.Timing.Timings.Recorder = null;
+            Out.Flush();
+            string saved = null;
+            if (file != null)
+            {
+                string path = Path.GetFullPath(Path.Combine(WorkingFolder.Current, file));
+                try
+                {
+                    KScript.Runtime.Timing.TimingReport.Write(path, recorder, args);
+                    saved = file;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    new KScript.Output.CliOutput(Error).Error($"Could not save the timings to {file}: {ex.Message}");
+                }
+            }
+            KScript.Runtime.Timing.TimingReport.WriteSummary(Error, recorder, saved);
         }
 
         int RunCommand(GlobalOptions options)

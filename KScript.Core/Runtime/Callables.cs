@@ -167,11 +167,19 @@ namespace KScript.Runtime
                     scope.Declare(Node.Parameters[i].Name, i < args.Count ? args[i] : null);
                 }
             }
-            if (Node.Body is FunctionBlockNode block)
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Lambda, this, Timing.TimingNames.Lambda, Node);
+            try
             {
-                return RunBlock(call.Interpreter, block, scope);
+                if (Node.Body is FunctionBlockNode block)
+                {
+                    return RunBlock(call.Interpreter, block, scope);
+                }
+                return call.Interpreter.Evaluate(Node.Body, scope, Context);
             }
-            return call.Interpreter.Evaluate(Node.Body, scope, Context);
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         /// <summary>
@@ -295,6 +303,7 @@ namespace KScript.Runtime
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
             Scope scope = Closure.Child();
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Function, this, Timing.TimingNames.Function);
             try
             {
                 CheckPlain(interpreter, values, plan);
@@ -307,12 +316,14 @@ namespace KScript.Runtime
             catch (ReturnSignal r) { return r.Value; }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+            finally { timing?.Leave(); }
         }
 
         private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
             Scope scope = Closure.Child();
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Function, this, Timing.TimingNames.Function);
             try
             {
                 try
@@ -332,6 +343,7 @@ namespace KScript.Runtime
             catch (ReturnSignal r) { return CheckReturn(r.Value, scope); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+            finally { timing?.Leave(); }
         }
 
         private string returns;

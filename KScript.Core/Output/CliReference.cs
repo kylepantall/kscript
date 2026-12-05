@@ -68,7 +68,7 @@ namespace KScript
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto.")), "language") { Group = "run" },
             new CliCommand("check", "kscript check [file-or-folder]... [--fix] [--all] [--warnings-as-errors] [--output text|json]",
                 "Check scripts and pages without running them (no path: the current project).",
                 new[]
@@ -366,6 +366,7 @@ namespace KScript
             O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
             O("--ansi | --no-ansi", "Force colours on, or turn them off. NO_COLOR and FORCE_COLOR do the same."),
             O("--stack-trace", "Show the .NET exception and stack trace behind an error (also KSCRIPT_STACK_TRACE=1)."),
+            O("--timings [file.json]", "Time the command and show where the time went: each phase, the calls that took longest and how often each ran. A file also saves them: timings.json for the numbers, timings.trace.json for Perfetto or chrome://tracing, timings.speedscope.json for speedscope."),
         };
 
         /// <summary>What kscript's exit code means, the same for every command.</summary>

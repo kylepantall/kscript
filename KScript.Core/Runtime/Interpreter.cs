@@ -58,7 +58,16 @@ namespace KScript.Runtime
         {
             string full = System.IO.Path.GetFullPath(path);
             if (!File.Exists(full)) throw new KScriptException($"There is no script at {path}.", ErrorTypes.FileNotFound) { File = full };
-            string text = File.ReadAllText(full);
+            Timing.TimingFrame reading = Timing.Timings.Phase("read", full);
+            string text;
+            try
+            {
+                text = File.ReadAllText(full);
+            }
+            finally
+            {
+                reading?.Leave();
+            }
             if (Options.Scripts?.Get(full, text) is Dependencies.ScriptCache.Entry parsed) return LoadParsed(parsed.Source, parsed.Document, full, parsed);
             Module module = LoadText(text, full);
             Options.Scripts?.Add(full, text, module);
@@ -69,7 +78,17 @@ namespace KScript.Runtime
         public Module LoadText(string text, string path = null)
         {
             var source = new SourceText(text);
-            return LoadParsed(source, MarkupParser.Parse(source, DocumentKind.Script, path), path, null);
+            Timing.TimingFrame parsing = Timing.Timings.Phase("parse", path);
+            MarkupDocument document;
+            try
+            {
+                document = MarkupParser.Parse(source, DocumentKind.Script, path);
+            }
+            finally
+            {
+                parsing?.Leave();
+            }
+            return LoadParsed(source, document, path, null);
         }
 
         /// <summary>Makes, checks and keeps a module from a parsed script; <paramref name="shared"/> gives the caches of an earlier parse of it.</summary>
@@ -112,8 +131,24 @@ namespace KScript.Runtime
                     throw Located(new KScriptException($"A script starts with <kscript>, not <{root.Name}>.", ErrorTypes.Syntax), module, root.Span.Start);
                 }
 
-                ResolveImports(module);
-                CheckElement(module, root, isRoot: true);
+                Timing.TimingFrame timing = Timing.Timings.Phase("imports", path);
+                try
+                {
+                    ResolveImports(module);
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
+                timing = Timing.Timings.Phase("check", path);
+                try
+                {
+                    CheckElement(module, root, isRoot: true);
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
                 if (module.Path != null) modulesByPath[module.Path] = module;
                 return module;
             }
@@ -671,6 +706,19 @@ namespace KScript.Runtime
         /// <summary>Runs a loaded script and returns its exit code (0, or the code given to &lt;exit&gt;).</summary>
         public int Run(Module module)
         {
+            Timing.TimingFrame timing = Timing.Timings.Phase("run", module.Path);
+            try
+            {
+                return RunOnItsThread(module);
+            }
+            finally
+            {
+                timing?.Leave();
+            }
+        }
+
+        private int RunOnItsThread(Module module)
+        {
             if (onRunThread) return RunHere(module);
 
             // Scripts run on a thread with a large stack, so recursion reaches MaxCallDepth on every platform
@@ -796,6 +844,7 @@ namespace KScript.Runtime
         {
             if (module.HasRun || module.Running) return;
             module.Running = true;
+            Timing.TimingFrame timing = Timing.Timings.Recorder?.Enter(Timing.TimingKind.Script, module.DisplayName, module.Path);
             try
             {
                 ConfigValue.PrepareProject(Host, module.Directory);
@@ -825,6 +874,7 @@ namespace KScript.Runtime
             }
             finally
             {
+                timing?.Leave();
                 module.Running = false;
                 module.HasRun = true;
             }
@@ -1092,7 +1142,16 @@ namespace KScript.Runtime
             NormaliseArguments(module, e, def.Info);
             try
             {
-                bool? result = def.Handler(new ElementRun(this, module, e, def, scope, chain));
+                bool? result;
+                Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Element, def, Timing.TimingNames.Element);
+                try
+                {
+                    result = def.Handler(new ElementRun(this, module, e, def, scope, chain));
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
                 if (!signalled && Pending is ControlSignal signal)
                 {
                     Pending = null;

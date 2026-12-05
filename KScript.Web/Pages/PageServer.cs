@@ -449,6 +449,8 @@ namespace KScript.Pages
                 var liveStream = LiveActionStream.Negotiate(http);
                 string revision = reload?.Revision;
                 var started = DateTime.UtcNow;
+                var timings = KScript.Runtime.Timing.Timings.Recorder;
+                long timedFrom = timings != null ? KScript.Runtime.Timing.TimingRecorder.Now() : 0;
                 PageResult result;
                 // Everything that answers this request stops when its time runs out (http.timeout).
                 using var deadline = KScript.Runtime.RequestDeadline.Start(site.RequestTimeout, http.RequestAborted);
@@ -506,6 +508,10 @@ namespace KScript.Pages
                     }
                 }
                 catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { return; }
+
+                // kscript serve --timings: each request is a span of its own, named by its method and path.
+                timings?.Detached(KScript.Runtime.Timing.TimingKind.Request, $"{http.Request.Method} {http.Request.Path}",
+                    result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), timedFrom);
 
                 if (cli != null)
                 {

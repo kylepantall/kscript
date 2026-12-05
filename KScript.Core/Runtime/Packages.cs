@@ -543,7 +543,15 @@ namespace KScript.Runtime
 
         public PackageRegistry()
         {
-            Register(new CorePackage());
+            Timing.TimingFrame timing = Timing.Timings.Phase("packages", "KScript.Core");
+            try
+            {
+                Register(new CorePackage());
+            }
+            finally
+            {
+                timing?.Leave();
+            }
         }
 
         public KScriptPackage Core => Get("KScript.Core");
@@ -626,6 +634,7 @@ namespace KScript.Runtime
             }
 
             KScriptPackage instance = null;
+            Timing.TimingFrame timing = Timing.Timings.Phase("packages", entry.Name);
             try
             {
                 Type type = Type.GetType(entry.TypeName, throwOnError: false);
@@ -634,6 +643,10 @@ namespace KScript.Runtime
             catch (Exception ex) when (ex is FileNotFoundException || ex is FileLoadException || ex is BadImageFormatException || ex is TargetInvocationException)
             {
                 instance = null;
+            }
+            finally
+            {
+                timing?.Leave();
             }
 
             lock (gate)
