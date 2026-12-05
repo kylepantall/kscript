@@ -175,7 +175,7 @@ namespace KScript.Syntax.Markup
             }
             else if (!AtStatementEnd())
             {
-                Error(new TextSpan(pos, 0), DiagnosticCodes.MarkupSyntax, "Write the message in double quotes: throw Validation \"Age must be positive\".");
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MarkupSyntax, KScript.Syntax.ExpressionParser.ThrowMessageQuotes);
                 ReadExpression(Stop.Line);
             }
             Finish(e, start);
