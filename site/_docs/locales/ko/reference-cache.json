@@ -1,0 +1,22 @@
+{
+"-zFEhE2m_pcWLXgSycUABQ":"<a href=\"../reference/methods/cache.html\">cache</a> 값의 속성: <a href=\"../reference/methods/cache.html#m-get\"><code>-&gt;get()</code></a>, <a href=\"../reference/methods/cache.html#m-has\"><code>-&gt;has()</code></a>, <a href=\"../reference/methods/cache.html#m-set\"><code>-&gt;set()</code></a>, <a href=\"../reference/methods/cache.html#m-set-if-absent\"><code>-&gt;set_if_absent()</code></a>, <a href=\"../reference/methods/cache.html#m-group\"><code>-&gt;group()</code></a>, <a href=\"../reference/methods/cache.html#m-clear-group\"><code>-&gt;clear_group()</code></a>, <a href=\"../reference/methods/cache.html#m-remember\"><code>-&gt;remember()</code></a>, <a href=\"../reference/methods/cache.html#m-remove\"><code>-&gt;remove()</code></a>, <a href=\"../reference/methods/cache.html#m-pull\"><code>-&gt;pull()</code></a>, <a href=\"../reference/methods/cache.html#m-lock\"><code>-&gt;lock()</code></a>, <a href=\"../reference/methods/cache.html#m-increment\"><code>-&gt;increment()</code></a>, <a href=\"../reference/methods/cache.html#m-ttl\"><code>-&gt;ttl()</code></a>, <a href=\"../reference/methods/cache.html#m-keys\"><code>-&gt;keys()</code></a>, <a href=\"../reference/methods/cache.html#m-clear\"><code>-&gt;clear()</code></a>",
+"4U5WHjceZq7YDk877kGrfJ":"인수는 이름을 지정할 수 있습니다: <code>@cache(…, name: …)</code>.",
+"6tRuOqtpJHLGP2nBi9W8MJ":"<a class=\"anchor\" href=\"#cmd-cache\">#</a><code>@<span class=\"name\">cache</span>(<span class=\"param\">store?: memory|file|database</span>, <span class=\"param\">name?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/cache.html\">cache</a></span>",
+"84kDsqPQ5eHRMnxtw_hF8U":"<a class=\"anchor\" href=\"#cmd-rate-limit\">#</a><code>@<span class=\"name\">rate_limit</span>(<span class=\"param\">key</span>, <span class=\"param\">limit: number</span>, <span class=\"param\">per: duration</span>, <span class=\"param\">store?: cache</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/rate_limit.html\">rate_limit</a></span>",
+"96asFO0vX8CfqciJWaLQgJ":"<a href=\"../reference/cache.html\" aria-current=\"page\">KScript.Cache</a>",
+"FwiW7ZMfGjJdYpIBjyAvEj":"<code>store</code> <span class=\"opt\">선택 사항</span>",
+"H2EvvO_quuoEGL1PWuLBhb":"모든 대상에 적용할 수 있는 속도 제한입니다. 라우트에만 쓰는 것이 아닙니다. 키마다 per 시간 창 안에서 limit 번까지 시도를 허용합니다. 예를 들어 이메일 하나당 시간당 비밀번호 재설정 5번으로 제한할 수 있습니다. 시도 횟수는 캐시 저장소에서 셉니다. 기본값은 앱의 메모리 캐시이고, 지정한 저장소(@cache(file), 또는 여러 서버가 함께 세어야 할 때는 공유 저장소)를 쓸 수도 있습니다.",
+"ItGSPjP63crqUpbIPd6d1B":"KScript.Cache",
+"MlnOD2-k41GVQmx2FwwbTh":"키별로 값을 시간 제한과 함께 저장하는 캐시입니다. 메모리에 두거나, 앱의 캐시 폴더에 있는 파일에 저장할 수 있습니다.",
+"ShMXi1AoSr2FaqbBEMKzsd":"키별로 값을 시간 제한과 함께 저장하는 캐시입니다. 메모리에 두거나, 앱의 캐시 폴더에 있는 파일에 저장할 수 있습니다.",
+"b5bUviqdwjFQZtzX0Kzjsv":"<a href=\"#commands\">명령 2개</a><a href=\"#methods\">메서드 20개</a><a href=\"#variables\">변수 1개</a>",
+"d_O_tPcvZC8jPoqYGVfhI8":"다음 중 하나의 단어: <code>memory|file|database</code>",
+"eDB55AG5oKOgrwuJxe29nG":"<a href=\"#cmd-cache\">@cache</a>",
+"ld4LZO-T7vvE6czNUEkBJz":"KScript.Cache · KScript 문서",
+"o30WjzfwBixIBgHxxlkKbO":"캐시 저장소입니다. memory(기본값, $cache와 같음)는 메모리에 값을 두고, file은 앱의 캐시 폴더에 있는 파일에 값을 저장해 실행 사이에도 값이 남습니다. database는 프로젝트 데이터베이스의 kscript_cache 테이블에 값을 저장해 모든 서버가 값을 공유합니다. 이름을 지정하면 해당 저장소의 키가 다른 저장소의 키와 구분됩니다.",
+"oF_EVC-IVaXAiS-jfq8kBR":"<a class=\"prev\" href=\"../reference/data.html\"><span>이전</span>KScript.Data</a><a class=\"next\" href=\"../reference/queue.html\"><span>다음</span>KScript.Queue</a>",
+"odIyZRuqcHLVOZKEPQgs-C":"<a href=\"#cmd-rate-limit\">@rate_limit</a>",
+"s9GKvYwv1GsFzsrkS4suTN":"<a href=\"../reference/methods/rate_limit.html\">rate_limit</a> 값의 속성: <a href=\"../reference/methods/rate_limit.html#m-attempt\"><code>-&gt;attempt()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-hit\"><code>-&gt;hit()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-is-limited\"><code>-&gt;is_limited()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-remaining\"><code>-&gt;remaining()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-available-in\"><code>-&gt;available_in()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-clear\"><code>-&gt;clear()</code></a>",
+"si8n9X8dQLrnme2CpCKr3y":"KScript.Cache는 실행 사이에도 값을 유지하므로, 예제는 문서 안에서 실행할 수 없습니다. 예제를 복사해서 <code>.ks.xml</code> 파일에 붙여 넣고 <code>kscript</code>로 실행해 보세요.",
+"x1cWcF7Ell0jd5XV99znn0":"인수는 이름을 지정할 수 있습니다: <code>@rate_limit(…, limit: …, per: …)</code>."
+}

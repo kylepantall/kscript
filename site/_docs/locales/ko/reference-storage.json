@@ -1,0 +1,22 @@
+{
+"61AkTe18l93u9yEqNujQe5":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"7z-XI7L4ZgJhXL0KDNTjDZ":"<a href=\"#cmd-app-name\">@app_name</a>",
+"9A97VWxucL6fUTyJKQvyJ-":"설정, 데이터, 캐시, 상태, 로그를 위한 앱 폴더를 각 플랫폼의 올바른 위치에 만들어 줍니다.",
+"9BIZJ2BpbWAgw1gESDAXrn":"<a href=\"../reference/io.html\">KScript.IO</a>도 함께 제공됩니다.",
+"A0e_NJx5DGZX-brYcjBsrV":"<a href=\"#commands\">명령 3개</a><a href=\"#methods\">메서드 16개</a>",
+"EBMEjR-kN9mG0ZzgNF2_L9":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"Ervnmr_d842Tub8wMfsp-V":"<a class=\"prev\" href=\"../reference/style.html\"><span>이전</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>다음</span>KScript.Document</a>",
+"EzOhrjZRIRLvdv6dgNRi76":"인수에 이름을 붙일 수 있습니다: <code>@storage(…, app: …)</code>.",
+"Hhl1sG5Zd35HURwRvPkeLI":"KScript.Storage · KScript 문서",
+"MSJd5vvPgwWEP6dVt5Hs45":"<a href=\"../reference/methods/storage.html\">storage</a> 값: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"NLMechRYuaZOMz_89b02o6":"다음 단어 중 하나: <code>config|data|cache|state|logs</code>",
+"QBl4oUbw785uudBG-bOJS-":"<code>app</code> <span class=\"opt\">선택 사항</span>",
+"WSkU5tfiQzsmz8A1weBjay":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"Z0x754sUivb-V56uP8Az0a":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"_ItFcIJdDS8_dQ3UPCrEQX":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"aCITyOW1jfx-3K1E0SfiHD":"<a href=\"#cmd-storage\">@storage</a>",
+"ekKAH4tt9CjGCnz54-bxHN":"KScript.Storage",
+"fQbKuFPJkIXt-6AyXNcpE-":"앱 폴더 이름의 기준이 되는 이름입니다: kscript.json의 app.name, 없으면 name, 그마저 없으면 스크립트 이름을 사용합니다.",
+"shewR_V13eBLCdxIISvjSv":"이 플랫폼에 맞는 위치의 앱 폴더 중 하나입니다: config(설정), data(앱 파일), cache(다시 만들 수 있는 파일), state(기록, 최근 파일) 또는 logs. 기본값은 data입니다. 앱 이름은 kscript.json의 app.name을 사용하고, 없으면 스크립트 이름을 사용합니다.",
+"xVIABpmKuHiB2AVyuOfUOV":"KScript.Storage는 앱 고유의 폴더에 기록하므로, 예제를 문서 안에서 실행할 수는 없습니다. 예제를 <code>.ks.xml</code> 파일에 복사한 뒤 <code>kscript</code>로 실행해 보세요."
+}

@@ -1,0 +1,22 @@
+{
+"0_ezOj6QOTAj0LdsL5WhqL":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"0h2VBBoKba7DmOPC8Mc4cA":"KScript.Storage scrive nelle cartelle dell'app, quindi i suoi esempi non possono essere eseguiti all'interno della documentazione. Copia un esempio in un file <code>.ks.xml</code> ed eseguilo con <code>kscript</code>.",
+"4OjOW5OUI9X8xMS0TN0SAI":"KScript.Storage",
+"4xqSRpC_FESe5YSHu3QHNs":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"8DhSDVyo5WYe9_CvxCmNvy":"<a href=\"#commands\">3 comandi</a><a href=\"#methods\">16 metodi</a>",
+"BJ8STkUgcl6-LbXDtlUMzv":"<a href=\"#cmd-app-name\">@app_name</a>",
+"JgTNxzPZHpnR1rAe3XnN1j":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"PUJYAEySTt9YpqYjh8_ziN":"<code>app</code> <span class=\"opt\">facoltativo</span>",
+"VghyZHvU5SFR47nkqmk7iS":"Una delle cartelle dell'app, nel posto giusto per questa piattaforma: config (impostazioni), data (i file dell'app), cache (file che possono essere ricreati), state (cronologia, file recenti) o logs. Il valore predefinito è data. L'app è app.name in kscript.json, altrimenti il nome dello script.",
+"YyVYmL7GoPwW2lhtQ3M2nC":"<a href=\"#cmd-storage\">@storage</a>",
+"awg-uJb12s2xGph86PwHxj":"Sui valori di <a href=\"../reference/methods/storage.html\">storage</a>: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"dxwYyc6eapshKkg4h6mH5i":"Cartelle dell'app per configurazione, dati, cache, stato e log, nel posto giusto su ogni piattaforma.",
+"jA6XbHMy83VBA4lOaYnhAJ":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"l6Ca0CXhgK97j5X2AO9yaJ":"<a class=\"prev\" href=\"../reference/style.html\"><span>Precedente</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Successivo</span>KScript.Document</a>",
+"mH7SOfPA-0vsMZcM784KLE":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"oTNYxPM275rNqqLLPiQ4-u":"Gli argomenti possono essere con nome: <code>@storage(…, app: …)</code>.",
+"pR8GXnBAr0Rjo6B8FJkWb5":"Porta con sé <a href=\"../reference/io.html\">KScript.IO</a>.",
+"seLrKmKVLueGNJlhxKCDWB":"Il nome da cui prendono il nome le cartelle dell'app: app.name in kscript.json, altrimenti name, altrimenti il nome dello script.",
+"yiZQKka1PnCULsdpRAGWX-":"una di queste parole: <code>config|data|cache|state|logs</code>",
+"yn5Xi4LidmVD9jr-bNbhwo":"KScript.Storage · Documentazione KScript"
+}

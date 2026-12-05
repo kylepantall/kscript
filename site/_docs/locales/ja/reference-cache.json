@@ -1,0 +1,22 @@
+{
+"-sf9yJkrRW_CDgejdn0z6P":"<a class=\"anchor\" href=\"#cmd-rate-limit\">#</a><code>@<span class=\"name\">rate_limit</span>(<span class=\"param\">key</span>, <span class=\"param\">limit: number</span>, <span class=\"param\">per: duration</span>, <span class=\"param\">store?: cache</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/rate_limit.html\">rate_limit</a></span>",
+"2uLcxAr-ykbLHE5_QthOK-":"<a href=\"#commands\">2 個のコマンド</a><a href=\"#methods\">20 個のメソッド</a><a href=\"#variables\">1 個の変数</a>",
+"9_B712zMg4VyOzVNkjxC2e":"<code>store</code> <span class=\"opt\">省略可</span>",
+"Bu99owwbTWzKkOFe5V5HsQ":"引数には名前を付けられます: <code>@cache(…, name: …)</code>。",
+"FaLPl0qjTet53IVwKwx6hX":"<a href=\"../reference/methods/cache.html\">cache</a> の値について: <a href=\"../reference/methods/cache.html#m-get\"><code>-&gt;get()</code></a>、<a href=\"../reference/methods/cache.html#m-has\"><code>-&gt;has()</code></a>、<a href=\"../reference/methods/cache.html#m-set\"><code>-&gt;set()</code></a>、<a href=\"../reference/methods/cache.html#m-set-if-absent\"><code>-&gt;set_if_absent()</code></a>、<a href=\"../reference/methods/cache.html#m-group\"><code>-&gt;group()</code></a>、<a href=\"../reference/methods/cache.html#m-clear-group\"><code>-&gt;clear_group()</code></a>、<a href=\"../reference/methods/cache.html#m-remember\"><code>-&gt;remember()</code></a>、<a href=\"../reference/methods/cache.html#m-remove\"><code>-&gt;remove()</code></a>、<a href=\"../reference/methods/cache.html#m-pull\"><code>-&gt;pull()</code></a>、<a href=\"../reference/methods/cache.html#m-lock\"><code>-&gt;lock()</code></a>、<a href=\"../reference/methods/cache.html#m-increment\"><code>-&gt;increment()</code></a>、<a href=\"../reference/methods/cache.html#m-ttl\"><code>-&gt;ttl()</code></a>、<a href=\"../reference/methods/cache.html#m-keys\"><code>-&gt;keys()</code></a>、<a href=\"../reference/methods/cache.html#m-clear\"><code>-&gt;clear()</code></a>",
+"Gn4CzDXwtDt6iYTfVIdm6d":"引数には名前を付けられます: <code>@rate_limit(…, limit: …, per: …)</code>。",
+"NbSTAVKu0jZHTULWBfTaPw":"時間制限付きで、キーごとに値をキャッシュします。メモリ内、またはアプリのキャッシュフォルダー内のファイルに保存できます。",
+"PeyFypQDJkbxKknoDMbcyQ":"任意の対象に対するレート制限です（ルートだけではありません）。キーごとに、per の各ウィンドウ内で最大 limit 回の試行を許可します（例：メールアドレスごとに 1 時間あたりパスワードリセット 5 回）。試行回数は、キャッシュストアでカウントされます。既定ではアプリのメモリキャッシュ、または指定したストア（@cache(file)、複数のサーバーでカウントを共有する必要がある場合は共有ストア）です。",
+"SEjL3p7kSjTC6AWx5z73o0":"<a href=\"../reference/methods/rate_limit.html\">rate_limit</a> の値について: <a href=\"../reference/methods/rate_limit.html#m-attempt\"><code>-&gt;attempt()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-hit\"><code>-&gt;hit()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-is-limited\"><code>-&gt;is_limited()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-remaining\"><code>-&gt;remaining()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-available-in\"><code>-&gt;available_in()</code></a>、<a href=\"../reference/methods/rate_limit.html#m-clear\"><code>-&gt;clear()</code></a>",
+"SfbUiA09e2acNzychcFG0q":"キャッシュストア：memory（既定値、$cache と同じ）、file（アプリのキャッシュフォルダー内のファイルに値を保存し、実行間で保持）、database（プロジェクトのデータベース内の kscript_cache テーブルに値を保存し、すべてのサーバーで共有）。名前を付けると、そのストアのキーが他のストアのキーと区別されます。",
+"WAsD7G9G-t4Myv-4dgyf8e":"時間制限付きで、キーごとに値をキャッシュします。メモリ内、またはアプリのキャッシュフォルダー内のファイルに保存できます。",
+"XngP6-BKezFVfOe5F8b-IT":"KScript.Cache",
+"_9tdgeOvJWdIen3sd0t3I4":"<a class=\"prev\" href=\"../reference/data.html\"><span>前へ</span>KScript.Data</a><a class=\"next\" href=\"../reference/queue.html\"><span>次へ</span>KScript.Queue</a>",
+"a20vgzuevjACUb29LKfjhx":"KScript.Cache は実行間で値を保持するため、そのサンプルはドキュメント内では実行できません。サンプルをコピーして <code>.ks.xml</code> ファイルに貼り付け、<code>kscript</code> で実行してください。",
+"g1QumIouVwnXoa2bGZX6T-":"次のいずれかの単語: <code>memory|file|database</code>",
+"joHlUDSh-CtPYo6EgP3hxV":"<a href=\"../reference/cache.html\" aria-current=\"page\">KScript.Cache</a>",
+"lNRpT96JKJYP5eLu9JuUcJ":"<a class=\"anchor\" href=\"#cmd-cache\">#</a><code>@<span class=\"name\">cache</span>(<span class=\"param\">store?: memory|file|database</span>, <span class=\"param\">name?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/cache.html\">cache</a></span>",
+"tt1EE-nNa2d9GoKFy0QIko":"<a href=\"#cmd-rate-limit\">@rate_limit</a>",
+"u8QDKc8UxXBbnRi-av84X0":"<a href=\"#cmd-cache\">@cache</a>",
+"vZwQiqlqKUJeM8U5kHkac_":"KScript.Cache · KScript docs"
+}

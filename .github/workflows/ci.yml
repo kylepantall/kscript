@@ -200,7 +200,7 @@ jobs:
         run: .github/scripts/check-templates.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
 
   # The docs in every language of the website: each piece of text the docs show needs a translation in
-  # site/_docs/translations.json. Nothing here calls a model: whoever changes the docs' English translates the new
+  # site/_docs/locales. Nothing here calls a model: whoever changes the docs' English translates the new
   # pieces in the same pull request (site/_docs/README.md, "Translating the docs").
   docs-translations:
     name: Docs translations

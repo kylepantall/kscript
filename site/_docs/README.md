@@ -27,8 +27,14 @@ Text is sent a paragraph, heading or table cell at a time, with its markup and c
 numbered placeholders, so links, ids and code can't change; a paragraph whose placeholders don't
 come back intact stays in English.
 
-The translations live in `translations.json` here, keyed by each piece's language and English
-text. Publishing (`site.yml`) only reads them; nothing calls a model's API.
+The translations live in `locales/` here, laid out as a KScript site's own translations are: a
+folder per language, and in it a file per group of pages (`locales/de/guide-errors.json` holds the
+text of `guide/errors.html` and the pages under `guide/errors/`). Text on pages of more than one
+group, such as the nav, is in `shared.json`, and the search index's own text in `search.json`. Each
+entry is keyed by the piece's language and English text, one a line, sorted, so a change is a small
+diff. The tool puts each translation in its file; nobody arranges them by hand. Text the docs no
+longer show stays in its file, for republishing an older release's docs. Publishing (`site.yml`)
+only reads them; nothing calls a model's API.
 
 ## Translating the docs
 
@@ -43,8 +49,8 @@ agent writing the pull request) translates the new pieces in the same pull reque
    `<c3/>`) exactly once: they stand for the markup and code, which never change. Code, names,
    paths and flags stay as they are. A piece with nothing to translate is copied as it is.
 3. `site/_tools/docs-translations.sh import` checks each translation's placeholders, adds the good
-   ones to `translations.json`, and lists any it refused. Fix those and import again, then commit
-   `translations.json`.
+   ones to their files in `locales/`, and lists any it refused. Fix those and import again, then
+   commit `locales/`.
 
 `site/_tools/docs-translations.sh check` runs the same check as CI. `KSCRIPT=...` runs a kscript you
 already built instead of building this checkout.

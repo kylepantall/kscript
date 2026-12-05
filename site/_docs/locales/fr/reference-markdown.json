@@ -1,0 +1,17 @@
+{
+"0bpHALQVbw6__siP0yO-_K":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"2VTVp7grzcJaOUNAQ26r7b":"<a href=\"#cmd-markdown\">@markdown</a>",
+"3ElpyWNqGSJKQiUbSO4oQm":"KScript.Markdown",
+"E9kY2l8wJYBaMLJJjLLuiq":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"HxS5If1jkG_ws2dXHypnPs":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"J-yEfKErVytG4ZJwpw_6Uo":"Les arguments peuvent être nommés : <code>@markdown(…, html: …)</code>.",
+"JlYSv6pG_JMYJKCRO_lxzF":"Lit un fichier Markdown : $doc.html, $doc.title, $doc.meta (front matter) et $doc.text. Les chemins relatifs sont relatifs au dossier du script.",
+"Kxk61ohz9qrjImH_P7io9y":"<a href=\"#commands\">2 commandes</a><a href=\"#methods\">2 méthodes</a>",
+"LktOS-rgGodasHluBniDID":"<a class=\"prev\" href=\"../reference/net.html\"><span>Précédent</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Suivant</span>KScript.Web</a>",
+"Va80EJ1DiHtJl6cSR5Q0So":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"XmJCBKfM10qglgyc5KcjIb":"Markdown vers HTML, avec front matter.",
+"Y4AXqb5N3G6hZZwLop6Vrm":"KScript.Markdown · Documentation KScript",
+"nGk4ZP-fcqx-TcKEcESkKp":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"ocImHoRhmeL2GB93xY3cvx":"Sur les valeurs <a href=\"../reference/methods/string.html\">string</a> : <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"xrvMSC6QkU_NgN_73GmMXb":"Rend du Markdown : $doc.html, $doc.title, $doc.meta (front matter) et $doc.text. Le HTML brut du texte est affiché comme du texte, et les liens javascript: ne mènent nulle part, si bien qu'un commentaire de visiteur ne peut pas ajouter de script ; html conserve le HTML brut, pour le texte que vous avez écrit vous-même."
+}

@@ -1,0 +1,22 @@
+{
+"153vhHNON0WBsn1pXW7yv5":"App-Ordner für Konfiguration, Daten, Cache, Status und Logs, am richtigen Ort auf jeder Plattform.",
+"3OQ6GzV8Fz_n4Q1fNKDQP3":"Es bringt <a href=\"../reference/io.html\">KScript.IO</a> mit.",
+"5rUzIqwL9zZ2pJZ8ClyhkC":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"8iR8cbX3hXHH8WOMvDG06y":"KScript.Storage schreibt in die eigenen Ordner deiner App, deshalb lassen sich seine Beispiele nicht direkt in der Dokumentation ausführen. Kopiere eines in eine <code>.ks.xml</code>-Datei und führe es mit <code>kscript</code> aus.",
+"FDsuFirgka13rlGK1FgaGv":"<a href=\"#commands\">3 Befehle</a><a href=\"#methods\">16 Methoden</a>",
+"GoX45tQyMBHHdKwicPcUn1":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"HcxpJv2JT4DhW14X9-OmlX":"Argumente können benannt werden: <code>@storage(…, app: …)</code>.",
+"K1VaMUzR8FcHHagoxwcQ8q":"eines dieser Wörter: <code>config|data|cache|state|logs</code>",
+"Kze4fl2_warR77Aoq_eeKQ":"<a href=\"#cmd-storage\">@storage</a>",
+"Lx2KmnUQWfPYFZb5VvfyHU":"<a href=\"#cmd-app-name\">@app_name</a>",
+"UIChq9u403BM0aVCwLCOFa":"Einer der Ordner der App, am richtigen Ort für diese Plattform: config (Einstellungen), data (Dateien der App), cache (Dateien, die sich neu erzeugen lassen), state (Verlauf, zuletzt verwendete Dateien) oder logs. Standard ist data. Die App ist app.name in kscript.json, sonst der Name des Skripts.",
+"auJiWuh-bC5q4XXfne5-VY":"<code>app</code> <span class=\"opt\">optional</span>",
+"maaPdbb_5bWJop-pQPybxD":"<a class=\"prev\" href=\"../reference/style.html\"><span>Zurück</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Weiter</span>KScript.Document</a>",
+"nILDYtBYpTFVoESS2o1IcM":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"oYj7ZH9e40BEX8J1dH3GzF":"KScript.Storage",
+"pWutzbuBK9adXCtpd2fKwa":"Der Name, nach dem die Ordner der App benannt werden: app.name in kscript.json, sonst name, sonst der Name des Skripts.",
+"pzul1phGgchIbqTvXhl4Va":"KScript.Storage · KScript-Dokumentation",
+"vFj7QmWERXXyRuIvQs23RK":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"xTOBUxepHmo_eLDURneukt":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"y4RVkignwzhB501ixMBt2q":"Für <a href=\"../reference/methods/storage.html\">storage</a>-Werte: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>, <a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>, <a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>"
+}

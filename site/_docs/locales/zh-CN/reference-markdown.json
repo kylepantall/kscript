@@ -1,0 +1,17 @@
+{
+"3Ry3oY_cAkis1FAkHMO5ne":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"7bNFKyceBcjmwhndxsaV6x":"<a href=\"#commands\">2 个命令</a><a href=\"#methods\">2 个方法</a>",
+"9_Ue5PnyNuYxx9f_xC1ARe":"渲染 Markdown：$doc.html、$doc.title、$doc.meta（前置元数据）和 $doc.text。文本中的原始 HTML 会显示为文本，javascript: 链接则通向任何地方，因此访问者的评论无法添加脚本；html 则保留原始 HTML，适用于你自己编写的文本。",
+"A7LbaKNIK71qIle-mEY26c":"<a class=\"prev\" href=\"../reference/net.html\"><span>上一页</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>下一页</span>KScript.Web</a>",
+"Bgp-slEK68Pf1RaGYrEPh6":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"H667-5YuS_3ARQ4iYPacuz":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">映射</a></span>",
+"HVvdzQakb2hLNwJ5vjxbzg":"将 Markdown 转换为 HTML,支持 front matter。",
+"QZUJ0nxgljtMGij_8FPFOf":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"ZLESLXcKxqr4dOoTZrLfSE":"KScript.Markdown · KScript 文档",
+"b6bSwusWcTR835TWzoPkc3":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"brVDPGXB9VTspdYiHt0D47":"参数可以命名：<code>@markdown(…, html: …)</code>。",
+"obXoUhjm4IIIxLdqqAUPLO":"对于 <a href=\"../reference/methods/string.html\">string</a> 类型的值:<a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>、<a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"rTKnC0I7q4gojSoq6MYsyV":"KScript.Markdown",
+"uTsXUWIo8kDaPK4ulJYuWH":"读取 Markdown 文件:$doc.html、$doc.title、$doc.meta(front matter)和 $doc.text。相对路径相对于脚本所在文件夹。",
+"zeE4AxHXz60WlknHzLPJK2":"<a href=\"#cmd-markdown\">@markdown</a>"
+}

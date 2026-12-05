@@ -1,0 +1,17 @@
+{
+"4Fd_uIagF_ubkje-FrPhzp":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"8xCgp8UD8AP7-b8ivfSI6i":"<a href=\"../reference/methods/string.html\">string</a>の値について：<a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>、<a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"BKj7PaXM0xlpHVw9Xfrfnf":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"BQs2k91-NSCVu35dSmFJg9":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"MPjFyy5A0pKr3NijemTxq7":"MarkdownからHTMLへの変換（フロントマター対応）。",
+"RlIHjo75KQg3hVtcLPBam4":"引数には名前を付けられます: <code>@markdown(…, html: …)</code>。",
+"SXD7yX1QfuguJoRvse_2UB":"Markdownファイルを読み込みます：$doc.html、$doc.title、$doc.meta（フロントマター）、$doc.text。相対パスはスクリプトのフォルダを基準とします。",
+"Sxl5VV9ZpjlAcoxr0ArmtZ":"Markdown を描画します: $doc.html、$doc.title、$doc.meta（フロントマター）、$doc.text。テキスト中の生の HTML は、テキストとして表示され、javascript: のリンクは機能しないため、訪問者のコメントがスクリプトを追加することはできません。html は、自分で書いたテキスト用に生の HTML を保持します。",
+"XiCtKuw2kavzC5vHK0Vnhn":"<a href=\"#cmd-markdown\">@markdown</a>",
+"bOJ5rbZ6FKlLd3Sqsvl4mb":"KScript.Markdown · KScript ドキュメント",
+"iygmSaU-509nxj6e-aXWoL":"<a class=\"prev\" href=\"../reference/net.html\"><span>前へ</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>次へ</span>KScript.Web</a>",
+"lE7t7afJ9oAVIlUP74IYDd":"<a href=\"#commands\">2 commands</a><a href=\"#methods\">2 methods</a>",
+"oOKUYMEA5sx2E_sqvrPEzK":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"pIV1Sop7wDydnH0TnR4oz7":"KScript.Markdown",
+"pcj8Bu6lpPSkWOgwABgFem":"<a href=\"#cmd-read-markdown\">@read_markdown</a>"
+}

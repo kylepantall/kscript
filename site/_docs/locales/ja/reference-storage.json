@@ -1,0 +1,22 @@
+{
+"6I5BVKKahBIFIh0YlNYvhZ":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
+"EP5ZL_I_xzurZLVg5maEjV":"設定、データ、キャッシュ、状態、ログ用のアプリフォルダを、各プラットフォームの適切な場所に作成します。",
+"F3NeOhNkcCDlcaU_SyiGZL":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
+"ICuMnzvI5ZOgGF8Pn5ZCKT":"<code>app</code> <span class=\"opt\">省略可能</span>",
+"IyMCsSWts4NJEBPs-Q9QQR":"このプラットフォームでの適切な場所にある、アプリのフォルダの一つです：config（設定）、data（アプリのファイル）、cache（再生成可能なファイル）、state（履歴、最近使ったファイル）、logs。既定値は data です。アプリ名は kscript.json の app.name、なければスクリプト名になります。",
+"JRsRTBmPxtZeOcIMwu6IeU":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"S2N6l1NLYXpnLL9HsHG7Ac":"<a href=\"../reference/io.html\">KScript.IO</a> も一緒に含まれます。",
+"SNCvc-48bA3HzA7wPayqzG":"<a href=\"#commands\">3 つのコマンド</a><a href=\"#methods\">16 のメソッド</a>",
+"V3wlp64PiOXB0hblMieEzI":"次のいずれかの単語：<code>config|data|cache|state|logs</code>",
+"ZS61JGWKg7Da8ck1bbej3E":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
+"ZbZJhjxRSzw_GzN35WNpU7":"<a class=\"prev\" href=\"../reference/style.html\"><span>前へ</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>次へ</span>KScript.Document</a>",
+"aJ9QwnQwUFzYds8YPqzD6b":"<a href=\"#cmd-app-name\">@app_name</a>",
+"bhD25Z_SdqkZpkRmAq7618":"アプリのフォルダ名の元になる名前です。kscript.json の app.name、なければ name、それもなければスクリプト名になります。",
+"d76pG66rh4A9pI_OxLAhRa":"<a href=\"#cmd-storage\">@storage</a>",
+"gpfZkxj1gzrWKbq9fZPeH_":"引数は名前付きで指定できます：<code>@storage(…, app: …)</code>。",
+"jUzIlswGjPVWxyLtziw5C1":"<a href=\"../reference/methods/storage.html\">storage</a> の値について：<a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>、<a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>、<a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>、<a href=\"../reference/methods/storage.html#m-read-json\"><code>-&gt;read_json()</code></a>、<a href=\"../reference/methods/storage.html#m-read-bytes\"><code>-&gt;read_bytes()</code></a>、<a href=\"../reference/methods/storage.html#m-write-bytes\"><code>-&gt;write_bytes()</code></a>、<a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>、<a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>、<a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>、<a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>、<a href=\"../reference/methods/storage.html#m-append\"><code>-&gt;append()</code></a>、<a href=\"../reference/methods/storage.html#m-write-json\"><code>-&gt;write_json()</code></a>、<a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>、<a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>、<a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>、<a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
+"o1SS-zkb15B04M6wT0i-HD":"KScript.Storage はアプリ自身のフォルダに書き込むため、そのサンプルはドキュメント内では実行できません。例を <code>.ks.xml</code> ファイルにコピーし、<code>kscript</code> で実行してください。",
+"tEMajeOZkTgpZNQwQm2X2M":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"vSgFKeNTBLU_1Da3L96MWn":"KScript.Storage · KScript ドキュメント",
+"zakCH-SY76Y609sAEAn6gb":"KScript.Storage"
+}

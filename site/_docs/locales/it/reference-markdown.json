@@ -1,0 +1,17 @@
+{
+"0R7Slx7w2eB0SMWlxZNW-j":"<a href=\"#commands\">2 comandi</a><a href=\"#methods\">2 metodi</a>",
+"6cHdbcTVC9ZVSeWCS4tN9W":"<a class=\"prev\" href=\"../reference/net.html\"><span>Precedente</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Successivo</span>KScript.Web</a>",
+"7tGSheZudhdef2bG341YSa":"Da Markdown a HTML, con front matter.",
+"Byl_xneffF4_XfePoVBkQU":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"HBssB8fHnt-_HNP6Tz5rFC":"Sui valori <a href=\"../reference/methods/string.html\">string</a>: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
+"KgaKi373ZrmtC_Fj8Oz8XN":"<a href=\"#cmd-markdown\">@markdown</a>",
+"MM02XROen2jBvi6zsm5Iog":"KScript.Markdown · Documentazione KScript",
+"PEmFWrCvQEk9a9E_Sg0BuW":"Legge un file Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. I percorsi relativi partono dalla cartella dello script.",
+"Yw7_Fk96T_E8b6vfwtaOka":"Gli argomenti possono avere un nome: <code>@markdown(…, html: …)</code>.",
+"ZXStaRvu6C8i-zB2EdCO3c":"Converte Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. L'HTML grezzo nel testo viene mostrato come testo, e i link javascript: non portano da nessuna parte, quindi il commento di un visitatore non può aggiungere uno script; html mantiene l'HTML grezzo, per il testo che hai scritto tu.",
+"dRh8iM_rimr9mlu7qWx4Qo":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
+"gOZwKRfocBWCd_wiBqwpwq":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"p0P80oWKcN4voCk_froO_q":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
+"t9A49LoFW6v822L9MFDaNW":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">mappa</a></span>",
+"uaJ8vu7bU4eIQjuOqAP0FK":"KScript.Markdown"
+}
